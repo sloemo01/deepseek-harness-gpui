@@ -93,6 +93,11 @@ pub const LEPTOS_SHELL_STYLESHEET: StylesheetAsset = stylesheet!(
     "crates/client/ui-leptos/src/shell/shell.css",
     "dsh-client-ui-leptos"
 );
+pub const LEPTOS_GEOMETRY_STYLESHEET: StylesheetAsset = stylesheet!(
+    "crates/client/ui-leptos/src/geometry.css",
+    "crates/client/ui-leptos/src/geometry.css",
+    "dsh-client-ui-leptos"
+);
 
 pub const BROWSER_SHELL_STYLESHEET: StylesheetAsset = stylesheet!(
     "crates/client/web/src/browser_shell.css",
@@ -115,6 +120,7 @@ pub const REQUIRED_STYLESHEETS: &[StylesheetAsset] = &[
     THEME_SHIKI_STYLESHEET,
     LEPTOS_FOUNDATION_STYLESHEET,
     LEPTOS_SHELL_STYLESHEET,
+    LEPTOS_GEOMETRY_STYLESHEET,
     BROWSER_SHELL_STYLESHEET,
 ];
 
@@ -198,5 +204,6 @@ mod tests {
         assert!(native.contains(&"crates/client/web/assets/base.css"));
         assert!(native.contains(&"crates/client/ui-core/assets/theme/design-platform.css"));
         assert!(native.contains(&"crates/client/ui-leptos/src/shell/shell.css"));
+        assert!(native.contains(&"crates/client/ui-leptos/src/geometry.css"));
     }
 }

@@ -1,0 +1,143 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "hero": {
+    "oracle": {
+      "chipMinHeightPx": 28,
+      "chipPadding": "0 8px",
+      "chipGapPx": 4,
+      "chipFont": "13px/20px",
+      "chipWeight": 500,
+      "workspaceMaxWidth": "min(100%,360px)",
+      "presetMaxWidth": "min(100%,240px)",
+      "presetAnchorMinWidthPx": 54,
+      "iconParticipation": "SVG element is the flex item"
+    },
+    "implemented": {
+      "wrapperRule": ".hs-folder,.hs-chevron,.ap-seatIcon,.ap-chevron{display:contents;line-height:0}",
+      "svgRule": "flex:none",
+      "sourceLine": 5955,
+      "effect": "wrapper inline boxes generate no flex item or baseline strut; child SVGs participate directly as in the oracle"
+    },
+    "result": "exact flex-item participation and oracle chip geometry retained"
+  },
+  "rightSidebar": {
+    "frame": {
+      "implementation": "dsh_client_ui_core::layout::ShellLayout through dsh_client_ui_leptos::shell::AppFrame",
+      "constants": {
+        "centerMinPx": 400,
+        "rightbarMinPx": 300,
+        "rightbarDefaultRatio": 0.45,
+        "rightbarMaxRatio": 0.7,
+        "sidebarDefaultPx": 280,
+        "sidebarCollapsedPx": 56
+      },
+      "presentationStates": [
+        "closed",
+        "body",
+        "fullscreen"
+      ],
+      "reportLine": 2752
+    },
+    "implementedSelectors": {
+      "panel": ".rs-panel",
+      "dockSurface": ".rs-dockSurface",
+      "strip": ".rs-tabStrip",
+      "tabs": ".rs-tab",
+      "guide": ".rs-guide",
+      "files": ".rs-filesPage",
+      "terminal": ".rs-terminalRoot",
+      "browser": ".rs-browserRoot"
+    },
+    "guide": {
+      "gapPx": 14,
+      "padding": "14px 24px",
+      "compassPx": 56,
+      "cardWidthPx": 380,
+      "cardMinHeightPx": 56,
+      "cardPadding": "14px 20px",
+      "cardGapPx": 14,
+      "iconBoxPx": 26,
+      "componentLine": 2305
+    },
+    "strip": {
+      "contentBandPx": 28,
+      "topInsetPx": 10,
+      "padding": "10px 6px 0 10px",
+      "tabHeightPx": 28,
+      "tabMinWidthPx": 80,
+      "tabMaxWidthPx": 170,
+      "tabPadding": "0 10px",
+      "tabTitleGapPx": 5,
+      "chromeButtonPx": 28,
+      "chromeGlyphPx": 15,
+      "componentLine": 2695
+    },
+    "files": {
+      "headerHeightPx": 38,
+      "headerPadding": "0 6px 0 16px",
+      "searchBarHeightPx": 42,
+      "rowVerticalPaddingPx": 5,
+      "rowHorizontalPaddingPx": 10,
+      "rowIconGapPx": 6,
+      "nestedIndentStepPx": 22,
+      "recursiveTree": true,
+      "lazyDirectoryLoading": true,
+      "remoteSearch": true,
+      "settingsPanel": true,
+      "keyboardVerticalNavigation": true,
+      "componentLine": 2337,
+      "treeLine": 1707,
+      "searchLine": 1610,
+      "cssLine": 6409
+    },
+    "browser": {
+      "toolbarHeightPx": 38,
+      "toolbarPadding": "5px 6px",
+      "addressHeightPx": 28,
+      "addressPadding": "0 34px 0 9px",
+      "validation": "exact parseBrowserAddress rules: implicit https, 16384-byte bound, HTTP(S), credentials and exact application-origin refusal",
+      "sandboxToggle": true,
+      "warningStrip": true,
+      "history": true,
+      "componentLine": 2611,
+      "validateLine": 2145,
+      "cssLine": 6646
+    },
+    "terminal": {
+      "screenPaddingPx": 8,
+      "statusPadding": "5px 12px",
+      "emptyGapPx": 16,
+      "emptyPaddingPx": 24,
+      "canonicalMuxAttach": true,
+      "orderedWriteAck": true,
+      "componentLine": 2512,
+      "attachLine": 1994
+    },
+    "bounds": {
+      "maxTabs": 16,
+      "maxFileEntries": 512,
+      "maxTerminalScreenChars": 32768,
+      "browserHistoryEntries": 128,
+      "terminalPendingInputFrames": 64,
+      "terminalInputCharsPerWrite": 1024,
+      "fileTreeDepthClasses": 12,
+      "searchRules": 64
+    }
+  },
+  "validation": {
+    "rustfmt": "cargo fmt --all -- --check exit 0",
+    "wasmCheck": "cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features exit 0",
+    "focusedTests": "cargo test -p dsh-client-ui-core layout:: --lib: 13 passed",
+    "inlineStyleAttributes": 0
+  },
+  "remainingFidelityGaps": [
+    "terminal is an ANSI-stripped text projection rather than xterm.js cell emulation",
+    "dockkit split is bounded and does not implement full drag/float/duplicate tab relocation",
+    "files context-menu slot contributions and preview navigator layouts are not implemented",
+    "browser uses an iframe projection rather than provider-backed electron/webview frame restoration and unknown-address reporting",
+    "guide More menu does not implement the complete discovery/pin registry"
+  ]
+}
