@@ -504,7 +504,55 @@ pub fn transcript_component(
     snapshot: &BrowserTranscriptSnapshot,
     slots: &TranscriptRenderSlots<'_>,
 ) -> BrowserViewNode {
-    BrowserViewNode::element("section")
+    let mut ordered: Vec<(f64, BrowserViewNode)> = Vec::new();
+    for row in &snapshot.rows {
+        let (seq, fallback) = match row {
+            BrowserTranscriptRow::Assistant(row) => (row.anchor_seq, assistant_component(row)),
+            BrowserTranscriptRow::Tool(row) => (row.anchor_seq, tool_component(row)),
+            BrowserTranscriptRow::Surface(row) => (row.seq, surface_component(row)),
+        };
+        let node = if let Some(renderer) = slots.advanced_row_card {
+            renderer(row).unwrap_or(fallback)
+        } else {
+            fallback
+        };
+        ordered.push((seq, node));
+    }
+    for fact in &snapshot.turn_facts {
+        let Some(reason) = fact.end_reason else {
+            continue;
+        };
+        let label = if matches!(
+            reason,
+            BrowserTurnEndReason::Aborted | BrowserTurnEndReason::Interrupted
+        ) {
+            t("en", "message.stopped", &[])
+        } else if reason == BrowserTurnEndReason::Error {
+            t("en", "message.turnProcess.failed", &[])
+        } else if let (Some(start), Some(end)) = (fact.start_time, fact.end_time) {
+            let duration: String =
+                format_run_duration((end - start).max(1000.0) as i64, Locale::detect())
+                    .into_iter()
+                    .map(|part| part.text)
+                    .collect();
+            format!("{}{duration}", t("en", "message.turnProcess.took", &[]))
+        } else {
+            t("en", "message.turnProcess.worked", &[])
+        };
+        ordered.push((
+            fact.end_seq.unwrap_or(f64::MAX),
+            BrowserViewNode::element("footer")
+                .attr("class", "dsh-chat-turn-process")
+                .attr("data-turn", fact.turn.to_string())
+                .attr(
+                    "style",
+                    "display:flex;align-items:center;box-sizing:border-box;width:100%;height:calc(33px + var(--dsh-content-font-delta,0px));padding-bottom:8px;border-bottom:0.5px solid var(--dsw-alias-border-l2);font-size:var(--dsh-content-font-size,14px);line-height:calc(24px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-tertiary);",
+                )
+                .child(BrowserViewNode::text(label)),
+        ));
+    }
+    ordered.sort_by(|left, right| left.0.total_cmp(&right.0));
+    let mut section = BrowserViewNode::element("section")
         .attr("class", "dsh-chat-transcript")
         .attr("data-running", snapshot.running.to_string())
         .attr("data-revision", snapshot.revision.to_string())
@@ -514,55 +562,29 @@ pub fn transcript_component(
             "style",
             "display:flex;flex-direction:column;gap:16px;width:100%;max-width:var(--dsh-chat-content-width,760px);margin:0 auto;",
         )
-        .children(snapshot.rows.iter().map(|row| {
-            if let Some(renderer) = slots.advanced_row_card
-                && let Some(card) = renderer(row)
-            {
-                return card;
-            }
-            match row {
-                BrowserTranscriptRow::Assistant(row) => assistant_component(row),
-                BrowserTranscriptRow::Tool(row) => tool_component(row),
-                BrowserTranscriptRow::Surface(row) => surface_component(row),
-            }
-        }))
-        .children(snapshot.turn_facts.iter().filter_map(|fact| {
-            let reason = fact.end_reason?;
-            let label = if matches!(
-                reason,
-                BrowserTurnEndReason::Aborted | BrowserTurnEndReason::Interrupted
-            ) {
-                t("en", "message.stopped", &[])
-            } else if reason == BrowserTurnEndReason::Error {
-                t("en", "message.turnProcess.failed", &[])
-            } else if let (Some(start), Some(end)) = (fact.start_time, fact.end_time) {
-                let duration: String = format_run_duration((end - start).max(1000.0) as i64, Locale::detect())
-                    .into_iter()
-                    .map(|part| part.text)
-                    .collect();
-                format!("{}{duration}", t("en", "message.turnProcess.took", &[]))
-            } else {
-                t("en", "message.turnProcess.worked", &[])
-            };
-            Some(
-                BrowserViewNode::element("footer")
-                    .attr("class", "dsh-chat-turn-process")
-                    .attr("data-turn", fact.turn.to_string())
-                    .attr(
-                        "style",
-                        "display:flex;align-items:center;box-sizing:border-box;width:100%;height:calc(33px + var(--dsh-content-font-delta,0px));padding-bottom:8px;border-bottom:0.5px solid var(--dsw-alias-border-l2);font-size:var(--dsh-content-font-size,14px);line-height:calc(24px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-tertiary);",
-                    )
-                    .child(BrowserViewNode::text(label)),
-            )
-        }))
-        .child(if snapshot.running {
-            let start = snapshot
-                .turn_facts
-                .iter()
-                .rev()
-                .find(|fact| fact.end_time.is_none())
-                .and_then(|fact| fact.start_time)
-                .unwrap_or_default() as i64;
+        .children(ordered.into_iter().map(|(_, node)| node));
+    if snapshot.running {
+        let start = snapshot
+            .turn_facts
+            .iter()
+            .rev()
+            .find(|fact| fact.end_time.is_none())
+            .and_then(|fact| fact.start_time)
+            .unwrap_or_default() as i64;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis() as i64)
+            .unwrap_or(start);
+        let duration: String = format_run_duration((now - start).max(1000), Locale::detect())
+            .into_iter()
+            .map(|part| part.text)
+            .collect();
+        let label = if start > 0 {
+            t("en", "chat.deepDivingFor", &[("duration", &duration)])
+        } else {
+            t("en", "chat.deepDiving", &[])
+        };
+        section = section.child(
             BrowserViewNode::element("div")
                 .attr("class", "dsh-chat-running-status")
                 .attr("data-start-time", start.to_string())
@@ -570,10 +592,10 @@ pub fn transcript_component(
                     "style",
                     "position:relative;display:flex;align-items:center;gap:6px;height:28px;margin-top:4px;padding-top:4px;border-top:0.5px solid var(--dsw-alias-border-l1);font-size:12px;line-height:calc(22px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-deep-diving);",
                 )
-                .child(BrowserViewNode::text(t("en", "chat.deepDiving", &[])))
-        } else {
-            BrowserViewNode::Empty
-        })
+                .child(BrowserViewNode::text(label)),
+        );
+    }
+    section
 }
 
 /// Render SSR/static HTML for smoke tests and non-hydrated browser loading.
