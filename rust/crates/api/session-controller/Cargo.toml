@@ -18,6 +18,7 @@ dsh-core-tool-executor-native = { path = "../../core/tool-executor-native" }
 dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-session-session-persistence = { path = "../../session/session-persistence" }
 dsh-llm-llm = { path = "../../llm/llm" }
+dsh-llm-llm-retry = { path = "../../llm/llm-retry" }
 dsh-session-query-session-query = { path = "../../session-query/session-query" }
 dsh-llm-token-meter = { path = "../../llm/token-meter" }
 tokio-util = "0.7"

@@ -97,6 +97,7 @@ mod tests {
                 original_dimensions: None,
             },
             offloaded: None,
+            extra: Default::default(),
         }
     }
 
@@ -117,14 +118,16 @@ mod tests {
             vec![
                 ContentBlock::Text {
                     text: "before".into(),
+                    extra: Default::default(),
                 },
                 image(),
                 image(),
                 ContentBlock::Text {
                     text: "after".into(),
+                    extra: Default::default(),
                 },
             ],
-            dsh_llm_llm::units::u085a::MessageSource::User,
+            dsh_llm_llm::units::u085a::MessageSource::user(),
         );
         let projected = offload_message_images(&message, &[1]).unwrap();
         assert_eq!(projected.id(), message.id());
@@ -144,7 +147,7 @@ mod tests {
     fn rejects_already_offloaded_and_missing_occurrences_in_order() {
         let message = create_user_message(
             vec![image()],
-            dsh_llm_llm::units::u085a::MessageSource::User,
+            dsh_llm_llm::units::u085a::MessageSource::user(),
         );
         let projected = offload_message_images(&message, &[0]).unwrap();
         let error = offload_message_images(&projected, &[0]).unwrap_err();

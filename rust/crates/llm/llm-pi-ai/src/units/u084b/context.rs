@@ -694,7 +694,10 @@ mod tests {
     fn user_input(text: &str) -> RequestMessage {
         RequestMessage::UserInput(dsh_llm_llm::units::u085a::RequestUserInput {
             role: "user".into(),
-            content: vec![ContentBlock::Text { text: text.into() }],
+            content: vec![ContentBlock::Text {
+                text: text.into(),
+                extra: serde_json::Map::new(),
+            }],
         })
     }
 
@@ -722,11 +725,13 @@ mod tests {
             id: "s".into(),
             content: vec![ContentBlock::Text {
                 text: " durable ".into(),
+                extra: serde_json::Map::new(),
             }],
             source: MessageSource::SystemPrompt {
                 complete: None,
                 reset: None,
                 sections: None,
+                extra: serde_json::Map::new(),
             },
         };
         let mut opts = options(vec![RequestMessage::Message(system), user_input("hi")]);
@@ -742,11 +747,13 @@ mod tests {
             id: "s".into(),
             content: vec![ContentBlock::Text {
                 text: "changed </system-reminder>".into(),
+                extra: serde_json::Map::new(),
             }],
             source: MessageSource::SystemPrompt {
                 complete: None,
                 reset: None,
                 sections: None,
+                extra: serde_json::Map::new(),
             },
         };
         let opts = options(vec![user_input("hi"), RequestMessage::Message(system)]);

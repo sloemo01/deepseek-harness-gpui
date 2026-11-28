@@ -19,7 +19,7 @@ use dsh_boot_app_boot::units::u093a::env::is_bootstrap_only;
 use dsh_boot_app_boot::units::u093a::{
     ProfileManifest, assert_bundle_platform, bundle_patch_paths, evaluate_plugin_compatibility,
     init_profile, load_overlay_patches, read_profile_manifest, read_profile_version_exemptions,
-    resolve_bundle_dir, resolve_profile_dir,
+    resolve_bundle_dir, resolve_profile_dir, template,
 };
 use dsh_prelude::tokio::{
     self,
@@ -95,8 +95,8 @@ pub struct PackageOperationOptions {
     pub lookup_timeout_ms: Option<u64>,
     pub expected: Option<ExpectedPackage>,
     /// Runtime version used by the compatibility evaluator. The application
-    /// integration supplies its real package version; `0.0.0` matches the
-    /// migration crate default when no embedder wires one.
+    /// integration supplies the oracle package version by default; embedders can
+    /// override it explicitly.
     pub runtime_version: String,
 }
 
@@ -115,7 +115,7 @@ impl Default for PackageOperationOptions {
             idle_timeout_ms: None,
             lookup_timeout_ms: None,
             expected: None,
-            runtime_version: "0.0.0".into(),
+            runtime_version: dsh_boot_app_boot::units::u093a::dsh_runtime_version(),
         }
     }
 }
@@ -1129,7 +1129,12 @@ pub async fn run_plugin_command(
         lock_path,
         || async {
             if !dir.join("package.json").exists() {
-                init_profile(&dir, &context.profile, &[]).map_err(|e| e.to_string())?;
+                init_profile(
+                    &dir,
+                    &context.profile,
+                    template(&context.profile).unwrap_or(&["@deepseek-ai/dsh-base"]),
+                )
+                .map_err(|e| e.to_string())?;
                 if let Some(callback) = &options.on_output {
                     callback(
                         &format!(

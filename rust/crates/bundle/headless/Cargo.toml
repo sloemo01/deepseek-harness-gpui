@@ -10,5 +10,16 @@ dsh-prelude = { path = "../../prelude" }
 dsh-boot-cmdline = { path = "../../boot/cmdline" }
 dsh-cordis = { path = "../../cordis" }
 dsh-vendor-loader = { path = "../../vendor/loader" }
+dsh-core = { path = "../../core" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-agent-default-model = { path = "../../core/agent-default-model" }
+dsh-core-session = { path = "../../core/session" }
+dsh-core-tools = { path = "../../core/tools" }
+dsh-core-system-prompt = { path = "../../core/system-prompt" }
+dsh-core-agent-loop = { path = "../../core/agent-loop" }
+dsh-api-session-controller = { path = "../../api/session-controller" }
+dsh-session-session-persistence = { path = "../../session/session-persistence" }
+async-trait = { workspace = true }
+tokio = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -46,6 +46,16 @@ pub struct PiUsage {
     pub output: u64,
     pub cache_read: u64,
     pub cache_write: u64,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        rename = "cacheWrite1h"
+    )]
+    pub cache_write_1h: Option<u64>,
+    /// Provider-reported reasoning subset of `output`; absent when the provider
+    /// exposes no reasoning breakdown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<u64>,
     pub total_tokens: u64,
     pub cost: PiCost,
 }
@@ -58,6 +68,8 @@ impl PiUsage {
             cache_read: 0,
             cache_write: 0,
             total_tokens: 0,
+            cache_write_1h: None,
+            reasoning: None,
             cost: PiCost::zero(),
         }
     }

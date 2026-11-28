@@ -17,8 +17,8 @@ pub use json_stream::{
 };
 pub use runner::{
     ADOPTABLE_HEADER_FIELDS_ARE_STRUCTURAL, HeadlessConfig, RUNNER_INJECT, RUNNER_PLUGIN_NAME,
-    ReasoningRenderer, RunExit, assert_adoptable, current_preset, failure_output, resolve_task,
-    terminal_exit, validate_config,
+    ReasoningRenderer, RunExit, assert_adoptable, current_preset, failure_output,
+    register_headless_runner, resolve_task, terminal_exit, validate_config,
 };
 pub use startup::{
     APPROVAL_POLICIES, HEADLESS_STARTUP_SERVICE, HeadlessStartupValues, PLUGIN_NAME, StartupError,

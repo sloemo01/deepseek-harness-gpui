@@ -20,6 +20,25 @@ use dsh_prelude::{
     serde_json::{Map, Value},
     thiserror,
 };
+
+/// Host operations exposed to one in-flight JavaScript tool execution.
+///
+/// Implementations live on the native side of the mirror and own the live
+/// Agent/Session objects that cannot cross the JSON transport. Method names
+/// are oracle service methods (`workingDirectory.ensure`, for example); the
+/// worker invokes them only while the owning tool execution is active.
+#[async_trait]
+pub trait JsToolInvocationHost: Send + Sync {
+    /// Invoke one oracle service method. Arguments and results are lossless
+    /// JSON values; object identity facts needed by the implementation are
+    /// resolved from the invocation captured on the native side.
+    async fn invoke_service(
+        &self,
+        service: &str,
+        method: &str,
+        args: Value,
+    ) -> Result<Value, String>;
+}
 use std::{borrow::Cow, collections::BTreeMap, path::PathBuf, sync::Arc};
 
 /// Current protocol version of the JS compatibility bridge facade.
@@ -27,6 +46,30 @@ pub const JS_BRIDGE_PROTOCOL_VERSION: u32 = 1;
 
 /// Canonical Cordis service key under which a [`JsBridge`] handle is registered.
 pub const JS_BRIDGE_SERVICE_KEY: &str = "cordis.jsBridge";
+
+/// Canonical Cordis service key under which a [`JsToolMirror`] implementation
+/// is mounted by the owning native tools composition. When present,
+/// [`JsBridgePlugin`] mirrors captured tool registrations into it during
+/// activation, exactly where the oracle's `ctx.tools.register` commits.
+pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
+
+/// Native mirror sink for captured JS tool registrations.
+///
+/// Implemented by the canonical tool-registry owner (see
+/// `dsh-core-tools::units::u022a::js_mirror`); the cordis crate deliberately
+/// depends on none of the tool wire types, so the registry side implements
+/// this object-safe seam.
+pub trait JsToolMirror: Send + Sync {
+    /// Mirror one captured registration into the native registry. The
+    /// implementation retains the registration ownership for exactly the
+    /// native runtime lifetime and dispatches execution back through `bridge`.
+    fn mirror_tool(&self, capture: &JsToolCapture, bridge: Arc<dyn JsBridge>)
+    -> Result<(), String>;
+}
+
+/// Sized service wrapper publishing one [`JsToolMirror`] on a native
+/// [`crate::Context`] (trait objects cannot be provided directly).
+pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);
 
 /// Version tag exposed by every [`JsBridge`] implementation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -296,6 +339,83 @@ pub struct JsLogRecord {
     pub message: String,
 }
 
+/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+///
+/// Function-valued facets (execute, render, presenters) stay live inside the
+/// bridge backend under `callback_id`; every serialized facet is the exact
+/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsToolCapture {
+    pub callback_id: String,
+    pub name: String,
+    pub description: String,
+    pub parameters: Map<String, Value>,
+    pub output_schema: Value,
+    #[serde(default)]
+    pub timeout_ms: Option<f64>,
+    #[serde(default)]
+    pub defer_loading: Option<bool>,
+    #[serde(default)]
+    pub has_render: bool,
+}
+
+/// One system-prompt section captured from a JS plugin's
+/// `ctx.systemPrompt.section` call. The `text` callback stays inside the
+/// bridge backend under `callback_id` when the section text is dynamic.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsPromptSectionCapture {
+    pub callback_id: String,
+    pub name: String,
+    #[serde(default)]
+    pub order: Option<f64>,
+    #[serde(default)]
+    pub static_text: Option<String>,
+    #[serde(default)]
+    pub retirement: Option<String>,
+}
+
+/// Facts about one tool invocation as seen by the oracle `ToolRunContext`.
+/// Serializable identity and cancellation facts cross the bridge; the worker
+/// reconstructs the operative `exec` surface (signal, deferContext,
+/// concludeTurn) around them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsToolExecFacts {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub call_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root_call_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+/// Outcome of invoking one JS tool `execute` callback.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsToolInvokeOutcome {
+    pub value: Value,
+    #[serde(default)]
+    pub deferred_contexts: Vec<Value>,
+    #[serde(default)]
+    pub concludes_turn: bool,
+}
+
 /// Result of activating one JS plugin inside the bridge backend.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JsActivation {
@@ -305,6 +425,10 @@ pub struct JsActivation {
     pub provided_services: BTreeMap<String, Value>,
     pub effect_count: usize,
     pub logs: Vec<JsLogRecord>,
+    #[serde(default)]
+    pub tool_captures: Vec<JsToolCapture>,
+    #[serde(default)]
+    pub prompt_section_captures: Vec<JsPromptSectionCapture>,
 }
 
 /// Outcome of disposing one JS plugin activation.
@@ -353,6 +477,57 @@ pub trait JsBridge: Send + Sync {
 
     /// Dispose an active JS plugin, running its JS-side `ctx.effect` disposers LIFO.
     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError>;
+
+    /// Invoke one captured tool's `execute` callback inside the bridge backend.
+    ///
+    /// `invocation_id` correlates cooperative cancellation through
+    /// [`JsBridge::abort_invocation`]; `facts` carries the serializable
+    /// `ToolRunContext` identity.
+    async fn invoke_tool(
+        &self,
+        callback_id: &str,
+        invocation_id: &str,
+        args: Value,
+        facts: JsToolExecFacts,
+        host: Option<Arc<dyn JsToolInvocationHost>>,
+    ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+        let _ = (callback_id, invocation_id, args, facts, host);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_tool",
+            reason: format!(
+                "{} backend does not capture tool callbacks",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Cooperatively abort one in-flight tool invocation.
+    async fn abort_invocation(
+        &self,
+        invocation_id: &str,
+        reason: Option<String>,
+    ) -> Result<(), JsBridgeError> {
+        let _ = (invocation_id, reason);
+        Ok(())
+    }
+
+    /// Invoke one captured tool's `output.render` callback. Rendering is
+    /// pure and synchronous in the oracle, so no invocation tracking applies.
+    async fn render_tool(
+        &self,
+        callback_id: &str,
+        args: Value,
+        value: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, args, value);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "render_tool",
+            reason: format!(
+                "{} backend does not capture tool callbacks",
+                self.backend_name()
+            ),
+        })
+    }
 
     /// Dispose any remaining activations and release backend resources.
     async fn shutdown(&self) -> Result<(), JsBridgeError>;
@@ -670,7 +845,24 @@ impl Plugin for JsBridgePlugin {
             }
         })?;
 
-        // 7. Publish JS-provided services onto the native Rust Context (rolls back on collision).
+        // 7. Mirror captured native-service registrations. In the oracle the
+        //    registration commits inside `apply` itself, so a mirror failure
+        //    must fail the activation and roll the JS side back through the
+        //    effect installed above. When no mirror is mounted the captures
+        //    stay inside the worker and tools remain unreachable natively;
+        //    that composition gap is loud in boot diagnostics rather than here.
+        if !activation.tool_captures.is_empty()
+            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+        {
+            for capture in &activation.tool_captures {
+                mirror
+                    .0
+                    .mirror_tool(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+        }
+
+        // 8. Publish JS-provided services onto the native Rust Context (rolls back on collision).
         for (service_key, value) in activation.provided_services {
             ctx.provide_dynamic(service_key, Arc::new(JsServiceValue(value)))?;
         }
@@ -1142,6 +1334,64 @@ export default class DemoService {
         assert_eq!(
             runtime.get_str::<JsServiceValue>("demoService").unwrap().0,
             json!({ "label": "native-compat" })
+        );
+
+        runtime.shutdown().await;
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn js_plugin_providing_densely_shared_service_mesh_completes_activation_bounded() {
+        // A service value whose object graph is a heavily cross-referenced
+        // acyclic mesh expands combinatorially when every shared reference is
+        // serialized per path (3^24 expansions below). Activation must still
+        // complete promptly, and the published projection collapses the
+        // runaway subtrees rather than ballooning the worker, the frame and
+        // the host past multiple GiB — the boot-time memory explosion this
+        // regression test pins.
+        let dir = temp_dir("mesh");
+        fs::write(
+            dir.join("mesh.mjs"),
+            r#"
+export const name = 'mesh';
+export function apply(ctx) {
+  let level = [{ a: 1 }, { a: 2 }, { a: 3 }];
+  for (let i = 0; i < 24; i += 1) {
+    level = [
+      { x: level[0], y: level[1], z: level[2] },
+      { x: level[1], y: level[2], z: level[0] },
+      { x: level[2], y: level[0], z: level[1] },
+    ];
+  }
+  ctx.provide('meshService', { root: level[0], other: level[1] });
+  ctx.provide('smallService', { plain: true, count: 3 });
+}
+"#,
+        )
+        .unwrap();
+
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        let mesh = JsBridgePlugin::new(
+            JsPluginSpec::new("mesh", "./mesh.mjs")
+                .with_base_url(dir.to_string_lossy().into_owned()),
+        );
+        tokio::time::timeout(std::time::Duration::from_secs(30), runtime.mount(&mesh))
+            .await
+            .expect("mesh activation must complete within the activation deadline")
+            .unwrap();
+
+        let small = runtime.get_str::<JsServiceValue>("smallService").unwrap();
+        assert_eq!(small.0, json!({ "plain": true, "count": 3 }));
+        let mesh_value = &runtime.get_str::<JsServiceValue>("meshService").unwrap().0;
+        let serialized = serde_json::to_string(mesh_value).unwrap();
+        assert!(
+            serialized.len() <= 8 * 1024 * 1024,
+            "mesh projection serialized to {} bytes",
+            serialized.len()
         );
 
         runtime.shutdown().await;

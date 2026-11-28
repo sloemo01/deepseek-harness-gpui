@@ -160,7 +160,10 @@ mod tests {
         );
         let raw = serde_json::to_value(&state).unwrap();
         let message = create_assistant_message(
-            vec![ContentBlock::Reasoning { text: "why".into() }],
+            vec![ContentBlock::Reasoning {
+                text: "why".into(),
+                extra: Default::default(),
+            }],
             "p",
             "m",
             Some(raw),

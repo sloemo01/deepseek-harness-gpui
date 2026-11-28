@@ -4,7 +4,7 @@
 //! the migrated Workspace/Session domain implementations. It registers real
 //! Remote methods; it does not implement a parallel browser protocol.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -49,6 +49,9 @@ use dsh_api_session_controller::units::u003::wire::{
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
 };
+use dsh_api_settings_controller::units::u006b::{
+    self as settings_controller, SettingsController, StaticServiceLocator,
+};
 use dsh_api_terminal_controller::units::u004b::controller::{
     TerminalController, TerminalControllerConfig, TerminalControllerError,
 };
@@ -69,7 +72,8 @@ use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
 use dsh_core_session::units::u023a::SessionEventInput;
-use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
+use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, HarnessError, define_tool};
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
 use dsh_host_directory_picker_auto::units::u005b::{
     DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
@@ -101,7 +105,9 @@ use futures::stream::{BoxStream, StreamExt};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use tokio::io::AsyncReadExt;
 use tokio::sync::{Mutex as AsyncMutex, Mutex, broadcast};
+use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken as TokioCancellationToken;
 
 use crate::account_backend::AccountBackend;
@@ -139,6 +145,22 @@ fn serving_failure(
         _ => serde_json::Map::new(),
     };
     RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+fn settings_controller_failure(error: settings_controller::RemoteFailure) -> RemoteFailure {
+    let details = match error.details {
+        Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+fn settings_controller_result<T: Serialize>(
+    result: Result<T, settings_controller::RemoteFailure>,
+) -> Result<Value, RemoteFailure> {
+    result
+        .map_err(settings_controller_failure)
+        .and_then(|value| encode(value))
 }
 
 /// Oracle `principalOf`: the caller principal only when it is not the owner.
@@ -599,9 +621,52 @@ fn decode<T: DeserializeOwned>(
     serde_json::from_value(value).map_err(|error| bad_request(format!("invalid {what}: {error}")))
 }
 
+fn decode_optional<T: DeserializeOwned>(
+    args: &[Value],
+    index: usize,
+    what: &str,
+) -> Result<Option<T>, RemoteFailure> {
+    match args.get(index) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => serde_json::from_value(value.clone())
+            .map(Some)
+            .map_err(|error| bad_request(format!("invalid {what}: {error}"))),
+    }
+}
+
 fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
     serde_json::to_value(value)
         .map_err(|error| internal(format!("result serialization failed: {error}")))
+}
+
+const SETTINGS_DOCUMENT_MAX_BYTES: usize = 1024 * 1024;
+const SETTINGS_RETIRED_REVISION_LIMIT: usize = 1024;
+const SETTINGS_WATCH_INTERVAL: Duration = Duration::from_millis(100);
+
+/// RAII owner for the settings document observer. The task is aborted when the
+/// last backend clone releases this owner; it never keeps the backend alive.
+struct SettingsFileWatch {
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl SettingsFileWatch {
+    fn spawn(
+        file: Arc<PathBuf>,
+        state: Arc<SyncMutex<Value>>,
+        events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+        io: Arc<AsyncMutex<()>>,
+    ) -> Self {
+        let task = tokio::spawn(async move {
+            watch_settings_file(file, state, events, io).await;
+        });
+        Self { task }
+    }
+}
+
+impl Drop for SettingsFileWatch {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
 }
 
 #[derive(Clone)]
@@ -609,13 +674,15 @@ pub(crate) struct SettingsBackend {
     file: Arc<PathBuf>,
     pub(crate) state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    io: Arc<AsyncMutex<()>>,
+    _watch: Arc<SettingsFileWatch>,
 }
 
 fn settings_defaults() -> Value {
     json!({
         "ui-settings-general": {"welcomeNoticeVersion": null},
         "ui-settings-models": {"credentialOnboarding": null},
-        "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": {"transcriptView": "compact", "performanceUsage": "compact"}, "developerTools": false},
+        "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": "compact", "developerTools": false},
         "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
         "ui-conversation": {"busyEnter": "queue"},
         "ui-settings": {"enabled": false},
@@ -639,14 +706,204 @@ fn merge_json(target: &mut Value, patch: Value) {
     }
 }
 
+async fn read_settings_document_bytes(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    let file = match tokio::fs::File::open(path).await {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    let mut bytes = Vec::new();
+    file.take((SETTINGS_DOCUMENT_MAX_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|error| error.to_string())?;
+    if bytes.len() > SETTINGS_DOCUMENT_MAX_BYTES {
+        return Err(format!(
+            "settings document exceeds the {} byte budget",
+            SETTINGS_DOCUMENT_MAX_BYTES
+        ));
+    }
+    Ok(Some(bytes))
+}
+
+/// Project the durable document into the complete namespace value set it
+/// represents. Revision metadata stays service-owned: a hand edit cannot move
+/// the conflict clock backwards or forwards without changing a value.
+fn parse_external_settings_document(
+    bytes: Option<&[u8]>,
+) -> Result<BTreeMap<String, Value>, String> {
+    let document = match bytes {
+        None => json!({}),
+        Some(bytes) => serde_json::from_slice::<Value>(bytes)
+            .map_err(|error| format!("invalid settings store: {error}"))?,
+    };
+    let document = document
+        .as_object()
+        .ok_or_else(|| "invalid settings store: root must be an object".to_owned())?;
+    let mut rows = BTreeMap::new();
+    for (ns, value) in settings_defaults().as_object().expect("defaults object") {
+        rows.insert(ns.clone(), value.clone());
+    }
+    for (ns, row) in document {
+        let row = row.as_object().ok_or_else(|| {
+            format!("invalid settings store: namespace \"{ns}\" must be an object")
+        })?;
+        if !row.contains_key("value") {
+            return Err(format!(
+                "invalid settings store: namespace \"{ns}\" has no value"
+            ));
+        }
+        rows.insert(ns.clone(), row.get("value").cloned().unwrap_or(Value::Null));
+    }
+    Ok(rows)
+}
+
+fn advanced_revision(revision: u64) -> u64 {
+    revision.saturating_add(1)
+}
+
+/// Atomically adopt one complete external document and return revisioned
+/// namespace change notifications. `retired` carries revisions across removal
+/// and re-addition, matching the oracle Settings service's memory of inactive
+/// namespaces without persisting that clock into the user-editable document.
+fn apply_external_settings_rows(
+    state: &Arc<SyncMutex<Value>>,
+    incoming: BTreeMap<String, Value>,
+    retired: &mut BTreeMap<String, u64>,
+) -> Vec<(String, u64)> {
+    let mut rows = state.lock().expect("settings state poisoned");
+    let object = rows.as_object_mut().expect("settings object");
+    let current = object
+        .iter()
+        .map(|(ns, row)| {
+            (
+                ns.clone(),
+                (
+                    row.get("value").cloned(),
+                    row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                ),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let names = current
+        .keys()
+        .cloned()
+        .chain(incoming.keys().cloned())
+        .collect::<BTreeSet<_>>();
+    let mut next = serde_json::Map::new();
+    let mut changes = Vec::new();
+    for ns in names {
+        match (current.get(&ns), incoming.get(&ns)) {
+            (Some((previous_value, previous_revision)), Some(value)) => {
+                let unchanged = previous_value.as_ref() == Some(value);
+                let revision = if unchanged {
+                    *previous_revision
+                } else {
+                    advanced_revision(*previous_revision)
+                };
+                if !unchanged {
+                    changes.push((ns.clone(), revision));
+                }
+                next.insert(ns, json!({"value": value, "revision": revision}));
+            }
+            (None, Some(value)) => {
+                let revision = retired.remove(&ns).map(advanced_revision).unwrap_or(0);
+                changes.push((ns.clone(), revision));
+                next.insert(ns, json!({"value": value, "revision": revision}));
+            }
+            (Some((_, previous_revision)), None) => {
+                let revision = advanced_revision(*previous_revision);
+                // Arbitrary file keys can churn forever; cap the oracle's inactive-namespace
+                // memory rather than letting an adversarial document sequence grow the task.
+                if retired.len() >= SETTINGS_RETIRED_REVISION_LIMIT {
+                    retired.clear();
+                }
+                retired.insert(ns.clone(), revision);
+                changes.push((ns, revision));
+            }
+            (None, None) => {}
+        }
+    }
+    *object = next;
+    changes
+}
+
+fn publish_settings_changes(
+    events: &Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    changes: Vec<(String, u64)>,
+) {
+    let Some(broker) = events
+        .lock()
+        .expect("settings events poisoned")
+        .as_ref()
+        .cloned()
+    else {
+        return;
+    };
+    for (ns, revision) in changes {
+        broker.publish_notification(
+            "settings/document-updated",
+            vec![json!(ns), json!(revision)],
+        );
+    }
+}
+
+fn warn_settings_reload_once(last_error: &mut Option<String>, error: String) {
+    if last_error.as_ref() != Some(&error) {
+        tracing::warn!(%error, "settings document reload failed");
+        *last_error = Some(error);
+    }
+}
+
+/// Poll the exact document path, including deletion and recreation. Polling
+/// mirrors the native HMR watcher and keeps this observer platform-neutral;
+/// reads are byte-capped, serialized against service writes, and owned by the
+/// backend's RAII watch handle.
+async fn watch_settings_file(
+    file: Arc<PathBuf>,
+    state: Arc<SyncMutex<Value>>,
+    events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    io: Arc<AsyncMutex<()>>,
+) {
+    let mut interval = tokio::time::interval(SETTINGS_WATCH_INTERVAL);
+    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut observed = None::<Option<Vec<u8>>>;
+    let mut retired = BTreeMap::new();
+    let mut last_error = None;
+    loop {
+        interval.tick().await;
+        let _serialized = io.lock().await;
+        let bytes = match read_settings_document_bytes(&file).await {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                warn_settings_reload_once(&mut last_error, error);
+                continue;
+            }
+        };
+        if observed.as_ref() == Some(&bytes) {
+            continue;
+        }
+        observed = Some(bytes.clone());
+        let incoming = match parse_external_settings_document(bytes.as_deref()) {
+            Ok(incoming) => incoming,
+            Err(error) => {
+                warn_settings_reload_once(&mut last_error, error);
+                continue;
+            }
+        };
+        let changes = apply_external_settings_rows(&state, incoming, &mut retired);
+        publish_settings_changes(&events, changes);
+        last_error = None;
+    }
+}
+
 impl SettingsBackend {
     async fn open(state_root: &Path) -> Result<Self, String> {
         let file = state_root.join("settings.json");
-        let mut rows = match tokio::fs::read_to_string(&file).await {
-            Ok(text) => serde_json::from_str::<Value>(&text)
+        let mut rows = match read_settings_document_bytes(&file).await? {
+            Some(bytes) => serde_json::from_slice::<Value>(&bytes)
                 .map_err(|error| format!("invalid settings store: {error}"))?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => json!({}),
-            Err(error) => return Err(error.to_string()),
+            None => json!({}),
         };
         if !rows.is_object() {
             return Err("invalid settings store: root must be an object".into());
@@ -657,10 +914,22 @@ impl SettingsBackend {
                 .entry(ns.clone())
                 .or_insert_with(|| json!({"value": value, "revision": 0}));
         }
+        let file = Arc::new(file);
+        let state = Arc::new(SyncMutex::new(rows));
+        let events = Arc::new(SyncMutex::new(None));
+        let io = Arc::new(AsyncMutex::new(()));
+        let watch = Arc::new(SettingsFileWatch::spawn(
+            file.clone(),
+            state.clone(),
+            events.clone(),
+            io.clone(),
+        ));
         let backend = Self {
-            file: Arc::new(file),
-            state: Arc::new(SyncMutex::new(rows)),
-            events: Arc::new(SyncMutex::new(None)),
+            file,
+            state,
+            events,
+            io,
+            _watch: watch,
         };
         backend.persist().await.map_err(|error| error.message)?;
         Ok(backend)
@@ -680,31 +949,7 @@ impl SettingsBackend {
         })
     }
 
-    fn describe(&self) -> Result<Value, RemoteFailure> {
-        let rows = self.state.lock().expect("settings state poisoned");
-        let mut namespaces = rows
-            .as_object()
-            .map(|rows| {
-                rows.iter()
-                    .map(|(ns, row)| {
-                        Self::namespace_row(
-                            ns,
-                            row.get("value").unwrap_or(&Value::Null),
-                            row.get("revision").and_then(Value::as_u64).unwrap_or(0),
-                        )
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-        namespaces.sort_by(|left, right| {
-            left.get("ns")
-                .and_then(Value::as_str)
-                .cmp(&right.get("ns").and_then(Value::as_str))
-        });
-        Ok(json!({"writable": true, "hasDocument": true, "namespaces": namespaces}))
-    }
-
-    async fn persist(&self) -> Result<(), RemoteFailure> {
+    async fn persist_unlocked(&self) -> Result<(), RemoteFailure> {
         let text =
             serde_json::to_string_pretty(&*self.state.lock().expect("settings state poisoned"))
                 .map_err(|error| internal(error.to_string()))?;
@@ -717,6 +962,11 @@ impl SettingsBackend {
             .map_err(|error| internal(error.to_string()))
     }
 
+    async fn persist(&self) -> Result<(), RemoteFailure> {
+        let _serialized = self.io.lock().await;
+        self.persist_unlocked().await
+    }
+
     fn set_event_broker(&self, broker: RemoteEventBroker) {
         *self.events.lock().expect("settings events poisoned") = Some(broker);
     }
@@ -727,6 +977,7 @@ impl SettingsBackend {
         expected: Option<u64>,
         change: impl FnOnce(&mut Value) -> Result<(), RemoteFailure>,
     ) -> Result<Value, RemoteFailure> {
+        let _serialized = self.io.lock().await;
         let namespace = ns.clone();
         {
             let mut rows = self.state.lock().expect("settings state poisoned");
@@ -764,9 +1015,9 @@ impl SettingsBackend {
                     error.details,
                 )
             })?;
-            row["revision"] = json!(revision + 1);
+            row["revision"] = json!(advanced_revision(revision));
         }
-        self.persist().await?;
+        self.persist_unlocked().await?;
         let (value, revision) = {
             let rows = self.state.lock().expect("settings state poisoned");
             let row = rows
@@ -777,17 +1028,7 @@ impl SettingsBackend {
                 row.get("revision").and_then(Value::as_u64).unwrap_or(0),
             )
         };
-        if let Some(broker) = self
-            .events
-            .lock()
-            .expect("settings events poisoned")
-            .as_ref()
-        {
-            broker.publish_notification(
-                "settings/document-updated",
-                vec![json!(namespace), json!(revision)],
-            );
-        }
+        publish_settings_changes(&self.events, vec![(namespace.clone(), revision)]);
         Ok(Self::namespace_row(&namespace, &value, revision))
     }
 
@@ -875,6 +1116,111 @@ impl SettingsBackend {
     }
 }
 
+fn settings_write_error(error: RemoteFailure, ns: &str) -> settings_controller::SettingsWriteError {
+    if error.code == "settings/conflict" {
+        let expected = error
+            .details
+            .get("expected")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let actual = error
+            .details
+            .get("actual")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        return settings_controller::SettingsWriteError::Conflict(
+            settings_controller::SettingsConflictFacts {
+                message: format!(
+                    "settings namespace \"{ns}\" changed since it was read (expected revision {expected}, now {actual})"
+                ),
+                expected,
+                actual,
+            },
+        );
+    }
+    settings_controller::SettingsWriteError::Rejected(error.message)
+}
+
+#[async_trait]
+impl settings_controller::SettingsFormsPort for SettingsBackend {
+    fn writable(&self) -> bool {
+        true
+    }
+
+    fn describe_redacted(&self) -> Result<Vec<settings_controller::SettingsDescriptor>, String> {
+        let rows = self.state.lock().expect("settings state poisoned");
+        let mut namespaces = rows
+            .as_object()
+            .map(|rows| {
+                rows.iter()
+                    .map(|(ns, row)| settings_controller::SettingsDescriptor {
+                        ns: ns.clone(),
+                        auto_generate: false,
+                        schema: json!({"type": "object"}),
+                        value: row.get("value").cloned().unwrap_or(Value::Null),
+                        base: row.get("value").cloned(),
+                        user: row.get("value").cloned(),
+                        revision: row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                        applies: settings_controller::SettingsApplies::Live,
+                        secrets: Some(Vec::new()),
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        namespaces.sort_by(|left, right| left.ns.cmp(&right.ns));
+        Ok(namespaces)
+    }
+
+    async fn update(
+        &self,
+        ns: &str,
+        patch: serde_json::Map<String, Value>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        SettingsBackend::update(self, ns.to_owned(), Value::Object(patch), expected_revision)
+            .await
+            .map(|_| ())
+            .map_err(|error| settings_write_error(error, ns))
+    }
+
+    async fn replace(
+        &self,
+        ns: &str,
+        section: serde_json::Map<String, Value>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        SettingsBackend::replace(
+            self,
+            ns.to_owned(),
+            Value::Object(section),
+            expected_revision,
+        )
+        .await
+        .map(|_| ())
+        .map_err(|error| settings_write_error(error, ns))
+    }
+
+    async fn mutate(
+        &self,
+        ns: &str,
+        ops: Vec<settings_controller::SettingsPathOpView>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        let ops = serde_json::to_value(ops).map_err(|error| {
+            settings_controller::SettingsWriteError::Rejected(error.to_string())
+        })?;
+        SettingsBackend::mutate(self, ns.to_owned(), ops, expected_revision)
+            .await
+            .map(|_| ())
+            .map_err(|error| settings_write_error(error, ns))
+    }
+
+    async fn prepare_document(&self) -> Result<String, String> {
+        Ok(self.file.to_string_lossy().into_owned())
+    }
+}
+
+#[derive(Clone)]
 struct CredentialsBackend {
     provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
 }
@@ -921,59 +1267,70 @@ impl CredentialsBackend {
             provider: Arc::new(provider),
         })
     }
+}
 
-    fn reference(
+#[async_trait]
+impl settings_controller::CredentialProviderPort for CredentialsBackend {
+    async fn describe(
+        &self,
         reference: &str,
-    ) -> Result<dsh_credentials_credentials::units::u007a::CredentialRef, RemoteFailure> {
-        dsh_credentials_credentials::units::u007a::CredentialRef::new(reference)
-            .map_err(|error| bad_request(error.to_string()))
-    }
-
-    async fn describe(&self, refs: Vec<String>) -> Result<Value, RemoteFailure> {
-        if refs.len() > 64 {
-            return Err(bad_request(
-                "credentials describe accepts at most 64 references",
-            ));
-        }
-        let mut result = serde_json::Map::new();
-        for reference in refs {
-            let parsed = Self::reference(&reference)?;
-            let info = self
-                .provider
-                .describe(&parsed)
-                .await
-                .map_err(|error| internal(error.to_string()))?;
-            result.insert(reference, encode(info)?);
-        }
-        Ok(Value::Object(result))
-    }
-
-    async fn set(&self, reference: String, value: String) -> Result<(), RemoteFailure> {
-        let parsed = Self::reference(&reference)?;
-        self.provider.set(&parsed, &value).await.map_err(|error| {
-            RemoteFailure::with_details(
-                "credential/rejected",
-                error.to_string(),
-                json!({"ref": reference})
-                    .as_object()
-                    .expect("details object")
-                    .clone(),
-            )
+    ) -> Result<settings_controller::CredentialInfo, String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        let info = self
+            .provider
+            .describe(&reference)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(settings_controller::CredentialInfo {
+            configured: info.configured,
+            source: info.source,
+            writable: info.writable,
+            masked: info.masked,
         })
     }
 
-    async fn unset(&self, reference: String) -> Result<(), RemoteFailure> {
-        let parsed = Self::reference(&reference)?;
-        self.provider.unset(&parsed).await.map_err(|error| {
-            RemoteFailure::with_details(
-                "credential/rejected",
-                error.to_string(),
-                json!({"ref": reference})
-                    .as_object()
-                    .expect("details object")
-                    .clone(),
-            )
-        })
+    async fn set(&self, reference: &str, value: &str) -> Result<(), String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        self.provider
+            .set(&reference, value)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    async fn unset(&self, reference: &str) -> Result<(), String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        self.provider
+            .unset(&reference)
+            .await
+            .map_err(|error| error.to_string())
+    }
+}
+
+struct ScopedSettingsCancellation {
+    token: settings_controller::CancelToken,
+    forward_task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for ScopedSettingsCancellation {
+    fn drop(&mut self) {
+        self.forward_task.abort();
+        self.token.cancel();
+    }
+}
+
+fn settings_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> ScopedSettingsCancellation {
+    let token = settings_controller::CancelToken::new();
+    let gateway = signal.clone();
+    let forwarded = token.clone();
+    let forward_task = tokio::spawn(async move {
+        gateway.wait().await;
+        forwarded.cancel();
+    });
+    ScopedSettingsCancellation {
+        token,
+        forward_task,
     }
 }
 
@@ -1083,6 +1440,7 @@ pub struct BrowserBackendOptions {
     pub documents_directory: Option<String>,
     pub documents_lookup_timeout: Duration,
     pub directory_picker: DirectoryPickerBackendKind,
+    pub legacy_tools: Option<LegacyToolingConfig>,
 }
 
 impl Default for BrowserBackendOptions {
@@ -1091,8 +1449,32 @@ impl Default for BrowserBackendOptions {
             documents_directory: None,
             documents_lookup_timeout: Duration::from_secs(10),
             directory_picker: DirectoryPickerBackendKind::Browse,
+            legacy_tools: None,
         }
     }
+}
+
+/// Oracle legacy-tooling composition for the command plane.
+///
+/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+/// against the live runtime. In the hybrid composition they execute inside
+/// the isolated Node compatibility worker; `entries` activate in order
+/// (service providers before consumers, exactly like the oracle tree) and
+/// their `ctx.tools.register` calls mirror into the command plane's native
+/// registry. `payload_root` is a materialized legacy payload directory
+/// containing `node_modules` (see `apps/dsh/src/assets/
+/// legacy-payload-materializer.mjs`).
+#[derive(Debug, Clone)]
+pub struct LegacyToolingConfig {
+    pub payload_root: PathBuf,
+    pub entries: Vec<LegacyToolingEntry>,
+}
+
+#[derive(Debug, Clone)]
+pub struct LegacyToolingEntry {
+    pub id: String,
+    pub specifier: String,
+    pub config: Value,
 }
 
 fn bridged_tokio_cancellation(
@@ -1135,6 +1517,340 @@ fn bridged_browse_cancellation(
     (local, bridge)
 }
 
+/// Oracle-faithful foreground `bash` tool surface used by the native browser
+/// command plane while the legacy JavaScript compatibility lane is migrated.
+/// It executes through the real shell and preserves the oracle's model-visible
+/// output markers for foreground completion and timeout.
+fn bash_result_text(value: &Value) -> String {
+    let stream = |key: &str| {
+        value
+            .get(key)
+            .and_then(|stream| stream.get("text"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let mut body = stream("stdout");
+    let stderr = stream("stderr");
+    if !stderr.is_empty() {
+        if !body.is_empty() && !body.ends_with('\n') {
+            body.push('\n');
+        }
+        body.push_str("[stderr]\n");
+        body.push_str(&stderr);
+    }
+    if body.is_empty() {
+        body.push_str("(no output)");
+    }
+    let mut markers = Vec::new();
+    if value.get("timedOut").and_then(Value::as_bool) == Some(true) {
+        markers.push(format!(
+            "[timed out after {}ms]",
+            value
+                .get("timeoutMs")
+                .and_then(Value::as_f64)
+                .unwrap_or_default()
+        ));
+    }
+    if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+        markers.push(format!("[killed by signal: {signal}]"));
+    } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+        markers.push(format!(
+            "[exit code: {}]",
+            value
+                .get("exitCode")
+                .and_then(Value::as_i64)
+                .unwrap_or_default()
+        ));
+    }
+    if markers.is_empty() {
+        return body;
+    }
+    if !body.ends_with('\n') {
+        body.push('\n');
+    }
+    body + &markers.join("\n")
+}
+
+struct BashTempFiles {
+    script: PathBuf,
+    stdout: PathBuf,
+    stderr: PathBuf,
+}
+
+impl BashTempFiles {
+    fn create() -> Result<(Self, std::fs::File, std::fs::File), HarnessError> {
+        let id = uuid::Uuid::new_v4();
+        let root = std::env::temp_dir();
+        let files = Self {
+            script: root.join(format!("dsh-bash-{id}.sh")),
+            stdout: root.join(format!("dsh-bash-{id}.stdout")),
+            stderr: root.join(format!("dsh-bash-{id}.stderr")),
+        };
+        let stdout = std::fs::File::create(&files.stdout).map_err(|error| {
+            HarnessError::type_error(format!("bash output file failed: {error}"))
+        })?;
+        let stderr = std::fs::File::create(&files.stderr).map_err(|error| {
+            HarnessError::type_error(format!("bash error file failed: {error}"))
+        })?;
+        Ok((files, stdout, stderr))
+    }
+
+    fn read_capped(path: &std::path::Path) -> (String, bool) {
+        const CAP: usize = 64 * 1024;
+        let bytes = std::fs::read(path).unwrap_or_default();
+        let truncated = bytes.len() > CAP;
+        (
+            String::from_utf8_lossy(&bytes[..bytes.len().min(CAP)]).into_owned(),
+            truncated,
+        )
+    }
+
+    fn stdout(&self) -> (String, bool) {
+        Self::read_capped(&self.stdout)
+    }
+    fn stderr(&self) -> (String, bool) {
+        Self::read_capped(&self.stderr)
+    }
+}
+
+impl Drop for BashTempFiles {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.script);
+        let _ = std::fs::remove_file(&self.stdout);
+        let _ = std::fs::remove_file(&self.stderr);
+    }
+}
+
+fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration, String> {
+    let definition = define_tool(DefineToolOptions {
+        name: "bash".into(),
+        description: "Run a bash command in the shell and return its output.".into(),
+        parameters: json!({
+            "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
+            "command": {"type":"string","required":true,"description":"The bash command to execute."},
+            "timeoutMs": {"type":"number","description":"Timeout in milliseconds."}
+        }),
+        output_schema: json!({"type":"object","additionalProperties":true}),
+        render: Arc::new(|_args, value| {
+            Ok(vec![ContentBlock::Text {
+                text: bash_result_text(value),
+                extra: Default::default(),
+            }])
+        }),
+        presentation_meta: None,
+        defer_loading: None,
+        timeout_ms: Some(120_000.0),
+        is_concurrency_safe: Some(Arc::new(|_| true)),
+        execute: Arc::new(|args, exec| {
+            Box::pin(async move {
+                let command = args
+                    .get("command")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| HarnessError::type_error("bash command must be a string"))?
+                    .to_owned();
+                let timeout_ms = args
+                    .get("timeoutMs")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(120_000.0)
+                    .max(1.0);
+                if exec.signal().aborted() {
+                    return Err(HarnessError::abort(
+                        "tool call aborted before dispatch",
+                        "ABORTED_BEFORE_DISPATCH",
+                    ));
+                }
+                let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+                let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
+                std::fs::write(&files.script, &command).map_err(|error| {
+                    HarnessError::type_error(format!("bash script file failed: {error}"))
+                })?;
+                let mut process = tokio::process::Command::new("/bin/bash");
+                process
+                    .arg(&files.script)
+                    .current_dir(&cwd)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::from(stdout_file))
+                    .stderr(std::process::Stdio::from(stderr_file))
+                    .kill_on_drop(true);
+                let child = process.spawn().map_err(|error| {
+                    HarnessError::named(
+                        "ShellExecutionError",
+                        format!("failed to spawn bash: {error}"),
+                        "SPAWN_FAILED",
+                    )
+                })?;
+                let wait = child.wait_with_output();
+                let output = match tokio::time::timeout(
+                    Duration::from_millis(timeout_ms as u64),
+                    wait,
+                )
+                .await
+                {
+                    Ok(Ok(output)) => output,
+                    Ok(Err(error)) => {
+                        return Err(HarnessError::named(
+                            "ShellExecutionError",
+                            format!("bash execution failed: {error}"),
+                            "EXECUTION_FAILED",
+                        ));
+                    }
+                    Err(_) => {
+                        return Ok(json!({
+                            "kind":"foreground",
+                            "cwd":cwd,
+                            "exitCode":null,
+                            "signal":null,
+                            "timedOut":true,
+                            "aborted":false,
+                            "timeoutMs":timeout_ms,
+                            "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+                            "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+                        }));
+                    }
+                };
+                let code = output.status.code();
+                #[cfg(unix)]
+                let signal = {
+                    use std::os::unix::process::ExitStatusExt;
+                    output.status.signal().map(|signal| signal.to_string())
+                };
+                #[cfg(not(unix))]
+                let signal: Option<String> = None;
+                Ok(json!({
+                    "kind":"foreground",
+                    "cwd":cwd,
+                    "exitCode":code,
+                    "signal":signal,
+                    "timedOut":false,
+                    "aborted":false,
+                    "timeoutMs":timeout_ms,
+                    "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+                    "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+                }))
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        present_call: None,
+        present_result: None,
+    })
+    .map_err(|error| format!("native bash tool definition failed: {error}"))?;
+    registry
+        .register(Arc::new(definition))
+        .map_err(|error| format!("native bash tool registration failed: {error}"))
+}
+
+/// Live ownership of the legacy-tooling composition. Dropping the backend
+/// shuts the Cordis runtime down, which unwinds every JS plugin activation
+/// LIFO and terminates the worker through the bridge provider effect.
+pub struct LegacyToolingRuntime {
+    runtime: Option<dsh_cordis::Runtime>,
+}
+
+impl Drop for LegacyToolingRuntime {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.runtime.take()
+            && let Ok(handle) = tokio::runtime::Handle::try_current()
+        {
+            handle.spawn(async move {
+                runtime.shutdown().await;
+            });
+        }
+    }
+}
+
+struct LegacyToolsPresence;
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::Plugin for LegacyToolsPresence {
+    fn name(&self) -> &'static str {
+        "legacy-tools-presence"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+        // Native presence facts consumed by the worker's inject gate and
+        // capture-projection installation: `tools`/`systemPrompt` are backed
+        // by the real native services through the mirror. `workingDirectory`
+        // is a composition presence fact only; agent-less tool executions
+        // never consult it, and agent-ful working-directory resolution is a
+        // documented interop gap (see crate docs).
+        ctx.provide("tools", Arc::new(0_u8))?;
+        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+        Ok(())
+    }
+}
+
+struct LegacyMirrorProvider {
+    mirror: Arc<dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror>,
+}
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::Plugin for LegacyMirrorProvider {
+    fn name(&self) -> &'static str {
+        "legacy-mirror-provider"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+        ctx.provide(
+            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+        )?;
+        Ok(())
+    }
+}
+
+/// Activate the oracle legacy-tooling composition against one native tool
+/// registry. Entries mount in order through the production
+/// `JsBridgePlugin` path, so every oracle activation semantic (config
+/// validation, inject gating, LIFO disposal, capture mirroring) is the one
+/// the profile loader applies.
+async fn activate_legacy_tooling(
+    tooling: &LegacyToolingConfig,
+    registry: Arc<ToolRegistry>,
+    cwd: &str,
+) -> Result<LegacyToolingRuntime, String> {
+    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+    let mirror =
+        dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new((*registry).clone());
+    let mut runtime = dsh_cordis::Runtime::new();
+    let bridge = Arc::new(NodeJsBridge::default());
+    runtime
+        .mount(&JsBridgeProvider::new(bridge))
+        .await
+        .map_err(|error| format!("legacy tooling bridge mount failed: {error}"))?;
+    runtime
+        .mount(&LegacyToolsPresence)
+        .await
+        .map_err(|error| format!("legacy tooling presence mount failed: {error}"))?;
+    runtime
+        .mount(&LegacyMirrorProvider { mirror })
+        .await
+        .map_err(|error| format!("legacy tooling mirror mount failed: {error}"))?;
+    let base_url = tooling.payload_root.display().to_string();
+    for entry in &tooling.entries {
+        let mut config = entry.config.clone();
+        if let Value::Object(map) = &mut config {
+            map.entry("cwd".to_owned())
+                .or_insert_with(|| Value::String(cwd.to_owned()));
+        }
+        let spec = JsPluginSpec::new(&entry.id, &entry.specifier)
+            .with_base_url(base_url.clone())
+            .with_config(config);
+        runtime
+            .mount(&JsBridgePlugin::new(spec))
+            .await
+            .map_err(|error| {
+                format!("legacy tool entry {} failed to activate: {error}", entry.id)
+            })?;
+    }
+    Ok(LegacyToolingRuntime {
+        runtime: Some(runtime),
+    })
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -1163,6 +1879,8 @@ pub struct BrowserBackend {
     credentials: CredentialsBackend,
     home: String,
     cwd: String,
+    _builtin_tool_registrations: Vec<ToolRegistration>,
+    _legacy_runtime: Option<LegacyToolingRuntime>,
 }
 
 fn truncate_code_points(text: &str, limit: usize) -> String {
@@ -1233,6 +1951,18 @@ impl Drop for BrowserBackend {
 }
 
 impl BrowserBackend {
+    /// Live `permission.defaultPreset` settings value backing the permission catalog's volatile read.
+    pub fn permission_default_preset(&self) -> Option<String> {
+        self.settings
+            .state
+            .lock()
+            .expect("settings state poisoned")
+            .pointer("/permission/value/defaultPreset")
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    }
+
     pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
         Self::open_with_options(state_root, BrowserBackendOptions::default()).await
     }
@@ -1356,6 +2086,14 @@ impl BrowserBackend {
             credentials.provider.clone(),
         ));
         let attachments = crate::command_plane::open_attachment_store(state_root);
+        let tool_registry = Arc::new(ToolRegistry::new());
+        let bash_registration = register_native_bash_tool(&tool_registry)?;
+        let legacy_runtime = match &options.legacy_tools {
+            Some(tooling) => {
+                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+            }
+            None => None,
+        };
         let (services, shared) = crate::command_plane::command_plane_services(
             workspace.clone(),
             projections.clone(),
@@ -1364,7 +2102,7 @@ impl BrowserBackend {
             attachments,
             runtime.clone(),
             TurnCompositionServices::nvidia_nim_with_api_key_resolver(
-                Arc::new(ToolRegistry::new()),
+                tool_registry,
                 api_key_resolver,
             ),
             crate::command_plane::ComposedModelRoute {
@@ -1411,6 +2149,8 @@ impl BrowserBackend {
             credentials,
             home,
             cwd,
+            _builtin_tool_registrations: vec![bash_registration],
+            _legacy_runtime: legacy_runtime,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
         Ok(backend)
@@ -2320,8 +3060,10 @@ impl BrowserBackend {
     }
 
     fn workspace_follow_stream(&self) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
-        let baseline = self.baseline();
+        // Subscribe before reading the baseline, matching the oracle WorkspaceFeed. A
+        // mutation in the inverse order can otherwise be absent from both frames.
         let mut receiver = self.workspace_events.subscribe();
+        let baseline = self.baseline();
         stream! {
             yield Ok(Some(serde_json::to_value(WorkspaceFollowFrame::Baseline { value: Box::new(baseline) }).unwrap_or(Value::Null)));
             loop {
@@ -3189,6 +3931,14 @@ pub fn compose_dispatcher_with_backend_and_llm(
     default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
 ) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
+    let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+        Arc::new(backend.settings.clone());
+    let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =
+        Arc::new(backend.credentials.clone());
+    let controller = Arc::new(SettingsController::new(Arc::new(StaticServiceLocator {
+        settings: Some(settings_provider),
+        credentials: Some(credential_provider),
+    })));
 
     register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
         let backend = backend.clone();
@@ -3524,10 +4274,10 @@ pub fn compose_dispatcher_with_backend_and_llm(
     });
 
     register_unary(&mut dispatcher, "settings", "describe", vec![], {
-        let backend = backend.clone();
+        let controller = controller.clone();
         Arc::new(move |_args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move { backend.settings.describe() })
+            let controller = controller.clone();
+            Box::pin(async move { settings_controller_result(controller.describe()) })
         })
     });
     register_unary(
@@ -3536,18 +4286,17 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "update",
         vec!["ns", "patch", "expectedRevision"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .settings
-                        .update(
-                            decode(&args, 0, "settings namespace")?,
-                            args.get(1).cloned().unwrap_or_else(|| json!({})),
-                            args.get(2).and_then(Value::as_u64),
-                        )
-                        .await
+                    let ns = decode(&args, 0, "settings namespace")?;
+                    let patch = decode(&args, 1, "settings patch")?;
+                    let expected_revision =
+                        decode_optional(&args, 2, "settings expected revision")?;
+                    settings_controller_result(
+                        controller.update(ns, patch, expected_revision).await,
+                    )
                 })
             })
         },
@@ -3558,18 +4307,17 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "replace",
         vec!["ns", "section", "expectedRevision"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .settings
-                        .replace(
-                            decode(&args, 0, "settings namespace")?,
-                            args.get(1).cloned().unwrap_or_else(|| json!({})),
-                            args.get(2).and_then(Value::as_u64),
-                        )
-                        .await
+                    let ns = decode(&args, 0, "settings namespace")?;
+                    let section = decode(&args, 1, "settings section")?;
+                    let expected_revision =
+                        decode_optional(&args, 2, "settings expected revision")?;
+                    settings_controller_result(
+                        controller.replace(ns, section, expected_revision).await,
+                    )
                 })
             })
         },
@@ -3580,56 +4328,47 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "mutate",
         vec!["ns", "ops", "expectedRevision"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .settings
-                        .mutate(
-                            decode(&args, 0, "settings namespace")?,
-                            args.get(1).cloned().unwrap_or_else(|| json!([])),
-                            args.get(2).and_then(Value::as_u64),
-                        )
-                        .await
+                    let ns = decode(&args, 0, "settings namespace")?;
+                    let ops = decode(&args, 1, "settings operations")?;
+                    let expected_revision =
+                        decode_optional(&args, 2, "settings expected revision")?;
+                    settings_controller_result(controller.mutate(ns, ops, expected_revision).await)
                 })
             })
         },
     );
-    register_unary(
+    register_unary_cancellable(
         &mut dispatcher,
         "settings",
         "openSettingsDocument",
         vec![],
         {
-            let backend = backend.clone();
-            Arc::new(move |_args, _invocation| {
-                let backend = backend.clone();
+            let controller = controller.clone();
+            Arc::new(move |_args, invocation| {
+                let controller = controller.clone();
                 Box::pin(async move {
-                    let path = backend.settings.file.to_string_lossy().into_owned();
-                    #[cfg(target_os = "macos")]
-                    let command = "open";
-                    #[cfg(not(target_os = "macos"))]
-                    let command = "xdg-open";
-                    std::process::Command::new(command)
-                        .arg(&path)
-                        .spawn()
-                        .map_err(|error| failure("settings/rejected", error.to_string()))?;
-                    Ok(json!({"path": path, "opened": true}))
+                    let cancellation = settings_cancellation(&invocation.signal);
+                    settings_controller_result(
+                        controller
+                            .open_settings_document(cancellation.token.clone())
+                            .await,
+                    )
                 })
             })
         },
     );
 
     register_unary(&mut dispatcher, "credentials", "describe", vec!["refs"], {
-        let backend = backend.clone();
+        let controller = controller.clone();
         Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Box::pin(async move {
-                backend
-                    .credentials
-                    .describe(decode(&args, 0, "credential references")?)
-                    .await
+                let refs = decode(&args, 0, "credential references")?;
+                settings_controller_result(controller.credentials_controller().describe(refs).await)
             })
         })
     });
@@ -3639,32 +4378,34 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "set",
         vec!["ref", "value"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .credentials
-                        .set(
-                            decode(&args, 0, "credential reference")?,
-                            decode(&args, 1, "credential value")?,
-                        )
+                    let reference = decode(&args, 0, "credential reference")?;
+                    let value = decode(&args, 1, "credential value")?;
+                    controller
+                        .credentials_controller()
+                        .set(reference, value)
                         .await
                         .map(|()| json!({}))
+                        .map_err(settings_controller_failure)
                 })
             })
         },
     );
     register_unary(&mut dispatcher, "credentials", "unset", vec!["ref"], {
-        let backend = backend.clone();
+        let controller = controller.clone();
         Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Box::pin(async move {
-                backend
-                    .credentials
-                    .unset(decode(&args, 0, "credential reference")?)
+                let reference = decode(&args, 0, "credential reference")?;
+                controller
+                    .credentials_controller()
+                    .unset(reference)
                     .await
                     .map(|()| json!({}))
+                    .map_err(settings_controller_failure)
             })
         })
     });
@@ -4053,6 +4794,388 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    async fn edit_settings_document(path: &Path, edit: impl FnOnce(&mut Value)) {
+        let text = tokio::fs::read_to_string(path)
+            .await
+            .expect("read settings document");
+        let mut document = serde_json::from_str::<Value>(&text).expect("settings json");
+        edit(&mut document);
+        tokio::fs::write(
+            path,
+            serde_json::to_string_pretty(&document).expect("serialize settings"),
+        )
+        .await
+        .expect("write settings document");
+    }
+
+    async fn await_settings_event(
+        events: &mut dsh_api_gateway::units::u001::host_events::RemoteEventClientStream,
+        ns: &str,
+    ) -> Value {
+        tokio::time::timeout(std::time::Duration::from_secs(3), async {
+            loop {
+                let frame = events.next().await.expect("event stream remains open");
+                if frame.get("event").and_then(Value::as_str) == Some("settings/document-updated")
+                    && frame
+                        .get("args")
+                        .and_then(Value::as_array)
+                        .and_then(|args| args.first())
+                        .and_then(Value::as_str)
+                        == Some(ns)
+                {
+                    return frame;
+                }
+            }
+        })
+        .await
+        .expect("settings file watch publishes document-updated")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn settings_file_watch_reloads_external_edits_into_live_consumers() {
+        use futures::StreamExt;
+
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let default_model = crate::command_plane::SettingsDefaultModel::new(
+            settings.clone(),
+            AgentModelSelection {
+                provider: "fallback-provider".into(),
+                model: "fallback-model".into(),
+                reasoning_effort: None,
+            },
+        );
+        let broker = RemoteEventBroker::new(None);
+        settings.set_event_broker(broker.clone());
+        let _source = broker
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<
+                        Result<_, dsh_api_gateway::units::u001::error::RemoteFailure>,
+                    >()
+                    .boxed()
+                }),
+                dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo {
+                    home: root.display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let mut events = broker
+            .open_remote_events(
+                &json!({"args":{}}),
+                PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+            .expect("owner event stream opens");
+        assert_eq!(events.next().await.expect("ready frame")["type"], "ready");
+
+        let path = root.join("settings.json");
+        edit_settings_document(&path, |document| {
+            document["ui-chat"]["value"]["performanceUsage"] = json!("compact");
+            document["llm"]["value"]["defaultModel"] = json!({
+                "provider": "file-provider",
+                "model": "file-model",
+                "reasoningEffort": "high",
+            });
+        })
+        .await;
+        let llm_event = await_settings_event(&mut events, "llm").await;
+        assert_eq!(llm_event["args"], json!(["llm", 1]));
+        let chat_event = await_settings_event(&mut events, "ui-chat").await;
+        assert_eq!(chat_event["args"], json!(["ui-chat", 1]));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while default_model.current_model().model != "file-model" {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "live default model did not observe the external edit"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let selection = default_model.current_model();
+        assert_eq!(selection.provider, "file-provider");
+        assert_eq!(selection.reasoning_effort.as_deref(), Some("high"));
+        let conflict = settings
+            .update("llm".into(), json!({"defaultModel": null}), Some(0))
+            .await
+            .expect_err("external reload advances the conflict revision");
+        assert_eq!(conflict.code, "settings/conflict");
+
+        let valid_text = tokio::fs::read_to_string(&path)
+            .await
+            .expect("read accepted settings document");
+        tokio::fs::write(&path, "{broken")
+            .await
+            .expect("write invalid settings");
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(300), events.next())
+                .await
+                .is_err(),
+            "invalid external edit must not publish a settings revision"
+        );
+        assert_eq!(default_model.current_model().model, "file-model");
+
+        let mut repaired_document =
+            serde_json::from_str::<Value>(&valid_text).expect("accepted settings json");
+        repaired_document["llm"]["value"]["defaultModel"] = json!({
+            "provider": "repaired-provider",
+            "model": "repaired-model",
+        });
+        tokio::fs::write(
+            &path,
+            serde_json::to_string_pretty(&repaired_document).expect("serialize repair"),
+        )
+        .await
+        .expect("write repaired settings");
+        let repaired = await_settings_event(&mut events, "llm").await;
+        assert_eq!(repaired["args"], json!(["llm", 2]));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while default_model.current_model().model != "repaired-model" {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "repaired settings edit did not reach the live default model"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+
+        tokio::fs::remove_file(&path)
+            .await
+            .expect("remove settings document");
+        let removed = await_settings_event(&mut events, "llm").await;
+        assert_eq!(removed["args"], json!(["llm", 3]));
+        assert_eq!(default_model.current_model().model, "fallback-model");
+        tokio::fs::write(
+            &path,
+            serde_json::to_string_pretty(&repaired_document).expect("serialize recreation"),
+        )
+        .await
+        .expect("recreate settings document");
+        let recreated = await_settings_event(&mut events, "llm").await;
+        assert_eq!(recreated["args"], json!(["llm", 4]));
+        assert_eq!(default_model.current_model().model, "repaired-model");
+
+        drop(default_model);
+        drop(settings);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
+    async fn nvidia_nim_bash_tool_turn_writes_durable_tool_events() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required"
+        );
+        let (backend, session_id, root) = backend_with_session().await;
+        backend.session_prompt(SessionPromptRequest {
+            request_id: "request-nim-bash-tool".into(), session_id: session_id.as_str().into(),
+            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                text: "Use the bash tool exactly once to run the command `printf vm4-tool-ok`. After the tool result returns, reply with only the exact output.".into(),
+            }], client_time_zone: None,
+        }, None).await.expect("prompt accepted");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        loop {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            let kinds = events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>();
+            if kinds.contains(&"turn/end") {
+                assert!(
+                    kinds.contains(&"tool/call"),
+                    "missing tool/call in {kinds:?}"
+                );
+                assert!(
+                    kinds.contains(&"tool/result"),
+                    "missing tool/result in {kinds:?}"
+                );
+                let result = events
+                    .iter()
+                    .find(|event| event.kind == "tool/result")
+                    .expect("tool result");
+                let rendered = serde_json::to_string(&result.data).expect("result json");
+                assert!(
+                    rendered.contains("vm4-tool-ok"),
+                    "tool output missing marker: {rendered}"
+                );
+                println!(
+                    "durable-tool-events-ok session={session_id} root={} kinds={kinds:?}",
+                    root.display()
+                );
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                panic!("turn did not settle; kinds={kinds:?}");
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Last bytes of the durable tool-chain trace, for failure evidence. The
+    /// trace captures every link of the live chain (request tools payload, raw
+    /// model stream events, dispatch decisions, mirror invocation outcomes) so
+    /// a failed live run names the broken link instead of a bare assert.
+    fn tool_chain_trace_tail() -> String {
+        let Ok(path) = std::env::var("DSH_TOOL_TRACE_LOG") else {
+            return "DSH_TOOL_TRACE_LOG unset".to_owned();
+        };
+        let Ok(content) = std::fs::read_to_string(&path) else {
+            return format!("trace log {path} unreadable");
+        };
+        let tail = content
+            .char_indices()
+            .rev()
+            .nth(8192)
+            .map(|(index, _)| &content[index..])
+            .unwrap_or(&content);
+        format!("trace {path} tail:\n{tail}")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a real NVIDIA_NIM_API_KEY, network access, and a materialized legacy payload"]
+    async fn nvidia_nim_legacy_write_tool_turn_writes_durable_tool_events() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required"
+        );
+        let payload = std::env::var("DSH_TEST_LEGACY_PAYLOAD")
+            .expect("DSH_TEST_LEGACY_PAYLOAD payload root required");
+        let root = test_root();
+        if std::env::var("DSH_TOOL_TRACE_LOG").is_err() {
+            // The trace sink is process-global by design; this ignored proof
+            // never runs beside another live tool-chain consumer in one process.
+            unsafe {
+                std::env::set_var(
+                    "DSH_TOOL_TRACE_LOG",
+                    root.join("tool-chain-trace.jsonl").display().to_string(),
+                )
+            };
+        }
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                legacy_tools: Some(LegacyToolingConfig {
+                    payload_root: PathBuf::from(payload),
+                    entries: vec![
+                        LegacyToolingEntry {
+                            id: "fs-local".into(),
+                            specifier: "@deepseek-ai/dsh-fs-local".into(),
+                            config: json!({}),
+                        },
+                        LegacyToolingEntry {
+                            id: "tool-fs".into(),
+                            specifier: "@deepseek-ai/dsh-tool-fs".into(),
+                            config: json!({ "readImage": false }),
+                        },
+                    ],
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("open backend with legacy tooling");
+        let work =
+            std::env::temp_dir().join(format!("dsh-nim-legacy-write-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&work).expect("work dir");
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(work.display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"]
+            .as_str()
+            .expect("session id")
+            .to_owned();
+        // The prompt carries the absolute target path because per-session
+        // working-directory resolution is a documented JS-interop gap: mirrored
+        // executions cross the bridge without an agent projection, so the
+        // oracle fs-local backend can only fall back to its activation cwd
+        // (the process cwd) for relative paths. The mirror unit test
+        // (`oracle_tool_fs_activates_and_executes_through_mirror`) pins the
+        // same absolute-path contract for exactly this reason.
+        let target = work.join("nim-legacy-proof.txt");
+        backend.session_prompt(SessionPromptRequest {
+            request_id: "request-nim-legacy-write".into(), session_id: session_id.as_str().into(),
+            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                text: format!(
+                    "Use the write tool exactly once to create a file at the absolute path {} containing exactly the text vm4-legacy-tool-ok. After the tool result returns, reply with only the word done.",
+                    target.display()
+                ),
+            }], client_time_zone: None,
+        }, None).await.expect("prompt accepted");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        loop {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            let kinds = events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>();
+            if kinds.contains(&"turn/end") {
+                assert!(
+                    kinds.contains(&"tool/call"),
+                    "missing tool/call in {kinds:?}\n{}",
+                    tool_chain_trace_tail()
+                );
+                assert!(
+                    kinds.contains(&"tool/result"),
+                    "missing tool/result in {kinds:?}\n{}",
+                    tool_chain_trace_tail()
+                );
+                let calls = events
+                    .iter()
+                    .filter(|event| event.kind == "tool/call")
+                    .map(|event| serde_json::to_string(&event.data).expect("call json"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                assert!(
+                    calls.contains("\"write\"") || calls.contains("write"),
+                    "expected oracle write tool call: {calls}\n{}",
+                    tool_chain_trace_tail()
+                );
+                let written = work.join("nim-legacy-proof.txt");
+                let content = std::fs::read_to_string(&written).unwrap_or_else(|error| {
+                    panic!(
+                        "oracle write tool must have created {}: {error}\n{}",
+                        written.display(),
+                        tool_chain_trace_tail()
+                    )
+                });
+                assert!(
+                    content.contains("vm4-legacy-tool-ok"),
+                    "written file missing marker: {content}"
+                );
+                println!(
+                    "durable-legacy-tool-events-ok session={session_id} root={} file={} kinds={kinds:?}",
+                    root.display(),
+                    written.display()
+                );
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                panic!(
+                    "turn did not settle; kinds={kinds:?}\n{}",
+                    tool_chain_trace_tail()
+                );
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(work);
     }
 
     fn remote_request(

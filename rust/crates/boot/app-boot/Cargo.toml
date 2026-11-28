@@ -13,12 +13,24 @@ semver = "1"
 regex = "1"
 url = "2"
 dsh-cordis = { path = "../../cordis" }
+dsh-credentials-authorization = { path = "../../credentials/authorization" }
+dsh-credentials-credentials = { path = "../../credentials/credentials" }
+dsh-credentials-credentials-local = { path = "../../credentials/credentials-local" }
+dsh-core = { path = "../../core" }
 dsh-core-agent-default-model = { path = "../../core/agent-default-model" }
 dsh-core-agent = { path = "../../core/agent" }
 dsh-core-agent-loop = { path = "../../core/agent-loop" }
 dsh-core-session = { path = "../../core/session" }
 dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-core-tools = { path = "../../core/tools" }
+dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
+dsh-sandbox-sandbox-local = { path = "../../sandbox/sandbox-local" }
+dsh-shell-shell = { path = "../../shell/shell" }
+dsh-shell-bash-sandbox = { path = "../../shell/bash-sandbox" }
+dsh-shell-pwsh-sandbox = { path = "../../shell/pwsh-sandbox" }
+dsh-shell-shell-env = { path = "../../shell/shell-env" }
+dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }
+dsh-subprocess-subprocess-local = { path = "../../subprocess/subprocess-local" }
 dsh-prelude = { path = "../../prelude" }
 dsh-vendor-include = { path = "../../vendor/include" }
 dsh-vendor-loader = { path = "../../vendor/loader" }

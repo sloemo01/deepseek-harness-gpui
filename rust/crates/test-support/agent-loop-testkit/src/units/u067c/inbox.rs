@@ -234,12 +234,7 @@ mod tests {
     use dsh_llm_llm::units::u085a::{ContentBlock, MessageSource, create_user_message};
 
     fn message(text: &str) -> Message {
-        create_user_message(
-            vec![ContentBlock::Text {
-                text: text.to_owned(),
-            }],
-            MessageSource::User,
-        )
+        create_user_message(vec![ContentBlock::text_block(text)], MessageSource::user())
     }
 
     fn ids(messages: &[Message]) -> Vec<String> {
