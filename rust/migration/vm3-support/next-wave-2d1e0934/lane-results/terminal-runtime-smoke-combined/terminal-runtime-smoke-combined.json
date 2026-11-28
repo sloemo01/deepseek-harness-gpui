@@ -1,0 +1,137 @@
+{
+  "lane": "terminal-runtime-smoke-combined",
+  "generated_at": "2026-11-28T17:18:48Z",
+  "branch": "vm3rem17/terminal-runtime-smoke-combined",
+  "base": "6eebbc2cf9628b1bc73a04f17ed98a225177a295",
+  "head": "58d9b89267588327bd1fbb4e88064ee693078613",
+  "commits": [
+    {
+      "id": "f90cf6532",
+      "subject": "Align terminal runtime with oracle lifecycle"
+    },
+    {
+      "id": "58d9b8926",
+      "subject": "Track terminal creation settlement per identity"
+    }
+  ],
+  "oracle_comparison": {
+    "shell_order": {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/shells.ts",
+      "oracle_behavior": "preferred/default shell first, then found candidates in candidate order, deduped case-insensitively while ignoring .exe",
+      "central_defect": "BTreeMap re-sorted discovered shells alphabetically instead of preserving insertion order",
+      "fix": "rust/crates/api/terminal-controller/src/units/u004b/shells.rs:122 now uses insertion-order Vec plus HashSet",
+      "test": "rust/crates/api/terminal-controller/src/units/u004b/shells.rs:192 discovery_keeps_default_first_and_candidates_in_preference_order"
+    },
+    "attachment_snapshot_order": {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/terminal.ts",
+      "oracle_behavior": "broadcast existing control state before adding the new follower, so each attachment starts with exactly one bounded snapshot rather than a duplicate pre-snapshot state frame",
+      "fix": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:250-256 broadcasts before follower insertion",
+      "test": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs attachment_snapshot_is_not_followed_by_its_own_control_state"
+    },
+    "pending_create_close": {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/index.ts",
+      "oracle_behavior": "owner.pending is keyed by terminal id; close inserts closedIds then awaits that pending creation, creation may reject after publishing, and close still closes the committed terminal",
+      "fix": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:137 introduces per-id PendingCreation settlement; create at :266 reserves/joins it and close at :500 awaits it",
+      "test": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:1503 close_waits_for_pending_user_create_and_closes_the_result"
+    },
+    "child_environment": {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/subprocess/subprocess/src/index.ts and subprocess-local scrubbedParentEnv/childEnv",
+      "oracle_behavior": "children start from the scrubbed parent environment; credential-shaped names and DSH_* are removed unless explicitly supplied",
+      "central_defect": "portable-pty CommandBuilder::new seeded the unscrubbed ambient environment",
+      "fix": "rust/apps/web/src/terminal.rs:258-262 clears builder state and repopulates it with canonical dsh_subprocess_subprocess::units::u111c::scrubbed_parent_env before applying explicit terminal env/TERM/PWD"
+    }
+  },
+  "central_surface_static_evidence": {
+    "backend_terminal_composition": "rust/apps/web/src/backend.rs:3540-3682 wires terminal/environment, terminal/shells, terminal/list, terminal/create, terminal/rename, terminal/close, terminal/watch, terminal/retain, and terminal/attach",
+    "backend_lifecycle_test_exists": "rust/apps/web/src/backend.rs:3937-4048 contains terminal_dispatcher_supports_shells_create_attach_input_and_close covering shells/create/list/attach snapshot/write/output/close",
+    "desktop_endpoint_composition": "rust/apps/dsh/src/desktop_remote.rs:200-205 includes terminal/shells, terminal/environment, terminal/list, terminal/create, terminal/rename, terminal/close in desktop unary endpoints",
+    "desktop_mux_test_exists": "rust/apps/dsh/src/desktop_remote.rs:618-650 connects ws://host/api/remote.mux, asserts status 101, opens workspace/follow, and expects a mux item frame",
+    "wildcard_bind_rejection": "rust/crates/bundle/web-app/src/units/u099c/args.rs:67,141-143,221-225 and rust/apps/web/src/bin/dsh-web.rs:86-89 reject unspecified/wildcard host literals"
+  },
+  "validation": [
+    {
+      "command": "cargo metadata --locked --no-deps --format-version 1",
+      "cwd": "rust",
+      "result": "pass",
+      "evidence": "metadata-ok"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh17-terminal-focused-target cargo test -p dsh-api-terminal-controller --lib",
+      "cwd": "rust",
+      "result": "pass",
+      "summary": "20 passed; 0 failed; finished in 0.39s",
+      "includes": [
+        "shell ordering regression",
+        "attachment snapshot regression",
+        "pending-create close regression"
+      ]
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh17-terminal-appcheck-target cargo check -p dsh-app-web --lib",
+      "cwd": "rust",
+      "result": "pass",
+      "summary": "Finished dev profile in 2.36s after terminal environment-scrub change; close/pending final controller internals are compiled by the terminal-controller test target and changed no public API"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh17-terminal-appcheck-target cargo test -p dsh-bundle-web-app wildcard_addresses_are_rejected --lib -- --nocapture",
+      "cwd": "rust",
+      "result": "pass",
+      "summary": "1 passed; 0 failed"
+    },
+    {
+      "command": "cargo tree -p dsh-client-web --edges normal --target wasm32-unknown-unknown | grep -i portable-pty",
+      "cwd": "rust",
+      "result": "pass",
+      "summary": "no matches; no portable-pty in wasm client normal graph"
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "rust",
+      "result": "pass"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh17-terminal-appcheck-target cargo test -p dsh-app-web terminal_dispatcher_supports_shells_create_attach_input_and_close --lib --no-run",
+      "cwd": "rust",
+      "result": "blocked",
+      "summary": "not completed; object compilation expanded the cloned target from 1.1GiB to 7.2GiB with 3.6GiB disk free, so the lane killed it and deleted the temporary target"
+    }
+  ],
+  "runtime_smoke": {
+    "status": "not_run",
+    "requested_coverage": [
+      "terminal/environment",
+      "terminal/shells",
+      "create/list",
+      "attach snapshot",
+      "input/write",
+      "output",
+      "close",
+      "desktop endpoint mounting",
+      "mux upgrade",
+      "wildcard-bind rejection",
+      "wasm portable-pty isolation"
+    ],
+    "static_or_unit_validated": [
+      "terminal endpoint composition",
+      "desktop endpoint composition",
+      "mux upgrade test presence",
+      "wildcard-bind rejection unit test",
+      "wasm portable-pty isolation",
+      "controller create/attach/write/close behavior"
+    ],
+    "blocked_by": [
+      "shared-VM disk pressure and prohibition on broad rebuilds",
+      "pre-existing dsh-app-web test-target compile drift observed earlier: unresolved AgentCompositionRequest/AgentHostFacade imports in apps/web/src/backend.rs tests, missing CarrierUnaryResult::Variant, and a CarrierUnaryResult match type mismatch"
+    ]
+  },
+  "cleanup": {
+    "/tmp/dsh17-terminal-focused-target": "deleted",
+    "/tmp/dsh17-terminal-appcheck-target": "deleted",
+    "/tmp/dsh17-controlled-target": "left untouched; it was only inspected/cloned, not deleted"
+  },
+  "residual_defects": [
+    "Post-spawn cancellation/late spawn failure retention is still not oracle-equivalent: TypeScript spawn catches post-spawn cancellation, publishes a failed allocation with TerminalRetention cleanup, terminates/releases it, and close can join that allocation; Rust controller allocate returns after spawn cancellation without inserting any allocation, and the allocations map has no production inserts.",
+    "The full API/native runtime smoke remains unexecuted on this shared VM. Endpoint/mux coverage is static/test-presence evidence plus focused unit validation, not a live HTTP/WebSocket run.",
+    "The central dsh-app-web test target has pre-existing stale test compile errors in non-terminal host/session test code, preventing direct execution of the existing terminal dispatcher smoke without out-of-scope host test repair."
+  ]
+}

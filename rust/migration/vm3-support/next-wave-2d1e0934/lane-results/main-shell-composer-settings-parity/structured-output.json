@@ -1,0 +1,20 @@
+{
+  "lane": "main-shell-composer-settings-parity",
+  "status": "completed-local-commit",
+  "branch": "vm3rem17/main-shell-composer-settings-parity",
+  "head": "7232770c7a5909c50706ad33d2fe88d7e896cc9a",
+  "commits": [
+    "7232770c7a5909c50706ad33d2fe88d7e896cc9a Implement main shell stop and settings parity"
+  ],
+  "validation": "CARGO_TARGET_DIR=/tmp/dsh17-lane-target cargo check --manifest-path rust/apps/dsh-gpui/Cargo.toml --quiet => PASS exit 0 after final edits; temporary target directory deleted immediately afterward; rustc --edition 2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs -o /tmp/dsh17-stop-tests && /tmp/dsh17-stop-tests --quiet => PASS: 3 passed, 0 failed; temporary test binary deleted; rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/stop_sequence.rs => PASS; git diff --check && git diff --check HEAD^ HEAD => PASS; python3 static parity assertions for stop geometry/copy/keys, cancellation routing, object-form transcript mutation, state subscription, and continuation sequence gate => PASS: all six assertions true; test ! -e /tmp/dsh17-lane-target => PASS: external temporary target removed",
+  "defects": [
+    "No Rust Host access facade exposes session/cancel, session/prompt, or fileUploads/upload capability booleans to the shell. cancelDenied/promptDenied/uploadDenied therefore remain false in InputBarFacts; a backend-denied cancellation is reported after invocation rather than hiding/disabling Stop in advance.",
+    "The GPUI shell still lacks the oracle composer input machine's queue, attachment, adjudication, slash-command blocked, upload-pending, plan/goal, and conversation-block faces. queue_len, attachment_count, blocked, upload fields, plan_active, has_goal, and command_menu_open are consequently fixed/default facts; queue-vs-steer parity is limited to the existing Session prompt-mode contract.",
+    "Double-Escape target filtering implements repeat/composition/modifier/modal/terminal plus session/turn/generation/region invalidation, but GPUI has no DOM target chain for data-approval-key, iframe, xterm, inert, or defaultPrevented filtering. Pending human-interaction invalidation from uiSession.pendingInteractions is also not composed in main.",
+    "The double-Escape interval is the oracle default 500 ms. Host volatile shortcuts.stopSequenceMs is represented in the Rust shortcuts crate but is not exposed through the desktop Host contract consumed by main.rs, so customized intervals are not yet honored.",
+    "GPUI does not expose DOM SVG or aria-label primitives in this shell. The square is a structurally exact native translation of the oracle geometry and carries hidden input.stop copy plus the Esc Esc tooltip, but it is not literal SVG/ARIA markup.",
+    "Continuation/retry uses the live conversationContinuation sequence and empty queue-mode admission, but client-side stale-input protection cannot inspect the missing local input queue, attachments, next-turn inbox, or conversation-block faces. Host admission remains the enforcing boundary for those absent facts.",
+    "The response.stop fixed command spec supplies the Esc Esc tooltip keys, but main does not yet mount that fixed command in the shortcut registry/reference because the existing registry composition in shortcuts.rs is outside this lane-owned surface."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2d1e0934/lane-results/main-shell-composer-settings-parity/evidence.json \u2014 machine-readable oracle mapping, implementation mapping, validation, runtime noncoverage, and residuals; JSON validated with python3 -m json.tool."
+}

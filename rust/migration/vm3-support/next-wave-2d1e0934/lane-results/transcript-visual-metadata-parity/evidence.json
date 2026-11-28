@@ -1,0 +1,90 @@
+{
+  "lane": "transcript-visual-metadata-parity",
+  "status": "committed-static-validation-passed",
+  "branch": "vm3rem17/transcript-visual-metadata-parity",
+  "base": "2d1e0934c367af1c9db2db6cd1687de637911a52",
+  "head": "d2d5c2e6f2c070cec3d683327cd6ca7c25eac306",
+  "commits": [
+    "d2d5c2e6f2c070cec3d683327cd6ca7c25eac306 Fix transcript metadata projection parity"
+  ],
+  "files": {
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+      "changes": [
+        "removed Assistant and Tool transport metadata strings from Row so they cannot render as transcript prose",
+        "removed metadata-only empty assistant rows; usage/timing/provider/request facts remain only in lossless BrowserAssistantRow sources for StatsPills/panels",
+        "replaced user/steering text+raw attachment strings with PreparedUserContent partitioned like oracle contentParts and rendered through the migrated user_content renderer",
+        "replaced surface transport-data fallback JSON with bounded textual notice extraction",
+        "added recursive BrowserToolCall resident-byte accounting so retained nested tool payload is included in transcript memory budget",
+        "added unit-test coverage for assistant metadata nonprojection and user content partitioning/no transport fallback"
+      ],
+      "key_lines": {
+        "browser_user_content": 574,
+        "surface_notice_text": 620,
+        "browser_user_projection": 708,
+        "tool_memory_accounting": 1582,
+        "user_render": 2502,
+        "assistant_render_without_metadata": 2514,
+        "metadata_nonprojection_test": 3097
+      }
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/assembly.rs": {
+      "changes": [
+        "implemented oracle AutoReviewDenied fallback selection before specialized card slots",
+        "suppressed generic raw input for single-file rows and Auto denials",
+        "replaced output/error copy with localized Auto denial presentation",
+        "downgraded nominally successful terminal rows with failing terminal state to error visual state"
+      ],
+      "key_lines": {
+        "auto_review_derivation": 56,
+        "specialized_fallback_gate": 62,
+        "specialized_suppression": 126,
+        "single_file_and_terminal_state": 143,
+        "generic_body_output_error_substitution": 151
+      }
+    }
+  },
+  "oracle_sources": [
+    "packages/client/ui-chat/src/client/chat/UserContent.tsx contentParts attachment/text/rest partitioning",
+    "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx metadata is not rendered as assistant prose",
+    "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx AutoReviewDenied generic fallback before specialized slots",
+    "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx singleFile bodyRaw suppression, Auto output/error substitution, terminal failure state downgrade"
+  ],
+  "central_divergence_check": {
+    "central_commit": "6eebbc2cf9628b1bc73a04f17ed98a225177a295",
+    "central_subject": "Expose desktop terminal mutation endpoints",
+    "command": "git merge-base --is-ancestor 2d1e0934c367af1c9db2db6cd1687de637911a52 6eebbc2cf9628b1bc73a04f17ed98a225177a295",
+    "result": "ancestor:false",
+    "stale_baseline_risk": "exact: central 6eebbc2cf is not a descendant of instructed logical baseline 2d1e0934; this lane intentionally remains based on 2d1e0934 and must be integrated/reconciled by parent against central streaming/backend changes"
+  },
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+      "result": "PASS (exit 0; both files parsed and formatted)"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS (exit 0; no whitespace errors)"
+    },
+    {
+      "command": "grep -n \"assistant_metadata\\|surface_display_text\\|metadata.iter\\|attachments.iter\" transcript.rs",
+      "result": "PASS (no matches; removed visible metadata/raw attachment render paths)"
+    },
+    {
+      "command": "git status --short",
+      "result": "PASS (clean after commit d2d5c2e6f)"
+    },
+    {
+      "command": "cargo check/test",
+      "result": "NOT RUN by instruction: shared VM disk escalation and explicit system direction say broad cargo build/test is forbidden; parent must perform controlled compile after integration"
+    }
+  ],
+  "residual_defects": [
+    "No compile or behavior-test execution was possible in this lane because of the shared-VM disk constraint; type errors may remain until parent controlled cargo check.",
+    "User image attachments use the migrated renderer's empty image slot in this transcript integration, so they display the placeholder rather than the oracle-loaded image bitmap.",
+    "The legacy ConversationNode::User projection path still uses content_text and therefore does not preserve legacy typed attachment/extra blocks; the live BrowserSurfaceRow path does implement exact contentParts partitioning.",
+    "The reused u126a user_content file_size_text implementation is not byte-exact to the oracle rounding rules for all MB/GB ranges; that file is outside this lane's ownership.",
+    "StatsPills visibility/composition remains outside the owned files in apps/dsh-gpui main-shell wiring; this lane preserves the browser-row metadata source but does not fix shell visibility.",
+    "Process memory accounting is improved but no RSS measurement was run; the <150MiB runtime target remains unvalidated and likely unresolved because it depends on host/Node bridge composition outside this lane.",
+    "Central 6eebbc2cf is not a descendant of the logical baseline, so transcript/event projection reconciliation with the advanced central streaming/backend code is an integration risk not resolved locally."
+  ]
+}

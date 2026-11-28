@@ -1,0 +1,93 @@
+{
+  "lane": "main-shell-composer-settings-parity",
+  "status": "implemented-local-commit",
+  "branch": "vm3rem17/main-shell-composer-settings-parity",
+  "base": "6eebbc2cf9628b1bc73a04f17ed98a225177a295",
+  "head": "7232770c7a5909c50706ad33d2fe88d7e896cc9a",
+  "commits": [
+    {
+      "sha": "7232770c7a5909c50706ad33d2fe88d7e896cc9a",
+      "subject": "Implement main shell stop and settings parity"
+    }
+  ],
+  "oracle_sources": {
+    "input_bar": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 360-405 and 535-607",
+    "stop_shortcut": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/stop-shortcut.ts",
+    "stop_sequence": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/stop-sequence.ts",
+    "converted_input_bar": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "converted_stop_sequence_reference": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs"
+  },
+  "implementation": {
+    "files": [
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "changes": [
+          "Uses converted derive_input_bar/InputBarFacts as the active-shell state machine instead of a separate hand-derived branch (main.rs:8609).",
+          "Tracks the open turn id from turn/start and turn/end for cancellation target invalidation (main.rs:623-670).",
+          "Subscribes to Session snapshot invalidation as well as events/projections so running/subagent/open/pending composer controls rerender even when no transcript event is emitted (main.rs:862-930).",
+          "Implements repeat/composition/modifier/modal/terminal-filtered double-Escape routing and generation/turn/region-sensitive StopSequence targets (main.rs:6468-6537).",
+          "Routes both button and double-Escape cancellation through api::Session::cancel(), keeps Queue intact, and writes failures to the visible runtime error path only for the owning generation (main.rs:8655-8686).",
+          "Implements continuation/retry admission as an empty-content queue-mode prompt gated by the live conversationContinuation sequence, matching the Host continuation admission contract rather than sending a whitespace text part (main.rs:748-768, 8688-8755).",
+          "Preserves existing queue-vs-steer admission selection through resolve_submit_mode/composer_prompt_mode and busyEnter (main.rs:8724-8745).",
+          "Renders primary and independent stop controls with the oracle rect geometry translated structurally: 16x16 outer square, x/y 3 px, 10x10 px rect, 3 px radius, current-color equivalent foreground, input.stop copy, and Esc Esc shortcut tooltip (main.rs:12339-12468).",
+          "Uses triangle-right-fill for Continue generating and loading-outline for sending in the primary action (main.rs:12425-12436).",
+          "Corrected Work details/transcript settings row persistence to object-form settings/mutate args via settings_mutate_args, allowing successful mutation replies to update settings_values and sync_chat_preference_rows (main.rs:3561-3570, 4053-4090, 4344-4387)."
+        ]
+      },
+      {
+        "path": "rust/apps/dsh-gpui/src/stop_sequence.rs",
+        "changes": [
+          "Main-shell-owned mechanical port of StopSequence: two independent Escape presses within the reread interval cancel only when session/turn/generation/region identity is unchanged; expiry and reset invalidate the first press (stop_sequence.rs:30-128).",
+          "Contains focused unit coverage for double-press acceptance, expiry/reread, and target identity changes (stop_sequence.rs:131-202)."
+        ]
+      }
+    ],
+    "stats_pills": {
+      "status": "central-baseline-verified-no-redundant-rewrite",
+      "evidence": "Latest central already copies sessionStats/tokenUsage into bounded ComposerProjectionValues (main.rs:380-397), subscribes projection changes in the session watcher, derives fallback WindowStats, and renders render_stats_pills for the non-hero connected composer (main.rs:12524-12543). The lane added Session-state subscription needed for active controls but did not duplicate the already integrated StatsPills implementation."
+    },
+    "appearance_settings": {
+      "status": "central-baseline-verified",
+      "evidence": "Appearance activation was already object-form and reactive centrally: theme rows persist through persist_theme_delta/persist_settings_ops/settings_mutate_args, and settings/mutate replies adopt ThemeSettings and sync Appearance/font rows (main.rs:4344-4374)."
+    }
+  },
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh17-lane-target cargo check --manifest-path rust/apps/dsh-gpui/Cargo.toml --quiet",
+      "result": "PASS exit 0 after final edits; temporary target directory deleted immediately afterward"
+    },
+    {
+      "command": "rustc --edition 2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs -o /tmp/dsh17-stop-tests && /tmp/dsh17-stop-tests --quiet",
+      "result": "PASS: 3 passed, 0 failed; temporary test binary deleted"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/stop_sequence.rs",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check && git diff --check HEAD^ HEAD",
+      "result": "PASS"
+    },
+    {
+      "command": "python3 static parity assertions for stop geometry/copy/keys, cancellation routing, object-form transcript mutation, state subscription, and continuation sequence gate",
+      "result": "PASS: all six assertions true"
+    },
+    {
+      "command": "test ! -e /tmp/dsh17-lane-target",
+      "result": "PASS: external temporary target removed"
+    }
+  ],
+  "residual_defects": [
+    "No Rust Host access facade exposes session/cancel, session/prompt, or fileUploads/upload capability booleans to the shell. cancelDenied/promptDenied/uploadDenied therefore remain false in InputBarFacts; a backend-denied cancellation is reported after invocation rather than hiding/disabling Stop in advance.",
+    "The GPUI shell still lacks the oracle composer input machine's queue, attachment, adjudication, slash-command blocked, upload-pending, plan/goal, and conversation-block faces. queue_len, attachment_count, blocked, upload fields, plan_active, has_goal, and command_menu_open are consequently fixed/default facts; queue-vs-steer parity is limited to the existing Session prompt-mode contract.",
+    "Double-Escape target filtering implements repeat/composition/modifier/modal/terminal plus session/turn/generation/region invalidation, but GPUI has no DOM target chain for data-approval-key, iframe, xterm, inert, or defaultPrevented filtering. Pending human-interaction invalidation from uiSession.pendingInteractions is also not composed in main.",
+    "The double-Escape interval is the oracle default 500 ms. Host volatile shortcuts.stopSequenceMs is represented in the Rust shortcuts crate but is not exposed through the desktop Host contract consumed by main.rs, so customized intervals are not yet honored.",
+    "GPUI does not expose DOM SVG or aria-label primitives in this shell. The square is a structurally exact native translation of the oracle geometry and carries hidden input.stop copy plus the Esc Esc tooltip, but it is not literal SVG/ARIA markup.",
+    "Continuation/retry uses the live conversationContinuation sequence and empty queue-mode admission, but client-side stale-input protection cannot inspect the missing local input queue, attachments, next-turn inbox, or conversation-block faces. Host admission remains the enforcing boundary for those absent facts.",
+    "The response.stop fixed command spec supplies the Esc Esc tooltip keys, but main does not yet mount that fixed command in the shortcut registry/reference because the existing registry composition in shortcuts.rs is outside this lane-owned surface."
+  ],
+  "runtime_coverage_not_run": [
+    "No live desktop launch or real backend streaming run was performed in this lane.",
+    "No broad cargo test/build was run, per shared-VM disk constraint. The only compile was the focused application cargo check in an external temporary target, deleted immediately."
+  ]
+}

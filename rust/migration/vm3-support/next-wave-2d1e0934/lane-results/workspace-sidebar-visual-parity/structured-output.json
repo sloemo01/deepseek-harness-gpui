@@ -1,0 +1,19 @@
+{
+  "lane": "workspace-sidebar-visual-parity",
+  "status": "completed-static-validation-only",
+  "branch": "vm3rem17/workspace-sidebar-visual-parity",
+  "head": "88f282ce833f18d174b43c1d52bc279f35e3327d",
+  "commits": ["88f282ce833f18d174b43c1d52bc279f35e3327d Align workspace browser rows with oracle"],
+  "validation": "PASS: rustfmt --edition 2024 rust/crates/client/ui-workspace/src/units/u165c/view.rs; PASS: rustfmt --edition 2024 --check same file; PASS: git diff --check; PASS: python3 -m json.tool evidence JSON; PASS: 17-pattern static oracle assertion script. NOT RUN: cargo check/build/test and runtime validation, explicitly forbidden by disk constraint after 7.6GiB target escalation; parent must perform controlled compile. Worktree is clean after local commit.",
+  "defects": [
+    "No cargo typecheck/compile or runtime validation was permitted; correctness beyond rustfmt parsing, manual API comparison, and static assertions is unvalidated.",
+    "Central-validation stale-baseline risk: local central checkout is 57a22bc1c and about 1658 commits behind origin, so announced central state 6eebbc2cf could not be validated; overlap with later right-sidebar/backend or workspace changes cannot be excluded.",
+    "GPUI Visibility::Hidden preserves layout unlike CSS display:none, so resting/hover row-action swapping is visual rather than exact layout removal.",
+    "Session/workspace hover cards, long-title marquee, exact rename arming/window-blur semantics, full keyboard modality/focus restoration, aria tree behavior, true scrollIntoView reveal, and document-wide outside-click dismissal remain incomplete.",
+    "Workspace context-menu trigger/menu is absent; shell contract requires workspaceId/path-or-cwd/displayTitle/menu-open state or contextMenu.button factory replacement.",
+    "BrowserSnapshot lacks useSessionAccess/useWorkspaceAccess equivalents and slot/factory composition for leading/trailing/quick-action/hover-content slots; implemented actions are canonical built-ins and access is effectively hardcoded available.",
+    "Drag-and-drop lacks HTML5 effect/preview/external-drop semantics; search input accessibility/focus behavior is approximated through ComposerInput.",
+    "Evidence-only vm5-owned notes: right-sidebar live defect could not be validated because central is stale; hero fish geometry mismatches oracle uniform-gap/6px/hitbox/swim-animation details and was intentionally not implemented here."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2d1e0934/lane-results/workspace-sidebar-visual-parity/workspace-sidebar-visual-parity.json"
+}

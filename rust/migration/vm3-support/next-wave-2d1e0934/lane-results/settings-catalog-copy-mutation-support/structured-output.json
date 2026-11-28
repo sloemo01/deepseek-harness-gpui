@@ -1,0 +1,17 @@
+{
+  "lane": "settings-catalog-copy-mutation-support",
+  "status": "complete-with-unvalidated-compile",
+  "branch": "vm3rem17/settings-catalog-copy-mutation-support",
+  "head": "bbb8d1832",
+  "commits": ["bbb8d1832 Expose oracle-derived settings catalog schemas and theme/font defaults"],
+  "validation": "Static only - compile NOT run per disk-constraint escalation (terminal lane produced 7.6GiB target, 4.5GiB free). Parent must run: cd rust && cargo test -p dsh-app-web settings_catalog_tests. Static checks: (1) central 6eebbc2cf assessment confirmed commit 6d8a07a80 already wires live mutation persistence, revision conflicts, and document-updated events through BrowserBackend, so the wave16 mutation failure is centrally fixed and was not reimplemented; (2) edited regions of rust/apps/web/src/backend.rs re-read after edit; (3) no conflicting assertions on schema shape or ui-settings default in desktop_host.rs/desktop_remote.rs tests or dsh-gpui main.rs; (4) client ThemeSettings already has #[serde(default)] with oracle-matching defaults at ui-core/src/theme/settings.rs:134-163. Restarted from central per escalation; lane had zero prior changes so no stale-integration risk.",
+  "defects": [
+    "settings/mutate performs no type/enum/range validation against the exposed schema (oracle schemastery rejects invalid writes); latent, not user-visible from shipped UI",
+    "schema wire shape is JSON-schema-style rather than bit-identical schemastery form.toJSON(); no consumer parses structure today",
+    "literal-ellipsis labels not reproduced in owned files: locale runtime falls back to English and ui-settings-general KEYS are complete; likely main-shell (main.rs) or other-lane copy defect needing runtime repro",
+    "pre-existing settings.json files keep seeded ui-settings.enabled=false; only fresh profiles get oracle default true",
+    "ui-settings-account and llm namespaces keep unconstrained object schema fallback (oracle account onboarding schema not yet derived)",
+    "popup clipping data contracts: no owned defect identified in this pass"
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2d1e0934/lane-results/settings-catalog-copy-mutation-support/evidence.json - full oracle derivation table and central assessment. Changes: rust/apps/web/src/backend.rs +167/-3: ui-theme defaults extended with oracle font sizes (14/11/13) and empty family defaults, ui-settings.enabled corrected false->true per oracle developer-tools-settings.ts, settings_namespace_schema() exposes per-key type/enum/range/default/writability for all chat-UI-affecting namespaces, plus 4 focused unit tests in settings_catalog_tests. Main integration contract: no main.rs change required; wire shapes unchanged, but ui-settings.enabled now defaults true for fresh profiles so developer-tools surfaces render enabled per oracle."
+}

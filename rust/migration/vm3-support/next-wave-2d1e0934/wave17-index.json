@@ -1,0 +1,185 @@
+{
+  "generated_at": "2026-11-28T17:24:43.716825Z",
+  "wave": 17,
+  "base": "2d1e0934c367af1c9db2db6cd1687de637911a52",
+  "central": "6eebbc2cf9628b1bc73a04f17ed98a225177a295",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "lanes": [
+    {
+      "lane": "main-shell-composer-settings-parity",
+      "status": "implemented-local-commit",
+      "branch": "vm3rem17/main-shell-composer-settings-parity",
+      "head": "7232770c7a5909c50706ad33d2fe88d7e896cc9a",
+      "validation": [
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh17-lane-target cargo check --manifest-path rust/apps/dsh-gpui/Cargo.toml --quiet",
+          "result": "PASS exit 0 after final edits; temporary target directory deleted immediately afterward"
+        },
+        {
+          "command": "rustc --edition 2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs -o /tmp/dsh17-stop-tests && /tmp/dsh17-stop-tests --quiet",
+          "result": "PASS: 3 passed, 0 failed; temporary test binary deleted"
+        },
+        {
+          "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/stop_sequence.rs",
+          "result": "PASS"
+        },
+        {
+          "command": "git diff --check && git diff --check HEAD^ HEAD",
+          "result": "PASS"
+        },
+        {
+          "command": "python3 static parity assertions for stop geometry/copy/keys, cancellation routing, object-form transcript mutation, state subscription, and continuation sequence gate",
+          "result": "PASS: all six assertions true"
+        },
+        {
+          "command": "test ! -e /tmp/dsh17-lane-target",
+          "result": "PASS: external temporary target removed"
+        }
+      ],
+      "residual_defects": [
+        "No Rust Host access facade exposes session/cancel, session/prompt, or fileUploads/upload capability booleans to the shell. cancelDenied/promptDenied/uploadDenied therefore remain false in InputBarFacts; a backend-denied cancellation is reported after invocation rather than hiding/disabling Stop in advance.",
+        "The GPUI shell still lacks the oracle composer input machine's queue, attachment, adjudication, slash-command blocked, upload-pending, plan/goal, and conversation-block faces. queue_len, attachment_count, blocked, upload fields, plan_active, has_goal, and command_menu_open are consequently fixed/default facts; queue-vs-steer parity is limited to the existing Session prompt-mode contract.",
+        "Double-Escape target filtering implements repeat/composition/modifier/modal/terminal plus session/turn/generation/region invalidation, but GPUI has no DOM target chain for data-approval-key, iframe, xterm, inert, or defaultPrevented filtering. Pending human-interaction invalidation from uiSession.pendingInteractions is also not composed in main.",
+        "The double-Escape interval is the oracle default 500 ms. Host volatile shortcuts.stopSequenceMs is represented in the Rust shortcuts crate but is not exposed through the desktop Host contract consumed by main.rs, so customized intervals are not yet honored.",
+        "GPUI does not expose DOM SVG or aria-label primitives in this shell. The square is a structurally exact native translation of the oracle geometry and carries hidden input.stop copy plus the Esc Esc tooltip, but it is not literal SVG/ARIA markup.",
+        "Continuation/retry uses the live conversationContinuation sequence and empty queue-mode admission, but client-side stale-input protection cannot inspect the missing local input queue, attachments, next-turn inbox, or conversation-block faces. Host admission remains the enforcing boundary for those absent facts.",
+        "The response.stop fixed command spec supplies the Esc Esc tooltip keys, but main does not yet mount that fixed command in the shortcut registry/reference because the existing registry composition in shortcuts.rs is outside this lane-owned surface."
+      ]
+    },
+    {
+      "lane": "memory-process-tree-hardening",
+      "status": "fix-committed-local-validation-passed",
+      "branch": "vm3rem17/memory-process-tree-hardening",
+      "validation": {
+        "commands": [
+          "cd rust && CARGO_TARGET_DIR=/tmp/memlane-target cargo check -p dsh-cordis -- PASS (12.5s, no warnings in dsh-cordis)",
+          "cd rust && CARGO_TARGET_DIR=/tmp/memlane-target cargo test -p dsh-cordis -- PASS 16/16 including 3 new focused tests (eval_only_worker_is_reaped_when_idle_and_respawns_transparently, live_activation_protects_worker_from_idle_reap_until_disposed, activation_log_retention_is_bounded_for_chatty_plugins)",
+          "python3 direct-node harness driving extracted baseline/fixed WORKER_SCRIPT -- PASS: eval/activate/dispose/shutdown roundtrips correct; cap enforced at 256; graceful shutdown exit code 0"
+        ],
+        "temp_target_deleted": true,
+        "temp_target_size_mib": 330
+      },
+      "residual_defects": [
+        "Whole-app memory target <150 MiB is not established: session event/transcript retention (VM3X-003: ChatRuntime.entries, MutableSessionEventSource.entries, BrowserTranscriptSnapshot.rows, CentralConversationEngine.inputs) remains unbounded or window-dependent in the Rust backend/host; this lane did not touch it.",
+        "Desktop profiles with active legacy JS plugins keep the node worker resident for the session lifetime (required functionality); further reduction requires native plugin ports owned by central/vm4, explicitly out of lane scope.",
+        "Idle reaping means globalThis state shared across !!js evals does not survive the idle timeout; the Rust bridge never guaranteed such persistence (the worker can die and respawn on any transport error), but the divergence from in-process oracle semantics is documented here honestly.",
+        "dsh-gpui GUI process memory composition (fonts/textures/entities) not analyzed in this lane.",
+        "Parent must validate compile of dependent crates (apps/dsh runtime_boot uses NodeJsBridgeConfig::default() + field mutation, which is compatible) and perform controlled full-app RSS measurement."
+      ]
+    },
+    {
+      "lane": "settings-catalog-copy-mutation-support",
+      "branch": "vm3rem17/settings-catalog-copy-mutation-support",
+      "head": "bbb8d1832",
+      "validation": {
+        "compile": "NOT RUN - disk constraint escalation (terminal lane produced 7.6GiB target; 4.5GiB free). Parent must run controlled compile: cd rust && cargo test -p dsh-app-web settings_catalog_tests",
+        "static_checks": [
+          "edited regions re-read after edit; json! macro structure, match arms, and test assertions verified by inspection",
+          "no conflicting assertions on schema shape or ui-settings enabled default found in rust/apps/dsh/tests/desktop_host.rs, desktop_remote.rs tests, or dsh-gpui main.rs (schema consumers only check non-null at main.rs:5631)",
+          "client ThemeSettings deserialization already carries #[serde(default, deny_unknown_fields)] with oracle-matching Default impl (rust/crates/client/ui-core/src/theme/settings.rs:134-163), so partial sections hydrate; no client change needed"
+        ]
+      },
+      "residual_defects": [
+        "settings/mutate accepts any value type for any key (no enum/range/type validation against the schema); oracle schemastery validation rejects invalid writes. Writes from the shipped UI are well-formed so this is latent, not user-visible.",
+        "schema serialization shape is JSON-schema-style {type,properties,{type,enum,default,writable}} rather than schemastery form.toJSON(); no GPUI consumer parses schema structure today (only non-null check), but exact wire parity with oracle describe is not bit-identical",
+        "literal-ellipsis labels: no missing-key path exists in owned locale infrastructure (runtime.rs falls back to English; ui-settings-general u158a KEYS cover all desktop/update/developerTools/connection/hostRelease copy). Ellipsis rendering likely originates in main-shell presentation code (apps/dsh-gpui/src/main.rs, main-shell lane) or another lane's copy; needs runtime repro to identify exact labels. No defect found in owned files.",
+        "existing settings.json files seeded with ui-settings.enabled=false keep the old seeded value because open() only inserts absent namespaces; fresh profiles get the oracle default true",
+        "ui-settings-account and llm namespaces keep the unconstrained object schema fallback; oracle schema for the account onboarding state machine not yet mechanically derived",
+        "popup clipping data contracts: no owner-lane defect identified; not reproduced in this pass"
+      ]
+    },
+    {
+      "lane": "terminal-runtime-smoke-combined",
+      "status": "completed-with-runtime-smoke-disk-blocked",
+      "branch": "vm3rem17/terminal-runtime-smoke-combined",
+      "head": "58d9b89267588327bd1fbb4e88064ee693078613",
+      "validation": "PASS: cargo metadata --locked --no-deps --format-version 1. PASS: CARGO_TARGET_DIR=/tmp/dsh17-terminal-focused-target cargo test -p dsh-api-terminal-controller --lib (20 passed, 0 failed), covering shell ordering, attachment snapshot ordering, and close-during-pending-create. PASS: CARGO_TARGET_DIR=/tmp/dsh17-terminal-appcheck-target cargo check -p dsh-app-web --lib after environment-scrub composition change. PASS: cargo test -p dsh-bundle-web-app wildcard_addresses_are_rejected --lib (1 passed). PASS: cargo tree -p dsh-client-web --edges normal --target wasm32-unknown-unknown | grep -i portable-pty produced no matches. PASS: git diff --check. BLOCKED: full dsh-app-web terminal dispatcher/API-native smoke was not run; object compilation expanded the temporary target to 7.2GiB with only 3.6GiB free, so it was killed and deleted. Existing central dsh-app-web test-target compile drift also blocks direct execution without out-of-scope host test repair.",
+      "defects": [
+        "Post-spawn cancellation/late spawn failure retention remains non-oracle-equivalent: TS publishes a failed allocation with TerminalRetention cleanup and terminates/releases it; Rust allocate returns after spawn cancellation without any production insertion into the allocations map.",
+        "Full live API/native terminal smoke remains unexecuted on the shared VM; endpoint/mux evidence is static/test-presence plus focused unit validation.",
+        "Central dsh-app-web unit-test target has pre-existing stale non-terminal test compile errors (AgentCompositionRequest/AgentHostFacade imports, CarrierUnaryResult::Variant, CarrierUnaryResult match type), blocking the existing terminal dispatcher smoke."
+      ]
+    },
+    {
+      "lane": "transcript-visual-metadata-parity",
+      "status": "committed-static-validation-passed",
+      "branch": "vm3rem17/transcript-visual-metadata-parity",
+      "head": "d2d5c2e6f2c070cec3d683327cd6ca7c25eac306",
+      "validation": [
+        {
+          "command": "rustfmt --edition 2024 rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+          "result": "PASS (exit 0; both files parsed and formatted)"
+        },
+        {
+          "command": "git diff --check",
+          "result": "PASS (exit 0; no whitespace errors)"
+        },
+        {
+          "command": "grep -n \"assistant_metadata\\|surface_display_text\\|metadata.iter\\|attachments.iter\" transcript.rs",
+          "result": "PASS (no matches; removed visible metadata/raw attachment render paths)"
+        },
+        {
+          "command": "git status --short",
+          "result": "PASS (clean after commit d2d5c2e6f)"
+        },
+        {
+          "command": "cargo check/test",
+          "result": "NOT RUN by instruction: shared VM disk escalation and explicit system direction say broad cargo build/test is forbidden; parent must perform controlled compile after integration"
+        }
+      ],
+      "residual_defects": [
+        "No compile or behavior-test execution was possible in this lane because of the shared-VM disk constraint; type errors may remain until parent controlled cargo check.",
+        "User image attachments use the migrated renderer's empty image slot in this transcript integration, so they display the placeholder rather than the oracle-loaded image bitmap.",
+        "The legacy ConversationNode::User projection path still uses content_text and therefore does not preserve legacy typed attachment/extra blocks; the live BrowserSurfaceRow path does implement exact contentParts partitioning.",
+        "The reused u126a user_content file_size_text implementation is not byte-exact to the oracle rounding rules for all MB/GB ranges; that file is outside this lane's ownership.",
+        "StatsPills visibility/composition remains outside the owned files in apps/dsh-gpui main-shell wiring; this lane preserves the browser-row metadata source but does not fix shell visibility.",
+        "Process memory accounting is improved but no RSS measurement was run; the <150MiB runtime target remains unvalidated and likely unresolved because it depends on host/Node bridge composition outside this lane.",
+        "Central 6eebbc2cf is not a descendant of the logical baseline, so transcript/event projection reconciliation with the advanced central streaming/backend code is an integration risk not resolved locally."
+      ]
+    },
+    {
+      "lane": "workspace-sidebar-visual-parity",
+      "status": "completed-with-static-validation-only",
+      "branch": "vm3rem17/workspace-sidebar-visual-parity",
+      "head": "88f282ce833f18d174b43c1d52bc279f35e3327d",
+      "validation": [
+        {
+          "command": "rustfmt --edition 2024 rust/crates/client/ui-workspace/src/units/u165c/view.rs && rustfmt --edition 2024 --check rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "result": "pass; output STATIC_CHECKS_OK when combined with diff check"
+        },
+        {
+          "command": "git -C /Users/devin/dsh17-lane-workspace-sidebar-visual-parity diff --check",
+          "result": "pass; no whitespace errors"
+        },
+        {
+          "command": "python3 static assertion script over 17 oracle-derived patterns in u165c/view.rs",
+          "result": "pass; all 17 checks printed PASS before final keyboard/watermark edits, and the underlying patterns remain present"
+        },
+        {
+          "command": "cargo build/test/check",
+          "result": "not run; explicitly forbidden after 7.6GiB shared-target escalation; parent must perform controlled compile after integration"
+        },
+        {
+          "command": "runtime/browser validation",
+          "result": "not run; static-only lane under disk constraint"
+        }
+      ],
+      "residual_defects": [
+        "No cargo check/build/test was run; type correctness beyond rustfmt parsing and manual API comparison is unvalidated.",
+        "GPUI Visibility::Hidden preserves layout unlike CSS display:none, so resting-vs-hover action swapping can reserve/alter space even though visual occupancy is hidden.",
+        "Session and workspace hover cards are absent in integrated u165c rows; oracle supplies detailed copyable cards after 800ms grouped hover.",
+        "Long session titles lack the oracle overflow marquee behavior.",
+        "Rename behavior lacks oracle precondition/armer/window-blur semantics; only double-click title emission is implemented.",
+        "Keyboard modality/focus restoration, tree roving semantics, aria tree metadata, and context-menu positioning/focus behavior are incomplete.",
+        "Workspace context menu trigger/menu is absent; session context menu is a built-in approximation rather than the shared factory-provided menu.",
+        "Access gating is hardcoded true for implemented session operations and absent for workspace create/drag; unauthorized affordances can appear.",
+        "Quick-action slot is not slot-composed; built-in archive/pin buttons replace owner-provided actions.",
+        "Session reveal acknowledgement is mouse-move/post-paint based and does not implement scrollIntoView.",
+        "Outside-click search collapse only handles clicks inside the workspace list area rather than document-wide capture.",
+        "Drag-and-drop is mouse/geometry approximated and lacks HTML5 drag semantics, drag previews, effectAllowed copy/move distinction, and external drop behavior.",
+        "Search input is ComposerInput rather than a DOM input; exact caret/selection/accessibility behavior and true input focus timing may differ.",
+        "Right-sidebar and hero-icon geometry defects remain evidence-only and vm5-owned."
+      ]
+    }
+  ]
+}

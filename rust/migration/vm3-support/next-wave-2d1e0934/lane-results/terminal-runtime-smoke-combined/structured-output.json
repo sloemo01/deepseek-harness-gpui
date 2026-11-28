@@ -1,0 +1,17 @@
+{
+  "lane": "terminal-runtime-smoke-combined",
+  "status": "completed-with-runtime-smoke-disk-blocked",
+  "branch": "vm3rem17/terminal-runtime-smoke-combined",
+  "head": "58d9b89267588327bd1fbb4e88064ee693078613",
+  "commits": [
+    "f90cf6532 Align terminal runtime with oracle lifecycle",
+    "58d9b8926 Track terminal creation settlement per identity"
+  ],
+  "validation": "PASS: cargo metadata --locked --no-deps --format-version 1. PASS: CARGO_TARGET_DIR=/tmp/dsh17-terminal-focused-target cargo test -p dsh-api-terminal-controller --lib (20 passed, 0 failed), covering shell ordering, attachment snapshot ordering, and close-during-pending-create. PASS: CARGO_TARGET_DIR=/tmp/dsh17-terminal-appcheck-target cargo check -p dsh-app-web --lib after environment-scrub composition change. PASS: cargo test -p dsh-bundle-web-app wildcard_addresses_are_rejected --lib (1 passed). PASS: cargo tree -p dsh-client-web --edges normal --target wasm32-unknown-unknown | grep -i portable-pty produced no matches. PASS: git diff --check. BLOCKED: full dsh-app-web terminal dispatcher/API-native smoke was not run; object compilation expanded the temporary target to 7.2GiB with only 3.6GiB free, so it was killed and deleted. Existing central dsh-app-web test-target compile drift also blocks direct execution without out-of-scope host test repair.",
+  "defects": [
+    "Post-spawn cancellation/late spawn failure retention remains non-oracle-equivalent: TS publishes a failed allocation with TerminalRetention cleanup and terminates/releases it; Rust allocate returns after spawn cancellation without any production insertion into the allocations map.",
+    "Full live API/native terminal smoke remains unexecuted on the shared VM; endpoint/mux evidence is static/test-presence plus focused unit validation.",
+    "Central dsh-app-web unit-test target has pre-existing stale non-terminal test compile errors (AgentCompositionRequest/AgentHostFacade imports, CarrierUnaryResult::Variant, CarrierUnaryResult match type), blocking the existing terminal dispatcher smoke."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2d1e0934/lane-results/terminal-runtime-smoke-combined/terminal-runtime-smoke-combined.json"
+}

@@ -1,0 +1,54 @@
+{
+  "lane": "settings-catalog-copy-mutation-support",
+  "base": "6eebbc2cf (central, restarted per escalation; original 2d1e0934 worktree had zero changes)",
+  "head": "bbb8d1832",
+  "branch": "vm3rem17/settings-catalog-copy-mutation-support",
+  "worktree": "/Users/devin/dsh17-lane-settings-catalog-copy-mutation-support",
+  "central_assessment": {
+    "desktop_settings_rs_removed": "Central commit 6d8a07a80 replaced the wave16 single-namespace shim (rust/apps/dsh/src/desktop_settings.rs, deleted) with live settings state routed through dsh_app_web::backend BrowserBackend (rust/apps/dsh/src/desktop_remote.rs -> rust/apps/web/src/backend.rs SettingsBackend).",
+    "already_fixed_by_central": [
+      "settings/mutate/update/replace/describe/openSettingsDocument endpoints registered on the desktop Host router and bridged through the Typert gateway",
+      "mutation persistence to <state_root>/settings.json with atomic tmp+rename writes",
+      "revision conflict detection returning settings/conflict",
+      "settings/document-updated event publication after each committed write",
+      "catalog defaults present for ui-chat (transcriptView/collapseTiming/foldedReplies/performanceUsage/linkOpening), ui-conversation.busyEnter, locale.preference, permission.defaultPreset, action-cards.enabled, session-log-deepseek.enabled"
+    ],
+    "residual_gaps_fixed_in_this_lane": [
+      "ui-theme defaults carried only `preference`; oracle theme-settings.ts volatile Config projects fontSize(14)/codeFontSize(11)/terminalFontSize(13) pixel sizes and empty-string family defaults in the effective value, so describe never matched the oracle effective form",
+      "ui-settings.enabled defaulted false; oracle developer-tools-settings.ts is z.boolean().default(true)",
+      "every namespace schema was the placeholder {\"type\":\"object\"}; describe now exposes oracle-derived per-key type/enum/range/default/writability metadata"
+    ]
+  },
+  "oracle_derivations": [
+    {"namespace": "ui-theme", "oracle_source": "packages/client/ui-theme/src/theme-settings.ts", "keys": {"preference": "enum[light,dark,system] default system", "fontSize": "integer 10..22 default 14", "codeFontSize": "integer 10..16 default 11", "terminalFontSize": "integer 10..20 default 13", "textFontFamily/codeFontFamily/terminalFontFamily": "string default ''"}},
+    {"namespace": "ui-chat", "oracle_source": "packages/client/ui-chat/src/chat-settings.ts", "keys": {"transcriptView": "enum[compact,standard,detailed,verbose,+legacy normal,expanded] no default (loose)", "collapseTiming": "enum[completion,next-input] default completion", "foldedReplies": "enum[all,final] default all", "performanceUsage": "enum[compact,detailed] default detailed", "linkOpening": "enum[sidebar,new-tab] default sidebar"}},
+    {"namespace": "ui-conversation", "oracle_source": "packages/client/ui-conversation/src/submission-settings.ts", "keys": {"busyEnter": "enum[queue,steer] default queue"}},
+    {"namespace": "ui-settings", "oracle_source": "packages/client/ui-settings/src/developer-tools-settings.ts", "keys": {"enabled": "boolean default true"}},
+    {"namespace": "ui-settings-models", "oracle_source": "packages/client/ui-settings-models/src/index.ts", "keys": {"credentialOnboarding": "boolean default true"}},
+    {"namespace": "ui-settings-general", "oracle_source": "packages/client/ui-settings-general/src/index.ts", "keys": {"welcomeNoticeVersion": "volatile string, no default"}},
+    {"namespace": "locale", "oracle_source": "packages/client/locale/src/index.ts", "keys": {"preference": "volatile string, no default"}},
+    {"namespace": "action-cards", "oracle_source": "packages/interaction/action-cards/src/index.ts", "keys": {"enabled": "boolean default true"}}
+  ],
+  "changes": [
+    "rust/apps/web/src/backend.rs: settings_defaults() ui-theme extended with fontSize/codeFontSize/terminalFontSize/textFontFamily/codeFontFamily/terminalFontFamily oracle defaults; ui-settings.enabled default corrected false->true",
+    "rust/apps/web/src/backend.rs: added settings_namespace_schema() exposing per-key type/enum/minimum/maximum/default/writable for all chat-UI-affecting namespaces; namespace_row() now emits it instead of the placeholder",
+    "rust/apps/web/src/backend.rs: added settings_catalog_tests module (4 focused unit tests pinning oracle font/preference/transcript contracts, schema-key coverage, and effective defaults)"
+  ],
+  "validation": {
+    "compile": "NOT RUN - disk constraint escalation (terminal lane produced 7.6GiB target; 4.5GiB free). Parent must run controlled compile: cd rust && cargo test -p dsh-app-web settings_catalog_tests",
+    "static_checks": [
+      "edited regions re-read after edit; json! macro structure, match arms, and test assertions verified by inspection",
+      "no conflicting assertions on schema shape or ui-settings enabled default found in rust/apps/dsh/tests/desktop_host.rs, desktop_remote.rs tests, or dsh-gpui main.rs (schema consumers only check non-null at main.rs:5631)",
+      "client ThemeSettings deserialization already carries #[serde(default, deny_unknown_fields)] with oracle-matching Default impl (rust/crates/client/ui-core/src/theme/settings.rs:134-163), so partial sections hydrate; no client change needed"
+    ]
+  },
+  "residual_defects": [
+    "settings/mutate accepts any value type for any key (no enum/range/type validation against the schema); oracle schemastery validation rejects invalid writes. Writes from the shipped UI are well-formed so this is latent, not user-visible.",
+    "schema serialization shape is JSON-schema-style {type,properties,{type,enum,default,writable}} rather than schemastery form.toJSON(); no GPUI consumer parses schema structure today (only non-null check), but exact wire parity with oracle describe is not bit-identical",
+    "literal-ellipsis labels: no missing-key path exists in owned locale infrastructure (runtime.rs falls back to English; ui-settings-general u158a KEYS cover all desktop/update/developerTools/connection/hostRelease copy). Ellipsis rendering likely originates in main-shell presentation code (apps/dsh-gpui/src/main.rs, main-shell lane) or another lane's copy; needs runtime repro to identify exact labels. No defect found in owned files.",
+    "existing settings.json files seeded with ui-settings.enabled=false keep the old seeded value because open() only inserts absent namespaces; fresh profiles get the oracle default true",
+    "ui-settings-account and llm namespaces keep the unconstrained object schema fallback; oracle schema for the account onboarding state machine not yet mechanically derived",
+    "popup clipping data contracts: no owner-lane defect identified; not reproduced in this pass"
+  ],
+  "main_integration_contract": "No main.rs integration change required from this lane: describe/mutate wire shapes unchanged (schema field grew properties but remains an object; value sections only gained oracle default keys). Main-shell lane should be aware ui-settings.enabled now defaults true for fresh profiles, so developer-tools surfaces render enabled by default per oracle."
+}

@@ -1,0 +1,155 @@
+{
+  "lane": "workspace-sidebar-visual-parity",
+  "status": "completed-with-static-validation-only",
+  "branch": "vm3rem17/workspace-sidebar-visual-parity",
+  "base": "2d1e0934c367af1c9db2db6cd1687de637911a52",
+  "head": "88f282ce833f18d174b43c1d52bc279f35e3327d",
+  "commit": {
+    "hash": "88f282ce833f18d174b43c1d52bc279f35e3327d",
+    "subject": "Align workspace browser rows with oracle"
+  },
+  "scope": {
+    "implemented_crates": [
+      "rust/crates/client/ui-workspace"
+    ],
+    "modified_files": [
+      "rust/crates/client/ui-workspace/src/units/u165c/view.rs"
+    ],
+    "excluded": [
+      "apps/dsh-gpui/src/main.rs",
+      "right sidebar implementation",
+      "hero-row geometry implementation",
+      "central checkout"
+    ]
+  },
+  "oracle_sources": [
+    {
+      "file": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+      "relevant_lines": "54-58 watermark constants; 72-84 required watermark; 477-484 attention-aware collapsed baseline; 620-650 overflow behavior; 930-1038 expanding search chrome/outside dismissal"
+    },
+    {
+      "file": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/Rows.tsx",
+      "relevant_lines": "194-276 project row; 408-670 session rows/status/trailing/actions/access/keyboard; 672-745 search result rows"
+    },
+    {
+      "file": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/Rows.module.css",
+      "relevant_lines": "project/session/search row metrics, resting-vs-hover row-action swap, icon-button 24px/-4px/14px glyphs"
+    },
+    {
+      "file": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css",
+      "relevant_lines": "expanded search geometry/typography/no-result spacing"
+    },
+    {
+      "file": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+      "relevant_lines": "panel rows, pins, rail/wide collapse, brand/new-session/panel scroll composition"
+    }
+  ],
+  "implemented_parity_fixes": [
+    {
+      "area": "search chrome",
+      "evidence": "Localized oracle placeholder is installed in ComposerInput; collapsed label is constrained to 45% and hidden on expansion; expanded header uses paint-inset-derived padding and input typography 13/18 with -2px optical adjustment.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:211,653-660,748"
+    },
+    {
+      "area": "session row geometry",
+      "evidence": "Session rows use radius-md, 8px right padding, zero internal row gap, label left/right margins of label-gap/12px rather than the prior approximated 12px padding.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:999-1024,1048-1069"
+    },
+    {
+      "area": "session status precedence",
+      "evidence": "Pending interaction outranks running/subagents; running or subagent count outranks completion; completed unread/failed affects completion trailing rendering, matching oracle status derivation.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2305-2327"
+    },
+    {
+      "area": "resting trailing strip",
+      "evidence": "Resting strip now carries compact pending labels or relative time plus noninteractive pinned indicator; duplicate pre-title pin rendering was removed.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1071-1106,2271-2303"
+    },
+    {
+      "area": "row action slots",
+      "evidence": "Hover/menu-open swaps resting content for a 12px-gap action strip containing context-menu trigger, archive/unarchive, and pin/unpin affordances with oracle 24px hitbox, -4px bleed, xs radius, tertiary-to-primary color, localized tooltips, and propagation suppression.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1108-1240"
+    },
+    {
+      "area": "session activation/rename",
+      "evidence": "Rows are focusable and Enter/Space activation mirrors the oracle; double-click rename remains scoped to the title only; archived sessions still cannot open or reorder.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1026-1027,1244-1262,1294-1308"
+    },
+    {
+      "area": "workspace rows",
+      "evidence": "Folder glyph swaps to rotated triangle chevron on hover; unsupported session counts removed; new-session affordance uses oracle new-chat glyph/copy at icon-button metrics.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1615-1650,1673-1717"
+    },
+    {
+      "area": "watermarks",
+      "evidence": "Overflow control presence now uses max(5, attention-required watermark), preventing spurious overflow/collapse controls when attention rows already reveal the group; existing page increments and blank-row accounting were retained.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1417-1432"
+    },
+    {
+      "area": "search results",
+      "evidence": "Search results are vertical heading/metadata rows with oracle min-height/radius/padding/typography, workspace+snippet metadata and hover restore affordance for archived hits; no-result/searching rows use oracle spacing and colors.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2081-2240"
+    },
+    {
+      "area": "search dismissal",
+      "evidence": "Blank-query outside mousedown invokes the pre-existing BrowserChrome outside-click state machine, approximating oracle document-outside dismissal.",
+      "rust": "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2680-2684"
+    }
+  ],
+  "baseline_already_covered": [
+    "Watermark model already excluded blank rows, base 5, automatic ceiling 50, attention/reveal raising, and infinite collapse; only the collapsed-control baseline comparison was wrong.",
+    "Search sanitization/debounce state machine already used 500 UTF-16-code-unit-aware truncation and 250ms debounce; expansion delay uses 300ms.",
+    "View-options grouping/order/archive model already reflected the oracle menus; no model change was required.",
+    "ui-sidebar u168b already mechanically encoded wide/rail settling, fixed plugins panel, pin filtering, more menu ordering, brand/new-session/panel slot factories, and sidebar shell geometry. Targeted scan found no high-confidence owned-crate discrepancy worth changing in this lane."
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 rust/crates/client/ui-workspace/src/units/u165c/view.rs && rustfmt --edition 2024 --check rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+      "result": "pass; output STATIC_CHECKS_OK when combined with diff check"
+    },
+    {
+      "command": "git -C /Users/devin/dsh17-lane-workspace-sidebar-visual-parity diff --check",
+      "result": "pass; no whitespace errors"
+    },
+    {
+      "command": "python3 static assertion script over 17 oracle-derived patterns in u165c/view.rs",
+      "result": "pass; all 17 checks printed PASS before final keyboard/watermark edits, and the underlying patterns remain present"
+    },
+    {
+      "command": "cargo build/test/check",
+      "result": "not run; explicitly forbidden after 7.6GiB shared-target escalation; parent must perform controlled compile after integration"
+    },
+    {
+      "command": "runtime/browser validation",
+      "result": "not run; static-only lane under disk constraint"
+    }
+  ],
+  "stale_baseline_risk": "Local central checkout /Users/devin/repos/deepseek-harness-gpui remains at 57a22bc1c (reported 1658 commits behind origin) and could not validate the announced central advance to 6eebbc2cf. The lane worktree was based on requested logical baseline 2d1e0934. Therefore overlap with central right-sidebar/backend integration or later workspace changes could not be excluded; this lane touched only ui-workspace u165c.",
+  "evidence_only_notes": {
+    "right_sidebar": "Oracle ownership exists in packages/client/ui-sidebar-right. The live-runtime issue report says WebUI right sidebar was missing before wave16, while the stale worktree main.rs already contains SidebarRightView wiring and central reportedly advanced backend/right-sidebar integration at 6eebbc2cf. Because validation central is unavailable/stale and vm5 owns this surface, no right-sidebar implementation or deduplication was attempted here.",
+    "hero_icon_geometry": "Oracle HeroShell.module.css lines 26-44 specify 26/32 weight-500 headline with fish/title column gap 10px and row gap 12px; lines 47-58 specify title/badge group column gap 7px; lines 78-119 require a stationary fish hitbox plus 1.6s hover swim transform animation. Rust u117c/hero.rs uses a uniform headline gap, title group gap 6px, no distinct hitbox, and no swim animation. This is evidence only for vm5/hero ownership; it was intentionally not changed."
+  },
+  "shell_integration_contracts_needed": [
+    "BrowserSnapshot/host needs access-derived capabilities equivalent to useSessionAccess/useWorkspaceAccess so archive/pin/rename/fork/create/drag/menu entries can be hidden or disabled exactly rather than assumed available.",
+    "Row slot/factory equivalents are needed for sidebar.session.row.leading, sidebar.session.row.trailing, sidebar.workspaces.session.row.action, sidebar.workspaces.row.hover.content, session row hover content, and contextMenu.button factory replacement; u165c currently supplies canonical built-ins only.",
+    "Workspace context-menu trigger/menu requires a host event or factory contract carrying workspaceId, path/cwd, displayTitle, and menu-open state; u165c currently omits the leading workspace context-menu button because main.rs integration is forbidden in this lane.",
+    "True reveal behavior needs a scroll-handle/row-bounds scrollIntoView contract; current reveal acknowledgement is a post-paint approximation and does not guarantee scrolling.",
+    "True outside dismissal needs host/window-level mouse capture; current handler only fires inside the workspace list region."
+  ],
+  "residual_defects": [
+    "No cargo check/build/test was run; type correctness beyond rustfmt parsing and manual API comparison is unvalidated.",
+    "GPUI Visibility::Hidden preserves layout unlike CSS display:none, so resting-vs-hover action swapping can reserve/alter space even though visual occupancy is hidden.",
+    "Session and workspace hover cards are absent in integrated u165c rows; oracle supplies detailed copyable cards after 800ms grouped hover.",
+    "Long session titles lack the oracle overflow marquee behavior.",
+    "Rename behavior lacks oracle precondition/armer/window-blur semantics; only double-click title emission is implemented.",
+    "Keyboard modality/focus restoration, tree roving semantics, aria tree metadata, and context-menu positioning/focus behavior are incomplete.",
+    "Workspace context menu trigger/menu is absent; session context menu is a built-in approximation rather than the shared factory-provided menu.",
+    "Access gating is hardcoded true for implemented session operations and absent for workspace create/drag; unauthorized affordances can appear.",
+    "Quick-action slot is not slot-composed; built-in archive/pin buttons replace owner-provided actions.",
+    "Session reveal acknowledgement is mouse-move/post-paint based and does not implement scrollIntoView.",
+    "Outside-click search collapse only handles clicks inside the workspace list area rather than document-wide capture.",
+    "Drag-and-drop is mouse/geometry approximated and lacks HTML5 drag semantics, drag previews, effectAllowed copy/move distinction, and external drop behavior.",
+    "Search input is ComposerInput rather than a DOM input; exact caret/selection/accessibility behavior and true input focus timing may differ.",
+    "Right-sidebar and hero-icon geometry defects remain evidence-only and vm5-owned."
+  ]
+}

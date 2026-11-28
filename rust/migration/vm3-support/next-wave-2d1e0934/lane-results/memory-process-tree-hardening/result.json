@@ -1,0 +1,72 @@
+{
+  "schema": "memory-process-tree-hardening/v1",
+  "lane": "memory-process-tree-hardening",
+  "status": "fix-committed-local-validation-passed",
+  "baseline": {
+    "requested": "2d1e0934c367af1c9db2db6cd1687de637911a52",
+    "actual": "6eebbc2cf",
+    "note": "Central advanced to 6eebbc2cf mid-lane with the large backend/host/plugin integration; restarting was cheap (no commits yet), so the lane branch was reset onto 6eebbc2cf before any implementation. js_bridge/node_worker.rs is byte-identical between 2d1e0934 and 6eebbc2cf, so the analysis applies to both."
+  },
+  "branch": "vm3rem17/memory-process-tree-hardening",
+  "worktree": "/Users/devin/dsh17-lane-memory-process-tree-hardening",
+  "commit": "c41b71381",
+  "pushed": false,
+  "memory_composition_analysis": {
+    "node_worker_idle_rss_mib_darwin_arm64": 24.6,
+    "node_worker_after_eval_workload_rss_mib": 46.2,
+    "measurement_method": "node v24.21.0 spawned with the exact embedded WORKER_SCRIPT, ps rss samples",
+    "facts": [
+      "NodeJsBridge already spawns lazily on first use, but once spawned the worker stays resident until explicit shutdown even when it only ever served stateless !!js eval/inspect calls.",
+      "eval and inspect are stateless across calls (full scope is passed per request); only activate creates worker-resident state that must be preserved.",
+      "Legacy JS plugin activations in the desktop composition are session-lifetime, so for profiles with active legacy plugins the worker cannot be reaped; the idle-reap win applies to eval-only usage (config !!js evaluation at boot) and to profiles whose plugins are native.",
+      "The worker script accumulated every post-activation ctx.logger record per activation for the whole session; the TS oracle's LoggerService forwards without retaining (vendor/cordis/src/context.ts:28,83), and no Rust consumer ever reads activation/dispose logs."
+    ]
+  },
+  "defects_confirmed": [
+    {
+      "id": "MEM-NODE-WORKER-IDLE-RETENTION",
+      "evidence": "baseline rust/crates/cordis/src/js_bridge/node_worker.rs: worker spawned lazily but never retired until shutdown(); a boot that only evaluates !!js config pins a 25-47 MiB node child for the entire session.",
+      "fix": "activation-aware idle reaping: worker torn down after configurable worker_idle_timeout (default 15s, zero disables) once no live activation remains; transparent lazy respawn on next request. Generation counter invalidates stale reapers; activations tracked in the same mutex as the worker process; worker death clears the activation set."
+    },
+    {
+      "id": "MEM-NODE-ACTIVATION-LOG-UNBOUNDED",
+      "evidence": "baseline worker script pushed every ctx.logger record into activation.logs with no bound; entries after activation completion have no consumer until dispose. Direct harness: 13300 entries retained after 3s of noisy logging; worker RSS 55.1 MiB vs 50.7 MiB capped.",
+      "fix": "worker script caps retention at the 256 most recent records per activation, mirroring the oracle's non-retaining forwarding logger as closely as the request/response wire protocol allows."
+    }
+  ],
+  "before_after_measurements": {
+    "worker_script_log_retention_harness": {
+      "method": "extracted embedded WORKER_SCRIPT (baseline from git show 6eebbc2cf, fixed from worktree), driven over NDJSON stdin/stdout with a noisy plugin logging 100 entries x 200 chars every 20ms for 3s",
+      "baseline_unbounded": {
+        "rss_after_3s_noise_mib": 55.1,
+        "retained_logs_at_dispose": 13300
+      },
+      "fixed_capped": {
+        "rss_after_3s_noise_mib": 50.7,
+        "retained_logs_at_dispose": 256
+      },
+      "note": "3-second microbenchmark; unbounded growth is linear in log volume over a session, the cap is constant."
+    },
+    "idle_reap_win": {
+      "eliminated_resident_node_rss_mib_eval_only_profiles": "25-47 (measured idle worker 24.6 MiB, post-workload 46.2 MiB on darwin-arm64)",
+      "condition": "applies only when no live legacy JS activation remains; desktop dev profile with active legacy plugins keeps the worker resident by design"
+    },
+    "full_app_rss": "not measurable in-lane: full-process-tree measurement requires linking dsh-gpui/desktop-host, and the shared-VM disk constraint (terminal lane alone produced 7.6 GiB target; 9-10 GiB free) prohibits broad cargo builds. No full-app before/after RSS claimed."
+  },
+  "validation": {
+    "commands": [
+      "cd rust && CARGO_TARGET_DIR=/tmp/memlane-target cargo check -p dsh-cordis -- PASS (12.5s, no warnings in dsh-cordis)",
+      "cd rust && CARGO_TARGET_DIR=/tmp/memlane-target cargo test -p dsh-cordis -- PASS 16/16 including 3 new focused tests (eval_only_worker_is_reaped_when_idle_and_respawns_transparently, live_activation_protects_worker_from_idle_reap_until_disposed, activation_log_retention_is_bounded_for_chatty_plugins)",
+      "python3 direct-node harness driving extracted baseline/fixed WORKER_SCRIPT -- PASS: eval/activate/dispose/shutdown roundtrips correct; cap enforced at 256; graceful shutdown exit code 0"
+    ],
+    "temp_target_deleted": true,
+    "temp_target_size_mib": 330
+  },
+  "residual_defects": [
+    "Whole-app memory target <150 MiB is not established: session event/transcript retention (VM3X-003: ChatRuntime.entries, MutableSessionEventSource.entries, BrowserTranscriptSnapshot.rows, CentralConversationEngine.inputs) remains unbounded or window-dependent in the Rust backend/host; this lane did not touch it.",
+    "Desktop profiles with active legacy JS plugins keep the node worker resident for the session lifetime (required functionality); further reduction requires native plugin ports owned by central/vm4, explicitly out of lane scope.",
+    "Idle reaping means globalThis state shared across !!js evals does not survive the idle timeout; the Rust bridge never guaranteed such persistence (the worker can die and respawn on any transport error), but the divergence from in-process oracle semantics is documented here honestly.",
+    "dsh-gpui GUI process memory composition (fonts/textures/entities) not analyzed in this lane.",
+    "Parent must validate compile of dependent crates (apps/dsh runtime_boot uses NodeJsBridgeConfig::default() + field mutation, which is compatible) and perform controlled full-app RSS measurement."
+  ]
+}

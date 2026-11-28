@@ -1,0 +1,30 @@
+memory-process-tree-hardening validation log
+============================================
+baseline reset: 2d1e0934 -> 6eebbc2cf (central advanced mid-lane; restart was cheap)
+
+$ cd rust && CARGO_TARGET_DIR=/tmp/memlane-target cargo check -p dsh-cordis
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.50s   [PASS]
+
+$ cd rust && CARGO_TARGET_DIR=/tmp/memlane-target cargo test -p dsh-cordis js_bridge::node_worker
+test js_bridge::node_worker::tests::activation_log_retention_is_bounded_for_chatty_plugins ... ok
+test js_bridge::node_worker::tests::eval_only_worker_is_reaped_when_idle_and_respawns_transparently ... ok
+test js_bridge::node_worker::tests::live_activation_protects_worker_from_idle_reap_until_disposed ... ok
+test result: ok. 3 passed; 0 failed  [PASS]
+
+$ cd rust && CARGO_TARGET_DIR=/tmp/memlane-target cargo test -p dsh-cordis
+test result: ok. 16 passed; 0 failed  [PASS]
+
+$ python3 direct worker-script harness (no cargo; node v24.21.0)
+eval ok: True value: 3
+activate ok: True boot logs: 1 effects: 1
+worker rss during noise (MiB): 46.2
+dispose ok: True disposedEffects: 1 retained log entries: 256
+cap enforced (<=256): True
+shutdown ok: True worker exit code: 0  [PASS]
+
+$ python3 compare.py (baseline vs fixed extracted worker script, 3s noisy plugin)
+baseline-unbounded: rss_after_3s_noise=55.1 MiB retained_logs_at_dispose=13300
+fixed-capped: rss_after_3s_noise=50.7 MiB retained_logs_at_dispose=256  [PASS]
+
+$ du -sh /tmp/memlane-target && rm -rf /tmp/memlane-target
+330M /tmp/memlane-target  -> deleted  [disk hygiene preserved]
