@@ -148,6 +148,12 @@ fn markdown_file_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d=PLAN_FILE_BODY fill="var(--dsw-static-deepseek-500)"></path><path d=PLAN_FILE_FOLD fill="var(--dsw-static-neutral-00)" fill-opacity="0.7"></path><g transform="matrix(1.22,0,0,1.22,-3.08,-3.52)"><path d=PLAN_MARKDOWN_MARK fill="var(--dsw-static-neutral-00)"></path></g></svg> }
 }
 
+/// Exact oracle `triangle-right-fill` artwork (ui-primitives icons/artwork.ts);
+/// workspace rows rotate it open through `.wr-arrowOpen`.
+fn triangle_right_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 4.5C5.5 4.40714 5.52586 4.31612 5.57467 4.23713C5.62349 4.15815 5.69334 4.09431 5.77639 4.05279C5.85945 4.01126 5.95242 3.99368 6.0449 4.00202C6.13738 4.01036 6.22572 4.04429 6.3 4.1L10.967 7.6C11.0291 7.64657 11.0795 7.70697 11.1142 7.77639C11.1489 7.84582 11.167 7.92238 11.167 8C11.167 8.07762 11.1489 8.15418 11.1142 8.22361C11.0795 8.29303 11.0291 8.35343 10.967 8.4L6.3 11.9C6.22572 11.9557 6.13738 11.9896 6.0449 11.998C5.95242 12.0063 5.85945 11.9887 5.77639 11.9472C5.69334 11.9057 5.62349 11.8419 5.57467 11.7629C5.52586 11.6839 5.5 11.5929 5.5 11.5V4.5Z" fill="currentColor"></path></svg> }
+}
+
 fn pin_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M9.96976 1.70572L13.1554 3.93629L10.9019 8.12317L11.5158 11.605L10.7192 12.7427L2.52767 7.00693L3.3243 5.86922L6.80612 5.25528L9.96976 1.70572Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"></path><path d="M6.05285 9.47511C6.27284 9.16094 6.70586 9.08458 7.02003 9.30457C7.3342 9.52455 7.41055 9.95757 7.19057 10.2717L3.98587 14.4708L3.21223 13.9291L6.05285 9.47511Z" fill="currentColor"></path></svg> }
 }
@@ -159,6 +165,20 @@ fn edit_icon(size: u32) -> impl IntoView {
 }
 fn copy_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><rect vector-effect="non-scaling-stroke" x="1.52075" y="4.07373" width="10.3932" height="10.3932" rx="2" stroke="currentColor"></rect><path d="M11.9792 1.53296C13.36 1.53296 14.4792 2.65225 14.4792 4.03296V9.42847C14.4792 10.3756 13.9521 11.1987 13.1755 11.6228V10.3298C13.3652 10.0787 13.4792 9.7674 13.4792 9.42847V4.03296C13.4792 3.20453 12.8077 2.53296 11.9792 2.53296H6.58374C6.27966 2.53301 5.99684 2.6235 5.7605 2.77905H4.42358C4.85652 2.03463 5.66056 1.53304 6.58374 1.53296H11.9792Z" fill="currentColor"></path></svg> }
+}
+/// Exact oracle `trash-outline` regular artwork (ui-primitives icons/artwork.ts).
+fn trash_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M1.28149 3.88831H14.7187" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M5.41602 3.88833V2.47962C5.41602 2.29282 5.52492 2.11366 5.71876 1.98157C5.9126 1.84948 6.17551 1.77527 6.44964 1.77527H9.55053C9.82466 1.77527 10.0876 1.84948 10.2814 1.98157C10.4753 2.11366 10.5842 2.29282 10.5842 2.47962V3.88833" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.57349 3.88831L3.19366 13.2943C3.21937 13.5502 3.33952 13.7872 3.53065 13.9593C3.72178 14.1313 3.97016 14.2259 4.22729 14.2246H11.7728C12.0299 14.2259 12.2783 14.1313 12.4694 13.9593C12.6605 13.7872 12.7807 13.5502 12.8064 13.2943L13.4266 3.88831" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M6.44946 6.98926V11.1238" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M9.55054 6.98926V11.1238" stroke="currentColor"></path></svg> }
+}
+
+fn paperclip_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1.3" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M12.75 4.5V9.5C12.75 10.7598 12.2496 11.968 11.3588 12.8588C10.468 13.7496 9.25978 14.25 8 14.25C6.74022 14.25 5.53204 13.7496 4.64124 12.8588C3.75045 11.968 3.25 10.7598 3.25 9.5V5C3.25 4.13805 3.59241 3.3114 4.2019 2.7019C4.8114 2.09241 5.63805 1.75 6.5 1.75C7.36195 1.75 8.1886 2.09241 8.7981 2.7019C9.40759 3.3114 9.75 4.13805 9.75 5V9.5C9.75 9.96413 9.56563 10.4092 9.23744 10.7374C8.90925 11.0656 8.46413 11.25 8 11.25C7.53587 11.25 7.09075 11.0656 6.76256 10.7374C6.43437 10.4092 6.25 9.96413 6.25 9.5V5.5" stroke="currentColor"></path></svg> }
+}
+fn compact_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1.3" aria-hidden="true"><path vector-effect="non-scaling-stroke" opacity="0.35" d="M8 14.5C11.5899 14.5 14.5 11.5899 14.5 8C14.5 4.41015 11.5899 1.5 8 1.5C4.41015 1.5 1.5 4.41015 1.5 8C1.5 11.5899 4.41015 14.5 8 14.5Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 1.5C8.85359 1.5 9.69883 1.66813 10.4874 1.99478C11.2761 2.32144 11.9926 2.80022 12.5962 3.40381C13.1998 4.00739 13.6786 4.72394 14.0052 5.51256C14.3319 6.30117 14.5 7.14641 14.5 8" stroke="currentColor"></path></svg> }
+}
+fn download_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1.3" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8 1.95317V10.0469" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.25 6.29688L8 10.0469L11.75 6.29688" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M1.5 10.0469V13.158C1.5 13.3937 1.60536 13.6198 1.79289 13.7865C1.98043 13.9532 2.23478 14.0469 2.5 14.0469H13.5C13.7652 14.0469 14.0196 13.9532 14.2071 13.7865C14.3946 13.6198 14.5 13.3937 14.5 13.158V10.0469" stroke="currentColor"></path></svg> }
 }
 fn close_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.5 3.5L12.5 12.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.5 3.5L3.5 12.5" stroke="currentColor"></path></svg> }
@@ -315,6 +335,11 @@ fn state_dot(state: &'static str) -> impl IntoView {
         view! { <span class="sd-dot" data-state=state aria-hidden="true"></span> }.into_any()
     }
 }
+/// Exact oracle `folder-open` regular artwork (ui-primitives icons/artwork.ts).
+fn folder_open_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.55912 7.93683C2.67584 7.49906 3.0723 7.19446 3.52536 7.19446H13.6491C14.3061 7.19446 14.7846 7.81725 14.6153 8.45209L13.4411 12.856C13.3244 13.2938 12.9279 13.5984 12.4748 13.5984H2.35113C1.69411 13.5984 1.21562 12.9756 1.38489 12.3407L2.55912 7.93683Z" fill="currentColor" opacity="0.16"></path><path d="M13.6491 6.69446C14.6346 6.69453 15.3522 7.62895 15.0983 8.58118L13.9245 12.9845C13.7494 13.6412 13.1539 14.0988 12.4743 14.0988H2.35126C1.36574 14.0988 0.648153 13.1643 0.902044 12.212L2.07587 7.80774C2.25102 7.15128 2.84567 6.69455 3.52509 6.69446H13.6491ZM3.52509 7.69446C3.29865 7.69455 3.10004 7.84674 3.04169 8.06555L1.86786 12.4698C1.78345 12.7872 2.02285 13.0988 2.35126 13.0988H12.4743C12.7007 13.0988 12.8992 12.9463 12.9577 12.7277L14.1325 8.32336C14.2171 8.00598 13.9776 7.69453 13.6491 7.69446H3.52509Z" fill="currentColor"></path><path d="M4.7666 1.90137C5.13227 1.90144 5.48571 2.03525 5.75977 2.27734L7.27246 3.61328C7.36379 3.69382 7.48174 3.73828 7.60352 3.73828H12.3994C13.2276 3.73841 13.8993 4.41005 13.8994 5.23828V6.7168C13.8183 6.70327 13.735 6.69436 13.6494 6.69434H12.8994V5.23828C12.8993 4.96233 12.6754 4.73841 12.3994 4.73828H7.60352C7.23781 4.73828 6.88446 4.60438 6.61035 4.3623L5.09766 3.02637C5.00636 2.94576 4.88838 2.90144 4.7666 2.90137H2.0498C1.77366 2.90137 1.5498 3.12523 1.5498 3.40137V9.78223L0.902344 12.2119C0.648452 13.1642 1.36604 14.0986 2.35156 14.0986H2.0498C1.2214 14.0986 0.549838 13.427 0.549805 12.5986V3.40137C0.549805 2.57294 1.22138 1.90137 2.0498 1.90137H4.7666Z" fill="currentColor"></path></svg> }
+}
+
 fn folder_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M1.50439 3.11059C1.50439 2.55831 1.95211 2.1106 2.50439 2.1106H5.43389C5.67773 2.1106 5.91318 2.19969 6.09593 2.36113L7.71649 3.79265C7.89924 3.95409 8.1347 4.04319 8.3785 4.04319H13.4958C14.0481 4.04319 14.4958 4.4909 14.4958 5.04319V12.8894C14.4958 13.4417 14.0481 13.8894 13.4958 13.8894H2.50439C1.95211 13.8894 1.50439 13.4417 1.50439 12.8894V4.04319V3.11059Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M3.63501 7.66614H12.3647" stroke="currentColor"></path></svg> }
 }
@@ -442,6 +467,24 @@ struct SessionMenuState {
     y: f64,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct WorkspaceMenuState {
+    workspace_id: String,
+    title: String,
+    x: f64,
+    y: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct WorkspaceDialogState {
+    workspace_id: String,
+    action: &'static str,
+    title: String,
+    draft: String,
+    busy: bool,
+    error: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct RenameDialogState {
     session_id: String,
@@ -465,6 +508,51 @@ struct ModelRow {
     effort: Option<String>,
     effort_label: Option<String>,
     efforts: Vec<(String, String)>,
+}
+
+const MAX_COMPOSER_ATTACHMENTS: usize = 12;
+const MAX_COMPOSER_DRAFT_BYTES: usize = 128 * 1024;
+const MAX_COMPOSER_MENU_ITEMS: usize = 64;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum BrowserAttachmentState {
+    Uploading,
+    Ready,
+    Failed(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct BrowserAttachment {
+    id: String,
+    name: String,
+    media_type: String,
+    size: u64,
+    image: bool,
+    preview_url: Option<String>,
+    receipt_id: Option<String>,
+    state: BrowserAttachmentState,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ComposerMenuItem {
+    name: String,
+    label: String,
+    description: String,
+    insert: String,
+    section: Option<String>,
+    kind: &'static str,
+    action: &'static str,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ComposerTriggerMenu {
+    trigger: char,
+    query: String,
+    start: usize,
+    items: Vec<ComposerMenuItem>,
+    highlight: usize,
+    pending: bool,
+    generation: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -785,8 +873,12 @@ enum BrowserSettingsConnection {
 #[derive(Clone, Copy)]
 struct ShellState {
     draft: RwSignal<String>,
+    attachments: RwSignal<Vec<BrowserAttachment>>,
+    composer_menu: RwSignal<Option<ComposerTriggerMenu>>,
+    composer_menu_generation: RwSignal<u64>,
     workspaces: RwSignal<Vec<WorkspaceRow>>,
     selected_workspace: RwSignal<Option<String>>,
+    collapsed_workspaces: RwSignal<Vec<String>>,
     active_menu: RwSignal<Option<&'static str>>,
     session_id: RwSignal<Option<String>>,
     sessions: RwSignal<Vec<SessionRow>>,
@@ -807,6 +899,8 @@ struct ShellState {
     search_has_more: RwSignal<bool>,
     search_pending: RwSignal<bool>,
     session_menu: RwSignal<Option<SessionMenuState>>,
+    workspace_menu: RwSignal<Option<WorkspaceMenuState>>,
+    workspace_dialog: RwSignal<Option<WorkspaceDialogState>>,
     rename_dialog: RwSignal<Option<RenameDialogState>>,
     connection_error: RwSignal<Option<String>>,
     notice: RwSignal<Option<String>>,
@@ -2921,7 +3015,18 @@ async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
             .set(Some("Session is not connected yet".to_owned()));
         return;
     };
-    if text.is_empty() || state.sending.get_untracked() {
+    let attachments = state.attachments.get_untracked();
+    if (text.is_empty() && attachments.is_empty()) || state.sending.get_untracked() {
+        return;
+    }
+    if attachments
+        .iter()
+        .any(|row| row.state != BrowserAttachmentState::Ready)
+    {
+        state.notice.set(Some(copy_value(
+            &state.locale.get_untracked(),
+            "conversation:attachment.pending",
+        )));
         return;
     }
     state.sending.set(true);
@@ -2929,16 +3034,25 @@ async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
     // This web host's session/prompt backend owns both queue follow-up and live
     // steer delivery, so steering is available while a compatible turn runs.
     let mode = resolve_submit_mode(state.busy_enter.get_untracked(), running, gesture, running);
+    let mut content = Vec::new();
+    if !text.is_empty() {
+        content.push(json!({"type":"text","text":text}));
+    }
+    for attachment in attachments.iter().filter_map(|row| row.receipt_id.clone()) {
+        content.push(json!({"type":"file","receiptId":attachment}));
+    }
     let request = json!({
         "requestId": Uuid::new_v4().to_string(),
         "sessionId": session_id,
         "mode": submit_mode_as_str(mode),
-        "content": [{"type":"text","text":text}],
+        "content": content,
     });
     let result = unary_call("session/prompt", json!({"request": request})).await;
     match result {
         Ok(_) => {
             state.draft.set(String::new());
+            state.composer_menu.set(None);
+            clear_ready_composer_attachments(state);
             if let Some(element) = web_sys::window()
                 .and_then(|window| window.document())
                 .and_then(|document| {
@@ -3075,6 +3189,73 @@ fn open_session_menu(state: ShellState, session_id: String, title: String, x: f6
     });
 }
 
+fn open_workspace_menu(state: ShellState, workspace_id: String, title: String, x: f64, y: f64) {
+    state.workspace_menu.set(Some(WorkspaceMenuState {
+        workspace_id,
+        title,
+        x,
+        y,
+    }));
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| {
+                document
+                    .query_selector("[data-workspace-menu] [role='menuitem']:not([disabled])")
+                    .ok()
+                    .flatten()
+            })
+            .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = element.focus();
+        }
+    });
+}
+
+async fn submit_workspace_dialog(state: ShellState) {
+    let Some(dialog) = state.workspace_dialog.get_untracked() else {
+        return;
+    };
+    if dialog.busy {
+        return;
+    }
+    if dialog.action == "rename" && dialog.draft.trim().is_empty() {
+        return;
+    }
+    state.workspace_dialog.update(|current| {
+        if let Some(current) = current {
+            current.busy = true;
+            current.error = None;
+        }
+    });
+    let result = if dialog.action == "rename" {
+        unary_call(
+            "workspace/rename",
+            json!({"request":{"workspaceId":dialog.workspace_id,"title":dialog.draft.trim()}}),
+        )
+        .await
+    } else {
+        unary_call(
+            "workspace/delete",
+            json!({"request":{"workspaceId":dialog.workspace_id}}),
+        )
+        .await
+    };
+    match result {
+        Ok(_) => {
+            state.workspace_dialog.set(None);
+            refresh_workspace_state(state).await;
+        }
+        Err(error) => state.workspace_dialog.update(|current| {
+            if let Some(current) = current {
+                current.busy = false;
+                current.error = Some(error.chars().take(512).collect());
+            }
+        }),
+    }
+}
+
 fn copy_session_id(state: ShellState, session_id: String) {
     let copied = web_sys::window().map(|window| {
         let _ = window.navigator().clipboard().write_text(&session_id);
@@ -3192,6 +3373,137 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
 }
 
 #[component]
+fn WorkspaceContextMenu(state: ShellState) -> impl IntoView {
+    let menu_ref = NodeRef::<leptos::html::Div>::new();
+    Effect::new(move |_| {
+        let Some(menu) = state.workspace_menu.get() else {
+            return;
+        };
+        let Some(element) = menu_ref.get() else {
+            return;
+        };
+        let html = element.unchecked_ref::<web_sys::HtmlElement>();
+        let rect = element.get_bounding_client_rect();
+        let viewport_width = web_sys::window()
+            .and_then(|window| window.inner_width().ok())
+            .and_then(|width| width.as_f64())
+            .unwrap_or(1440.0);
+        let viewport_height = web_sys::window()
+            .and_then(|window| window.inner_height().ok())
+            .and_then(|height| height.as_f64())
+            .unwrap_or(900.0);
+        let width = rect.width().max(224.0);
+        let height = rect.height().max(34.0);
+        let left = menu.x.min((viewport_width - width - 8.0).max(8.0));
+        let below = menu.y + height + 8.0 <= viewport_height;
+        let top = if below {
+            menu.y
+        } else {
+            (menu.y - height).max(8.0)
+        };
+        let style = html.style();
+        let _ = style.set_property("left", &format!("{}px", left.max(8.0)));
+        let _ = style.set_property("top", &format!("{top}px"));
+        let _ = style.set_property(
+            "max-height",
+            &format!("{}px", (viewport_height - 16.0).max(120.0)),
+        );
+    });
+    let locale = state.locale;
+    view! {
+      <Show when=move || state.workspace_menu.get().is_some()>
+        <Portal>
+          {move || state.workspace_menu.get().map(|menu| {
+            let workspace_id = menu.workspace_id.clone();
+            let title = menu.title.clone();
+            let rename_title = title.clone();
+            let delete_title = title.clone();
+            view! {
+              <div node_ref=menu_ref class="dsh-workspace-menu dsh-workspace-context-menu" data-workspace-menu role="menu" aria-label=title.clone() on:keydown=menu_keydown>
+                <button type="button" role="menuitem" on:click={
+                  let workspace_id = workspace_id.clone();
+                  move |_| {
+                    state.workspace_menu.set(None);
+                    state.workspace_dialog.set(Some(WorkspaceDialogState {
+                      workspace_id: workspace_id.clone(),
+                      action: "rename",
+                      title: rename_title.clone(),
+                      draft: rename_title.clone(),
+                      busy: false,
+                      error: None,
+                    }));
+                  }
+                }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span></button>
+                <button type="button" role="menuitem" class="dsh-menuSeparatorBefore dsh-menuDanger" on:click=move |_| {
+                  state.workspace_menu.set(None);
+                  state.workspace_dialog.set(Some(WorkspaceDialogState {
+                    workspace_id: workspace_id.clone(),
+                    action: "delete",
+                    title: delete_title.clone(),
+                    draft: String::new(),
+                    busy: false,
+                    error: None,
+                  }));
+                }>{trash_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:delete.workspace")}</strong></span></button>
+              </div>
+            }
+          })}
+        </Portal>
+      </Show>
+    }
+}
+
+#[component]
+fn WorkspaceActionDialog(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <Show when=move || state.workspace_dialog.get().is_some()>
+        <Portal>
+          <div class="dp-mask" data-modal-root>
+            <div class="dp-createDialog dsh-workspace-action-dialog" role="dialog" aria-modal="true" aria-labelledby="dsh-workspace-action-title">
+              {move || state.workspace_dialog.get().map(|dialog| {
+                let rename = dialog.action == "rename";
+                let title_text = copy_value(&locale.get_untracked(), if rename { "workspace:rename.workspace.title" } else { "workspace:delete.workspace" });
+                let description = copy_value(&locale.get_untracked(), "workspace:delete.desc").replace("{name}", &dialog.title);
+                view! {
+                  <>
+                    <div class="dp-createBody">
+                      <h3 id="dsh-workspace-action-title" class="dp-createTitle">{title_text}</h3>
+                      {rename.then(|| view! {
+                        <input class="wbb-renameInput" type="text" aria-label=move || copy_value(&locale.get(), "workspace:field.workspaceName") prop:value=move || state.workspace_dialog.get().map(|current| current.draft).unwrap_or_default() disabled=move || state.workspace_dialog.get().is_some_and(|current| current.busy) on:input=move |event| {
+                          let value = event_target_value(&event);
+                          state.workspace_dialog.update(|current| {
+                            if let Some(current) = current {
+                              current.draft = value.clone();
+                              current.error = None;
+                            }
+                          });
+                        } on:keydown=move |event| {
+                          if event.key() == "Enter" {
+                            event.prevent_default();
+                            wasm_bindgen_futures::spawn_local(submit_workspace_dialog(state));
+                          }
+                        }/>
+                      })}
+                      {(!rename).then(|| view! { <p class="wbb-deleteDescription">{description.clone()}</p> })}
+                      {move || state.workspace_dialog.get().is_some_and(|current| current.busy).then(|| view! { <div class="wbb-deleteStatus" role="status">{move || copy_value(&locale.get(), "workspace:delete.pending")}</div> })}
+                      {move || state.workspace_dialog.get().and_then(|current| current.error).map(|error| view! { <div class="wbb-renameError" role="alert">{error}</div> })}
+                    </div>
+                    <div class="dp-createActions">
+                      <button type="button" class="dsh-button" disabled=move || state.workspace_dialog.get().is_some_and(|current| current.busy) on:click=move |_| state.workspace_dialog.set(None)>{move || copy_value(&locale.get(), "directory-browser:browser.cancel")}</button>
+                      <button type="button" class=if rename { "dsh-button dsh-buttonPrimary" } else { "dsh-button dsh-buttonPrimary wbb-deleteAction" } disabled=move || state.workspace_dialog.get().is_none_or(|current| current.busy || (current.action == "rename" && current.draft.trim().is_empty())) on:click=move |_| wasm_bindgen_futures::spawn_local(submit_workspace_dialog(state))>{move || copy_value(&locale.get(), if rename { "workspace:rename" } else { "workspace:delete.workspace" })}</button>
+                    </div>
+                  </>
+                }
+              })}
+            </div>
+          </div>
+        </Portal>
+      </Show>
+    }
+}
+
+#[component]
 fn SessionRenameDialog(state: ShellState) -> impl IntoView {
     let locale = state.locale;
     view! {
@@ -3232,14 +3544,84 @@ fn SessionRenameDialog(state: ShellState) -> impl IntoView {
 fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
     let locale = state.locale;
     let project_row = row.clone();
+    let class_row = project_row.clone();
+    let expanded_row = project_row.clone();
+    let folder_state_row = project_row.clone();
+    let folder_icon_row = project_row.clone();
+    let arrow_row = project_row.clone();
+    let workspace_actions_row = project_row.clone();
+    let new_session_actions_row = project_row.clone();
     view! {
       <section class="wbb-groupSection">
-        <div class="wr-projectRow" role="treeitem" aria-expanded="true" tabindex="0" on:click=move |_| {
-            state.selected_workspace.set(Some(project_row.id.clone()));
-            wasm_bindgen_futures::spawn_local(create_session(state, Some(project_row.id.clone())));
-        }><span class="wr-slot wr-folder wr-folderActive">{folder_icon(16)}</span><span class="wr-slot wr-chevron"></span><span class="wr-projectText"><span class="wr-title">{workspace_label_copy(&row, &locale.get_untracked())}</span></span><span class="wr-rowActions"></span></div>
+        <div class=move || {
+            let menu_open = state.workspace_menu.get().is_some_and(|menu| menu.workspace_id == class_row.id);
+            if menu_open { "wr-projectRow wr-menuOpen" } else { "wr-projectRow" }
+        } role="treeitem" aria-expanded=move || (!state.collapsed_workspaces.get().iter().any(|id| id == &expanded_row.id)).to_string() tabindex="0" on:click={
+          let toggle_row = project_row.clone();
+          move |_| {
+            let id = toggle_row.id.clone();
+            state.collapsed_workspaces.update(|rows| {
+              if let Some(index) = rows.iter().position(|candidate| candidate == &id) {
+                rows.remove(index);
+              } else if rows.len() < MAX_WORKSPACES {
+                rows.push(id.clone());
+              }
+            });
+          }
+        } on:keydown={
+          let toggle_row = project_row.clone();
+          move |event| {
+            if event.key() != "Enter" && event.key() != " " {
+              return;
+            }
+            event.prevent_default();
+            let id = toggle_row.id.clone();
+            state.collapsed_workspaces.update(|rows| {
+              if let Some(index) = rows.iter().position(|candidate| candidate == &id) {
+                rows.remove(index);
+              } else if rows.len() < MAX_WORKSPACES {
+                rows.push(id.clone());
+              }
+            });
+          }
+        } on:contextmenu={
+          let menu_row = project_row.clone();
+          move |event| {
+            event.prevent_default();
+            let title = workspace_label_copy(&menu_row, &state.locale.get_untracked());
+            open_workspace_menu(state, menu_row.id.clone(), title, f64::from(event.client_x()), f64::from(event.client_y()));
+          }
+        }><span class=move || {
+          let expanded = !state.collapsed_workspaces.get().iter().any(|id| id == &folder_state_row.id);
+          let active = expanded && state.session_id.get().is_some_and(|selected| {
+            state.sessions.get().iter().any(|session| {
+              session.id == selected && !session.origin_subagent && session_matches_workspace(session, &folder_state_row)
+            })
+          });
+          if active { "wr-slot wr-folder wr-folderActive" } else { "wr-slot wr-folder" }
+        }>{move || if state.collapsed_workspaces.get().iter().any(|id| id == &folder_icon_row.id) { folder_icon(16).into_any() } else { folder_open_icon(16).into_any() }}</span><span class="wr-slot wr-chevron"><span class=move || if state.collapsed_workspaces.get().iter().any(|id| id == &arrow_row.id) { "wr-arrow" } else { "wr-arrow wr-arrowOpen" }>{triangle_right_icon(14)}</span></span><span class="wr-projectText"><span class="wr-title">{workspace_label_copy(&row, &locale.get_untracked())}</span></span><span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.workspace.aria").replace("{name}", &workspace_label_copy(&workspace_actions_row, &locale.get())) aria-haspopup="menu" on:click={
+          let menu_row = project_row.clone();
+          move |event| {
+            event.stop_propagation();
+            if state.workspace_menu.get_untracked().is_some_and(|menu| menu.workspace_id == menu_row.id) {
+              state.workspace_menu.set(None);
+            } else {
+              let title = workspace_label_copy(&menu_row, &state.locale.get_untracked());
+              open_workspace_menu(state, menu_row.id.clone(), title, f64::from(event.client_x()), f64::from(event.client_y()) + 12.0);
+            }
+          }
+        }>{more_icon(14)}</button><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.newSession.aria").replace("{name}", &workspace_label_copy(&new_session_actions_row, &locale.get())) title=move || copy_value(&locale.get(), "workspace:actions.newSession") on:click={
+          let create_row = project_row.clone();
+          move |event| {
+            event.stop_propagation();
+            wasm_bindgen_futures::spawn_local(create_session(state, Some(create_row.id.clone())));
+          }
+        }>{new_chat_icon(14)}</button></span></div>
         {move || {
           let workspace = row.clone();
+          if state.collapsed_workspaces.get().iter().any(|id| id == &workspace.id) {
+            return view! { <span class="wr-visuallyHidden"></span> }.into_any();
+          }
           let archived_ids = state.archived_sessions.get();
           let pinned_ids = state.pinned_sessions.get();
           let pin_position = |id: &str| pinned_ids.iter().position(|row| row == id).unwrap_or(usize::MAX);
@@ -3371,7 +3753,7 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                 })}
               </div>
             }
-          }).collect_view()
+          }).collect_view().into_any()
         }}
       </section>
     }
@@ -3857,7 +4239,7 @@ fn install_menu_lifecycle(state: ShellState) {
             .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
             .and_then(|element| {
                 element
-                    .closest("[data-menu-root],[data-modal-root],[data-menu]")
+                    .closest("[data-menu-root],[data-modal-root],[data-menu],[data-workspace-menu],[data-session-menu]")
                     .ok()
                     .flatten()
             })
@@ -3865,6 +4247,7 @@ fn install_menu_lifecycle(state: ShellState) {
         if !inside {
             click_state.active_menu.set(None);
             click_state.session_menu.set(None);
+            click_state.workspace_menu.set(None);
         }
     });
     let _ = document.add_event_listener_with_callback("click", click.as_ref().unchecked_ref());
@@ -3875,9 +4258,11 @@ fn install_menu_lifecycle(state: ShellState) {
         Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |event: web_sys::KeyboardEvent| {
             if event.key() == "Escape" {
                 let had_menu = key_state.active_menu.get_untracked().is_some()
-                    || key_state.session_menu.get_untracked().is_some();
+                    || key_state.session_menu.get_untracked().is_some()
+                    || key_state.workspace_menu.get_untracked().is_some();
                 key_state.active_menu.set(None);
                 key_state.session_menu.set(None);
+                key_state.workspace_menu.set(None);
                 let had_settings_modal = !had_menu && key_state.settings_open.get_untracked();
                 if had_settings_modal {
                     key_state.settings_open.set(false);
@@ -5721,25 +6106,740 @@ fn PendingInteractionSeat(state: ShellState) -> impl IntoView {
     }
 }
 
+fn composer_input_element() -> Option<web_sys::HtmlElement> {
+    web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| {
+            document
+                .query_selector("[data-composer-input]")
+                .ok()
+                .flatten()
+        })
+        .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+}
+
+fn cap_composer_text(text: String) -> String {
+    if text.len() <= MAX_COMPOSER_DRAFT_BYTES {
+        return text;
+    }
+    let end = text
+        .char_indices()
+        .map(|(index, _)| index)
+        .take_while(|index| *index <= MAX_COMPOSER_DRAFT_BYTES)
+        .last()
+        .unwrap_or(0);
+    text[..end].to_owned()
+}
+
+fn set_composer_text(state: ShellState, text: String) {
+    let text = cap_composer_text(text);
+    state.draft.set(text.clone());
+    if let Some(element) = composer_input_element() {
+        element.set_text_content(Some(&text));
+    }
+}
+
+fn composer_trigger_at_end(draft: &str) -> Option<(char, String, usize)> {
+    let mut token_start = draft.len();
+    for (index, ch) in draft.char_indices().rev() {
+        if ch.is_whitespace() {
+            break;
+        }
+        token_start = index;
+        if ch == '/' || ch == '@' {
+            let boundary = index == 0
+                || draft[..index].chars().next_back().is_some_and(|previous| {
+                    previous.is_whitespace() || !previous.is_alphanumeric()
+                });
+            if boundary && !(ch == '/' && draft[..index].ends_with('/')) {
+                return Some((ch, draft[index + ch.len_utf8()..].to_owned(), index));
+            }
+        }
+    }
+    let _ = token_start;
+    None
+}
+
+fn slash_menu_items(query: &str, locale: &str) -> Vec<ComposerMenuItem> {
+    let query = query.to_lowercase();
+    let mut rows = Vec::new();
+    let file_label = copy_value(locale, "conversation:input.file");
+    if query.is_empty() || "file".contains(&query) || file_label.to_lowercase().contains(&query) {
+        rows.push(ComposerMenuItem {
+            name: "file".to_owned(),
+            label: file_label,
+            description: String::new(),
+            insert: String::new(),
+            section: query
+                .is_empty()
+                .then(|| copy_value(locale, "command:section.add")),
+            kind: "file",
+            action: "pick-file",
+        });
+    }
+    for name in [
+        "goal",
+        "plan",
+        "feedback",
+        "compact",
+        "permission",
+        "export",
+    ] {
+        let label = copy_value(locale, &format!("command:label.{name}"));
+        let description = copy_value(locale, &format!("command:description.{name}"));
+        if !query.is_empty() && !name.contains(&query) && !label.to_lowercase().contains(&query) {
+            continue;
+        }
+        let token = copy_value(locale, &format!("command:token.{name}"));
+        rows.push(ComposerMenuItem {
+            name: name.to_owned(),
+            label,
+            description,
+            insert: format!("/{token} "),
+            section: query.is_empty().then(|| {
+                copy_value(
+                    locale,
+                    if matches!(name, "goal" | "plan" | "feedback") {
+                        "command:section.add"
+                    } else {
+                        "command:section.commands"
+                    },
+                )
+            }),
+            kind: match name {
+                "goal" => "goal",
+                "plan" => "plan",
+                "feedback" => "feedback",
+                "compact" => "compact",
+                "permission" => "permission",
+                "export" => "export",
+                _ => "command",
+            },
+            action: "insert",
+        });
+        if rows.len() >= MAX_COMPOSER_MENU_ITEMS {
+            break;
+        }
+    }
+    rows
+}
+
+fn open_slash_menu(state: ShellState, start: usize, query: String) {
+    let items = slash_menu_items(&query, &state.locale.get_untracked());
+    state
+        .composer_menu
+        .set((!items.is_empty()).then(|| ComposerTriggerMenu {
+            trigger: '/',
+            query,
+            start,
+            highlight: 0,
+            items,
+            pending: false,
+            generation: state.composer_menu_generation.get_untracked(),
+        }));
+}
+
+fn base64url_encode(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let first = u32::from(chunk[0]);
+        let second = chunk.get(1).copied().map(u32::from).unwrap_or(0);
+        let third = chunk.get(2).copied().map(u32::from).unwrap_or(0);
+        let value = (first << 16) | (second << 8) | third;
+        out.push(ALPHABET[((value >> 18) & 63) as usize] as char);
+        out.push(ALPHABET[((value >> 12) & 63) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(ALPHABET[((value >> 6) & 63) as usize] as char);
+        }
+        if chunk.len() > 2 {
+            out.push(ALPHABET[(value & 63) as usize] as char);
+        }
+    }
+    out
+}
+
+fn session_reference_mention(session_id: &str, label: &str) -> String {
+    let payload = base64url_encode(
+        serde_json::to_string(session_id)
+            .unwrap_or_else(|_| format!("\"{session_id}\""))
+            .as_bytes(),
+    );
+    let escaped = label.replace('\\', "\\\\").replace(']', "\\]");
+    format!("@[{escaped}](dsh-session:{payload})")
+}
+
+fn reference_menu_item(locale: &str, path: String, directory: bool) -> ComposerMenuItem {
+    let label = path.rsplit('/').next().unwrap_or(path.as_str()).to_owned()
+        + if directory { "/" } else { "" };
+    ComposerMenuItem {
+        name: path.clone(),
+        label,
+        description: path
+            .rsplit_once('/')
+            .map(|(parent, _)| parent.to_owned())
+            .unwrap_or_default(),
+        insert: format!("@{path} "),
+        section: Some(copy_value(locale, "reference:section.files")),
+        kind: if directory { "folder" } else { "file" },
+        action: "insert",
+    }
+}
+
+async fn load_reference_menu(state: ShellState, generation: u64, start: usize, query: String) {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        state.composer_menu.set(None);
+        return;
+    };
+    let files = unary_call(
+        "fileReferences/list",
+        json!({"agentId": session_id.clone(), "query": query}),
+    )
+    .await
+    .ok();
+    let sessions = unary_call(
+        "sessionReferenceResolver/candidates",
+        json!({"agentId": session_id.clone(), "query": query}),
+    )
+    .await
+    .ok();
+    if state.composer_menu_generation.get_untracked() != generation {
+        return;
+    }
+    let locale = state.locale.get_untracked();
+    let mut fallback_items = Vec::new();
+    if files.is_none() {
+        let session_cwd = state
+            .sessions
+            .get_untracked()
+            .into_iter()
+            .find(|session| session.id == session_id)
+            .and_then(|session| session.cwd);
+        if let Some(cwd) = session_cwd {
+            let (directory, leaf) = query
+                .rsplit_once('/')
+                .map(|(parent, leaf)| {
+                    (
+                        if parent.is_empty() {
+                            cwd.clone()
+                        } else {
+                            format!("{cwd}/{parent}")
+                        },
+                        leaf.to_owned(),
+                    )
+                })
+                .unwrap_or((cwd, query.clone()));
+            if let Ok(value) = unary_call("directoryPicker/list", json!({"path": directory})).await
+            {
+                let leaf_lower = leaf.to_lowercase();
+                for entry in value
+                    .get("entries")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .take(MAX_COMPOSER_MENU_ITEMS)
+                {
+                    let Some(name) = entry.get("name").and_then(Value::as_str) else {
+                        continue;
+                    };
+                    if !leaf_lower.is_empty() && !name.to_lowercase().starts_with(&leaf_lower) {
+                        continue;
+                    }
+                    let Some(path) = entry.get("path").and_then(Value::as_str) else {
+                        continue;
+                    };
+                    let relative = path
+                        .strip_prefix(&format!(
+                            "{}/",
+                            state
+                                .sessions
+                                .get_untracked()
+                                .into_iter()
+                                .find(|session| session.id == session_id)
+                                .and_then(|session| session.cwd)
+                                .unwrap_or_default()
+                        ))
+                        .unwrap_or(path);
+                    fallback_items.push(reference_menu_item(&locale, relative.to_owned(), true));
+                }
+            }
+        }
+    }
+    if sessions.is_none() {
+        let query_lower = query.to_lowercase();
+        for session in state
+            .sessions
+            .get_untracked()
+            .into_iter()
+            .filter(|session| session.id != session_id && !session.origin_subagent)
+            .take(MAX_COMPOSER_MENU_ITEMS)
+        {
+            let label = session_display_title(&session, &locale);
+            if !query_lower.is_empty()
+                && !label.to_lowercase().contains(&query_lower)
+                && !session.id.to_lowercase().contains(&query_lower)
+            {
+                continue;
+            }
+            fallback_items.push(ComposerMenuItem {
+                name: label.clone(),
+                label: label.clone(),
+                description: session.cwd.clone().unwrap_or_default(),
+                insert: format!("{} ", session_reference_mention(&session.id, &label)),
+                section: Some(copy_value(&locale, "reference:section.sessions")),
+                kind: "session",
+                action: "insert",
+            });
+        }
+    }
+    let mut items = fallback_items;
+    if let Some(value) = files {
+        for row in value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(MAX_COMPOSER_MENU_ITEMS)
+        {
+            let Some(path) = row.get("path").and_then(Value::as_str) else {
+                continue;
+            };
+            let directory = row.get("kind").and_then(Value::as_str) == Some("directory");
+            let label = path.rsplit('/').next().unwrap_or(path).to_owned()
+                + if directory { "/" } else { "" };
+            items.push(ComposerMenuItem {
+                name: path.to_owned(),
+                label,
+                description: path
+                    .rsplit_once('/')
+                    .map(|(parent, _)| parent.to_owned())
+                    .unwrap_or_default(),
+                insert: format!("@{path} "),
+                section: Some(copy_value(&locale, "reference:section.files")),
+                kind: if directory { "folder" } else { "file" },
+                action: "insert",
+            });
+        }
+    }
+    if let Some(value) = sessions {
+        for row in value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(MAX_COMPOSER_MENU_ITEMS)
+        {
+            let Some(mention) = row.get("mention").and_then(Value::as_str) else {
+                continue;
+            };
+            let label = row
+                .get("displayTitle")
+                .or_else(|| row.get("label"))
+                .and_then(Value::as_str)
+                .unwrap_or(mention)
+                .to_owned();
+            items.push(ComposerMenuItem {
+                name: label.clone(),
+                label,
+                description: row
+                    .get("cwd")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                insert: format!("{mention} "),
+                section: Some(copy_value(&locale, "reference:section.sessions")),
+                kind: "session",
+                action: "insert",
+            });
+        }
+    }
+    items.truncate(MAX_COMPOSER_MENU_ITEMS);
+    state
+        .composer_menu
+        .set((!items.is_empty()).then(|| ComposerTriggerMenu {
+            trigger: '@',
+            query,
+            start,
+            highlight: 0,
+            items,
+            pending: false,
+            generation,
+        }));
+}
+
+fn refresh_composer_menu(state: ShellState) {
+    let draft = state.draft.get_untracked();
+    let Some((trigger, query, start)) = composer_trigger_at_end(&draft) else {
+        state.composer_menu.set(None);
+        return;
+    };
+    if trigger == '/' {
+        open_slash_menu(state, start, query);
+        return;
+    }
+    let generation = state.composer_menu_generation.get_untracked() + 1;
+    state.composer_menu_generation.set(generation);
+    state.composer_menu.set(Some(ComposerTriggerMenu {
+        trigger,
+        query: query.clone(),
+        start,
+        items: Vec::new(),
+        highlight: 0,
+        pending: true,
+        generation,
+    }));
+    wasm_bindgen_futures::spawn_local(load_reference_menu(state, generation, start, query));
+}
+
+fn replace_composer_trigger(state: ShellState, insert: String) {
+    let Some(menu) = state.composer_menu.get_untracked() else {
+        return;
+    };
+    let draft = state.draft.get_untracked();
+    let mut next = draft[..menu.start.min(draft.len())].to_owned();
+    next.push_str(&insert);
+    set_composer_text(state, next);
+    state.composer_menu.set(None);
+    if let Some(element) = composer_input_element() {
+        let _ = element.focus();
+    }
+}
+
+fn remove_composer_attachment(state: ShellState, id: String) {
+    let mut removed = None;
+    state.attachments.update(|rows| {
+        removed = rows
+            .iter()
+            .position(|row| row.id == id)
+            .map(|index| rows.remove(index));
+    });
+    if let Some(url) = removed.and_then(|row| row.preview_url) {
+        let _ = web_sys::Url::revoke_object_url(&url);
+    }
+}
+
+fn clear_ready_composer_attachments(state: ShellState) {
+    let mut revoked = Vec::new();
+    state.attachments.update(|rows| {
+        let mut index = 0;
+        while index < rows.len() {
+            if rows[index].state == BrowserAttachmentState::Ready {
+                if let Some(url) = rows.remove(index).preview_url {
+                    revoked.push(url);
+                }
+            } else {
+                index += 1;
+            }
+        }
+    });
+    for url in revoked {
+        let _ = web_sys::Url::revoke_object_url(&url);
+    }
+}
+
+async fn upload_composer_file(
+    state: ShellState,
+    attachment_id: String,
+    file: web_sys::File,
+    image: bool,
+) {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    let name = file.name();
+    let mut query = format!(
+        "sessionId={}",
+        percent_encoding::utf8_percent_encode(&session_id, percent_encoding::NON_ALPHANUMERIC)
+    );
+    if image {
+        query.push_str(&format!(
+            "&mediaType={}",
+            percent_encoding::utf8_percent_encode(
+                &file.type_(),
+                percent_encoding::NON_ALPHANUMERIC
+            )
+        ));
+    }
+    if !name.is_empty() {
+        query.push_str(&format!(
+            "&name={}",
+            percent_encoding::utf8_percent_encode(&name, percent_encoding::NON_ALPHANUMERIC)
+        ));
+    }
+    let result = Request::post(&format!("/api/session/uploadFileBinary?{query}"))
+        .header("content-type", "application/octet-stream")
+        .body(file)
+        .map_err(|error| error.to_string());
+    let result = match result {
+        Ok(request) => match request.send().await {
+            Ok(response) => response.text().await.map_err(|error| error.to_string()),
+            Err(error) => Err(error.to_string()),
+        },
+        Err(error) => Err(error),
+    };
+    let parsed = result.and_then(|body| {
+        let envelope: Value = serde_json::from_str(&body).map_err(|error| error.to_string())?;
+        if envelope.get("ok").and_then(Value::as_bool) == Some(true) {
+            envelope
+                .get("value")
+                .and_then(|value| value.get("receiptId"))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+                .ok_or_else(|| "upload receipt omitted receiptId".to_owned())
+        } else {
+            Err(envelope
+                .get("error")
+                .and_then(|error| error.get("message"))
+                .and_then(Value::as_str)
+                .unwrap_or("File upload failed")
+                .to_owned())
+        }
+    });
+    state.attachments.update(|rows| {
+        if let Some(row) = rows.iter_mut().find(|row| row.id == attachment_id) {
+            match parsed {
+                Ok(receipt) => {
+                    row.receipt_id = Some(receipt);
+                    row.state = BrowserAttachmentState::Ready;
+                }
+                Err(error) => {
+                    row.state = BrowserAttachmentState::Failed(error.chars().take(240).collect())
+                }
+            }
+        }
+    });
+}
+
+fn intake_composer_files(state: ShellState, files: web_sys::FileList) {
+    let count = files.length().min(MAX_COMPOSER_ATTACHMENTS as u32);
+    for index in 0..count {
+        let Some(file) = files.get(index) else {
+            continue;
+        };
+        if state.attachments.get_untracked().len() >= MAX_COMPOSER_ATTACHMENTS {
+            break;
+        }
+        let id = Uuid::new_v4().to_string();
+        let media_type = file.type_();
+        let image = matches!(
+            media_type.as_str(),
+            "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+        );
+        let preview_url = image
+            .then(|| web_sys::Url::create_object_url_with_blob(&file).ok())
+            .flatten();
+        state.attachments.update(|rows| {
+            rows.push(BrowserAttachment {
+                id: id.clone(),
+                name: file.name(),
+                media_type,
+                size: file.size() as u64,
+                image,
+                preview_url,
+                receipt_id: None,
+                state: BrowserAttachmentState::Uploading,
+            })
+        });
+        wasm_bindgen_futures::spawn_local(upload_composer_file(state, id, file, image));
+    }
+}
+
+fn click_composer_file_input() {
+    if let Some(input) = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| {
+            document
+                .query_selector("[data-composer-file-input]")
+                .ok()
+                .flatten()
+        })
+        .and_then(|element| element.dyn_into::<web_sys::HtmlInputElement>().ok())
+    {
+        input.click();
+    }
+}
+
+fn file_size_text(bytes: u64) -> String {
+    if bytes < 1024 {
+        return format!("{bytes}B");
+    }
+    let kb = bytes as f64 / 1024.0;
+    if kb < 1024.0 {
+        return if kb < 10.0 {
+            format!("{kb:.1}KB")
+        } else {
+            format!("{}KB", kb.round() as u64)
+        };
+    }
+    let mb = kb / 1024.0;
+    if mb < 1024.0 {
+        return if mb < 10.0 {
+            format!("{mb:.1}MB")
+        } else {
+            format!("{}MB", mb.round() as u64)
+        };
+    }
+    let gb = mb / 1024.0;
+    if gb < 10.0 {
+        format!("{gb:.1}GB")
+    } else {
+        format!("{}GB", gb.round() as u64)
+    }
+}
+
+fn file_meta_text(name: &str, bytes: u64) -> String {
+    let extension = name
+        .rsplit_once('.')
+        .filter(|(_, extension)| !extension.is_empty())
+        .map(|(_, extension)| extension.chars().take(8).collect::<String>().to_uppercase())
+        .unwrap_or_default();
+    if extension.is_empty() {
+        file_size_text(bytes)
+    } else {
+        format!("{} {}", extension, file_size_text(bytes))
+    }
+}
+
+fn attachment_copy(locale: &str, key: &str, name: &str) -> String {
+    copy_value(locale, key).replace("{name}", name)
+}
+
+#[component]
+fn ComposerAttachments(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <Show when=move || !state.attachments.get().is_empty()>
+        <div class="ca-root" data-attachment-rail>{move || state.attachments.get().into_iter().map(|row| {
+          let id = row.id.clone();
+          let remove_id = row.id.clone();
+          let file_name = row.name.clone();
+          let file_size = row.size;
+          let remove_name = row.name.clone();
+          let uploading = row.state == BrowserAttachmentState::Uploading;
+          let failed = matches!(row.state, BrowserAttachmentState::Failed(_));
+          view! { <div class=if row.image { "ca-item ca-imageCard" } else { "ca-item ca-fileCard" } data-attachment-id=id data-state=if uploading { "uploading" } else if failed { "error" } else { "ready" }>
+            {row.image.then(|| row.preview_url.clone().map(|url| view! { <img class="ca-image" src=url alt=row.name.clone()/> }))}
+            {(!row.image).then(|| view! { <div class="ca-fileBody"><span class="ca-fileIcon">{file_icon(28)}</span><span class="ca-fileText"><strong>{row.name.clone()}</strong><small>{move || if uploading { copy_value(&locale.get(), "conversation:file.uploading") } else if failed { copy_value(&locale.get(), "conversation:file.uploadFailed") } else { file_meta_text(&file_name, file_size) }}</small></span></div> })}
+            <button type="button" class="ca-remove" aria-label=move || attachment_copy(&locale.get(), if row.image { "conversation:image.remove" } else { "conversation:file.remove" }, &remove_name) on:click=move |_| remove_composer_attachment(state, remove_id.clone())>{close_icon(12)}</button>
+          </div> }
+        }).collect_view()}</div>
+      </Show>
+    }
+}
+
+#[component]
+fn ComposerInputMenu(state: ShellState) -> impl IntoView {
+    view! {
+      <Show when=move || state.composer_menu.get().is_some()>
+        <div class="it-root" data-input-trigger-menu>{move || state.composer_menu.get().map(|menu| {
+          let active_id = menu.items.get(menu.highlight).map(|row| format!("composer-menu-{}", row.name));
+          view! { <div class="it-viewport" role="listbox" aria-activedescendant=active_id>
+            {menu.pending.then(|| view! { <div class="it-row it-pending"><span class="it-title">{copy_value(&state.locale.get(), "slash.menu:loading")}</span></div> })}
+            {menu.items.iter().enumerate().map(|(index, row)| {
+              let item = row.clone();
+              let selected = index == menu.highlight;
+              view! { <button type="button" id=format!("composer-menu-{}", item.name) class=if selected { "it-row it-rowSelected" } else { "it-row" } role="option" aria-selected=selected.to_string() on:mouseenter=move |_| state.composer_menu.update(|current| {
+                if let Some(current) = current { current.highlight = index; }
+              }) on:mousedown=move |event| {
+                event.prevent_default();
+                if item.action == "pick-file" {
+                  replace_composer_trigger(state, String::new());
+                  click_composer_file_input();
+                } else {
+                  replace_composer_trigger(state, item.insert.clone());
+                }
+              }>
+                {(index == 0 || menu.items.get(index - 1).and_then(|previous| previous.section.clone()) != item.section).then(|| item.section.clone().map(|section| view! { <span class="it-section">{section}</span> }))}
+                <span class=format!("it-icon it-icon-{}", item.kind)>{if item.kind == "folder" { folder_icon(16).into_any() } else if item.kind == "session" { new_chat_icon(16).into_any() } else if item.kind == "file" { paperclip_icon(16).into_any() } else if item.kind == "goal" { gauge_icon(16).into_any() } else if item.kind == "plan" { plan_file_icon(16).into_any() } else if item.kind == "feedback" { paper_plane_icon(16).into_any() } else if item.kind == "compact" { compact_icon(16).into_any() } else if item.kind == "permission" { workspace_write_icon(16).into_any() } else if item.kind == "export" { download_icon(16).into_any() } else { plus_icon(16).into_any() }}</span>
+                <span class="it-text"><span class="it-title">{item.label.clone()}</span><span class="it-alias">{item.name.clone()}</span><span class="it-description">{item.description.clone()}</span></span>
+              </button> }
+            }).collect_view()}
+          </div> }
+        })}</div>
+      </Show>
+    }
+}
+
 #[component]
 fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     let locale = state.locale;
     let empty = move || state.draft.with(|text| text.trim().is_empty());
+    let no_content = move || {
+        state.draft.with(|text| text.trim().is_empty())
+            && state.attachments.with(|rows| rows.is_empty())
+    };
     let permission_confirmation = RwSignal::new(None::<String>);
     let permission_acknowledged = RwSignal::new(false);
     let model_query = RwSignal::new(String::new());
     view! {
       <div class=if hero { "ib-root ib-hero" } else { "ib-root" }>
         <div class="ib-dock">{(!hero).then(|| view! { <ActivityStatsPill state=state/> })}</div>
-        <div class="ib-card" data-composer-card>
+        <div class="ib-card" data-composer-card on:dragover=move |event| event.prevent_default() on:drop=move |event| {
+          event.prevent_default();
+          if let Some(files) = event.data_transfer().and_then(|data| data.files()) {
+            intake_composer_files(state, files);
+          }
+        }>
+          <div class="ib-overlayAnchor"><ComposerInputMenu state=state/></div>
           <div class="ib-scroll"><div class="ib-grow">
-            <div class="ib-input" contenteditable=move || (!state.sending.get()).to_string() role="textbox" aria-multiline="true" aria-label=move || copy_value(&locale.get(), "conversation:placeholder.hero") data-composer-input data-placeholder=move || copy_value(&locale.get(), "conversation:placeholder.hero") on:input=move |event| {
+            <ComposerAttachments state=state/>
+            <div class="ib-input" contenteditable=move || (!state.sending.get()).to_string() role="textbox" aria-multiline="true" aria-label=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) data-composer-input data-placeholder=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) on:input=move |event| {
               if let Some(target) = event.target() {
                 let element: web_sys::HtmlElement = target.unchecked_into();
-                state.draft.set(element.text_content().unwrap_or_default());
+                let text = if element.inner_text().is_empty() { element.text_content().unwrap_or_default() } else { element.inner_text() };
+                let capped = cap_composer_text(text);
+                if capped.len() != element.inner_text().len() {
+                  element.set_text_content(Some(&capped));
+                }
+                state.draft.set(capped);
+                refresh_composer_menu(state);
+              }
+            } on:paste=move |event| {
+              if let Some(files) = event.clipboard_data().and_then(|data| data.files()) {
+                if files.length() > 0 {
+                  event.prevent_default();
+                  intake_composer_files(state, files);
+                }
               }
             } on:keydown=move |event| {
-              if event.key() == "Enter" && !event.shift_key() {
+              let guarded = COMPOSITION_GUARD.with(|guard| guard.guards(&event));
+              if state.composer_menu.get_untracked().is_some() {
+                match event.key().as_str() {
+                  "ArrowDown" | "ArrowUp" => {
+                    event.prevent_default();
+                    state.composer_menu.update(|menu| if let Some(menu) = menu {
+                      let len = menu.items.len();
+                      if len > 0 { menu.highlight = if event.key() == "ArrowDown" { (menu.highlight + 1) % len } else { (menu.highlight + len - 1) % len }; }
+                    });
+                    return;
+                  }
+                  "Enter" | "Tab" => {
+                    event.prevent_default();
+                    if let Some(item) = state.composer_menu.get_untracked().and_then(|menu| menu.items.get(menu.highlight).cloned()) {
+                      if item.action == "pick-file" {
+                        replace_composer_trigger(state, String::new());
+                        click_composer_file_input();
+                      } else if event.key() == "Tab" && item.kind == "folder" {
+                        replace_composer_trigger(state, format!("@{}", item.name));
+                        refresh_composer_menu(state);
+                      } else {
+                        replace_composer_trigger(state, item.insert);
+                      }
+                    }
+                    return;
+                  }
+                  "Escape" => {
+                    event.prevent_default();
+                    state.composer_menu.set(None);
+                    return;
+                  }
+                  _ => {}
+                }
+              }
+              if event.key() == "Escape" && current_session_running(state) {
+                event.prevent_default();
+                wasm_bindgen_futures::spawn_local(cancel_turn(state));
+                return;
+              }
+              if event.key() == "Enter" && !event.shift_key() && !guarded && !event.is_composing() {
                 event.prevent_default();
                 wasm_bindgen_futures::spawn_local(send_prompt(
                     state,
@@ -5751,10 +6851,24 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 ));
               }
             }></div>
-            <Show when=empty><div class="ib-placeholder">{move || copy_value(&locale.get(), "conversation:placeholder.hero")}</div></Show>
+            <Show when=empty><div class="ib-placeholder">{move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" })}</div></Show>
           </div></div>
           <div class="ib-row">
-            <div class="ib-tools"><button type="button" class="ib-add" aria-label=move || copy_value(&locale.get(), "conversation:input.commands") aria-haspopup="listbox">{plus_icon(14)}</button><div class="ib-modes"><span class="dsh-menuAnchor" data-menu-root><button type="button" class="ps-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("permission")).to_string() aria-label=move || format!("Access mode, current: {}", permission_label(&state.current_permission.get(), &locale.get())) on:click=move |_| open_menu(state, "permission")><span class="ps-triggerIcon">{workspace_write_icon(16)}</span><span class="ps-triggerLabel">{move || permission_label(&state.current_permission.get(), &locale.get())}</span><span class=move || if state.active_menu.get() == Some("permission") { "ps-chevron ps-chevronOpen" } else { "ps-chevron" }>{chevron_icon(14)}</span></button>
+            <div class="ib-tools"><button type="button" class="ib-add" aria-label=move || copy_value(&locale.get(), "conversation:input.commands") aria-haspopup="listbox" aria-expanded=move || state.composer_menu.get().is_some_and(|menu| menu.trigger == '/').to_string() on:mousedown=move |event| event.prevent_default() on:click=move |_| {
+              let mut text = state.draft.get_untracked();
+              let start = text.len();
+              if !text.is_empty() && !text.ends_with(char::is_whitespace) { text.push(' '); }
+              let start = if text.len() == start { start } else { text.len() };
+              text.push('/');
+              set_composer_text(state, text);
+              open_slash_menu(state, start, String::new());
+            }>{plus_icon(14)}</button><input type="file" multiple hidden data-composer-file-input on:change=move |event| {
+              if let Some(target) = event.target() {
+                let input = target.unchecked_into::<web_sys::HtmlInputElement>();
+                if let Some(files) = input.files() { intake_composer_files(state, files); }
+                input.set_value("");
+              }
+            }/><div class="ib-modes"><span class="dsh-menuAnchor" data-menu-root><button type="button" class="ps-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("permission")).to_string() aria-label=move || format!("Access mode, current: {}", permission_label(&state.current_permission.get(), &locale.get())) on:click=move |_| open_menu(state, "permission")><span class="ps-triggerIcon">{workspace_write_icon(16)}</span><span class="ps-triggerLabel">{move || permission_label(&state.current_permission.get(), &locale.get())}</span><span class=move || if state.active_menu.get() == Some("permission") { "ps-chevron ps-chevronOpen" } else { "ps-chevron" }>{chevron_icon(14)}</span></button>
               <Show when=move || state.active_menu.get() == Some("permission")><div class="dsh-workspace-menu dsh-menuComposerPermission" data-menu="permission" role="menu" on:keydown=menu_keydown>
                 {move || state.permissions.get().into_iter().map(|row| {
                   let value = row.value.clone();
@@ -5805,15 +6919,15 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
               <Show when=move || current_session_running(state) && state.sending.get()>
                 <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") on:mousedown=move |event| event.prevent_default() on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_turn(state))>{stop_icon(16)}</button>
               </Show>
-              <button type="button" class="ib-primary" data-sending=move || state.sending.get().then_some("") aria-busy=move || state.sending.get().to_string() aria-label=move || copy_value(&locale.get(), if current_session_running(state) && state.draft.with(|text| text.trim().is_empty()) && !state.sending.get() { "conversation:input.stop" } else if state.sending.get() { "conversation:input.sending" } else if browser_retryable_failure(state) { "conversation:input.continue" } else { "conversation:input.send" }) disabled=move || if current_session_running(state) && empty() && !state.sending.get() { false } else if browser_retryable_failure(state) { state.sending.get() } else { empty() || state.sending.get() } on:mousedown=move |event| event.prevent_default() on:click=move |_| {
-                if current_session_running(state) && empty() && !state.sending.get() {
+              <button type="button" class="ib-primary" data-sending=move || state.sending.get().then_some("") aria-busy=move || state.sending.get().to_string() aria-label=move || copy_value(&locale.get(), if current_session_running(state) && no_content() && !state.sending.get() { "conversation:input.stop" } else if state.sending.get() { "conversation:input.sending" } else if browser_retryable_failure(state) { "conversation:input.continue" } else if current_session_running(state) && !no_content() { if state.busy_enter.get() == InputSubmitMode::Steer { "conversation:input.send.steer" } else { "conversation:input.send.queue" } } else { "conversation:input.send" }) disabled=move || if current_session_running(state) && no_content() && !state.sending.get() { false } else if browser_retryable_failure(state) { state.sending.get() } else { no_content() || state.sending.get() } on:mousedown=move |event| event.prevent_default() on:click=move |_| {
+                if current_session_running(state) && no_content() && !state.sending.get() {
                   wasm_bindgen_futures::spawn_local(cancel_turn(state));
                 } else if browser_retryable_failure(state) {
                   wasm_bindgen_futures::spawn_local(retry_failed_turn(state));
                 } else {
                   wasm_bindgen_futures::spawn_local(send_prompt(state, ComposerSubmitGesture::Enter));
                 }
-              }>{move || if state.sending.get() { sending_icon(16).into_any() } else if current_session_running(state) && empty() { stop_icon(16).into_any() } else { send_icon(16).into_any() }}</button></div>
+              }>{move || if state.sending.get() { sending_icon(16).into_any() } else if current_session_running(state) && no_content() { stop_icon(16).into_any() } else { send_icon(16).into_any() }}</button></div>
           </div>
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
@@ -7643,8 +8757,12 @@ fn BrowserApp() -> impl IntoView {
     }
     let state = ShellState {
         draft: RwSignal::new(String::new()),
+        attachments: RwSignal::new(Vec::new()),
+        composer_menu: RwSignal::new(None),
+        composer_menu_generation: RwSignal::new(0),
         workspaces: RwSignal::new(Vec::new()),
         selected_workspace: RwSignal::new(None),
+        collapsed_workspaces: RwSignal::new(Vec::new()),
         active_menu: RwSignal::new(None),
         session_id: RwSignal::new(None),
         sessions: RwSignal::new(Vec::new()),
@@ -7664,6 +8782,8 @@ fn BrowserApp() -> impl IntoView {
         search_has_more: RwSignal::new(false),
         search_pending: RwSignal::new(false),
         session_menu: RwSignal::new(None),
+        workspace_menu: RwSignal::new(None),
+        workspace_dialog: RwSignal::new(None),
         rename_dialog: RwSignal::new(None),
         connection_error: RwSignal::new(None),
         notice: RwSignal::new(None),
@@ -8058,7 +9178,7 @@ fn BrowserApp() -> impl IntoView {
             </div>
           }.into_any())
           rightbar=std::sync::Arc::new(move || view! { <RightSidebar state=state/> }.into_any())
-          overlay=std::sync::Arc::new(move || view! { <WelcomeNotice state=state/><SessionContextMenu state=state/><SessionRenameDialog state=state/><SettingsModal state=state/> }.into_any())
+          overlay=std::sync::Arc::new(move || view! { <WelcomeNotice state=state/><SessionContextMenu state=state/><WorkspaceContextMenu state=state/><SessionRenameDialog state=state/><WorkspaceActionDialog state=state/><SettingsModal state=state/> }.into_any())
           leading=std::sync::Arc::new(move || view! {
             <button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| layout.update(|layout| layout.toggle_sidebar())>{panel_icon(16)}</button>
           }.into_any())
