@@ -448,31 +448,10 @@ pub struct ToolGuardDenial {
     pub info: Option<ToolErrorInfo>,
 }
 
-/// Raw model tool-call block.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
-pub struct ToolCallBlock {
-    #[serde(rename = "type")]
-    pub kind: String,
-    pub id: String,
-    pub name: String,
-    pub arguments: String,
-}
-
-impl ToolCallBlock {
-    pub fn new(
-        id: impl Into<String>,
-        name: impl Into<String>,
-        arguments: impl Into<String>,
-    ) -> Self {
-        Self {
-            kind: "tool-call".into(),
-            id: id.into(),
-            name: name.into(),
-            arguments: arguments.into(),
-        }
-    }
-}
+/// Raw model tool-call block: the canonical wire type owned by `u085b`,
+/// re-exported here rather than shadowed so fixture batches and the canonical
+/// pipeline share one representation.
+pub use dsh_llm_llm::units::u085b::ToolCallBlock;
 
 /// Raw calls passed to the selected model-tool executor.
 #[derive(Clone)]

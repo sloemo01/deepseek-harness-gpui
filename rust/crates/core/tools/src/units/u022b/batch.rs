@@ -9,7 +9,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use dsh_core_agent::Agent;
-use dsh_llm_llm::units::u085a::{ToolResultMessageInput, create_tool_result_message};
+use dsh_llm_llm::units::u085b::{ToolResultMessageInput, create_tool_result_message};
 use dsh_prelude::anyhow;
 use dsh_prelude::serde_json::{Value, json};
 use dsh_prelude::tokio::task::JoinSet;
@@ -97,10 +97,13 @@ impl std::error::Error for ToolBatchExecutionError {
 
 /// Complete batch execution failure surface. An invalid explicit concurrency
 /// override rejects before any work, matching the oracle's RangeError path;
-/// internal failures carry the drained partial settlement.
+/// internal failures carry the drained partial settlement. An unavailable
+/// executor selection rejects before any work, matching the oracle's
+/// synchronous `selectExecutor` throw inside `tools.execute()`.
 pub enum ToolBatchError {
     InvalidMaxParallelToolCalls,
     Execution(ToolBatchExecutionError),
+    Unavailable(super::contracts::HarnessError),
 }
 
 impl fmt::Debug for ToolBatchError {
@@ -108,6 +111,7 @@ impl fmt::Debug for ToolBatchError {
         match self {
             Self::InvalidMaxParallelToolCalls => f.write_str("InvalidMaxParallelToolCalls"),
             Self::Execution(error) => error.fmt(f),
+            Self::Unavailable(error) => error.fmt(f),
         }
     }
 }
@@ -119,6 +123,7 @@ impl fmt::Display for ToolBatchError {
                 f.write_str("maxParallelToolCalls must be a positive integer")
             }
             Self::Execution(error) => error.fmt(f),
+            Self::Unavailable(error) => error.message.fmt(f),
         }
     }
 }
@@ -579,6 +584,7 @@ mod tests {
             output_schema: json!({"type":"string"}),
             render: Arc::new(|_args, value| {
                 Ok(vec![ContentBlock::Text {
+                    extra: Default::default(),
                     text: value.as_str().unwrap_or_default().to_owned(),
                 }])
             }),
@@ -689,6 +695,7 @@ mod tests {
                     output_schema: json!({"type":"string"}),
                     render: Arc::new(|_args, value| {
                         Ok(vec![ContentBlock::Text {
+                            extra: Default::default(),
                             text: value.as_str().unwrap_or_default().to_owned(),
                         }])
                     }),
@@ -755,6 +762,7 @@ mod tests {
                 output_schema: json!({"type":"string"}),
                 render: Arc::new(|_args, value| {
                     Ok(vec![ContentBlock::Text {
+                        extra: Default::default(),
                         text: value.as_str().unwrap_or_default().to_owned(),
                     }])
                 }),

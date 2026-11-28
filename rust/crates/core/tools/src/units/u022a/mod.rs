@@ -11,12 +11,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
 use dsh_core_agent::Agent;
-use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
 
 use super::u022b::{
     HarnessError, RUN_CODE_NAME, ResolvedToolSet, ScheduledToolDispatch, ScheduledToolPreparation,
-    ToolDefinition, ToolExecutionInput, ToolExecutionPipeline, ToolExecutionResult,
-    ToolExecutionSource, ToolResultObserver, ToolSchema,
+    ToolBatchError, ToolBatchInput, ToolBatchResult, ToolDefinition, ToolExecutionInput,
+    ToolExecutionPipeline, ToolExecutionResult, ToolExecutionSource, ToolExecutor,
+    ToolExecutorUnavailableError, ToolResultObserver, ToolSchema,
 };
 
 pub mod json_schema;
@@ -208,6 +209,45 @@ impl ToolExecutionSource for RegistryExecutionSource {
     }
 }
 
+/// One scope's executor selection record. Disposal retires the executor but
+/// keeps the record, matching the oracle: an unavailable selection must not
+/// fall through to a different executor.
+struct ExecutorRecord {
+    executor: RwLock<Option<Arc<dyn ToolExecutor>>>,
+}
+
+/// Exact owner of one executor selection. Dropping the value retires the
+/// executor; explicit [`ToolExecutorRegistration::dispose`] is available when
+/// the caller needs the commit point before drop order. The selection record
+/// remains in place as unavailable until a replacement is registered, so a
+/// program cannot fall through to a different executor after unload.
+pub struct ToolExecutorRegistration {
+    record: Arc<ExecutorRecord>,
+    active: Arc<AtomicBool>,
+}
+
+impl ToolExecutorRegistration {
+    pub fn dispose(&mut self) {
+        if self.active.swap(false, Ordering::SeqCst)
+            && let Ok(mut executor) = self.record.executor.write()
+        {
+            *executor = None;
+        }
+    }
+}
+
+impl Drop for ToolExecutorRegistration {
+    fn drop(&mut self) {
+        self.dispose();
+    }
+}
+
+impl std::fmt::Debug for ToolExecutorRegistration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ToolExecutorRegistration").finish()
+    }
+}
+
 /// Canonical registry adapter consumed by tool plugins.
 ///
 /// Global registrations are visible everywhere. A scoped registration shadows
@@ -217,6 +257,9 @@ impl ToolExecutionSource for RegistryExecutionSource {
 pub struct ToolRegistry {
     state: Arc<RwLock<RegistryState>>,
     result_observers: Arc<std::sync::Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
+    scope_graph: ScopeGraph,
+    root_executor: Arc<RwLock<Option<Arc<ExecutorRecord>>>>,
+    scoped_executors: Arc<RwLock<HashMap<ScopeKey, Arc<ExecutorRecord>>>>,
 }
 
 impl Default for ToolRegistry {
@@ -227,10 +270,24 @@ impl Default for ToolRegistry {
 
 impl ToolRegistry {
     pub fn new() -> Self {
+        Self::with_scope_graph(ScopeGraph::new())
+    }
+
+    /// Bind the registry to a shared scope graph so executor selection walks
+    /// the same parent chain as the rest of the composition.
+    pub fn with_scope_graph(scope_graph: ScopeGraph) -> Self {
         Self {
             state: Arc::new(RwLock::new(RegistryState::default())),
             result_observers: Arc::new(std::sync::Mutex::new(Vec::new())),
+            scope_graph,
+            root_executor: Arc::new(RwLock::new(None)),
+            scoped_executors: Arc::new(RwLock::new(HashMap::new())),
         }
+    }
+
+    /// The scope graph backing scoped executor selection.
+    pub fn scope_graph(&self) -> ScopeGraph {
+        self.scope_graph.clone()
     }
 
     /// Observe every authoritative final result from pipelines constructed by
@@ -332,6 +389,120 @@ impl ToolRegistry {
         pipeline
     }
 
+    /// Provide the executor for one scope; an unscoped (`None`) contribution
+    /// is the deployment default. Only one live executor may be registered in
+    /// each scope. Disposal retires the executor without falling through to a
+    /// different one, matching oracle `tools.setExecutor()`.
+    pub fn set_executor(
+        &self,
+        scope: Option<ScopeKey>,
+        executor: Arc<dyn ToolExecutor>,
+    ) -> Result<ToolExecutorRegistration, HarnessError> {
+        let record = Arc::new(ExecutorRecord {
+            executor: RwLock::new(Some(executor)),
+        });
+        match scope {
+            Some(scope) => {
+                let mut scoped = self
+                    .scoped_executors
+                    .write()
+                    .expect("scoped executor lock poisoned");
+                if let Some(existing) = scoped.get(&scope)
+                    && existing
+                        .executor
+                        .read()
+                        .expect("executor record lock poisoned")
+                        .is_some()
+                {
+                    return Err(HarnessError::type_error(
+                        "Only one tool executor may be registered in each scope",
+                    ));
+                }
+                scoped.insert(scope, record.clone());
+            }
+            None => {
+                let mut root = self
+                    .root_executor
+                    .write()
+                    .expect("root executor lock poisoned");
+                if let Some(existing) = root.as_ref()
+                    && existing
+                        .executor
+                        .read()
+                        .expect("executor record lock poisoned")
+                        .is_some()
+                {
+                    return Err(HarnessError::type_error(
+                        "Only one tool executor may be registered in each scope",
+                    ));
+                }
+                *root = Some(record.clone());
+            }
+        }
+        Ok(ToolExecutorRegistration {
+            record,
+            active: Arc::new(AtomicBool::new(true)),
+        })
+    }
+
+    /// Resolve the nearest scoped provider walking the scope parent chain, or
+    /// the deployment default. Throws [`ToolExecutorUnavailableError`] when the
+    /// selection is missing or unloaded, exactly as the oracle does.
+    pub fn select_executor(
+        &self,
+        scope: Option<ScopeKey>,
+    ) -> Result<Arc<dyn ToolExecutor>, HarnessError> {
+        let record = if scope.is_some() {
+            let scoped = self
+                .scoped_executors
+                .read()
+                .expect("scoped executor lock poisoned");
+            let mut found = None;
+            for key in self.scope_graph.scope_chain_of(scope) {
+                if let Some(record) = scoped.get(&key) {
+                    found = Some(record.clone());
+                    break;
+                }
+            }
+            drop(scoped);
+            match found {
+                Some(record) => Some(record),
+                None => self
+                    .root_executor
+                    .read()
+                    .expect("root executor lock poisoned")
+                    .clone(),
+            }
+        } else {
+            self.root_executor
+                .read()
+                .expect("root executor lock poisoned")
+                .clone()
+        };
+        let executor = record.and_then(|record| {
+            record
+                .executor
+                .read()
+                .expect("executor record lock poisoned")
+                .clone()
+        });
+        executor.ok_or_else(|| ToolExecutorUnavailableError.into_harness_error())
+    }
+
+    /// Delegate a raw call batch to its Agent's provider or the deployment
+    /// default. Selection happens at dispatch; accepted batches settle through
+    /// that provider even if it unloads, matching oracle `tools.execute()`.
+    pub async fn execute_batch(
+        &self,
+        input: ToolBatchInput,
+    ) -> Result<ToolBatchResult, ToolBatchError> {
+        let scope = input.agent.as_ref().map(|agent| agent.scope_key());
+        let executor = self
+            .select_executor(scope)
+            .map_err(ToolBatchError::Unavailable)?;
+        executor.execute(input).await
+    }
+
     /// Execute one input through a fresh policy-empty canonical pipeline.
     /// Hosts that install pre/execute/post listeners or guards should create
     /// one [`Self::execution_pipeline`] and drive the same three stages.
@@ -378,6 +549,7 @@ mod tests {
                 output_schema: json!({ "type": "string" }),
                 render: Arc::new(|_args, value| {
                     Ok(vec![ContentBlock::Text {
+                        extra: Default::default(),
                         text: value.as_str().expect("validated string").to_owned(),
                     }])
                 }),

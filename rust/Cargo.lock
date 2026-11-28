@@ -3588,7 +3588,10 @@ dependencies = [
 name = "dsh-core-tool-executor-native"
 version = "0.0.0"
 dependencies = [
+ "dsh-core-scope",
+ "dsh-core-tools",
  "dsh-prelude",
+ "tokio",
 ]
 
 [[package]]

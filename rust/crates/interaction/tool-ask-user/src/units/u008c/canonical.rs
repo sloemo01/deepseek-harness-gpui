@@ -8,8 +8,7 @@ use dsh_core_tools::units::u022b::{
     ToolDefinition as CanonicalToolDefinition, define_tool,
 };
 use facade::{
-    AgentHandle, CancellationToken, ToolCallId, ToolDefinition as LegacyDefinition, ToolError,
-    ToolExecution,
+    AgentHandle, CancellationToken, ToolCallId, ToolDefinition as LegacyDefinition, ToolExecution,
 };
 
 use super::*;
@@ -19,18 +18,6 @@ struct AbortJoinOnDrop(tokio::task::JoinHandle<()>);
 impl Drop for AbortJoinOnDrop {
     fn drop(&mut self) {
         self.0.abort();
-    }
-}
-
-fn canonical_error(error: ToolError) -> HarnessError {
-    match error {
-        ToolError::Args(error) => dsh_core_tools::units::u022b::ToolArgsError::new(error.0).into(),
-        ToolError::ContextUnavailable(error) => {
-            dsh_core_tools::units::u022b::ToolContextUnavailableError::new(error.0).into()
-        }
-        ToolError::Service(error) => {
-            HarnessError::harness(error.to_string(), "USER_QUESTIONS_ERROR")
-        }
     }
 }
 
@@ -51,7 +38,10 @@ pub fn canonical_definition(
             Ok((legacy_render)(args, value)
                 .into_iter()
                 .map(|block| match block {
-                    facade::ContentBlock::Text(text) => CanonicalContentBlock::Text { text },
+                    facade::ContentBlock::Text(text) => CanonicalContentBlock::Text {
+                        text,
+                        extra: Default::default(),
+                    },
                 })
                 .collect())
         }),
@@ -83,9 +73,7 @@ pub fn canonical_definition(
                     call_id: ToolCallId(exec.call_id.clone()),
                     signal: local_signal,
                 };
-                (legacy_execute)(args, &local_exec)
-                    .await
-                    .map_err(canonical_error)
+                (legacy_execute)(args, &local_exec).await
             })
         }),
         project_content: None,
@@ -107,14 +95,8 @@ pub fn apply_canonical(
         Mode::Timed => timed::timed_tool_definition(user_questions, config.timeout)
             .map_err(ApplyError::Timeout)?,
     };
-    let definition = canonical_definition(local).map_err(|error| {
-        ApplyError::Timeout(ToolError::Service(dsh_prelude::anyhow::anyhow!(
-            error.to_string()
-        )))
-    })?;
-    registry.register(Arc::new(definition)).map_err(|error| {
-        ApplyError::Timeout(ToolError::Service(dsh_prelude::anyhow::anyhow!(
-            error.to_string()
-        )))
-    })
+    let definition = canonical_definition(local).map_err(ApplyError::Timeout)?;
+    registry
+        .register(Arc::new(definition))
+        .map_err(ApplyError::Timeout)
 }
