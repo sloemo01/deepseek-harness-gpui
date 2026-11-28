@@ -495,6 +495,103 @@ pub fn surface_component(row: &BrowserSurfaceRow) -> BrowserViewNode {
         .children(children)
 }
 
+const STAT_POSITION_TRY_CSS: &str = r"@position-try --dsh-stat-window {
+  position-area: none;
+  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+  bottom: max(12px, calc(anchor(top) + 8px));
+  left: 12px;
+  right: 12px;
+  margin: 0;
+  align-self: safe end;
+  justify-self: safe end;
+}
+@position-try --dsh-stat-opposite {
+  top: max(12px, calc(anchor(bottom) + 8px));
+  bottom: 12px;
+  align-self: start;
+}
+@position-try --dsh-stat-wide-opposite {
+  top: max(12px, calc(anchor(bottom) + 8px));
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  align-self: start;
+  justify-self: safe end;
+}
+@position-try --dsh-stat-tall {
+  position-area: none;
+  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+  bottom: 12px;
+  left: max(12px, anchor(left));
+  right: 12px;
+  margin: 0;
+  align-self: safe start;
+  justify-self: start;
+}
+@position-try --dsh-stat-viewport {
+  position-area: none;
+  inset: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px;
+  margin: 0;
+  align-self: safe start;
+  justify-self: safe end;
+}";
+
+const CONTEXT_POSITION_TRY_CSS: &str = r"@position-try --dsh-context-window {
+  position-area: none;
+  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+  bottom: max(12px, calc(anchor(top) + 8px));
+  left: 12px;
+  right: 12px;
+  margin: 0;
+  align-self: safe end;
+  justify-self: safe end;
+}
+@position-try --dsh-context-opposite {
+  top: max(12px, calc(anchor(bottom) + 8px));
+  bottom: 12px;
+  align-self: start;
+}
+@position-try --dsh-context-wide-opposite {
+  top: max(12px, calc(anchor(bottom) + 8px));
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  align-self: start;
+  justify-self: safe end;
+}
+@position-try --dsh-context-tall {
+  position-area: none;
+  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+  bottom: 12px;
+  left: max(12px, anchor(left));
+  right: 12px;
+  margin: 0;
+  align-self: safe start;
+  justify-self: start;
+}
+@position-try --dsh-context-viewport {
+  position-area: none;
+  inset: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px;
+  margin: 0;
+  align-self: safe start;
+  justify-self: safe end;
+}";
+
+/// Oracle `@position-try` fallback resource for the two statistics panels.
+/// The host emits it once beside the portaled panel layer.
+pub fn stats_popover_positioning_styles() -> BrowserViewNode {
+    BrowserViewNode::element("style")
+        .attr("data-dsh-stats-positioning", "")
+        .child(BrowserViewNode::text(STAT_POSITION_TRY_CSS))
+}
+
+/// Oracle `@position-try` fallback resource for the context-breakdown panel.
+pub fn context_popover_positioning_styles() -> BrowserViewNode {
+    BrowserViewNode::element("style")
+        .attr("data-dsh-context-positioning", "")
+        .child(BrowserViewNode::text(CONTEXT_POSITION_TRY_CSS))
+}
+
 /// One trigger plus the panel a browser host portals to `document.body`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AnchoredBrowserPopover {
@@ -645,7 +742,7 @@ fn stat_dialog_browser_component(model: &StatPillModel, anchor_name: &str) -> Br
         .attr("aria-label", model.title.clone())
         .attr("data-stats-dialog", model.stat.as_str())
         .attr("style", format!(
-            "position:fixed;z-index:1100;box-sizing:border-box;width:max-content;min-width:min(300px,calc(100vw - 24px));max-width:min(440px,calc(100vw - 24px));padding:16px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);cursor:default;max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow-x:hidden;overflow-y:auto;position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:max(12px,calc(anchor(top) + 8px));left:max(12px,anchor(left));right:12px;position-anchor:{anchor_name};align-self:end;justify-self:start;height:fit-content;min-height:0;margin:0;"
+            "position:fixed;z-index:1100;box-sizing:border-box;width:max-content;min-width:min(300px,calc(100vw - 24px));max-width:min(440px,calc(100vw - 24px));padding:16px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);cursor:default;max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow-x:hidden;overflow-y:auto;position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:max(12px,calc(anchor(top) + 8px));left:max(12px,anchor(left));right:12px;position-try-fallbacks:--dsh-stat-window,--dsh-stat-opposite,--dsh-stat-wide-opposite,--dsh-stat-tall,--dsh-stat-viewport;position-anchor:{anchor_name};align-self:end;justify-self:start;height:fit-content;min-height:0;margin:0;"
         ))
         .child(title)
         .child(
@@ -811,7 +908,7 @@ pub fn context_meter_browser_component(
             .attr("aria-label", context_t(language, "context.used", &[]))
             .attr("data-context-meter-panel", "")
             .attr("style", format!(
-                "position:fixed;z-index:1100;box-sizing:border-box;width:min(264px,calc(100vw - 24px));padding:12px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);cursor:default;max-width:calc(100vw - 24px);max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow-x:hidden;overflow-y:auto;position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:max(12px,calc(anchor(top) + 8px));left:max(12px,anchor(left));right:12px;position-anchor:{anchor_name};align-self:end;justify-self:start;height:fit-content;min-height:0;margin:0;"
+                "position:fixed;z-index:1100;box-sizing:border-box;width:min(264px,calc(100vw - 24px));padding:12px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);cursor:default;max-width:calc(100vw - 24px);max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow-x:hidden;overflow-y:auto;position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:max(12px,calc(anchor(top) + 8px));left:max(12px,anchor(left));right:12px;position-try-fallbacks:--dsh-context-window,--dsh-context-opposite,--dsh-context-wide-opposite,--dsh-context-tall,--dsh-context-viewport;position-anchor:{anchor_name};align-self:end;justify-self:start;height:fit-content;min-height:0;margin:0;"
             ))
             .child(header)
             .child(bar);
@@ -1174,6 +1271,12 @@ mod tests {
         assert!(panel.contains("min-width:min(300px,calc(100vw - 24px))"));
         assert!(panel.contains("max-width:min(440px,calc(100vw - 24px))"));
         assert!(panel.contains("position-anchor:--dsh-stat-usage"));
+        assert!(panel.contains("position-try-fallbacks:--dsh-stat-window"));
+        assert!(
+            stats_popover_positioning_styles()
+                .to_html()
+                .contains("@position-try --dsh-stat-viewport")
+        );
         assert!(panel.contains("data-session-stats-details=\"usage\""));
     }
 
@@ -1209,6 +1312,12 @@ mod tests {
         assert!(trigger.contains("25%"));
         assert!(panel.contains("width:min(264px,calc(100vw - 24px))"));
         assert!(panel.contains("max-height:calc(100dvh - 12px"));
+        assert!(panel.contains("position-try-fallbacks:--dsh-context-window"));
+        assert!(
+            context_popover_positioning_styles()
+                .to_html()
+                .contains("@position-try --dsh-context-viewport")
+        );
         assert!(panel.contains("var(--dsw-alias-chart-system)"));
         assert!(panel.contains("var(--dsw-alias-chart-messages)"));
     }

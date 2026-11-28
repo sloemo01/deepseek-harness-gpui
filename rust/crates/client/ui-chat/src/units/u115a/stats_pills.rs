@@ -7,8 +7,7 @@ use std::rc::Rc;
 use dsh_client_ui_conversation::units::u117a::records::{
     ConversationNode, ToolPhase as ConversationToolPhase,
 };
-use dsh_client_ui_conversation::units::u117c::PopoverViewport;
-use dsh_client_ui_conversation::units::u117c::styles::popover;
+use dsh_client_ui_conversation::units::u117c::popover::{self, PopoverViewport};
 use dsh_llm_token_meter::units::u090b::{TokenUsageProjection, TokenUsageProjectionDefinition};
 use dsh_session_session_stats::units::u028c::{
     SESSION_STATS_PROJECTION_KEY, SessionStatsProjection,
