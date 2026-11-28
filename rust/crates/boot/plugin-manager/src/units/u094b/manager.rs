@@ -1692,8 +1692,12 @@ impl CordisPluginManagerEvents {
 impl PluginManagerEventSink for CordisPluginManagerEvents {
     fn emit(&self, event: &'static str, payload: Value) {
         // Listener failures are deliberately non-fatal for the management
-        // operation, matching fire-and-forget `ctx.emit` publication.
-        let _ = self.plane.event::<Value>(event).emit(&payload);
+        // operation, matching fire-and-forget `ctx.emit` publication. The
+        // oracle's variadic `ctx.emit(event, payload)` carries its arguments
+        // as one array on the plane, which is the typing the forwarded-event
+        // allowlist and every other native emitter share.
+        let args = vec![payload];
+        let _ = self.plane.event::<Vec<Value>>(event).emit(&args);
     }
 }
 

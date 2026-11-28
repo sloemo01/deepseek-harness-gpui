@@ -1814,6 +1814,7 @@ dependencies = [
  "anyhow",
  "axum",
  "dsh-api-gateway",
+ "dsh-api-remotes",
  "dsh-app-web",
  "dsh-boot-app-boot",
  "dsh-boot-cmdline",
