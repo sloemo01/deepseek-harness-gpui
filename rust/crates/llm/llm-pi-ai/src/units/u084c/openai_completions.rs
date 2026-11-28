@@ -21,6 +21,7 @@ use dsh_llm_llm::units::u085a::{FinishReason, LlmError, LlmFailure, StreamChunk}
 
 use crate::units::u084a::adapter::{PiAiRuntime, PiAiStreamOptions};
 use crate::units::u084a::model::PiAiModel;
+use crate::units::u084c::auth::PiAiAuthResolver;
 use crate::units::u084c::pi::{PiAssistantContent, PiAssistantMessage, PiCost, PiMessage, PiUsage};
 use crate::units::u084c::prefix_binding::PrefixBoundContext;
 use crate::units::u084c::stream::PiStreamTranslator;
@@ -1174,6 +1175,18 @@ fn error_status_code(status: u16) -> &'static str {
 pub struct NativeOpenAiPiAiRuntime {
     client: reqwest::Client,
     user_agent: String,
+    auth: PiAiAuthResolver,
+}
+
+impl NativeOpenAiPiAiRuntime {
+    pub fn with_auth(auth: PiAiAuthResolver) -> Self {
+        Self {
+            client: reqwest::Client::new(),
+            user_agent: "deepseek-harness/0 (+https://github.com/deepseek-ai/deepseek-harness)"
+                .into(),
+            auth,
+        }
+    }
 }
 
 impl Default for NativeOpenAiPiAiRuntime {
@@ -1182,6 +1195,14 @@ impl Default for NativeOpenAiPiAiRuntime {
             client: reqwest::Client::new(),
             user_agent: "deepseek-harness/0 (+https://github.com/deepseek-ai/deepseek-harness)"
                 .into(),
+            auth: PiAiAuthResolver::new(
+                crate::units::u084a::auth::PiAiCredentialStore::new(None),
+                crate::units::u084a::auth::PiAiAuthContext::new(
+                    None,
+                    dsh_util_launch_environment::units::u078a::process_launch_environment_snapshot(
+                    ),
+                ),
+            ),
         }
     }
 }
@@ -1199,9 +1220,9 @@ fn has_authorization(headers: Option<&BTreeMap<String, String>>) -> bool {
 impl PiAiRuntime for NativeOpenAiPiAiRuntime {
     async fn stream_simple(
         &self,
-        model: PiAiModel,
+        mut model: PiAiModel,
         context: PrefixBoundContext,
-        stream_options: PiAiStreamOptions,
+        mut stream_options: PiAiStreamOptions,
     ) -> Result<BoxStream<'static, StreamChunk>, LlmError> {
         if model.api != "openai-completions" {
             return Err(LlmError::new(
@@ -1211,6 +1232,31 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
                 ),
                 "UNSUPPORTED_PROTOCOL",
             ));
+        }
+        let resolution = self
+            .auth
+            .resolve(
+                &model,
+                stream_options.api_key.as_deref(),
+                stream_options.signal.as_ref(),
+            )
+            .await?;
+        let Some(auth) = resolution else {
+            return Err(LlmError::new(
+                format!("Provider is not configured: {}", model.provider),
+                "MISSING_CREDENTIAL",
+            ));
+        };
+        if let Some(base_url) = auth.base_url {
+            model.base_url = Some(base_url);
+        }
+        stream_options.api_key = auth.api_key;
+        if !auth.headers.is_empty() {
+            let mut headers = auth.headers;
+            if let Some(request_headers) = stream_options.headers.take() {
+                headers.extend(request_headers);
+            }
+            stream_options.headers = Some(headers);
         }
         let base_url = model.base_url.clone().ok_or_else(|| {
             LlmError::new(
