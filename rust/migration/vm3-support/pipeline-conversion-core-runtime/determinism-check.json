@@ -1,0 +1,22 @@
+{
+  "schema": "dsh-vm3-ts2rust-determinism-check-v1",
+  "lane": "core-runtime",
+  "baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+  "method": "Ran the required ts2rust_bundle command twice into separate /tmp outputs and compared artifacts. The second output directory was deleted after comparison.",
+  "result": {
+    "semantic_ir_equal_after_removing_generatedAt": true,
+    "generatedAt_equal": false,
+    "generatedAt_first": "2026-11-28T03:34:41.704Z",
+    "generatedAt_second": "2026-11-28T03:43:08.588Z",
+    "raw_ir_sha256_prefix_first": "06c4b9c8b72bbfbf",
+    "raw_ir_sha256_prefix_second": "b0f9d3468302b6b6",
+    "artifact_byte_equality": {
+      "types.generated.rs": {"equal": true, "sha256_prefix": "61eba0b2f51b6643"},
+      "functions.generated.rs": {"equal": true, "sha256_prefix": "288ea334e3a41422"},
+      "components.generated.jsxmap": {"equal": true, "sha256_prefix": "1ac8f04464e999c9"},
+      "skeleton-index.json": {"equal": true, "sha256_prefix": "2d43820eb2a55f44"}
+    }
+  },
+  "finding": "Conversion content is deterministic apart from ts2rust-extract.mjs writing generatedAt from wall-clock time; raw ts2rust-ir.json bytes and hashes are not reproducible.",
+  "pipeline_evidence": {"path": "rust/tools/ts2rust-extract.mjs", "line": 136, "snippet": "generatedAt: new Date().toISOString()"}
+}

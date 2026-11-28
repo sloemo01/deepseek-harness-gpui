@@ -1,0 +1,15 @@
+{
+  "lane": "model-provider-settings",
+  "status": "complete-with-gaps",
+  "summary": "Integrated-head static parity validation complete at 57a22bc1c9. Oracle has 42 built-in pi-ai providers/1,614 models; Rust still hardcodes 10 provider metadata entries with 8 overlapping ids and implements 0 upstream catalog models. 28 defects remain. Integration fixed u150a/u152a/u010a placeholders, adapterDefaults projection handling, and expanded headless model-selection state, but critical pi-ai runtime/settings/auth/discovery, DeepSeek endpoint+auth divergence, Files/dynamic listing/provider plugin integration, core LLM runtime/retry integration, model-switch notices, and concrete selector UI remain missing. Rows marked implemented-unverified still need dynamic oracle tests.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-model-provider-settings/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-model-provider-settings/parity-matrix.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-model-provider-settings/parity-matrix.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-model-provider-settings/parity-defects.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-model-provider-settings/ownership-map.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-model-provider-settings/conversion-quality-notes.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-model-provider-settings/structured-output.json"
+  ],
+  "critical_findings": "At 57a22bc1c9: NVIDIA remains absent despite oracle provider-data.generated.ts:32; default DeepSeek endpoint omits /anthropic and uses bearer auth instead of x-api-key; v4-pro is incorrectly image-capable; pi-ai adapter/config/catalog/auth/discovery are missing; model-switch notices are missing; model selector is headless state without GPUI Render/plugin binding; seven relevant production units remain placeholders."
+}

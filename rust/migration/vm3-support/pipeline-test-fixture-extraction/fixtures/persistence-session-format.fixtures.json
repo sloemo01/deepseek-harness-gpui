@@ -1,0 +1,164 @@
+{
+  "schema": "dsh-conversion-fixtures/v1",
+  "domain": "persistence-session-format",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rewrite_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+  "target": {
+    "lane": "core-runtime",
+    "crate": "dsh-session-session-persistence-jsonl",
+    "target": "rust/crates/session/session-persistence-jsonl",
+    "unit": "rust/crates/session/session-persistence-jsonl/src/units/u020a"
+  },
+  "fixtures": [
+    {
+      "id": "persistence.jsonl.generation-filename-canonical",
+      "oracle_test_path": "packages/session/session-persistence-jsonl/tests/jsonl.spec.ts",
+      "oracle_lines": [
+        380,
+        400
+      ],
+      "behavior": "Only canonical immutable generation filenames round-trip; negative, fractional, unsafe, padded, uppercase, backup, temporary, and wrong-compression names are rejected.",
+      "input": {
+        "encode": [
+          [
+            0,
+            "none"
+          ],
+          [
+            1,
+            "none"
+          ],
+          [
+            27,
+            "zstd"
+          ]
+        ],
+        "parseNone": [
+          "session.jsonl",
+          "session.v1.jsonl",
+          "session.v9007199254740992.jsonl",
+          "session.v0.jsonl",
+          "session.v01.jsonl",
+          "session.V1.jsonl",
+          "session.v1.backup.jsonl",
+          "session.migration.deadbeef.tmp.jsonl",
+          "session.v1.jsonl.zstd"
+        ]
+      },
+      "expected_evidence": {
+        "encode": [
+          "session.jsonl",
+          "session.v1.jsonl",
+          "session.v27.jsonl.zstd"
+        ],
+        "parseNone": [
+          0,
+          1,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "rust_validation_surface": "pure filename codec table test in rust/crates/session/session-persistence-jsonl/src/units/u020a",
+      "conversion_mode": "directly executable",
+      "determinism": "pure string codec",
+      "extraction_notes": "safe-integer boundary is explicitly included"
+    },
+    {
+      "id": "persistence.jsonl.encode-segment-injective",
+      "oracle_test_path": "packages/session/session-persistence-jsonl/tests/jsonl.spec.ts",
+      "oracle_lines": [
+        415,
+        439
+      ],
+      "behavior": "Path segments escape traversal, separators, NUL, tilde, and lone UTF-16 surrogates injectively; empty ids fail.",
+      "input": {
+        "segments": [
+          "..",
+          ".",
+          "a/b",
+          "/etc/passwd",
+          "a\u0000b",
+          "plain-ID_1.2",
+          "a~b",
+          "~002F"
+        ]
+      },
+      "expected_evidence": {
+        "encoded": [
+          "~002E~002E",
+          "~002E",
+          "a~002Fb",
+          "~002Fetc~002Fpasswd",
+          "a~0000b",
+          "plain-ID_1.2",
+          "a~007Eb",
+          "~007E002F"
+        ],
+        "loneHighSurrogate": "~D800",
+        "loneLowSurrogate": "~DC00",
+        "empty": "throws /empty/"
+      },
+      "rust_validation_surface": "pure escaping/injectivity unit test in rust/crates/session/session-persistence-jsonl/src/units/u020a",
+      "conversion_mode": "directly executable",
+      "determinism": "pure string codec",
+      "extraction_notes": "Rust strings cannot contain lone surrogates; represent oracle inputs as UTF-16 code units, not str"
+    },
+    {
+      "id": "persistence.v4.canonical-migration-roundtrip",
+      "oracle_test_path": "packages/session/session-format-v3-to-v4/tests/canonical.spec.ts",
+      "oracle_lines": [
+        41,
+        57
+      ],
+      "behavior": "V3 seeded input migrates to canonical V4: version 4, inheritedEventCount 13, three system messages, source ownership rewritten, replacement metadata canonicalized, PTC dispatch retained, and native re-open is identity.",
+      "input": {
+        "headerVersion": 2,
+        "eventTypes": [
+          "turn/start",
+          "step/start",
+          "request/header",
+          "user/message",
+          "tool/code-dispatch-start",
+          "tool/code-dispatch",
+          "user/message",
+          "request/header",
+          "step/end",
+          "turn/end",
+          "session/end-seed"
+        ]
+      },
+      "expected_evidence": {
+        "header.version": 4,
+        "inheritedEventCount": 13,
+        "systemMessageCount": 3,
+        "firstUserSourceKind": "runtime-context",
+        "replacementUserSourceKind": "ptc-mode",
+        "replacementSurfaceOp": {
+          "op": "replace",
+          "startSeq": 5,
+          "endSeq": 5
+        },
+        "replacementSourceEventSeqs": [
+          5
+        ],
+        "restoreReleasedV4ArtifactIdentity": true,
+        "reopenEqualsArtifact": true
+      },
+      "rust_validation_surface": "migration codec golden test in rust/crates/session/session-format-v3-to-v4/src/units/u034b",
+      "conversion_mode": "transliterated",
+      "determinism": "fixed event matrix",
+      "extraction_notes": "fixture is compacted to invariants; full event matrix remains in oracle lines 7-24 and should be copied only into the owning implementation test if needed",
+      "target_override": {
+        "crate": "dsh-session-session-format-v3-to-v4",
+        "target": "rust/crates/session/session-format-v3-to-v4",
+        "unit": "rust/crates/session/session-format-v3-to-v4/src/units/u034b",
+        "lane": "core-runtime"
+      }
+    }
+  ]
+}

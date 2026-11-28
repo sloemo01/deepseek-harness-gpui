@@ -1,0 +1,357 @@
+{
+  "schema": "dsh-vm3-unhandled-constructs-v1",
+  "lane": "core-runtime",
+  "baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+  "items": [
+    {
+      "id": "TS2RUST-COVERAGE-001",
+      "severity": "critical",
+      "category": "extractor coverage gap",
+      "construct": "Assigned non-TypeScript asset is silently filtered out",
+      "count": 1,
+      "denominator": 490,
+      "evidence": [
+        {
+          "path": "packages/session/message-quotes/src/client/QuoteSelection.module.css",
+          "line": null,
+          "snippet": "assigned in rust/migration/lanes.json but absent from bundle-manifest.json"
+        },
+        {
+          "path": "rust/tools/ts2rust_bundle.py",
+          "line": 50,
+          "snippet": "files = [x for x in files if x and x.endswith(('.ts', '.tsx', '.js', '.mjs'))]"
+        }
+      ],
+      "impact": "Render/asset behavior is not represented in the deterministic conversion bundle; lane file coverage is 489/490 (99.80%)."
+    },
+    {
+      "id": "TS2RUST-SKEL-001",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "construct": "Class declarations and class callable members are captured in IR but never rendered",
+      "count": 207,
+      "callable_members": 1380,
+      "denominator": 3109,
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 117,
+          "snippet": "only InterfaceDeclaration/EnumDeclaration/TypeAliasDeclaration and functionParts are rendered"
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/config.ts",
+          "line": 53,
+          "snippet": "packages/compaction/compaction-basic/src/config.ts"
+        }
+      ],
+      "impact": "Only 1719/3109 top-level callable sites (55.29%) are represented as Rust functions when class methods, constructors/accessors and function-valued variables are included."
+    },
+    {
+      "id": "TS2RUST-SKEL-002",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "construct": "Variable statements/constants and function-valued variables are not rendered",
+      "count": 904,
+      "variable_declarations": 906,
+      "direct_function_valued_top_level_variables": 10,
+      "object_literal_methods": 120,
+      "arrow_functions_total": 2093,
+      "function_expressions_total": 24,
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 100,
+          "snippet": "if (!decl.name || !(decl.kind === 'FunctionDeclaration' || decl.kind === 'VariableStatement')) return null"
+        },
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "line": 7,
+          "snippet": "ts.SyntaxKind[node.kind] serializes the VariableStatement numeric alias as 'FirstStatement'"
+        }
+      ],
+      "impact": "Plugin metadata, dependency injection lists, configuration constants and arrow-function implementations remain only in raw IR text/initializers. Additionally, the IR serializes all 904 variable statements as kind 'FirstStatement', while the skeleton checks 'VariableStatement', so even a direct kind match cannot fire."
+    },
+    {
+      "id": "TS2RUST-SKEL-002A",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "construct": "Nested callbacks, function expressions, arrows, and object-literal methods are not first-class skeleton functions",
+      "count": 2252,
+      "all_implementation_function_sites": 5361,
+      "immediate_callable_surface": 3109,
+      "object_literal_methods": 120,
+      "arrow_functions_total": 2093,
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 101,
+          "snippet": "if (decl.kind === 'FunctionDeclaration') ... render; otherwise return null"
+        }
+      ],
+      "impact": "Across every implemented function-like AST site, generated Rust functions cover only 1719/5361 (32.06%). Many callbacks are small, but object-literal methods are often public service/tool behavior."
+    },
+    {
+      "id": "TS2RUST-EXTRACT-001",
+      "severity": "high",
+      "category": "extractor coverage gap",
+      "construct": "Exported variable names are not represented in file.exports",
+      "count": 390,
+      "exported_variable_declarations": 390,
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "line": 127,
+          "snippet": "if (exported) file.exports.push(declaration.name ?? declaration.kind)"
+        },
+        {
+          "path": "packages/compaction/command-compact/src/index.ts",
+          "line": 12,
+          "snippet": "export const name = 'command-compact'"
+        }
+      ],
+      "impact": "Public API inventory contains repeated kind labels such as 'FirstStatement' rather than the actual exported names."
+    },
+    {
+      "id": "TS2RUST-EXTRACT-001A",
+      "severity": "high",
+      "category": "extractor coverage gap",
+      "construct": "Constructor parameter properties lose access/readonly modifiers in structured IR parameters",
+      "count": 237,
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "line": 78,
+          "snippet": "params store name/type/optional/variadic/default but no parameter modifiers"
+        },
+        {
+          "path": "packages/core/agent-default-model/src/index.ts",
+          "line": 58,
+          "snippet": "constructor(private readonly ownerContext: Context, private config: Config)"
+        }
+      ],
+      "impact": "TypeScript parameter properties implicitly declare and initialize class fields; downstream conversion must reparse raw class text to recover ownership/field semantics."
+    },
+    {
+      "id": "TS2RUST-SKEL-003",
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "construct": "Interface method and index signatures are silently dropped from generated structs",
+      "count": 216,
+      "method_signatures": 214,
+      "index_signatures": 2,
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 60,
+          "snippet": "if (!member.name || member.kind !== 'PropertySignature') continue"
+        }
+      ],
+      "impact": "Service/callback interfaces lose behavioral members while still appearing in skeleton-index as fully rendered interfaces."
+    },
+    {
+      "id": "TS2RUST-SKEL-004",
+      "severity": "high",
+      "category": "semantic conversion risk in skeleton types",
+      "construct": "Complex TypeScript type algebra is collapsed to nominal identifiers or serde_json::Value",
+      "count": 4282,
+      "annotation_sites": 11867,
+      "feature_occurrences": 5498,
+      "feature_counts": {
+        "branded_or_opaque": 26,
+        "conditional_type": 23,
+        "function_type": 268,
+        "indexed_or_tuple": 283,
+        "inline_object": 333,
+        "intersection": 78,
+        "literal_type": 425,
+        "mapped_type": 11,
+        "missing": 265,
+        "never_type": 27,
+        "nominal_or_primitive": 7585,
+        "number_precision": 864,
+        "primitive_without_direct_serde": 9,
+        "promise": 920,
+        "runtime_builtin_representation": 74,
+        "stream_or_generator": 25,
+        "top_type": 347,
+        "type_operator": 85,
+        "type_predicate_or_assertion": 59,
+        "union": 1040,
+        "utility_generic": 336
+      },
+      "generated_suspicious_rhs_counts": {
+        "utility_or_assertion_type_as_nominal": 31,
+        "erased_to_json_value": 20
+      },
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 52,
+          "snippet": "else base = upperCamel(t.replace(/<.*$/, ''))"
+        },
+        {
+          "source": "packages/compaction/compaction-basic/src/summarizer.ts",
+          "kind": "type_alias",
+          "name": "SummaryRoute",
+          "line": 96,
+          "rhs": "Pick",
+          "text": "pub type SummaryRoute = Pick;",
+          "source_line": 22,
+          "reasons": [
+            "utility_or_assertion_type_as_nominal"
+          ]
+        },
+        {
+          "source": "packages/compaction/compaction-basic/src/summarizer.ts",
+          "kind": "type_alias",
+          "name": "SummaryResult",
+          "line": 108,
+          "rhs": "serde_json::Value",
+          "text": "pub type SummaryResult = serde_json::Value;",
+          "source_line": 90,
+          "reasons": [
+            "erased_to_json_value"
+          ]
+        },
+        {
+          "source": "packages/compaction/compaction-basic/src/types.ts",
+          "kind": "type_alias",
+          "name": "ResolvedCompactSpec",
+          "line": 185,
+          "rhs": "Omit",
+          "text": "pub type ResolvedCompactSpec = Omit;",
+          "source_line": 81,
+          "reasons": [
+            "utility_or_assertion_type_as_nominal"
+          ]
+        },
+        {
+          "source": "packages/connector/cli-account/src/runtime.ts",
+          "kind": "type_alias",
+          "name": "CliAccountRuntimeOptions",
+          "line": 392,
+          "rhs": "Pick",
+          "text": "pub type CliAccountRuntimeOptions = Pick;",
+          "source_line": 13,
+          "reasons": [
+            "utility_or_assertion_type_as_nominal"
+          ]
+        },
+        {
+          "source": "packages/connector/dingtalk/src/account.ts",
+          "kind": "type_alias",
+          "name": "Release",
+          "line": 455,
+          "rhs": "Pick",
+          "text": "pub type Release = Pick;",
+          "source_line": 47,
+          "reasons": [
+            "utility_or_assertion_type_as_nominal"
+          ]
+        }
+      ],
+      "impact": "Utility types, unions/intersections, assertions, function types, conditional/mapped types and branded types lose exact type/serde meaning."
+    },
+    {
+      "id": "TS2RUST-SKEL-005",
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "construct": "Generic type parameters are not extracted as structured metadata nor rendered",
+      "count": 97,
+      "by_declaration_kind": {
+        "TypeAliasDeclaration": 32,
+        "ClassDeclaration": 6,
+        "FunctionDeclaration": 40,
+        "InterfaceDeclaration": 19
+      },
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "line": 110,
+          "snippet": "declaration stores kind/name/text but no typeParameters array"
+        }
+      ],
+      "impact": "Variance, constraints and type-parameter plumbing must be reconstructed manually from raw text."
+    },
+    {
+      "id": "TS2RUST-SKEL-006",
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "construct": "Module declarations/declaration merging, re-export declarations, and export assignments have no skeleton representation",
+      "count": 426,
+      "module_declarations": 125,
+      "export_declarations": 239,
+      "export_assignments": 62,
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 117,
+          "snippet": "renderer switch only handles interfaces/enums/aliases/functions"
+        }
+      ],
+      "impact": "Typed event augmentation and public package API shape are invisible in generated Rust skeletons."
+    },
+    {
+      "id": "TS2RUST-SKEL-007",
+      "severity": "medium",
+      "category": "skeleton/rendering gap",
+      "construct": "Generated lane-wide flat files contain duplicate Rust identifiers",
+      "count": 402,
+      "duplicate_function_names": 79,
+      "duplicate_type_names": 24,
+      "examples": {
+        "functions": {
+          "abort_error": 2,
+          "acquire_lock_handle_win32": 2,
+          "apply": 60,
+          "as_error": 3,
+          "assert_content": 2,
+          "assert_directory": 2,
+          "assert_never": 3,
+          "assert_non_negative_integer": 2,
+          "assert_positive_finite": 2,
+          "assert_positive_integer": 9,
+          "assert_source_delivery_marker": 2,
+          "check": 3
+        },
+        "types": {
+          "CloseHandle": 2,
+          "Config": 65,
+          "Control": 4,
+          "CreateSemaphoreW": 2,
+          "Fetch": 2,
+          "GetLastError": 2,
+          "Guides": 2,
+          "HeldLock": 2,
+          "JournalMode": 2,
+          "MoveFileExW": 2,
+          "Operation": 3,
+          "Registration": 2
+        }
+      },
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 109,
+          "snippet": "all source files append into one typesOut/functionsOut namespace"
+        }
+      ],
+      "impact": "The generated output is not a compile-ready crate-wide skeleton even before missing bodies/types are considered; per-module scoping is required."
+    },
+    {
+      "id": "TS2RUST-EXTRACT-002",
+      "severity": "medium",
+      "category": "extractor metadata gap",
+      "construct": "IR line counts use split-on-newline semantics and are systematically one higher for newline-terminated files",
+      "count": 489,
+      "evidence": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "line": 103,
+          "snippet": "lines: source.split('\\n').length"
+        }
+      ],
+      "impact": "Metadata does not match wc/source line counts; use actual source line metrics in this report for denominators."
+    }
+  ]
+}

@@ -1,0 +1,1911 @@
+{
+  "schema": "vm3-pipeline-function-class-coverage-v1",
+  "generatedAt": "2026-11-28T03:52:07.040Z",
+  "baseline": {
+    "rewrite_revision": "4e26708c6b",
+    "oracle_root": "/Users/devin/repos/deepseek-harness"
+  },
+  "inputs": {
+    "file_count": 45,
+    "files": [
+      "packages/core/agent-loop/src/agent.ts",
+      "packages/core/agent-loop/src/assistant-stream.ts",
+      "packages/core/agent-loop/src/constants.ts",
+      "packages/core/agent-loop/src/inbox.ts",
+      "packages/core/agent-loop/src/index.ts",
+      "packages/core/agent-loop/src/runtime-context.ts",
+      "packages/shell/shell/src/index.ts",
+      "packages/shell/shell/src/render.ts",
+      "packages/shell/shell/src/types.ts",
+      "packages/session/session-projection/src/index.ts",
+      "packages/session/session-projection/src/types.ts",
+      "packages/core/session/src/fork-error.ts",
+      "packages/core/session/src/fork.ts",
+      "packages/core/session/src/index.ts",
+      "packages/core/session/src/known-event-types.ts",
+      "packages/core/session/src/preparation.ts",
+      "packages/core/session/src/repair.ts",
+      "packages/core/session/src/request-header.ts",
+      "packages/core/session/src/seq-ranges.ts",
+      "packages/core/session/src/surface.ts",
+      "packages/core/session/src/tool-history.ts",
+      "packages/core/session/src/types.ts",
+      "packages/core/session/src/validation.ts",
+      "packages/util/native-command/src/desktop-entry.ts",
+      "packages/util/native-command/src/file-applications-linux.ts",
+      "packages/util/native-command/src/file-applications-windows.ts",
+      "packages/util/native-command/src/file-applications.ts",
+      "packages/util/native-command/src/host-environment.ts",
+      "packages/util/native-command/src/index.ts",
+      "packages/util/native-command/src/path-opener.ts",
+      "packages/util/native-command/src/runner.ts",
+      "packages/util/native-command/src/types.ts",
+      "packages/llm/llm/src/adapter-failure.ts",
+      "packages/llm/llm/src/assembler.ts",
+      "packages/llm/llm/src/assistant-stream.ts",
+      "packages/llm/llm/src/attribution.ts",
+      "packages/llm/llm/src/brand.ts",
+      "packages/llm/llm/src/call-config.ts",
+      "packages/llm/llm/src/content.ts",
+      "packages/llm/llm/src/error.ts",
+      "packages/llm/llm/src/index.ts",
+      "packages/llm/llm/src/message.ts",
+      "packages/llm/llm/src/request-images.ts",
+      "packages/llm/llm/src/retry-policy.ts",
+      "packages/llm/llm/src/types.ts"
+    ]
+  },
+  "totals": {
+    "behavior_constructs": 750,
+    "executable_behavior_constructs": 634,
+    "executable_structured_extraction": 409,
+    "executable_structured_extraction_percent": 64.51,
+    "executable_skeleton_rendered": 204,
+    "executable_skeleton_rendered_percent": 32.18,
+    "migration_surface_constructs": 521,
+    "structured_extraction": 488,
+    "structured_extraction_percent": 65.07,
+    "raw_text_only_extraction": 238,
+    "skeleton_rendered_constructs": 204,
+    "skeleton_rendered_percent": 27.2,
+    "generated_function_shell_count": 204,
+    "unique_generated_rust_function_names": 198,
+    "duplicate_generated_rust_function_names": [
+      {
+        "name": "project_files_to_text",
+        "count": 3
+      },
+      {
+        "name": "project_offloaded_images",
+        "count": 3
+      },
+      {
+        "name": "project_images_for_text_model",
+        "count": 3
+      }
+    ]
+  },
+  "byCategory": {
+    "arrow_function": {
+      "total": 197,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 0,
+        "raw_text_only": 197,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 100,
+        "source_bodies": 197,
+        "source_bodies_preserved": 197,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 7,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 3,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 3,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "class_constructor": {
+      "total": 16,
+      "extraction": {
+        "structured": 16,
+        "partial_no_signature": 0,
+        "raw_text_only": 0,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 100,
+        "raw_text_only_percent": 0,
+        "source_bodies": 16,
+        "source_bodies_preserved": 16,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 0,
+        "optional_params": 4,
+        "rest_params": 0,
+        "default_params": 5,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 3,
+        "generic_type_parameters": 0
+      }
+    },
+    "class_get_accessor": {
+      "total": 23,
+      "extraction": {
+        "structured": 23,
+        "partial_no_signature": 0,
+        "raw_text_only": 0,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 100,
+        "raw_text_only_percent": 0,
+        "source_bodies": 23,
+        "source_bodies_preserved": 23,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 0,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "class_method": {
+      "total": 166,
+      "extraction": {
+        "structured": 166,
+        "partial_no_signature": 0,
+        "raw_text_only": 0,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 100,
+        "raw_text_only_percent": 0,
+        "source_bodies": 159,
+        "source_bodies_preserved": 159,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 29,
+        "generator": 1,
+        "signature_only": 7,
+        "lifecycle": 2,
+        "optional_params": 30,
+        "rest_params": 2,
+        "default_params": 6,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 5,
+        "generic_type_parameters": 10
+      }
+    },
+    "class_property": {
+      "total": 79,
+      "extraction": {
+        "structured": 79,
+        "partial_no_signature": 0,
+        "raw_text_only": 0,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 100,
+        "raw_text_only_percent": 0,
+        "source_bodies": 0,
+        "source_bodies_preserved": 0,
+        "body_preservation_percent": null
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 1,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 45,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "class_static_block": {
+      "total": 1,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 1,
+        "raw_text_only": 0,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 0,
+        "source_bodies": 1,
+        "source_bodies_preserved": 0,
+        "body_preservation_percent": 0
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 0,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "function_declaration": {
+      "total": 204,
+      "extraction": {
+        "structured": 204,
+        "partial_no_signature": 0,
+        "raw_text_only": 0,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 100,
+        "raw_text_only_percent": 0,
+        "source_bodies": 198,
+        "source_bodies_preserved": 198,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 204,
+        "rendered_free_function_declarations": 204,
+        "rendered_percent_of_total_category": 100,
+        "rendered_percent_of_eligible": 100
+      },
+      "features": {
+        "async": 17,
+        "generator": 1,
+        "signature_only": 6,
+        "lifecycle": 0,
+        "optional_params": 14,
+        "rest_params": 0,
+        "default_params": 17,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 16,
+        "generic_type_parameters": 12
+      }
+    },
+    "function_expression": {
+      "total": 6,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 0,
+        "raw_text_only": 6,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 100,
+        "source_bodies": 6,
+        "source_bodies_preserved": 6,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 6,
+        "signature_only": 0,
+        "lifecycle": 0,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "interface_call_signature": {
+      "total": 2,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 2,
+        "raw_text_only": 0,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 0,
+        "source_bodies": 0,
+        "source_bodies_preserved": 0,
+        "body_preservation_percent": null
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 0,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "interface_function_property": {
+      "total": 4,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 4,
+        "raw_text_only": 0,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 0,
+        "source_bodies": 0,
+        "source_bodies_preserved": 0,
+        "body_preservation_percent": null
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 1,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "interface_method": {
+      "total": 25,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 17,
+        "raw_text_only": 8,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 32,
+        "source_bodies": 0,
+        "source_bodies_preserved": 0,
+        "body_preservation_percent": null
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 1,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 1,
+        "generic_type_parameters": 0
+      }
+    },
+    "object_literal_function_property": {
+      "total": 14,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 0,
+        "raw_text_only": 14,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 100,
+        "source_bodies": 14,
+        "source_bodies_preserved": 14,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 0,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "object_literal_get_accessor": {
+      "total": 2,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 0,
+        "raw_text_only": 2,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 100,
+        "source_bodies": 2,
+        "source_bodies_preserved": 2,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 0,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "object_literal_method": {
+      "total": 5,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 0,
+        "raw_text_only": 5,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 100,
+        "source_bodies": 5,
+        "source_bodies_preserved": 5,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 1,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 1,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    },
+    "type_literal_method": {
+      "total": 6,
+      "extraction": {
+        "structured": 0,
+        "partial_no_signature": 0,
+        "raw_text_only": 6,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 0,
+        "raw_text_only_percent": 100,
+        "source_bodies": 0,
+        "source_bodies_preserved": 0,
+        "body_preservation_percent": null
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 0,
+        "rendered_free_function_declarations": 0,
+        "rendered_percent_of_total_category": 0,
+        "rendered_percent_of_eligible": null
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 0,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      }
+    }
+  },
+  "byPackage": {
+    "packages/core/agent-loop": {
+      "total": 186,
+      "extraction": {
+        "structured": 108,
+        "partial_no_signature": 2,
+        "raw_text_only": 76,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 58.06,
+        "raw_text_only_percent": 40.86,
+        "source_bodies": 152,
+        "source_bodies_preserved": 152,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 11,
+        "rendered_free_function_declarations": 11,
+        "rendered_percent_of_total_category": 5.91,
+        "rendered_percent_of_eligible": 100
+      },
+      "features": {
+        "async": 26,
+        "generator": 2,
+        "signature_only": 0,
+        "lifecycle": 5,
+        "optional_params": 3,
+        "rest_params": 0,
+        "default_params": 4,
+        "destructured_params": 0,
+        "initialized_class_properties": 16,
+        "function_typed_params": 8,
+        "generic_type_parameters": 3
+      },
+      "categories": {
+        "arrow_function": 68,
+        "class_constructor": 6,
+        "class_get_accessor": 10,
+        "class_method": 50,
+        "class_property": 31,
+        "function_declaration": 11,
+        "function_expression": 2,
+        "interface_function_property": 2,
+        "interface_method": 1,
+        "object_literal_function_property": 4,
+        "object_literal_method": 1
+      }
+    },
+    "packages/core/session": {
+      "total": 207,
+      "extraction": {
+        "structured": 157,
+        "partial_no_signature": 4,
+        "raw_text_only": 46,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 75.85,
+        "raw_text_only_percent": 22.22,
+        "source_bodies": 165,
+        "source_bodies_preserved": 164,
+        "body_preservation_percent": 99.39
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 66,
+        "rendered_free_function_declarations": 66,
+        "rendered_percent_of_total_category": 31.88,
+        "rendered_percent_of_eligible": 100
+      },
+      "features": {
+        "async": 1,
+        "generator": 1,
+        "signature_only": 2,
+        "lifecycle": 1,
+        "optional_params": 24,
+        "rest_params": 2,
+        "default_params": 10,
+        "destructured_params": 0,
+        "initialized_class_properties": 19,
+        "function_typed_params": 3,
+        "generic_type_parameters": 4
+      },
+      "categories": {
+        "arrow_function": 38,
+        "class_constructor": 6,
+        "class_get_accessor": 9,
+        "class_method": 43,
+        "class_property": 33,
+        "class_static_block": 1,
+        "function_declaration": 66,
+        "function_expression": 1,
+        "interface_function_property": 1,
+        "interface_method": 6,
+        "object_literal_function_property": 2,
+        "object_literal_get_accessor": 1
+      }
+    },
+    "packages/llm/llm": {
+      "total": 243,
+      "extraction": {
+        "structured": 157,
+        "partial_no_signature": 8,
+        "raw_text_only": 78,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 64.61,
+        "raw_text_only_percent": 32.1,
+        "source_bodies": 214,
+        "source_bodies_preserved": 214,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 93,
+        "rendered_free_function_declarations": 93,
+        "rendered_percent_of_total_category": 38.27,
+        "rendered_percent_of_eligible": 100
+      },
+      "features": {
+        "async": 10,
+        "generator": 5,
+        "signature_only": 7,
+        "lifecycle": 0,
+        "optional_params": 18,
+        "rest_params": 0,
+        "default_params": 3,
+        "destructured_params": 2,
+        "initialized_class_properties": 6,
+        "function_typed_params": 13,
+        "generic_type_parameters": 7
+      },
+      "categories": {
+        "arrow_function": 67,
+        "class_constructor": 2,
+        "class_get_accessor": 3,
+        "class_method": 49,
+        "class_property": 10,
+        "function_declaration": 93,
+        "function_expression": 3,
+        "interface_call_signature": 2,
+        "interface_function_property": 1,
+        "interface_method": 8,
+        "object_literal_function_property": 3,
+        "object_literal_get_accessor": 1,
+        "type_literal_method": 1
+      }
+    },
+    "packages/session/session-projection": {
+      "total": 66,
+      "extraction": {
+        "structured": 30,
+        "partial_no_signature": 7,
+        "raw_text_only": 29,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 45.45,
+        "raw_text_only_percent": 43.94,
+        "source_bodies": 47,
+        "source_bodies_preserved": 47,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 2,
+        "rendered_free_function_declarations": 2,
+        "rendered_percent_of_total_category": 3.03,
+        "rendered_percent_of_eligible": 100
+      },
+      "features": {
+        "async": 2,
+        "generator": 0,
+        "signature_only": 2,
+        "lifecycle": 3,
+        "optional_params": 3,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 4,
+        "function_typed_params": 1,
+        "generic_type_parameters": 8
+      },
+      "categories": {
+        "arrow_function": 15,
+        "class_constructor": 1,
+        "class_method": 22,
+        "class_property": 5,
+        "function_declaration": 2,
+        "interface_method": 7,
+        "object_literal_function_property": 5,
+        "object_literal_method": 4,
+        "type_literal_method": 5
+      }
+    },
+    "packages/shell/shell": {
+      "total": 8,
+      "extraction": {
+        "structured": 5,
+        "partial_no_signature": 3,
+        "raw_text_only": 0,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 62.5,
+        "raw_text_only_percent": 0,
+        "source_bodies": 3,
+        "source_bodies_preserved": 3,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 1,
+        "rendered_free_function_declarations": 1,
+        "rendered_percent_of_total_category": 12.5,
+        "rendered_percent_of_eligible": 100
+      },
+      "features": {
+        "async": 0,
+        "generator": 0,
+        "signature_only": 2,
+        "lifecycle": 0,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 0,
+        "destructured_params": 0,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      },
+      "categories": {
+        "class_constructor": 1,
+        "class_get_accessor": 1,
+        "class_method": 2,
+        "function_declaration": 1,
+        "interface_method": 3
+      }
+    },
+    "packages/util/native-command": {
+      "total": 40,
+      "extraction": {
+        "structured": 31,
+        "partial_no_signature": 0,
+        "raw_text_only": 9,
+        "missing_or_unmodeled": 0,
+        "structured_percent": 77.5,
+        "raw_text_only_percent": 22.5,
+        "source_bodies": 40,
+        "source_bodies_preserved": 40,
+        "body_preservation_percent": 100
+      },
+      "skeleton": {
+        "eligible_free_function_declarations": 31,
+        "rendered_free_function_declarations": 31,
+        "rendered_percent_of_total_category": 77.5,
+        "rendered_percent_of_eligible": 100
+      },
+      "features": {
+        "async": 15,
+        "generator": 0,
+        "signature_only": 0,
+        "lifecycle": 0,
+        "optional_params": 0,
+        "rest_params": 0,
+        "default_params": 11,
+        "destructured_params": 1,
+        "initialized_class_properties": 0,
+        "function_typed_params": 0,
+        "generic_type_parameters": 0
+      },
+      "categories": {
+        "arrow_function": 9,
+        "function_declaration": 31
+      }
+    }
+  },
+  "featureTotals": {
+    "async_constructs": 54,
+    "async_rendered_correctly": 17,
+    "generator_constructs": 8,
+    "signature_only_constructs": 13,
+    "optional_parameter_occurrences": 48,
+    "rest_parameter_occurrences": 2,
+    "default_parameter_occurrences": 28,
+    "destructured_parameter_occurrences": 3,
+    "lifecycle_constructs": 9,
+    "generic_constructs": 18,
+    "generic_type_parameter_occurrences": 22,
+    "function_typed_parameter_occurrences": 25,
+    "exported_const_arrow_functions": 1,
+    "class_property_initializer_occurrences": 45
+  },
+  "gaps": [
+    {
+      "id": "G001",
+      "severity": "critical",
+      "area": "skeleton/rendering",
+      "title": "exported const arrow functions are never rendered as Rust functions",
+      "affected": 1,
+      "denominator": 1,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/util/native-command/src/runner.ts",
+          "line": 25,
+          "category": "arrow_function",
+          "name": "runNativeCommand",
+          "owner": "runNativeCommand"
+        }
+      ],
+      "impact": "Public or module-level behavior initialized as arrow functions disappears from functions.generated.rs even when its initializer text remains in IR."
+    },
+    {
+      "id": "G002",
+      "severity": "critical",
+      "area": "skeleton/rendering",
+      "title": "class constructors, methods and accessors are never rendered",
+      "affected": 205,
+      "denominator": 205,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 135,
+          "category": "class_constructor",
+          "name": "constructor",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 154,
+          "category": "class_get_accessor",
+          "name": "status",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 159,
+          "category": "class_method",
+          "name": "setPhase",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "category": "class_method",
+          "name": "send",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 177,
+          "category": "class_method",
+          "name": "followup",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 181,
+          "category": "class_method",
+          "name": "steer",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 185,
+          "category": "class_method",
+          "name": "inject",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 189,
+          "category": "class_method",
+          "name": "cancel",
+          "owner": "ReactLoopAgent"
+        }
+      ],
+      "impact": "Object lifecycle, state transitions and service behavior have no mechanical Rust impl skeleton."
+    },
+    {
+      "id": "G003",
+      "severity": "high",
+      "area": "extractor coverage",
+      "title": "interface methods and call/construct signatures lack structured parameters and returns",
+      "affected": 27,
+      "denominator": 27,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 198,
+          "category": "interface_method",
+          "name": "'agent-loop/config-start-failed'",
+          "owner": "Events"
+        },
+        {
+          "file": "packages/shell/shell/src/types.ts",
+          "line": 207,
+          "category": "interface_method",
+          "name": "readOutput",
+          "owner": "ShellProcess"
+        },
+        {
+          "file": "packages/shell/shell/src/types.ts",
+          "line": 219,
+          "category": "interface_method",
+          "name": "kill",
+          "owner": "ShellProcess"
+        },
+        {
+          "file": "packages/shell/shell/src/types.ts",
+          "line": 237,
+          "category": "interface_method",
+          "name": "result",
+          "owner": "ShellExecution"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 60,
+          "category": "interface_method",
+          "name": "stateOf",
+          "owner": "ProjectionHandle"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 67,
+          "category": "interface_method",
+          "name": "readerFor",
+          "owner": "ProjectionHandle"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 72,
+          "category": "interface_method",
+          "name": "dispose",
+          "owner": "ProjectionHandle"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 94,
+          "category": "interface_method",
+          "name": "init",
+          "owner": "ProjectionDefinition"
+        }
+      ],
+      "impact": "The IR retains names at best but not callable contracts; types.generated.rs also drops non-property members."
+    },
+    {
+      "id": "G004",
+      "severity": "high",
+      "area": "extractor coverage",
+      "title": "object literal behavior is only raw text, not structured callables",
+      "affected": 21,
+      "denominator": 21,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/inbox.ts",
+          "line": 29,
+          "category": "object_literal_function_property",
+          "name": "init",
+          "owner": "init"
+        },
+        {
+          "file": "packages/core/agent-loop/src/inbox.ts",
+          "line": 30,
+          "category": "object_literal_method",
+          "name": "apply",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/inbox.ts",
+          "line": 61,
+          "category": "object_literal_function_property",
+          "name": "view",
+          "owner": "view"
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 362,
+          "category": "object_literal_function_property",
+          "name": "setup",
+          "owner": "setup"
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 421,
+          "category": "object_literal_function_property",
+          "name": "setup",
+          "owner": "setup"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 358,
+          "category": "object_literal_method",
+          "name": "then",
+          "owner": null
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 362,
+          "category": "object_literal_method",
+          "name": "catch",
+          "owner": null
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 366,
+          "category": "object_literal_method",
+          "name": "finally",
+          "owner": null
+        }
+      ],
+      "impact": "Plugin object methods and exported object behavior cannot be mechanically enumerated or rendered."
+    },
+    {
+      "id": "G005",
+      "severity": "medium",
+      "area": "extractor coverage",
+      "title": "nested function expressions and non-exported arrows lack structured IR nodes",
+      "affected": 202,
+      "denominator": 202,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 212,
+          "category": "arrow_function",
+          "name": null,
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 253,
+          "category": "arrow_function",
+          "name": null,
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 301,
+          "category": "arrow_function",
+          "name": null,
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 360,
+          "category": "arrow_function",
+          "name": null,
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 473,
+          "category": "arrow_function",
+          "name": null,
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 476,
+          "category": "arrow_function",
+          "name": null,
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 495,
+          "category": "arrow_function",
+          "name": null,
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 513,
+          "category": "arrow_function",
+          "name": null,
+          "owner": null
+        }
+      ],
+      "impact": "Behavior exists in enclosing raw bodies, but deterministic conversion cannot query signatures, captures or callbacks as first-class nodes."
+    },
+    {
+      "id": "G006",
+      "severity": "high",
+      "area": "semantic conversion risk",
+      "title": "optional/default/rest/destructured parameters lack faithful Rust representation",
+      "affected": 81,
+      "denominator": 81,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 189,
+          "category": "class_method",
+          "name": "cancel",
+          "parameter": "options",
+          "flags": {
+            "optional": false,
+            "rest": false,
+            "default": true,
+            "destructured": false
+          }
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 232,
+          "category": "class_method",
+          "name": "wakeDriver",
+          "parameter": "wakeAfterAbort",
+          "flags": {
+            "optional": false,
+            "rest": false,
+            "default": true,
+            "destructured": false
+          }
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 128,
+          "category": "function_declaration",
+          "name": "raceAbortCall",
+          "parameter": "releaseAbandoned",
+          "flags": {
+            "optional": true,
+            "rest": false,
+            "default": false,
+            "destructured": false
+          }
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 670,
+          "category": "class_method",
+          "name": "create",
+          "parameter": "options",
+          "flags": {
+            "optional": false,
+            "rest": false,
+            "default": true,
+            "destructured": false
+          }
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 670,
+          "category": "class_method",
+          "name": "create",
+          "parameter": "meta",
+          "flags": {
+            "optional": false,
+            "rest": false,
+            "default": true,
+            "destructured": false
+          }
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 691,
+          "category": "class_method",
+          "name": "createStoredSession",
+          "parameter": "signal",
+          "flags": {
+            "optional": true,
+            "rest": false,
+            "default": false,
+            "destructured": false
+          }
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 691,
+          "category": "class_method",
+          "name": "createStoredSession",
+          "parameter": "parentSource",
+          "flags": {
+            "optional": true,
+            "rest": false,
+            "default": false,
+            "destructured": false
+          }
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 514,
+          "category": "class_method",
+          "name": "snapshot",
+          "parameter": "keys",
+          "flags": {
+            "optional": true,
+            "rest": false,
+            "default": false,
+            "destructured": false
+          }
+        }
+      ],
+      "impact": "The skeleton emits ordinary required parameters and drops defaults, optionality, variadic calling semantics and binding structure.",
+      "breakdown": {
+        "in_structured_extraction": 78,
+        "in_rendered_free_functions": 31,
+        "in_unrendered_constructs": 50
+      }
+    },
+    {
+      "id": "G007",
+      "severity": "high",
+      "area": "semantic conversion risk",
+      "title": "generator functions have no extraction flag or Rust rendering model",
+      "affected": 8,
+      "denominator": 8,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 573,
+          "category": "function_expression",
+          "name": null,
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 583,
+          "category": "function_expression",
+          "name": null,
+          "owner": null
+        },
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": 890,
+          "category": "function_expression",
+          "name": null,
+          "owner": "bind"
+        },
+        {
+          "file": "packages/llm/llm/src/index.ts",
+          "line": 390,
+          "category": "function_expression",
+          "name": null,
+          "owner": "bind"
+        },
+        {
+          "file": "packages/llm/llm/src/index.ts",
+          "line": 509,
+          "category": "function_expression",
+          "name": null,
+          "owner": "bind"
+        },
+        {
+          "file": "packages/llm/llm/src/index.ts",
+          "line": 558,
+          "category": "function_expression",
+          "name": null,
+          "owner": "bind"
+        },
+        {
+          "file": "packages/llm/llm/src/index.ts",
+          "line": 1050,
+          "category": "class_method",
+          "name": "adapterStream",
+          "owner": "LlmRuntime"
+        },
+        {
+          "file": "packages/llm/llm/src/request-images.ts",
+          "line": 13,
+          "category": "function_declaration",
+          "name": "retainedImageBlocks",
+          "owner": null
+        }
+      ],
+      "impact": "TypeScript yield semantics require an explicit Rust stream/iterator design, but neither IR nor skeleton marks generator-ness."
+    },
+    {
+      "id": "G008",
+      "severity": "medium",
+      "area": "semantic conversion risk",
+      "title": "overload/signature-only declarations are ungrouped and can render duplicate Rust functions",
+      "affected": 13,
+      "denominator": 13,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/shell/shell/src/index.ts",
+          "line": 84,
+          "category": "class_method",
+          "name": "resolve",
+          "owner": "ShellExecutor"
+        },
+        {
+          "file": "packages/shell/shell/src/index.ts",
+          "line": 93,
+          "category": "class_method",
+          "name": "execute",
+          "owner": "ShellExecutor"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 322,
+          "category": "class_method",
+          "name": "register",
+          "owner": "SessionProjectionRegistry"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 334,
+          "category": "class_method",
+          "name": "register",
+          "owner": "SessionProjectionRegistry"
+        },
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": 508,
+          "category": "class_method",
+          "name": "append",
+          "owner": "Session"
+        },
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": 552,
+          "category": "class_method",
+          "name": "append",
+          "owner": "Session"
+        },
+        {
+          "file": "packages/llm/llm/src/content.ts",
+          "line": 188,
+          "category": "function_declaration",
+          "name": "projectFilesToText",
+          "owner": null
+        },
+        {
+          "file": "packages/llm/llm/src/content.ts",
+          "line": 198,
+          "category": "function_declaration",
+          "name": "projectFilesToText",
+          "owner": null
+        }
+      ],
+      "impact": "TypeScript overload sets need one Rust API or explicit enum/builder dispatch; current rendering can emit duplicate impl-free functions and loses overload grouping.",
+      "breakdown": {
+        "top_level_function_overload_signatures": 6,
+        "class_or_constructor_signature_only": 7,
+        "abstract_signature_only": 3
+      }
+    },
+    {
+      "id": "G009",
+      "severity": "critical",
+      "area": "skeleton/rendering",
+      "title": "disposal/lifecycle methods are absent from skeleton output",
+      "affected": 4,
+      "denominator": 4,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 189,
+          "category": "class_method",
+          "name": "cancel",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 95,
+          "category": "class_method",
+          "name": "dispose",
+          "owner": "FactoryOwnership"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 72,
+          "category": "interface_method",
+          "name": "dispose",
+          "owner": "ProjectionHandle"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 435,
+          "category": "object_literal_method",
+          "name": "dispose",
+          "owner": null
+        }
+      ],
+      "impact": "Missing dispose/close/stop methods directly threaten Rust ownership and resource cleanup correctness."
+    },
+    {
+      "id": "G010",
+      "severity": "medium",
+      "area": "extractor coverage",
+      "title": "IR records no source spans or stable node ids",
+      "affected": 750,
+      "denominator": 750,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 47,
+          "category": "interface_function_property",
+          "name": "modelSelection",
+          "owner": "LoopProjections"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 49,
+          "category": "interface_function_property",
+          "name": "inbox",
+          "owner": "LoopProjections"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 77,
+          "category": "function_declaration",
+          "name": "requestProposal",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 93,
+          "category": "function_declaration",
+          "name": "abortedCancelCause",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 112,
+          "category": "class_property",
+          "name": "model",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 113,
+          "category": "class_property",
+          "name": "inbox",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 114,
+          "category": "class_property",
+          "name": "phase",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 115,
+          "category": "class_property",
+          "name": "activityDone",
+          "owner": "ReactLoopAgent"
+        }
+      ],
+      "impact": "Validation must match by name/kind/order, which is ambiguous for overloads, anonymous call signatures and duplicate member names."
+    },
+    {
+      "id": "G011",
+      "severity": "high",
+      "area": "extractor coverage",
+      "title": "class static blocks lose their executable bodies",
+      "affected": 1,
+      "denominator": 1,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": 618,
+          "category": "class_static_block",
+          "name": "(static block)",
+          "owner": "Session"
+        }
+      ],
+      "impact": "Static initialization behavior is reduced to a bare member kind and cannot be ported deterministically."
+    },
+    {
+      "id": "G012",
+      "severity": "high",
+      "area": "extractor coverage",
+      "title": "type-literal methods and function properties are raw alias text only",
+      "affected": 6,
+      "denominator": 6,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 116,
+          "category": "type_literal_method",
+          "name": "view",
+          "owner": null
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 216,
+          "category": "type_literal_method",
+          "name": "parse",
+          "owner": null
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 220,
+          "category": "type_literal_method",
+          "name": "parse",
+          "owner": null
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 221,
+          "category": "type_literal_method",
+          "name": "view",
+          "owner": null
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 385,
+          "category": "type_literal_method",
+          "name": "view",
+          "owner": null
+        },
+        {
+          "file": "packages/llm/llm/src/index.ts",
+          "line": 1041,
+          "category": "type_literal_method",
+          "name": "processPathFromHostPath",
+          "owner": null
+        }
+      ],
+      "impact": "Callable contracts embedded in object type literals are invisible to structured conversion and trait generation."
+    },
+    {
+      "id": "G013",
+      "severity": "high",
+      "area": "semantic conversion risk",
+      "title": "function-valued parameters and properties are rendered as data types or omitted",
+      "affected": 29,
+      "denominator": 29,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 201,
+          "category": "class_method",
+          "name": "runMaintenance",
+          "parameter": "job",
+          "type": "(signal: AbortSignal) => Promise<T>"
+        },
+        {
+          "file": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 38,
+          "category": "class_constructor",
+          "name": "constructor",
+          "parameter": "nextRevision",
+          "type": "() => number"
+        },
+        {
+          "file": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 38,
+          "category": "class_constructor",
+          "name": "constructor",
+          "parameter": "emit",
+          "type": "(frame: AssistantStreamFrame) => void"
+        },
+        {
+          "file": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 79,
+          "category": "class_method",
+          "name": "settle",
+          "parameter": "append",
+          "type": "() => SessionSeq"
+        },
+        {
+          "file": "packages/core/agent-loop/src/inbox.ts",
+          "line": 74,
+          "category": "class_constructor",
+          "name": "constructor",
+          "parameter": "readState",
+          "type": "() => InboxState"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 47,
+          "category": "interface_function_property",
+          "name": "modelSelection",
+          "owner": "LoopProjections"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 49,
+          "category": "interface_function_property",
+          "name": "inbox",
+          "owner": "LoopProjections"
+        },
+        {
+          "file": "packages/core/session/src/preparation.ts",
+          "line": 11,
+          "category": "interface_function_property",
+          "name": "release",
+          "owner": "SessionPreparationOptions"
+        }
+      ],
+      "impact": "Rust needs explicit fn/impl trait/closure ownership decisions; the current type mapper erases arrow syntax into nominal or serde values."
+    },
+    {
+      "id": "G014",
+      "severity": "medium",
+      "area": "semantic conversion risk",
+      "title": "generic type parameters are omitted from IR callable metadata and rendered Rust",
+      "affected": 18,
+      "denominator": 18,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "line": 201,
+          "category": "class_method",
+          "name": "runMaintenance",
+          "owner": "ReactLoopAgent"
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 112,
+          "category": "function_declaration",
+          "name": "raceAbort",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 128,
+          "category": "function_declaration",
+          "name": "raceAbortCall",
+          "owner": null
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 322,
+          "category": "class_method",
+          "name": "register",
+          "owner": "SessionProjectionRegistry"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 334,
+          "category": "class_method",
+          "name": "register",
+          "owner": "SessionProjectionRegistry"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 338,
+          "category": "class_method",
+          "name": "register",
+          "owner": "SessionProjectionRegistry"
+        },
+        {
+          "file": "packages/session/session-projection/src/index.ts",
+          "line": 379,
+          "category": "class_method",
+          "name": "acquire",
+          "owner": "SessionProjectionRegistry"
+        },
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": 112,
+          "category": "function_declaration",
+          "name": "adoptSessionEvent",
+          "owner": null
+        }
+      ],
+      "impact": "Type parameters and constraints are not extracted as structured fields or rendered, leaving references such as T unresolved or incorrectly monomorphic."
+    },
+    {
+      "id": "G015",
+      "severity": "high",
+      "area": "extractor coverage",
+      "title": "interfaces nested in module declarations are not structurally extracted",
+      "affected": 8,
+      "denominator": 8,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": 198,
+          "category": "interface_method",
+          "name": "'agent-loop/config-start-failed'",
+          "owner": "Events"
+        },
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": 62,
+          "category": "interface_method",
+          "name": "'session/created'",
+          "owner": "Events"
+        },
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": 71,
+          "category": "interface_method",
+          "name": "'session/disposed'",
+          "owner": "Events"
+        },
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": 85,
+          "category": "interface_method",
+          "name": "'session/event'",
+          "owner": "Events"
+        },
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": 93,
+          "category": "interface_method",
+          "name": "'session/flush'",
+          "owner": "Events"
+        },
+        {
+          "file": "packages/llm/llm/src/index.ts",
+          "line": 78,
+          "category": "interface_method",
+          "name": "'llm/stream'",
+          "owner": "Events"
+        },
+        {
+          "file": "packages/llm/llm/src/types.ts",
+          "line": 24,
+          "category": "interface_method",
+          "name": "'llm/adapters-updated'",
+          "owner": "Events"
+        },
+        {
+          "file": "packages/llm/llm/src/types.ts",
+          "line": 30,
+          "category": "interface_method",
+          "name": "'llm/models-updated'",
+          "owner": "Events"
+        }
+      ],
+      "impact": "Declaration-merged event/callback contracts inside declare module blocks survive only as moduleBody text."
+    },
+    {
+      "id": "G016",
+      "severity": "medium",
+      "area": "skeleton/rendering",
+      "title": "TypeScript enum aliasing serializes variable statements as FirstStatement, bypassing VariableStatement consumers",
+      "affected": 52,
+      "denominator": 52,
+      "percent": 100,
+      "evidence": [
+        {
+          "file": "packages/core/agent-loop/src/constants.ts",
+          "line": null,
+          "category": "variable_statement",
+          "name": "DEFAULT_MAX_PARALLEL_TOOL_CALLS",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/inbox.ts",
+          "line": null,
+          "category": "variable_statement",
+          "name": "inboxProjectionSchema",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/inbox.ts",
+          "line": null,
+          "category": "variable_statement",
+          "name": "inboxProjectionDefinition",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": null,
+          "category": "variable_statement",
+          "name": "INACTIVE_STATES",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/index.ts",
+          "line": null,
+          "category": "variable_statement",
+          "name": "CONFIGURED_AGENT_IDENTITIES_KEY",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/runtime-context.ts",
+          "line": null,
+          "category": "variable_statement",
+          "name": "SOURCE",
+          "owner": null
+        },
+        {
+          "file": "packages/core/agent-loop/src/runtime-context.ts",
+          "line": null,
+          "category": "variable_statement",
+          "name": "CLEARED",
+          "owner": null
+        },
+        {
+          "file": "packages/core/session/src/index.ts",
+          "line": null,
+          "category": "variable_statement",
+          "name": "attachments",
+          "owner": null
+        }
+      ],
+      "impact": "ts2rust-skeleton.mjs checks the canonical VariableStatement string, so even a future variable-rendering branch would not fire for the observed IR."
+    }
+  ],
+  "oracleTests": {
+    "packages/core/agent-loop": {
+      "test_or_fixture_files": 31,
+      "spec_files": 29,
+      "pipeline_consumes_tests": false
+    },
+    "packages/core/session": {
+      "test_or_fixture_files": 24,
+      "spec_files": 22,
+      "pipeline_consumes_tests": false
+    },
+    "packages/llm/llm": {
+      "test_or_fixture_files": 11,
+      "spec_files": 11,
+      "pipeline_consumes_tests": false
+    },
+    "packages/session/session-projection": {
+      "test_or_fixture_files": 8,
+      "spec_files": 4,
+      "pipeline_consumes_tests": false
+    },
+    "packages/shell/shell": {
+      "test_or_fixture_files": 2,
+      "spec_files": 2,
+      "pipeline_consumes_tests": false
+    },
+    "packages/util/native-command": {
+      "test_or_fixture_files": 7,
+      "spec_files": 7,
+      "pipeline_consumes_tests": false
+    }
+  },
+  "evidencePolicy": "Counts are AST node counts. extraction.structured means parsed params/return/body or property fields exist as IR fields; raw_text_only means source survives only inside declaration.text or an initializer string. skeleton.rendered is measured in functions.generated.rs and is only possible for top-level function declarations in the current renderer."
+}

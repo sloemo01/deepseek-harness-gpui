@@ -1,0 +1,16 @@
+{
+  "lane": "pipeline-function-class-coverage",
+  "status": "complete-with-gaps",
+  "summary": "Validated the 4e26708c6b pipeline against 45 production TypeScript files in six representative packages. Of 750 behavior/contract constructs, 488 (65.07%) had structured extraction; of 634 executable behavior constructs, 409 (64.51%) had structured extraction and only 204 (32.18%) had any functions.generated.rs shell. Those 204 shells collapse to 198 unique Rust names because three overload families are duplicated. Extraction is strong for top-level function declarations and ordinary class members, but arrows, object-literal behavior, interface callables, nested/module contracts, generators, parameter semantics, and oracle tests are not deterministically carried through.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-function-class-coverage/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-function-class-coverage/coverage-report.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-function-class-coverage/gap-matrix.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-function-class-coverage/patch-recommendations.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-function-class-coverage/validate-function-class-coverage.mjs",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-function-class-coverage/validation-files.txt",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-function-class-coverage/validation-assignments.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-function-class-coverage/structured-output.json"
+  ],
+  "critical_findings": "Critical renderer gaps: 205/205 class constructors/methods/accessors (100%) and 4/4 lifecycle methods (100%) are absent from skeletons despite structured class-member extraction; the representative exported const arrow at packages/util/native-command/src/runner.ts:25 is raw-only and unrendered. High extractor/semantic gaps: 27/27 interface methods/call signatures lack structured callable signatures, 21/21 object-literal behavior constructs are raw-only, 81/81 optional/default/rest/destructured parameter occurrences lack faithful Rust representation, 8/8 generators lack a stream/iterator model, and 0 of 75 available spec files are consumed as oracle evidence. Overload rendering emits duplicate Rust function names in three families. See gap-matrix.csv for all 16 rows."
+}

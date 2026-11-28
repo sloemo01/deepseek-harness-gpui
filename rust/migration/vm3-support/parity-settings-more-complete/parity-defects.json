@@ -1,0 +1,1016 @@
+{
+  "schemaVersion": 1,
+  "baseline": "gpui-rust-rewrite@4e26708c6b",
+  "defectCount": 33,
+  "defects": [
+    {
+      "id": "DSH-PAR-001",
+      "severity": "critical",
+      "surface": "All Settings and More surfaces",
+      "oracle": {
+        "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "line": 59,
+        "symbol": "SettingsPanel",
+        "evidence": "Settings is a composed modal shell; SettingsRoot.tsx:111 renders the active settings.section.view factory."
+      },
+      "rust": {
+        "path": "rust/apps/dsh-gpui/Cargo.toml",
+        "line": 12,
+        "symbol": "[dependencies]",
+        "evidence": "dsh-gpui depends only on dsh-ui-prelude, gpui, dsh-host and tokio; no client feature crates. main.rs:23-33 registers only sidebar/session/composer actions."
+      },
+      "crate": "dsh-gpui",
+      "target_scope": "rust/apps/dsh-gpui/src/main.rs",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "A user can open Settings and every shipped More menu from the native app, with dynamic slot composition and Host-backed behavior.",
+      "validation_oracle": "Launch dsh-gpui; inspect dependency graph and drive keyboard/pointer paths for Settings and all More launchers; compare against oracle composition tests.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "S-001",
+        "S-005"
+      ]
+    },
+    {
+      "id": "DSH-PAR-002",
+      "severity": "critical",
+      "surface": "Settings shell modal/navigation/composition",
+      "oracle": {
+        "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "line": 75,
+        "symbol": "role=\"dialog\" aria-modal",
+        "evidence": "Portal modal uses aria-modal, labelled title, mask/Escape close, ordered dynamic navigation, section icons, fallback to first row and factory rendering."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+        "line": 227,
+        "symbol": "render_settings_modal",
+        "evidence": "A free render function accepts rows and one AnyElement; it has fixed 824x800 geometry and no slot registry, portal/focus containment, responsive narrow layout, onboarding or shell integration."
+      },
+      "crate": "dsh-client-ui-settings-general",
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158a",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Preserve the complete composition contract, not just static modal geometry.",
+      "validation_oracle": "Compare DOM/GPUI accessibility tree, focus order, narrow/wide layouts, dynamic contribution removal, Escape/mask close and active-section fallback with ui-settings-general component tests.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "S-001",
+        "S-002",
+        "S-003",
+        "S-005",
+        "S-010"
+      ]
+    },
+    {
+      "id": "DSH-PAR-003",
+      "severity": "high",
+      "surface": "Settings document, connection and update chrome",
+      "oracle": {
+        "path": "packages/client/ui-settings-general/src/client/index.ts",
+        "line": 83,
+        "symbol": "settings.trigger/header/action/close registrations",
+        "evidence": "Trigger, header, open-document action, close label, shell overlay host-release prompt and desktop update/channel toasts are separate slot contributions."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+        "line": 91,
+        "symbol": "render_trigger",
+        "evidence": "Rust has trigger plus local document/update state machines, but no plugin slot composition or Host services in dsh-gpui."
+      },
+      "crate": "dsh-client-ui-settings-general",
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158a",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Open configuration document only when available, show exact connection recovery timings and desktop update states, and keep result toasts alive outside Settings.",
+      "validation_oracle": "Mock document/connection/update states through Host adapters; compare state transitions and toast persistence with oracle tests.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "S-007",
+        "S-008",
+        "S-009",
+        "G-018"
+      ]
+    },
+    {
+      "id": "DSH-PAR-004",
+      "severity": "critical",
+      "surface": "General dynamic item composition",
+      "oracle": {
+        "path": "packages/client/ui-settings-general/src/client/GeneralSection.tsx",
+        "line": 17,
+        "symbol": "renderSlot",
+        "evidence": "General is exactly the dynamic settings.general.item list; feature packages own the rows."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+        "line": 430,
+        "symbol": "render_general_section",
+        "evidence": "Rust accepts feature_items but hard-codes Developer Tools/channel/version rows after them and has no registry ordering/injection/disposal or app caller."
+      },
+      "crate": "dsh-client-ui-settings-general",
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158a",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Every contributed row appears in registry order with owner-provided copy, state, write behavior and removal semantics.",
+      "validation_oracle": "Register/unregister oracle-equivalent rows and compare order, identity, conditional presence and persistence writes.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "G-017",
+        "G-018",
+        "G-019"
+      ]
+    },
+    {
+      "id": "DSH-PAR-005",
+      "severity": "high",
+      "surface": "Language row",
+      "oracle": {
+        "path": "packages/client/locale/src/client/LanguageRow.tsx",
+        "line": 22,
+        "symbol": "LanguageRow",
+        "evidence": "Language selector lists registered locale options and writes the canonical preference."
+      },
+      "rust": {
+        "path": "rust/crates/client/locale/src/units/u145a/mod.rs",
+        "line": 1,
+        "symbol": "LocaleRuntime",
+        "evidence": "Rust implements locale runtime only; no LanguageRow GPUI selector or Settings contribution exists."
+      },
+      "crate": "dsh-client-locale",
+      "target_scope": "rust/crates/client/locale/src/units/u145a",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "A visible language selector writes locale.preference and reacts to Host updates without rewriting unchanged values.",
+      "validation_oracle": "Select every built-in language plus an unavailable stored preference; compare canonical writes and live Host adoption.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "G-002"
+      ]
+    },
+    {
+      "id": "DSH-PAR-006",
+      "severity": "high",
+      "surface": "Appearance and font settings",
+      "oracle": {
+        "path": "packages/client/ui-theme/src/client/FontSettingsGroup.tsx",
+        "line": 26,
+        "symbol": "FontSettingsGroup",
+        "evidence": "Appearance cubes plus text size stepper disclose text/code/terminal font family and size rows through More font settings."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138a/mod.rs",
+        "line": 1,
+        "symbol": "Native appearance and font settings",
+        "evidence": "Rust resolves theme/font values but has no row views, disclosure, selectors, steppers or settings contributions."
+      },
+      "crate": "dsh-client-ui-theme",
+      "target_scope": "rust/crates/client/ui-theme/src/units/u138a",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "All appearance choices and font controls render, persist and update the live theme, including bounds and disclosure keyboard semantics.",
+      "validation_oracle": "Exercise all cubes, stepper min/max, disclosure open/close and family normalization; compare persisted theme section and live typography.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "G-003",
+        "G-004",
+        "G-005"
+      ]
+    },
+    {
+      "id": "DSH-PAR-007",
+      "severity": "high",
+      "surface": "Permission default row",
+      "oracle": {
+        "path": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx",
+        "line": 32,
+        "symbol": "PermissionRow",
+        "evidence": "Permission menu hides unavailable scope, shows load/save/error states and confirms full access before selection."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-permission-presets/src/units/u147b/README.md",
+        "line": 1,
+        "symbol": "Permission presets",
+        "evidence": "Rust picker/model exists, but README requires adapters for widget state, acknowledgement dialogs, settings mirror and mutations; no mounted Settings row."
+      },
+      "crate": "dsh-client-ui-permission-presets",
+      "target_scope": "rust/crates/client/ui-permission-presets/src/units/u147b",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Default permission selection renders with exact catalog choices and full-access acknowledgement, then revision-checked persistence.",
+      "validation_oracle": "Drive loading/unavailable/writable states and full-access confirm/cancel; compare mutation payloads and refusal handling.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "G-001"
+      ]
+    },
+    {
+      "id": "DSH-PAR-008",
+      "severity": "high",
+      "surface": "Chat and conversation preference rows",
+      "oracle": {
+        "path": "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx",
+        "line": 30,
+        "symbol": "TranscriptViewRow",
+        "evidence": "Transcript view, collapse timing, conditional folded replies, link opening and performance rows are independent persisted selectors; Enter behavior belongs to ui-conversation."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-chat/src/units/u115b/mod.rs",
+        "line": 3,
+        "symbol": "placeholder",
+        "evidence": "All non-u115a ui-chat units are placeholders; u115a is process/transcript machinery, not these settings row components. ui-conversation u118a is also a placeholder."
+      },
+      "crate": "dsh-client-ui-chat / dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115b; rust/crates/client/ui-conversation/src/units/u118a",
+      "owner_lane": "ui-conversation-tools",
+      "expected_behavior": "All five preference selectors render conditionally and write their separate settings keys.",
+      "validation_oracle": "Compare row order/conditional presence and persisted values for transcript, collapse, folded replies, links, performance and busy Enter behavior.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "G-006",
+        "G-007",
+        "G-008",
+        "G-009",
+        "G-010",
+        "G-011"
+      ]
+    },
+    {
+      "id": "DSH-PAR-009",
+      "severity": "high",
+      "surface": "Action cards and session-log upload rows",
+      "oracle": {
+        "path": "packages/client/ui-action-cards/src/client/SettingsRow.tsx",
+        "line": 30,
+        "symbol": "SettingsRow",
+        "evidence": "Action-card switch shows details tooltip and failure alert; session-log UploadRow has disabled/pending states and shell toast."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-action-cards/src/units/u142a/README.md",
+        "line": 1,
+        "symbol": "Mount SettingsRow",
+        "evidence": "Rust has a SettingsRow view but requires mounting and Host projection/write adapter; session-log README says native switch/alert accessibility and visual parity are unintegrated."
+      },
+      "crate": "dsh-client-ui-action-cards / dsh-client-ui-settings-session-log",
+      "target_scope": "rust/crates/client/ui-action-cards/src/units/u142a; rust/crates/client/ui-settings-session-log/src/units/u152c",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Rows are conditional on served config namespaces, writes are revision-safe, and save outcome toasts survive Settings closure.",
+      "validation_oracle": "Toggle both rows with ready/unwritable/failure states, close Settings before completion and compare toast lifecycle.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "G-012",
+        "G-013"
+      ]
+    },
+    {
+      "id": "DSH-PAR-010",
+      "severity": "high",
+      "surface": "Shortcut settings row and reference editor",
+      "oracle": {
+        "path": "packages/client/ui-shortcuts/src/client/index.ts",
+        "line": 42,
+        "symbol": "shortcuts settings row",
+        "evidence": "Shortcuts row opens searchable reference with inline capture/reset/clear/review/retry-save and reset-all count."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-shortcuts/src/units/u142c/README.md",
+        "line": 1,
+        "symbol": "Shortcut reference and recorder",
+        "evidence": "Rust view/capture exist, but README requires shell overlay mounting, service snapshot/persistence adapter and platform key resolver; fallback lacks full platform metadata."
+      },
+      "crate": "dsh-client-ui-shortcuts",
+      "target_scope": "rust/crates/client/ui-shortcuts/src/units/u142c",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Complete shortcut search, grouping, capture, conflict validation, persistence and focus behavior is available.",
+      "validation_oracle": "Use physical keys, IME/AltGraph cases, conflicts, save failure and reset-all; compare oracle shortcut tests and accessibility.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "G-014",
+        "G-015",
+        "G-016"
+      ]
+    },
+    {
+      "id": "DSH-PAR-011",
+      "severity": "critical",
+      "surface": "Models assigned production scope is placeholder",
+      "oracle": {
+        "path": "packages/client/ui-settings-models/src/client/index.ts",
+        "line": 143,
+        "symbol": "settings.section models registration",
+        "evidence": "Models section registers at order 10 with provider-card/footer child slots, operations, schema, invalidation and onboarding."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-models/src/units/u150a/mod.rs",
+        "line": 3,
+        "symbol": "Replace this placeholder",
+        "evidence": "The ownership-assigned u150a target scope is an explicit placeholder; u150b/u150c are also placeholders."
+      },
+      "crate": "dsh-client-ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u150a",
+      "owner_lane": "vm1-ui-settings-models-account",
+      "expected_behavior": "The assigned production scope owns the complete Models section, not a placeholder.",
+      "validation_oracle": "Inspect target scope and compile/mount crate; no user-visible behavior may depend on unowned side units.",
+      "classification": "placeholder",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "M-001"
+      ]
+    },
+    {
+      "id": "DSH-PAR-012",
+      "severity": "critical",
+      "surface": "Models section aggregate and Host persistence",
+      "oracle": {
+        "path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+        "line": 238,
+        "symbol": "ModelsSection",
+        "evidence": "Section joins provider directory, loading/error states, provider cards/add flow and slots; operations use revision-fenced settings and credential APIs."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-models/src/units/u155c/README.md",
+        "line": 29,
+        "symbol": "Integration",
+        "evidence": "Rust u155c supplies read/write host traits and u155b supplies editors, but the README explicitly leaves bindings/adapters/section composition to integration; no ModelsSection exists in dsh-gpui."
+      },
+      "crate": "dsh-client-ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u155c",
+      "owner_lane": "vm1-ui-settings-models-account",
+      "expected_behavior": "Complete Models navigation, provider cards/editors, validation, credential writes, revision conflicts, discovery, toasts, empty/loading/error states and invalidation behavior.",
+      "validation_oracle": "Use oracle Models tests as behavior oracle: load failures, concurrent refresh, write refusal/conflict, credential failure after settings write and provider topology invalidation.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "M-001",
+        "M-002",
+        "M-003",
+        "M-004",
+        "M-005",
+        "M-006",
+        "M-007",
+        "M-008",
+        "M-009",
+        "M-010",
+        "M-011",
+        "M-012",
+        "M-013",
+        "M-014",
+        "M-015"
+      ]
+    },
+    {
+      "id": "DSH-PAR-013",
+      "severity": "critical",
+      "surface": "Account assigned production scope is placeholder",
+      "oracle": {
+        "path": "packages/client/ui-settings-account/src/client/index.ts",
+        "line": 327,
+        "symbol": "settings.section account registration",
+        "evidence": "Account section registers conditionally with account/watch at order -10."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-account/src/units/u152a/mod.rs",
+        "line": 3,
+        "symbol": "Replace this placeholder",
+        "evidence": "The ownership-assigned u152a target scope is an explicit placeholder."
+      },
+      "crate": "dsh-client-ui-settings-account",
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152a",
+      "owner_lane": "vm1-ui-settings-models-account",
+      "expected_behavior": "The assigned production scope owns account settings/menu behavior, not a placeholder.",
+      "validation_oracle": "Inspect target scope and mount account section through shipped composition.",
+      "classification": "placeholder",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "A-001"
+      ]
+    },
+    {
+      "id": "DSH-PAR-014",
+      "severity": "critical",
+      "surface": "Account settings, launcher and sign-in/out flows",
+      "oracle": {
+        "path": "packages/client/ui-settings-account/src/client/AccountSection.tsx",
+        "line": 85,
+        "symbol": "AccountSection",
+        "evidence": "Account settings shows identity, active sign-in actions, balances and Usage/Top up; AccountMenu supplies settings/contact/sign-in/out."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-account/src/units/u152b/README.md",
+        "line": 3,
+        "symbol": "Shell wiring",
+        "evidence": "Rust AccountUi is substantial but its README says integration must mount regions, implement services, platform pages, persistence owner and command routing; it is not reachable from dsh-gpui."
+      },
+      "crate": "dsh-client-ui-settings-account",
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152b",
+      "owner_lane": "vm1-ui-settings-models-account",
+      "expected_behavior": "Complete account section/menu/dialogs/notifications/quota/platform flow with exact loading/error/destructive states.",
+      "validation_oracle": "Run signed-out, signing-in, signed-in, balance failure, avatar failure, sign-out running/idle/unknown and platform return scenarios against oracle account tests.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "A-001",
+        "A-002",
+        "A-003",
+        "A-004",
+        "A-005",
+        "A-006",
+        "A-007",
+        "A-008",
+        "A-009",
+        "A-010",
+        "A-011",
+        "A-012",
+        "M-015"
+      ]
+    },
+    {
+      "id": "DSH-PAR-015",
+      "severity": "high",
+      "surface": "Agent presets section",
+      "oracle": {
+        "path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+        "line": 64,
+        "symbol": "AgentPresetSection",
+        "evidence": "Preset cards, built-in/custom grouping, default writes, Coding Tools correction, composition viewer and creator draft are section behavior."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-agent-preset/src/units/u154b/README.md",
+        "line": 160,
+        "symbol": "Integration contract",
+        "evidence": "Rust view/model/store units exist but require remote/settings/session/slot/locale adapters and shell mounting; no integration in dsh-gpui."
+      },
+      "crate": "dsh-client-ui-agent-preset",
+      "target_scope": "rust/crates/client/ui-agent-preset/src/units/u154a; rust/crates/client/ui-agent-preset/src/units/u154b",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "All agent preset cards/actions/defaults, viewer, guide, loading/refusal states and persistence behavior are present.",
+      "validation_oracle": "Compare roster loading, invocation-unavailable empty state, make-default write fencing, Coding Tools correction, guide dialogs and creator draft handoff.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "P-001",
+        "P-002",
+        "P-003",
+        "P-004",
+        "P-005",
+        "P-006",
+        "P-007",
+        "P-008"
+      ]
+    },
+    {
+      "id": "DSH-PAR-016",
+      "severity": "critical",
+      "surface": "Plugins assigned production scopes are placeholders",
+      "oracle": {
+        "path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+        "line": 1593,
+        "symbol": "PluginManagerPage",
+        "evidence": "Plugins page includes official/installed bundles, detail pages, install dialog and confirmation."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-plugin-manager/src/units/u151a/mod.rs",
+        "line": 3,
+        "symbol": "Replace this placeholder",
+        "evidence": "Ownership-assigned u151a and u151b are explicit placeholders."
+      },
+      "crate": "dsh-client-ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u151a",
+      "owner_lane": "vm1-ui-schedule-plugin-manager",
+      "expected_behavior": "Assigned plugin-manager production scopes implement the page rather than placeholders.",
+      "validation_oracle": "Inspect target scopes and launch Plugins panel; placeholder scopes must not satisfy ownership.",
+      "classification": "placeholder",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "PL-001",
+        "PL-002",
+        "PL-003",
+        "PL-004",
+        "PL-005",
+        "PL-006",
+        "PL-007",
+        "PL-008",
+        "PL-009",
+        "PL-010",
+        "PL-011",
+        "PL-012"
+      ]
+    },
+    {
+      "id": "DSH-PAR-017",
+      "severity": "critical",
+      "surface": "Plugins page assembly, cards, install/update dialogs and More subpage",
+      "oracle": {
+        "path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+        "line": 1593,
+        "symbol": "PluginManagerPage",
+        "evidence": "Oracle computes main/more lists, tab fallback, detail navigation, install highlights, configuration forms, install/update workflows and destructive confirmations."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-plugin-manager/src/units/u153b/README.md",
+        "line": 118,
+        "symbol": "Assembly gaps",
+        "evidence": "README says Host/transport adapter and generated registration are external; Plugins page/More routes and renderer still need layout owner, filtering, scroll/highlight, artwork, install-dialog focus/IME/Escape and visual states."
+      },
+      "crate": "dsh-client-ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u153b",
+      "owner_lane": "vm1-ui-schedule-plugin-manager",
+      "expected_behavior": "Complete Plugins page including More/Experimental plugins navigation and all install/update/remove/config interactions.",
+      "validation_oracle": "Run oracle PluginManagerPage scenarios: loading/error/empty, list/more/back navigation, install validation/focus/IME, update rollback, uninstall confirm, tab fallback and config forms.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "PL-003",
+        "PL-004",
+        "PL-005",
+        "PL-006",
+        "PL-007",
+        "PL-008",
+        "PL-009",
+        "PL-010",
+        "PL-011",
+        "PL-012"
+      ]
+    },
+    {
+      "id": "DSH-PAR-018",
+      "severity": "high",
+      "surface": "Plugins Settings redirect and sidebar entry",
+      "oracle": {
+        "path": "packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx",
+        "line": 21,
+        "symbol": "PluginsSettingsLink",
+        "evidence": "Selecting Plugins in Settings closes Settings and opens the Plugins panel; plugin manager also registers sidebar.panellist."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-plugin-manager/src/units/u153a/README.md",
+        "line": 3,
+        "symbol": "PluginsIntegration",
+        "evidence": "Rust contract describes registration, but no app integration or redirect is wired; root has neither Settings nor Plugins panel."
+      },
+      "crate": "dsh-client-ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u153a",
+      "owner_lane": "vm1-ui-schedule-plugin-manager",
+      "expected_behavior": "Plugins appears as a settings navigation row and left sidebar panel and navigates without losing session selection.",
+      "validation_oracle": "Select Settings > Plugins and sidebar Plugins; compare open list/bundle navigation and session retention.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "PL-001",
+        "PL-002"
+      ]
+    },
+    {
+      "id": "DSH-PAR-019",
+      "severity": "critical",
+      "surface": "Remote connection settings",
+      "oracle": {
+        "path": "packages/client/remote-connection/src/client/index.ts",
+        "line": 76,
+        "symbol": "remote-connection settings.section",
+        "evidence": "Remote connection settings registers content/extensions slots, access address, QR login and pairing approvals."
+      },
+      "rust": {
+        "path": "rust/crates/client/remote-connection/src/units/u134a/mod.rs",
+        "line": 3,
+        "symbol": "Replace this placeholder",
+        "evidence": "u134a/u134b/u134c are explicit placeholders."
+      },
+      "crate": "dsh-client-remote-connection",
+      "target_scope": "rust/crates/client/remote-connection/src/units/u134a",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Complete remote-access section with deployment notices, copy/reset behavior, QR login, pairing approvals and extension slots.",
+      "validation_oracle": "Exercise access unavailable/available, login URL allowed/denied, QR refresh/copy warning and pairing approve/deny against oracle tests.",
+      "classification": "placeholder",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "R-001",
+        "R-002",
+        "R-003",
+        "R-004",
+        "R-005",
+        "R-006"
+      ]
+    },
+    {
+      "id": "DSH-PAR-020",
+      "severity": "high",
+      "surface": "Left sidebar panel More menu",
+      "oracle": {
+        "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+        "line": 120,
+        "symbol": "PanelMoreMenu",
+        "evidence": "Oracle menu is a portal/autoFocus Menu whose rows come exclusively from sidebar.panellist.actions; EntryMenuContent filters sidebar entries to unpinned rows and appends Browse plugins/Create plugin."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-sidebar/src/units/u168a/mod.rs",
+        "line": 573,
+        "symbol": "ToggleMoreMenu",
+        "evidence": "Rust renders an inline non-portal menu, iterates all panels rather than only unpinned entries, has pin toggles, but no Browse plugins/Create plugin footer and no entry-action slot owner. It is not mounted in dsh-gpui."
+      },
+      "crate": "dsh-client-ui-sidebar / dsh-client-ui-entry-customization",
+      "target_scope": "rust/crates/client/ui-sidebar/src/units/u168a; rust/crates/client/ui-entry-customization/src/units/u139c",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Only unpinned panels appear, exact pin/unpin persistence and focus restoration occur, and Browse/Create rows obey pluginNavigation.",
+      "validation_oracle": "Populate pinned/unpinned entries, trigger analytics, pin from menu, restore focus, hide/show Browse based on navigation service and compare oracle tests.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "MO-001",
+        "MO-002",
+        "MO-003",
+        "MO-004",
+        "MO-005"
+      ]
+    },
+    {
+      "id": "DSH-PAR-021",
+      "severity": "critical",
+      "surface": "Conversation View tabs More menu",
+      "oracle": {
+        "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+        "line": 28,
+        "symbol": "ViewsMoreMenu",
+        "evidence": "View tab overflow menu renders entries through conversation.session.header.views.actions, with pinned state and active check."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-conversation/src/units/u118a/mod.rs",
+        "line": 3,
+        "symbol": "Replace this placeholder",
+        "evidence": "Conversation units that would own skeleton/view chrome are placeholders; u117a contains locale keys but no view-tab menu renderer."
+      },
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u118a",
+      "owner_lane": "ui-conversation-tools",
+      "expected_behavior": "Overflowing/ folded conversation views are selectable and pinnable through the exact dynamic menu, including plugin Browse/Create rows.",
+      "validation_oracle": "Create multiple views, unpin/fold them, open menu, pin/select entries and compare active/current marks and footer actions.",
+      "classification": "placeholder",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "MO-006",
+        "MO-007"
+      ]
+    },
+    {
+      "id": "DSH-PAR-022",
+      "severity": "critical",
+      "surface": "Conversation session-header More actions",
+      "oracle": {
+        "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+        "line": 217,
+        "symbol": "contextMenu.button sessionHeader",
+        "evidence": "Header utilities render exact contextMenu.button target kind sessionHeader; actions include copy markdown, download log, feedback and open-in-app contributions."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-conversation/src/units/u117a/locales.rs",
+        "line": 747,
+        "symbol": "header.more locale",
+        "evidence": "Only locale strings are present in ported conversation unit; no session header/menu assembly exists in dsh-gpui."
+      },
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "owner_lane": "ui-conversation-tools",
+      "expected_behavior": "Session-header More shows exactly registered sessionHeader actions and invokes copy/download/feedback/open-in behavior.",
+      "validation_oracle": "Register oracle-equivalent context actions for session/sessionHeader and verify exact target-kind filtering, ordering, disabled states and effects.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "MO-008",
+        "MO-009",
+        "MO-010"
+      ]
+    },
+    {
+      "id": "DSH-PAR-023",
+      "severity": "high",
+      "surface": "Right-sidebar Guide More menu",
+      "oracle": {
+        "path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx",
+        "line": 101,
+        "symbol": "GuideMoreMenu",
+        "evidence": "Guide More menu uses sidebar.right.tab.guide.actions; entries open/pin and footer actions appear."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-sidebar-right/src/units/u161a/mod.rs",
+        "line": 494,
+        "symbol": "render_guide_body",
+        "evidence": "Rust renders guide cards directly but no GuideMoreMenu/menu footer action composition is visible in this function; u161b/u161c are placeholders and app integration is absent."
+      },
+      "crate": "dsh-client-ui-sidebar-right",
+      "target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161a",
+      "owner_lane": "vm1-ui-sidebars",
+      "expected_behavior": "Guide shows dynamic More entries and footer actions with exact pinning/open behavior.",
+      "validation_oracle": "Register multiple guide entries, pin/unpin/open them and verify footer Browse/Create rows and sole-guide protections.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "MO-011"
+      ]
+    },
+    {
+      "id": "DSH-PAR-024",
+      "severity": "critical",
+      "surface": "Automation task More menus and destructive confirmations",
+      "oracle": {
+        "path": "packages/client/ui-schedule/src/client/TaskDetail.tsx",
+        "line": 229,
+        "symbol": "detail More menu",
+        "evidence": "Task detail More has run-now with disabled reasons and delete; delete modal preserves focus and retains task until outcome. List More has destructive clear-inactive confirmation."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-schedule/src/units/u148a/mod.rs",
+        "line": 3,
+        "symbol": "Replace this placeholder",
+        "evidence": "ui-schedule u148a/u148b/u148c/u148d/u149a/u149b/u149c/u160b/u160c are placeholders; u160a is only a no-op host entry."
+      },
+      "crate": "dsh-client-ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u148a",
+      "owner_lane": "vm1-ui-schedule-plugin-manager",
+      "expected_behavior": "Automation list/detail menus, run/pause/delete/clear operations, pending states, confirmations, focus restoration and empty/error states are complete.",
+      "validation_oracle": "Drive oracle scenarios for run disabled by interval/execution, delete success/failure, clear inactive count/pending/close-lock and focus return.",
+      "classification": "placeholder",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "MO-012",
+        "MO-013",
+        "MO-014",
+        "X-005"
+      ]
+    },
+    {
+      "id": "DSH-PAR-025",
+      "severity": "high",
+      "surface": "Plugin-provided settings forms framework",
+      "oracle": {
+        "path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+        "line": 12,
+        "symbol": "configForm",
+        "evidence": "Plugin detail pages derive forms from configuration registrations and revision-aware configForm mutations."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-plugin-manager/src/units/u153c/README.md",
+        "line": 7,
+        "symbol": "ConfigPageForm",
+        "evidence": "Rust contracts exist, but integration instructions say adapters must supply accepted settings/revision-aware writes and mount dialog/sections; several form-owner units are partial or separate."
+      },
+      "crate": "dsh-client-ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u153c",
+      "owner_lane": "vm1-ui-schedule-plugin-manager",
+      "expected_behavior": "Every built-in and dynamically contributed plugin configuration form appears with schema-owned validation and revision-safe persistence.",
+      "validation_oracle": "Open shell, agent-loop, subagent, web-search, connector and third-party forms; mutate valid/invalid/immutable values and compare revision conflict behavior.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "PL-013",
+        "PL-014",
+        "PL-015",
+        "PL-016",
+        "PL-017",
+        "PL-018",
+        "X-008"
+      ]
+    },
+    {
+      "id": "DSH-PAR-026",
+      "severity": "high",
+      "surface": "Localization copy and fallback",
+      "oracle": {
+        "path": "packages/client/ui-plugin-manager/src/client/locales.ts",
+        "line": 1,
+        "symbol": "locales",
+        "evidence": "Oracle feature packages ship eight locale dictionaries and localized copy is registration-owned."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-plugin-manager/src/units/u159a/README.md",
+        "line": 15,
+        "symbol": "Catalog integration",
+        "evidence": "Rust catalogs are often copied, but shared Catalog exposes no runtime namespace registration; PluginManagerCopy reads only active locale and the catalog fallback chain is active\u2192en\u2192zh rather than the Web client active\u2192en."
+      },
+      "crate": "multiple client crates",
+      "target_scope": "rust/crates/client/*/src/units",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Every surface resolves registration-owned copy in all eight locales with oracle fallback/interpolation/plural/punctuation exactly.",
+      "validation_oracle": "Snapshot keysets and interpolated strings per locale; compare fallback behavior for missing keys and dynamically registered plugin dictionaries.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "X-001"
+      ]
+    },
+    {
+      "id": "DSH-PAR-027",
+      "severity": "high",
+      "surface": "Icons and image assets",
+      "oracle": {
+        "path": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome.webp",
+        "line": 0,
+        "symbol": "asset inventory",
+        "evidence": "Oracle uses package-local onboarding SVG/WebP artwork and shared icon components; plugin metadata artwork passes through as data URLs."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-account/src/units/u152c/platform.rs",
+        "line": 277,
+        "symbol": "assets/ui-settings-account paths",
+        "evidence": "Rust references expected asset paths/constants, but dsh-gpui only initializes DshAssets and no feature crate supplies or validates these package assets at runtime."
+      },
+      "crate": "dsh-client-ui-settings-account / dsh-ui-prelude",
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152c",
+      "owner_lane": "vm1-ui-settings-models-account",
+      "expected_behavior": "All icons/artwork render in light/dark and locale variants with correct scaling, fallback and plugin artwork preservation.",
+      "validation_oracle": "Asset-inventory diff plus visual snapshots for onboarding, empty states, navigation icons and plugin cards in all themes.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "A-010",
+        "PL-006",
+        "X-002",
+        "X-003"
+      ]
+    },
+    {
+      "id": "DSH-PAR-028",
+      "severity": "critical",
+      "surface": "Keyboard, focus and modal accessibility",
+      "oracle": {
+        "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "line": 75,
+        "symbol": "data-shortcut-modal aria-modal",
+        "evidence": "Oracle uses aria roles/names, modal focus containment, autofocus, scrollIntoView, focus restoration, menu keyboard behavior and platform shortcut suspension."
+      },
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 873,
+        "symbol": "bind_keys",
+        "evidence": "Native root binds only six global keys; no settings.open binding, no modal focus system and no feature accessibility integration."
+      },
+      "crate": "dsh-gpui / multiple client crates",
+      "target_scope": "rust/apps/dsh-gpui/src/main.rs",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "All settings/menu/dialog interactions are fully keyboard operable and expose oracle-equivalent accessibility state.",
+      "validation_oracle": "Keyboard-only end-to-end pass plus accessibility tree diff for dialogs, menus, selectors, disclosures, forms and destructive confirmations.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "S-002",
+        "S-011",
+        "S-012",
+        "A-008",
+        "M-011",
+        "P-007",
+        "PL-008",
+        "X-004",
+        "X-005"
+      ]
+    },
+    {
+      "id": "DSH-PAR-029",
+      "severity": "critical",
+      "surface": "Persistence effects and conflict handling",
+      "oracle": {
+        "path": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx",
+        "line": 311,
+        "symbol": "descriptor-preserving edits",
+        "evidence": "Oracle uses revision-fenced mutations, immutable/schema validation, non-optimistic writes, credential side effects and conflict recovery across settings surfaces."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-models/src/units/u155c/README.md",
+        "line": 30,
+        "symbol": "ModelsWriteHost",
+        "evidence": "Rust defines traits/contracts but Host bindings and end-to-end revision-fenced writes are explicitly integration work; no live writes occur from dsh-gpui."
+      },
+      "crate": "multiple client crates",
+      "target_scope": "rust/crates/client/*/src/units",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Every toggle/selector/form writes the exact namespace/key with expected revision and handles refusal/conflict/concurrent update exactly.",
+      "validation_oracle": "Mutation matrix for every row/form: success, read-only, unavailable, stale revision, reconnect, duplicate submit and close-before-settle.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "M-012",
+        "P-003",
+        "MO-003",
+        "X-006"
+      ]
+    },
+    {
+      "id": "DSH-PAR-030",
+      "severity": "high",
+      "surface": "Empty, loading and error states",
+      "oracle": {
+        "path": "packages/client/ui-schedule/src/client/TaskManagerPage.tsx",
+        "line": 131,
+        "symbol": "CatalogFeedback and empty state",
+        "evidence": "Oracle surfaces define loading, empty, error, unavailable, stale/conflict and offline states with localized copy and retry actions."
+      },
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 535,
+        "symbol": "blank conversation-only shell",
+        "evidence": "Runtime shell has only blank/nonblank conversation states; no Settings or More state surfaces exist to render these cases."
+      },
+      "crate": "dsh-gpui / multiple client crates",
+      "target_scope": "rust/apps/dsh-gpui/src/main.rs",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "All empty/loading/error/unavailable/conflict states match oracle copy, iconography, retry and focus behavior.",
+      "validation_oracle": "State-matrix visual/keyboard comparison for Settings sections, plugin manager, automation, remote connection, account and models.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "M-003",
+        "P-008",
+        "PL-012",
+        "MO-014",
+        "X-007"
+      ]
+    },
+    {
+      "id": "DSH-PAR-031",
+      "severity": "high",
+      "surface": "Responsive and platform chrome",
+      "oracle": {
+        "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "line": 1,
+        "symbol": "responsive shell comment",
+        "evidence": "Browsers below 768px fill viewport and turn rail into horizontal strip; desktop retains rail; platform/window drag/inert interactions matter."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+        "line": 23,
+        "symbol": "PANEL_WIDTH 824",
+        "evidence": "Rust hard-codes 824x800 centered panel and has no narrow horizontal-rail variant or platform/desktop conditional composition."
+      },
+      "crate": "dsh-client-ui-settings-general",
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158a",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Responsive layout and platform-specific chrome match oracle at all widths and window states.",
+      "validation_oracle": "Resize/orientation matrix, desktop/macOS/Windows titlebar interaction and visual snapshot diff.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "S-006"
+      ]
+    },
+    {
+      "id": "DSH-PAR-032",
+      "severity": "medium",
+      "surface": "Settings navigation icon fallback",
+      "oracle": {
+        "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "line": 34,
+        "symbol": "navIcon",
+        "evidence": "Known ids use specific icons and unknown ids fall back to settings gear; slot-provided icons override fallback per id."
+      },
+      "rust": {
+        "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+        "line": 32,
+        "symbol": "nav_icon_glyph",
+        "evidence": "Rust duplicates a static id-to-glyph fallback but has no settings.section.icon slot rendering/override."
+      },
+      "crate": "dsh-client-ui-settings-general",
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158a",
+      "owner_lane": "ui-settings-workspace",
+      "expected_behavior": "Contributed icons render per registration with fallback only when absent.",
+      "validation_oracle": "Register custom section icon and unknown section; compare active/inactive icon rendering and fallback.",
+      "classification": "divergent",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "S-004"
+      ]
+    },
+    {
+      "id": "DSH-PAR-033",
+      "severity": "high",
+      "surface": "Feature-local secondary More/disclosure controls",
+      "oracle": {
+        "path": "packages/client/ui-open-in-app/src/client/OpenTargetButton.tsx",
+        "line": 148,
+        "symbol": "aria-label={t('path.more')}",
+        "evidence": "Prior oracle inventory verifies open-target split menu, long-list disclosures, Forge review More, responsive toolbar view options and per-file More actions as distinct feature-local surfaces."
+      },
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 1,
+        "symbol": "HarnessShell",
+        "evidence": "The native shell implements only sidebar/conversation/composer; no open-target, subagent/team disclosure, or Forge menu surface is reachable."
+      },
+      "crate": "multiple",
+      "target_scope": "multiple",
+      "owner_lane": "ui-settings-workspace / experimental-a",
+      "expected_behavior": "Each feature-local More/disclosure control preserves its distinct dynamic contents, responsive measurement, plugin rows, loading/failure states and keyboard/focus behavior.",
+      "validation_oracle": "Drive the oracle-listed control matrix: OpenTargetButton, SubagentsSection, TeamBoard, Forge ReviewDetail, ViewOptionsMenu and DiffFile; compare dynamic contents and keyboard/focus behavior.",
+      "classification": "missing",
+      "ts2rust_conversion_relevant": true,
+      "affected_matrix_rows": [
+        "MO-015",
+        "MO-016",
+        "MO-017",
+        "MO-018",
+        "MO-019",
+        "MO-020"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schema": "dsh-vm3-oracle-fixture-plan-v1",
+  "lane": "ui-foundation",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "totals": {
+    "test_files_in_lane_packages": 357,
+    "test_lines_total": 84807,
+    "note": "tests live in <package>/tests/ per repo convention; large test files should be mined for compact cases, not duplicated"
+  },
+  "compact_reusable_fixtures": [
+    {"path": "packages/client/ui-primitives/tests/file-size.client.spec.ts", "lines": 14, "use": "pure formatting logic parity (bytes formatting) — near-mechanical Rust parity candidate"},
+    {"path": "packages/client/connection/tests/loopback-hostname.client.spec.ts", "lines": 18, "use": "loopback hostname classification — pure function, wire/security-relevant"},
+    {"path": "packages/client/connection/tests/api-helpers.client.spec.ts", "lines": 22, "use": "API path/serialization helpers — serde shape oracle for dsh-client-connection"},
+    {"path": "packages/client/ui-primitives/tests/quote-text.spec.ts", "lines": 9, "use": "pure text transform parity"},
+    {"path": "packages/client/ui-primitives/tests/menu-submenu-position.client.spec.tsx", "lines": 14, "use": "geometry/positioning math — pure computation portable to Rust"},
+    {"path": "packages/client/ui-context-menu/tests/target-key.client.spec.ts", "lines": 14, "use": "key derivation logic parity"},
+    {"path": "packages/client/config/tests/apply.client.spec.ts", "lines": 9, "use": "plugin apply-shape smoke — validates registration surface expectations"},
+    {"path": "packages/client/shortcuts/tests/config.host.spec.ts", "lines": 13, "use": "config schema/validation parity"},
+    {"path": "packages/client/ui-trajectory/tests/locale.client.ts", "lines": 21, "use": "locale fixture shape — reusable dictionary sample for localization key-inventory validation"},
+    {"path": "packages/client/ui-account-notifications/tests/notification-fixture.ts", "lines": 15, "use": "ready-made compact notification fixture for UI state rendering tests"}
+  ],
+  "high_value_test_clusters": [
+    {"package": "packages/client/connection", "test_files": 18, "use": "wire/serde oracle for rpc-schema, connect-protocol, authentication — prioritize for R5 wire-boundary risk"},
+    {"package": "packages/client/remote-connection", "test_files": 17, "use": "login/pairing page HTML string rendering — oracle for non-React template output"},
+    {"package": "packages/client/ui-primitives", "test_files": 94, "use": "largest cluster; mine for pure logic cases (formatting, geometry, key handling) before any rendering parity"},
+    {"package": "packages/client/ui-theme", "test_files": 25, "use": "theme token computation — candidate for CSS-variable parity checking"},
+    {"package": "packages/client/locale", "test_files": 8, "use": "dictionary completeness/key parity across 8 locales"},
+    {"package": "packages/client/modules", "test_files": 8, "use": "entry lifecycle / asset route behavior"}
+  ],
+  "gaps": [
+    "No oracle coverage inside the pipeline output itself: the bundle contains no extracted test expectations; every fixture must be mined manually from tests/ directories",
+    "UI behavioral tests (.client.spec.tsx) are React-centric; they transfer only as scenario descriptions, not executable oracles for GPUI",
+    "Locale dictionaries (packages/client/locale/src/locales/*.ts, up to ~1300 loc package total) are data assets the pipeline does not diff; a key-set parity checker is needed",
+    "CSS has no test oracle at all: visual parity has zero automated evidence in either repo"
+  ]
+}

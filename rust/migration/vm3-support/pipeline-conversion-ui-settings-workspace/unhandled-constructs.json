@@ -1,0 +1,340 @@
+{
+  "schema": "dsh-vm3-ts2rust-unhandled-constructs-v1",
+  "lane": "ui-settings-workspace",
+  "baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+  "items": [
+    {
+      "id": "SKEL-FLAT-NAME-COLLISIONS",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "count": 120,
+      "summary": "Flat generated Rust emits 99 extra duplicate function definitions and 21 extra duplicate type definitions; the largest collision is apply x68.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-skeleton.mjs:114-127 concatenates every declaration into single flat outputs",
+        "rust/tools/ts2rust-skeleton.mjs:121 records only declaration names, not source-qualified identities"
+      ],
+      "examples": [
+        {
+          "name": "apply",
+          "definitions": 68
+        },
+        {
+          "name": "Config",
+          "type_definitions": 7
+        }
+      ],
+      "strengthening": "Emit per-crate/per-module namespaces or source-qualified modules and detect duplicate public identifiers as a hard validation error."
+    },
+    {
+      "id": "SKEL-VARIABLES-OMITTED",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "count": 715,
+      "summary": "All 715 top-level variable statements / initializers are absent from functions/types skeletons, including stores, locale dictionaries, service definitions, constants, and at least 22 direct callable initializers.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:121-122 captures variable initializers in IR",
+        "rust/tools/ts2rust-skeleton.mjs:99-107 only renders FunctionDeclaration and has a VariableStatement branch that returns null; extracted kind is emitted as FirstStatement by the TypeScript enum alias"
+      ],
+      "examples": [
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetLabel.tsx",
+          "line": 19,
+          "snippet": "import { presetDisplayText } from './locales.ts'"
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/editor-store.ts",
+          "line": null,
+          "snippet": "editorActions object literal is present in IR but no skeleton item is generated"
+        }
+      ],
+      "strengthening": "Materialize variable statements as Rust statics/consts/factory functions with explicit source provenance; split callable variables from data tables."
+    },
+    {
+      "id": "SKEL-CLASS-LIFECYCLE-OMITTED",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "count": 62,
+      "summary": "62 classes and 532 class constructor/member functions are extracted but no impl/trait/lifecycle skeleton is emitted.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:119-120 extracts class members and bodies",
+        "rust/tools/ts2rust-skeleton.mjs:116-122 emits only interfaces/enums/aliases/functions and never consumes ClassDeclaration"
+      ],
+      "examples": [
+        {
+          "path": "packages/client/file-upload/src/client/runtime.ts",
+          "line": 164,
+          "snippet": "export class FileUploadRuntime extends Service implements FileUploadService {"
+        },
+        {
+          "path": "packages/client/file-upload/src/index.ts",
+          "line": 41,
+          "snippet": "class PromptFileBindingGuard implements PromptFileBinding {"
+        },
+        {
+          "path": "packages/client/file-upload/src/index.ts",
+          "line": 58,
+          "snippet": "export class FileUploads extends TypertRemoteService {"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/seat-store.ts",
+          "line": 65,
+          "snippet": "export class AgentPresetSeatController {"
+        }
+      ],
+      "strengthening": "Generate structs plus impl blocks/trait impl skeletons, preserving constructor initialization, disposal and inheritance/injected-service relationships."
+    },
+    {
+      "id": "SKEL-INTERFACE-METHODS-DROPPED",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "count": 122,
+      "summary": "122 non-property interface members (methods/accessors/signatures) are dropped because interface rendering keeps only PropertySignature; 24 emitted structs are empty.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-skeleton.mjs:59-60 skips every member whose kind is not PropertySignature",
+        "rust/tools/ts2rust-skeleton.mjs:56-68 renders interfaces exclusively as serde data structs"
+      ],
+      "examples": [
+        {
+          "path": "packages/client/file-upload/src/client/contract.ts",
+          "line": 25,
+          "snippet": "FileUploadService is a method-bearing service contract but renders as an empty struct"
+        }
+      ],
+      "strengthening": "Split data interfaces from service interfaces; render method-bearing interfaces as Rust traits with exact async/error semantics."
+    },
+    {
+      "id": "SKEL-TYPE-ALGEBRA-ERASED",
+      "severity": "critical",
+      "category": "semantic conversion risk / rendering gap",
+      "count": 565,
+      "summary": "Type translation is syntactic string rewriting: 130 union aliases, 88 intersections, 20 mixed union/intersections, 30 keyof/typeof queries, 47 indexed accesses, and 30 generic declarations are mechanically erased or concatenated.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-skeleton.mjs:30-53 rewrites types with regular expressions and strips generic arguments",
+        "rust/tools/ts2rust-skeleton.mjs:89-97 renders non-literal aliases as a single Rust type alias"
+      ],
+      "examples": [
+        {
+          "path": "packages/client/file-upload/src/client/contract.ts",
+          "name": "FileUploadBody",
+          "aliasType": "Blob | ReadableStream<Uint8Array>"
+        },
+        {
+          "path": "packages/client/file-upload/src/client/runtime.ts",
+          "name": "UploadWorkerFetch",
+          "aliasType": "( input: string, init: RequestInit & { readonly duplex: 'half' }, ) => Promise<Response>"
+        },
+        {
+          "path": "packages/client/file-upload/src/types.ts",
+          "name": "FileUploadReceiptId",
+          "aliasType": "Branded<'file-upload-receipt-id'>"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetLabel.tsx",
+          "name": "AgentPresetLabelProps",
+          "aliasType": "PropsRuntime<'conversation.session.header.actions'> & PropsLocale<'settings.agentPreset'> & InjectFace<AgentPresetLabelInjected>"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/guide-locales.ts",
+          "name": "PresetGuideKey",
+          "aliasType": "keyof typeof guideEn"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/settings-store.ts",
+          "name": "RosterPreset",
+          "aliasType": "AgentPresetRoster['presets'][number]"
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/changes.ts",
+          "name": "ChangesDiff",
+          "aliasType": "WorkspaceFileDiff"
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ChangedFiles.tsx",
+          "name": "PreviewProps",
+          "aliasType": "Pick<InjectFace<DeliverablesInjected>, 'useChangesDiff' | 'loadChangesDiff'> & Pick<SessionStandardProps, 'sessionId'>"
+        }
+      ],
+      "strengthening": "Use the TypeScript checker/type AST, represent union/intersection/keyof/indexed/generic types in explicit IR, and fail closed for unsupported type algebra."
+    },
+    {
+      "id": "PIPE-CSS-ASSETS-EXCLUDED",
+      "severity": "high",
+      "category": "pipeline coverage gap",
+      "count": 87,
+      "summary": "87 of 652 assigned lane files (13.34%) are excluded before extraction because the bundle accepts only ts/tsx/js/mjs. All 87 are CSS module assets needed to reproduce UI spacing, layout, motion, and visual states.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust_bundle.py:50 filters files with x.endswith(('.ts', '.tsx', '.js', '.mjs'))"
+      ],
+      "examples": [
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetLabel.module.css",
+          "line": null,
+          "snippet": "assigned but excluded"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css",
+          "line": null,
+          "snippet": "assigned but excluded"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.module.css",
+          "line": null,
+          "snippet": "assigned but excluded"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/CreatePluginMenuItem.module.css",
+          "line": null,
+          "snippet": "assigned but excluded"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/PresetGuideDialog.module.css",
+          "line": null,
+          "snippet": "assigned but excluded"
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamBoard.module.css",
+          "line": null,
+          "snippet": "assigned but excluded"
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamCommandRow.module.css",
+          "line": null,
+          "snippet": "assigned but excluded"
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamDisableConfirmation.module.css",
+          "line": null,
+          "snippet": "assigned but excluded"
+        }
+      ],
+      "strengthening": "Add a deterministic CSS-module extraction artifact (class names, declarations, cascade/media/animation metadata) and wire it into GPUI theme/layout conversion."
+    },
+    {
+      "id": "EXTRACT-REEXPORTS-OPAQUE",
+      "severity": "high",
+      "category": "extractor coverage gap",
+      "count": 155,
+      "summary": "123 export declarations/re-exports and 32 export assignments are present only as raw text; exported names and module graph edges are not normalized.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:109-127 records a generic declaration object but only specializes interfaces/aliases/enums/functions/classes/variables/modules",
+        "rust/tools/ts2rust-extract.mjs:127 appends declaration.name or kind without resolving export specifiers"
+      ],
+      "examples": [
+        {
+          "path": "packages/client/file-upload/src/client/index.ts",
+          "line": null,
+          "snippet": "contains ExportDeclaration/ExportAssignment in IR"
+        },
+        {
+          "path": "packages/client/file-upload/src/index.ts",
+          "line": null,
+          "snippet": "contains ExportDeclaration/ExportAssignment in IR"
+        },
+        {
+          "path": "packages/client/file-upload/tsdown.config.ts",
+          "line": null,
+          "snippet": "contains ExportDeclaration/ExportAssignment in IR"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/index.ts",
+          "line": null,
+          "snippet": "contains ExportDeclaration/ExportAssignment in IR"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/locales.ts",
+          "line": null,
+          "snippet": "contains ExportDeclaration/ExportAssignment in IR"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/tsdown.config.ts",
+          "line": null,
+          "snippet": "contains ExportDeclaration/ExportAssignment in IR"
+        }
+      ],
+      "strengthening": "Extract export specifier arrays, export-from module specifiers, defaults, and star exports into first-class IR edges."
+    },
+    {
+      "id": "EXTRACT-NO-POSITIONS-OR-FAILURE-RECORDS",
+      "severity": "high",
+      "category": "extractor coverage gap",
+      "count": 565,
+      "summary": "IR entries have no line/column ranges and extraction has no per-file/per-node failure records; text extraction failures are converted to empty strings, making silent partial extraction indistinguishable from absent syntax.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:24-26 catches getText errors and returns an empty string",
+        "rust/tools/ts2rust-extract.mjs:103 creates file records without position or diagnostics fields"
+      ],
+      "examples": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "line": 23,
+          "snippet": "catch { return '' }"
+        }
+      ],
+      "strengthening": "Record source spans, parser diagnostics, unsupported node kinds, and hard/soft extraction failures; make the bundle fail on unreadable or unparsed input."
+    },
+    {
+      "id": "JSX-EXPRESSION-SEMANTICS-OPAQUE",
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "count": 418,
+      "summary": "JSX map preserves 444 roots and 1308 element nodes, but 828 expression nodes remain raw TypeScript text; 418 contain embedded nested JSX and 77 spread props are opaque.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:61 stores JSX expressions as raw text",
+        "rust/tools/ts2rust-extract.mjs:45-47 records spread attributes only as spread markers"
+      ],
+      "examples": [
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+          "count": 3
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+          "count": 4
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/PresetGuideDialog.tsx",
+          "count": 1
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamBoard.tsx",
+          "count": 3
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamDisableConfirmation.tsx",
+          "count": 1
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ChangedFiles.tsx",
+          "count": 5
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/Deliverables.tsx",
+          "count": 2
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "count": 6
+        }
+      ],
+      "strengthening": "Recursively parse JSX embedded in expressions, represent conditionals/map callbacks structurally, and extract event-handler identities separately from render shape."
+    },
+    {
+      "id": "SKEL-NO-VALIDATION-GATE",
+      "severity": "high",
+      "category": "pipeline quality gate gap",
+      "count": 1,
+      "summary": "The bundle writer performs no rustfmt, compilation-parse, duplicate-identifier, unsupported-construct, or oracle-fixture validation after rendering.",
+      "pipeline_evidence": [
+        "rust/tools/ts2rust_bundle.py:59-70 invokes extraction/rendering and writes the manifest without a validation step"
+      ],
+      "examples": [
+        {
+          "path": "/tmp/ts2rust-validation-ui-settings-workspace/functions.generated.rs",
+          "line": null,
+          "snippet": "1075 todo! bodies and duplicate flat identifiers are accepted without diagnostics"
+        }
+      ],
+      "strengthening": "Add a machine-readable validation report as a required artifact: syntax parse, duplicate symbols, unresolved type constructors, unsupported constructs, and oracle coverage."
+    }
+  ]
+}

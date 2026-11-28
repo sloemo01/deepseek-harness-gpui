@@ -1,0 +1,16 @@
+{
+  "schema": "dsh-ts2rust-oracle-input-scan-v1",
+  "allUniqueLaneInputFileReferences": 4144,
+  "extensionCounts": {
+    ".css": 278,
+    ".js": 9,
+    ".mjs": 58,
+    ".py": 16,
+    ".ts": 3283,
+    ".tsx": 500
+  },
+  "testOrSpecReferenceCount": 0,
+  "testOrSpecReferences": [],
+  "cssReferenceCount": 278,
+  "typescriptTsxReferenceCount": 3783
+}

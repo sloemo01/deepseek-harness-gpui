@@ -1,0 +1,977 @@
+{
+  "schema": "dsh-vm3-ts2rust-unhandled-constructs-v1",
+  "lane": "plugin-apps-shell",
+  "severity_order": [
+    "critical",
+    "high",
+    "medium"
+  ],
+  "items": [
+    {
+      "severity": "critical",
+      "category": "production parity",
+      "id": "product-placeholder-production-scopes",
+      "finding": "16 lane production target scopes are explicit placeholders; under Nehal's product rule these are parity defects, not optional unfinished scope.",
+      "evidence": {
+        "placeholder_scope_count": 16,
+        "scopes": [
+          {
+            "source_package": "apps/desktop-publisher",
+            "crate": "dsh-app-desktop-publisher",
+            "target_scope": "rust/apps/desktop-publisher/src/units/u017a",
+            "placeholder_evidence": [
+              {
+                "path": "rust/apps/desktop-publisher/src/units/u017a/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "apps/plugin-market-generator",
+            "crate": "dsh-app-plugin-market-generator",
+            "target_scope": "rust/apps/plugin-market-generator/src/units/u019b",
+            "placeholder_evidence": [
+              {
+                "path": "rust/apps/plugin-market-generator/src/units/u019b/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "apps/web",
+            "crate": "dsh-app-web",
+            "target_scope": "rust/apps/web/src/units/u017b",
+            "placeholder_evidence": [
+              {
+                "path": "rust/apps/web/src/units/u017b/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "packages/boot/plugin-manager",
+            "crate": "dsh-boot-plugin-manager",
+            "target_scope": "rust/crates/boot/plugin-manager/src/units/u094a",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/boot/plugin-manager/src/units/u094a/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "packages/boot/plugin-market",
+            "crate": "dsh-boot-plugin-market",
+            "target_scope": "rust/crates/boot/plugin-market/src/units/u099b",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/boot/plugin-market/src/units/u099b/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "packages/extensions/cordis-client-runner",
+            "crate": "dsh-extensions-cordis-client-runner",
+            "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/extensions/cordis-client-runner/src/units/u092/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "packages/extensions/cordis-host-runner",
+            "crate": "dsh-extensions-cordis-host-runner",
+            "target_scope": "rust/crates/extensions/cordis-host-runner/src/units/u095a",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/extensions/cordis-host-runner/src/units/u095a/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "packages/extensions/tool-cordis",
+            "crate": "dsh-extensions-tool-cordis",
+            "target_scope": "rust/crates/extensions/tool-cordis/src/units/u091",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/extensions/tool-cordis/src/units/u091/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "packages/extensions/ui-cordis",
+            "crate": "dsh-extensions-ui-cordis",
+            "target_scope": "rust/crates/extensions/ui-cordis/src/units/u098a",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/extensions/ui-cordis/src/units/u098a/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "vendor/cordis",
+            "crate": "dsh-vendor-cordis",
+            "target_scope": "rust/crates/vendor/cordis/src/units/u097a",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/vendor/cordis/src/units/u097a/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "vendor/cosmokit",
+            "crate": "dsh-vendor-cosmokit",
+            "target_scope": "rust/crates/vendor/cosmokit/src/units/u101a",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/vendor/cosmokit/src/units/u101a/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "vendor/group",
+            "crate": "dsh-vendor-group",
+            "target_scope": "rust/crates/vendor/group/src/units/u100b",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/vendor/group/src/units/u100b/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "vendor/hmr",
+            "crate": "dsh-vendor-hmr",
+            "target_scope": "rust/crates/vendor/hmr/src/units/u103b",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/vendor/hmr/src/units/u103b/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "vendor/logger-console",
+            "crate": "dsh-vendor-logger-console",
+            "target_scope": "rust/crates/vendor/logger-console/src/units/u102a",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/vendor/logger-console/src/units/u102a/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "vendor/schemastery",
+            "crate": "dsh-vendor-schemastery",
+            "target_scope": "rust/crates/vendor/schemastery/src/units/u102b",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/vendor/schemastery/src/units/u102b/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          },
+          {
+            "source_package": "vendor/timer",
+            "crate": "dsh-vendor-timer",
+            "target_scope": "rust/crates/vendor/timer/src/units/u101b",
+            "placeholder_evidence": [
+              {
+                "path": "rust/crates/vendor/timer/src/units/u101b/mod.rs",
+                "line": 3,
+                "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              }
+            ]
+          }
+        ]
+      },
+      "impact": "Placeholder scopes include the Web shell, plugin manager, plugin market, dynamic Cordis runtime/UI, desktop publisher, plugin-market generator, and vendored runtime foundations; no product surface depending on them can reach parity.",
+      "strengthening": "Track every placeholder as a blocking parity defect with its owning crate/unit and oracle fixture before accepting any conversion completion claim."
+    },
+    {
+      "severity": "critical",
+      "category": "production parity",
+      "id": "agent-preset-settings-remote-surface-incomplete",
+      "finding": "Agent preset production code exists but does not expose the oracle list/read/select remote surface or wire the Settings-backed selectedDefault flow; composition inspection is also absent.",
+      "evidence": {
+        "surface": "agent presets and persona",
+        "status": "parity-defect-partial-production-not-placeholder",
+        "owning_crates_units": [
+          {
+            "crate": "dsh-preset-agent-preset",
+            "target_scope": "rust/crates/preset/agent-preset/src/units/u102a",
+            "production_state": "present, 47 lines"
+          },
+          {
+            "crate": "dsh-preset-agent-preset-registry",
+            "target_scope": "rust/crates/preset/agent-preset-registry/src/units/u103b",
+            "production_state": "present, 406 lines"
+          },
+          {
+            "crate": "dsh-preset-persona",
+            "target_scope": "rust/crates/preset/persona/src/units/u103b",
+            "production_state": "present, 101 lines"
+          }
+        ],
+        "defects": [
+          "Oracle remote surface list/read/select is absent as a production Typert remote service: production RegistryPlugin only provides an in-process service.",
+          "The Settings-backed selectedDefault flow is not wired in the owning server scope; set_default exists but no production caller or remote select endpoint was found in the lane implementation scan.",
+          "Composition inspection/introspection APIs used by preset UI and diagnostics are not represented in the Rust registry surface."
+        ],
+        "oracle_evidence": [
+          {
+            "path": "packages/preset/agent-preset-registry/src/index.ts",
+            "line": 209,
+            "text": "@Remote('list')"
+          },
+          {
+            "path": "packages/preset/agent-preset-registry/src/index.ts",
+            "line": 232,
+            "text": "@Remote('read')"
+          },
+          {
+            "path": "packages/preset/agent-preset-registry/src/index.ts",
+            "line": 363,
+            "text": "@Remote('select')"
+          },
+          {
+            "path": "packages/preset/agent-preset-registry/src/preset.ts",
+            "line": 16,
+            "text": "User-selected default; edited through Settings."
+          },
+          {
+            "path": "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+            "line": 79,
+            "text": "remoteExportList roster oracle"
+          },
+          {
+            "path": "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+            "line": 110,
+            "text": "select minimal oracle"
+          },
+          {
+            "path": "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+            "line": 136,
+            "text": "readDocument oracle"
+          },
+          {
+            "path": "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+            "line": 226,
+            "text": "live selectedDefault update oracle"
+          }
+        ],
+        "production_evidence": [
+          {
+            "path": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+            "line": 304,
+            "text": "pub fn document — in-process only"
+          },
+          {
+            "path": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+            "line": 321,
+            "text": "pub async fn roster — in-process only"
+          },
+          {
+            "path": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+            "line": 352,
+            "text": "pub async fn bind — no Remote select wrapper"
+          },
+          {
+            "path": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+            "line": 390,
+            "text": "ctx.provide(SERVICE) without Typert remote exposure"
+          }
+        ],
+        "oracle_fixtures": [
+          "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+          "packages/preset/agent-preset-registry/tests/composition-inventory.spec.ts",
+          "packages/client/ui-agent-preset/tests/apply.client.spec.ts"
+        ]
+      },
+      "impact": "Agent preset selection/editing UI cannot parity-connect to the rewritten Host even though client-side lane-crossing UI expects agentPresets.list/read/select.",
+      "strengthening": "Implement the remote service contract and Settings write path, then replay registry.spec.ts and ui-agent-preset client contract fixtures."
+    },
+    {
+      "severity": "critical",
+      "category": "production parity",
+      "id": "settings-models-general-shell-incomplete",
+      "finding": "Model/provider, General, and Settings/More surfaces are blocked by lane-owned placeholders in the Web shell and dynamic settings slot runtime; desktop shell settings persistence is also absent from the scoped Rust desktop implementation.",
+      "evidence": {
+        "model_provider": {
+          "surface": "model/provider settings",
+          "status": "parity-defect-cross-lane-surface-blocked-by-lane-owned-shell-and-slot-runtime",
+          "owning_crates_units": [
+            {
+              "crate": "dsh-app-web",
+              "target_scope": "rust/apps/web/src/units/u017b",
+              "production_state": "placeholder; blocks browser Settings surface composition"
+            },
+            {
+              "crate": "dsh-extensions-cordis-client-runner",
+              "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092",
+              "production_state": "placeholder; owns lane-side dynamic slot contract/runtime evidence"
+            }
+          ],
+          "ownership_boundary": "The direct TypeScript implementation is packages/client/ui-settings-models and is outside this lane; the lane nevertheless owns the web shell and dynamic slot/runtime catalog required for that surface to exist in the rewritten product.",
+          "oracle_evidence": [
+            {
+              "path": "packages/client/ui-settings-models/README.md",
+              "line": 74,
+              "text": "Add model provider / provider editor behavior"
+            },
+            {
+              "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+              "line": 4307,
+              "text": "declaredBy settings.section client-ui-settings-models"
+            },
+            {
+              "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+              "line": 4315,
+              "text": "settings.models.provider-card provider settings slot"
+            },
+            {
+              "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+              "line": 4560,
+              "text": "settings.section list"
+            }
+          ],
+          "production_evidence": [
+            {
+              "path": "rust/apps/web/src/units/u017b/mod.rs",
+              "line": 3,
+              "text": "Replace this placeholder"
+            },
+            {
+              "path": "rust/crates/extensions/cordis-client-runner/src/units/u092/mod.rs",
+              "line": 3,
+              "text": "Replace this placeholder"
+            }
+          ],
+          "oracle_fixtures": [
+            "packages/client/ui-settings-models/tests",
+            "snapshots/sdk/desktop-context"
+          ],
+          "optional": false
+        },
+        "general_settings_more": {
+          "surface": "General settings and Settings/More shell surfaces",
+          "status": "parity-defect-lane-owned-infrastructure-missing",
+          "owning_crates_units": [
+            {
+              "crate": "dsh-extensions-cordis-client-runner",
+              "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092",
+              "production_state": "placeholder"
+            },
+            {
+              "crate": "dsh-app-web",
+              "target_scope": "rust/apps/web/src/units/u017b",
+              "production_state": "placeholder"
+            },
+            {
+              "crate": "dsh-app-desktop",
+              "target_scope": "rust/apps/desktop/src/units/u012a",
+              "production_state": "present but no settings persistence symbols found in scoped production scan"
+            }
+          ],
+          "ownership_boundary": "The direct General/More React owners are packages/client/ui-settings-general, ui-theme, locale, and related client packages outside this lane. This lane owns the web shell, dynamic slot catalog/runtime, desktop shell settings persistence, plugin-manager backend, and recommendation surfaces those rows depend on.",
+          "defects": [
+            "The lane-owned slot catalog/runtime unit is a placeholder while the oracle catalog defines settings.general.item, settings.section, settings.section.view, settings trigger/nav/notice seats, and occupants including general, models, agent-presets, and plugin-manager.",
+            "The lane-owned Web app unit is a placeholder, so no Settings/More surface can be served through the rewritten browser shell.",
+            "Desktop shell settings persistence assigned in this lane has no counterpart in the scoped Rust desktop unit: a scoped grep found no settings symbols, while the oracle defines DesktopSettingsFile and update channel persistence."
+          ],
+          "oracle_evidence": [
+            {
+              "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+              "line": 4095,
+              "text": "settings.general.item"
+            },
+            {
+              "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+              "line": 4560,
+              "text": "settings.section"
+            },
+            {
+              "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+              "line": 4604,
+              "text": "settings.section.view"
+            },
+            {
+              "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+              "line": 6164,
+              "text": "client-ui-settings-general SettingsRoot occupant"
+            },
+            {
+              "path": "apps/desktop/src/settings-file.ts",
+              "line": 1,
+              "text": "Shared shell settings storage; reads have no side effects and fields fail independently"
+            },
+            {
+              "path": "apps/desktop/src/settings.ts",
+              "line": 13,
+              "text": "readDesktopSettings startup policy"
+            },
+            {
+              "path": "apps/desktop/tests/settings-file.spec.ts",
+              "line": 189,
+              "text": "DesktopUpdateSettings save/load oracle"
+            },
+            {
+              "path": "packages/extensions/plugin-recommendations/README.md",
+              "line": 28,
+              "text": "Settings → General → Personalized recommendations"
+            }
+          ],
+          "production_evidence": [
+            {
+              "path": "rust/crates/extensions/cordis-client-runner/src/units/u092/mod.rs",
+              "line": 3,
+              "text": "Replace this placeholder"
+            },
+            {
+              "path": "rust/apps/web/src/units/u017b/mod.rs",
+              "line": 3,
+              "text": "Replace this placeholder"
+            },
+            {
+              "path": "rust/apps/desktop/src/units/u012a",
+              "line": 0,
+              "text": "scoped validation grep found no settings/Settings symbols"
+            }
+          ],
+          "oracle_fixtures": [
+            "apps/desktop/tests/settings-file.spec.ts",
+            "apps/desktop/tests/settings.spec.ts",
+            "apps/desktop/tests/locale-cache.spec.ts",
+            "packages/client/ui-theme/tests/apply.client.spec.ts",
+            "packages/client/ui-settings-session-log/tests/apply.client.spec.ts"
+          ],
+          "optional": false
+        }
+      },
+      "impact": "The rewritten product cannot expose required Settings navigation or rows for models/providers, agent presets, plugins, appearance/language, personalized recommendations, or desktop update channel parity.",
+      "strengthening": "Treat cross-lane direct UI ownership explicitly, but require this lane to deliver shell/slot/runtime/backend dependencies and end-to-end Settings navigation oracle evidence."
+    },
+    {
+      "severity": "critical",
+      "category": "skeleton/rendering",
+      "id": "flat-namespace-collisions",
+      "finding": "Generated Rust skeleton concatenates all sources into two flat files: 25 extra duplicate type-item definitions across 17 names and 109 extra duplicate function definitions across 57 names.",
+      "evidence": {
+        "tool_paths": [
+          "rust/tools/ts2rust-skeleton.mjs:109-121"
+        ],
+        "examples": [
+          {
+            "generated_path": "/tmp/ts2rust-validation-plugin-apps-shell/types.generated.rs",
+            "first_line": 2981,
+            "occurrences": 8,
+            "excerpt": "2979: // source: packages/boot/plugin-manager/src/index.ts\n2980: #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]\n2981: pub struct Config {\n2982:     #[serde(rename = \"pnpmCommand\")]\n2983:     pub pnpm_command: Option<String>,"
+          },
+          {
+            "generated_path": "/tmp/ts2rust-validation-plugin-apps-shell/functions.generated.rs",
+            "first_line": 5436,
+            "occurrences": 8,
+            "excerpt": "5434: \n5435: // source: packages/boot/plugin-manager/src/tools.ts\n5436: pub fn apply(ctx: Context) -> () {\n5437:     todo!(\"port exact TypeScript body from migration IR\")\n5438: }"
+          },
+          {
+            "generated_path": "/tmp/ts2rust-validation-plugin-apps-shell/functions.generated.rs",
+            "first_line": 168,
+            "occurrences": 14,
+            "excerpt": "166: \n167: // source: apps/desktop-host/src/index.ts\n168: pub async fn main() -> () {\n169:     todo!(\"port exact TypeScript body from migration IR\")\n170: }"
+          }
+        ],
+        "top_type_duplicates": {
+          "Config": 9,
+          "Reload": 3,
+          "DesktopQuitInspection": 2,
+          "PackageManifest": 2,
+          "JournalRecord": 2,
+          "Page": 2,
+          "CommonJsModule": 2,
+          "ApiParameter": 2
+        },
+        "top_function_duplicates": {
+          "apply": 18,
+          "main": 16,
+          "record": 6,
+          "digest": 5,
+          "text": 4,
+          "object": 4,
+          "directory": 3,
+          "run": 3
+        }
+      },
+      "impact": "The skeleton is not compilable even before missing bodies are considered; identical unrelated plugin apply/main/Config symbols overwrite or collide semantically.",
+      "strengthening": "Emit one Rust module per source file or crate/target scope, namespace references, and fail generation on duplicate fully qualified items."
+    },
+    {
+      "severity": "critical",
+      "category": "skeleton/rendering",
+      "id": "classes-not-rendered",
+      "finding": "113 classes, 720 constructors/methods/accessors, and 415 class properties are present in IR but have zero representation in types.generated.rs or functions.generated.rs.",
+      "evidence": {
+        "tool_paths": [
+          "rust/tools/ts2rust-skeleton.mjs:116-122"
+        ],
+        "source_examples": [
+          {
+            "path": "packages/extensions/cordis-host-runner/src/index.ts",
+            "line": 145,
+            "construct": "DynamicCordisRunnerService"
+          },
+          {
+            "path": "packages/boot/plugin-manager/src/index.ts",
+            "line": 325,
+            "construct": "PluginManager"
+          },
+          {
+            "path": "vendor/cordis/src/fiber.ts",
+            "line": 214,
+            "construct": "Fiber"
+          }
+        ],
+        "class_member_kinds": {
+          "Constructor": 95,
+          "PropertyDeclaration": 415,
+          "GetAccessor": 32,
+          "MethodDeclaration": 592,
+          "ClassStaticBlockDeclaration": 2,
+          "SetAccessor": 1
+        }
+      },
+      "impact": "Most plugin lifecycle, remote service, registry, disposal, and state-machine behavior in this lane is absent from the executable skeleton.",
+      "strengthening": "Render explicit Rust struct/impl blocks with constructor, visibility, static state, inheritance/trait substitution, decorators, and disposal methods marked as conversion tasks."
+    },
+    {
+      "severity": "critical",
+      "category": "extractor+skeleton",
+      "id": "variable-statements-never-rendered",
+      "finding": "698 top-level variable declarations (685 with initializers; 66 arrow/function initializers) are extracted as kind FirstStatement but the renderer accepts only VariableStatement, so none can render.",
+      "evidence": {
+        "tool_paths": [
+          "rust/tools/ts2rust-extract.mjs:21,119-120",
+          "rust/tools/ts2rust-skeleton.mjs:99-106,120-121"
+        ],
+        "declaration_kind_counts": {
+          "FirstStatement": 698,
+          "VariableStatement": 0
+        },
+        "source_examples": [
+          {
+            "path": "apps/cli/src/profile-boot.ts",
+            "line": 293,
+            "text": "const dispose = (): Promise<void> => disposal ??= ..."
+          },
+          {
+            "path": "apps/desktop/scripts/installed-update-cos.ts",
+            "line": 78,
+            "text": "async function* bytes() ... is nested inside an object method, while top-level constants are also omitted"
+          }
+        ]
+      },
+      "impact": "Constants, schema/config objects, closures, arrow functions, and plugin wiring facts vanish from the Rust starting point even though their text is in the IR.",
+      "strengthening": "Use ts.SyntaxKind.VariableStatement numeric equality or ts.isVariableStatement for renderer eligibility; render const/static data and arrow-function signatures explicitly."
+    },
+    {
+      "severity": "critical",
+      "category": "skeleton/rendering",
+      "id": "top-level-effects-omitted",
+      "finding": "200 top-level executable effect statements plus 28 export assignments are not represented in the function skeleton.",
+      "evidence": {
+        "declaration_counts": {
+          "ExpressionStatement": 119,
+          "IfStatement": 63,
+          "TryStatement": 12,
+          "ForOfStatement": 5,
+          "ForStatement": 1,
+          "ExportAssignment": 28
+        },
+        "source_examples": [
+          {
+            "path": "apps/cli/src/profile-boot.ts",
+            "line": 317,
+            "text": "process.on('SIGTERM', ...)"
+          },
+          {
+            "path": "apps/cli/src/profile-boot.ts",
+            "line": 339,
+            "text": "await hostCtx.plugin(PluginPackages, ...)"
+          },
+          {
+            "path": "apps/desktop/src/main.ts",
+            "line": 872,
+            "text": "ipcMain.on(PLATFORM_IPC.bootstrap, ...)"
+          }
+        ]
+      },
+      "impact": "Application entry points and plugin registration/disposal effects are exactly the behavior being migrated, yet the skeleton contains no executable locations for them.",
+      "strengthening": "Create per-file init/entry stubs containing every top-level effect in source order, with explicit ownership and async-runtime mapping tasks."
+    },
+    {
+      "severity": "critical",
+      "category": "semantic conversion",
+      "id": "type-algebra-and-generics-erased",
+      "finding": "144 of 204 type aliases (70.59%) are conditional/mapped/utility/intersection/nonliteral-union/function-shaped; generic parameters are absent as structured IR for 42 functions, 28 aliases, 6 interfaces, and 3 classes.",
+      "evidence": {
+        "source_examples": [
+          {
+            "path": "vendor/schemastery/src/index.ts",
+            "line": 11,
+            "text": "export type From<X> = nested conditional type algebra"
+          },
+          {
+            "path": "vendor/schemastery/src/index.ts",
+            "line": 36,
+            "text": "TupleS/TupleT recursive mapped tuple types"
+          },
+          {
+            "path": "apps/desktop-publisher/src/cos-operation.ts",
+            "line": 6,
+            "text": "cosOperation<T>(..., operation: () => Promise<T>): Promise<T>"
+          }
+        ],
+        "generated_examples": [
+          {
+            "generated_path": "/tmp/ts2rust-validation-plugin-apps-shell/types.generated.rs",
+            "first_line": 6223,
+            "occurrences": 1,
+            "excerpt": "6221: \n6222: // source: vendor/schemastery/src/index.ts\n6223: pub type SchemaOutput = MExtendsVolatileVolatile;\n6224: \n6225: "
+          },
+          {
+            "generated_path": "/tmp/ts2rust-validation-plugin-apps-shell/functions.generated.rs",
+            "first_line": 210,
+            "occurrences": 1,
+            "excerpt": "208: \n209: // source: apps/desktop-publisher/src/cos-operation.ts\n210: pub async fn cos_operation(cos: COS, timeout_ms: f64, operation: Promise) -> T {\n211:     todo!(\"port exact TypeScript body from migration IR\")\n212: }"
+          }
+        ],
+        "alias_shape_counts": {
+          "complex_aliases": 144,
+          "literal_union_aliases": 36,
+          "simple_aliases": 24
+        }
+      },
+      "impact": "Rust signatures invent nonexistent types or erase type parameters, making mechanical conversion unsound for validation schemas, branded IDs, callbacks, unions, and wire shapes.",
+      "strengthening": "Capture typeParameters, constraint/default metadata, decorators, variance-relevant readonly/nullability, and represent unions as Rust enums rather than flattened identifiers."
+    },
+    {
+      "severity": "critical",
+      "category": "extractor+skeleton",
+      "id": "recursive-callable-inventory-mostly-unrendered",
+      "finding": "Recursive validation finds 4895 function-like constructs (4876 implementation-bearing) in supported sources. The skeleton emits 1283 top-level function signatures, but only 1276 of those source declarations have bodies. That covers 26.17% of implementation-bearing callables and leaves 3600 without rendered implementations.",
+      "evidence": {
+        "validation_script": "validate_function_inventory.mjs",
+        "totals": {
+          "FunctionDeclaration": 1341,
+          "FunctionExpression": 39,
+          "ArrowFunction": 2682,
+          "MethodDeclaration": 703,
+          "Constructor": 95,
+          "GetAccessor": 34,
+          "SetAccessor": 1
+        },
+        "implementationTotals": {
+          "FunctionDeclaration": 1332,
+          "FunctionExpression": 39,
+          "ArrowFunction": 2682,
+          "MethodDeclaration": 694,
+          "Constructor": 95,
+          "GetAccessor": 33,
+          "SetAccessor": 1
+        },
+        "note": "Counts overlap with the class and variable gaps above; this item is the aggregate callable denominator rather than an additional disjoint defect count."
+      },
+      "impact": "Closures, object-literal methods, nested functions, class methods, constructors, and accessors carry most lane behavior but are absent as explicit conversion units.",
+      "strengthening": "Build a recursive callable inventory with stable source-qualified IDs and require every implementation-bearing callable to have a Rust conversion task, even when its final form becomes a closure or trait method."
+    },
+    {
+      "severity": "high",
+      "category": "extractor coverage",
+      "id": "unsupported-assigned-inputs-filtered",
+      "finding": "22 of 463 assigned files (4.75%) are absent because the bundle filters to .ts/.tsx/.js/.mjs: 7 CSS files and 15 Python files, totaling 3606 lines and 126692 bytes (4.21% of assigned lines).",
+      "evidence": {
+        "tool_paths": [
+          "rust/tools/ts2rust_bundle.py:50-51"
+        ],
+        "unsupported_files": [
+          "apps/desktop/renderer/assets/window-material.css",
+          "apps/desktop/renderer/mandatory-update.css",
+          "apps/desktop/renderer/update-dialog.css",
+          "apps/desktop/renderer/welcome.css",
+          "packages/extensions/ui-cordis/src/client/CordisDefineRow.module.css",
+          "packages/extensions/ui-cordis/src/client/CordisPanel.module.css",
+          "packages/extensions/ui-cordis/src/client/CordisRunRow.module.css",
+          "python/sdk-runtime/hatch_build.py",
+          "python/sdk-runtime/src/deepseek_harness_runtime/__init__.py",
+          "python/sdk-runtime/src/deepseek_harness_runtime/_resources.py",
+          "python/sdk/examples/compact.py",
+          "python/sdk/examples/goal.py",
+          "python/sdk/examples/manage_plugins.py",
+          "python/sdk/examples/minimal.py",
+          "python/sdk/examples/permission.py",
+          "python/sdk/examples/plan.py",
+          "python/sdk/src/deepseek_harness/__init__.py",
+          "python/sdk/src/deepseek_harness/api.py",
+          "python/sdk/src/deepseek_harness/client.py",
+          "python/sdk/src/deepseek_harness/errors.py",
+          "python/sdk/src/deepseek_harness/models.py",
+          "python/sdk/src/deepseek_harness/office.py"
+        ]
+      },
+      "impact": "The pipeline can report success while dropping the exact CSS/localization assets and Python SDK oracle/implementation inputs assigned to the lane.",
+      "strengthening": "Manifest unsupported inputs as first-class non-TypeScript extraction records with hashes and required manual conversion tasks instead of silently omitting them."
+    },
+    {
+      "severity": "high",
+      "category": "extractor coverage",
+      "id": "interface-module-event-contracts-incomplete",
+      "finding": "167 non-property interface members, 32 inherited interface clauses, and 58 module/namespace declarations are extracted only partially or not rendered.",
+      "evidence": {
+        "interface_member_kind_counts": {
+          "PropertySignature": 1691,
+          "MethodSignature": 159,
+          "IndexSignature": 4,
+          "ConstructSignature": 1,
+          "CallSignature": 3
+        },
+        "module_examples": [
+          {
+            "path": "packages/boot/app-boot/src/index.ts",
+            "line": 44,
+            "text": "declare module '@deepseek-ai/cordis'"
+          },
+          {
+            "path": "packages/boot/app-boot/src/index.ts",
+            "line": 52,
+            "text": "interface Events augmented with app-boot/config-reload"
+          },
+          {
+            "path": "vendor/cordis/src/context.ts",
+            "line": 16,
+            "text": "export interface Context followed by export class Context declaration merging"
+          }
+        ]
+      },
+      "impact": "Cordis declaration merging, event payload methods, call/index signatures, and service augmentation are central typed contracts that do not survive the skeleton.",
+      "strengthening": "Extract merged declarations as explicit merged-interface graphs and event maps; fail when interface members have no renderer."
+    },
+    {
+      "severity": "high",
+      "category": "extractor coverage",
+      "id": "decorators-not-structured",
+      "finding": "39 TypeScript decorator lines (35 @Remote, 4 @Inject) occur in supported sources; decorators are not structured on class/member IR and classes are not rendered.",
+      "evidence": {
+        "source_examples": [
+          {
+            "path": "packages/boot/plugin-manager/src/index.ts",
+            "line": 417,
+            "text": "@Remote"
+          },
+          {
+            "path": "packages/extensions/cordis-host-runner/src/index.ts",
+            "line": 248,
+            "text": "@Remote('undefineFromPanel')"
+          },
+          {
+            "path": "packages/boot/hmr/src/index.ts",
+            "line": 211,
+            "text": "@Inject('loader')"
+          }
+        ],
+        "tool_paths": [
+          "rust/tools/ts2rust-extract.mjs:85-93"
+        ]
+      },
+      "impact": "Remote wire exposure and dependency injection metadata disappear, changing service/API boundaries.",
+      "strengthening": "Capture decorator names, arguments, and source positions on every decorated class/member and render wire-registration tasks."
+    },
+    {
+      "severity": "high",
+      "category": "semantic conversion",
+      "id": "async-streams-and-cancellation",
+      "finding": "Lexical scan found 100 async-stream/generator/yield hits in 24 files and 193 disposal/cancellation hits in 80 files; Rust signatures provide no stream/rollback/cancellation mapping.",
+      "evidence": {
+        "source_examples": [
+          {
+            "path": "apps/desktop/scripts/installed-update-cos.ts",
+            "line": 18,
+            "text": "async function hashStream(stream: AsyncIterable<Uint8Array>): Promise<InstalledUpdateRemoteObject> {"
+          },
+          {
+            "path": "apps/desktop/scripts/installed-update-cos.ts",
+            "line": 78,
+            "text": "async function* bytes() {"
+          },
+          {
+            "path": "apps/desktop/scripts/installed-update-cos.ts",
+            "line": 80,
+            "text": "for (;;) { const next = await reader.read(); if (next.done) return; yield next.value }"
+          },
+          {
+            "path": "apps/desktop/src/file-drag.ts",
+            "line": 44,
+            "text": "const chunks: AsyncIterable<unknown> = stream"
+          },
+          {
+            "path": "apps/desktop-publisher/src/desktop-publish-cos.ts",
+            "line": 70,
+            "text": "? createReadStream(artifact.path) as AsyncIterable<Buffer> : [Buffer.from(artifact.contents)]"
+          }
+        ],
+        "lifecycle_example": {
+          "path": "apps/cli/src/profile-boot.ts",
+          "line": 293,
+          "text": "dispose is memoized and aggregates cleanup failures"
+        },
+        "stream_example": {
+          "path": "apps/desktop/scripts/installed-update-cos.ts",
+          "line": 78,
+          "text": "async function* bytes() yields response-body chunks"
+        }
+      },
+      "impact": "Backpressure, exactly-once cleanup, abort propagation, and stream finalization are easy to invert or drop in a manual Rust port.",
+      "strengthening": "Classify every async iterable/generator and disposal edge in IR; require explicit tokio stream/oneshot/select/drop-guard conversion notes."
+    },
+    {
+      "severity": "high",
+      "category": "UI/rendering",
+      "id": "jsx-map-not-complete-contract",
+      "finding": "Only 16 JSX roots across 7 TSX files are captured. The .jsxmap is concatenated commented JSON objects, not one machine-readable JSON document (parse error: Expecting value: line 1 column 1 (char 0)). CSS modules/assets are absent and React state/effect behavior is outside the tree map.",
+      "evidence": {
+        "jsx_files": [
+          "apps/desktop/src/client/WelcomePage.tsx",
+          "apps/desktop/src/client/welcome.tsx",
+          "packages/extensions/ui-cordis/src/client/CordisActionRow.tsx",
+          "packages/extensions/ui-cordis/src/client/CordisDefineRow.tsx",
+          "packages/extensions/ui-cordis/src/client/CordisPanel.tsx",
+          "packages/extensions/ui-cordis/src/client/CordisPreparingRow.tsx",
+          "packages/extensions/ui-cordis/src/client/CordisRunRow.tsx"
+        ],
+        "source_examples": [
+          {
+            "path": "packages/extensions/ui-cordis/src/client/CordisPanel.tsx",
+            "line": 3,
+            "text": "useEffect/useLayoutEffect/useRef/useState imports"
+          },
+          {
+            "path": "packages/extensions/ui-cordis/src/client/CordisPanel.tsx",
+            "line": 21,
+            "text": "import css from './CordisPanel.module.css'"
+          },
+          {
+            "path": "packages/extensions/ui-cordis/src/client/CordisPanel.tsx",
+            "line": 140,
+            "text": "useLayoutEffect measures DOM geometry"
+          }
+        ],
+        "missing_css_count": 7
+      },
+      "impact": "A GPUI port based only on the map loses layout measurement, state subscriptions, localization, styles, assets, and event behavior.",
+      "strengthening": "Emit schema-versioned JSON for JSX roots, hook/effect inventory, CSS module references, localized-message keys, and asset dependency edges."
+    },
+    {
+      "severity": "medium",
+      "category": "extractor coverage",
+      "id": "exports-and-reexports-not-graphs",
+      "finding": "94 re-export declarations and 28 export assignments are not converted into a usable module export graph; the exports array contains 1363 entries but omits re-export bindings.",
+      "evidence": {
+        "declaration_counts": {
+          "ExportDeclaration": 94,
+          "ExportAssignment": 28
+        },
+        "source_example": {
+          "path": "packages/boot/app-boot/src/index.ts",
+          "line": 62,
+          "text": "export { ... } from ./profile.ts"
+        }
+      },
+      "impact": "Rust module visibility and API surfaces cannot be reconstructed mechanically from the bundle.",
+      "strengthening": "Record export specifiers, source modules, type-only flags, default exports, and export assignments as a directed module graph."
+    },
+    {
+      "severity": "medium",
+      "category": "extractor robustness",
+      "id": "parse-diagnostics-not-captured",
+      "finding": "The extractor records no parse diagnostics even though createSourceFile can produce partial ASTs. Independent validation of this exact run found 0 files with diagnostics out of 441.",
+      "evidence": {
+        "tool_paths": [
+          "rust/tools/ts2rust-extract.mjs:96-101"
+        ],
+        "validation_script": "validate_parse.mjs",
+        "parse_result": {
+          "schema": "dsh-vm3-ts2rust-parse-diagnostics-v1",
+          "filesChecked": 441,
+          "filesWithParseDiagnostics": 0,
+          "diagnosticCount": 0,
+          "files": []
+        }
+      },
+      "impact": "Current input parses cleanly under the heuristic, but future extraction regressions would be silent and indistinguishable from valid sparse files.",
+      "strengthening": "Include parseDiagnostics per file and fail the bundle when any diagnostic exists."
+    },
+    {
+      "severity": "medium",
+      "category": "extractor robustness",
+      "id": "tsx-heuristic-and-js-types",
+      "finding": "6 non-.tsx files are parsed as TSX by the '</' or '/>' heuristic; 59 .js/.mjs files are parsed as TypeScript without JSDoc type extraction. In extracted top-level functions, 313 parameters have no type and 263 functions lack a return type.",
+      "evidence": {
+        "non_tsx_files": [
+          "apps/desktop/scripts/desktop-publication-summary.ts",
+          "apps/desktop/scripts/windows-packaging-summary.mjs",
+          "apps/desktop/src/web-document.ts",
+          "apps/web/scripts/render-app-icons.ts",
+          "apps/web/src/vite-env.d.ts",
+          "apps/web/vite.config.ts"
+        ],
+        "extension_counts": {
+          "js": 7,
+          "mjs": 52,
+          "ts": 375,
+          "tsx": 7
+        },
+        "tool_paths": [
+          "rust/tools/ts2rust-extract.mjs:99-100"
+        ]
+      },
+      "impact": "Grammar selection can change meaning, and JavaScript lanes lose most signature information into serde_json::Value/f64 placeholders.",
+      "strengthening": "Use file extension/compiler options rather than content sniffing; extract JSDoc types or explicitly mark JS signatures unknown instead of fabricating types."
+    },
+    {
+      "severity": "medium",
+      "category": "metadata quality",
+      "id": "ir-line-count-inflated",
+      "finding": "IR reports 82518 lines versus 82077 physical lines for the same 441 files, an inflation of exactly 441 lines (one per file).",
+      "evidence": {
+        "tool_paths": [
+          "rust/tools/ts2rust-extract.mjs:101"
+        ],
+        "formula": "source.split('\\n').length"
+      },
+      "impact": "Coverage metrics overstate source size systematically and complicate comparisons with lanes.json LOC.",
+      "strengthening": "Use a newline-aware physical line count and record trailing-newline policy explicitly."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "lane": "experimental-b",
+  "status": "complete-with-gaps",
+  "summary": "Pipeline ran successfully for 509/509 assigned code files, but extraction excludes 8 assigned CSS modules, leaves 324 relative imports to 140 existing files outside the bundle, renders no classes, drops 304 interface members, erases/corrupts complex TypeScript types, and strict product parity inspection marks 24/49 owning production target scopes as placeholder defects.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-b/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-b/conversion-quality.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-b/crate-unit-coverage.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-b/unhandled-constructs.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-b/semantic-conversion-risks.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-b/oracle-fixture-plan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-b/structured-output.json"
+  ],
+  "critical_findings": "Critical: utility/tagged types are corrupted (64 utility-erased aliases; 45 long concatenated RHS); dependency closure missing (324 imports to 140 outside files); 118 classes/1215 members absent from skeletons; generator/stream semantics obscured; CSS/UI evidence incomplete; product parity scope is not optional and 24/49 target scopes carry placeholder defects, including agent preset, built-in plugin, model/provider, General/settings, and More surfaces. See unhandled-constructs.json and conversion-quality.json product_surface_parity."
+}

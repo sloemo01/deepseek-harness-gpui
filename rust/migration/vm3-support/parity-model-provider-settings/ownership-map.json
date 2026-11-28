@@ -1,0 +1,248 @@
+{
+  "generated_at": "2026-11-28T04:01:00Z",
+  "inputs": [
+    "rust/migration/lanes.json",
+    "rust/migration/shared-support-assignments.json"
+  ],
+  "mappings": [
+    {
+      "source_package": "packages/llm/llm",
+      "crate": "dsh-llm-llm",
+      "target_scope": "rust/crates/llm/llm/src/units/u085a",
+      "owner_lane": "support-llm-typert (original api-model)",
+      "observed_implementation_units": [
+        "rust/crates/llm/llm/src/units/u085a",
+        "placeholder u085b/u085c"
+      ],
+      "mapping_note": "shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/llm/llm-pi-ai",
+      "crate": "dsh-llm-llm-pi-ai",
+      "target_scope": "rust/crates/llm/llm-pi-ai/src/units/u084a",
+      "owner_lane": "support-llm-typert (original api-model)",
+      "observed_implementation_units": [
+        "rust/crates/llm/llm-pi-ai/src/units/u084a",
+        "placeholder u084b/u084c"
+      ],
+      "mapping_note": "shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/llm/llm-deepseek",
+      "crate": "dsh-llm-llm-deepseek",
+      "target_scope": "rust/crates/llm/llm-deepseek/src/units/u087a",
+      "owner_lane": "support-llm-typert (original api-model)",
+      "observed_implementation_units": [
+        "rust/crates/llm/llm-deepseek/src/units/u087a",
+        "placeholder u087b"
+      ],
+      "mapping_note": "shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/llm/llm-deepseek-api-key",
+      "crate": "dsh-llm-llm-deepseek-api-key",
+      "target_scope": "rust/crates/llm/llm-deepseek-api-key/src/units/u090a",
+      "owner_lane": "support-llm-typert (original api-model)",
+      "observed_implementation_units": [
+        "rust/crates/llm/llm-deepseek-api-key/src/units/u090a"
+      ],
+      "mapping_note": "shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/llm/llm-deepseek-account",
+      "crate": "dsh-llm-llm-deepseek-account",
+      "target_scope": "rust/crates/llm/llm-deepseek-account/src/units/u090a",
+      "owner_lane": "support-llm-typert (original api-model)",
+      "observed_implementation_units": [
+        "rust/crates/llm/llm-deepseek-account/src/units/u090a"
+      ],
+      "mapping_note": "shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/llm/llm-retry",
+      "crate": "dsh-llm-llm-retry",
+      "target_scope": "rust/crates/llm/llm-retry/src/units/u089a",
+      "owner_lane": "support-llm-typert (original api-model)",
+      "observed_implementation_units": [
+        "rust/crates/llm/llm-retry/src/units/u089a"
+      ],
+      "mapping_note": "shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/llm/token-meter",
+      "crate": "dsh-llm-token-meter",
+      "target_scope": "rust/crates/llm/token-meter/src/units/u090b",
+      "owner_lane": "support-llm-typert (original api-model)",
+      "observed_implementation_units": [
+        "rust/crates/llm/token-meter/src/units/u090b"
+      ],
+      "mapping_note": "shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/llm/deepseek-llm-api-extensions",
+      "crate": "dsh-llm-deepseek-llm-api-extensions",
+      "target_scope": "rust/crates/llm/deepseek-llm-api-extensions/src/units/u089a",
+      "owner_lane": "support-llm-typert (original api-model)",
+      "observed_implementation_units": [
+        "rust/crates/llm/deepseek-llm-api-extensions/src/units/u089a"
+      ],
+      "mapping_note": "shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/credentials/credentials",
+      "crate": "dsh-credentials-credentials",
+      "target_scope": "rust/crates/credentials/credentials/src/units/u007a",
+      "owner_lane": "api-model",
+      "observed_implementation_units": [
+        "rust/crates/credentials/credentials/src/units/u007a"
+      ],
+      "mapping_note": "lanes.json"
+    },
+    {
+      "source_package": "packages/credentials/credentials-local",
+      "crate": "dsh-credentials-credentials-local",
+      "target_scope": "rust/crates/credentials/credentials-local/src/units/u005b",
+      "owner_lane": "api-model",
+      "observed_implementation_units": [
+        "rust/crates/credentials/credentials-local/src/units/u005b"
+      ],
+      "mapping_note": "lanes.json"
+    },
+    {
+      "source_package": "packages/credentials/authorization",
+      "crate": "dsh-credentials-authorization",
+      "target_scope": "rust/crates/credentials/authorization/src/units/u005b",
+      "owner_lane": "api-model",
+      "observed_implementation_units": [
+        "rust/crates/credentials/authorization/src/units/u005b"
+      ],
+      "mapping_note": "lanes.json"
+    },
+    {
+      "source_package": "packages/account/deepseek-auth",
+      "crate": "dsh-account-deepseek-auth",
+      "target_scope": "rust/crates/account/deepseek-auth/src/units/u004a",
+      "owner_lane": "api-model",
+      "observed_implementation_units": [
+        "rust/crates/account/deepseek-auth/src/units/u004a"
+      ],
+      "mapping_note": "lanes.json"
+    },
+    {
+      "source_package": "packages/account/deepseek-account",
+      "crate": "dsh-account-deepseek-account",
+      "target_scope": "rust/crates/account/deepseek-account/src/units/u010a",
+      "owner_lane": "api-model",
+      "observed_implementation_units": [
+        "implemented u010a types/projections/helpers"
+      ],
+      "mapping_note": "57a22bc1c9: former u010a placeholder resolved, but full remote service/network behavior remains incomplete"
+    },
+    {
+      "source_package": "packages/settings/settings",
+      "crate": "dsh-settings-settings",
+      "target_scope": "rust/crates/settings/settings/src/units/u041a",
+      "owner_lane": "core-runtime / support-core-connectors-storage",
+      "observed_implementation_units": [
+        "rust/crates/settings/settings/src/units/u041a"
+      ],
+      "mapping_note": "lanes.json and shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/client/ui-settings-models",
+      "crate": "dsh-client-ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u150a",
+      "owner_lane": "ui-settings-workspace / vm1-ui-settings-models-account",
+      "observed_implementation_units": [
+        "implemented u150a",
+        "placeholder u150b/u150c",
+        "implemented split u155a/u155b/u155c"
+      ],
+      "mapping_note": "57a22bc1c9: ownership target u150a now implemented; sibling u150b/u150c remain placeholders"
+    },
+    {
+      "source_package": "packages/client/ui-settings-account",
+      "crate": "dsh-client-ui-settings-account",
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152a",
+      "owner_lane": "ui-settings-workspace / vm1-ui-settings-models-account",
+      "observed_implementation_units": [
+        "implemented u152a",
+        "implemented split u152b/u152c"
+      ],
+      "mapping_note": "57a22bc1c9: former u152a placeholder resolved"
+    },
+    {
+      "source_package": "packages/client/ui-model-selection",
+      "crate": "dsh-client-ui-model-selection",
+      "target_scope": "rust/crates/client/ui-model-selection/src/units/u142b",
+      "owner_lane": "ui-foundation / support-ui-toolkit",
+      "observed_implementation_units": [
+        "rust/crates/client/ui-model-selection/src/units/u142b"
+      ],
+      "mapping_note": "57a22bc1c9: u142b expanded to 878 lines of headless catalog/selection/filter/menu logic; no concrete Render/plugin binding found"
+    },
+    {
+      "source_package": "packages/core/agent",
+      "crate": "dsh-core-agent",
+      "target_scope": "rust/crates/core/agent/src/units/u031b",
+      "owner_lane": "core-runtime / vm2-core-agent-loop",
+      "observed_implementation_units": [
+        "rust/crates/core/agent/src/units/u031b"
+      ],
+      "mapping_note": "lanes.json and shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/core/agent-default-model",
+      "crate": "dsh-core-agent-default-model",
+      "target_scope": "rust/crates/core/agent-default-model/src/units/u041a",
+      "owner_lane": "core-runtime",
+      "observed_implementation_units": [
+        "rust/crates/core/agent-default-model/src/units/u041a"
+      ],
+      "mapping_note": "lanes.json"
+    },
+    {
+      "source_package": "packages/core/agent-loop",
+      "crate": "dsh-core-agent-loop",
+      "target_scope": "rust/crates/core/agent-loop/src/units/u029a",
+      "owner_lane": "core-runtime / vm2-core-agent-loop",
+      "observed_implementation_units": [
+        "rust/crates/core/agent-loop/src/units/u029a"
+      ],
+      "mapping_note": "lanes.json and shared-support-assignments.json"
+    },
+    {
+      "source_package": "packages/api/session-controller",
+      "crate": "dsh-api-session-controller",
+      "target_scope": "rust/crates/api/session-controller/src/units/u002",
+      "owner_lane": "api-model",
+      "observed_implementation_units": [
+        "u002",
+        "u003",
+        "placeholder u010b"
+      ],
+      "mapping_note": "lanes.json"
+    },
+    {
+      "source_package": "packages/client/ui-settings-subagent",
+      "crate": "dsh-client-ui-settings-subagent",
+      "target_scope": "rust/crates/client/ui-settings-subagent/src/units/u159b",
+      "owner_lane": "ui-settings-workspace",
+      "observed_implementation_units": [
+        "rust/crates/client/ui-settings-subagent/src/units/u159b"
+      ],
+      "mapping_note": "lanes.json"
+    },
+    {
+      "source_package": "packages/client/ui-session-status",
+      "crate": "dsh-client-ui-session-status",
+      "target_scope": "rust/crates/client/ui-session-status/src/units/u145c",
+      "owner_lane": "ui-foundation / support-ui-panels",
+      "observed_implementation_units": [
+        "rust/crates/client/ui-session-status/src/units/u145c"
+      ],
+      "mapping_note": "lanes.json and shared-support-assignments.json"
+    }
+  ],
+  "baseline": "gpui-rust-rewrite@57a22bc1c9747bb065bf72aa8a7435697f503641"
+}

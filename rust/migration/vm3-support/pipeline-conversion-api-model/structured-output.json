@@ -1,0 +1,16 @@
+{
+  "lane": "pipeline-conversion-api-model",
+  "status": "complete-with-gaps",
+  "summary": "Validated the TS2RUST pipeline for lane api-model at rewrite baseline 4e26708c6bbcd74823115e1e50aa333a6556a00e. The bundle ran successfully with no node_modules/typescript symlink and extracted all 343 assigned files across 53 packages/crates/target scopes (100.00% file coverage). However, callable skeleton coverage is only 1134/2714 (41.78%): 193 classes, 1567 class callable members, 535 variable statements including 86 zod schema variables and 13 direct function-valued initializers, 83 module augmentation declarations, 279 re-export declarations, and 46 default exports are not structurally rendered. Complex type algebra affects 325/385 aliases (84.42%), and repeated flattened names plus type erasure make the generated skeleton unsuitable as a compile or completeness gate. Oracle inventory is strong (321 spec, 10 e2e, 56 support files plus session/SDK snapshots), but the pipeline executes none of it.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-api-model/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-api-model/conversion-quality.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-api-model/crate-unit-coverage.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-api-model/unhandled-constructs.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-api-model/semantic-conversion-risks.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-api-model/oracle-fixture-plan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-api-model/analyze_conversion_quality.py",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-api-model/structured-output.json"
+  ],
+  "critical_findings": "Critical gaps: (1) class/plugin lifecycle and Cordis module augmentation are extracted only as raw or ignored declarations, so service seams, event maps, constructors, injection and disposal are invisible in skeletons; (2) variable statements/constants, including zod validation schemas and plugin object literals, are labelled FirstStatement and omitted; (3) complex generics/type algebra and branded types are silently erased or mangled, e.g. Branded<'SignInAttemptId'> -> Branded and a mapped RemoteAccessResource union -> a long meaningless identifier; (4) flattening all packages creates duplicate Config/apply definitions and hides crate/unit boundaries; (5) semantic outputs repeat byte-identically, but ts2rust-ir.json is not byte deterministic because generatedAt embeds wall-clock time; (6) no parse diagnostics or oracle execution/mapping are produced. No production implementation scopes, manifests, ownership files, TypeScript sources, or rust/tools files were modified."
+}

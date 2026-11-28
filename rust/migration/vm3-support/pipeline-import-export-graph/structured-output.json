@@ -1,0 +1,17 @@
+{
+  "lane": "pipeline-import-export-graph",
+  "status": "complete-with-gaps",
+  "summary": "Validated updated baseline 4e26708c6b. Static import declaration capture is present in controlled/real probes (20/20 records), but exports and dependency topology are not migration-safe: webworker barrel captures 0/92 explicit re-exports; corpus has 2,927 vulnerable exported variable statements, 1,498 uninterpreted ExportDeclaration statements, 61 cyclic SCCs covering 195 files, and 3,290/5,753 lane dependency-order inversions (57.19%).",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-import-export-graph/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-import-export-graph/coverage-report.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-import-export-graph/gap-matrix.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-import-export-graph/patch-recommendations.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-import-export-graph/structured-output.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-import-export-graph/corpus-graph-scan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-import-export-graph/scan-import-export-graph.mjs",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-import-export-graph/fixture-import-export.ts",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-import-export-graph/controlled-fixture.json"
+  ],
+  "critical_findings": "Critical: export semantics are not preserved (0/92 webworker barrel entries; export const becomes FirstStatement; default expressions absent); no dependency graph, resolution, cycle detection, package boundary classification, or topological ordering exists; skeleton ignores all import/export topology. Pipeline documentation overclaims export preservation and no ts2rust-specific oracle test exists."
+}

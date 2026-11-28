@@ -1,0 +1,35 @@
+{
+  "schema": "dsh-jsx-fixture-observations-v1",
+  "command": "node rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/dsh-jsx-ui-fidelity/fixture-out/ir.json ../../dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/fixtures/jsx-oracle-fixture.tsx ../../dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/fixtures/generic-arrow.ts && node rust/tools/ts2rust-skeleton.mjs --ir /tmp/dsh-jsx-ui-fidelity/fixture-out/ir.json --out /tmp/dsh-jsx-ui-fidelity/fixture-out",
+  "tsxFixture": {
+    "file": "fixtures/jsx-oracle-fixture.tsx",
+    "sourceJsxSyntaxNodes": 9,
+    "outerRoots": 2,
+    "extractedRoots": 2,
+    "structuredElementOrFragmentNodes": 5,
+    "hiddenInsideExpressions": [
+      "section conditional branch including img and strong",
+      "span returned by the items.map callback"
+    ],
+    "commentRepresentation": { "type": "expression", "text": "" },
+    "whitespaceExample": {
+      "sourceText": " / ",
+      "extractedText": "/",
+      "file": "fixtures/jsx-oracle-fixture.tsx",
+      "line": 14
+    },
+    "spreadRepresentation": { "...dynamicProps": "spread" },
+    "dynamicTagRepresentation": "props.Tag is only a tag string"
+  },
+  "genericArrowTsFixture": {
+    "file": "fixtures/generic-arrow.ts",
+    "expectedJsxRoots": 0,
+    "extractedJsxRoots": 1,
+    "falseRoot": {
+      "type": "element",
+      "tag": "T",
+      "childrenText": "=> operation()"
+    },
+    "cause": "markup inside the string literal triggers source-text TSX detection, then async <T> is parsed as JSX"
+  }
+}

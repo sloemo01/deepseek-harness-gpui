@@ -1,0 +1,332 @@
+{
+  "baseline": {
+    "rewriteHead": "4e26708c6b",
+    "oracleRepo": "/Users/devin/repos/deepseek-harness",
+    "generatedAt": "2026-11-28T03:36:10.179Z"
+  },
+  "corpus": {
+    "root": "packages/*/*/src",
+    "sourceFiles": 3300,
+    "syntax": {
+      "sourceFiles": 3300,
+      "imports": {
+        "declarations": 16279,
+        "sideEffect": 20,
+        "default": 871,
+        "namespace": 91,
+        "namedDeclarations": 14090,
+        "namedSpecifiers": 27804,
+        "typeOnlyDeclarations": 7897,
+        "inlineTypeSpecifiers": 1909,
+        "defaultPlusNamespace": 0,
+        "relative": 6732,
+        "packageLike": 9547,
+        "tsExtension": 6312
+      },
+      "exports": {
+        "directDeclarations": 14250,
+        "variableStatements": 2927,
+        "variableExportedBindings": 2927,
+        "namedValueOrTypeDeclarations": 11323,
+        "exportAssignments": 152,
+        "exportEquals": 0,
+        "exportDefaultExpressions": 152,
+        "exportDefaultDeclarations": 22,
+        "exportDeclarations": 1498,
+        "exportListsLocal": 60,
+        "exportListSpecifiersLocal": 80,
+        "namedReexports": 1254,
+        "namedReexportSpecifiers": 3732,
+        "starReexports": 183,
+        "namespaceReexports": 1,
+        "typeOnlyExportDeclarations": 822,
+        "inlineTypeExportSpecifiers": 188
+      }
+    },
+    "graph": {
+      "nodesInSrc": 3300,
+      "resolvedRelativeEdgesIncludingReexports": 7612,
+      "packageLikeSpecifiers": 9676,
+      "unresolvedRelativeSpecifiers": 429,
+      "stronglyConnectedComponents": 61,
+      "filesInCycles": 195,
+      "largestComponents": [
+        25,
+        12,
+        10,
+        9,
+        5,
+        5,
+        4,
+        4,
+        4,
+        4
+      ],
+      "cycleExamples": [
+        [
+          "packages/api/session-controller/src/client/sessions/remotes.ts",
+          "packages/api/session-controller/src/client/transport.ts"
+        ],
+        [
+          "packages/api/session-controller/src/client/contract/sessions.ts",
+          "packages/api/session-controller/src/client/index.ts",
+          "packages/api/session-controller/src/client/sessions/facets.ts",
+          "packages/api/session-controller/src/client/sessions/manager.ts",
+          "packages/api/session-controller/src/client/sessions/service.ts"
+        ],
+        [
+          "packages/api/terminal-controller/src/agent.ts",
+          "packages/api/terminal-controller/src/terminal.ts"
+        ],
+        [
+          "packages/attachment/attachment/src/admission.ts",
+          "packages/attachment/attachment/src/index.ts"
+        ],
+        [
+          "packages/boot/app-boot/src/compatibility-preflight.ts",
+          "packages/boot/app-boot/src/config-schema/collect.ts",
+          "packages/boot/app-boot/src/config-schema/index.ts",
+          "packages/boot/app-boot/src/index.ts",
+          "packages/boot/app-boot/src/package-meta.ts",
+          "packages/boot/app-boot/src/profile-context.ts",
+          "packages/boot/app-boot/src/profile-plugins.ts",
+          "packages/boot/app-boot/src/profile-resolution/resolver.ts"
+        ]
+      ]
+    },
+    "laneOrdering": {
+      "lanes": 8,
+      "lanesWithInversions": 8,
+      "files": 3850,
+      "internalRelativeEdges": 5753,
+      "consumerBeforeDependencyEdges": 3290,
+      "filesInDependencyCycles": 195,
+      "worstLanes": [
+        {
+          "lane": "ui-settings-workspace",
+          "files": 565,
+          "internalRelativeEdges": 1012,
+          "consumerBeforeDependencyEdges": 618,
+          "inversionPct": 61.07,
+          "filesInDependencyCycles": 35,
+          "examples": [
+            {
+              "consumer": "packages/client/file-upload/src/client/contract.ts",
+              "dependency": "packages/client/file-upload/src/types.ts",
+              "consumerIndex": 0,
+              "dependencyIndex": 6
+            },
+            {
+              "consumer": "packages/client/file-upload/src/client/index.ts",
+              "dependency": "packages/client/file-upload/src/client/runtime.ts",
+              "consumerIndex": 1,
+              "dependencyIndex": 2
+            },
+            {
+              "consumer": "packages/client/file-upload/src/client/index.ts",
+              "dependency": "packages/client/file-upload/src/types.ts",
+              "consumerIndex": 1,
+              "dependencyIndex": 6
+            }
+          ]
+        },
+        {
+          "lane": "ui-foundation",
+          "files": 587,
+          "internalRelativeEdges": 965,
+          "consumerBeforeDependencyEdges": 532,
+          "inversionPct": 55.13,
+          "filesInDependencyCycles": 22,
+          "examples": [
+            {
+              "consumer": "packages/client/config/src/client/index.ts",
+              "dependency": "packages/client/config/src/types.ts",
+              "consumerIndex": 0,
+              "dependencyIndex": 2
+            },
+            {
+              "consumer": "packages/client/config/src/index.ts",
+              "dependency": "packages/client/config/src/types.ts",
+              "consumerIndex": 1,
+              "dependencyIndex": 2
+            },
+            {
+              "consumer": "packages/client/connection/src/api-request-trust.ts",
+              "dependency": "packages/client/connection/src/loopback-hostname.ts",
+              "consumerIndex": 5,
+              "dependencyIndex": 16
+            }
+          ]
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "files": 495,
+          "internalRelativeEdges": 962,
+          "consumerBeforeDependencyEdges": 489,
+          "inversionPct": 50.83,
+          "filesInDependencyCycles": 56,
+          "examples": [
+            {
+              "consumer": "packages/browser-use/browser-use/src/index.ts",
+              "dependency": "packages/browser-use/browser-use/src/types.ts",
+              "consumerIndex": 1,
+              "dependencyIndex": 2
+            },
+            {
+              "consumer": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+              "dependency": "packages/client/ui-approval/src/client/contract/slots.ts",
+              "consumerIndex": 3,
+              "dependencyIndex": 6
+            },
+            {
+              "consumer": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+              "dependency": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+              "consumerIndex": 3,
+              "dependencyIndex": 5
+            }
+          ]
+        },
+        {
+          "lane": "experimental-b",
+          "files": 509,
+          "internalRelativeEdges": 838,
+          "consumerBeforeDependencyEdges": 467,
+          "inversionPct": 55.73,
+          "filesInDependencyCycles": 8,
+          "examples": [
+            {
+              "consumer": "packages/experimental/auto-review/src/index.ts",
+              "dependency": "packages/experimental/auto-review/src/locales.ts",
+              "consumerIndex": 0,
+              "dependencyIndex": 1
+            },
+            {
+              "consumer": "packages/experimental/browser-use-stagehand-native/src/index.ts",
+              "dependency": "packages/experimental/browser-use-stagehand-native/src/native.ts",
+              "consumerIndex": 3,
+              "dependencyIndex": 5
+            },
+            {
+              "consumer": "packages/experimental/browser-use-stagehand-native/src/index.ts",
+              "dependency": "packages/experimental/browser-use-stagehand-native/src/worker-client.ts",
+              "consumerIndex": 3,
+              "dependencyIndex": 6
+            }
+          ]
+        },
+        {
+          "lane": "core-runtime",
+          "files": 489,
+          "internalRelativeEdges": 654,
+          "consumerBeforeDependencyEdges": 390,
+          "inversionPct": 59.63,
+          "filesInDependencyCycles": 32,
+          "examples": [
+            {
+              "consumer": "packages/compaction/compaction-basic/src/config.ts",
+              "dependency": "packages/compaction/compaction-basic/src/types.ts",
+              "consumerIndex": 2,
+              "dependencyIndex": 6
+            },
+            {
+              "consumer": "packages/compaction/compaction-basic/src/index.ts",
+              "dependency": "packages/compaction/compaction-basic/src/region.ts",
+              "consumerIndex": 3,
+              "dependencyIndex": 4
+            },
+            {
+              "consumer": "packages/compaction/compaction-basic/src/index.ts",
+              "dependency": "packages/compaction/compaction-basic/src/summarizer.ts",
+              "consumerIndex": 3,
+              "dependencyIndex": 5
+            }
+          ]
+        },
+        {
+          "lane": "api-model",
+          "files": 343,
+          "internalRelativeEdges": 545,
+          "consumerBeforeDependencyEdges": 338,
+          "inversionPct": 62.02,
+          "filesInDependencyCycles": 14,
+          "examples": [
+            {
+              "consumer": "packages/account/deepseek-account/src/client-metadata.ts",
+              "dependency": "packages/account/deepseek-account/src/types.ts",
+              "consumerIndex": 0,
+              "dependencyIndex": 6
+            },
+            {
+              "consumer": "packages/account/deepseek-account/src/details.ts",
+              "dependency": "packages/account/deepseek-account/src/types.ts",
+              "consumerIndex": 1,
+              "dependencyIndex": 6
+            },
+            {
+              "consumer": "packages/account/deepseek-account/src/details.ts",
+              "dependency": "packages/account/deepseek-account/src/protocol.ts",
+              "consumerIndex": 1,
+              "dependencyIndex": 5
+            }
+          ]
+        },
+        {
+          "lane": "experimental-a",
+          "files": 421,
+          "internalRelativeEdges": 581,
+          "consumerBeforeDependencyEdges": 334,
+          "inversionPct": 57.49,
+          "filesInDependencyCycles": 16,
+          "examples": [
+            {
+              "consumer": "packages/experimental/api-speech-to-text/src/index.ts",
+              "dependency": "packages/experimental/api-speech-to-text/src/types.ts",
+              "consumerIndex": 0,
+              "dependencyIndex": 1
+            },
+            {
+              "consumer": "packages/experimental/claude-code-mods/src/index.ts",
+              "dependency": "packages/experimental/claude-code-mods/src/surfaces.ts",
+              "consumerIndex": 16,
+              "dependencyIndex": 19
+            },
+            {
+              "consumer": "packages/experimental/claude-code-mods/src/index.ts",
+              "dependency": "packages/experimental/claude-code-mods/src/tool-names.ts",
+              "consumerIndex": 16,
+              "dependencyIndex": 21
+            }
+          ]
+        },
+        {
+          "lane": "plugin-apps-shell",
+          "files": 441,
+          "internalRelativeEdges": 196,
+          "consumerBeforeDependencyEdges": 122,
+          "inversionPct": 62.24,
+          "filesInDependencyCycles": 12,
+          "examples": [
+            {
+              "consumer": "packages/boot/app-boot/src/compatibility-preflight.ts",
+              "dependency": "packages/boot/app-boot/src/package-meta.ts",
+              "consumerIndex": 264,
+              "dependencyIndex": 274
+            },
+            {
+              "consumer": "packages/boot/app-boot/src/compatibility-preflight.ts",
+              "dependency": "packages/boot/app-boot/src/profile-resolution/resolver.ts",
+              "consumerIndex": 264,
+              "dependencyIndex": 280
+            },
+            {
+              "consumer": "packages/boot/app-boot/src/compatibility-preflight.ts",
+              "dependency": "packages/boot/app-boot/src/profile-resolution/service.ts",
+              "consumerIndex": 264,
+              "dependencyIndex": 281
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

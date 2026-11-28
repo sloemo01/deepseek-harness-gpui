@@ -1,0 +1,828 @@
+{
+  "schema": "dsh-vm3-unhandled-constructs-v1",
+  "lane": "api-model",
+  "items": [
+    {
+      "id": "U001",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "construct": "Class declarations and class callable members are extracted but never rendered",
+      "count": 193,
+      "denominator": 193,
+      "evidence": {
+        "tool_lines": [
+          "rust/tools/ts2rust-extract.mjs:119-120",
+          "rust/tools/ts2rust-skeleton.mjs:116-121"
+        ],
+        "examples": [
+          {
+            "path": "packages/account/deepseek-account/src/index.ts",
+            "line": 105,
+            "declaration": "DeepSeekAccount",
+            "snippet": "export class DeepSeekAccount extends TypertRemoteService { static inject = ['credentials', 'authorization'] static Config = Config private readonly origin: string private r"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/protocol.ts",
+            "line": 9,
+            "declaration": "PlatformAuthError",
+            "snippet": "export class PlatformAuthError extends Error { /** @param code - safe error classification. */ constructor(readonly code: SignInErrorCode) { super(`account: ${code}`) } }"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/protocol.ts",
+            "line": 15,
+            "declaration": "AccountUnauthorizedError",
+            "snippet": "export class AccountUnauthorizedError extends PlatformAuthError { constructor() { super('expired') } }"
+          }
+        ]
+      },
+      "impact": "Plugin services, controllers, errors and stream classes dominate this lane; signatures/constructors/disposal must be manually rediscovered despite being central behavior."
+    },
+    {
+      "id": "U002",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "construct": "Cordis module augmentation bodies are opaque text in IR and absent from skeletons",
+      "count": 83,
+      "denominator": 83,
+      "evidence": {
+        "tool_lines": [
+          "rust/tools/ts2rust-extract.mjs:123-124",
+          "rust/tools/ts2rust-skeleton.mjs:116-121"
+        ],
+        "examples": [
+          {
+            "path": "packages/account/deepseek-account/src/index.ts",
+            "line": 22,
+            "declaration": "'@deepseek-ai/cordis'",
+            "snippet": "declare module '@deepseek-ai/cordis' { interface Context { deepseekAccount: DeepSeekAccount } interface Events { /** Local grant removal has completed. After the listeners"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/types.ts",
+            "line": 101,
+            "declaration": "'@deepseek-ai/cordis'",
+            "snippet": "declare module '@deepseek-ai/cordis' { interface Events { /** Server rejection removed the current account credential; this notification is not replayed. * @mode emit"
+          },
+          {
+            "path": "packages/account/deepseek-auth/src/index.ts",
+            "line": 30,
+            "declaration": "'@deepseek-ai/cordis'",
+            "snippet": "declare module '@deepseek-ai/cordis' { interface Context { deepseekAuth: DeepSeekAuth } }"
+          }
+        ]
+      },
+      "impact": "Context service maps, Events maps and RemoteErrorDetailsMap augmentation define the capability seams and compile-time API surface; the generated Rust gives no checklist entries for them."
+    },
+    {
+      "id": "U003",
+      "severity": "high",
+      "category": "extractor coverage gap plus skeleton/rendering gap",
+      "construct": "Variable statements are labelled FirstStatement and no constants or arrow-function values are rendered",
+      "count": 535,
+      "denominator": 535,
+      "evidence": {
+        "tool_lines": [
+          "rust/tools/ts2rust-extract.mjs:23",
+          "rust/tools/ts2rust-extract.mjs:121-122",
+          "rust/tools/ts2rust-skeleton.mjs:99-107"
+        ],
+        "examples": [
+          {
+            "path": "packages/account/deepseek-account/src/details.ts",
+            "line": 6,
+            "declaration": "FirstStatement",
+            "snippet": "const user = z.object({ id: z.string().nullish(), email: z.string(), mobile: z.string().optional(), mobile_number: z.string().optional(), id_profile: z.object({ name: z.strin"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/details.ts",
+            "line": 13,
+            "declaration": "FirstStatement",
+            "snippet": "const decimal = /^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?$/i"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/details.ts",
+            "line": 14,
+            "declaration": "FirstStatement",
+            "snippet": "const wallet = z.object({ currency: z.enum(['CNY', 'USD']), balance: z.string().regex(decimal), })"
+          }
+        ]
+      },
+      "impact": "Zod schemas, plugin object literals, registries, retry constants and function-valued constants are omitted from both generated Rust outputs."
+    },
+    {
+      "id": "U004",
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "construct": "Interface members other than PropertySignature are dropped by renderInterface",
+      "count": 198,
+      "denominator": 2793,
+      "evidence": {
+        "tool_lines": [
+          "rust/tools/ts2rust-skeleton.mjs:59-66"
+        ],
+        "member_kinds": {
+          "CallSignature": 3,
+          "MethodSignature": 195,
+          "PropertySignature": 2595
+        },
+        "examples": [
+          {
+            "path": "packages/account/deepseek-account/src/types.ts",
+            "line": 118,
+            "declaration": "AccountRequestCredential",
+            "omitted_member_examples": [
+              "reject"
+            ],
+            "snippet": "export interface AccountRequestCredential { /** Request headers carrying the account token. */ readonly headers: Readonly<Record<string, string>> /** * Remove the stored t"
+          },
+          {
+            "path": "packages/account/deepseek-auth/src/types.ts",
+            "line": 58,
+            "declaration": "DeepSeekAuthorization",
+            "omitted_member_examples": [
+              "reject"
+            ],
+            "snippet": "export interface DeepSeekAuthorization { /** Kind of the credential. */ readonly kind: DeepSeekAuthKind /** Absolute URL the request is sent to. */ readonly endpoint: strin"
+          },
+          {
+            "path": "packages/account/deepseek-auth/src/types.ts",
+            "line": 83,
+            "declaration": "DeepSeekAuthCandidate",
+            "omitted_member_examples": [
+              "configured",
+              "resolve"
+            ],
+            "snippet": "export interface DeepSeekAuthCandidate { /** Kind of the credential. */ readonly kind: DeepSeekAuthKind /** Absolute URL a request authenticated with this kind is sent to. */"
+          }
+        ]
+      },
+      "impact": "Method signatures, index signatures and call signatures disappear from the mechanical type contract, especially service/client interfaces."
+    },
+    {
+      "id": "U005",
+      "severity": "high",
+      "category": "semantic conversion risk",
+      "construct": "Type parameters and variance/constraints are neither extracted structurally nor rendered",
+      "count": 119,
+      "denominator": 3464,
+      "evidence": {
+        "tool_lines": [
+          "rust/tools/ts2rust-extract.mjs:110-124",
+          "rust/tools/ts2rust-skeleton.mjs:56-97"
+        ],
+        "counts_by_kind": {
+          "FunctionDeclaration": 34,
+          "TypeAliasDeclaration": 41,
+          "InterfaceDeclaration": 36,
+          "ClassDeclaration": 8
+        },
+        "examples": [
+          {
+            "path": "packages/api/gateway/src/client/journal-stream.ts",
+            "line": 17,
+            "snippet": "export type RemoteJournalFrame<Entry, Cursor, Page, Notification = never> = | { readonly type: 'opened'; readonly cursor: Cursor; readonly page: Page } | { readonly type: 'entr"
+          },
+          {
+            "path": "packages/api/gateway/src/client/journal-stream.ts",
+            "line": 25,
+            "snippet": "export type RemoteJournalChange<Page, Entry, Notification = never> = | { readonly type: 'replace' readonly page: Page readonly entries: readonly Entry[] readonly"
+          },
+          {
+            "path": "packages/api/gateway/src/client/journal-stream.ts",
+            "line": 58,
+            "snippet": "export interface RemoteJournalStreamOptions<Page, Entry, Cursor, Notification = never> { /** Diagnostic stream name used in protocol failures. */ readonly name: string /** Cu"
+          }
+        ]
+      },
+      "impact": "Generic protocol, stream, projection and container types collapse or become unresolved identifiers; type-level validation cannot be reproduced mechanically."
+    },
+    {
+      "id": "U006",
+      "severity": "high",
+      "category": "semantic conversion risk",
+      "construct": "Complex TypeScript type algebra is rendered as naive names or serde_json::Value",
+      "count": 325,
+      "denominator": 385,
+      "evidence": {
+        "tool_lines": [
+          "rust/tools/ts2rust-skeleton.mjs:30-54",
+          "rust/tools/ts2rust-skeleton.mjs:89-97"
+        ],
+        "category_hit_counts": {
+          "generic_instantiation": 176,
+          "brand_or_opaque": 30,
+          "non_literal_union": 154,
+          "indexed_access": 78,
+          "tuple_or_array": 93,
+          "intersection": 26,
+          "conditional_or_infer": 42,
+          "keyof_typeof": 50,
+          "mapped_type": 18
+        },
+        "examples": {
+          "generic_instantiation": [
+            {
+              "path": "packages/account/deepseek-account/src/types.ts",
+              "line": 16,
+              "declaration": "SignInAttemptId",
+              "aliasType": "Branded<'SignInAttemptId'>"
+            },
+            {
+              "path": "packages/account/deepseek-account/src/types.ts",
+              "line": 52,
+              "declaration": "AccountUserId",
+              "aliasType": "Branded<'AccountUserId'>"
+            }
+          ],
+          "brand_or_opaque": [
+            {
+              "path": "packages/account/deepseek-account/src/types.ts",
+              "line": 16,
+              "declaration": "SignInAttemptId",
+              "aliasType": "Branded<'SignInAttemptId'>"
+            },
+            {
+              "path": "packages/account/deepseek-account/src/types.ts",
+              "line": 52,
+              "declaration": "AccountUserId",
+              "aliasType": "Branded<'AccountUserId'>"
+            }
+          ],
+          "non_literal_union": [
+            {
+              "path": "packages/account/deepseek-auth/src/index.ts",
+              "line": 47,
+              "declaration": "DeepSeekAuthErrorCode",
+              "aliasType": "| 'DUPLICATE_CONNECTION' /** The configured API key is blank or cannot travel in an HTTP header. */ | 'INVALID_CREDENTIAL' /** The connection of the kind"
+            },
+            {
+              "path": "packages/account/deepseek-auth/src/types.ts",
+              "line": 12,
+              "declaration": "DeepSeekAuthBilling",
+              "aliasType": "'auto' | DeepSeekAuthKind"
+            }
+          ],
+          "indexed_access": [
+            {
+              "path": "packages/api/gateway/src/access.ts",
+              "line": 18,
+              "declaration": "ResourceIds",
+              "aliasType": "readonly unknown[] | 'invalid'"
+            },
+            {
+              "path": "packages/api/gateway/src/client/index.ts",
+              "line": 632,
+              "declaration": "InvokeRemote",
+              "aliasType": "( direct: DirectMethod | undefined, scoped: ScopedMethod | undefined, callerCtx: Context, args: readonly unknown[], ) => Promise<RemoteResult<unknown>>"
+            }
+          ],
+          "tuple_or_array": [
+            {
+              "path": "packages/api/gateway/src/access.ts",
+              "line": 18,
+              "declaration": "ResourceIds",
+              "aliasType": "readonly unknown[] | 'invalid'"
+            },
+            {
+              "path": "packages/api/gateway/src/client/index.ts",
+              "line": 632,
+              "declaration": "InvokeRemote",
+              "aliasType": "( direct: DirectMethod | undefined, scoped: ScopedMethod | undefined, callerCtx: Context, args: readonly unknown[], ) => Promise<RemoteResult<unknown>>"
+            }
+          ],
+          "intersection": [
+            {
+              "path": "packages/api/gateway/src/client/index.ts",
+              "line": 875,
+              "declaration": "MarkedConnectionStreamFailure",
+              "aliasType": "Error & { readonly dshRemoteStreamFailure?: | { readonly kind: 'remote'; readonly code: string; readonly details: object } | { readonly kind: 'carrier"
+            },
+            {
+              "path": "packages/api/session-controller/src/client/contract/session.ts",
+              "line": 174,
+              "declaration": "SessionFace",
+              "aliasType": "ISession & ObservableSnapshot<SessionSnapshot>"
+            }
+          ],
+          "conditional_or_infer": [
+            {
+              "path": "packages/api/gateway/src/client/journal-stream.ts",
+              "line": 17,
+              "declaration": "RemoteJournalFrame",
+              "aliasType": "| { readonly type: 'opened'; readonly cursor: Cursor; readonly page: Page } | { readonly type: 'entry'; readonly entry: Entry } | ([Notification] extends [n"
+            },
+            {
+              "path": "packages/api/gateway/src/client/journal-stream.ts",
+              "line": 25,
+              "declaration": "RemoteJournalChange",
+              "aliasType": "| { readonly type: 'replace' readonly page: Page readonly entries: readonly Entry[] readonly hasMore: boolean } | { readonly type: 'prep"
+            }
+          ],
+          "keyof_typeof": [
+            {
+              "path": "packages/api/gateway/src/client/remote-events.ts",
+              "line": 54,
+              "declaration": "RemoteEventReplyOutcome",
+              "aliasType": "| { readonly kind: 'result'; readonly value: unknown } | { readonly kind: 'next' } | { readonly kind: 'rejected'; readonly error: ReturnType<typeof projectR"
+            },
+            {
+              "path": "packages/api/remote-access/src/client/mount.ts",
+              "line": 27,
+              "declaration": "RemoteEndpoint",
+              "aliasType": "Extract<keyof TypertRemoteMap, string>"
+            }
+          ],
+          "mapped_type": [
+            {
+              "path": "packages/api/remote-access/src/types.ts",
+              "line": 60,
+              "declaration": "RemoteAccessBinding",
+              "aliasType": "{ [K in RemoteAccessResourceKind]: { readonly role: RemoteAccessRole<K> readonly resource: RemoteAccessResourceOf<K> /** Without a condition, the"
+            },
+            {
+              "path": "packages/llm/llm/src/message.ts",
+              "line": 223,
+              "declaration": "NewMessage",
+              "aliasType": "{ [Role in keyof MessageRoleMap]: Omit<MessageRoleMap[Role], 'id'> }[keyof MessageRoleMap]"
+            }
+          ]
+        }
+      },
+      "impact": "Unions, intersections, mapped types, conditional types, keyof/typeof and indexed access lose wire-shape or type-safety information. Count is category hits, not unique aliases."
+    },
+    {
+      "id": "U007",
+      "severity": "high",
+      "category": "skeleton validity gap",
+      "construct": "Generated Rust names collide because all files are flattened without modules or namespaces",
+      "count": 51,
+      "denominator": 2514,
+      "evidence": {
+        "duplicate_type_names": {
+          "Config": [
+            "packages/account/deepseek-account/src/index.ts",
+            "packages/api/gateway/src/index.ts",
+            "packages/api/job-controller/src/index.ts",
+            "packages/api/session-controller/src/index.ts",
+            "packages/api/terminal-controller/src/index.ts",
+            "packages/api/workspace-controller/src/index.ts",
+            "packages/api/workspace-files/src/index.ts",
+            "packages/attachment/attachment-local/src/index.ts"
+          ],
+          "FileAttachmentRef": [
+            "packages/attachment/attachment/src/types.ts",
+            "packages/llm/token-meter/src/route-pricing.ts",
+            "packages/llm/token-meter/src/surface-fold.ts"
+          ],
+          "ListingEntry": [
+            "packages/llm/llm-deepseek/src/listing.ts",
+            "packages/llm/llm-pi-ai/src/discovery.ts"
+          ],
+          "ModelReasoning": [
+            "packages/api/session-controller/src/types.ts",
+            "packages/llm/llm-pi-ai/src/catalog.ts"
+          ],
+          "Options": [
+            "packages/llm/llm-deepseek-api-key/src/config.ts",
+            "packages/llm/llm-deepseek/src/config.ts",
+            "packages/llm/llm-pi-ai/src/config.ts"
+          ],
+          "PackageManifest": [
+            "packages/llm/plugin-package-inventory-deepseek/src/index.ts",
+            "packages/sdk/client/src/launch.ts"
+          ],
+          "PromptContentPart": [
+            "packages/api/session-controller/src/types.ts",
+            "packages/attachment/attachment/src/types.ts"
+          ],
+          "ProviderData": [
+            "packages/llm/llm-pi-ai/scripts/gen-provider-data.ts",
+            "packages/llm/llm-pi-ai/src/provider-data.generated.ts"
+          ],
+          "RemoteEventQueue": [
+            "packages/api/gateway/src/index.ts",
+            "packages/api/remotes/src/index.ts"
+          ],
+          "RemoteStream": [
+            "packages/api/gateway/src/client/remote-stream.ts",
+            "packages/typert/protocol/src/types.ts"
+          ],
+          "ResolvedConfig": [
+            "packages/api/gateway/src/index.ts",
+            "packages/api/session-controller/src/index.ts",
+            "packages/api/workspace-controller/src/index.ts",
+            "packages/host/webserver/src/index.ts",
+            "packages/typert/loader/src/index.ts"
+          ],
+          "ResolvedDeepSeekOptions": [
+            "packages/llm/llm-deepseek-api-key/src/config.ts",
+            "packages/llm/llm-deepseek/src/config.ts"
+          ],
+          "SessionSummary": [
+            "packages/api/session-controller/src/client/sessions/service.ts",
+            "packages/api/session-controller/src/types.ts"
+          ],
+          "TypertFace": [
+            "packages/typert/generator/src/model.ts",
+            "packages/typert/registry/src/types.ts"
+          ],
+          "WorkspaceController": [
+            "packages/api/workspace-controller/src/client/service.ts",
+            "packages/api/workspace-controller/src/index.ts"
+          ]
+        },
+        "duplicate_function_names_after_snake_case": {
+          "abort_error": [
+            "packages/interaction/commands/src/index.ts",
+            "packages/sdk/protocol/src/transport.ts"
+          ],
+          "abort_reason": [
+            "packages/attachment/attachment-local/src/index.ts",
+            "packages/llm/llm-deepseek/src/file-store.ts"
+          ],
+          "apply": [
+            "packages/acp/acp/src/index.ts",
+            "packages/api/gateway/src/client/index.ts",
+            "packages/api/job-controller/src/client/index.ts",
+            "packages/api/remote-access/src/client/index.ts",
+            "packages/api/remotes/src/client/index.ts",
+            "packages/api/remotes/src/index.ts",
+            "packages/api/session-controller/src/client/index.ts",
+            "packages/api/terminal-controller/src/client/index.ts"
+          ],
+          "assert_json_value": [
+            "packages/api/gateway/src/index.ts",
+            "packages/credentials/credentials-local/src/index.ts"
+          ],
+          "assert_never": [
+            "packages/api/remote-access/src/client/state.ts",
+            "packages/api/remote-access/src/index.ts",
+            "packages/api/workspace-controller/src/client/index.ts",
+            "packages/api/workspace-controller/src/index.ts",
+            "packages/api/workspace-files/src/client/change-feed.ts",
+            "packages/host/directory-picker-native/src/win32-dialog.ts",
+            "packages/host/open-in-app/src/resolver.ts",
+            "packages/host/webserver/src/injections.ts"
+          ],
+          "capacity": [
+            "packages/llm/llm-deepseek/src/listing.ts",
+            "packages/llm/llm-pi-ai/src/discovery.ts"
+          ],
+          "deep_seek_file_scope": [
+            "packages/llm/llm-deepseek/src/file-id.ts",
+            "packages/llm/llm-deepseek/src/file-id.ts",
+            "packages/llm/llm-deepseek/src/upload-index.ts"
+          ],
+          "digest": [
+            "packages/attachment/attachment-local/src/request-image.ts",
+            "packages/attachment/attachment-local/src/store.ts"
+          ],
+          "endpoint_of": [
+            "packages/api/gateway/src/client/index.ts",
+            "packages/api/gateway/src/index.ts"
+          ],
+          "error_message": [
+            "packages/api/workspace-controller/src/commands.ts",
+            "packages/api/workspace-controller/src/directory-picker.ts",
+            "packages/llm/llm/src/adapter-failure.ts",
+            "packages/sdk/client/src/client.ts"
+          ],
+          "exact_keys": [
+            "packages/api/gateway/src/stream-protocol.ts",
+            "packages/llm/llm/src/assistant-stream.ts"
+          ],
+          "extension": [
+            "packages/llm/llm-deepseek/src/file-store.ts",
+            "packages/llm/llm/src/content.ts"
+          ],
+          "first_sentence": [
+            "packages/typert/generator/src/analyzer.ts",
+            "packages/typert/generator/src/cordis-catalog.ts"
+          ],
+          "internal_error": [
+            "packages/acp/acp/src/index.ts",
+            "packages/acp/acp/src/session.ts"
+          ],
+          "invalid_params": [
+            "packages/acp/acp/src/index.ts",
+            "packages/acp/acp/src/session.ts"
+          ],
+          "is_aborted": [
+            "packages/api/gateway/src/client/remote-stream.ts",
+            "packages/api/settings-controller/src/index.ts"
+          ],
+          "is_record": [
+            "packages/api/gateway/src/stream-protocol.ts",
+            "packages/api/remote-access/src/client/state.ts",
+            "packages/host/authentication-token/src/browser-auth.ts",
+            "packages/interaction/user-questions/src/index.ts",
+            "packages/interaction/user-questions/src/projection.ts",
+            "packages/sdk/client/src/client.ts",
+            "packages/typert/generator/src/tsdown-plugin.ts"
+          ],
+          "message_of": [
+            "packages/api/settings-controller/src/index.ts",
+            "packages/host/directory-picker-browse/src/index.ts"
+          ],
+          "package_export_specifier": [
+            "packages/typert/generator/src/analyzer.ts",
+            "packages/typert/generator/src/emitter.ts"
+          ],
+          "parse_record": [
+            "packages/credentials/credentials-local/src/index.ts",
+            "packages/llm/llm-deepseek/src/upload-index.ts"
+          ]
+        }
+      },
+      "impact": "Even as scaffolding, concatenating all packages into single files is not compilable and hides crate/unit boundaries."
+    },
+    {
+      "id": "U008",
+      "severity": "medium",
+      "category": "extractor coverage gap",
+      "construct": "Re-export declarations and default export assignments are captured only as raw text and not modeled in API surface",
+      "count": 325,
+      "denominator": 325,
+      "evidence": {
+        "tool_lines": [
+          "rust/tools/ts2rust-extract.mjs:104-127"
+        ],
+        "examples": [
+          {
+            "path": "packages/account/deepseek-account/src/index.ts",
+            "line": 20,
+            "declaration": "ExportDeclaration",
+            "snippet": "export type * from './types.ts'"
+          },
+          {
+            "path": "packages/account/deepseek-auth/src/index.ts",
+            "line": 28,
+            "declaration": "ExportDeclaration",
+            "snippet": "export type * from './types.ts'"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/index.ts",
+            "line": 871,
+            "declaration": "ExportAssignment",
+            "snippet": "export default DeepSeekAccount"
+          },
+          {
+            "path": "packages/account/deepseek-auth/src/index.ts",
+            "line": 257,
+            "declaration": "ExportAssignment",
+            "snippet": "export default DeepSeekAuth"
+          }
+        ]
+      },
+      "impact": "Public package API composition cannot be checked mechanically against the TypeScript barrel exports."
+    },
+    {
+      "id": "U009",
+      "severity": "medium",
+      "category": "semantic conversion risk",
+      "construct": "Branded/opaque types are erased by naive type rendering",
+      "count": 113,
+      "denominator": 113,
+      "evidence": {
+        "examples": [
+          {
+            "path": "packages/account/deepseek-account/src/types.ts",
+            "line": 3,
+            "snippet": "brand' import type { JsonValue } from '@deepseek-ai/dsh-util-values' /** Identity of the requesting UI for one account operation; the Host derives Platform request headers from it"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/types.ts",
+            "line": 16,
+            "snippet": "Branded<'SignInAttemptId'> /** * Safe failure codes rendered through the caller's locale dictionary. * `no-response`: fetch returned no Response; `network`: HTTP or account-detai"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/types.ts",
+            "line": 52,
+            "snippet": "Branded<'AccountUserId'> /** Display identity; contacts retain Platform masking. */ export interface AccountProfile { readonly id: AccountUserId | null readonly name: string |"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/types.ts",
+            "line": 73,
+            "snippet": "Branded<'AccountNotificationId'> /** Presentation, any non-dismiss action click, or explicit dismissal; independent of backend consumption. */ export type AccountNotificationEvent"
+          },
+          {
+            "path": "packages/acp/acp/src/index.ts",
+            "line": 19,
+            "snippet": "brand' import { errorChain } from '@deepseek-ai/dsh-llm' import { agent as createAcpAgentApp, methods, ndJsonStream, PROTOCOL_VERSION, RequestError, type AgentContext,"
+          }
+        ]
+      },
+      "impact": "Cross-boundary identifiers lose compile-time distinction exactly where repository rules require branded opaque IDs."
+    },
+    {
+      "id": "U010",
+      "severity": "medium",
+      "category": "semantic conversion risk",
+      "construct": "Async iterable/generator/stream semantics have no Rust type mapping",
+      "count": 379,
+      "denominator": 379,
+      "evidence": {
+        "examples": [
+          {
+            "path": "packages/account/deepseek-account/src/index.ts",
+            "line": 628,
+            "snippet": "async *watchExpiry(signal: AbortSignal): AsyncIterable<'session-expired'> { const lifetime = AbortSignal.any([signal, this.logoutLifetime.signal]) let pending = 0 let w"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/index.ts",
+            "line": 628,
+            "snippet": "AsyncIterable<'session-expired'> { const lifetime = AbortSignal.any([signal, this.logoutLifetime.signal]) let pending = 0 let wake: (() => void) | undefined const s"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/index.ts",
+            "line": 637,
+            "snippet": "yield 'session-expired'; continue } await new Promise<void>((resolve) => { wake = resolve }) } } finally { stop() lifetime.removeEventListener('abort'"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/index.ts",
+            "line": 652,
+            "snippet": "AsyncIterable<AccountUpdate> { return this.observeUpdates(signal, includeIdentityChanges) } /** * Stream account state without the Host-only identity subscription optio"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/index.ts",
+            "line": 662,
+            "snippet": "AsyncIterable<AccountUpdate> { return this.observeUpdates(signal, false) } private async *observeUpdates(signal: AbortSignal, includeIdentityChanges: boolean): AsyncIterab"
+          }
+        ]
+      },
+      "impact": "Promise unwrapping is insufficient for backpressure, cancellation, ordering and incremental yield behavior."
+    },
+    {
+      "id": "U011",
+      "severity": "medium",
+      "category": "skeleton validity gap",
+      "construct": "All TypeScript numbers map to f64 and some generated member names are Rust keywords",
+      "count": 723,
+      "denominator": 723,
+      "evidence": {
+        "tool_lines": [
+          "rust/tools/ts2rust-skeleton.mjs:36-38"
+        ],
+        "rust_keyword_members": [
+          {
+            "path": "packages/account/deepseek-account/src/client-metadata.ts",
+            "declaration": "mergePlatformCookies",
+            "member": "override",
+            "kind": "parameter"
+          },
+          {
+            "path": "packages/account/deepseek-account/src/types.ts",
+            "declaration": "AccountUpdate",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/gateway/src/client/index.ts",
+            "declaration": "LoaderReadiness",
+            "member": "await",
+            "kind": "MethodSignature"
+          },
+          {
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "declaration": "RemoteEventReadyFrame",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "declaration": "RemoteEventEmitFrame",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "declaration": "RemoteEventInvocationFrame",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "declaration": "RemoteEventCancellationFrame",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/job-controller/src/types.ts",
+            "declaration": "JobListFrame",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/session-controller/src/client/contract/events.ts",
+            "declaration": "AssistantLiveChunkEvent",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/session-controller/src/client/contract/events.ts",
+            "declaration": "SessionAssistantSettlementEntry",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/session-controller/src/client/contract/snapshot.ts",
+            "declaration": "PendingSubmissionImageAttachment",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/session-controller/src/client/contract/snapshot.ts",
+            "declaration": "PendingSubmissionFileAttachment",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/session-controller/src/client/sessions/facets.ts",
+            "declaration": "shiftRetention",
+            "member": "use",
+            "kind": "parameter"
+          },
+          {
+            "path": "packages/api/session-controller/src/client/sessions/session.ts",
+            "declaration": "scheduleFrame",
+            "member": "fn",
+            "kind": "parameter"
+          },
+          {
+            "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+            "declaration": "AssistantItem",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/session-controller/src/types.ts",
+            "declaration": "SessionEventEntry",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/session-controller/src/types.ts",
+            "declaration": "SessionWireEvent",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/terminal-controller/src/types.ts",
+            "declaration": "TerminalRetentionFrame",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/workspace-files/src/types.ts",
+            "declaration": "WorkspaceDirectoryEntry",
+            "member": "type",
+            "kind": "PropertySignature"
+          },
+          {
+            "path": "packages/api/workspace-files/src/types.ts",
+            "declaration": "WorkspaceFileSearchMatch",
+            "member": "type",
+            "kind": "PropertySignature"
+          }
+        ],
+        "rust_keyword_member_count": 76
+      },
+      "impact": "Identifiers, counts, byte sizes, timestamps and integer protocol fields lose range/exactness; keyword fields can make skeletons invalid Rust."
+    },
+    {
+      "id": "U012",
+      "severity": "medium",
+      "category": "pipeline determinism/evidence gap",
+      "construct": "IR embeds wall-clock generatedAt and no input/config hash or parse diagnostics",
+      "count": 1,
+      "denominator": 1,
+      "evidence": {
+        "tool_lines": [
+          "rust/tools/ts2rust-extract.mjs:133-138"
+        ],
+        "generatedAt": "2026-11-28T03:43:43.994Z"
+      },
+      "impact": "Byte-for-byte output is not deterministic and parse/extraction quality cannot be audited from the IR itself."
+    },
+    {
+      "id": "U013",
+      "severity": "low",
+      "category": "pipeline scope/noise gap",
+      "construct": "Assigned non-src build/config/generator files are converted as if they were implementation source",
+      "count": 16,
+      "denominator": 343,
+      "evidence": {
+        "examples": [
+          "packages/api/gateway/tsdown.config.ts",
+          "packages/api/job-controller/tsdown.config.ts",
+          "packages/api/remote-access/tsdown.config.ts",
+          "packages/api/remotes/tsdown.config.ts",
+          "packages/api/session-controller/tsdown.config.ts",
+          "packages/api/terminal-controller/tsdown.config.ts",
+          "packages/api/workspace-controller/tsdown.config.ts",
+          "packages/api/workspace-files/tsdown.config.ts"
+        ]
+      },
+      "impact": "Coverage denominators mix implementation migration with packaging scripts; lane reporting should separate them."
+    }
+  ]
+}

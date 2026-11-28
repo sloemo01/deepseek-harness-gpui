@@ -1,0 +1,873 @@
+{
+  "schema": "dsh-vm3-unhandled-constructs-v1",
+  "lane": "experimental-a",
+  "baseline": {
+    "rewrite_commit": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+    "lane_definition": "rust/migration/lanes.json:2395"
+  },
+  "constructs": [
+    {
+      "id": "input-file-exclusion-css-native",
+      "severity": "high",
+      "category": "extractor-input-coverage",
+      "count": 30,
+      "metrics": {
+        "files": 30,
+        "lines": 4263,
+        "bytes": 143007,
+        "extensions": {
+          ".css": 29,
+          ".py": 1
+        }
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust_bundle.py:50 keeps only .ts/.tsx/.js/.mjs before extraction"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/client-ui-cot-translation/src/client/Translation.module.css",
+          "lines": 20,
+          "bytes": 1412,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/BaseMenu.module.css",
+          "lines": 133,
+          "bytes": 2467,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ChangeRequestOverview.module.css",
+          "lines": 196,
+          "bytes": 3846,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ChangedFiles.module.css",
+          "lines": 30,
+          "bytes": 2655,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ChangesLoading.module.css",
+          "lines": 110,
+          "bytes": 1981,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/CommitMenu.module.css",
+          "lines": 139,
+          "bytes": 2442,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/FileLabel.module.css",
+          "lines": 53,
+          "bytes": 917,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/FileTreePane.module.css",
+          "lines": 10,
+          "bytes": 1011,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/Forge.module.css",
+          "lines": 482,
+          "bytes": 10757,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/LensFilter.module.css",
+          "lines": 87,
+          "bytes": 1573,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/RefreshGlyph.module.css",
+          "lines": 22,
+          "bytes": 458,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ReviewComposer.module.css",
+          "lines": 31,
+          "bytes": 4053,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ReviewControls.module.css",
+          "lines": 201,
+          "bytes": 4007,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ReviewThreads.module.css",
+          "lines": 350,
+          "bytes": 8131,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/SessionList.module.css",
+          "lines": 85,
+          "bytes": 1647,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/SubmitReview.module.css",
+          "lines": 26,
+          "bytes": 1896,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ThreadList.module.css",
+          "lines": 218,
+          "bytes": 4509,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/WorktreeNameDialog.module.css",
+          "lines": 53,
+          "bytes": 937,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/WorktreeSettings.module.css",
+          "lines": 29,
+          "bytes": 500,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-stats/src/client/stats.module.css",
+          "lines": 965,
+          "bytes": 19161,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/client-ui-voice-input/src/client/VoiceInput.module.css",
+          "lines": 55,
+          "bytes": 4291,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/cua-macos/native/build_app.py",
+          "lines": 141,
+          "bytes": 6863,
+          "extension": ".py"
+        },
+        {
+          "path": "packages/experimental/deepseek-chat-import/src/client/ImportSessions.module.css",
+          "lines": 166,
+          "bytes": 3140,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/liveshare/src/client/ShareAction.module.css",
+          "lines": 21,
+          "bytes": 437,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/liveshare/src/client/user-origin.module.css",
+          "lines": 13,
+          "bytes": 496,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/liveshare/src/client/viewer-brand.module.css",
+          "lines": 61,
+          "bytes": 1266,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/liveshare/src/client/viewer-seat.module.css",
+          "lines": 28,
+          "bytes": 492,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/liveshare/src/client/viewer-status-banner.module.css",
+          "lines": 8,
+          "bytes": 443,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/session-inspector/src/client/views/inspector.module.css",
+          "lines": 181,
+          "bytes": 9044,
+          "extension": ".css"
+        },
+        {
+          "path": "packages/experimental/timeline/src/client/timeline.css",
+          "lines": 349,
+          "bytes": 42175,
+          "extension": ".css"
+        }
+      ],
+      "impact": "29 exact CSS render contracts and one macOS native build helper never enter bundle-manifest.json, IR, skeleton-index, or JSX mapping.",
+      "recommendation": "Split source-code extraction from asset carrying: include byte-exact asset manifests and native helper files in the lane bundle, or explicitly classify them as non-code inputs."
+    },
+    {
+      "id": "remote-decorators-dropped",
+      "severity": "critical",
+      "category": "extractor-coverage-gap",
+      "count": 76,
+      "metrics": {
+        "decorator_lines": 76,
+        "files": 5
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:27-29 records only type/modifier text; no decorator extraction exists",
+        "rust/tools/ts2rust-extract.mjs:85-93 records member bodies/modifiers but not decorators"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 43,
+          "text": "@Remote"
+        },
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 53,
+          "text": "@Remote({ mode: 'stream' })"
+        },
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 63,
+          "text": "@Remote"
+        },
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 71,
+          "text": "@Remote"
+        },
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 79,
+          "text": "@Remote"
+        },
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 88,
+          "text": "@Remote"
+        },
+        {
+          "path": "packages/experimental/claude-code-mods/src/index.ts",
+          "line": 494,
+          "text": "@Remote({ mode: 'stream' })"
+        },
+        {
+          "path": "packages/experimental/claude-code-mods/src/index.ts",
+          "line": 506,
+          "text": "@Remote"
+        },
+        {
+          "path": "packages/experimental/client-ui-cot-translation/src/index.ts",
+          "line": 46,
+          "text": "@Remote"
+        },
+        {
+          "path": "packages/experimental/client-ui-cot-translation/src/index.ts",
+          "line": 63,
+          "text": "@Remote"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/index.ts",
+          "line": 264,
+          "text": "@Remote({ mode: 'stream' })"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/index.ts",
+          "line": 281,
+          "text": "@Remote({ mode: 'stream' })"
+        }
+      ],
+      "impact": "@Remote and stream-mode metadata have no structured IR representation, so host/client RPC exposure can silently disappear in a port.",
+      "recommendation": "Extract decorator expression text and arguments for classes/members/parameters and expose them in skeleton metadata."
+    },
+    {
+      "id": "variable-statement-kind-mismatch",
+      "severity": "critical",
+      "category": "skeleton-rendering-gap",
+      "count": 739,
+      "metrics": {
+        "variable_declarations": 739,
+        "function_like_initializers": 65,
+        "arrow_tokens_inside_initializers": 142,
+        "zod_object_initializers": 72,
+        "variable_statements": 739
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:23 uses TypeScript enum reverse lookup, which emits FirstStatement for variable statements in this lane",
+        "rust/tools/ts2rust-skeleton.mjs:99-106 renders only FunctionDeclaration or literal VariableStatement and otherwise returns null"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/cua/src/application-access.ts",
+          "line": 14,
+          "text": "export const ApplicationAuthorizationResult = z.object({"
+        },
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 30,
+          "text": "static Config: z<Config> = z.object({"
+        }
+      ],
+      "impact": "Runtime schemas, constants, arrow-function exports, plugin configuration and object-shaped service factories are absent from both skeletons even though the IR stores their initializers.",
+      "recommendation": "Normalize ts.isVariableStatement to a stable kind string instead of relying on reverse enum naming, then render constants and function-valued variables explicitly."
+    },
+    {
+      "id": "class-implementations-not-rendered",
+      "severity": "critical",
+      "category": "skeleton-rendering-gap",
+      "count": 136,
+      "metrics": {
+        "classes": 136,
+        "methods": 875,
+        "constructors": 110,
+        "properties": 571,
+        "get_accessors": 17
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:119-120 preserves class members in IR",
+        "rust/tools/ts2rust-skeleton.mjs:116-121 renders interfaces/enums/type aliases/top-level functions only; no ClassDeclaration branch exists"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/browser-use-runtime/src/index.ts",
+          "line": 70,
+          "text": "export class SessionResources<T> {"
+        },
+        {
+          "path": "packages/experimental/cua/src/application-access.ts",
+          "line": 41,
+          "text": "export class ApplicationAccess {"
+        }
+      ],
+      "impact": "Most lifecycle, disposal, service registration and state-machine behavior in the lane has no skeleton anchor.",
+      "recommendation": "Render struct/impl skeletons for class state, constructors, methods, getters, static configuration and disposal paths, preserving privacy and ownership notes."
+    },
+    {
+      "id": "interface-callable-members-omitted",
+      "severity": "high",
+      "category": "extractor-and-skeleton-gap",
+      "count": 249,
+      "metrics": {
+        "property_signatures": 2319,
+        "method_signatures": 239,
+        "call_signatures": 9,
+        "index_signatures": 1,
+        "promise_returning_method_signatures": 118
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:85-93 does not collect parameters for MethodSignature nodes",
+        "rust/tools/ts2rust-skeleton.mjs:59-66 renders only named PropertySignature members"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/client-ui-forge/src/lenses.ts",
+          "line": 32,
+          "text": "track<T>(run: Promise<T>): Promise<T>"
+        }
+      ],
+      "impact": "Service interfaces collapse into data structs; callable capability seams and promise-returning contracts are structurally absent.",
+      "recommendation": "Extract method parameters/return types for MethodSignature and render trait methods or explicit closure fields with object-safety review."
+    },
+    {
+      "id": "generics-erased",
+      "severity": "critical",
+      "category": "semantic-type-conversion-risk",
+      "count": 58,
+      "metrics": {
+        "InterfaceDeclaration": 8,
+        "FunctionDeclaration": 31,
+        "ClassDeclaration": 9,
+        "TypeAliasDeclaration": 10
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:110 does not record typeParameters",
+        "rust/tools/ts2rust-skeleton.mjs:56-67 and 99-105 render names/signatures without generic parameter lists"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/browser-use-runtime/src/index.ts",
+          "line": 14,
+          "text": "export interface OwnedSessionResource<T> {"
+        },
+        {
+          "path": "packages/experimental/browser-use-runtime/src/index.ts",
+          "line": 51,
+          "text": "function awaitOperation<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/lenses.ts",
+          "line": 32,
+          "text": "track<T>(run: Promise<T>): Promise<T>"
+        }
+      ],
+      "generated_evidence": [
+        {
+          "path": "types.generated.rs",
+          "line": null,
+          "text": "pub struct OwnedSessionResource { pub value: T, ... } \u2014 T is undeclared"
+        }
+      ],
+      "impact": "Generated skeletons contain undeclared type parameters or erase type safety at exactly the ownership/resource seams.",
+      "recommendation": "Preserve type parameter names, constraints and defaults in IR; render Rust generics and variance/lifetime implications explicitly."
+    },
+    {
+      "id": "union-intersection-brand-type-corruption",
+      "severity": "critical",
+      "category": "semantic-type-conversion-risk",
+      "count": 217,
+      "metrics": {
+        "total": 316,
+        "union": 174,
+        "intersection": 43,
+        "function_type": 36,
+        "object_literal": 14,
+        "typeof": 7,
+        "branded": 8
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-skeleton.mjs:34 removes union branches textually but does not construct sum types",
+        "rust/tools/ts2rust-skeleton.mjs:52 concatenates the leading identifier of unknown types",
+        "rust/tools/ts2rust-skeleton.mjs:89-97 falls back to a single Rust type alias for non-literal unions"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/webworker-runtime/src/transport/frames.ts",
+          "line": 59,
+          "text": "export type TunnelInboundFrame ="
+        },
+        {
+          "path": "packages/experimental/cua/src/application-types.ts",
+          "line": 5,
+          "text": "export type CuaApplicationId = Branded<'CuaApplicationId'>"
+        },
+        {
+          "path": "packages/util/brand/src/index.ts",
+          "line": 18,
+          "text": "export type Branded<B extends string> = string & { readonly [BRAND]: B }"
+        }
+      ],
+      "generated_evidence": [
+        {
+          "generated_path": "types.generated.rs",
+          "generated_line": 7349,
+          "text": "pub type TunnelInboundFrame = TunnelInitFrameTunnelRequestFrameTunnelStreamOpenFrameTunnelStreamUplinkItemFrameTunnelStreamUplinkEndFrameTunnelAbortFrame;"
+        },
+        {
+          "generated_path": "types.generated.rs",
+          "generated_line": 2584,
+          "text": "pub type CuaApplicationId = Branded;"
+        },
+        {
+          "generated_path": "types.generated.rs",
+          "generated_line": 7989,
+          "text": "pub type Branded = StringReadonlyBRANDB;"
+        },
+        {
+          "generated_path": "types.generated.rs",
+          "generated_line": 98,
+          "text": "pub type BrowserMcpConfig = BrowserMcpLaunchConfigBrowserMcpAttachConfig;"
+        },
+        {
+          "generated_path": "types.generated.rs",
+          "generated_line": 45,
+          "text": "pub type BrowserSessionErrorCode = TypeofBROWSERSESSIONERRORCODESNumber;"
+        }
+      ],
+      "impact": "Discriminated wire unions become concatenated nonexistent type names, and compile-time brands/intersections become meaningless aliases.",
+      "recommendation": "Introduce an explicit type-conversion semantics layer for unions, intersections, typeof indexed access, branded newtypes and discriminated serde tags."
+    },
+    {
+      "id": "async-promise-stream-flattening",
+      "severity": "critical",
+      "category": "semantic-conversion-risk",
+      "count": 273,
+      "metrics": {
+        "top_level_promise_returning_functions": 155,
+        "nonasync_promise_returning_functions": 12,
+        "interface_method_promise_returns": 118,
+        "async_generator_constructs": 22,
+        "async_generator_files": 12,
+        "async_cancellation_pattern_lines": 447
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-skeleton.mjs:49 unwraps Promise<T> to T for every context",
+        "rust/tools/ts2rust-skeleton.mjs:104 marks only declarations already carrying async as async fn"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 54,
+          "text": "async *follow(signal: AbortSignal): AsyncIterable<SpeechCatalog> {"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/lenses.ts",
+          "line": 89,
+          "text": "async *follow(signal: AbortSignal): AsyncIterable<readonly ForgeRegisteredLens[]> {"
+        },
+        {
+          "path": "packages/experimental/browser-use-runtime/src/index.ts",
+          "line": 117,
+          "text": "run<R>(agent: Agent, signal: AbortSignal, operation: (resource: T, signal: AbortSignal) => Promise<R>): Promise<R> {"
+        },
+        {
+          "path": "packages/experimental/browser-use-runtime/src/index.ts",
+          "function": "awaitOperation",
+          "returnType": "Promise<T>"
+        },
+        {
+          "path": "packages/experimental/deepseek-chat-import/src/client/upload.ts",
+          "function": "uploadArchive",
+          "returnType": "Promise<UploadAnswer>"
+        },
+        {
+          "path": "packages/experimental/deepseek-chat-import/src/client/upload.ts",
+          "function": "sendWithXhr",
+          "returnType": "Promise<UploadAnswer>"
+        },
+        {
+          "path": "packages/experimental/inspector/src/client/inspection/realm.ts",
+          "function": "tryClaimSourceId",
+          "returnType": "Promise<(() => void) | undefined>"
+        },
+        {
+          "path": "packages/experimental/inspector/src/worker/bridge/endpoint.ts",
+          "function": "listen",
+          "returnType": "Promise<AddressInfo>"
+        }
+      ],
+      "impact": "Futures, cancellation signals, queued operations and AsyncIterable streams become synchronous-looking values or disappear entirely.",
+      "recommendation": "Model Promise as a future only where appropriate, never unwrap non-async returns silently, and map AsyncIterable/async generators to explicit Rust stream traits with cancellation semantics."
+    },
+    {
+      "id": "parameter-shape-distortion",
+      "severity": "high",
+      "category": "skeleton-rendering-gap",
+      "count": 101,
+      "metrics": {
+        "destructured_parameters": 101,
+        "files": 56,
+        "class_params": 1465,
+        "class_optional": 66,
+        "class_default": 30,
+        "class_variadic": 0,
+        "top_params": 2365,
+        "top_optional": 38,
+        "top_default": 61,
+        "top_variadic": 6
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-skeleton.mjs:102 snake-cases parameter name text without understanding object/array binding, defaults, optionality or rest syntax"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/claude-code-mods/examples/blast-radius/hooks/blast-radius.mjs",
+          "owner": "register",
+          "parameter": "{ waitArgv = [\"sleep\", \"0.25\"] }"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ActionToast.tsx",
+          "owner": "ActionToast",
+          "parameter": "{ useNotice, dismiss, t }"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/AttentionIndicator.tsx",
+          "owner": "AttentionIndicator",
+          "parameter": "{ usePanel, t }"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/BaseMenu.tsx",
+          "owner": "BaseMenu",
+          "parameter": "{ chosen, label, missing, visible, list, choose, t }"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ChangedFiles.tsx",
+          "owner": "Rows",
+          "parameter": "{ nodes, depth, done, props }"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ChangedFiles.tsx",
+          "owner": "Row",
+          "parameter": "{ node, depth, done, props }"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ChangedFiles.tsx",
+          "owner": "ChangedFilesMenu",
+          "parameter": "{ visible, loading = false, ...props }"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ChangesLoading.tsx",
+          "owner": "Column",
+          "parameter": "{ lines, offset }"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ChangesLoading.tsx",
+          "owner": "ChangesLoading",
+          "parameter": "{ split, t }"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/ChangesTabTitle.tsx",
+          "owner": "ChangesTabTitle",
+          "parameter": "{ useTabInfo, t }"
+        }
+      ],
+      "impact": "React/UI component props and hook options become single invalidly-named scalar parameters; defaults and optional arguments are lost.",
+      "recommendation": "Render destructured parameters as typed structs and preserve optional/default/variadic metadata in parameter models."
+    },
+    {
+      "id": "exports-module-augmentation-unstructured",
+      "severity": "high",
+      "category": "extractor-coverage-gap",
+      "count": 176,
+      "metrics": {
+        "export_declarations": 118,
+        "export_assignments": 21,
+        "module_declarations": 37
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-extract.mjs:123-124 stores module bodies as opaque text",
+        "rust/tools/ts2rust-extract.mjs:127 records declaration.name or kind, so variable and re-export inventories are ambiguous"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 10,
+          "text": "export type * from './types.ts'"
+        },
+        {
+          "path": "packages/experimental/api-speech-to-text/src/index.ts",
+          "line": 12,
+          "text": "declare module '@deepseek-ai/cordis' {"
+        },
+        {
+          "path": "packages/experimental/api-speech-to-text/src/types.ts",
+          "line": 5,
+          "text": "declare module '@deepseek-ai/dsh-typert-protocol' {"
+        }
+      ],
+      "impact": "Public API surface, service injection typing and wire error-detail augmentation cannot be reconstructed mechanically.",
+      "recommendation": "Parse export clauses/re-exports and module augmentation members structurally, including default exports and type-only exports."
+    },
+    {
+      "id": "single-file-name-collisions",
+      "severity": "high",
+      "category": "skeleton-rendering-gap",
+      "count": 98,
+      "metrics": {
+        "types": {
+          "rendered": 958,
+          "unique": 924,
+          "duplicate_name_count": 11,
+          "extra_duplicate_declarations": 34,
+          "top_duplicates": [
+            [
+              "Config",
+              17
+            ],
+            [
+              "Translate",
+              7
+            ],
+            [
+              "Entry",
+              4
+            ],
+            [
+              "ResolvedConfig",
+              3
+            ],
+            [
+              "Frame",
+              2
+            ],
+            [
+              "InspectorService",
+              2
+            ],
+            [
+              "ParseState",
+              2
+            ],
+            [
+              "Phase",
+              2
+            ],
+            [
+              "ViewerPageTarget",
+              2
+            ],
+            [
+              "ViewerSessionMode",
+              2
+            ],
+            [
+              "ViewerTargetWindow",
+              2
+            ]
+          ]
+        },
+        "functions": {
+          "rendered": 1403,
+          "unique": 1339,
+          "duplicate_name_count": 28,
+          "extra_duplicate_declarations": 64,
+          "top_duplicates": [
+            [
+              "apply",
+              25
+            ],
+            [
+              "assert_never",
+              7
+            ],
+            [
+              "render_error",
+              4
+            ],
+            [
+              "is_record",
+              3
+            ],
+            [
+              "location",
+              3
+            ],
+            [
+              "natural",
+              3
+            ],
+            [
+              "read_text",
+              3
+            ],
+            [
+              "register",
+              3
+            ],
+            [
+              "register_ui",
+              3
+            ],
+            [
+              "arguments_of",
+              2
+            ],
+            [
+              "build_native_executable",
+              2
+            ],
+            [
+              "describe_failure",
+              2
+            ]
+          ]
+        }
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-skeleton.mjs:114-127 concatenates every lane declaration into one types.generated.rs and one functions.generated.rs without module/package namespacing"
+      ],
+      "source_evidence": [
+        {
+          "path": "multiple packages",
+          "line": null,
+          "text": "Config renders 17 times; apply renders 25 times"
+        }
+      ],
+      "impact": "Even mechanically valid translations cannot compile as one Rust target and obscure package/crate ownership.",
+      "recommendation": "Emit per-package/per-source modules with stable paths or a manifest mapping rather than one lane-global file."
+    },
+    {
+      "id": "jsx-map-missing-style-and-assets",
+      "severity": "high",
+      "category": "rendering-gap",
+      "count": 194,
+      "metrics": {
+        "jsx_roots": 194,
+        "tsx_files": 57,
+        "css_files_excluded": 29,
+        "css_lines_excluded": 4122,
+        "css_bytes_excluded": 136144
+      },
+      "pipeline_evidence": [
+        "rust/tools/ts2rust-skeleton.mjs:123-126 serializes JSX trees as JSON comments only",
+        "rust/tools/TS2RUST.md:16 requires exact CSS/locale/assets even though CSS inputs are filtered out at ts2rust_bundle.py:50"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/Forge.module.css",
+          "line": null,
+          "text": "10,757 bytes excluded"
+        },
+        {
+          "path": "packages/experimental/timeline/src/client/timeline.css",
+          "line": null,
+          "text": "42,175 bytes excluded"
+        }
+      ],
+      "impact": "GPUI ports receive tree shape but lack exact layout, color, class-state and asset behavior needed for visual parity.",
+      "recommendation": "Bundle CSS/locale/asset files as first-class render oracles and connect JSX className usage to exact style rules."
+    },
+    {
+      "id": "oracle-evidence-uneven",
+      "severity": "medium",
+      "category": "missing-test-oracle-evidence",
+      "count": 7,
+      "metrics": {
+        "packages_with_executable_spec_or_e2e": 48,
+        "packages_without_executable_spec_or_e2e": 7,
+        "oracle_test_files": 818,
+        "executable_spec_or_e2e_files": 560,
+        "executable_ts_js_spec_or_e2e_files": 543,
+        "executable_python_test_or_e2e_files": 17,
+        "fixture_or_snapshot_files": 169
+      },
+      "pipeline_evidence": [
+        "rust/tools/TS2RUST.md:17 requires behavior fixtures, but the pipeline does not collect or score test evidence"
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/experimental/badge-skill-bundle",
+          "line": null,
+          "text": "no executable spec/e2e oracle found by validation scan"
+        },
+        {
+          "path": "packages/experimental/cot-translation-bundle",
+          "line": null,
+          "text": "no executable spec/e2e oracle found by validation scan"
+        },
+        {
+          "path": "packages/experimental/forge-bundle",
+          "line": null,
+          "text": "no executable spec/e2e oracle found by validation scan"
+        },
+        {
+          "path": "packages/experimental/plugin-market-bundle",
+          "line": null,
+          "text": "no executable spec/e2e oracle found by validation scan"
+        },
+        {
+          "path": "packages/experimental/session-search",
+          "line": null,
+          "text": "no executable spec/e2e oracle found by validation scan"
+        },
+        {
+          "path": "packages/experimental/session-titles-bundle",
+          "line": null,
+          "text": "no executable spec/e2e oracle found by validation scan"
+        },
+        {
+          "path": "packages/experimental/terminal-bundle",
+          "line": null,
+          "text": "no executable spec/e2e oracle found by validation scan"
+        }
+      ],
+      "impact": "Seven assigned packages have no direct executable oracle in the TypeScript checkout; 560 executable oracle files (543 TypeScript/JavaScript spec/e2e plus 17 Python native tests) elsewhere must be selected deliberately rather than assumed sufficient.",
+      "recommendation": "Create a lane fixture matrix keyed by package and behavior category before implementation, including explicit gaps for the seven oracle-less packages."
+    }
+  ]
+}

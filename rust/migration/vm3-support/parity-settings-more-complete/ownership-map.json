@@ -1,0 +1,1586 @@
+{
+  "baseline": "gpui-rust-rewrite@4e26708c6b",
+  "method": "lanes.json package ownership plus shared-support-assignments.json; unit placeholder status statically inspected in baseline. Runtime mount evidence independently checked in rust/apps/dsh-gpui.",
+  "packages": [
+    {
+      "source_package": "packages/client/ui-chat",
+      "migration_lane": "ui-conversation-tools",
+      "support_lane": "vm2-ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "declared_target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "loc": 19329,
+      "file_count": 127,
+      "units": [
+        {
+          "unit": "u115a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-chat/src/units/u115a"
+        },
+        {
+          "unit": "u115b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u115b"
+        },
+        {
+          "unit": "u115c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u115c"
+        },
+        {
+          "unit": "u116a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u116a"
+        },
+        {
+          "unit": "u116b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u116b"
+        },
+        {
+          "unit": "u116c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u116c"
+        },
+        {
+          "unit": "u116d",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u116d"
+        },
+        {
+          "unit": "u120a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u120a"
+        },
+        {
+          "unit": "u120b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u120b"
+        },
+        {
+          "unit": "u120c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u120c"
+        },
+        {
+          "unit": "u120d",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u120d"
+        },
+        {
+          "unit": "u122a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u122a"
+        },
+        {
+          "unit": "u122b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u122b"
+        },
+        {
+          "unit": "u122c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u122c"
+        },
+        {
+          "unit": "u126a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-chat/src/units/u126a"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-chat/src/chat-settings.ts",
+        "packages/client/ui-chat/src/client/index.ts",
+        "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx",
+        "packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx",
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.module.css",
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx",
+        "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx",
+        "packages/client/ui-chat/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-conversation",
+      "migration_lane": "ui-conversation-tools",
+      "support_lane": "vm2-ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "declared_target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "loc": 20514,
+      "file_count": 98,
+      "units": [
+        {
+          "unit": "u117a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-conversation/src/units/u117a"
+        },
+        {
+          "unit": "u117b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u117b"
+        },
+        {
+          "unit": "u117c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u117c"
+        },
+        {
+          "unit": "u118a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u118a"
+        },
+        {
+          "unit": "u118b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u118b"
+        },
+        {
+          "unit": "u119a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u119a"
+        },
+        {
+          "unit": "u119b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u119b"
+        },
+        {
+          "unit": "u119c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u119c"
+        },
+        {
+          "unit": "u121a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u121a"
+        },
+        {
+          "unit": "u121b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u121b"
+        },
+        {
+          "unit": "u121c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u121c"
+        },
+        {
+          "unit": "u125a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u125a"
+        },
+        {
+          "unit": "u125b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-conversation/src/units/u125b"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-conversation/src/client/conversation/location-index.ts",
+        "packages/client/ui-conversation/src/client/index.ts",
+        "packages/client/ui-conversation/src/client/locales.ts",
+        "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.module.css",
+        "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+        "packages/client/ui-conversation/src/index.ts",
+        "packages/client/ui-conversation/src/submission-settings.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/locale",
+      "migration_lane": "ui-foundation",
+      "support_lane": "vm1-ui-connection-theme",
+      "crate": "dsh-client-locale",
+      "target": "rust/crates/client/locale",
+      "declared_target_scope": "rust/crates/client/locale/src/units/u145a",
+      "loc": 1344,
+      "file_count": 19,
+      "units": [
+        {
+          "unit": "u145a",
+          "placeholder": false,
+          "path": "rust/crates/client/locale/src/units/u145a"
+        }
+      ],
+      "key_files": [
+        "packages/client/locale/src/client/index.ts",
+        "packages/client/locale/src/client/settings-store.ts",
+        "packages/client/locale/src/index.ts",
+        "packages/client/locale/src/locale-settings.ts",
+        "packages/client/locale/src/locales/index.ts",
+        "packages/client/locale/src/locales/settings.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/remote-connection",
+      "migration_lane": "ui-foundation",
+      "support_lane": "vm1-ui-connection-theme",
+      "crate": "dsh-client-remote-connection",
+      "target": "rust/crates/client/remote-connection",
+      "declared_target_scope": "rust/crates/client/remote-connection/src/units/u134a",
+      "loc": 3736,
+      "file_count": 33,
+      "units": [
+        {
+          "unit": "u134a",
+          "placeholder": true,
+          "path": "rust/crates/client/remote-connection/src/units/u134a"
+        },
+        {
+          "unit": "u134b",
+          "placeholder": true,
+          "path": "rust/crates/client/remote-connection/src/units/u134b"
+        },
+        {
+          "unit": "u134c",
+          "placeholder": true,
+          "path": "rust/crates/client/remote-connection/src/units/u134c"
+        }
+      ],
+      "key_files": [
+        "packages/client/remote-connection/src/anonymous/index.ts",
+        "packages/client/remote-connection/src/anonymous/locales.ts",
+        "packages/client/remote-connection/src/client/RemoteConnectionSection.module.css",
+        "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+        "packages/client/remote-connection/src/client/RemoteConnectionSettings.tsx",
+        "packages/client/remote-connection/src/client/index.ts",
+        "packages/client/remote-connection/src/client/locales.ts",
+        "packages/client/remote-connection/src/client/pairing-locales.ts",
+        "packages/client/remote-connection/src/index.ts",
+        "packages/client/remote-connection/src/login-locales.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-action-cards",
+      "migration_lane": "ui-foundation",
+      "support_lane": null,
+      "crate": "dsh-client-ui-action-cards",
+      "target": "rust/crates/client/ui-action-cards",
+      "declared_target_scope": "rust/crates/client/ui-action-cards/src/units/u142a",
+      "loc": 542,
+      "file_count": 11,
+      "units": [
+        {
+          "unit": "u142a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-action-cards/src/units/u142a"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-action-cards/src/client/SettingsRow.module.css",
+        "packages/client/ui-action-cards/src/client/SettingsRow.tsx",
+        "packages/client/ui-action-cards/src/client/index.ts",
+        "packages/client/ui-action-cards/src/client/locales.ts",
+        "packages/client/ui-action-cards/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-connector-account",
+      "migration_lane": "ui-foundation",
+      "support_lane": null,
+      "crate": "dsh-client-ui-connector-account",
+      "target": "rust/crates/client/ui-connector-account",
+      "declared_target_scope": "rust/crates/client/ui-connector-account/src/units/u139c",
+      "loc": 978,
+      "file_count": 10,
+      "units": [
+        {
+          "unit": "u139c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-connector-account/src/units/u139c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-connector-account/src/client/ConnectorAccount.module.css",
+        "packages/client/ui-connector-account/src/client/index.ts",
+        "packages/client/ui-connector-account/src/client/locales.ts",
+        "packages/client/ui-connector-account/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-entry-customization",
+      "migration_lane": "ui-foundation",
+      "support_lane": null,
+      "crate": "dsh-client-ui-entry-customization",
+      "target": "rust/crates/client/ui-entry-customization",
+      "declared_target_scope": "rust/crates/client/ui-entry-customization/src/units/u139c",
+      "loc": 266,
+      "file_count": 7,
+      "units": [
+        {
+          "unit": "u139c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-entry-customization/src/units/u139c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-entry-customization/src/client/index.ts",
+        "packages/client/ui-entry-customization/src/client/locales.ts",
+        "packages/client/ui-entry-customization/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-model-selection",
+      "migration_lane": "ui-foundation",
+      "support_lane": "support-ui-toolkit",
+      "crate": "dsh-client-ui-model-selection",
+      "target": "rust/crates/client/ui-model-selection",
+      "declared_target_scope": "rust/crates/client/ui-model-selection/src/units/u142b",
+      "loc": 2085,
+      "file_count": 12,
+      "units": [
+        {
+          "unit": "u142b",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-model-selection/src/units/u142b"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-model-selection/src/client/index.ts",
+        "packages/client/ui-model-selection/src/client/locales.ts",
+        "packages/client/ui-model-selection/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-permission-presets",
+      "migration_lane": "ui-foundation",
+      "support_lane": null,
+      "crate": "dsh-client-ui-permission-presets",
+      "target": "rust/crates/client/ui-permission-presets",
+      "declared_target_scope": "rust/crates/client/ui-permission-presets/src/units/u147b",
+      "loc": 1449,
+      "file_count": 12,
+      "units": [
+        {
+          "unit": "u147b",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-permission-presets/src/units/u147b"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-permission-presets/src/client/index.ts",
+        "packages/client/ui-permission-presets/src/client/locales.ts",
+        "packages/client/ui-permission-presets/src/client/settings-store.ts",
+        "packages/client/ui-permission-presets/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-shortcuts",
+      "migration_lane": "ui-foundation",
+      "support_lane": null,
+      "crate": "dsh-client-ui-shortcuts",
+      "target": "rust/crates/client/ui-shortcuts",
+      "declared_target_scope": "rust/crates/client/ui-shortcuts/src/units/u142c",
+      "loc": 1125,
+      "file_count": 12,
+      "units": [
+        {
+          "unit": "u142c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-shortcuts/src/units/u142c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-shortcuts/src/client/index.ts",
+        "packages/client/ui-shortcuts/src/client/locales.ts",
+        "packages/client/ui-shortcuts/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-theme",
+      "migration_lane": "ui-foundation",
+      "support_lane": "vm1-ui-connection-theme",
+      "crate": "dsh-client-ui-theme",
+      "target": "rust/crates/client/ui-theme",
+      "declared_target_scope": "rust/crates/client/ui-theme/src/units/u138a",
+      "loc": 2994,
+      "file_count": 27,
+      "units": [
+        {
+          "unit": "u138a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-theme/src/units/u138a"
+        },
+        {
+          "unit": "u138b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-theme/src/units/u138b"
+        },
+        {
+          "unit": "u138c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-theme/src/units/u138c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-theme/src/client/FontSettingsGroup.module.css",
+        "packages/client/ui-theme/src/client/FontSettingsGroup.tsx",
+        "packages/client/ui-theme/src/client/index.ts",
+        "packages/client/ui-theme/src/client/locales.ts",
+        "packages/client/ui-theme/src/client/settings-store.ts",
+        "packages/client/ui-theme/src/index.ts",
+        "packages/client/ui-theme/src/theme-settings.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-agent-preset",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-agent-preset",
+      "target": "rust/crates/client/ui-agent-preset",
+      "declared_target_scope": "rust/crates/client/ui-agent-preset/src/units/u154a",
+      "loc": 3272,
+      "file_count": 20,
+      "units": [
+        {
+          "unit": "u154a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-agent-preset/src/units/u154a"
+        },
+        {
+          "unit": "u154b",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-agent-preset/src/units/u154b"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-agent-preset/src/client/AgentPresetLabel.module.css",
+        "packages/client/ui-agent-preset/src/client/AgentPresetLabel.tsx",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSection.module.css",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+        "packages/client/ui-agent-preset/src/client/guide-locales.ts",
+        "packages/client/ui-agent-preset/src/client/index.ts",
+        "packages/client/ui-agent-preset/src/client/locales.ts",
+        "packages/client/ui-agent-preset/src/client/settings-store.ts",
+        "packages/client/ui-agent-preset/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-open-in-app",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-open-in-app",
+      "target": "rust/crates/client/ui-open-in-app",
+      "declared_target_scope": "rust/crates/client/ui-open-in-app/src/units/u169a",
+      "loc": 1684,
+      "file_count": 19,
+      "units": [
+        {
+          "unit": "u169a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-open-in-app/src/units/u169a"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-open-in-app/src/client/index.ts",
+        "packages/client/ui-open-in-app/src/client/locales.ts",
+        "packages/client/ui-open-in-app/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-plugin-manager",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-schedule-plugin-manager",
+      "crate": "dsh-client-ui-plugin-manager",
+      "target": "rust/crates/client/ui-plugin-manager",
+      "declared_target_scope": "rust/crates/client/ui-plugin-manager/src/units/u151a",
+      "loc": 10067,
+      "file_count": 22,
+      "units": [
+        {
+          "unit": "u151a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-plugin-manager/src/units/u151a"
+        },
+        {
+          "unit": "u151b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-plugin-manager/src/units/u151b"
+        },
+        {
+          "unit": "u153a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-plugin-manager/src/units/u153a"
+        },
+        {
+          "unit": "u153b",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-plugin-manager/src/units/u153b"
+        },
+        {
+          "unit": "u153c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-plugin-manager/src/units/u153c"
+        },
+        {
+          "unit": "u159a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-plugin-manager/src/units/u159a"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css",
+        "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+        "packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx",
+        "packages/client/ui-plugin-manager/src/client/index.ts",
+        "packages/client/ui-plugin-manager/src/client/locales.ts",
+        "packages/client/ui-plugin-manager/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-plugin-market",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-plugin-market",
+      "target": "rust/crates/client/ui-plugin-market",
+      "declared_target_scope": "rust/crates/client/ui-plugin-market/src/units/u157a",
+      "loc": 2678,
+      "file_count": 10,
+      "units": [
+        {
+          "unit": "u157a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-plugin-market/src/units/u157a"
+        },
+        {
+          "unit": "u157b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-plugin-market/src/units/u157b"
+        },
+        {
+          "unit": "u157c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-plugin-market/src/units/u157c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-plugin-market/src/client/index.ts",
+        "packages/client/ui-plugin-market/src/client/locales.ts",
+        "packages/client/ui-plugin-market/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-schedule",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-schedule-plugin-manager",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "declared_target_scope": "rust/crates/client/ui-schedule/src/units/u148a",
+      "loc": 10978,
+      "file_count": 58,
+      "units": [
+        {
+          "unit": "u148a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-schedule/src/units/u148a"
+        },
+        {
+          "unit": "u148b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-schedule/src/units/u148b"
+        },
+        {
+          "unit": "u148c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-schedule/src/units/u148c"
+        },
+        {
+          "unit": "u148d",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-schedule/src/units/u148d"
+        },
+        {
+          "unit": "u149a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-schedule/src/units/u149a"
+        },
+        {
+          "unit": "u149b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-schedule/src/units/u149b"
+        },
+        {
+          "unit": "u149c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-schedule/src/units/u149c"
+        },
+        {
+          "unit": "u160a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-schedule/src/units/u160a"
+        },
+        {
+          "unit": "u160b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-schedule/src/units/u160b"
+        },
+        {
+          "unit": "u160c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-schedule/src/units/u160c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-schedule/src/client/TaskDetail.tsx",
+        "packages/client/ui-schedule/src/client/TaskManagerPage.module.css",
+        "packages/client/ui-schedule/src/client/TaskManagerPage.tsx",
+        "packages/client/ui-schedule/src/client/frequency-locales.ts",
+        "packages/client/ui-schedule/src/client/index.ts",
+        "packages/client/ui-schedule/src/client/locales.ts",
+        "packages/client/ui-schedule/src/client/recommendation-locales.ts",
+        "packages/client/ui-schedule/src/client/task-manager-locales.ts",
+        "packages/client/ui-schedule/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-settings",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-settings",
+      "target": "rust/crates/client/ui-settings",
+      "declared_target_scope": "rust/crates/client/ui-settings/src/units/u155a",
+      "loc": 1103,
+      "file_count": 11,
+      "units": [
+        {
+          "unit": "u155a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings/src/units/u155a"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-settings/src/client/config-form-types.ts",
+        "packages/client/ui-settings/src/client/config-form.ts",
+        "packages/client/ui-settings/src/client/contract/slots.ts",
+        "packages/client/ui-settings/src/client/developer-tools.ts",
+        "packages/client/ui-settings/src/client/index.ts",
+        "packages/client/ui-settings/src/client/schema.ts",
+        "packages/client/ui-settings/src/client/settings-mirror.ts",
+        "packages/client/ui-settings/src/css-modules.d.ts",
+        "packages/client/ui-settings/src/developer-tools-settings.ts",
+        "packages/client/ui-settings/src/index.ts",
+        "packages/client/ui-settings/tsdown.config.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-settings-account",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-settings-models-account",
+      "crate": "dsh-client-ui-settings-account",
+      "target": "rust/crates/client/ui-settings-account",
+      "declared_target_scope": "rust/crates/client/ui-settings-account/src/units/u152a",
+      "loc": 3824,
+      "file_count": 50,
+      "units": [
+        {
+          "unit": "u152a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-settings-account/src/units/u152a"
+        },
+        {
+          "unit": "u152b",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-account/src/units/u152b"
+        },
+        {
+          "unit": "u152c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-account/src/units/u152c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-settings-account/src/client/AccountAvatar.module.css",
+        "packages/client/ui-settings-account/src/client/AccountAvatar.tsx",
+        "packages/client/ui-settings-account/src/client/AccountMenu.module.css",
+        "packages/client/ui-settings-account/src/client/AccountMenu.tsx",
+        "packages/client/ui-settings-account/src/client/AccountNotices.module.css",
+        "packages/client/ui-settings-account/src/client/AccountNotices.tsx",
+        "packages/client/ui-settings-account/src/client/AccountOnboarding.tsx",
+        "packages/client/ui-settings-account/src/client/AccountPlatformHost.tsx",
+        "packages/client/ui-settings-account/src/client/AccountQuotaNotice.tsx",
+        "packages/client/ui-settings-account/src/client/AccountSection.module.css",
+        "packages/client/ui-settings-account/src/client/AccountSection.tsx",
+        "packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css",
+        "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+        "packages/client/ui-settings-account/src/client/DesktopOnboardingEntry.tsx",
+        "packages/client/ui-settings-account/src/client/LogoutIcon.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingConfirmation.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingIllustration.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingSurface.module.css",
+        "packages/client/ui-settings-account/src/client/OnboardingSurface.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+        "packages/client/ui-settings-account/src/client/PlatformOverlay.module.css",
+        "packages/client/ui-settings-account/src/client/PlatformOverlay.tsx",
+        "packages/client/ui-settings-account/src/client/SignInDialog.module.css",
+        "packages/client/ui-settings-account/src/client/SignInDialog.tsx",
+        "packages/client/ui-settings-account/src/client/SignOutDialog.tsx",
+        "packages/client/ui-settings-account/src/client/account-avatar.ts",
+        "packages/client/ui-settings-account/src/client/account-refresh.ts",
+        "packages/client/ui-settings-account/src/client/account-ui.ts",
+        "packages/client/ui-settings-account/src/client/authorize-url.ts",
+        "packages/client/ui-settings-account/src/client/browser-login.ts",
+        "packages/client/ui-settings-account/src/client/client-metadata.ts",
+        "packages/client/ui-settings-account/src/client/contact-url.ts",
+        "packages/client/ui-settings-account/src/client/formatBalance.ts",
+        "packages/client/ui-settings-account/src/client/index.ts",
+        "packages/client/ui-settings-account/src/client/locales.ts",
+        "packages/client/ui-settings-account/src/client/locales/onboarding.ts",
+        "packages/client/ui-settings-account/src/client/onboarding-balance.ts",
+        "packages/client/ui-settings-account/src/client/onboarding-contract.ts",
+        "packages/client/ui-settings-account/src/client/onboarding-credentials.ts",
+        "packages/client/ui-settings-account/src/client/onboarding-state.ts",
+        "packages/client/ui-settings-account/src/client/overlay-inert.ts",
+        "packages/client/ui-settings-account/src/client/platform-pages.ts",
+        "packages/client/ui-settings-account/src/contact-config.ts",
+        "packages/client/ui-settings-account/src/css-modules.d.ts",
+        "packages/client/ui-settings-account/src/index.ts",
+        "packages/client/ui-settings-account/src/onboarding-settings.ts",
+        "packages/client/ui-settings-account/tsdown.config.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-settings-agent-loop",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-settings-agent-loop",
+      "target": "rust/crates/client/ui-settings-agent-loop",
+      "declared_target_scope": "rust/crates/client/ui-settings-agent-loop/src/units/u153c",
+      "loc": 317,
+      "file_count": 7,
+      "units": [
+        {
+          "unit": "u153c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-agent-loop/src/units/u153c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-settings-agent-loop/src/client/AgentLoopCard.tsx",
+        "packages/client/ui-settings-agent-loop/src/client/agent-loop-card-controller.ts",
+        "packages/client/ui-settings-agent-loop/src/client/index.ts",
+        "packages/client/ui-settings-agent-loop/src/client/locales.ts",
+        "packages/client/ui-settings-agent-loop/src/css-modules.d.ts",
+        "packages/client/ui-settings-agent-loop/src/index.ts",
+        "packages/client/ui-settings-agent-loop/tsdown.config.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-settings-general",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-settings-models-account",
+      "crate": "dsh-client-ui-settings-general",
+      "target": "rust/crates/client/ui-settings-general",
+      "declared_target_scope": "rust/crates/client/ui-settings-general/src/units/u158a",
+      "loc": 2645,
+      "file_count": 30,
+      "units": [
+        {
+          "unit": "u158a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-general/src/units/u158a"
+        },
+        {
+          "unit": "u158b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-settings-general/src/units/u158b"
+        },
+        {
+          "unit": "u158c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-settings-general/src/units/u158c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-settings-general/src/client/CurrentVersionRow.module.css",
+        "packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx",
+        "packages/client/ui-settings-general/src/client/DesktopChannelRow.module.css",
+        "packages/client/ui-settings-general/src/client/DesktopChannelRow.tsx",
+        "packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.module.css",
+        "packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.tsx",
+        "packages/client/ui-settings-general/src/client/DeveloperToolsRow.module.css",
+        "packages/client/ui-settings-general/src/client/DeveloperToolsRow.tsx",
+        "packages/client/ui-settings-general/src/client/GeneralSection.module.css",
+        "packages/client/ui-settings-general/src/client/GeneralSection.tsx",
+        "packages/client/ui-settings-general/src/client/HostReleasePrompt.module.css",
+        "packages/client/ui-settings-general/src/client/HostReleasePrompt.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsDocumentAction.module.css",
+        "packages/client/ui-settings-general/src/client/SettingsDocumentAction.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+        "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsSectionView.tsx",
+        "packages/client/ui-settings-general/src/client/chrome.module.css",
+        "packages/client/ui-settings-general/src/client/chrome.tsx",
+        "packages/client/ui-settings-general/src/client/desktop-channel-source.ts",
+        "packages/client/ui-settings-general/src/client/desktop-update-source.ts",
+        "packages/client/ui-settings-general/src/client/index.ts",
+        "packages/client/ui-settings-general/src/client/locales.ts",
+        "packages/client/ui-settings-general/src/client/settings-document-store.ts",
+        "packages/client/ui-settings-general/src/client/shell-contract.ts",
+        "packages/client/ui-settings-general/src/client/shell-store.ts",
+        "packages/client/ui-settings-general/src/css-modules.d.ts",
+        "packages/client/ui-settings-general/src/index.ts",
+        "packages/client/ui-settings-general/src/types.ts",
+        "packages/client/ui-settings-general/tsdown.config.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-settings-models",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-settings-models-account",
+      "crate": "dsh-client-ui-settings-models",
+      "target": "rust/crates/client/ui-settings-models",
+      "declared_target_scope": "rust/crates/client/ui-settings-models/src/units/u150a",
+      "loc": 7557,
+      "file_count": 34,
+      "units": [
+        {
+          "unit": "u150a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-settings-models/src/units/u150a"
+        },
+        {
+          "unit": "u150b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-settings-models/src/units/u150b"
+        },
+        {
+          "unit": "u150c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-settings-models/src/units/u150c"
+        },
+        {
+          "unit": "u155a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-models/src/units/u155a"
+        },
+        {
+          "unit": "u155b",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-models/src/units/u155b"
+        },
+        {
+          "unit": "u155c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-models/src/units/u155c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-settings-models/src/client/ApiKeyInput.tsx",
+        "packages/client/ui-settings-models/src/client/CustomProviderCard.tsx",
+        "packages/client/ui-settings-models/src/client/DeepSeekModelsEditor.tsx",
+        "packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.module.css",
+        "packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.tsx",
+        "packages/client/ui-settings-models/src/client/EditorFooter.tsx",
+        "packages/client/ui-settings-models/src/client/ModelInputTypes.tsx",
+        "packages/client/ui-settings-models/src/client/ModelListEditor.tsx",
+        "packages/client/ui-settings-models/src/client/ModelReasoningEfforts.tsx",
+        "packages/client/ui-settings-models/src/client/ModelRow.tsx",
+        "packages/client/ui-settings-models/src/client/ModelsSection.module.css",
+        "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+        "packages/client/ui-settings-models/src/client/OnboardingModal.module.css",
+        "packages/client/ui-settings-models/src/client/OnboardingModal.tsx",
+        "packages/client/ui-settings-models/src/client/ProviderEditor.tsx",
+        "packages/client/ui-settings-models/src/client/RetryPolicyEditor.tsx",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.module.css",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx",
+        "packages/client/ui-settings-models/src/client/apiKey.ts",
+        "packages/client/ui-settings-models/src/client/index.ts",
+        "packages/client/ui-settings-models/src/client/locales.ts",
+        "packages/client/ui-settings-models/src/client/operations.ts",
+        "packages/client/ui-settings-models/src/client/protocol-label.ts",
+        "packages/client/ui-settings-models/src/client/protocol-rules.ts",
+        "packages/client/ui-settings-models/src/client/schema-operations.ts",
+        "packages/client/ui-settings-models/src/client/slot-contract.ts",
+        "packages/client/ui-settings-models/src/client/store.ts",
+        "packages/client/ui-settings-models/src/client/useModelRows.ts",
+        "packages/client/ui-settings-models/src/client/welcome-store.ts",
+        "packages/client/ui-settings-models/src/css-modules.d.ts",
+        "packages/client/ui-settings-models/src/index.ts",
+        "packages/client/ui-settings-models/src/onboarding-copy.ts",
+        "packages/client/ui-settings-models/src/types.ts",
+        "packages/client/ui-settings-models/tsdown.config.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-settings-session-log",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-settings-session-log",
+      "target": "rust/crates/client/ui-settings-session-log",
+      "declared_target_scope": "rust/crates/client/ui-settings-session-log/src/units/u152c",
+      "loc": 235,
+      "file_count": 8,
+      "units": [
+        {
+          "unit": "u152c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-session-log/src/units/u152c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-settings-session-log/src/client/UploadRow.module.css",
+        "packages/client/ui-settings-session-log/src/client/UploadRow.tsx",
+        "packages/client/ui-settings-session-log/src/client/index.ts",
+        "packages/client/ui-settings-session-log/src/client/locales.ts",
+        "packages/client/ui-settings-session-log/src/client/upload-preference.ts",
+        "packages/client/ui-settings-session-log/src/css-modules.d.ts",
+        "packages/client/ui-settings-session-log/src/index.ts",
+        "packages/client/ui-settings-session-log/tsdown.config.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-settings-shell",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-settings-shell",
+      "target": "rust/crates/client/ui-settings-shell",
+      "declared_target_scope": "rust/crates/client/ui-settings-shell/src/units/u159b",
+      "loc": 355,
+      "file_count": 7,
+      "units": [
+        {
+          "unit": "u159b",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-shell/src/units/u159b"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-settings-shell/src/client/ShellCard.tsx",
+        "packages/client/ui-settings-shell/src/client/index.ts",
+        "packages/client/ui-settings-shell/src/client/locales.ts",
+        "packages/client/ui-settings-shell/src/client/shell-card-controller.ts",
+        "packages/client/ui-settings-shell/src/css-modules.d.ts",
+        "packages/client/ui-settings-shell/src/index.ts",
+        "packages/client/ui-settings-shell/tsdown.config.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-settings-subagent",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-settings-subagent",
+      "target": "rust/crates/client/ui-settings-subagent",
+      "declared_target_scope": "rust/crates/client/ui-settings-subagent/src/units/u159b",
+      "loc": 1383,
+      "file_count": 14,
+      "units": [
+        {
+          "unit": "u159b",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-subagent/src/units/u159b"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-settings-subagent/src/client/SubagentCard.module.css",
+        "packages/client/ui-settings-subagent/src/client/SubagentCard.tsx",
+        "packages/client/ui-settings-subagent/src/client/SubagentLimitsFields.module.css",
+        "packages/client/ui-settings-subagent/src/client/SubagentLimitsFields.tsx",
+        "packages/client/ui-settings-subagent/src/client/SubagentModelSelectionFields.module.css",
+        "packages/client/ui-settings-subagent/src/client/SubagentModelSelectionFields.tsx",
+        "packages/client/ui-settings-subagent/src/client/index.ts",
+        "packages/client/ui-settings-subagent/src/client/locales.ts",
+        "packages/client/ui-settings-subagent/src/client/subagent-card-controller.ts",
+        "packages/client/ui-settings-subagent/src/client/subagent-limits-card-controller.ts",
+        "packages/client/ui-settings-subagent/src/client/subagent-model-selection-card-controller.ts",
+        "packages/client/ui-settings-subagent/src/css-modules.d.ts",
+        "packages/client/ui-settings-subagent/src/index.ts",
+        "packages/client/ui-settings-subagent/tsdown.config.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-settings-web-search",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-settings-web-search",
+      "target": "rust/crates/client/ui-settings-web-search",
+      "declared_target_scope": "rust/crates/client/ui-settings-web-search/src/units/u160c",
+      "loc": 1619,
+      "file_count": 8,
+      "units": [
+        {
+          "unit": "u160c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-settings-web-search/src/units/u160c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-settings-web-search/src/client/WebSearchCard.module.css",
+        "packages/client/ui-settings-web-search/src/client/WebSearchCard.tsx",
+        "packages/client/ui-settings-web-search/src/client/index.ts",
+        "packages/client/ui-settings-web-search/src/client/locales.ts",
+        "packages/client/ui-settings-web-search/src/client/web-search-card-controller.ts",
+        "packages/client/ui-settings-web-search/src/css-modules.d.ts",
+        "packages/client/ui-settings-web-search/src/index.ts",
+        "packages/client/ui-settings-web-search/tsdown.config.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-sidebar",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-sidebar",
+      "target": "rust/crates/client/ui-sidebar",
+      "declared_target_scope": "rust/crates/client/ui-sidebar/src/units/u168a",
+      "loc": 2212,
+      "file_count": 13,
+      "units": [
+        {
+          "unit": "u168a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-sidebar/src/units/u168a"
+        },
+        {
+          "unit": "u168b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar/src/units/u168b"
+        },
+        {
+          "unit": "u168c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar/src/units/u168c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+        "packages/client/ui-sidebar/src/client/index.ts",
+        "packages/client/ui-sidebar/src/client/locales.ts",
+        "packages/client/ui-sidebar/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-sidebar-browser",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-sidebars",
+      "crate": "dsh-client-ui-sidebar-browser",
+      "target": "rust/crates/client/ui-sidebar-browser",
+      "declared_target_scope": "rust/crates/client/ui-sidebar-browser/src/units/u169b",
+      "loc": 2066,
+      "file_count": 25,
+      "units": [
+        {
+          "unit": "u169b",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-sidebar-browser/src/client/index.ts",
+        "packages/client/ui-sidebar-browser/src/client/locales.ts",
+        "packages/client/ui-sidebar-browser/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-sidebar-documentpreview",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-workspace-document",
+      "crate": "dsh-client-ui-sidebar-documentpreview",
+      "target": "rust/crates/client/ui-sidebar-documentpreview",
+      "declared_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "loc": 7504,
+      "file_count": 97,
+      "units": [
+        {
+          "unit": "u164a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a"
+        },
+        {
+          "unit": "u164b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164b"
+        },
+        {
+          "unit": "u164c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164c"
+        },
+        {
+          "unit": "u166a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u166a"
+        },
+        {
+          "unit": "u166b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u166b"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-sidebar-documentpreview/src/client/code/index.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/code/locales.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/excel/index.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/excel/locales.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/html/index.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/html/locales.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/image/index.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/image/locales.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/index.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/locales.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/markdown/index.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/markdown/locales.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/office/index.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/office/locales.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/pdf/index.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/pdf/locales.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/text/index.ts",
+        "packages/client/ui-sidebar-documentpreview/src/client/zoom/locales.ts",
+        "packages/client/ui-sidebar-documentpreview/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-sidebar-files",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-sidebars",
+      "crate": "dsh-client-ui-sidebar-files",
+      "target": "rust/crates/client/ui-sidebar-files",
+      "declared_target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "loc": 4748,
+      "file_count": 23,
+      "units": [
+        {
+          "unit": "u162a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a"
+        },
+        {
+          "unit": "u162b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162b"
+        },
+        {
+          "unit": "u162c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-sidebar-files/src/client/SearchSettings.tsx",
+        "packages/client/ui-sidebar-files/src/client/index.ts",
+        "packages/client/ui-sidebar-files/src/client/locales.ts",
+        "packages/client/ui-sidebar-files/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-sidebar-right",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-sidebars",
+      "crate": "dsh-client-ui-sidebar-right",
+      "target": "rust/crates/client/ui-sidebar-right",
+      "declared_target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161a",
+      "loc": 5220,
+      "file_count": 34,
+      "units": [
+        {
+          "unit": "u161a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-sidebar-right/src/units/u161a"
+        },
+        {
+          "unit": "u161b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar-right/src/units/u161b"
+        },
+        {
+          "unit": "u161c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-sidebar-right/src/units/u161c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-sidebar-right/src/client/index.ts",
+        "packages/client/ui-sidebar-right/src/client/locales.ts",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideMoreIcon.tsx",
+        "packages/client/ui-sidebar-right/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-sidebar-terminal",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": "vm1-ui-sidebars",
+      "crate": "dsh-client-ui-sidebar-terminal",
+      "target": "rust/crates/client/ui-sidebar-terminal",
+      "declared_target_scope": "rust/crates/client/ui-sidebar-terminal/src/units/u168c",
+      "loc": 1056,
+      "file_count": 19,
+      "units": [
+        {
+          "unit": "u168c",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-sidebar-terminal/src/units/u168c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-sidebar-terminal/src/client/index.ts",
+        "packages/client/ui-sidebar-terminal/src/client/locales.ts",
+        "packages/client/ui-sidebar-terminal/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/experimental/client-ui-forge",
+      "migration_lane": "experimental-a",
+      "support_lane": "support-experimental-forge-ui",
+      "crate": "dsh-experimental-client-ui-forge",
+      "target": "rust/crates/experimental/client-ui-forge",
+      "declared_target_scope": "rust/crates/experimental/client-ui-forge/src/units/u044",
+      "loc": 16833,
+      "file_count": 75,
+      "units": [
+        {
+          "unit": "u044",
+          "placeholder": false,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u044"
+        },
+        {
+          "unit": "u048a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u048a"
+        },
+        {
+          "unit": "u048b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u048b"
+        },
+        {
+          "unit": "u048c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u048c"
+        },
+        {
+          "unit": "u050a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u050a"
+        },
+        {
+          "unit": "u050b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u050b"
+        },
+        {
+          "unit": "u050c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u050c"
+        },
+        {
+          "unit": "u051a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u051a"
+        },
+        {
+          "unit": "u051b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u051b"
+        },
+        {
+          "unit": "u051c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u051c"
+        },
+        {
+          "unit": "u054a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u054a"
+        },
+        {
+          "unit": "u054b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u054b"
+        },
+        {
+          "unit": "u054c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u054c"
+        },
+        {
+          "unit": "u056a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u056a"
+        },
+        {
+          "unit": "u056b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u056b"
+        },
+        {
+          "unit": "u056c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u056c"
+        },
+        {
+          "unit": "u067a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u067a"
+        },
+        {
+          "unit": "u067b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u067b"
+        },
+        {
+          "unit": "u067c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u067c"
+        }
+      ],
+      "key_files": [
+        "packages/experimental/client-ui-forge/src/client/ViewOptionsMenu.tsx",
+        "packages/experimental/client-ui-forge/src/client/locales.ts",
+        "packages/experimental/client-ui-forge/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/experimental/client-ui-forge",
+      "migration_lane": "experimental-b",
+      "support_lane": "support-experimental-forge-ui",
+      "crate": "dsh-experimental-client-ui-forge",
+      "target": "rust/crates/experimental/client-ui-forge",
+      "declared_target_scope": "rust/crates/experimental/client-ui-forge/src/units/u048a",
+      "loc": 13224,
+      "file_count": 42,
+      "units": [
+        {
+          "unit": "u044",
+          "placeholder": false,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u044"
+        },
+        {
+          "unit": "u048a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u048a"
+        },
+        {
+          "unit": "u048b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u048b"
+        },
+        {
+          "unit": "u048c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u048c"
+        },
+        {
+          "unit": "u050a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u050a"
+        },
+        {
+          "unit": "u050b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u050b"
+        },
+        {
+          "unit": "u050c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u050c"
+        },
+        {
+          "unit": "u051a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u051a"
+        },
+        {
+          "unit": "u051b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u051b"
+        },
+        {
+          "unit": "u051c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u051c"
+        },
+        {
+          "unit": "u054a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u054a"
+        },
+        {
+          "unit": "u054b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u054b"
+        },
+        {
+          "unit": "u054c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u054c"
+        },
+        {
+          "unit": "u056a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u056a"
+        },
+        {
+          "unit": "u056b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u056b"
+        },
+        {
+          "unit": "u056c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u056c"
+        },
+        {
+          "unit": "u067a",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u067a"
+        },
+        {
+          "unit": "u067b",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u067b"
+        },
+        {
+          "unit": "u067c",
+          "placeholder": true,
+          "path": "rust/crates/experimental/client-ui-forge/src/units/u067c"
+        }
+      ],
+      "key_files": [
+        "packages/experimental/client-ui-forge/src/client/DiffFile.tsx",
+        "packages/experimental/client-ui-forge/src/client/index.ts",
+        "packages/experimental/client-ui-forge/src/client/review-page/ReviewDetail.tsx"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-primitives",
+      "migration_lane": "ui-foundation",
+      "support_lane": "vm1-ui-primitives",
+      "crate": "dsh-client-ui-primitives",
+      "target": "rust/crates/client/ui-primitives",
+      "declared_target_scope": "rust/crates/client/ui-primitives/src/units/u129a",
+      "loc": 18997,
+      "file_count": 161,
+      "units": [
+        {
+          "unit": "u129a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-primitives/src/units/u129a"
+        },
+        {
+          "unit": "u129b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u129b"
+        },
+        {
+          "unit": "u129c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u129c"
+        },
+        {
+          "unit": "u130a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u130a"
+        },
+        {
+          "unit": "u130b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u130b"
+        },
+        {
+          "unit": "u130c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u130c"
+        },
+        {
+          "unit": "u131a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u131a"
+        },
+        {
+          "unit": "u131b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u131b"
+        },
+        {
+          "unit": "u131c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u131c"
+        },
+        {
+          "unit": "u133a",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u133a"
+        },
+        {
+          "unit": "u133b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u133b"
+        },
+        {
+          "unit": "u133c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u133c"
+        },
+        {
+          "unit": "u146c",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-primitives/src/units/u146c"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-primitives/src/icons/index.tsx",
+        "packages/client/ui-primitives/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-agent-team",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-agent-team",
+      "target": "rust/crates/client/ui-agent-team",
+      "declared_target_scope": "rust/crates/client/ui-agent-team/src/units/u157a",
+      "loc": 1210,
+      "file_count": 15,
+      "units": [
+        {
+          "unit": "u157a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-agent-team/src/units/u157a"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-agent-team/src/client/TeamBoard.module.css",
+        "packages/client/ui-agent-team/src/client/TeamBoard.tsx",
+        "packages/client/ui-agent-team/src/client/index.ts",
+        "packages/client/ui-agent-team/src/client/locales.ts",
+        "packages/client/ui-agent-team/src/index.ts"
+      ]
+    },
+    {
+      "source_package": "packages/client/ui-subagent",
+      "migration_lane": "ui-settings-workspace",
+      "support_lane": null,
+      "crate": "dsh-client-ui-subagent",
+      "target": "rust/crates/client/ui-subagent",
+      "declared_target_scope": "rust/crates/client/ui-subagent/src/units/u156a",
+      "loc": 2714,
+      "file_count": 16,
+      "units": [
+        {
+          "unit": "u156a",
+          "placeholder": false,
+          "path": "rust/crates/client/ui-subagent/src/units/u156a"
+        },
+        {
+          "unit": "u156b",
+          "placeholder": true,
+          "path": "rust/crates/client/ui-subagent/src/units/u156b"
+        }
+      ],
+      "key_files": [
+        "packages/client/ui-subagent/src/client/SubagentsSection.tsx",
+        "packages/client/ui-subagent/src/client/index.ts",
+        "packages/client/ui-subagent/src/client/locales.ts",
+        "packages/client/ui-subagent/src/client/sidebar-chat/index.tsx",
+        "packages/client/ui-subagent/src/index.ts"
+      ]
+    }
+  ],
+  "coverage_note": "Includes every oracle_package referenced by parity-matrix.json that is present in lanes.json. Duplicate package entries for experimental-a/experimental-b are intentional split ownership generations."
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "dsh-vm3-ts2rust-controlled-fixture-v1",
+  "purpose": "compact import/export/circular dependency validation fixture used against baseline 4e26708c6b",
+  "files": {
+    "a.ts": "import './side-effect.ts'\nimport defaultB from './b.ts'\nimport * as namespaceC from './c.ts'\nimport { x, y as localY } from './d.ts'\nimport type { TypeE } from './e.ts'\nimport { type TypeF, valueF } from './f.ts'\nimport defaultG, * as namespaceG from './g.ts'\nimport { brand } from '@deepseek-ai/dsh-brand'\n\nexport const localValue = 1\nexport type LocalType = 'a' | 'b'\nexport default function fallback(): number { return localValue }\nexport { localValue as renamedValue, type LocalType }\nexport * from './b.ts'\nexport * as namespaceReexport from './c.ts'\nexport { x as reexportedX } from './d.ts'\n",
+    "b.ts": "import { localValue } from './a.ts'\nexport const bValue = localValue + 1\n",
+    "c.ts": "export const cValue = 3\n",
+    "d.ts": "export const x = 1\nexport const y = 2\n",
+    "e.ts": "export interface TypeE { value: string }\n",
+    "f.ts": "export interface TypeF { value: string }\nexport const valueF = 4\n",
+    "g.ts": "export const gValue = 5\n",
+    "side-effect.ts": "export const sideEffectLoaded = true\n"
+  },
+  "circularEdge": "a.ts imports ./b.ts and b.ts imports ./a.ts",
+  "expectations": {
+    "importDeclarationsInA": 8,
+    "exportStatementsInA": 7,
+    "exportDeclarationStatementsInA": 4
+  }
+}

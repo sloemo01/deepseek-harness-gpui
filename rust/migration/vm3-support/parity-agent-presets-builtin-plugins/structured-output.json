@@ -1,0 +1,18 @@
+{
+  "lane": "agent presets and built-in plugins",
+  "status": "complete-with-gaps",
+  "summary": "Integrated-head 57a22bc1 static parity validation completed. Oracle-first inventory covers 4 agent presets, 109 flattened preset rows, 271 bundle rows, and 230 unique built-in plugin registration surfaces across 225 packages. Ownership is mapped for 230/230 surfaces. Rust integrated-head static coverage: 190 present-static, 40 partial, 0 wholly placeholder/missing/unmapped. Defect register has 122 rows: 112 automatic placeholder target-unit defects across 40 partial plugin surfaces plus 10 manual integration/divergence defects. No runtime/compile validation was performed in this support pass, so behavioral parity remains unverified.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/parity-matrix.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/parity-matrix.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/parity-defects.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/ownership-map.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/conversion-quality-notes.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/oracle-preset-inventory.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/counts.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/generate-artifacts.mjs",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-agent-presets-builtin-plugins/structured-output.json"
+  ],
+  "critical_findings": "Seven critical manual defects: production preset mounting is absent despite two unconnected trait/state-machine scaffolding layers (PARITY-AP-113); agent-preset remote list/read/select wiring and blank-session mutation path are absent even though pure registry helpers now exist (PARITY-AP-114); session projection/settings/tools-change integration is absent despite pure projection helpers (PARITY-AP-115); persona has no production systemPrompt/PromptRegistry adapter (PARITY-AP-116); app-boot profile resolution and plugin enablement target units u093d/u093b remain literal placeholders despite partial u093a consolidation (PARITY-AP-117/118); the agent-preset GPUI/settings UI is not referenced or wired by rust/apps/dsh-gpui (PARITY-AP-120). High-risk residual composition units include tool-fs u107b patch execution/plan/preflight, tool-cordis u101a host/config/providers, and plugin-manager u094b/u094c install/operations/tools. Built-in native loader registration covers only the preset/persona factories and web startup, and the preset factories themselves are unwired; no production NodeJsBridge instantiation was found for the 70 !!js patch expressions."
+}

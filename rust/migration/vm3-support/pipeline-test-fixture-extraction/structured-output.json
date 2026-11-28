@@ -1,0 +1,19 @@
+{
+  "lane": "pipeline-test-fixture-extraction",
+  "status": "complete-with-gaps",
+  "summary": "Validated rewrite baseline 4e26708c6bbcd74823115e1e50aa333a6556a00e and extracted 15 compact conversion fixtures across all 5 required domains (7 directly executable, 8 transliterated). Selected surface oracle availability is 7/7 packages; repository-wide colocated test-file presence is 390/414 assigned rows (94.20%) and 384/397 packages/* rows (96.73%). The pipeline itself emits zero fixtures, is not byte deterministic because of generatedAt, mislabels variable statements as FirstStatement, and omits class skeletons for stateful surfaces.",
+  "artifacts": [
+    "README.md",
+    "coverage-report.json",
+    "gap-matrix.csv",
+    "gap-matrix.json",
+    "patch-recommendations.md",
+    "fixtures/core-runtime.agent-loop.fixtures.json",
+    "fixtures/model-streaming.assistant-stream.fixtures.json",
+    "fixtures/plugin-lifecycle.scope.fixtures.json",
+    "fixtures/persistence-session-format.fixtures.json",
+    "fixtures/ui-state-mapping.fixtures.json",
+    "structured-output.json"
+  ],
+  "critical_findings": "No deterministic fixture extraction/validation stage exists despite TS2RUST.md:17 requiring behavior fixtures. Repeated extractor runs on identical inputs produced different SHA-256 hashes because rust/tools/ts2rust-extract.mjs:136 embeds generatedAt. In a 7-file probe, 13 variable statements were mislabeled FirstStatement, and 5 classes containing 91 methods/4 constructors/22 properties were extracted but received zero skeleton coverage. High-impact oracle gaps include vendor/cordis with no colocated lifecycle tests and 13 assigned packages/* rows without colocated tests, including packages/core/tool-executor-native."
+}

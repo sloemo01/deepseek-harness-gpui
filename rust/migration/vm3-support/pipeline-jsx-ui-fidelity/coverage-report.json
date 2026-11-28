@@ -1,0 +1,5634 @@
+{
+  "schema": "dsh-jsx-ui-fidelity-validation-v1",
+  "baseline": "gpui-rust-rewrite 4e26708c6b",
+  "generatedAt": "2026-11-28T03:46:56.600Z",
+  "oracleRoot": "/Users/devin/repos/deepseek-harness",
+  "rewriteRoot": "/Users/devin/repos/deepseek-harness-gpui",
+  "commands": [
+    "python3 rust/tools/ts2rust_bundle.py --assignments rust/migration/lanes.json --lane <lane> --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/repos/deepseek-harness-gpui --out /tmp/dsh-jsx-ui-fidelity/full-bundles/<lane>",
+    "python3 rust/tools/ts2rust_bundle.py --assignments /tmp/dsh-jsx-ui-fidelity/ui-tsx-assignments.json --lane <lane> --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/repos/deepseek-harness-gpui --out /tmp/dsh-jsx-ui-fidelity/bundles/<lane>",
+    "node validate-jsx-fidelity.mjs"
+  ],
+  "lanes": [
+    "ui-conversation-tools",
+    "ui-foundation",
+    "ui-settings-workspace"
+  ],
+  "exactCrossChecks": {
+    "outerRootsSourceVsIr": [
+      1154,
+      1154
+    ],
+    "visibleNonemptyChildExpressionsVsIrExpressions": [
+      1637,
+      1637
+    ],
+    "visibleEmptyChildExpressionsVsIrEmptyExpressions": [
+      61,
+      61
+    ],
+    "visibleSignificantTextNodesVsIrTextNodes": [
+      14,
+      14
+    ],
+    "visibleSpreadAttributesVsIrSpreadProps": [
+      187,
+      187
+    ],
+    "visibleFragmentsVsIrFragments": [
+      104,
+      104
+    ],
+    "independentHiddenNodeCountVsStructuredDifference": [
+      2873,
+      2873
+    ]
+  },
+  "totals": {
+    "lane": "ALL",
+    "files": 399,
+    "lines": 63264,
+    "bytes": 2878966,
+    "source": {
+      "jsxSyntaxNodes": 5834,
+      "outerJsxRoots": 1154,
+      "hiddenJsxNodes": 2873,
+      "fragments": 204,
+      "visibleFragments": 104,
+      "jsxParentsWithDirectJsxChildren": 1929,
+      "visibleJsxParentsWithDirectJsxChildren": 1097,
+      "jsxNodesWithAnyChildren": 4044,
+      "visibleJsxNodesWithAnyChildren": 1993,
+      "jsxExpressions": 14173,
+      "jsxChildExpressions": 3239,
+      "visibleNonemptyJsxChildExpressions": 1637,
+      "emptyJsxExpressions": 96,
+      "visibleEmptyJsxExpressions": 61,
+      "conditionalExpressionsWithJsx": 576,
+      "logicalExpressionsWithJsx": 665,
+      "mapCallbacksWithJsx": 213,
+      "spreadAttributes": 235,
+      "visibleSpreadAttributes": 187,
+      "elementsWithMultipleSpreads": 16,
+      "orderCriticalSpreadElements": 115,
+      "visibleOrderCriticalSpreadElements": 88,
+      "dynamicPropertyAccessTags": 12,
+      "visibleDynamicPropertyAccessTags": 10,
+      "significantJsxTextNodes": 43,
+      "whitespaceAlteredSignificantTextNodes": 15,
+      "meaningfulWhitespaceOnlyTextNodes": 0,
+      "visibleSignificantJsxTextNodes": 14,
+      "visibleWhitespaceAlteredSignificantTextNodes": 6,
+      "localeCallExpressionsInJsx": 2356,
+      "localeCallExpressionsInJsxChildren": 1505,
+      "localeCallExpressionsInAttributes": 851,
+      "visibleLocaleCallExpressionsInJsx": 1177,
+      "iconOrAssetElementNodes": 666,
+      "visibleIconOrAssetElementNodes": 300,
+      "assetReferencesInSource": 15,
+      "eventHandlerAttributes": 1421,
+      "visibleEventHandlerAttributes": 712,
+      "stylingAttributes": 3400,
+      "visibleStylingAttributes": 1730,
+      "classNameAttributes": 3301,
+      "visibleClassNameAttributes": 1670,
+      "filesWithMultipleRoots": 187,
+      "filesWithZeroRoots": 19,
+      "functionDeclarations": 1235,
+      "topLevelFunctionDeclarations": 1235,
+      "arrowOrFunctionVariableDeclarators": 478,
+      "topLevelArrowOrFunctionVariableDeclarators": 27,
+      "capitalizedJsxFunctionComponents": 647,
+      "capitalizedJsxArrowComponents": 15,
+      "capitalizedJsxFunctionDeclarationComponents": 632,
+      "attributeExpressionInitializers": 10934,
+      "stringAttributes": 2518
+    },
+    "ir": {
+      "jsxRoots": 1154,
+      "structuredElementOrFragmentNodes": 2961,
+      "expressionNodes": 1637,
+      "emptyExpressionNodes": 61,
+      "textNodes": 14,
+      "spreadProps": 187,
+      "fragmentNodes": 104,
+      "indexJsxRoots": 1154,
+      "functionsInSkeletonIndex": 1235
+    },
+    "comparison": {
+      "outerRootCapturePct": 100,
+      "missedOuterRoots": 0,
+      "extraOuterRoots": 0,
+      "structuredNodeCoveragePct": 50.75,
+      "hiddenOrDroppedJsxNodes": 2873,
+      "hiddenNodePctOfSyntaxNodes": 49.25,
+      "duplicateRootShapes": 30,
+      "duplicateRootInstances": 73
+    },
+    "functionCoverage": {
+      "capitalizedJsxFunctionComponents": 647,
+      "functionDeclarationComponents": 632,
+      "arrowOrFunctionVariableComponents": 15,
+      "arrowComponentSharePct": 2.32,
+      "functionDeclarationsTotal": 1235,
+      "topLevelFunctionDeclarations": 1235,
+      "arrowOrFunctionVariableDeclaratorsTotal": 478,
+      "topLevelArrowOrFunctionVariableDeclarators": 27,
+      "skeletonFunctionEntries": 1235
+    },
+    "componentMap": {
+      "sourceComments": 1154,
+      "parsedRoots": 1154,
+      "invalidJsonBlocks": 0
+    }
+  },
+  "fullLaneRuns": [
+    {
+      "lane": "ui-conversation-tools",
+      "fileCount": 495,
+      "jsxRoots": 230,
+      "tsxOnlyFileCount": 76,
+      "tsxOnlyJsxRoots": 228,
+      "nonTsxHeuristicFileCount": 9,
+      "nonTsxHeuristicFiles": [
+        "packages/client/ui-chat/src/client/reasoning-text.ts",
+        "packages/fs/tool-fs/src/read-image.ts",
+        "packages/fs/tool-fs/src/read-render.ts",
+        "packages/fs/tool-fs/src/write.ts",
+        "packages/fs/tool-str-replace-editor/src/index.ts",
+        "packages/mcp/mcp-client/src/oauth.ts",
+        "packages/shell/tool-bash-persistent/src/index.ts",
+        "packages/shell/tool-pwsh-persistent/src/index.ts",
+        "packages/web/tool-web/src/fetch.ts"
+      ],
+      "nonTsxFalseRootFiles": [
+        {
+          "file": "packages/shell/tool-bash-persistent/src/index.ts",
+          "extraRoots": 1,
+          "evidenceLine": 405,
+          "evidence": "const serialized = async <T>(owner: Agent, operation: () => Promise<T>): Promise<T> => {"
+        },
+        {
+          "file": "packages/shell/tool-pwsh-persistent/src/index.ts",
+          "extraRoots": 1,
+          "evidenceLine": 415,
+          "evidence": "const serialized = async <T>(owner: Agent, operation: () => Promise<T>): Promise<T> => {"
+        }
+      ]
+    },
+    {
+      "lane": "ui-foundation",
+      "fileCount": 587,
+      "jsxRoots": 482,
+      "tsxOnlyFileCount": 146,
+      "tsxOnlyJsxRoots": 482,
+      "nonTsxHeuristicFileCount": 5,
+      "nonTsxHeuristicFiles": [
+        "packages/client/remote-connection/src/login-page.ts",
+        "packages/client/ui-input-trigger/src/client/controller.ts",
+        "packages/client/ui-input-trigger/src/types.ts",
+        "packages/client/ui-primitives/src/code-file-icon-artwork.ts",
+        "packages/client/ui-primitives/src/icons/artwork.ts"
+      ],
+      "nonTsxFalseRootFiles": []
+    },
+    {
+      "lane": "ui-settings-workspace",
+      "fileCount": 565,
+      "jsxRoots": 444,
+      "tsxOnlyFileCount": 177,
+      "tsxOnlyJsxRoots": 444,
+      "nonTsxHeuristicFileCount": 1,
+      "nonTsxHeuristicFiles": [
+        "packages/client/ui-sidebar-documentpreview/src/client/html/bootstrap.ts"
+      ],
+      "nonTsxFalseRootFiles": []
+    }
+  ],
+  "fullTotals": {
+    "fileCount": 1647,
+    "jsxRoots": 1156,
+    "tsxOnlyFileCount": 399,
+    "tsxOnlyJsxRoots": 1154,
+    "nonTsxHeuristicFileCount": 15,
+    "nonTsxFalseRootFileCount": 2,
+    "nonTsxFalseRootInstances": 2
+  },
+  "laneReports": [
+    {
+      "lane": "ui-conversation-tools",
+      "files": 76,
+      "lines": 11189,
+      "bytes": 486048,
+      "source": {
+        "jsxSyntaxNodes": 863,
+        "outerJsxRoots": 228,
+        "hiddenJsxNodes": 380,
+        "fragments": 49,
+        "visibleFragments": 29,
+        "jsxParentsWithDirectJsxChildren": 278,
+        "visibleJsxParentsWithDirectJsxChildren": 173,
+        "jsxNodesWithAnyChildren": 585,
+        "visibleJsxNodesWithAnyChildren": 318,
+        "jsxExpressions": 2073,
+        "jsxChildExpressions": 454,
+        "visibleNonemptyJsxChildExpressions": 247,
+        "emptyJsxExpressions": 20,
+        "visibleEmptyJsxExpressions": 14,
+        "conditionalExpressionsWithJsx": 68,
+        "logicalExpressionsWithJsx": 108,
+        "mapCallbacksWithJsx": 33,
+        "spreadAttributes": 48,
+        "visibleSpreadAttributes": 44,
+        "elementsWithMultipleSpreads": 7,
+        "orderCriticalSpreadElements": 13,
+        "visibleOrderCriticalSpreadElements": 12,
+        "dynamicPropertyAccessTags": 6,
+        "visibleDynamicPropertyAccessTags": 6,
+        "significantJsxTextNodes": 4,
+        "whitespaceAlteredSignificantTextNodes": 1,
+        "meaningfulWhitespaceOnlyTextNodes": 0,
+        "visibleSignificantJsxTextNodes": 1,
+        "visibleWhitespaceAlteredSignificantTextNodes": 0,
+        "localeCallExpressionsInJsx": 279,
+        "localeCallExpressionsInJsxChildren": 166,
+        "localeCallExpressionsInAttributes": 113,
+        "visibleLocaleCallExpressionsInJsx": 143,
+        "iconOrAssetElementNodes": 108,
+        "visibleIconOrAssetElementNodes": 40,
+        "assetReferencesInSource": 0,
+        "eventHandlerAttributes": 152,
+        "visibleEventHandlerAttributes": 91,
+        "stylingAttributes": 457,
+        "visibleStylingAttributes": 240,
+        "classNameAttributes": 443,
+        "visibleClassNameAttributes": 232,
+        "filesWithMultipleRoots": 33,
+        "filesWithZeroRoots": 5,
+        "functionDeclarations": 223,
+        "topLevelFunctionDeclarations": 223,
+        "arrowOrFunctionVariableDeclarators": 69,
+        "topLevelArrowOrFunctionVariableDeclarators": 7,
+        "capitalizedJsxFunctionComponents": 95,
+        "capitalizedJsxArrowComponents": 0,
+        "capitalizedJsxFunctionDeclarationComponents": 95,
+        "attributeExpressionInitializers": 1619,
+        "stringAttributes": 249
+      },
+      "ir": {
+        "jsxRoots": 228,
+        "structuredElementOrFragmentNodes": 483,
+        "expressionNodes": 247,
+        "emptyExpressionNodes": 14,
+        "textNodes": 1,
+        "spreadProps": 44,
+        "fragmentNodes": 29,
+        "indexJsxRoots": 228,
+        "functionsInSkeletonIndex": 223
+      },
+      "comparison": {
+        "outerRootCapturePct": 100,
+        "missedOuterRoots": 0,
+        "extraOuterRoots": 0,
+        "structuredNodeCoveragePct": 55.97,
+        "hiddenOrDroppedJsxNodes": 380,
+        "hiddenNodePctOfSyntaxNodes": 44.03,
+        "duplicateRootShapes": 7,
+        "duplicateRootInstances": 23
+      },
+      "features": {},
+      "functionCoverage": {
+        "capitalizedJsxFunctionComponents": 95,
+        "functionDeclarationComponents": 95,
+        "arrowOrFunctionVariableComponents": 0,
+        "arrowComponentSharePct": 0,
+        "functionDeclarationsTotal": 223,
+        "topLevelFunctionDeclarations": 223,
+        "arrowOrFunctionVariableDeclaratorsTotal": 69,
+        "topLevelArrowOrFunctionVariableDeclarators": 7,
+        "skeletonFunctionEntries": 223
+      },
+      "componentMap": {
+        "sourceComments": 228,
+        "parsedRoots": 228,
+        "invalidJsonBlocks": 0
+      },
+      "filesDetail": [
+        {
+          "path": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 18,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 11
+        },
+        {
+          "path": "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ApprovalCommand.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+          "outerRoots": 6,
+          "irRoots": 6,
+          "jsxSyntaxNodes": 9,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ChatAside.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+          "outerRoots": 18,
+          "irRoots": 18,
+          "jsxSyntaxNodes": 30,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 28
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 23,
+          "hiddenJsxNodes": 13,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/CommandNodeView.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/CompactionCommandCard.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/CompactionItem.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 11
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ContextBody.tsx",
+          "outerRoots": 22,
+          "irRoots": 22,
+          "jsxSyntaxNodes": 55,
+          "hiddenJsxNodes": 21,
+          "structuredIrNodes": 34
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ContextInjectionRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 18,
+          "hiddenJsxNodes": 16,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "outerRoots": 16,
+          "irRoots": 16,
+          "jsxSyntaxNodes": 42,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 38
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/QuotaNoticeHost.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ReasoningContent.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "outerRoots": 10,
+          "irRoots": 10,
+          "jsxSyntaxNodes": 48,
+          "hiddenJsxNodes": 23,
+          "structuredIrNodes": 25
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/SystemPromptRow.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 9,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnTriggerNodeView.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 15,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 11
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 28,
+          "hiddenJsxNodes": 24,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/UserContent.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 10,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/fence/FenceLayers.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/editor/CommandChip.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/editor/DecoratorPortals.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/editor/DraftEditor.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/editor/QuoteNode.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/editor/ReferenceChip.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/editor/chip-node.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/editor/command-chip-node.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 60,
+          "hiddenJsxNodes": 50,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 20,
+          "hiddenJsxNodes": 13,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationHeader.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationPanel.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 26,
+          "hiddenJsxNodes": 19,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/DefaultConversationViews.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 17,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 12
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 34,
+          "hiddenJsxNodes": 21,
+          "structuredIrNodes": 13
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/TodoPanel.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 16,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/user-text/UserText.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-message-feedback/src/client/FeedbackDialog.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-message-feedback/src/client/MessageFeedbackActions.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 12,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-renderer/src/client/app.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-renderer/src/client/bindings.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-renderer/src/client/scoped-slots.tsx",
+          "outerRoots": 42,
+          "irRoots": 42,
+          "jsxSyntaxNodes": 58,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 55
+        },
+        {
+          "path": "packages/client/ui-session-panel/src/client/EnvironmentSection.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-session-panel/src/client/PanelDetails.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-session-panel/src/client/PanelFold.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-session-panel/src/client/ProjectRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-session-panel/src/client/SessionPanel.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 8,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-session-panel/src/client/SessionPanelToggle.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-session/src/client/session-provider.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-user-questions/src/client/PlanReviewPanel.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 12
+        },
+        {
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 66,
+          "hiddenJsxNodes": 54,
+          "structuredIrNodes": 12
+        },
+        {
+          "path": "packages/client/ui-user-questions/src/client/QuestionReplyView.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 17,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 8
+        }
+      ]
+    },
+    {
+      "lane": "ui-foundation",
+      "files": 146,
+      "lines": 25092,
+      "bytes": 1115878,
+      "source": {
+        "jsxSyntaxNodes": 2173,
+        "outerJsxRoots": 482,
+        "hiddenJsxNodes": 1044,
+        "fragments": 75,
+        "visibleFragments": 34,
+        "jsxParentsWithDirectJsxChildren": 694,
+        "visibleJsxParentsWithDirectJsxChildren": 386,
+        "jsxNodesWithAnyChildren": 1479,
+        "visibleJsxNodesWithAnyChildren": 730,
+        "jsxExpressions": 5074,
+        "jsxChildExpressions": 1190,
+        "visibleNonemptyJsxChildExpressions": 597,
+        "emptyJsxExpressions": 18,
+        "visibleEmptyJsxExpressions": 12,
+        "conditionalExpressionsWithJsx": 153,
+        "logicalExpressionsWithJsx": 329,
+        "mapCallbacksWithJsx": 78,
+        "spreadAttributes": 88,
+        "visibleSpreadAttributes": 66,
+        "elementsWithMultipleSpreads": 5,
+        "orderCriticalSpreadElements": 54,
+        "visibleOrderCriticalSpreadElements": 41,
+        "dynamicPropertyAccessTags": 6,
+        "visibleDynamicPropertyAccessTags": 4,
+        "significantJsxTextNodes": 32,
+        "whitespaceAlteredSignificantTextNodes": 9,
+        "meaningfulWhitespaceOnlyTextNodes": 0,
+        "visibleSignificantJsxTextNodes": 9,
+        "visibleWhitespaceAlteredSignificantTextNodes": 4,
+        "localeCallExpressionsInJsx": 590,
+        "localeCallExpressionsInJsxChildren": 399,
+        "localeCallExpressionsInAttributes": 191,
+        "visibleLocaleCallExpressionsInJsx": 259,
+        "iconOrAssetElementNodes": 248,
+        "visibleIconOrAssetElementNodes": 139,
+        "assetReferencesInSource": 1,
+        "eventHandlerAttributes": 473,
+        "visibleEventHandlerAttributes": 237,
+        "stylingAttributes": 1267,
+        "visibleStylingAttributes": 640,
+        "classNameAttributes": 1208,
+        "visibleClassNameAttributes": 606,
+        "filesWithMultipleRoots": 72,
+        "filesWithZeroRoots": 4,
+        "functionDeclarations": 461,
+        "topLevelFunctionDeclarations": 461,
+        "arrowOrFunctionVariableDeclarators": 177,
+        "topLevelArrowOrFunctionVariableDeclarators": 18,
+        "capitalizedJsxFunctionComponents": 246,
+        "capitalizedJsxArrowComponents": 15,
+        "capitalizedJsxFunctionDeclarationComponents": 231,
+        "attributeExpressionInitializers": 3884,
+        "stringAttributes": 1122
+      },
+      "ir": {
+        "jsxRoots": 482,
+        "structuredElementOrFragmentNodes": 1129,
+        "expressionNodes": 597,
+        "emptyExpressionNodes": 12,
+        "textNodes": 9,
+        "spreadProps": 66,
+        "fragmentNodes": 34,
+        "indexJsxRoots": 482,
+        "functionsInSkeletonIndex": 461
+      },
+      "comparison": {
+        "outerRootCapturePct": 100,
+        "missedOuterRoots": 0,
+        "extraOuterRoots": 0,
+        "structuredNodeCoveragePct": 51.96,
+        "hiddenOrDroppedJsxNodes": 1044,
+        "hiddenNodePctOfSyntaxNodes": 48.04,
+        "duplicateRootShapes": 15,
+        "duplicateRootInstances": 31
+      },
+      "features": {},
+      "functionCoverage": {
+        "capitalizedJsxFunctionComponents": 246,
+        "functionDeclarationComponents": 231,
+        "arrowOrFunctionVariableComponents": 15,
+        "arrowComponentSharePct": 6.1,
+        "functionDeclarationsTotal": 461,
+        "topLevelFunctionDeclarations": 461,
+        "arrowOrFunctionVariableDeclaratorsTotal": 177,
+        "topLevelArrowOrFunctionVariableDeclarators": 18,
+        "skeletonFunctionEntries": 461
+      },
+      "componentMap": {
+        "sourceComments": 482,
+        "parsedRoots": 482,
+        "invalidJsonBlocks": 0
+      },
+      "filesDetail": [
+        {
+          "path": "packages/client/locale/src/client/LanguageRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/remote-connection/src/client/LoginLinkToast.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/remote-connection/src/client/PairingRequests.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 25,
+          "hiddenJsxNodes": 20,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+          "outerRoots": 7,
+          "irRoots": 7,
+          "jsxSyntaxNodes": 62,
+          "hiddenJsxNodes": 35,
+          "structuredIrNodes": 27
+        },
+        {
+          "path": "packages/client/remote-connection/src/client/RemoteConnectionSettings.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 16,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 13
+        },
+        {
+          "path": "packages/client/ui-action-cards/src/client/Card.tsx",
+          "outerRoots": 6,
+          "irRoots": 6,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-action-cards/src/client/SettingsRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-attachment/src/AttachmentRail.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-attachment/src/DropOverlay.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 31,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 28
+        },
+        {
+          "path": "packages/client/ui-attachment/src/FileCard.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 10,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-attachment/src/MessageImage.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 23,
+          "hiddenJsxNodes": 22,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-attachment/src/client/MessageImages.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-brand-official/src/client/Brand.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-commands/src/client/PopupSelectView.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 20,
+          "hiddenJsxNodes": 16,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-connector-account/src/client/components.tsx",
+          "outerRoots": 7,
+          "irRoots": 7,
+          "jsxSyntaxNodes": 29,
+          "hiddenJsxNodes": 14,
+          "structuredIrNodes": 15
+        },
+        {
+          "path": "packages/client/ui-context-menu/src/client/Button.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-context-menu/src/client/View.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-creation-recommendations/src/client/Card.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 41,
+          "hiddenJsxNodes": 33,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 45,
+          "hiddenJsxNodes": 23,
+          "structuredIrNodes": 22
+        },
+        {
+          "path": "packages/client/ui-dockkit/src/components/DockSurface.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-dockkit/src/components/FloatLayer.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 16,
+          "hiddenJsxNodes": 8,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-dockkit/src/components/PaneTree.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-dockkit/src/components/TabBody.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-dockkit/src/components/TabLayout.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-dockkit/src/components/TabMenu.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-dockkit/src/components/TabPanel.tsx",
+          "outerRoots": 6,
+          "irRoots": 6,
+          "jsxSyntaxNodes": 42,
+          "hiddenJsxNodes": 23,
+          "structuredIrNodes": 19
+        },
+        {
+          "path": "packages/client/ui-dockkit/src/components/TabTitle.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 15,
+          "hiddenJsxNodes": 13,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-goal/src/client/GoalBar.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 30,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 26
+        },
+        {
+          "path": "packages/client/ui-goal/src/client/GoalCommandInputView.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-goal/src/client/GoalCommandReference.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-input-trigger/src/client/MenuView.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 28,
+          "hiddenJsxNodes": 26,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/AppFrame.tsx",
+          "outerRoots": 6,
+          "irRoots": 6,
+          "jsxSyntaxNodes": 17,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 13
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/DocumentTitle.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-model-selection/src/client/ModelSelect.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 60,
+          "hiddenJsxNodes": 55,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 9,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx",
+          "outerRoots": 10,
+          "irRoots": 10,
+          "jsxSyntaxNodes": 19,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 13
+        },
+        {
+          "path": "packages/client/ui-plan/src/client/PlanCard.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-plan/src/client/PlanModeControl.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-plan/src/client/PlanPreview.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-primitives/src/AnimatedRows.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-primitives/src/BrandWordmark.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 26,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 26
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Button.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Checkbox.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-primitives/src/CodeFileIcon.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/CodeToolbar.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 10,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-primitives/src/CommandText.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/ConfigField.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-primitives/src/ConnectionIndicator.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-primitives/src/DetailDocument.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 11
+        },
+        {
+          "path": "packages/client/ui-primitives/src/DiffBlock.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-primitives/src/DisclosureRow.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-primitives/src/DraggableImage.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/FileTypeIcon.tsx",
+          "outerRoots": 15,
+          "irRoots": 15,
+          "jsxSyntaxNodes": 35,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 32
+        },
+        {
+          "path": "packages/client/ui-primitives/src/FishLogo.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/FoldToggle.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/HoverCard.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/HoverCardGroup.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/ImageLightbox.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-primitives/src/ImagePreview.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/InlineEditor.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Input.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/JsonTree.tsx",
+          "outerRoots": 29,
+          "irRoots": 29,
+          "jsxSyntaxNodes": 80,
+          "hiddenJsxNodes": 34,
+          "structuredIrNodes": 46
+        },
+        {
+          "path": "packages/client/ui-primitives/src/LinkIcon.tsx",
+          "outerRoots": 11,
+          "irRoots": 11,
+          "jsxSyntaxNodes": 20,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 20
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Marquee.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Menu.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-primitives/src/MenuGroup.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-primitives/src/MenuRow.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-primitives/src/MenuSurface.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Modal.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 10,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-primitives/src/PathLabel.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-primitives/src/PermissionIcon.tsx",
+          "outerRoots": 12,
+          "irRoots": 12,
+          "jsxSyntaxNodes": 22,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 22
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Pill.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/QuotePreview.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 21,
+          "hiddenJsxNodes": 14,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-primitives/src/ReadBlock.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 8,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-primitives/src/ReferenceIcon.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-primitives/src/RiskConfirmation.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-primitives/src/SearchBlock.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 16,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-primitives/src/SearchField.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-primitives/src/SegmentedControl.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/SegmentedTabs.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/ShortcutKeys.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/SiteGlyph.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/StateDot.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-primitives/src/SubmenuPanel.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Switch.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Tag.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/TerminalBlock.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 16,
+          "hiddenJsxNodes": 12,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-primitives/src/TextShimmer.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Toast.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Tooltip.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/UserMessageBubble.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/WebBlock.tsx",
+          "outerRoots": 7,
+          "irRoots": 7,
+          "jsxSyntaxNodes": 21,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 12
+        },
+        {
+          "path": "packages/client/ui-primitives/src/ZoomControls.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 11
+        },
+        {
+          "path": "packages/client/ui-primitives/src/guide-artwork.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 8,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-primitives/src/icons/index.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-primitives/src/icons/shared-artwork.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 20,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 20
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/CodeBlock.tsx",
+          "outerRoots": 9,
+          "irRoots": 9,
+          "jsxSyntaxNodes": 27,
+          "hiddenJsxNodes": 12,
+          "structuredIrNodes": 15
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/FenceBlocks.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/JsonBlock.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/MarkdownDelegate.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/MarkdownText.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/katex.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/render.tsx",
+          "outerRoots": 45,
+          "irRoots": 45,
+          "jsxSyntaxNodes": 62,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 53
+        },
+        {
+          "path": "packages/client/ui-primitives/src/plugin-artwork.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 37,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 37
+        },
+        {
+          "path": "packages/client/ui-primitives/src/settings-form/SettingsForm.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-primitives/src/settings-form/fields.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 19,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 12
+        },
+        {
+          "path": "packages/client/ui-primitives/src/user-text.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-reference/src/client/FileReference.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 9,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-secret-mask/src/client/SecretText.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 9,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-shortcuts/src/client/Editor.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-shortcuts/src/client/Icons.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-shortcuts/src/client/Reference.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 47,
+          "hiddenJsxNodes": 23,
+          "structuredIrNodes": 24
+        },
+        {
+          "path": "packages/client/ui-theme/src/client/AppearanceRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-theme/src/client/FontFamilyRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-theme/src/client/FontSettingsGroup.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-theme/src/client/FontSizeRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 15,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 13
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/components/AskQuestionCard.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/components/ExitCodeBadge.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/components/QuestionToolRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 23,
+          "hiddenJsxNodes": 21,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/components/ToolDetails.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 42,
+          "hiddenJsxNodes": 40,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 53,
+          "hiddenJsxNodes": 47,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx",
+          "outerRoots": 8,
+          "irRoots": 8,
+          "jsxSyntaxNodes": 8,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/bash-sample.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 28,
+          "hiddenJsxNodes": 15,
+          "structuredIrNodes": 13
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/details-row.tsx",
+          "outerRoots": 10,
+          "irRoots": 10,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/file-mutation-row.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/office-row.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/read-family-row.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/read-image-row.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/read-row.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/search-row.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/todo-row.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/web-row.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-trajectory/src/client/TrajectoryCell.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-trajectory/src/client/TrajectoryGroupHeader.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx",
+          "outerRoots": 65,
+          "irRoots": 65,
+          "jsxSyntaxNodes": 430,
+          "hiddenJsxNodes": 281,
+          "structuredIrNodes": 149
+        },
+        {
+          "path": "packages/client/ui-trajectory/src/client/TrajectoryTimeline.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 26,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 17
+        },
+        {
+          "path": "packages/client/ui-trajectory/src/client/TrajectoryToolbar.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 20,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 20
+        },
+        {
+          "path": "packages/client/ui-trajectory/src/client/TrajectoryTurn.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-trajectory/src/client/TrajectoryTurnHeader.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-trajectory/src/client/TrajectoryView.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 5
+        }
+      ]
+    },
+    {
+      "lane": "ui-settings-workspace",
+      "files": 177,
+      "lines": 26983,
+      "bytes": 1277040,
+      "source": {
+        "jsxSyntaxNodes": 2798,
+        "outerJsxRoots": 444,
+        "hiddenJsxNodes": 1449,
+        "fragments": 80,
+        "visibleFragments": 41,
+        "jsxParentsWithDirectJsxChildren": 957,
+        "visibleJsxParentsWithDirectJsxChildren": 538,
+        "jsxNodesWithAnyChildren": 1980,
+        "visibleJsxNodesWithAnyChildren": 945,
+        "jsxExpressions": 7026,
+        "jsxChildExpressions": 1595,
+        "visibleNonemptyJsxChildExpressions": 793,
+        "emptyJsxExpressions": 58,
+        "visibleEmptyJsxExpressions": 35,
+        "conditionalExpressionsWithJsx": 355,
+        "logicalExpressionsWithJsx": 228,
+        "mapCallbacksWithJsx": 102,
+        "spreadAttributes": 99,
+        "visibleSpreadAttributes": 77,
+        "elementsWithMultipleSpreads": 4,
+        "orderCriticalSpreadElements": 48,
+        "visibleOrderCriticalSpreadElements": 35,
+        "dynamicPropertyAccessTags": 0,
+        "visibleDynamicPropertyAccessTags": 0,
+        "significantJsxTextNodes": 7,
+        "whitespaceAlteredSignificantTextNodes": 5,
+        "meaningfulWhitespaceOnlyTextNodes": 0,
+        "visibleSignificantJsxTextNodes": 4,
+        "visibleWhitespaceAlteredSignificantTextNodes": 2,
+        "localeCallExpressionsInJsx": 1487,
+        "localeCallExpressionsInJsxChildren": 940,
+        "localeCallExpressionsInAttributes": 547,
+        "visibleLocaleCallExpressionsInJsx": 775,
+        "iconOrAssetElementNodes": 310,
+        "visibleIconOrAssetElementNodes": 121,
+        "assetReferencesInSource": 14,
+        "eventHandlerAttributes": 796,
+        "visibleEventHandlerAttributes": 384,
+        "stylingAttributes": 1676,
+        "visibleStylingAttributes": 850,
+        "classNameAttributes": 1650,
+        "visibleClassNameAttributes": 832,
+        "filesWithMultipleRoots": 82,
+        "filesWithZeroRoots": 10,
+        "functionDeclarations": 551,
+        "topLevelFunctionDeclarations": 551,
+        "arrowOrFunctionVariableDeclarators": 232,
+        "topLevelArrowOrFunctionVariableDeclarators": 2,
+        "capitalizedJsxFunctionComponents": 306,
+        "capitalizedJsxArrowComponents": 0,
+        "capitalizedJsxFunctionDeclarationComponents": 306,
+        "attributeExpressionInitializers": 5431,
+        "stringAttributes": 1147
+      },
+      "ir": {
+        "jsxRoots": 444,
+        "structuredElementOrFragmentNodes": 1349,
+        "expressionNodes": 793,
+        "emptyExpressionNodes": 35,
+        "textNodes": 4,
+        "spreadProps": 77,
+        "fragmentNodes": 41,
+        "indexJsxRoots": 444,
+        "functionsInSkeletonIndex": 551
+      },
+      "comparison": {
+        "outerRootCapturePct": 100,
+        "missedOuterRoots": 0,
+        "extraOuterRoots": 0,
+        "structuredNodeCoveragePct": 48.21,
+        "hiddenOrDroppedJsxNodes": 1449,
+        "hiddenNodePctOfSyntaxNodes": 51.79,
+        "duplicateRootShapes": 8,
+        "duplicateRootInstances": 19
+      },
+      "features": {},
+      "functionCoverage": {
+        "capitalizedJsxFunctionComponents": 306,
+        "functionDeclarationComponents": 306,
+        "arrowOrFunctionVariableComponents": 0,
+        "arrowComponentSharePct": 0,
+        "functionDeclarationsTotal": 551,
+        "topLevelFunctionDeclarations": 551,
+        "arrowOrFunctionVariableDeclaratorsTotal": 232,
+        "topLevelArrowOrFunctionVariableDeclarators": 2,
+        "skeletonFunctionEntries": 551
+      },
+      "componentMap": {
+        "sourceComments": 444,
+        "parsedRoots": 444,
+        "invalidJsonBlocks": 0
+      },
+      "filesDetail": [
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetLabel.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 11,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 33,
+          "hiddenJsxNodes": 24,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/CreatePluginMenuItem.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/PresetGuideDialog.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 18,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 15
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamBoard.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 21,
+          "hiddenJsxNodes": 17,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamCommandRow.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 8,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamDisableConfirmation.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 9,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamModeToggle.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 11
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ChangedFiles.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 35,
+          "hiddenJsxNodes": 20,
+          "structuredIrNodes": 15
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/Deliverables.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 12,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "outerRoots": 9,
+          "irRoots": 9,
+          "jsxSyntaxNodes": 36,
+          "hiddenJsxNodes": 25,
+          "structuredIrNodes": 11
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/PresentRow.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/PresentedFileCard.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 11
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ReviewTab.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 32,
+          "hiddenJsxNodes": 19,
+          "structuredIrNodes": 13
+        },
+        {
+          "path": "packages/client/ui-file-actions/src/client/context-menus.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-file-drag/src/client/feedback.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-jobs/src/client/JobsSection.tsx",
+          "outerRoots": 6,
+          "irRoots": 6,
+          "jsxSyntaxNodes": 31,
+          "hiddenJsxNodes": 17,
+          "structuredIrNodes": 14
+        },
+        {
+          "path": "packages/client/ui-open-in-app/src/client/FileRouteAction.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-open-in-app/src/client/OpenInAppAction.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-open-in-app/src/client/OpenPathAction.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-open-in-app/src/client/OpenPathEmptyAction.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-open-in-app/src/client/OpenTargetButton.tsx",
+          "outerRoots": 6,
+          "irRoots": 6,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-open-in-app/src/client/context-menus.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-open-in-app/src/client/open-toast.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/src/client/BundleDetailSection.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/src/client/ClientSyncNotice.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 9,
+          "hiddenJsxNodes": 8,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+          "outerRoots": 31,
+          "irRoots": 31,
+          "jsxSyntaxNodes": 354,
+          "hiddenJsxNodes": 232,
+          "structuredIrNodes": 122
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/src/client/PluginRefreshToast.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/src/client/PluginsPanelIcon.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/src/client/versions.tsx",
+          "outerRoots": 20,
+          "irRoots": 20,
+          "jsxSyntaxNodes": 107,
+          "hiddenJsxNodes": 63,
+          "structuredIrNodes": 44
+        },
+        {
+          "path": "packages/client/ui-plugin-market/src/client/DiscoverSection.tsx",
+          "outerRoots": 19,
+          "irRoots": 19,
+          "jsxSyntaxNodes": 191,
+          "hiddenJsxNodes": 99,
+          "structuredIrNodes": 92
+        },
+        {
+          "path": "packages/client/ui-plugin-market/src/client/PluginDetailSection.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-plugin-recommendations/src/client/Card.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 19,
+          "hiddenJsxNodes": 12,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/CalendarIcon.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/CatalogFeedback.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/ClockPicker.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/DatePicker.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/DeleteToast.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/DeliveryHistory.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 36,
+          "hiddenJsxNodes": 32,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/NewSessionLimit.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/PickerPopover.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/RecommendationArtwork.tsx",
+          "outerRoots": 9,
+          "irRoots": 9,
+          "jsxSyntaxNodes": 46,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 46
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/RuleSelectRow.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 8,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/ScheduleCatalogAction.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 21,
+          "hiddenJsxNodes": 16,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/ScheduleCreateCard.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/ScheduleEmptyIllustration.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 21,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 21
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/ScheduleRecommendations.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 11,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/ScheduleTaskTab.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/ScheduleTaskTabTitle.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/ScheduleTurnCard.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/SessionScheduleHover.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/SessionScheduleMark.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/TaskDetail.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 58,
+          "hiddenJsxNodes": 51,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/TaskEditorFields.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 42,
+          "hiddenJsxNodes": 28,
+          "structuredIrNodes": 14
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/TaskManagerIcon.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/TaskManagerPage.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 56,
+          "hiddenJsxNodes": 36,
+          "structuredIrNodes": 20
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/TaskMenu.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/TaskRuleControls.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/AccountAvatar.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 15,
+          "hiddenJsxNodes": 13,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/AccountNotices.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/AccountOnboarding.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/AccountPlatformHost.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/AccountQuotaNotice.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/AccountSection.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 39,
+          "hiddenJsxNodes": 16,
+          "structuredIrNodes": 23
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 16,
+          "hiddenJsxNodes": 11,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/DesktopOnboardingEntry.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/LogoutIcon.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/OnboardingConfirmation.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 8,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/OnboardingIllustration.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 12,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 20,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 15
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/OnboardingSurface.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 8,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/PlatformOverlay.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 12,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/SignInDialog.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/SignOutDialog.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-settings-agent-loop/src/client/AgentLoopCard.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/DesktopChannelRow.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 9,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/DeveloperToolsRow.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/GeneralSection.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/HostReleasePrompt.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 12,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsDocumentAction.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "outerRoots": 9,
+          "irRoots": 9,
+          "jsxSyntaxNodes": 31,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 25
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsSectionView.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/chrome.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/ApiKeyInput.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/CustomProviderCard.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 25,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 18
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/DeepSeekModelsEditor.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/EditorFooter.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/ModelInputTypes.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/ModelListEditor.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 26,
+          "hiddenJsxNodes": 14,
+          "structuredIrNodes": 12
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/ModelReasoningEfforts.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 21,
+          "hiddenJsxNodes": 15,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/ModelRow.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 19,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 52,
+          "hiddenJsxNodes": 37,
+          "structuredIrNodes": 15
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/OnboardingModal.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 36,
+          "hiddenJsxNodes": 30,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/RetryPolicyEditor.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 21,
+          "hiddenJsxNodes": 5,
+          "structuredIrNodes": 16
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-settings-session-log/src/client/UploadRow.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-settings-shell/src/client/ShellCard.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-settings-subagent/src/client/SubagentCard.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-settings-subagent/src/client/SubagentLimitsFields.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 18,
+          "hiddenJsxNodes": 12,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-settings-subagent/src/client/SubagentModelSelectionFields.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 27,
+          "hiddenJsxNodes": 16,
+          "structuredIrNodes": 11
+        },
+        {
+          "path": "packages/client/ui-settings-web-search/src/client/WebSearchCard.tsx",
+          "outerRoots": 6,
+          "irRoots": 6,
+          "jsxSyntaxNodes": 35,
+          "hiddenJsxNodes": 14,
+          "structuredIrNodes": 21
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/definition.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 35,
+          "hiddenJsxNodes": 16,
+          "structuredIrNodes": 19
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/BrowserTitle.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/LoadingIndicator.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/PreviewFrame.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/SummaryPreview.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 44,
+          "hiddenJsxNodes": 35,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextTitle.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/code/CodeBody.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/excel/LazyExcelBody.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/excel/excel.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/html/HtmlBody.tsx",
+          "outerRoots": 7,
+          "irRoots": 7,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/image/ImageBody.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 10,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/markdown/MarkdownBody.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/markdown/frontmatter-fields.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/office/FontNotice.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/office/OfficeBody.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/office/OfficeFontAction.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/pdf/LazyPdfBody.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/pdf/pdf.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 16,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/text/TextBody.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 35,
+          "hiddenJsxNodes": 28,
+          "structuredIrNodes": 7
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileTree.tsx",
+          "outerRoots": 10,
+          "irRoots": 10,
+          "jsxSyntaxNodes": 34,
+          "hiddenJsxNodes": 10,
+          "structuredIrNodes": 24
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FilesBody.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 17,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 15
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FilesTitle.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/NavigatorToggle.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/SearchSettings.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 26,
+          "hiddenJsxNodes": 11,
+          "structuredIrNodes": 15
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/definition.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/ExpandButton.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/RightbarRoot.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx",
+          "outerRoots": 9,
+          "irRoots": 9,
+          "jsxSyntaxNodes": 23,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 19
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/TabMenuContent.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 20,
+          "hiddenJsxNodes": 10,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideMoreIcon.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 5,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideTitle.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 8,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/AgentTerminalOpener.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/LazyTerminalBody.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/TerminalCleanup.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/TerminalGuide.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 12,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/TerminalRecovery.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/TerminalTitle.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 8,
+          "hiddenJsxNodes": 6,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 18,
+          "hiddenJsxNodes": 9,
+          "structuredIrNodes": 9
+        },
+        {
+          "path": "packages/client/ui-sidebar/src/client/HeaderLeadingControls.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-sidebar/src/client/PanelIcon.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "outerRoots": 4,
+          "irRoots": 4,
+          "jsxSyntaxNodes": 56,
+          "hiddenJsxNodes": 38,
+          "structuredIrNodes": 18
+        },
+        {
+          "path": "packages/client/ui-skill/src/client/SkillReference.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 1,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 1
+        },
+        {
+          "path": "packages/client/ui-skill/src/client/SkillRow.tsx",
+          "outerRoots": 6,
+          "irRoots": 6,
+          "jsxSyntaxNodes": 28,
+          "hiddenJsxNodes": 7,
+          "structuredIrNodes": 21
+        },
+        {
+          "path": "packages/client/ui-subagent/src/client/SubagentCatalog.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 38,
+          "hiddenJsxNodes": 34,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-subagent/src/client/SubagentHeaderLineage.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 11,
+          "hiddenJsxNodes": 3,
+          "structuredIrNodes": 8
+        },
+        {
+          "path": "packages/client/ui-subagent/src/client/SubagentReadOnlyComposer.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-subagent/src/client/SubagentsSection.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 6
+        },
+        {
+          "path": "packages/client/ui-subagent/src/client/sidebar-chat/SessionDropZone.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 6,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-subagent/src/client/sidebar-chat/index.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 3,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-workflow-run/src/client/WorkflowRunPanel.tsx",
+          "outerRoots": 7,
+          "irRoots": 7,
+          "jsxSyntaxNodes": 31,
+          "hiddenJsxNodes": 15,
+          "structuredIrNodes": 16
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "outerRoots": 5,
+          "irRoots": 5,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 10
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "outerRoots": 13,
+          "irRoots": 13,
+          "jsxSyntaxNodes": 60,
+          "hiddenJsxNodes": 28,
+          "structuredIrNodes": 32
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "outerRoots": 7,
+          "irRoots": 7,
+          "jsxSyntaxNodes": 68,
+          "hiddenJsxNodes": 51,
+          "structuredIrNodes": 17
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceDialogs.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 14,
+          "hiddenJsxNodes": 10,
+          "structuredIrNodes": 4
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/ArchiveSession.tsx",
+          "outerRoots": 3,
+          "irRoots": 3,
+          "jsxSyntaxNodes": 13,
+          "hiddenJsxNodes": 8,
+          "structuredIrNodes": 5
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/PinSession.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 4,
+          "hiddenJsxNodes": 2,
+          "structuredIrNodes": 2
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/RenameSession.tsx",
+          "outerRoots": 2,
+          "irRoots": 2,
+          "jsxSyntaxNodes": 7,
+          "hiddenJsxNodes": 4,
+          "structuredIrNodes": 3
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/RowActionToast.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/SessionMenu.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/context-menus.tsx",
+          "outerRoots": 0,
+          "irRoots": 0,
+          "jsxSyntaxNodes": 0,
+          "hiddenJsxNodes": 0,
+          "structuredIrNodes": 0
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/toast/Toast.tsx",
+          "outerRoots": 1,
+          "irRoots": 1,
+          "jsxSyntaxNodes": 2,
+          "hiddenJsxNodes": 1,
+          "structuredIrNodes": 1
+        }
+      ]
+    }
+  ],
+  "examples": {
+    "hiddenJsx": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 68,
+        "note": "<div className={css.subject}> {subject.icon !== undefined && <img sr"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 69,
+        "note": "<img src={subject.icon} alt=\"\" width={40} height={40} draggable={false} />"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 70,
+        "note": "<strong>{subject.name}</strong>"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 74,
+        "note": "<ApprovalWarning warning={warning} />"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 76,
+        "note": "<p className={css.description}>{description}</p>"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 77,
+        "note": "<div className={css.command}>{detail}</div>"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 86,
+        "note": "<Button variant=\"primary\" disabled={answered} onClick={() => { answer(onAlways) "
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 89,
+        "note": "<MenuSurface ref={panel} id={id} role=\"dialog\" aria-labelledby={titleId} tabInde"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 92,
+        "note": "<h3 id={titleId} className={css.warningTitle}>{warning.title}</h3>"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 93,
+        "note": "<p key={paragraph}>{paragraph}</p>"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "line": 154,
+        "note": "<span className={css.stopped}>{t('message.stopped')}</span>"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 122,
+        "note": "<IconChevronUpOutlineRegular />"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 122,
+        "note": "<IconChevronDownOutlineRegular />"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "line": 170,
+        "note": "<JsonBlock label={t('message.unknownSurface', { type: routedNode.kin"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 238,
+        "note": "<TurnNavigator items={railItems} activeTurn={scroll.activeTu"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 252,
+        "note": "<div className={css.hint}>{t('chat.loadingHistory')}</div>"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 254,
+        "note": "<div className={css.openError}> {t('chat.loadError', { message: "
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 259,
+        "note": "<div className={css.older} ref={scroll.historyEdgeRef} data-chat-history={histor"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 260,
+        "note": "<button type=\"button\" disabled={!hasMore} onClick={scroll.load"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 273,
+        "note": "<span key={state} aria-hidden={state !== current} classNam"
+      }
+    ],
+    "comments": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 298,
+        "note": "{/* No pending placeholders: questions (ui-user-questions) and approvals (ApprovalPa"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 302,
+        "note": "{/* Fold room is reclaimed by viewport scroll, content-growth, and display-mode policies. */}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ContextBody.tsx",
+        "line": 342,
+        "note": "{/* The block union is merge-extensible: a catalog message carrying an unknown block still"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx",
+        "line": 68,
+        "note": "{/* Native disabled buttons do not deliver the hover/focus events Tooltip needs. */}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "line": 185,
+        "note": "{/* No dialog carries a static reading, so a tap also pins the full text. */}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "line": 209,
+        "note": "{/* The open dialog already shows every figure; a tooltip would cover it. */}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "line": 320,
+        "note": "{/* jscpd:ignore-start -- the session-total bucket rows deliberately mirror TurnUsagePanel"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "line": 345,
+        "note": "{/* jscpd:ignore-end */}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+        "line": 197,
+        "note": "{/* Single-item strip has no count header, so the row itself carries the queue glyph. */}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+        "line": 135,
+        "note": "{/* Empty sides collapse through `.headline:empty` so the locale that needs no leadi"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+        "line": 140,
+        "note": "{/* `~`: usedTokens prefers projectedTokens, whose surface delta is heuristically re"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+        "line": 212,
+        "note": "{/* The frame wraps the scroll body in every phase, so leaving the home keeps the composer mounted. "
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+        "line": 140,
+        "note": "{/* figma 34:10412: fish 34×25 leading the headline, gap 10. */}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+        "line": 156,
+        "note": "{/* Own element: keeps the headline text addressable apart from the badge. */}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+        "line": 162,
+        "note": "{/* The composer remains mounted outside this component. */}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "line": 453,
+        "note": "{/* Trigger clicks land on the card, not the editor: the toolbar row's disabled controls s"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "line": 484,
+        "note": "{/* One scrollport, one text surface: the contenteditable grows with its content and .sc"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+        "line": 494,
+        "note": "{/* A held or frozen countdown says so; a request that never carried one waits silen"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+        "line": 632,
+        "note": "{/* A review card keeps the free-text field only when the recorded answer used i"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+        "line": 706,
+        "note": "{/* A review card has nothing to send: the pager alone walks the record. */}"
+      }
+    ],
+    "whitespace": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+        "line": 694,
+        "note": "raw \"/ \" -> \"/\""
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-creation-recommendations/src/client/Card.tsx",
+        "line": 153,
+        "note": "raw \"· \" -> \"·\""
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+        "line": 227,
+        "note": "raw \", \" -> \",\""
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+        "line": 231,
+        "note": "raw \": \" -> \":\""
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+        "line": 263,
+        "note": "raw \"function() \" -> \"function()\""
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+        "line": 314,
+        "note": "raw \":\\n    \" -> \":\""
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/SearchBlock.tsx",
+        "line": 225,
+        "note": "raw \": \" -> \":\""
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-tool/src/client/tool/components/ToolDetails.tsx",
+        "line": 70,
+        "note": "raw \"→ \" -> \"→\""
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-tool/src/client/tool/components/ToolDetails.tsx",
+        "line": 73,
+        "note": "raw \"· \" -> \"·\""
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-trajectory/src/client/TrajectoryTimeline.tsx",
+        "line": 234,
+        "note": "raw \"…\\n      \" -> \"…\""
+      },
+      {
+        "lane": "ui-settings-workspace",
+        "file": "packages/client/ui-agent-team/src/client/TeamBoard.tsx",
+        "line": 116,
+        "note": "raw \": \" -> \":\""
+      },
+      {
+        "lane": "ui-settings-workspace",
+        "file": "packages/client/ui-plugin-manager/src/client/ClientSyncNotice.tsx",
+        "line": 24,
+        "note": "raw \": \" -> \":\""
+      },
+      {
+        "lane": "ui-settings-workspace",
+        "file": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+        "line": 282,
+        "note": "raw \": \" -> \":\""
+      },
+      {
+        "lane": "ui-settings-workspace",
+        "file": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+        "line": 841,
+        "note": "raw \": \" -> \":\""
+      },
+      {
+        "lane": "ui-settings-workspace",
+        "file": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx",
+        "line": 389,
+        "note": "raw \": \" -> \":\""
+      }
+    ],
+    "orderCriticalSpreads": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+        "line": 55,
+        "note": "2 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+        "line": 58,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 89,
+        "note": "2 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 203,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/CommandNodeView.tsx",
+        "line": 21,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/CommandNodeView.tsx",
+        "line": 35,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+        "line": 341,
+        "note": "2 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "line": 186,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "line": 210,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "line": 265,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "line": 313,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-session-panel/src/client/ProjectRow.tsx",
+        "line": 36,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-user-questions/src/client/PlanReviewPanel.tsx",
+        "line": 80,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-action-cards/src/client/Card.tsx",
+        "line": 101,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-attachment/src/MessageImage.tsx",
+        "line": 135,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+        "line": 72,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-context-menu/src/client/Button.tsx",
+        "line": 49,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-context-menu/src/client/Button.tsx",
+        "line": 51,
+        "note": "1 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-context-menu/src/client/View.tsx",
+        "line": 58,
+        "note": "2 spread(s), later normal attribute present"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+        "line": 880,
+        "note": "1 spread(s), later normal attribute present"
+      }
+    ],
+    "duplicateRoots": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 1,
+        "note": "3 identical root occurrence(s); shape {\"children\":[],\"props\":{\"size\":\"{14}\"},\"tag\":\"IconBrowseOutlineRegular\",\"type\":\"element\"}"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 1,
+        "note": "2 identical root occurrence(s); shape {\"children\":[],\"props\":{\"size\":\"{14}\"},\"tag\":\"IconEditOutlineRegular\",\"type\":\"element\"}"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+        "line": 1,
+        "note": "2 identical root occurrence(s); shape {\"children\":[{\"text\":\"null\",\"type\":\"text\"}],\"props\":{\"className\":\"{css.keywordValue}\"},\"tag\":\"span\",\"type\":\"element\"}"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+        "line": 1,
+        "note": "2 identical root occurrence(s); shape {\"children\":[{\"text\":\"JSON.stringify(value)\",\"type\":\"expression\"}],\"props\":{\"className\":\"{css.stringValue}\"},\"tag\":\"span\",\"type\":\"element\"}"
+      },
+      {
+        "lane": "ui-settings-workspace",
+        "file": "packages/client/ui-plugin-manager/src/client/versions.tsx",
+        "line": 1,
+        "note": "2 identical root occurrence(s); shape {\"children\":[],\"props\":{\"size\":\"{14}\"},\"tag\":\"IconCloseOutlineRegular\",\"type\":\"element\"}"
+      },
+      {
+        "lane": "ui-settings-workspace",
+        "file": "packages/client/ui-plugin-manager/src/client/versions.tsx",
+        "line": 1,
+        "note": "2 identical root occurrence(s); shape {\"children\":[],\"props\":{\"size\":\"{14}\"},\"tag\":\"IconCheckOutlineRegular\",\"type\":\"element\"}"
+      }
+    ],
+    "dynamicTags": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-renderer/src/client/bindings.tsx",
+        "line": 61,
+        "note": "ScopeBindingContext.Provider"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-renderer/src/client/bindings.tsx",
+        "line": 184,
+        "note": "RootBindingContext.Provider"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-renderer/src/client/bindings.tsx",
+        "line": 200,
+        "note": "ScopeBindingContext.Provider"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-renderer/src/client/scoped-slots.tsx",
+        "line": 1011,
+        "note": "FactoryOccurrenceContext.Provider"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-renderer/src/client/scoped-slots.tsx",
+        "line": 1054,
+        "note": "FactoryAncestryContext.Provider"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-renderer/src/client/scoped-slots.tsx",
+        "line": 1581,
+        "note": "HostContext.Provider"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-input-trigger/src/client/MenuView.tsx",
+        "line": 183,
+        "note": "item.icon"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/HoverCardGroup.tsx",
+        "line": 59,
+        "note": "HoverCardGroupContext.Provider"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/TextShimmer.tsx",
+        "line": 43,
+        "note": "DecorativeCopy.Provider"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/TextShimmer.tsx",
+        "line": 50,
+        "note": "DecorativeCopy.Provider"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/Tooltip.tsx",
+        "line": 228,
+        "note": "TooltipSuppression.Provider"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/markdown/MarkdownDelegate.tsx",
+        "line": 90,
+        "note": "MarkdownDelegateContext.Provider"
+      }
+    ],
+    "multipleRoots": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 1,
+        "note": "2 outer JSX roots"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "line": 1,
+        "note": "6 outer JSX roots"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+        "line": 1,
+        "note": "5 outer JSX roots"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 1,
+        "note": "18 outer JSX roots"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 1,
+        "note": "3 outer JSX roots"
+      }
+    ],
+    "arrowComponents": [
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-attachment/src/DropOverlay.tsx",
+        "line": 43,
+        "note": "UploadIllustration is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-attachment/src/DropOverlay.tsx",
+        "line": 65,
+        "note": "UploadDisabledIllustration is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/LinkIcon.tsx",
+        "line": 54,
+        "note": "PhotoGlyph is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/LinkIcon.tsx",
+        "line": 62,
+        "note": "PaperDocGlyph is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/LinkIcon.tsx",
+        "line": 71,
+        "note": "PaperGlyph is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/icons/shared-artwork.tsx",
+        "line": 13,
+        "note": "ChatLinesOutlineArtwork is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/icons/shared-artwork.tsx",
+        "line": 26,
+        "note": "GlobeOutlineArtwork is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/icons/shared-artwork.tsx",
+        "line": 40,
+        "note": "CodeBracketsArtwork is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/icons/shared-artwork.tsx",
+        "line": 53,
+        "note": "BrowseOutlineArtwork is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/icons/shared-artwork.tsx",
+        "line": 66,
+        "note": "FolderCloseArtwork is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/plugin-artwork.tsx",
+        "line": 16,
+        "note": "PluginArtworkTerminal is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/plugin-artwork.tsx",
+        "line": 24,
+        "note": "PluginArtworkLoop is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/plugin-artwork.tsx",
+        "line": 43,
+        "note": "PluginArtworkSubagent is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/plugin-artwork.tsx",
+        "line": 69,
+        "note": "PluginArtworkSearch is a function-valued variable, not a FunctionDeclaration"
+      },
+      {
+        "lane": "ui-foundation",
+        "file": "packages/client/ui-primitives/src/plugin-artwork.tsx",
+        "line": 97,
+        "note": "PluginArtworkDefault is a function-valued variable, not a FunctionDeclaration"
+      }
+    ],
+    "zeroRoots": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+        "line": 1,
+        "note": "TSX file has no JSX root"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ApprovalCommand.tsx",
+        "line": 1,
+        "note": "TSX file has no JSX root"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-conversation/src/client/skeleton/ConversationPanel.tsx",
+        "line": 1,
+        "note": "TSX file has no JSX root"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-renderer/src/client/app.tsx",
+        "line": 1,
+        "note": "TSX file has no JSX root"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-session-panel/src/client/EnvironmentSection.tsx",
+        "line": 1,
+        "note": "TSX file has no JSX root"
+      }
+    ],
+    "localeExpressions": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 60,
+        "note": "child: t('waiting')"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 66,
+        "note": "attribute: t('detail.aria')"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 81,
+        "note": "child: t('reject')"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 84,
+        "note": "child: allowLabel ?? t('allowOnce')"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 86,
+        "note": "child: onAlways !== undefined && <Button variant=\"primary\" disabled={answered} onClick="
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 87,
+        "note": "child: t('allowAlways')"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "line": 141,
+        "note": "attribute: t('message.unknownBlock')"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "line": 143,
+        "note": "attribute: total => t('json.truncated', { total })"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "line": 152,
+        "note": "child: interrupted && (groupPart === undefined || groupPart === 'response' ||"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "line": 154,
+        "note": "child: t('message.stopped')"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "line": 166,
+        "note": "child: renderSlot('conversation.chat.node', routedOwner, { entryKey: routedNode"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "line": 171,
+        "note": "attribute: t('message.unknownSurface', { type: routedNode.kind })"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "line": 173,
+        "note": "attribute: total => t('json.truncated', { total })"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 252,
+        "note": "child: openState === 'loading' && <div className={css.hint}>{t('chat.loadingHistory')}<"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 252,
+        "note": "child: t('chat.loadingHistory')"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 253,
+        "note": "child: openState === 'error' && openError !== null && ( <div className={c"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 255,
+        "note": "child: t('chat.loadError', { message: openError.message, code: openError.code })"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 258,
+        "note": "child: (hasMore || historyWasPartial) && ( <div className={css.older} ref"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 262,
+        "note": "child: ([ ['more', t('chat.loadOlder')], ['load"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 306,
+        "note": "child: !scroll.followingTail && ( <div className={css.toBottomSlot}> "
+      }
+    ],
+    "iconAssetNodes": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 69,
+        "note": "img"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 85,
+        "note": "IconWarningOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 39,
+        "note": "IconThinkOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 40,
+        "note": "IconBrowseOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 41,
+        "note": "IconBrowseOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 42,
+        "note": "IconSearchOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 43,
+        "note": "IconEditOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 44,
+        "note": "IconEditOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 45,
+        "note": "IconApiOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 46,
+        "note": "IconCodeOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 47,
+        "note": "IconGlobeOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 48,
+        "note": "IconBrowseOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 49,
+        "note": "IconAgentPresetOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 50,
+        "note": "IconPlanOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 51,
+        "note": "IconQuestionOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 52,
+        "note": "IconSparkleRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 53,
+        "note": "IconContextInjectionOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 122,
+        "note": "IconChevronUpOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 122,
+        "note": "IconChevronDownOutlineRegular"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 314,
+        "note": "IconChevronDownOutlineRegular"
+      }
+    ],
+    "eventHandlers": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 55,
+        "note": "onKeyDown"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 56,
+        "note": "onKeyUpCapture"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 57,
+        "note": "onCompositionStartCapture"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 58,
+        "note": "onCompositionEndCapture"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 80,
+        "note": "onClick"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 83,
+        "note": "onClick"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 86,
+        "note": "onClick"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 81,
+        "note": "onClick"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 82,
+        "note": "onPointerEnter"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 82,
+        "note": "onPointerLeave"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 83,
+        "note": "onFocus"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 83,
+        "note": "onBlur"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 91,
+        "note": "onPointerEnter"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 91,
+        "note": "onPointerLeave"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 91,
+        "note": "onFocus"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 91,
+        "note": "onBlur"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "line": 118,
+        "note": "onClick"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 242,
+        "note": "onNavigate"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 261,
+        "note": "onClick"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "line": 312,
+        "note": "onClick"
+      }
+    ],
+    "stylingAttributes": [
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 54,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 59,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 60,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 62,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 68,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 72,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 73,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 76,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 77,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 79,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "line": 80,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 80,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 80,
+        "note": "style"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 84,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 90,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 90,
+        "note": "style"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "line": 92,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "line": 149,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "line": 150,
+        "note": "className"
+      },
+      {
+        "lane": "ui-conversation-tools",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "line": 154,
+        "note": "className"
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "id": "JSX-001",
+      "category": "extractor coverage gap",
+      "severity": "critical",
+      "feature": "JSX embedded inside JSX expressions/attributes is text-only or absent, not a structured render tree",
+      "denominator": 5834,
+      "affected": 2873,
+      "pct": 49.25,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 68,
+          "note": "<div className={css.subject}> {subject.icon !== undefined && <img sr"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 69,
+          "note": "<img src={subject.icon} alt=\"\" width={40} height={40} draggable={false} />"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 70,
+          "note": "<strong>{subject.name}</strong>"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 74,
+          "note": "<ApprovalWarning warning={warning} />"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 76,
+          "note": "<p className={css.description}>{description}</p>"
+        }
+      ],
+      "recommendation": "Recursively parse JSX inside child expressions, attribute initializers and spread expressions into tagged branches instead of opaque expression text."
+    },
+    {
+      "id": "JSX-002",
+      "category": "extractor coverage gap",
+      "severity": "high",
+      "feature": "JSX comments/empty expressions lose comment payload or disappear inside hidden branches",
+      "denominator": 96,
+      "affected": 96,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line": 298,
+          "note": "{/* No pending placeholders: questions (ui-user-questions) and approvals (ApprovalPa"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line": 302,
+          "note": "{/* Fold room is reclaimed by viewport scroll, content-growth, and display-mode policies. */}"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ContextBody.tsx",
+          "line": 342,
+          "note": "{/* The block union is merge-extensible: a catalog message carrying an unknown block still"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx",
+          "line": 68,
+          "note": "{/* Native disabled buttons do not deliver the hover/focus events Tooltip needs. */}"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "line": 185,
+          "note": "{/* No dialog carries a static reading, so a tap also pins the full text. */}"
+        }
+      ],
+      "recommendation": "Preserve raw JSX expression/comment text and source positions; distinguish comment-only expressions from empty expressions."
+    },
+    {
+      "id": "JSX-003",
+      "category": "extractor coverage gap",
+      "severity": "high",
+      "feature": "Visible JSX text whitespace is normalized before exact GPUI spacing can be assessed",
+      "denominator": 14,
+      "affected": 6,
+      "pct": 42.86,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "line": 694,
+          "note": "raw \"/ \" -> \"/\""
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-creation-recommendations/src/client/Card.tsx",
+          "line": 153,
+          "note": "raw \"· \" -> \"·\""
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+          "line": 227,
+          "note": "raw \", \" -> \",\""
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+          "line": 231,
+          "note": "raw \": \" -> \":\""
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+          "line": 263,
+          "note": "raw \"function() \" -> \"function()\""
+        }
+      ],
+      "recommendation": "Retain raw text plus normalized React-semantics text and explicit whitespace significance flags."
+    },
+    {
+      "id": "JSX-004",
+      "category": "extractor coverage gap",
+      "severity": "high",
+      "feature": "Spread/attribute ordering is semantic but represented only as JSON object keys; order-critical elements lack an explicit ordered model",
+      "denominator": 115,
+      "affected": 115,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+          "line": 55,
+          "note": "2 spread(s), later normal attribute present"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+          "line": 58,
+          "note": "1 spread(s), later normal attribute present"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+          "line": 89,
+          "note": "2 spread(s), later normal attribute present"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+          "line": 203,
+          "note": "1 spread(s), later normal attribute present"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/CommandNodeView.tsx",
+          "line": 21,
+          "note": "1 spread(s), later normal attribute present"
+        }
+      ],
+      "recommendation": "Represent attributes as an ordered array with kind/name/value/spread position and never use spread text as an object key."
+    },
+    {
+      "id": "JSX-005",
+      "category": "semantic conversion risk",
+      "severity": "high",
+      "feature": "Locale copy is either hidden with its branch or remains an opaque expression without dictionary resolution",
+      "denominator": 2356,
+      "affected": 2356,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 60,
+          "note": "child: t('waiting')"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 66,
+          "note": "attribute: t('detail.aria')"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 81,
+          "note": "child: t('reject')"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 84,
+          "note": "child: allowLabel ?? t('allowOnce')"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 86,
+          "note": "child: onAlways !== undefined && <Button variant=\"primary\" disabled={answered} onClick="
+        }
+      ],
+      "recommendation": "Extract locale call keys/arguments and link dictionary entries as first-class oracle data."
+    },
+    {
+      "id": "JSX-006",
+      "category": "semantic conversion risk",
+      "severity": "high",
+      "feature": "Event handlers are hidden or opaque TypeScript expressions with no callback semantics",
+      "denominator": 1421,
+      "affected": 1421,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 55,
+          "note": "onKeyDown"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 56,
+          "note": "onKeyUpCapture"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 57,
+          "note": "onCompositionStartCapture"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 58,
+          "note": "onCompositionEndCapture"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 80,
+          "note": "onClick"
+        }
+      ],
+      "recommendation": "Classify handler expressions and capture dependencies/calls for GPUI callback conversion."
+    },
+    {
+      "id": "JSX-007",
+      "category": "semantic conversion risk",
+      "severity": "high",
+      "feature": "Styling/className values are hidden or raw expressions without CSS-module/theme-token resolution",
+      "denominator": 3400,
+      "affected": 3400,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 54,
+          "note": "className"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 59,
+          "note": "className"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 60,
+          "note": "className"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 62,
+          "note": "className"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 68,
+          "note": "className"
+        }
+      ],
+      "recommendation": "Emit structured styling records and connect CSS-module/theme token sources."
+    },
+    {
+      "id": "JSX-008",
+      "category": "semantic conversion risk",
+      "severity": "medium",
+      "feature": "Dynamic/property-access tags require component resolution beyond a tag string",
+      "denominator": 12,
+      "affected": 12,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-renderer/src/client/bindings.tsx",
+          "line": 61,
+          "note": "ScopeBindingContext.Provider"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-renderer/src/client/bindings.tsx",
+          "line": 184,
+          "note": "RootBindingContext.Provider"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-renderer/src/client/bindings.tsx",
+          "line": 200,
+          "note": "ScopeBindingContext.Provider"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-renderer/src/client/scoped-slots.tsx",
+          "line": 1011,
+          "note": "FactoryOccurrenceContext.Provider"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-renderer/src/client/scoped-slots.tsx",
+          "line": 1054,
+          "note": "FactoryAncestryContext.Provider"
+        }
+      ],
+      "recommendation": "Resolve tag symbols/imports and distinguish intrinsic, component, member and dynamic tags."
+    },
+    {
+      "id": "JSX-009",
+      "category": "skeleton/rendering gap",
+      "severity": "high",
+      "feature": "Capitalized JSX components declared as arrow/function variables are absent from functions.generated.rs",
+      "denominator": 647,
+      "affected": 15,
+      "pct": 2.32,
+      "evidence": [
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-attachment/src/DropOverlay.tsx",
+          "line": 43,
+          "note": "UploadIllustration is a function-valued variable, not a FunctionDeclaration"
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-attachment/src/DropOverlay.tsx",
+          "line": 65,
+          "note": "UploadDisabledIllustration is a function-valued variable, not a FunctionDeclaration"
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-primitives/src/LinkIcon.tsx",
+          "line": 54,
+          "note": "PhotoGlyph is a function-valued variable, not a FunctionDeclaration"
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-primitives/src/LinkIcon.tsx",
+          "line": 62,
+          "note": "PaperDocGlyph is a function-valued variable, not a FunctionDeclaration"
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-primitives/src/LinkIcon.tsx",
+          "line": 71,
+          "note": "PaperGlyph is a function-valued variable, not a FunctionDeclaration"
+        }
+      ],
+      "recommendation": "Render top-level function-valued variable declarators as function skeleton entries with component metadata."
+    },
+    {
+      "id": "JSX-010",
+      "category": "oracle evidence gap",
+      "severity": "medium",
+      "feature": "Exact duplicate root shapes are indistinguishable without position/component context",
+      "denominator": 1154,
+      "affected": 73,
+      "pct": 6.33,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+          "line": 1,
+          "note": "3 identical root occurrence(s); shape {\"children\":[],\"props\":{\"size\":\"{14}\"},\"tag\":\"IconBrowseOutlineRegular\",\"type\":\"element\"}"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+          "line": 1,
+          "note": "2 identical root occurrence(s); shape {\"children\":[],\"props\":{\"size\":\"{14}\"},\"tag\":\"IconEditOutlineRegular\",\"type\":\"element\"}"
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+          "line": 1,
+          "note": "2 identical root occurrence(s); shape {\"children\":[{\"text\":\"null\",\"type\":\"text\"}],\"props\":{\"className\":\"{css.keywordValue}\"},\"tag\":\"span\",\"type\":\"element\"}"
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+          "line": 1,
+          "note": "2 identical root occurrence(s); shape {\"children\":[{\"text\":\"JSON.stringify(value)\",\"type\":\"expression\"}],\"props\":{\"className\":\"{css.stringValue}\"},\"tag\":\"span\",\"type\":\"element\"}"
+        },
+        {
+          "lane": "ui-settings-workspace",
+          "file": "packages/client/ui-plugin-manager/src/client/versions.tsx",
+          "line": 1,
+          "note": "2 identical root occurrence(s); shape {\"children\":[],\"props\":{\"size\":\"{14}\"},\"tag\":\"IconCloseOutlineRegular\",\"type\":\"element\"}"
+        }
+      ],
+      "recommendation": "Attach file, line, column, owning declaration and root ordinal to every root."
+    },
+    {
+      "id": "JSX-011",
+      "category": "oracle evidence gap",
+      "severity": "medium",
+      "feature": "Files with multiple JSX roots lack owning control-flow context for each root",
+      "denominator": 399,
+      "affected": 187,
+      "pct": 46.87,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 1,
+          "note": "2 outer JSX roots"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+          "line": 1,
+          "note": "6 outer JSX roots"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+          "line": 1,
+          "note": "5 outer JSX roots"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+          "line": 1,
+          "note": "18 outer JSX roots"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line": 1,
+          "note": "3 outer JSX roots"
+        }
+      ],
+      "recommendation": "Record enclosing statement/declaration and branch path for each root."
+    },
+    {
+      "id": "JSX-012",
+      "category": "extractor coverage gap",
+      "severity": "low",
+      "feature": "TSX files with zero JSX roots are included without classification",
+      "denominator": 399,
+      "affected": 19,
+      "pct": 4.76,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+          "line": 1,
+          "note": "TSX file has no JSX root"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ApprovalCommand.tsx",
+          "line": 1,
+          "note": "TSX file has no JSX root"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-conversation/src/client/skeleton/ConversationPanel.tsx",
+          "line": 1,
+          "note": "TSX file has no JSX root"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-renderer/src/client/app.tsx",
+          "line": 1,
+          "note": "TSX file has no JSX root"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-session-panel/src/client/EnvironmentSection.tsx",
+          "line": 1,
+          "note": "TSX file has no JSX root"
+        }
+      ],
+      "recommendation": "Classify zero-root TSX files as hooks/types/helpers or non-JSX component factories."
+    },
+    {
+      "id": "JSX-013",
+      "category": "semantic conversion risk",
+      "severity": "critical",
+      "feature": "Conditional/logical JSX branches lack structured branch edges even when branch roots are captured",
+      "denominator": 1241,
+      "affected": 1241,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 68,
+          "note": "<div className={css.subject}> {subject.icon !== undefined && <img sr"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 69,
+          "note": "<img src={subject.icon} alt=\"\" width={40} height={40} draggable={false} />"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 70,
+          "note": "<strong>{subject.name}</strong>"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 74,
+          "note": "<ApprovalWarning warning={warning} />"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 76,
+          "note": "<p className={css.description}>{description}</p>"
+        }
+      ],
+      "recommendation": "Represent conditional and logical expressions as explicit branch nodes with guard text and structured JSX children."
+    },
+    {
+      "id": "JSX-014",
+      "category": "semantic conversion risk",
+      "severity": "critical",
+      "feature": "Map callbacks returning JSX lack iteration/item structure",
+      "denominator": 213,
+      "affected": 213,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 68,
+          "note": "<div className={css.subject}> {subject.icon !== undefined && <img sr"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 69,
+          "note": "<img src={subject.icon} alt=\"\" width={40} height={40} draggable={false} />"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 70,
+          "note": "<strong>{subject.name}</strong>"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 74,
+          "note": "<ApprovalWarning warning={warning} />"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 76,
+          "note": "<p className={css.description}>{description}</p>"
+        }
+      ],
+      "recommendation": "Represent map callbacks as iteration nodes with source collection, item parameter, key expression and structured item JSX."
+    },
+    {
+      "id": "JSX-015",
+      "category": "semantic conversion risk",
+      "severity": "medium",
+      "feature": "Icon/asset-ish tags and asset references are lexical only; imports and assets are not resolved into GPUI resources",
+      "denominator": 666,
+      "affected": 666,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 69,
+          "note": "img"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+          "line": 85,
+          "note": "IconWarningOutlineRegular"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+          "line": 39,
+          "note": "IconThinkOutlineRegular"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+          "line": 40,
+          "note": "IconBrowseOutlineRegular"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+          "line": 41,
+          "note": "IconBrowseOutlineRegular"
+        }
+      ],
+      "recommendation": "Resolve element symbols to imports and asset modules; emit an asset/icon inventory with dimensions, variants and accessibility props."
+    },
+    {
+      "id": "JSX-016",
+      "category": "extractor correctness gap",
+      "severity": "critical",
+      "feature": "Non-TSX files are parsed as TSX when strings contain </ or />, causing false JSX roots and potentially corrupting declarations",
+      "denominator": 15,
+      "affected": 2,
+      "pct": 13.33,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/shell/tool-bash-persistent/src/index.ts",
+          "line": 405,
+          "note": "const serialized = async <T>(owner: Agent, operation: () => Promise<T>): Promise<T> => {"
+        },
+        {
+          "lane": "ui-conversation-tools",
+          "file": "packages/shell/tool-pwsh-persistent/src/index.ts",
+          "line": 415,
+          "note": "const serialized = async <T>(owner: Agent, operation: () => Promise<T>): Promise<T> => {"
+        }
+      ],
+      "recommendation": "Select ScriptKind from the file extension/compiler options only; never infer TSX from source text."
+    },
+    {
+      "id": "JSX-017",
+      "category": "skeleton/rendering gap",
+      "severity": "high",
+      "feature": "components.generated.jsxmap is not one machine-readable JSON document and carries no schema/root metadata",
+      "denominator": 3,
+      "affected": 3,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ui-conversation-tools",
+          "file": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 125,
+          "note": "components.generated.jsxmap for ui-conversation-tools is emitted as concatenated comment-plus-JSON-object blocks"
+        },
+        {
+          "lane": "ui-foundation",
+          "file": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 125,
+          "note": "components.generated.jsxmap for ui-foundation is emitted as concatenated comment-plus-JSON-object blocks"
+        },
+        {
+          "lane": "ui-settings-workspace",
+          "file": "rust/tools/ts2rust-skeleton.mjs",
+          "line": 125,
+          "note": "components.generated.jsxmap for ui-settings-workspace is emitted as concatenated comment-plus-JSON-object blocks"
+        }
+      ],
+      "recommendation": "Emit components.generated.json as one schema-versioned document with per-file imports and root arrays; keep any human rendering separate."
+    },
+    {
+      "id": "JSX-018",
+      "category": "missing test/oracle evidence",
+      "severity": "high",
+      "feature": "No ts2rust regression fixture or oracle test exists under rust/tools or rust/",
+      "denominator": 1,
+      "affected": 1,
+      "pct": 100,
+      "evidence": [
+        {
+          "lane": "ALL",
+          "file": "rust/tools/ts2rust-extract.mjs",
+          "line": 1,
+          "note": "grep -R ts2rust rust/ finds only tool implementation/docs; no test/spec fixture"
+        }
+      ],
+      "recommendation": "Add keyless fixture tests covering nested expressions, fragments, comments, whitespace, spreads, dynamic tags, multiple roots and non-TSX generic arrows."
+    }
+  ]
+}

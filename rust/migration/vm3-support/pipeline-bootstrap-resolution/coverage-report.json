@@ -1,0 +1,215 @@
+{
+  "schema": "dsh-vm3-pipeline-bootstrap-resolution-v1",
+  "lane": "pipeline-bootstrap-resolution",
+  "status": "complete-with-gaps",
+  "baseline": {
+    "rewrite_root": "/Users/devin/repos/deepseek-harness-gpui",
+    "rewrite_branch": "gpui-rust-rewrite",
+    "rewrite_head": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+    "superseded_baseline": "c8ed07f78ff309cfa816c45d374160afc6086b74",
+    "oracle_root": "/Users/devin/repos/deepseek-harness",
+    "rewrite_node_modules_typescript_present": false,
+    "oracle_typescript_version": "6.0.3",
+    "oracle_typescript_declared_at": "/Users/devin/repos/deepseek-harness/package.json:312",
+    "node_version": "v24.21.0",
+    "python_version": "3.12.15",
+    "git_status": "clean on gpui-rust-rewrite except no shown worktree entries"
+  },
+  "commands": [
+    {
+      "purpose": "end-to-end smoke bundle from a non-repository cwd",
+      "cwd": "/tmp",
+      "command": "python3 /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust_bundle.py --assignments /tmp/ts2rust-validation-vm3/assignments-smoke.json --lane pipeline-smoke --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/repos/deepseek-harness-gpui --out /tmp/ts2rust-validation-vm3/bundle-new",
+      "exit": 0
+    },
+    {
+      "purpose": "direct extractor cwd-independence run",
+      "cwd": "/tmp",
+      "command": "node /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-validation-vm3/cwd-new-tmp.json packages/shell/shell-env/src/error.ts packages/client/ui-tool/src/client/tool/components/ExitCodeBadge.tsx",
+      "exit": 0
+    },
+    {
+      "purpose": "same direct extractor inputs from rewrite checkout cwd",
+      "cwd": "/Users/devin/repos/deepseek-harness-gpui",
+      "command": "node /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-validation-vm3/cwd-new-repo.json packages/shell/shell-env/src/error.ts packages/client/ui-tool/src/client/tool/components/ExitCodeBadge.tsx",
+      "exit": 0
+    },
+    {
+      "purpose": "targeted declaration/export coverage fixture extraction",
+      "cwd": "/tmp",
+      "command": "node /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-validation-vm3/coverage-ir.json /tmp/ts2rust-validation-vm3/coverage-fixture.ts",
+      "exit": 0
+    },
+    {
+      "purpose": "skeleton rendering for targeted fixture",
+      "cwd": "/tmp",
+      "command": "node /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-skeleton.mjs --ir /tmp/ts2rust-validation-vm3/coverage-ir.json --out /tmp/ts2rust-validation-vm3/coverage-skel",
+      "exit": 0
+    },
+    {
+      "purpose": "oracle dependency failure reproduction without oracle node_modules",
+      "cwd": "/tmp",
+      "command": "node /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs --root /tmp/ts2rust-validation-vm3/empty-oracle --out /tmp/ts2rust-validation-vm3/unused.json packages/shell/shell-env/src/error.ts",
+      "exit": 1
+    },
+    {
+      "purpose": "CLI argument/failure matrix",
+      "cwd": "/tmp",
+      "command": "python3 /tmp/ts2rust-validation-vm3/run-cli-matrix.py",
+      "exit": 0,
+      "note": "The harness itself exited 0 after recording subprocess exits; individual subprocess exits are in validation_cases."
+    }
+  ],
+  "smoke_inputs": {
+    "backend": {
+      "path": "packages/shell/shell-env/src/error.ts",
+      "absolute_path": "/Users/devin/repos/deepseek-harness/packages/shell/shell-env/src/error.ts",
+      "bytes": 1013,
+      "wc_lines": 28,
+      "ir_lines": 29,
+      "imports_observed": 1,
+      "imports_extracted": 1,
+      "top_level_declarations": 3,
+      "ir_declaration_objects": 3,
+      "exported_declarations": 3,
+      "correct_export_names": 2,
+      "incorrect_export_entries": ["FirstStatement"],
+      "variable_initializers_observed": 1,
+      "variable_initializers_extracted": 1,
+      "classes_observed": 1,
+      "classes_extracted": 1,
+      "skeleton_represented_top_level_declarations": 1,
+      "skeleton_dropped_top_level_declarations": 2
+    },
+    "tsx": {
+      "path": "packages/client/ui-tool/src/client/tool/components/ExitCodeBadge.tsx",
+      "absolute_path": "/Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/components/ExitCodeBadge.tsx",
+      "bytes": 541,
+      "wc_lines": 17,
+      "ir_lines": 18,
+      "imports_observed": 2,
+      "imports_extracted": 2,
+      "top_level_declarations": 1,
+      "ir_declaration_objects": 1,
+      "exported_declarations": 1,
+      "correct_export_names": 1,
+      "function_bodies_observed": 1,
+      "function_bodies_extracted": 1,
+      "jsx_roots_observed": 1,
+      "jsx_roots_extracted": 1,
+      "skeleton_represented_top_level_declarations": 1,
+      "skeleton_dropped_top_level_declarations": 0
+    },
+    "combined": {
+      "input_files": 2,
+      "extracted_files": 2,
+      "extracted_file_percent": 100.0,
+      "imports_extracted_percent": 100.0,
+      "top_level_declarations": 4,
+      "ir_declaration_objects": 4,
+      "ir_declaration_object_percent": 100.0,
+      "correct_export_names": 3,
+      "exported_declarations": 4,
+      "correct_export_name_percent": 75.0,
+      "skeleton_represented_top_level_declarations": 2,
+      "skeleton_top_level_coverage_percent": 50.0,
+      "skeleton_semantically_risky_rendered_declarations": 2,
+      "skeleton_rendered_declarations": 2,
+      "skeleton_semantic_risk_percent": 100.0,
+      "jsx_root_extraction_percent": 100.0
+    }
+  },
+  "targeted_fixture": {
+    "artifact_path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-bootstrap-resolution/coverage-fixture.ts",
+    "temporary_source_path": "/tmp/ts2rust-validation-vm3/coverage-fixture.ts",
+    "wc_lines": 21,
+    "ir_lines": 22,
+    "bytes": 854,
+    "top_level_declarations": 12,
+    "ir_declaration_objects": 12,
+    "ir_declaration_object_percent": 100.0,
+    "logical_export_facets": 12,
+    "exports_array_entries": 10,
+    "correctly_named_export_entries_name_only": 7,
+    "correctly_named_export_percent_name_only": 58.3,
+    "incorrect_firststatement_entries": 3,
+    "missing_export_facets": ["export { declared as renamedDeclared }", "export * from './reexport'"],
+    "skeleton_index_counts": {
+      "interfaces": 1,
+      "enums": 1,
+      "typeAliases": 2,
+      "functions": 2,
+      "jsxRoots": 0
+    },
+    "skeleton_represented_top_level_declarations": 6,
+    "skeleton_top_level_coverage_percent": 50.0,
+    "skeleton_dropped_top_level_declarations": 6,
+    "skeleton_dropped_declaration_kinds": {
+      "variable_statements_mislabeled_FirstStatement": 3,
+      "class_declarations": 1,
+      "export_declarations": 2
+    },
+    "clearly_incomplete_or_incorrect_rendered_declarations": 3,
+    "rendered_declarations": 6,
+    "clear_render_semantic_risk_percent": 50.0,
+    "interface_members": {
+      "property_signatures": 2,
+      "method_signatures": 1,
+      "method_signature_params_extracted": 0,
+      "method_signature_params_expected": 1
+    }
+  },
+  "determinism": {
+    "extractor_runs": 3,
+    "raw_ir_sha256": {
+      "cwd_tmp": "4479bf7498b7769467d5ee038c9679bbe514551d59a60c8e38a94121c942dd4e",
+      "cwd_rewrite": "8531cbe10b3555dbdedac4c7b1d5beba8703f4baf3acb7a99f32e92fc6400f5f",
+      "repeat_tmp": "fec00f0ae6f1a9d3ac5c4b736b65bd5a72469ce22b198e3ca3d945f0b8a53ded"
+    },
+    "raw_ir_identical_runs": 0,
+    "canonicalized_ir_sha256_after_removing_generatedAt": "1bc28aed35c0a65a371f368f906819f42d141c9154905282b5b3ed4db03b854f",
+    "canonical_ir_identical_runs": 3,
+    "cwd_independent_when_root_and_out_absolute": true,
+    "skeleton_repeat_runs": 2,
+    "skeleton_repeat_hashes_identical": true,
+    "skeleton_hash_diff_exit": 0,
+    "bundle_stale_file_test": {
+      "preexisting_file": "stale.txt",
+      "remained_after_successful_bundle": true
+    }
+  },
+  "dependency_resolution": {
+    "upstream_fix_validated": true,
+    "fix_location": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:13-15",
+    "mechanism": "createRequire(path.join(root, 'package.json')) followed by oracleRequire('typescript')",
+    "bundle_succeeds_from_tmp_without_rewrite_node_modules": true,
+    "rewrite_checkout_typescript_symlink_required": false,
+    "empty_oracle_failure_exit": 1,
+    "empty_oracle_error_key_line": "Error: Cannot find module 'typescript'",
+    "failure_is_raw_node_stack": true,
+    "documented_prerequisite_in_TS2RUST_md": false
+  },
+  "validation_cases": [
+    {"id":"extractor_no_args_from_oracle_cwd","exit":2,"observed":"no source files provided","assessment":"expected clean usage failure"},
+    {"id":"extractor_no_args_from_rewrite_cwd","exit":1,"observed":"raw Cannot find module 'typescript' stack before argument validation","assessment":"undesirable failure ordering"},
+    {"id":"extractor_missing_root_value","exit":1,"observed":"raw path.validateString TypeError","assessment":"undesirable missing-value handling"},
+    {"id":"extractor_unknown_flag_alone","exit":0,"observed":"extraction succeeded despite --bogus","assessment":"undesirable silent ignore"},
+    {"id":"extractor_unknown_flag_with_value","exit":1,"observed":"bogus value treated as an input file and raw ENOENT followed","assessment":"undesirable positional parsing"},
+    {"id":"extractor_missing_source_file","exit":1,"observed":"raw fs ENOENT stack","assessment":"expected failure but not actionable"},
+    {"id":"extractor_stdout_mode","exit":0,"observed":"valid dsh-ts2rust-ir-v1 JSON on stdout; fileCount 1; 3549 bytes","assessment":"pass"},
+    {"id":"extractor_help","exit":2,"observed":"no source files provided","assessment":"missing help support"},
+    {"id":"skeleton_no_args","exit":1,"observed":"raw EISDIR read of cwd","assessment":"usage guard broken"},
+    {"id":"skeleton_help","exit":1,"observed":"raw EISDIR read of cwd","assessment":"missing help support and usage guard broken"},
+    {"id":"skeleton_missing_ir","exit":1,"observed":"raw fs ENOENT stack","assessment":"expected failure but not actionable"},
+    {"id":"bundle_missing_required_args","exit":2,"observed":"argparse required-argument message","assessment":"pass"},
+    {"id":"bundle_unknown_argument","exit":2,"observed":"argparse unrecognized-argument message","assessment":"pass"},
+    {"id":"bundle_lane_not_found","exit":1,"observed":"lane not found: not-a-lane","assessment":"expected concise failure"},
+    {"id":"bundle_help","exit":0,"observed":"argparse help","assessment":"pass"}
+  ],
+  "artifact_policy": {
+    "full_ir_included": false,
+    "full_generated_skeletons_included": false,
+    "small_fixture_included": true,
+    "temporary_output_root": "/tmp/ts2rust-validation-vm3"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "presets": 4,
+  "preset_plugin_rows": 109,
+  "bundle_rows": 271,
+  "unique_plugin_surfaces": 230,
+  "unique_plugin_packages": 225,
+  "ownership_mapped": 230,
+  "ownership_unmapped": 0,
+  "present_static": 190,
+  "partial": 40,
+  "placeholder": 0,
+  "missing": 0,
+  "unmapped": 0,
+  "runtime_native_registered": 4,
+  "defect_rows": 122,
+  "placeholder_or_missing_unit_defects": 122
+}

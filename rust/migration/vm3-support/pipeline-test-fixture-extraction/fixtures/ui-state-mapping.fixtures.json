@@ -1,0 +1,228 @@
+{
+  "schema": "dsh-conversion-fixtures/v1",
+  "domain": "ui-state-mapping",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rewrite_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+  "target": {
+    "lane": "ui-foundation",
+    "crate": "dsh-client-store",
+    "target": "rust/crates/client/store",
+    "unit": "rust/crates/client/store/src/units/u139b"
+  },
+  "fixtures": [
+    {
+      "id": "ui.store.snapshot-branch-preservation",
+      "oracle_test_path": "packages/client/store/tests/store.client.spec.ts",
+      "oracle_lines": [
+        18,
+        35
+      ],
+      "behavior": "Draft updates replace the root snapshot while preserving untouched branch references; default notification is synchronous once per update.",
+      "input": {
+        "initial": {
+          "a": {
+            "n": 1
+          },
+          "b": {
+            "list": [
+              "x"
+            ]
+          }
+        },
+        "updates": [
+          {
+            "path": "a.n",
+            "value": 2
+          },
+          {
+            "path": "a.n",
+            "value": 3
+          }
+        ]
+      },
+      "expected_evidence": {
+        "afterFirst": {
+          "a.n": 2,
+          "bSameReference": true
+        },
+        "seenNotifications": [
+          2,
+          3
+        ]
+      },
+      "rust_validation_surface": "snapshot store state-machine test in rust/crates/client/store/src/units/u139b",
+      "conversion_mode": "transliterated",
+      "determinism": "synchronous store operations",
+      "extraction_notes": "structural sharing/reference identity is the key invariant"
+    },
+    {
+      "id": "ui.store.shallow-equal-table",
+      "oracle_test_path": "packages/client/store/tests/store.client.spec.ts",
+      "oracle_lines": [
+        287,
+        294
+      ],
+      "behavior": "shallowEqual is one-level equality: identical leaf references match, structurally equal but distinct nested objects do not; arrays compare element order.",
+      "input": {
+        "cases": [
+          {
+            "a": {
+              "x": 1,
+              "y": "same-leaf"
+            },
+            "b": {
+              "x": 1,
+              "y": "same-leaf"
+            }
+          },
+          {
+            "a": {
+              "x": 1,
+              "y": {
+                "deep": 1
+              }
+            },
+            "b": {
+              "x": 1,
+              "y": {
+                "deep": 1
+              }
+            }
+          },
+          {
+            "a": [
+              1,
+              2
+            ],
+            "b": [
+              1,
+              2
+            ]
+          },
+          {
+            "a": [
+              1,
+              2
+            ],
+            "b": [
+              2,
+              1
+            ]
+          }
+        ]
+      },
+      "expected_evidence": {
+        "results": [
+          true,
+          false,
+          true,
+          false
+        ]
+      },
+      "rust_validation_surface": "pure shallow equality table test in rust/crates/client/store/src/units/u139b",
+      "conversion_mode": "directly executable",
+      "determinism": "pure predicate",
+      "extraction_notes": "reference equality cannot be represented by serde_json::Value alone; use enum/pointer-aware test values"
+    },
+    {
+      "id": "ui.session-status.mark-command-mapping",
+      "oracle_test_path": "packages/client/ui-session-status/tests/model.client.spec.ts",
+      "oracle_lines": [
+        54,
+        69
+      ],
+      "behavior": "SessionReadModel maps explicit user operations to exact remote mark commands using observed positions: read through 0, unread, acknowledge through 2, read through 3.",
+      "input": {
+        "operations": [
+          {
+            "op": "mark",
+            "read": false
+          },
+          {
+            "op": "mark",
+            "read": true
+          },
+          {
+            "op": "acknowledge",
+            "completedTurn": 2,
+            "manualUnread": false
+          },
+          {
+            "op": "acknowledge",
+            "completedTurn": 3,
+            "manualUnread": true
+          }
+        ]
+      },
+      "expected_evidence": {
+        "remoteCalls": [
+          {
+            "type": "read",
+            "throughTurn": 0
+          },
+          {
+            "type": "unread"
+          },
+          {
+            "type": "acknowledge",
+            "throughTurn": 2
+          },
+          {
+            "type": "read",
+            "throughTurn": 3
+          }
+        ],
+        "items": {}
+      },
+      "rust_validation_surface": "session read-model command mapping test in rust/crates/client/ui-session-status/src/units/u145c",
+      "conversion_mode": "transliterated",
+      "determinism": "async operations resolve immediately in oracle",
+      "extraction_notes": "target override required because this fixture belongs to ui-session-status rather than client/store",
+      "target_override": {
+        "crate": "dsh-client-ui-session-status",
+        "target": "rust/crates/client/ui-session-status",
+        "unit": "rust/crates/client/ui-session-status/src/units/u145c",
+        "lane": "ui-foundation"
+      }
+    },
+    {
+      "id": "ui.session-status.stale-response-preserves-push",
+      "oracle_test_path": "packages/client/ui-session-status/tests/model.client.spec.ts",
+      "oracle_lines": [
+        25,
+        36
+      ],
+      "behavior": "A newer pushed unread record wins over completion of an older read operation; the completed stale response must not overwrite pushed state.",
+      "input": {
+        "baselineCompletedTurn": 1,
+        "pendingMark": "read throughTurn 1",
+        "pushRecord": {
+          "completedTurn": 3,
+          "manualUnread": true
+        }
+      },
+      "expected_evidence": {
+        "remoteCall": {
+          "type": "read",
+          "throughTurn": 1
+        },
+        "finalRecord": {
+          "completedTurn": 3,
+          "failed": false,
+          "readTurn": 0,
+          "manualUnread": true
+        }
+      },
+      "rust_validation_surface": "session read-model concurrency/invalidation test in rust/crates/client/ui-session-status/src/units/u145c",
+      "conversion_mode": "transliterated",
+      "determinism": "manual promise resolution ordering",
+      "extraction_notes": "requires modeling generation/epoch invalidation; not a pure reducer fixture",
+      "target_override": {
+        "crate": "dsh-client-ui-session-status",
+        "target": "rust/crates/client/ui-session-status",
+        "unit": "rust/crates/client/ui-session-status/src/units/u145c",
+        "lane": "ui-foundation"
+      }
+    }
+  ]
+}

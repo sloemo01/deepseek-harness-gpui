@@ -1,0 +1,522 @@
+{
+  "schema": "vm3-ts2rust-unhandled-constructs-v1",
+  "generated_by": "analyze_conversion.py",
+  "items": [
+    {
+      "rank": 1,
+      "severity": "critical",
+      "category": "extractor correctness gap",
+      "id": "tsx-heuristic-misparses-plain-ts-files",
+      "count": 2,
+      "denominator": 9,
+      "details": {
+        "plain_ts_files_forced_to_tsx_by_heuristic": 9,
+        "files_with_tsx_parse_diagnostics": 2,
+        "tsx_parse_diagnostic_count": 116,
+        "affected_files": [
+          {
+            "path": "packages/shell/tool-bash-persistent/src/index.ts",
+            "tsxDiagnosticCount": 58,
+            "tsDiagnosticCount": 0,
+            "firstTsxDiagnostics": [
+              {
+                "line": 405,
+                "column": 37,
+                "message": "',' expected."
+              },
+              {
+                "line": 405,
+                "column": 55,
+                "message": "',' expected."
+              },
+              {
+                "line": 405,
+                "column": 74,
+                "message": "',' expected."
+              }
+            ]
+          },
+          {
+            "path": "packages/shell/tool-pwsh-persistent/src/index.ts",
+            "tsxDiagnosticCount": 58,
+            "tsDiagnosticCount": 0,
+            "firstTsxDiagnostics": [
+              {
+                "line": 415,
+                "column": 37,
+                "message": "',' expected."
+              },
+              {
+                "line": 415,
+                "column": 55,
+                "message": "',' expected."
+              },
+              {
+                "line": 415,
+                "column": 74,
+                "message": "',' expected."
+              }
+            ]
+          }
+        ]
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "lines": "98-103",
+          "fact": "any .ts source containing '</' or '/>' is parsed as TSX, and parseDiagnostics are never checked"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/shell/tool-bash-persistent/src/index.ts",
+          "line": 405,
+          "snippet": "const serialized = async <T>(owner: Agent, operation: () => Promise<T>): Promise<T> => {"
+        },
+        {
+          "path": "packages/shell/tool-pwsh-persistent/src/index.ts",
+          "line": 415,
+          "snippet": "const serialized = async <T>(owner: Agent, operation: () => Promise<T>): Promise<T> => {"
+        }
+      ],
+      "impact": "9 plain .ts files are forced into TSX mode merely because output strings contain XML-like markup; 2 of them produce 58 TypeScript parse diagnostics each (116 total) while the extractor still emits apparently successful IR.",
+      "recommendation": "select ScriptKind from file extension/config rather than source text, fail extraction on parseDiagnostics, and emit per-file diagnostic records.",
+      "percentage_of_count_denominator": 22.22
+    },
+    {
+      "rank": 2,
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "id": "single-file-name-collisions",
+      "count": 180,
+      "denominator": 2615,
+      "details": {
+        "duplicate_type_names": 21,
+        "duplicate_type_extra_items": 57,
+        "duplicate_function_names": 74,
+        "duplicate_function_extra_items": 123,
+        "examples": {
+          "types": {
+            "Config": 27,
+            "ResolvedConfig": 11,
+            "Win32Bindings": 3,
+            "Koffi": 3,
+            "PendingInput": 2,
+            "Translate": 2,
+            "ChatNodeDataMap": 2,
+            "InboxSplice": 2
+          },
+          "functions": {
+            "apply": 31,
+            "fallback_state": 6,
+            "assert_never": 5,
+            "assert_positive_integer": 5,
+            "same_references": 4,
+            "is_record": 4,
+            "assert_positive_finite": 4,
+            "is_abort_error": 3
+          }
+        }
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "lines": "109-132",
+          "fact": "all lane items are appended to one types file and one functions file without module namespaces"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "multiple packages",
+          "line": null,
+          "snippet": "31 extracted functions named apply render as duplicate pub fn apply items"
+        }
+      ],
+      "impact": "generated skeletons are not compilable Rust even before semantic conversion; duplicate type/function names collide and cross-package identity is lost.",
+      "recommendation": "render per-crate/per-source modules or fully qualified names, and include source path metadata in the machine index.",
+      "percentage_of_count_denominator": 6.88
+    },
+    {
+      "rank": 3,
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "id": "classes-and-lifecycles-not-rendered",
+      "count": 182,
+      "denominator": 182,
+      "details": {
+        "class_method_like_members": 1378,
+        "class_property_members": 779
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "lines": "99-107,120-121",
+          "fact": "functionParts only accepts FunctionDeclaration/VariableStatement and the VariableStatement branch returns null; ClassDeclaration has no renderer"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/client/ui-approval/src/client/contract/slots.ts",
+          "line": 84,
+          "snippet": "export class PendingApproval {"
+        }
+      ],
+      "impact": "182 classes, including lifecycle/disposal and private-field state machines, have no skeleton item at all.",
+      "recommendation": "add struct/impl skeletons preserving constructors, private fields, accessors, methods, async-ness, and disposal hooks as explicit review tasks.",
+      "percentage_of_count_denominator": 100.0
+    },
+    {
+      "rank": 4,
+      "severity": "critical",
+      "category": "extractor coverage gap",
+      "id": "module-augmentation-not-structured-or-rendered",
+      "count": 78,
+      "denominator": 78,
+      "details": {
+        "nested_interface_blocks_detected_in_raw_module_bodies": 83
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "lines": "123-124",
+          "fact": "module body is captured as one raw string"
+        },
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "lines": "117-121",
+          "fact": "no ModuleDeclaration renderer"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/client/ui-approval/src/client/contract/slots.ts",
+          "line": 22,
+          "snippet": "declare module '@deepseek-ai/dsh-client-ui-session/client' {"
+        }
+      ],
+      "impact": "Cordis service/context, event, slot, locale, and conversation-node augmentation maps are invisible as structured IR and absent from skeletons.",
+      "recommendation": "extract nested module declarations/interfaces/members structurally and emit merge-map or trait/registry conversion tasks.",
+      "percentage_of_count_denominator": 100.0
+    },
+    {
+      "rank": 5,
+      "severity": "high",
+      "category": "pipeline coverage gap",
+      "id": "css-modules-silently-excluded",
+      "count": 38,
+      "denominator": 533,
+      "details": {
+        "excluded_suffixes": {
+          ".css": 38
+        },
+        "css_importing_source_files": 51
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust_bundle.py",
+          "line": 50,
+          "fact": "files are filtered to .ts/.tsx/.js/.mjs only"
+        },
+        {
+          "path": "rust/tools/TS2RUST.md",
+          "line": 16,
+          "fact": "UI conversion instructions require exact CSS/locale/assets"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line": 25,
+          "snippet": "import css from './ChatView.module.css'"
+        }
+      ],
+      "impact": "38 assigned CSS module files vanish from bundle-manifest.json/IR with no warning while 51 source files import CSS modules.",
+      "recommendation": "copy/hash CSS and assets into the bundle, record a stylesheet manifest, and report non-TypeScript assignment exclusions explicitly.",
+      "percentage_of_count_denominator": 7.13
+    },
+    {
+      "rank": 6,
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "id": "functionlike-variables-and-components-not-rendered",
+      "count": 114,
+      "denominator": 114,
+      "details": {
+        "variable_statements": 878,
+        "capitalized_functionlike_variables": 57
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "lines": "23,121-122",
+          "fact": "variable statements are labeled FirstStatement by SyntaxKind lookup but retain variables"
+        },
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "lines": "99-107",
+          "fact": "VariableStatement branch returns null even when initializers are arrows/function expressions"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+          "line": 58,
+          "snippet": "export const AssistantMarkdown = memo(function AssistantMarkdown({"
+        }
+      ],
+      "impact": "114 function-like variable initializers, including 57 capitalized React/GPUI component candidates, produce no function skeleton.",
+      "recommendation": "normalize variable statement kind and render arrow/function/memo/forwardRef initializers with stable component mapping entries.",
+      "percentage_of_count_denominator": 100.0
+    },
+    {
+      "rank": 7,
+      "severity": "high",
+      "category": "semantic conversion risk",
+      "id": "type-renderer-erases-utility-branded-callback-and-object-types",
+      "count": 191,
+      "denominator": 392,
+      "details": {
+        "branded_type_aliases": 13,
+        "utility_or_typequery_aliases": 108,
+        "function_type_aliases": 51,
+        "object_literal_aliases": 30,
+        "union_aliases": 172,
+        "interface_function_typed_properties": 202,
+        "interface_nonserializable_runtime_properties": 76,
+        "runtime_or_callback_interface_count": 122
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "lines": "30-53",
+          "fact": "rustType is regex-based and falls back to upperCamel or serde_json::Value"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/browser-use/browser-use/src/brand.ts",
+          "line": 6,
+          "snippet": "export type BrowserUseProviderName = Branded<'BrowserUseProviderName'>"
+        },
+        {
+          "path": "packages/client/ui-approval/src/client/index.ts",
+          "line": 32,
+          "snippet": "type ClientApprovalRequest = Parameters<ApprovalListener>[0]"
+        },
+        {
+          "path": "packages/client/ui-approval/src/client/contract/slots.ts",
+          "line": 223,
+          "snippet": "canAnswer: () => boolean"
+        }
+      ],
+      "generated_evidence": [
+        {
+          "path": "/tmp/ts2rust-validation-ui-conversation-tools/types.generated.rs",
+          "line": 6,
+          "snippet": "pub type BrowserUseProviderName = Branded;"
+        },
+        {
+          "path": "/tmp/ts2rust-validation-ui-conversation-tools/types.generated.rs",
+          "line": 85,
+          "snippet": "pub type ClientApprovalRequest = Parameters;"
+        },
+        {
+          "path": "/tmp/ts2rust-validation-ui-conversation-tools/types.generated.rs",
+          "line": 70,
+          "snippet": "pub can_answer: Boolean,"
+        },
+        {
+          "path": "/tmp/ts2rust-validation-ui-conversation-tools/types.generated.rs",
+          "line": 97,
+          "snippet": "pub type ApprovalKey = KeyofTypeofZh;"
+        }
+      ],
+      "impact": "nominal/branded identity, indexed access, typeof/keyof, callbacks, object literals, and intersected/discriminated shapes become incorrect placeholder Rust types.",
+      "recommendation": "implement a real TypeScript type AST reducer with per-construct review statuses rather than regex string rewriting.",
+      "percentage_of_count_denominator": 48.72
+    },
+    {
+      "rank": 8,
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "id": "parameter-semantics-dropped",
+      "count": 248,
+      "denominator": 2564,
+      "details": {
+        "optional_params": 80,
+        "defaulted_params": 72,
+        "variadic_params": 1,
+        "destructured_params": 95,
+        "unique_params_with_any_dropped_semantics": 248
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "lines": "101-104",
+          "fact": "optional/default/variadic flags and destructuring structure are ignored when rendering params"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "line": 496,
+          "snippet": "export async function* streamWholeText(target: LocalTarget, signal?: AbortSignal): AsyncIterable<string> {"
+        }
+      ],
+      "generated_evidence": [
+        {
+          "path": "/tmp/ts2rust-validation-ui-conversation-tools/functions.generated.rs",
+          "line": 3930,
+          "snippet": "pub async fn stream_whole_text(target: LocalTarget, signal: AbortSignal) -> AsyncIterable {"
+        }
+      ],
+      "impact": "optional AbortSignal and other optional/defaulted/destructured parameters are rendered as mandatory flattened values, changing call contracts.",
+      "recommendation": "render Option types, default-value conversion tasks, variadic slices, and explicit destructuring structs.",
+      "percentage_of_count_denominator": 9.67
+    },
+    {
+      "rank": 9,
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "id": "interface-methods-calls-and-index-signatures-dropped",
+      "count": 104,
+      "denominator": 751,
+      "details": {
+        "method_signatures": 301,
+        "call_signatures": 3,
+        "index_signatures": 0,
+        "affected_interfaces": 104
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-skeleton.mjs",
+          "lines": "59-66",
+          "fact": "only PropertySignature members become struct fields"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/client/ui-approval/src/client/contract/slots.ts",
+          "line": 195,
+          "snippet": "resolveReason(reason: NonNullable<ApprovalPresentationRequest['displayReason']>): string"
+        }
+      ],
+      "generated_evidence": [
+        {
+          "path": "/tmp/ts2rust-validation-ui-conversation-tools/types.generated.rs",
+          "line": 47,
+          "snippet": "pub struct ApprovalInjected {"
+        }
+      ],
+      "impact": "service-like interfaces lose methods and callable/indexed shapes; some become empty structs.",
+      "recommendation": "split data interfaces from service interfaces and render methods as trait methods or explicit behavior tasks.",
+      "percentage_of_count_denominator": 13.85
+    },
+    {
+      "rank": 10,
+      "severity": "high",
+      "category": "missing test/oracle evidence",
+      "id": "tests-and-snapshots-not-in-bundle-or-coverage-model",
+      "count": 397,
+      "denominator": 397,
+      "details": {
+        "package_test_files": 397,
+        "packages_with_tests": 55,
+        "package_count": 56,
+        "web_snapshot_cases": 82,
+        "session_snapshot_cases": 232
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/TS2RUST.md",
+          "line": 17,
+          "fact": "the process requires extracting behavior fixtures from existing TypeScript tests"
+        },
+        {
+          "path": "rust/tools/ts2rust_bundle.py",
+          "lines": "50-70",
+          "fact": "the bundle manifest contains only lane-assigned implementation files and generated skeleton names; no test, snapshot, or fixture inventory is emitted"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/fs/fs-patch/tests/parse.spec.ts",
+          "line": 1,
+          "snippet": "Parser compatibility cases adapted from OpenAI Codex rust-v0.158.0"
+        },
+        {
+          "path": "packages/shell/shell/tests/render.spec.ts",
+          "line": 2,
+          "snippet": "Shared exit-status parse contract: the inverse of the `[exit code: N]` / `[killed by signal: X]` markers"
+        }
+      ],
+      "impact": "397 relevant package test/spec files and hundreds of session/web snapshots exist in the oracle, but the deterministic bundle neither references nor maps them to conversion units, so semantic validation remains manual.",
+      "recommendation": "emit a per-package oracle inventory with test paths, sizes, production-file references, snapshot cases, and fixture extraction status; treat missing oracle coverage as a migration blocker class.",
+      "percentage_of_count_denominator": 100.0
+    },
+    {
+      "rank": 11,
+      "severity": "medium",
+      "category": "extractor coverage gap",
+      "id": "reexports-and-export-assignments-not-expanded",
+      "count": 215,
+      "denominator": 215,
+      "details": {
+        "export_declarations": 176,
+        "export_assignments": 39,
+        "ir_direct_exports": 2005
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "lines": "109-127",
+          "fact": "export is detected only through modifiers and ExportDeclaration clauses are not parsed"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "packages/client/ui-approval/src/client/index.ts",
+          "line": 1,
+          "snippet": "barrel/type re-export file; exact clauses are present in text but not machine-readable exports[]"
+        }
+      ],
+      "impact": "public API surface is undercounted and cannot be checked against crate exports.",
+      "recommendation": "extract export clauses, aliases, star exports, type-only flags, and default exports structurally.",
+      "percentage_of_count_denominator": 100.0
+    },
+    {
+      "rank": 12,
+      "severity": "medium",
+      "category": "extractor metadata gap",
+      "id": "source-positions-and-accurate-line-metadata-missing",
+      "count": 3982,
+      "denominator": 3982,
+      "details": {
+        "extraction_failures": 0,
+        "ir_line_count_inflation": 495
+      },
+      "pipeline_evidence": [
+        {
+          "path": "rust/tools/ts2rust-extract.mjs",
+          "lines": "103,109-110",
+          "fact": "file records omit line/column ranges; lines uses split(\\n).length"
+        },
+        {
+          "path": "rust/tools/ts2rust_bundle.py",
+          "lines": "60-61",
+          "fact": "one extractor/skeleton process either succeeds wholesale or fails wholesale; no per-file diagnostics are written"
+        }
+      ],
+      "source_evidence": [
+        {
+          "path": "all extracted files",
+          "line": null,
+          "snippet": "495/495 trailing-newline files report one extra IR line"
+        }
+      ],
+      "impact": "there were zero file-level extraction failures, but downstream reports cannot map declarations back to exact source spans or partial failures.",
+      "recommendation": "record start/end line+column for every declaration/import/JSX root and emit per-file extraction diagnostics.",
+      "percentage_of_count_denominator": 100.0
+    }
+  ]
+}

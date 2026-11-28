@@ -1,0 +1,16 @@
+{
+  "lane": "ui-settings-workspace",
+  "status": "complete-with-gaps",
+  "summary": "Validated baseline 4e26708c6bbcd74823115e1e50aa333a6556a00e: pipeline ran successfully and extracted 565/565 accepted TS/TSX inputs, but only 565/652 assigned files because 87 CSS assets are filtered out. Critical conversion gaps remain: 120 duplicate flat definitions, 715 omitted variable statements, 62 omitted classes, 122 dropped interface methods, lossy type algebra, opaque JSX expressions, no diagnostics/source spans, and no validation gate. Oracle evidence inventory: 404 test-tree files (311 specs).",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/conversion-quality.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/crate-unit-coverage.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/unhandled-constructs.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/semantic-conversion-risks.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/oracle-fixture-plan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/analyze_pipeline.py",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/structured-output.json"
+  ],
+  "critical_findings": "Pipeline is deterministic and internally complete for accepted inputs, but not conversion-safe for this lane. See unhandled-constructs.json critical/high items SKEL-FLAT-NAME-COLLISIONS, SKEL-VARIABLES-OMITTED, SKEL-CLASS-LIFECYCLE-OMITTED, SKEL-INTERFACE-METHODS-DROPPED, SKEL-TYPE-ALGEBRA-ERASED, PIPE-CSS-ASSETS-EXCLUDED."
+}

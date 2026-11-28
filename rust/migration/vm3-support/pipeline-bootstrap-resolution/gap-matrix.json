@@ -1,0 +1,220 @@
+[
+  {
+    "row_type": "validation_case",
+    "id": "CASE-BUNDLE-SMOKE",
+    "category": "end_to_end",
+    "severity": "info",
+    "status": "pass",
+    "evidence": "bundle exit 0 from cwd /tmp; 2/2 input files extracted; outputs include ts2rust-ir.json, types.generated.rs, functions.generated.rs, components.generated.jsxmap, skeleton-index.json, bundle-manifest.json",
+    "command": "python3 /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust_bundle.py --assignments /tmp/ts2rust-validation-vm3/assignments-smoke.json --lane pipeline-smoke --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/repos/deepseek-harness-gpui --out /tmp/ts2rust-validation-vm3/bundle-new"
+  },
+  {
+    "row_type": "validation_case",
+    "id": "CASE-CWD",
+    "category": "cwd_independence",
+    "severity": "info",
+    "status": "pass-with-nondeterminism",
+    "evidence": "same explicit inputs succeeded from /tmp and rewrite cwd; canonical IR hash matched in 3/3 runs after removing generatedAt, but raw hashes were 3 distinct values",
+    "command": "node /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out <out> packages/shell/shell-env/src/error.ts packages/client/ui-tool/src/client/tool/components/ExitCodeBadge.tsx"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-001",
+    "category": "bootstrap_dependency",
+    "severity": "medium",
+    "status": "upstream-fix-validated-but-underdocumented",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:13-15 resolves typescript through the oracle package.json. With --root /tmp/ts2rust-validation-vm3/empty-oracle the command exits 1 with raw Error: Cannot find module 'typescript'. TS2RUST.md lines 5-13 do not state that the oracle checkout must have node_modules/typescript installed.",
+    "impact": "the rewrite checkout no longer needs a node_modules symlink, but a fresh or uninstalled oracle checkout still fails before extraction with an unstructured error",
+    "recommendation": "keep the oracle-resolution design, preflight it after argument validation, print an actionable error naming --repo-root, and document the prerequisite"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-002",
+    "category": "cli_failure_mode",
+    "severity": "high",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:8-17 uses indexOf/filter parsing. --help exits 2 with 'no source files provided'; --bogus exits 0 when it has no value; --root without a value exits 1 in path.validateString; a value after an unknown flag is treated as a source file.",
+    "impact": "operator mistakes are silently accepted or produce raw implementation stacks rather than deterministic usage errors",
+    "recommendation": "use node:util parseArgs in strict mode with help, root, out and positionals; validate before loading typescript"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-003",
+    "category": "cli_failure_mode",
+    "severity": "high",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-skeleton.mjs:13-19 calls path.resolve('') for absent flags, making irPath/outDir truthy. No args and --help both exit 1 with EISDIR instead of usage at line 16.",
+    "impact": "the documented usage guard is unreachable and skeleton CLI failure behavior is misleading",
+    "recommendation": "parse raw optional values before path.resolve and use strict parseArgs with --help"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-004",
+    "category": "determinism",
+    "severity": "high",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:136 writes generatedAt: new Date().toISOString(). Three identical extraction runs produced three distinct raw SHA-256 hashes; after removing generatedAt all three canonical hashes were identical.",
+    "impact": "contradicts TS2RUST.md line 20 ('intentionally deterministic') and prevents byte-for-byte cache/diff validation",
+    "recommendation": "remove wall-clock generatedAt from the IR or make it an explicitly supplied provenance field outside the deterministic payload; bump the IR schema version"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-005",
+    "category": "determinism",
+    "severity": "medium",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust_bundle.py:55-61 mkdirs the output with exist_ok=True and writes into it. A preexisting stale.txt remained after a successful bundle run.",
+    "impact": "bundle directories are inputs to subsequent output, so repeated or retried runs are not hermetic and can retain removed-generation artifacts",
+    "recommendation": "write into a fresh temporary directory and atomically publish it, or require an empty/nonexistent output directory unless an explicit --clean mode is given"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-006",
+    "category": "extractor_coverage",
+    "severity": "high",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:23 exposes the TypeScript enum alias as FirstStatement for variable statements; line 127 therefore exports FirstStatement. In the real backend smoke file packages/shell/shell-env/src/error.ts the exported const SHELL_ENV_ERROR_CODES is exported as FirstStatement; in the targeted fixture 3/12 logical export facets become FirstStatement.",
+    "impact": "export inventories are wrong for exported constants and downstream skeleton dispatch cannot recognize VariableStatement by the emitted kind string",
+    "recommendation": "canonicalize kind through ts.isVariableStatement before SyntaxKind lookup and emit each variable declarator name in exports"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-007",
+    "category": "extractor_coverage",
+    "severity": "high",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:104-127 has no ExportDeclaration handling. In coverage-fixture.ts lines 19-20, export { declared as renamedDeclared } and export * from './reexport' produce only raw text declarations with exported:false and no structured alias/module data.",
+    "impact": "re-export surfaces and renamed public APIs are absent from the machine-readable source contract despite TS2RUST.md line 14 claiming exports are preserved",
+    "recommendation": "extract exportClause/moduleSpecifier into structured fields and represent alias, star and default export facets explicitly in the IR schema"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-008",
+    "category": "extractor_coverage",
+    "severity": "high",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:87-95 checks ts.isMethodDeclaration but not ts.isMethodSignature. In coverage-fixture.ts lines 2-6, Widget.run(input: string): Promise<void> is emitted as kind MethodSignature with type Promise<void> but no params array.",
+    "impact": "interface contracts lose parameter names and types even though interfaces are claimed authoritative in TS2RUST.md line 14",
+    "recommendation": "include MethodSignature in method parameter extraction and distinguish property type from method return type"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-009",
+    "category": "extractor_coverage",
+    "severity": "medium",
+    "status": "open",
+    "evidence": "coverage-fixture.ts line 12 exports an async arrow function. The IR stores it only as a variable initializer string; no structured params/returnType/body object is emitted by /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:121-122.",
+    "impact": "a large portion of modern TypeScript behavior is not exposed as function signatures even though TS2RUST.md line 14 claims function signatures and bodies are preserved",
+    "recommendation": "when a variable initializer is an ArrowFunction or FunctionExpression, extract params, returnType, async and body into a nested function object"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-010",
+    "category": "extractor_coverage",
+    "severity": "low",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:103 uses source.split('\\n').length. Both smoke files and the fixture end with newline and are overcounted by one: 28->29, 17->18, and 21->22 lines.",
+    "impact": "line metadata is consistently inaccurate for newline-terminated files and can mislead manual source lookup",
+    "recommendation": "count lines conventionally, subtracting the trailing empty segment or using newline count plus a final partial line"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-011",
+    "category": "skeleton_rendering",
+    "severity": "critical",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-skeleton.mjs:99-107 names VariableStatement in the guard but always returns null for it. The backend smoke constant SHELL_ENV_ERROR_CODES and all 3 fixture variable statements are absent from both generated skeletons and skeleton-index.json.",
+    "impact": "constants, arrow functions and exported values disappear from the mechanical starting point; fixture top-level skeleton coverage is only 6/12 (50%) and real smoke coverage is 2/4 (50%)",
+    "recommendation": "render constants/value inventory explicitly and render arrow/function-expression initializers as function skeletons using structured extractor data"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-012",
+    "category": "skeleton_rendering",
+    "severity": "critical",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-skeleton.mjs:114-122 handles interfaces, enums, type aliases and functions only. ShellEnvError in packages/shell/shell-env/src/error.ts lines 16-28 and WidgetImpl in coverage-fixture.ts lines 14-18 are extracted but produce no skeleton representation.",
+    "impact": "class lifecycle, constructor ownership, override fields and methods are invisible in the migration checklist",
+    "recommendation": "add a class contract section to skeleton-index.json and generate explicit Rust struct/impl/trait porting placeholders rather than dropping classes"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-013",
+    "category": "skeleton_rendering",
+    "severity": "high",
+    "status": "open",
+    "evidence": "coverage-fixture.ts lines 19-21 includes renamed, star and default exports. None are represented in skeleton-index.json as export surfaces; defaultTarget is rendered as an ordinary function named default_target with no default-export metadata.",
+    "impact": "public API shape can be silently changed during conversion",
+    "recommendation": "add an exports.generated or manifest section preserving exact export names, aliases, star exports and default exports"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-014",
+    "category": "skeleton_rendering",
+    "severity": "high",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-skeleton.mjs:59-66 renders only PropertySignature members. Widget.run from coverage-fixture.ts line 5 is absent from the generated struct; heritage extends Base is also not represented.",
+    "impact": "interface method contracts and inheritance constraints disappear rather than becoming Rust traits or compile-time obligations",
+    "recommendation": "render interfaces with methods as traits or paired struct-plus-trait placeholders and preserve heritage in the checklist"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-015",
+    "category": "semantic_conversion_risk",
+    "severity": "high",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-skeleton.mjs:70-74 ignores enum member initializers. For coverage-fixture.ts line 9, State.Ready='ready' renders as Ready with no serde rename, changing the wire representation to 'Ready' under normal serde unit-variant encoding.",
+    "impact": "persisted and wire enum values can be corrupted even when the skeleton compiles",
+    "recommendation": "preserve string initializer values with serde rename or mark non-unit/numeric enum representations as unsupported explicit conversion tasks"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-016",
+    "category": "semantic_conversion_risk",
+    "severity": "high",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-skeleton.mjs:52 maps unrecognized types through upperCamel. Indexed in coverage-fixture.ts line 8 becomes TypeofFLAGSNumber; ShellEnvErrorCode in packages/shell/shell-env/src/error.ts line 13 becomes TypeofSHELLENVERRORCODESNumber.",
+    "impact": "the skeleton invents undefined Rust type names for typeof/indexed-access types, creating false confidence and non-compiling mechanical output",
+    "recommendation": "recognize indexed access/typeof as unsupported-but-explicit, emit serde_json::Value or a named placeholder plus an IR source comment, and record the gap in skeleton-index.json"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-017",
+    "category": "semantic_conversion_risk",
+    "severity": "high",
+    "status": "open",
+    "evidence": "packages/client/ui-tool/src/client/tool/components/ExitCodeBadge.tsx line 10 takes destructured props ({ label }: { label: string }). The skeleton renders pub fn exit_code_badge(label: serde_json::Value) -> serde_json::Value because skeleton lines 99-105 snake-cases the raw binding text and lines 30-54 map inline object types to serde_json::Value.",
+    "impact": "the function signature suggests a direct label value rather than a props object and loses the string field type; GPUI migration can invert the component contract",
+    "recommendation": "model object-binding parameters as props objects, generate a props struct from object literal types where possible, and never silently flatten destructuring to a field name"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-018",
+    "category": "semantic_conversion_risk",
+    "severity": "medium",
+    "status": "open",
+    "evidence": "the extractor is syntax-only: /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:100 calls createSourceFile directly and never creates a ts.Program/type checker. ExitCodeBadge has no annotated return type, so the skeleton emits serde_json::Value.",
+    "impact": "inferred types, imported type resolution, generics and type identities cannot be converted deterministically from the current IR alone",
+    "recommendation": "either document the syntax-only limitation prominently or augment extraction with a checker-backed typeSummary for exported signatures"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-019",
+    "category": "skeleton_rendering",
+    "severity": "medium",
+    "status": "open",
+    "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-skeleton.mjs:111 and 123-126 concatenate comments and independent JSON objects into components.generated.jsxmap. json.load on the smoke file fails with JSONDecodeError at line 1 column 1.",
+    "impact": "the UI oracle is not one machine-parseable artifact even though the overall pipeline contract is machine-readable",
+    "recommendation": "write components.generated.json with schema, source path and roots array; optionally retain the human-readable jsxmap as a derived view"
+  },
+  {
+    "row_type": "gap",
+    "id": "G-020",
+    "category": "missing_test_oracle_evidence",
+    "severity": "critical",
+    "status": "open",
+    "evidence": "find /Users/devin/repos/deepseek-harness-gpui/rust -maxdepth 4 -type f \\( -name '*ts2rust*' -o -name '*pipeline*' \\) returns only the three tool files and TS2RUST.md; no checked-in pipeline unit tests or expected-output fixtures were found. Adjacent oracle tests exist (/Users/devin/repos/deepseek-harness/packages/shell/shell-env/tests/shell-env.spec.ts lines 196 and 208; /Users/devin/repos/deepseek-harness/packages/client/ui-tool/tests/terminal-card.client.spec.tsx lines 70-73) but are not linked into bundle generation.",
+    "impact": "regressions in extraction coverage, determinism and rendering are currently detectable only through ad hoc validation like this lane",
+    "recommendation": "check in a minimal backend+TSX fixture, expected canonical IR, expected skeleton hashes/content snapshots, CLI failure tests and a documented mapping from source oracle tests to migration validation"
+  }
+]

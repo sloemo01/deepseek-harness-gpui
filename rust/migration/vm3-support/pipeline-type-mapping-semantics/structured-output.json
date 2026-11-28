@@ -1,0 +1,14 @@
+{
+  "lane": "pipeline-type-mapping-semantics",
+  "status": "complete-with-gaps",
+  "summary": "Audited rustType + skeleton type rendering against a 41-case tricky-type corpus at baseline 4e26708c6b. Pass 8/41 (19.5%), fail 27/41 (65.9%), partial 6/41; 20 critical. 7 cases emit invalid Rust, 9+ silently corrupt semantics via the upperCamel fallthrough. Top findings: (1) all 2606 oracle export-const statements invisible due to VariableStatement/FirstStatement enum aliasing; (2) discriminated unions (346 oracle files) render as concatenated garbage instead of serde tagged enums; (3) generics uncaptured in IR (373 oracle declarations); (4) string enums lose wire values; (5) branded types (76 files) produce garbage; (6) interface methods/index signatures silently dropped; (7) no pipeline self-tests. 13 prioritized patch recommendations with exact diffs in patch-recommendations.md. Pipeline itself is the gap: it runs deterministically but its output cannot be trusted as conversion starting point without the P0 fixes.",
+  "artifacts": [
+    "README.md",
+    "coverage-report.json",
+    "gap-matrix.csv",
+    "patch-recommendations.md",
+    "structured-output.json",
+    "corpus/tricky-types.ts"
+  ],
+  "critical_findings": "P0: (1) ts2rust-extract.mjs line 23 - ts 6.0.3 reverse-maps SyntaxKind.VariableStatement to FirstStatement, so all 2606 oracle export-const statements are mislabeled and never render in skeletons (skeleton line 100 matches VariableStatement). (2) ts2rust-skeleton.mjs line 52 upperCamel fallthrough converts every unrecognized type (unions, intersections, tuples, function types, discriminated unions, branded types, conditionals, template literals) into plausible-looking garbage identifiers - silent corruption, no error markers. (3) 7 corpus cases emit invalid Rust: duplicate enum variants from colliding literal unions, numeric literal union as 012, unbound generic T, cyclic type alias BaseId=BaseId, Option<Value> for bare undefined, Rust keyword field names (pub type:/pub match:/pub loop:, 174 oracle members). (4) String enum members lose values despite IR capturing them - wrong serde wire format. (5) Extractor never captures typeParameters (373 generic oracle declarations); interface methods/index signatures silently dropped (extractor line 90 misses isMethodSignature; skeleton line 60 keeps only PropertySignature). (6) TSX heuristic misparses .ts files containing </ or /> strings; no parse diagnostics checked. (7) rust/tools ships zero test fixtures despite determinism mandate."
+}

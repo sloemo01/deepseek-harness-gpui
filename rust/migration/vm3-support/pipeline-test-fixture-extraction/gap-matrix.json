@@ -1,0 +1,122 @@
+[
+  {
+    "id": "GAP-001",
+    "category": "extractor coverage",
+    "severity": "critical",
+    "gap": "No machine-readable fixture extraction stage exists; the word fixture appears only as prose instruction, and probe skeleton emitted zero fixture entries.",
+    "file_evidence": "rust/tools/TS2RUST.md:17; rust/tools/ts2rust_bundle.py:57-70; probe skeleton fixture count 0",
+    "impact": "Migration lanes must still hand-transcribe expectations, defeating deterministic validation.",
+    "recommendation": "Add ts2rust fixture extraction and emit fixtures.json plus manifest counts.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-002",
+    "category": "extractor determinism",
+    "severity": "high",
+    "gap": "Repeated extraction of identical inputs produced different SHA-256 hashes because generatedAt embeds wall-clock time.",
+    "file_evidence": "rust/tools/ts2rust-extract.mjs:133-138; probe hashes 9f7110... vs 4bb831...",
+    "impact": "Bundles are not byte-reproducible and cannot be compared/cached deterministically.",
+    "recommendation": "Remove generatedAt or make it explicit nonsemantic metadata outside canonical IR.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-003",
+    "category": "extractor coverage",
+    "severity": "high",
+    "gap": "TypeScript enum reverse lookup labels all 13 probed variable statements as FirstStatement, so downstream code cannot recognize VariableStatement.",
+    "file_evidence": "rust/tools/ts2rust-extract.mjs:23; probe declaration_kinds FirstStatement=13 VariableStatement absent",
+    "impact": "Constants, schemas, arrow functions and exported values have unreliable kind classification.",
+    "recommendation": "Use predicate-first canonical kind naming, with ts.isVariableStatement before SyntaxKind reverse lookup.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-004",
+    "category": "skeleton/rendering",
+    "severity": "high",
+    "gap": "Five classes with 91 methods, 4 constructors and 22 properties exist in probe IR but skeleton has no class output or index count.",
+    "file_evidence": "rust/tools/ts2rust-skeleton.mjs:114-127; probe classes_extracted=5 skeleton classes=0",
+    "impact": "Central stateful surfaces (AgentLoop, AssistantStreamAccumulator, JsonlSessionPersistence, SessionReadModel) receive no mechanical Rust starting shape.",
+    "recommendation": "Render class structs/impl blocks with todo bodies and index class/method coverage.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-005",
+    "category": "semantic conversion risk",
+    "severity": "high",
+    "gap": "number maps unconditionally to f64 while many oracle contracts require non-negative safe integers and branded/opaque IDs.",
+    "file_evidence": "rust/tools/ts2rust-skeleton.mjs:30-53, especially line 37",
+    "impact": "Integer boundaries, seq/time/turn values and branded identities can silently lose exactness.",
+    "recommendation": "Preserve numeric intent in IR and emit i64/u64 plus branded newtypes where evidence exists.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-006",
+    "category": "extractor coverage",
+    "severity": "medium",
+    "gap": "TSX detection uses content heuristics source.includes(\"</\") or \"/>\" for .ts files.",
+    "file_evidence": "rust/tools/ts2rust-extract.mjs:98-102",
+    "impact": "A TypeScript file containing those characters in strings/comments can be parsed in the wrong grammar.",
+    "recommendation": "Use extension/package compiler face or an explicit override, not content sniffing.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-007",
+    "category": "skeleton/rendering",
+    "severity": "medium",
+    "gap": "Function skeletons cover FunctionDeclaration only; variable-held arrow/function values are not rendered even when correctly present in IR.",
+    "file_evidence": "rust/tools/ts2rust-skeleton.mjs:99-107",
+    "impact": "Exported const functions and plugin apply closures can be missed.",
+    "recommendation": "Detect arrow/function initializers in VariableStatement and render signatures.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-008",
+    "category": "missing test/oracle evidence",
+    "severity": "high",
+    "gap": "vendor/cordis has no colocated test/spec file in the oracle checkout.",
+    "file_evidence": "vendor/cordis file inventory: src/fiber.ts, src/context.ts, src/events.ts, src/registry.ts and no testlike paths",
+    "impact": "Core plugin lifecycle/disposal semantics rely on indirect consumer tests rather than direct runtime oracle coverage.",
+    "recommendation": "Create characterization fixtures from consumer tests and/or upstream Cordis tests before porting fiber semantics.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-009",
+    "category": "missing test/oracle evidence",
+    "severity": "high",
+    "gap": "13 of 397 assigned packages/* rows have no colocated test files, including packages/core/tool-executor-native.",
+    "file_evidence": "coverage-report.json oracle_gap_summary.typescript_packages_without_colocated_tests",
+    "impact": "Test-file presence denominator is strong overall (384/397, 96.73%), but gaps cluster in bundle/runtime leaves.",
+    "recommendation": "Require lane-specific manual oracle or upstream/consumer evidence for each no-test package.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-010",
+    "category": "semantic conversion risk",
+    "severity": "medium",
+    "gap": "UI/React oracle behavior does not directly prove GPUI render-tree equivalence; pipeline currently emits JSX maps but no UI state/render invariant comparator.",
+    "file_evidence": "rust/tools/TS2RUST.md:16; rust/tools/ts2rust-skeleton.mjs:111-126",
+    "impact": "State mapping can be correct while GPUI composition, focus, identity keys, or localization diverge.",
+    "recommendation": "Add UI fixture schema separating state reducer fixtures from render-tree invariants.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-011",
+    "category": "extractor coverage",
+    "severity": "medium",
+    "gap": "Test expectations are not represented in IR even when test files are passed because extractor only scans top-level declarations and has no vitest call/expect model.",
+    "file_evidence": "rust/tools/ts2rust-extract.mjs:96-130; grep found no vitest/expect support",
+    "impact": "Representative input/output pairs must be manually mined, as done in this lane.",
+    "recommendation": "Parse describe/it/test and expect calls with line provenance and table expansion metadata.",
+    "status": "open"
+  },
+  {
+    "id": "GAP-012",
+    "category": "pipeline integration",
+    "severity": "medium",
+    "gap": "Bundle manifest enumerates IR and skeletons only; no validation result schema or command exists to compare Rust output with fixtures.",
+    "file_evidence": "rust/tools/ts2rust_bundle.py:62-70",
+    "impact": "Fixture extraction alone would not close the validation loop.",
+    "recommendation": "Add expected-fixture schema, runner contract, and pass/fail evidence output per crate unit.",
+    "status": "open"
+  }
+]

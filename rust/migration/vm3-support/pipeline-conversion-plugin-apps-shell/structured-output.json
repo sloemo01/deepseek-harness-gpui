@@ -1,0 +1,20 @@
+{
+  "lane": "plugin-apps-shell",
+  "status": "complete-with-gaps",
+  "summary": "Objective validation completed at rewrite baseline 4e26708c6bbcd74823115e1e50aa333a6556a00e. The deterministic bundle is useful as an inventory/IR oracle, but conversion and product parity are incomplete: supported file extraction is complete while major executable/type/UI/Python/CSS semantics are missing, and required agent-preset, built-in-plugin, model/provider, General, and Settings/More surfaces have blocking placeholder or incomplete production scopes.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/conversion-quality.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/crate-unit-coverage.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/unhandled-constructs.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/semantic-conversion-risks.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/oracle-fixture-plan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/product-surface-parity.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/structured-output.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/analyze_pipeline.py",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/validate_parse.mjs",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/validate_function_inventory.mjs",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/update_product_surface_parity.py"
+  ],
+  "critical_findings": "Pipeline extracted 441/441 supported files, but conversion quality and product parity are incomplete: 22 assigned CSS/Python files are outside extraction; 113 classes/720 callable members, 698 variables, top-level effects, decorators, module augmentation, and export graphs are not rendered; recursive validation finds 4,876 implementation-bearing function-like constructs versus only 1,276 implementation-bearing rendered top-level signatures; flat generated Rust has 25 duplicate type-item extras and 109 duplicate function extras; 144/204 type aliases are complex. Product parity update: 16 lane production scopes are placeholders and therefore blocking defects; agent preset remote/Settings behavior is incomplete; plugin manager/market, dynamic Cordis, Web shell, model/provider, General, Settings/More infrastructure, and desktop settings persistence lack required parity evidence. Oracle tests exist but are uneven, with no nearby tests for vendored foundation packages."
+}

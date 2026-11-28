@@ -1,0 +1,913 @@
+{
+  "schema": "dsh-vm3-oracle-fixture-plan-v1",
+  "lane": "experimental-a",
+  "policy": "Paths are compact references into the TypeScript oracle checkout; do not copy large fixtures into migration artifacts.",
+  "totals": {
+    "packages_with_executable_spec_or_e2e": 48,
+    "packages_without_executable_spec_or_e2e": 7,
+    "oracle_test_files": 818,
+    "executable_spec_or_e2e_files": 560,
+    "executable_ts_js_spec_or_e2e_files": 543,
+    "executable_python_test_or_e2e_files": 17,
+    "fixture_or_snapshot_files": 169
+  },
+  "packages_without_direct_executable_oracle": [
+    "packages/experimental/badge-skill-bundle",
+    "packages/experimental/cot-translation-bundle",
+    "packages/experimental/forge-bundle",
+    "packages/experimental/plugin-market-bundle",
+    "packages/experimental/session-search",
+    "packages/experimental/session-titles-bundle",
+    "packages/experimental/terminal-bundle"
+  ],
+  "per_package": [
+    {
+      "package": "packages/experimental/api-speech-to-text",
+      "crate": "dsh-experimental-api-speech-to-text",
+      "target_scope": "rust/crates/experimental/api-speech-to-text/src/units/u071a",
+      "oracle_test_files": 2,
+      "executable_spec_or_e2e_files": 2,
+      "executable_ts_js_spec_or_e2e_files": 2,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/api-speech-to-text/tests/controller.spec.ts",
+        "packages/experimental/api-speech-to-text/tests/wave.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/badge-skill-bundle",
+      "crate": "dsh-experimental-badge-skill-bundle",
+      "target_scope": "rust/crates/experimental/badge-skill-bundle/src/units/u070a",
+      "oracle_test_files": 0,
+      "executable_spec_or_e2e_files": 0,
+      "executable_ts_js_spec_or_e2e_files": 0,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": []
+    },
+    {
+      "package": "packages/experimental/browser-use-chrome-devtools-mcp",
+      "crate": "dsh-experimental-browser-use-chrome-devtools-mcp",
+      "target_scope": "rust/crates/experimental/browser-use-chrome-devtools-mcp/src/units/u070a",
+      "oracle_test_files": 2,
+      "executable_spec_or_e2e_files": 2,
+      "executable_ts_js_spec_or_e2e_files": 2,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/browser-use-chrome-devtools-mcp/tests/provider.spec.ts",
+        "packages/experimental/browser-use-chrome-devtools-mcp/tests/upstream.e2e.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/browser-use-playwright-mcp",
+      "crate": "dsh-experimental-browser-use-playwright-mcp",
+      "target_scope": "rust/crates/experimental/browser-use-playwright-mcp/src/units/u066a",
+      "oracle_test_files": 2,
+      "executable_spec_or_e2e_files": 2,
+      "executable_ts_js_spec_or_e2e_files": 2,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/browser-use-playwright-mcp/tests/provider.spec.ts",
+        "packages/experimental/browser-use-playwright-mcp/tests/upstream.e2e.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/browser-use-runtime",
+      "crate": "dsh-experimental-browser-use-runtime",
+      "target_scope": "rust/crates/experimental/browser-use-runtime/src/units/u071a",
+      "oracle_test_files": 7,
+      "executable_spec_or_e2e_files": 5,
+      "executable_ts_js_spec_or_e2e_files": 5,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 1,
+      "compact_reusable_evidence": [
+        "packages/experimental/browser-use-runtime/tests/agent-disposal.spec.ts",
+        "packages/experimental/browser-use-runtime/tests/host-runtime-duplication.spec.ts",
+        "packages/experimental/browser-use-runtime/tests/mcp.spec.ts",
+        "packages/experimental/browser-use-runtime/tests/resources.spec.ts",
+        "packages/experimental/browser-use-runtime/tests/shared-host-runtimes.spec.ts",
+        "packages/experimental/browser-use-runtime/tests/mcp-fixture.mjs"
+      ]
+    },
+    {
+      "package": "packages/experimental/claude-code-mods",
+      "crate": "dsh-experimental-claude-code-mods",
+      "target_scope": "rust/crates/experimental/claude-code-mods/src/units/u063a",
+      "oracle_test_files": 26,
+      "executable_spec_or_e2e_files": 12,
+      "executable_ts_js_spec_or_e2e_files": 12,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 9,
+      "compact_reusable_evidence": [
+        "packages/experimental/claude-code-mods/tests/loader-composition.spec.ts",
+        "packages/experimental/claude-code-mods/tests/bridge.spec.ts",
+        "packages/experimental/claude-code-mods/tests/chain.spec.ts",
+        "packages/experimental/claude-code-mods/tests/define-mod.spec.ts",
+        "packages/experimental/claude-code-mods/tests/directory-resume.spec.ts",
+        "packages/experimental/claude-code-mods/tests/elements.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/client-ui-cot-translation",
+      "crate": "dsh-experimental-client-ui-cot-translation",
+      "target_scope": "rust/crates/experimental/client-ui-cot-translation/src/units/u074a",
+      "oracle_test_files": 6,
+      "executable_spec_or_e2e_files": 6,
+      "executable_ts_js_spec_or_e2e_files": 6,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/client-ui-cot-translation/tests/preferences-form.client.spec.tsx",
+        "packages/experimental/client-ui-cot-translation/tests/translation-body.client.spec.tsx",
+        "packages/experimental/client-ui-cot-translation/tests/activation.host.spec.ts",
+        "packages/experimental/client-ui-cot-translation/tests/controller.host.spec.ts",
+        "packages/experimental/client-ui-cot-translation/tests/mount.client.spec.ts",
+        "packages/experimental/client-ui-cot-translation/tests/translation.client.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/client-ui-forge",
+      "crate": "dsh-experimental-client-ui-forge",
+      "target_scope": "rust/crates/experimental/client-ui-forge/src/units/u044",
+      "oracle_test_files": 65,
+      "executable_spec_or_e2e_files": 60,
+      "executable_ts_js_spec_or_e2e_files": 60,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 3,
+      "compact_reusable_evidence": [
+        "packages/experimental/client-ui-forge/tests/session-list.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/base-menu.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/change-request-card.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/change-request-overview.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/components.client.spec.tsx"
+      ]
+    },
+    {
+      "package": "packages/experimental/client-ui-stats",
+      "crate": "dsh-experimental-client-ui-stats",
+      "target_scope": "rust/crates/experimental/client-ui-stats/src/units/u055a",
+      "oracle_test_files": 5,
+      "executable_spec_or_e2e_files": 5,
+      "executable_ts_js_spec_or_e2e_files": 5,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/client-ui-stats/tests/stats-view.client.spec.tsx",
+        "packages/experimental/client-ui-stats/tests/stats-fold.client.spec.ts",
+        "packages/experimental/client-ui-stats/tests/stats-metrics.client.spec.ts",
+        "packages/experimental/client-ui-stats/tests/stats-plugin.client.spec.ts",
+        "packages/experimental/client-ui-stats/tests/stats-totals.client.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/client-ui-voice-input",
+      "crate": "dsh-experimental-client-ui-voice-input",
+      "target_scope": "rust/crates/experimental/client-ui-voice-input/src/units/u077a",
+      "oracle_test_files": 9,
+      "executable_spec_or_e2e_files": 8,
+      "executable_ts_js_spec_or_e2e_files": 8,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 1,
+      "compact_reusable_evidence": [
+        "packages/experimental/client-ui-voice-input/tests/microphone-picker.client.spec.tsx",
+        "packages/experimental/client-ui-voice-input/tests/preparation.client.spec.tsx",
+        "packages/experimental/client-ui-voice-input/tests/setup-prompt.client.spec.tsx",
+        "packages/experimental/client-ui-voice-input/tests/voice-input.client.spec.tsx",
+        "packages/experimental/client-ui-voice-input/tests/waveform.client.spec.tsx",
+        "packages/experimental/client-ui-voice-input/tests/audio.client.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/computer-use-cua-driver-mcp",
+      "crate": "dsh-experimental-computer-use-cua-driver-mcp",
+      "target_scope": "rust/crates/experimental/computer-use-cua-driver-mcp/src/units/u073a",
+      "oracle_test_files": 4,
+      "executable_spec_or_e2e_files": 3,
+      "executable_ts_js_spec_or_e2e_files": 3,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 1,
+      "compact_reusable_evidence": [
+        "packages/experimental/computer-use-cua-driver-mcp/tests/composition.spec.ts",
+        "packages/experimental/computer-use-cua-driver-mcp/tests/lifecycle.spec.ts",
+        "packages/experimental/computer-use-cua-driver-mcp/tests/installed-driver.e2e.ts",
+        "packages/experimental/computer-use-cua-driver-mcp/tests/fixtures/driver.mjs"
+      ]
+    },
+    {
+      "package": "packages/experimental/cot-translation-bundle",
+      "crate": "dsh-experimental-cot-translation-bundle",
+      "target_scope": "rust/crates/experimental/cot-translation-bundle/src/units/u076a",
+      "oracle_test_files": 0,
+      "executable_spec_or_e2e_files": 0,
+      "executable_ts_js_spec_or_e2e_files": 0,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": []
+    },
+    {
+      "package": "packages/experimental/cua",
+      "crate": "dsh-experimental-cua",
+      "target_scope": "rust/crates/experimental/cua/src/units/u045b",
+      "oracle_test_files": 22,
+      "executable_spec_or_e2e_files": 19,
+      "executable_ts_js_spec_or_e2e_files": 19,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 3,
+      "compact_reusable_evidence": [
+        "packages/experimental/cua/tests/application-approval.client.spec.tsx",
+        "packages/experimental/cua/tests/panel.client.spec.tsx",
+        "packages/experimental/cua/tests/protocol.spec.ts",
+        "packages/experimental/cua/tests/run-code-composition.spec.ts",
+        "packages/experimental/cua/tests/access.spec.ts",
+        "packages/experimental/cua/tests/action-schema.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/cua-macos",
+      "crate": "dsh-experimental-cua-macos",
+      "target_scope": "rust/crates/experimental/cua-macos/src/units/u080a",
+      "oracle_test_files": 78,
+      "executable_spec_or_e2e_files": 29,
+      "executable_ts_js_spec_or_e2e_files": 12,
+      "executable_python_test_or_e2e_files": 17,
+      "fixture_or_snapshot_files": 12,
+      "compact_reusable_evidence": [
+        "packages/experimental/cua-macos/tests/provider-lifecycle.spec.ts",
+        "packages/experimental/cua-macos/tests/loader-composition.spec.ts",
+        "packages/experimental/cua-macos/tests/protocol-generation.spec.ts",
+        "packages/experimental/cua-macos/tests/provider-channel.spec.ts",
+        "packages/experimental/cua-macos/native/tests/protocol_e2e.py",
+        "packages/experimental/cua-macos/tests/guidance.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/deepseek-chat-import",
+      "crate": "dsh-experimental-deepseek-chat-import",
+      "target_scope": "rust/crates/experimental/deepseek-chat-import/src/units/u071c",
+      "oracle_test_files": 11,
+      "executable_spec_or_e2e_files": 9,
+      "executable_ts_js_spec_or_e2e_files": 9,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/deepseek-chat-import/tests/import-sessions.client.spec.tsx",
+        "packages/experimental/deepseek-chat-import/tests/composition.host.spec.ts",
+        "packages/experimental/deepseek-chat-import/tests/archive.host.spec.ts",
+        "packages/experimental/deepseek-chat-import/tests/conversation.host.spec.ts",
+        "packages/experimental/deepseek-chat-import/tests/importer.host.spec.ts",
+        "packages/experimental/deepseek-chat-import/tests/mount.client.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/forge-bundle",
+      "crate": "dsh-experimental-forge-bundle",
+      "target_scope": "rust/crates/experimental/forge-bundle/src/units/u083a",
+      "oracle_test_files": 0,
+      "executable_spec_or_e2e_files": 0,
+      "executable_ts_js_spec_or_e2e_files": 0,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": []
+    },
+    {
+      "package": "packages/experimental/forge-gitlab",
+      "crate": "dsh-experimental-forge-gitlab",
+      "target_scope": "rust/crates/experimental/forge-gitlab/src/units/u073b",
+      "oracle_test_files": 15,
+      "executable_spec_or_e2e_files": 14,
+      "executable_ts_js_spec_or_e2e_files": 14,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 1,
+      "compact_reusable_evidence": [
+        "packages/experimental/forge-gitlab/tests/provider.spec.ts",
+        "packages/experimental/forge-gitlab/tests/api.spec.ts",
+        "packages/experimental/forge-gitlab/tests/commands.spec.ts",
+        "packages/experimental/forge-gitlab/tests/commits.spec.ts",
+        "packages/experimental/forge-gitlab/tests/diff.spec.ts",
+        "packages/experimental/forge-gitlab/tests/glab.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/forge-session",
+      "crate": "dsh-experimental-forge-session",
+      "target_scope": "rust/crates/experimental/forge-session/src/units/u082a",
+      "oracle_test_files": 7,
+      "executable_spec_or_e2e_files": 6,
+      "executable_ts_js_spec_or_e2e_files": 6,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 1,
+      "compact_reusable_evidence": [
+        "packages/experimental/forge-session/tests/loader-composition.spec.ts",
+        "packages/experimental/forge-session/tests/commands.spec.ts",
+        "packages/experimental/forge-session/tests/projection.spec.ts",
+        "packages/experimental/forge-session/tests/reference-lookup.spec.ts",
+        "packages/experimental/forge-session/tests/references.spec.ts",
+        "packages/experimental/forge-session/tests/service.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/inspector",
+      "crate": "dsh-experimental-inspector",
+      "target_scope": "rust/crates/experimental/inspector/src/units/u046b",
+      "oracle_test_files": 37,
+      "executable_spec_or_e2e_files": 33,
+      "executable_ts_js_spec_or_e2e_files": 33,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 4,
+      "compact_reusable_evidence": [
+        "packages/experimental/inspector/tests/bottom.client.spec.tsx",
+        "packages/experimental/inspector/tests/dispose.host.spec.ts",
+        "packages/experimental/inspector/tests/loader-composition.host.spec.ts",
+        "packages/experimental/inspector/tests/protocol.host.spec.ts",
+        "packages/experimental/inspector/tests/worker-lifecycle.host.spec.ts",
+        "packages/experimental/inspector/tests/bootstrap-route.host.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/liveshare",
+      "crate": "dsh-experimental-liveshare",
+      "target_scope": "rust/crates/experimental/liveshare/src/units/u049a",
+      "oracle_test_files": 155,
+      "executable_spec_or_e2e_files": 132,
+      "executable_ts_js_spec_or_e2e_files": 132,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 6,
+      "compact_reusable_evidence": [
+        "packages/experimental/liveshare/tests/viewer-session-row.client.spec.tsx",
+        "packages/experimental/liveshare/tests/client-apply.client.spec.tsx",
+        "packages/experimental/liveshare/tests/host-activate-session.spec.ts",
+        "packages/experimental/liveshare/tests/manage-shares.client.spec.tsx",
+        "packages/experimental/liveshare/tests/owner-display.client.spec.tsx",
+        "packages/experimental/liveshare/tests/owner-login-wire.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/liveshare-protocol",
+      "crate": "dsh-experimental-liveshare-protocol",
+      "target_scope": "rust/crates/experimental/liveshare-protocol/src/units/u083a",
+      "oracle_test_files": 26,
+      "executable_spec_or_e2e_files": 8,
+      "executable_ts_js_spec_or_e2e_files": 8,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/liveshare-protocol/tests/protocol-frames.spec.ts",
+        "packages/experimental/liveshare-protocol/tests/entrypoints.spec.ts",
+        "packages/experimental/liveshare-protocol/tests/identity-mock.spec.ts",
+        "packages/experimental/liveshare-protocol/tests/identity.spec.ts",
+        "packages/experimental/liveshare-protocol/tests/ipc-token.spec.ts",
+        "packages/experimental/liveshare-protocol/tests/protocol-utilities.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/plugin-market-bundle",
+      "crate": "dsh-experimental-plugin-market-bundle",
+      "target_scope": "rust/crates/experimental/plugin-market-bundle/src/units/u070a",
+      "oracle_test_files": 0,
+      "executable_spec_or_e2e_files": 0,
+      "executable_ts_js_spec_or_e2e_files": 0,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": []
+    },
+    {
+      "package": "packages/experimental/session-inspector",
+      "crate": "dsh-experimental-session-inspector",
+      "target_scope": "rust/crates/experimental/session-inspector/src/units/u068b",
+      "oracle_test_files": 28,
+      "executable_spec_or_e2e_files": 26,
+      "executable_ts_js_spec_or_e2e_files": 26,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 1,
+      "compact_reusable_evidence": [
+        "packages/experimental/session-inspector/tests/details.client.spec.tsx",
+        "packages/experimental/session-inspector/tests/object-tree.client.spec.tsx",
+        "packages/experimental/session-inspector/tests/presentation.client.spec.tsx",
+        "packages/experimental/session-inspector/tests/table-filter.client.spec.tsx",
+        "packages/experimental/session-inspector/tests/table-scroll.client.spec.tsx",
+        "packages/experimental/session-inspector/tests/table.client.spec.tsx"
+      ]
+    },
+    {
+      "package": "packages/experimental/session-search",
+      "crate": "dsh-experimental-session-search",
+      "target_scope": "rust/crates/experimental/session-search/src/units/u076a",
+      "oracle_test_files": 0,
+      "executable_spec_or_e2e_files": 0,
+      "executable_ts_js_spec_or_e2e_files": 0,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": []
+    },
+    {
+      "package": "packages/experimental/session-title-all-prompts-llm",
+      "crate": "dsh-experimental-session-title-all-prompts-llm",
+      "target_scope": "rust/crates/experimental/session-title-all-prompts-llm/src/units/u081a",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/session-title-all-prompts-llm/tests/provider.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/session-titles-bundle",
+      "crate": "dsh-experimental-session-titles-bundle",
+      "target_scope": "rust/crates/experimental/session-titles-bundle/src/units/u083a",
+      "oracle_test_files": 0,
+      "executable_spec_or_e2e_files": 0,
+      "executable_ts_js_spec_or_e2e_files": 0,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": []
+    },
+    {
+      "package": "packages/experimental/speech-to-text-sensevoice",
+      "crate": "dsh-experimental-speech-to-text-sensevoice",
+      "target_scope": "rust/crates/experimental/speech-to-text-sensevoice/src/units/u077b",
+      "oracle_test_files": 14,
+      "executable_spec_or_e2e_files": 12,
+      "executable_ts_js_spec_or_e2e_files": 12,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 2,
+      "compact_reusable_evidence": [
+        "packages/experimental/speech-to-text-sensevoice/tests/protocol.spec.ts",
+        "packages/experimental/speech-to-text-sensevoice/tests/provider-queue.spec.ts",
+        "packages/experimental/speech-to-text-sensevoice/tests/provider.spec.ts",
+        "packages/experimental/speech-to-text-sensevoice/tests/download-error.spec.ts",
+        "packages/experimental/speech-to-text-sensevoice/tests/inference.spec.ts",
+        "packages/experimental/speech-to-text-sensevoice/tests/installer.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/terminal-bundle",
+      "crate": "dsh-experimental-terminal-bundle",
+      "target_scope": "rust/crates/experimental/terminal-bundle/src/units/u066b",
+      "oracle_test_files": 0,
+      "executable_spec_or_e2e_files": 0,
+      "executable_ts_js_spec_or_e2e_files": 0,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": []
+    },
+    {
+      "package": "packages/experimental/terminal-panel",
+      "crate": "dsh-experimental-terminal-panel",
+      "target_scope": "rust/crates/experimental/terminal-panel/src/units/u083a",
+      "oracle_test_files": 6,
+      "executable_spec_or_e2e_files": 4,
+      "executable_ts_js_spec_or_e2e_files": 4,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/terminal-panel/tests/session.spec.ts",
+        "packages/experimental/terminal-panel/tests/backend.spec.ts",
+        "packages/experimental/terminal-panel/tests/integration.spec.ts",
+        "packages/experimental/terminal-panel/tests/tools.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/timeline",
+      "crate": "dsh-experimental-timeline",
+      "target_scope": "rust/crates/experimental/timeline/src/units/u053a",
+      "oracle_test_files": 35,
+      "executable_spec_or_e2e_files": 31,
+      "executable_ts_js_spec_or_e2e_files": 31,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 1,
+      "compact_reusable_evidence": [
+        "packages/experimental/timeline/tests/card.client.spec.tsx",
+        "packages/experimental/timeline/tests/dock.client.spec.tsx",
+        "packages/experimental/timeline/tests/locales.client.spec.ts",
+        "packages/experimental/timeline/tests/panel.client.spec.tsx",
+        "packages/experimental/timeline/tests/progress.client.spec.tsx",
+        "packages/experimental/timeline/tests/schedule.client.spec.tsx"
+      ]
+    },
+    {
+      "package": "packages/experimental/tool-ralph",
+      "crate": "dsh-experimental-tool-ralph",
+      "target_scope": "rust/crates/experimental/tool-ralph/src/units/u076a",
+      "oracle_test_files": 2,
+      "executable_spec_or_e2e_files": 2,
+      "executable_ts_js_spec_or_e2e_files": 2,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/tool-ralph/tests/integration.spec.ts",
+        "packages/experimental/tool-ralph/tests/tool-ralph.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/translator",
+      "crate": "dsh-experimental-translator",
+      "target_scope": "rust/crates/experimental/translator/src/units/u075b",
+      "oracle_test_files": 12,
+      "executable_spec_or_e2e_files": 9,
+      "executable_ts_js_spec_or_e2e_files": 9,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 3,
+      "compact_reusable_evidence": [
+        "packages/experimental/translator/tests/storage-lifecycle.spec.ts",
+        "packages/experimental/translator/tests/storage-helper.spec.ts",
+        "packages/experimental/translator/tests/storage-settlement.spec.ts",
+        "packages/experimental/translator/tests/storage.spec.ts",
+        "packages/experimental/translator/tests/storage-fixture.ts",
+        "packages/experimental/translator/tests/audit.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/webhook-github",
+      "crate": "dsh-experimental-webhook-github",
+      "target_scope": "rust/crates/experimental/webhook-github/src/units/u069c",
+      "oracle_test_files": 4,
+      "executable_spec_or_e2e_files": 4,
+      "executable_ts_js_spec_or_e2e_files": 4,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/webhook-github/tests/loader-composition.spec.ts",
+        "packages/experimental/webhook-github/tests/body.spec.ts",
+        "packages/experimental/webhook-github/tests/config.spec.ts",
+        "packages/experimental/webhook-github/tests/handler.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/webworker-packer",
+      "crate": "dsh-experimental-webworker-packer",
+      "target_scope": "rust/crates/experimental/webworker-packer/src/units/u081a",
+      "oracle_test_files": 7,
+      "executable_spec_or_e2e_files": 7,
+      "executable_ts_js_spec_or_e2e_files": 7,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/webworker-packer/tests/built-lib.e2e.ts",
+        "packages/experimental/webworker-packer/tests/entry-seeds.spec.ts",
+        "packages/experimental/webworker-packer/tests/exports.spec.ts",
+        "packages/experimental/webworker-packer/tests/image-loadable.spec.ts",
+        "packages/experimental/webworker-packer/tests/lazy-chunks.spec.ts",
+        "packages/experimental/webworker-packer/tests/preview.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/webworker-runtime",
+      "crate": "dsh-experimental-webworker-runtime",
+      "target_scope": "rust/crates/experimental/webworker-runtime/src/units/u052b",
+      "oracle_test_files": 61,
+      "executable_spec_or_e2e_files": 45,
+      "executable_ts_js_spec_or_e2e_files": 45,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 17,
+      "compact_reusable_evidence": [
+        "packages/experimental/webworker-runtime/tests/fixtures/vfs-example/home/storages/session_projcache.json",
+        "packages/experimental/webworker-runtime/tests/storage/image-gzip.spec.ts",
+        "packages/experimental/webworker-runtime/tests/storage/lazy-archive.spec.ts",
+        "packages/experimental/webworker-runtime/tests/storage/memory-vfs.spec.ts",
+        "packages/experimental/webworker-runtime/tests/storage/tar.spec.ts",
+        "packages/experimental/webworker-runtime/tests/transport/frames.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/experimental/worktree",
+      "crate": "dsh-experimental-worktree",
+      "target_scope": "rust/crates/experimental/worktree/src/units/u079b",
+      "oracle_test_files": 8,
+      "executable_spec_or_e2e_files": 7,
+      "executable_ts_js_spec_or_e2e_files": 7,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/experimental/worktree/tests/archive.spec.ts",
+        "packages/experimental/worktree/tests/checkout-safety.spec.ts",
+        "packages/experimental/worktree/tests/process.spec.ts",
+        "packages/experimental/worktree/tests/removal.spec.ts",
+        "packages/experimental/worktree/tests/sandbox.spec.ts",
+        "packages/experimental/worktree/tests/settings.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/test-support/agent-loop-testkit",
+      "crate": "dsh-test-support-agent-loop-testkit",
+      "target_scope": "rust/crates/test-support/agent-loop-testkit/src/units/u067c",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/test-support/agent-loop-testkit/tests/agent-loop-testkit.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/test-support/client-runtime",
+      "crate": "dsh-test-support-client-runtime",
+      "target_scope": "rust/crates/test-support/client-runtime/src/units/u070a",
+      "oracle_test_files": 15,
+      "executable_spec_or_e2e_files": 14,
+      "executable_ts_js_spec_or_e2e_files": 14,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/test-support/client-runtime/tests/context-menu.client.spec.tsx",
+        "packages/test-support/client-runtime/tests/helpers.client.spec.tsx",
+        "packages/test-support/client-runtime/tests/runtime.client.spec.tsx",
+        "packages/test-support/client-runtime/tests/access.client.spec.ts",
+        "packages/test-support/client-runtime/tests/assembly-bundle-roster.client.spec.ts",
+        "packages/test-support/client-runtime/tests/assembly-dependencies.client.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/test-support/loader-smoke",
+      "crate": "dsh-test-support-loader-smoke",
+      "target_scope": "rust/crates/test-support/loader-smoke/src/units/u079b",
+      "oracle_test_files": 9,
+      "executable_spec_or_e2e_files": 3,
+      "executable_ts_js_spec_or_e2e_files": 3,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 6,
+      "compact_reusable_evidence": [
+        "packages/test-support/loader-smoke/tests/agent-turn.spec.ts",
+        "packages/test-support/loader-smoke/tests/example-launch.spec.ts",
+        "packages/test-support/loader-smoke/tests/loader-smoke.spec.ts",
+        "packages/test-support/loader-smoke/tests/fixtures/cli-mock-llm.ts",
+        "packages/test-support/loader-smoke/tests/fixtures/fail.ts",
+        "packages/test-support/loader-smoke/tests/fixtures/hang.ts"
+      ]
+    },
+    {
+      "package": "packages/test-support/session-snapshot",
+      "crate": "dsh-test-support-session-snapshot",
+      "target_scope": "rust/crates/test-support/session-snapshot/src/units/u043b",
+      "oracle_test_files": 103,
+      "executable_spec_or_e2e_files": 7,
+      "executable_ts_js_spec_or_e2e_files": 7,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 96,
+      "compact_reusable_evidence": [
+        "packages/test-support/session-snapshot/tests/storage-policy.spec.ts",
+        "packages/test-support/session-snapshot/tests/fixtures/child-question-tripwire.ts",
+        "packages/test-support/session-snapshot/tests/harness.spec.ts",
+        "packages/test-support/session-snapshot/tests/identity.spec.ts",
+        "packages/test-support/session-snapshot/tests/manifest.spec.ts",
+        "packages/test-support/session-snapshot/tests/normalize.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/test-support/tool-testkit",
+      "crate": "dsh-test-support-tool-testkit",
+      "target_scope": "rust/crates/test-support/tool-testkit/src/units/u072b",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/test-support/tool-testkit/tests/model-call.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/brand",
+      "crate": "dsh-util-brand",
+      "target_scope": "rust/crates/util/brand/src/units/u080b",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/brand/tests/brand.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/code-language",
+      "crate": "dsh-util-code-language",
+      "target_scope": "rust/crates/util/code-language/src/units/u073c",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/code-language/tests/code-language.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/deque",
+      "crate": "dsh-util-deque",
+      "target_scope": "rust/crates/util/deque/src/units/u082b",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/deque/tests/deque.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/file-drag",
+      "crate": "dsh-util-file-drag",
+      "target_scope": "rust/crates/util/file-drag/src/units/u067c",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/file-drag/tests/names.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/home-paths",
+      "crate": "dsh-util-home-paths",
+      "target_scope": "rust/crates/util/home-paths/src/units/u075b",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/home-paths/tests/home-paths.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/http-proxy",
+      "crate": "dsh-util-http-proxy",
+      "target_scope": "rust/crates/util/http-proxy/src/units/u081b",
+      "oracle_test_files": 4,
+      "executable_spec_or_e2e_files": 4,
+      "executable_ts_js_spec_or_e2e_files": 4,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/http-proxy/tests/install-http1.spec.ts",
+        "packages/util/http-proxy/tests/install.spec.ts",
+        "packages/util/http-proxy/tests/matcher-parity.spec.ts",
+        "packages/util/http-proxy/tests/policy.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/lazy-require",
+      "crate": "dsh-util-lazy-require",
+      "target_scope": "rust/crates/util/lazy-require/src/units/u077b",
+      "oracle_test_files": 2,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 1,
+      "compact_reusable_evidence": [
+        "packages/util/lazy-require/tests/index.spec.ts",
+        "packages/util/lazy-require/tests/fixtures/value.cjs"
+      ]
+    },
+    {
+      "package": "packages/util/native-command",
+      "crate": "dsh-util-native-command",
+      "target_scope": "rust/crates/util/native-command/src/units/u082c",
+      "oracle_test_files": 7,
+      "executable_spec_or_e2e_files": 7,
+      "executable_ts_js_spec_or_e2e_files": 7,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/native-command/tests/file-applications-linux-native.spec.ts",
+        "packages/util/native-command/tests/file-applications-linux.spec.ts",
+        "packages/util/native-command/tests/file-applications-windows.spec.ts",
+        "packages/util/native-command/tests/file-applications.spec.ts",
+        "packages/util/native-command/tests/host-environment.spec.ts",
+        "packages/util/native-command/tests/native-command.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/official-bundles",
+      "crate": "dsh-util-official-bundles",
+      "target_scope": "rust/crates/util/official-bundles/src/units/u072b",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/official-bundles/tests/official-bundles.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/output-retention",
+      "crate": "dsh-util-output-retention",
+      "target_scope": "rust/crates/util/output-retention/src/units/u083b",
+      "oracle_test_files": 1,
+      "executable_spec_or_e2e_files": 1,
+      "executable_ts_js_spec_or_e2e_files": 1,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/output-retention/tests/output-retention.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/plugin-detail",
+      "crate": "dsh-util-plugin-detail",
+      "target_scope": "rust/crates/util/plugin-detail/src/units/u072b",
+      "oracle_test_files": 2,
+      "executable_spec_or_e2e_files": 2,
+      "executable_ts_js_spec_or_e2e_files": 2,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/plugin-detail/tests/document.spec.ts",
+        "packages/util/plugin-detail/tests/files.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/plugin-market-index",
+      "crate": "dsh-util-plugin-market-index",
+      "target_scope": "rust/crates/util/plugin-market-index/src/units/u075b",
+      "oracle_test_files": 2,
+      "executable_spec_or_e2e_files": 2,
+      "executable_ts_js_spec_or_e2e_files": 2,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/plugin-market-index/tests/plugin-market-index.spec.ts",
+        "packages/util/plugin-market-index/tests/source.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/time",
+      "crate": "dsh-util-time",
+      "target_scope": "rust/crates/util/time/src/units/u078b",
+      "oracle_test_files": 6,
+      "executable_spec_or_e2e_files": 6,
+      "executable_ts_js_spec_or_e2e_files": 6,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/time/tests/cron.spec.ts",
+        "packages/util/time/tests/duration.spec.ts",
+        "packages/util/time/tests/instant.spec.ts",
+        "packages/util/time/tests/recurrence.spec.ts",
+        "packages/util/time/tests/rrule.spec.ts",
+        "packages/util/time/tests/time.spec.ts"
+      ]
+    },
+    {
+      "package": "packages/util/values",
+      "crate": "dsh-util-values",
+      "target_scope": "rust/crates/util/values/src/units/u079c",
+      "oracle_test_files": 2,
+      "executable_spec_or_e2e_files": 2,
+      "executable_ts_js_spec_or_e2e_files": 2,
+      "executable_python_test_or_e2e_files": 0,
+      "fixture_or_snapshot_files": 0,
+      "compact_reusable_evidence": [
+        "packages/util/values/tests/partial-json.spec.ts",
+        "packages/util/values/tests/weak-map-with-values.spec.ts"
+      ]
+    }
+  ],
+  "priority_crosscutting_fixtures": [
+    {
+      "category": "wire protocol validation",
+      "paths": [
+        "packages/experimental/webworker-runtime/tests/protocol.spec.ts",
+        "packages/experimental/liveshare-protocol/tests/protocol-frames.spec.ts"
+      ]
+    },
+    {
+      "category": "async resource lifecycle",
+      "paths": [
+        "packages/experimental/browser-use-runtime/tests/mcp.spec.ts",
+        "packages/experimental/browser-use-runtime/tests/shared-host-runtimes.spec.ts"
+      ]
+    },
+    {
+      "category": "persistence/snapshot determinism",
+      "paths": [
+        "packages/test-support/session-snapshot/tests/manifest.spec.ts",
+        "packages/test-support/session-snapshot/tests/normalize.spec.ts",
+        "packages/test-support/session-snapshot/tests/storage-policy.spec.ts"
+      ]
+    },
+    {
+      "category": "UI localization/render behavior",
+      "paths": [
+        "packages/experimental/timeline/tests/locales.client.spec.ts",
+        "packages/experimental/client-ui-voice-input/tests/setup-prompt.client.spec.tsx"
+      ]
+    },
+    {
+      "category": "process/native boundary",
+      "paths": [
+        "packages/experimental/cua-macos/native/tests/protocol_e2e.py",
+        "packages/experimental/speech-to-text-sensevoice/tests/provider.spec.ts"
+      ]
+    }
+  ]
+}

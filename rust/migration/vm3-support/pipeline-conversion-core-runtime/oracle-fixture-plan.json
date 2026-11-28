@@ -1,0 +1,2799 @@
+{
+  "schema": "dsh-vm3-oracle-fixture-plan-v1",
+  "lane": "core-runtime",
+  "principle": "Keep TypeScript tests as executable oracle evidence; copy only minimal input/output fixtures into Rust tests after semantic port decisions are explicit.",
+  "totals": {
+    "packages_with_test_artifacts": 104,
+    "test_artifact_files": 566,
+    "unit_spec_files": 451,
+    "e2e_files": 34,
+    "snapshot_tree_files": 2254
+  },
+  "priority_oracle_suites": [
+    {
+      "area": "agent loop/session core",
+      "packages": [
+        "packages/core/agent-loop",
+        "packages/core/session",
+        "packages/core/tools"
+      ],
+      "why": "model-visible transcript, loop control, event ordering and tool semantics"
+    },
+    {
+      "area": "durable session persistence",
+      "packages": [
+        "packages/session/session-persistence-jsonl",
+        "packages/session/session-persistence-sqlite",
+        "packages/session/session-format-v0-to-v1",
+        "packages/session/session-format-v1-to-v2",
+        "packages/session/session-format-v2-to-v3",
+        "packages/session/session-format-v3-to-v4"
+      ],
+      "why": "byte/schema compatibility and migration behavior"
+    },
+    {
+      "area": "query/export projections",
+      "packages": [
+        "packages/session-query/session-query",
+        "packages/session-query/session-query-sqlite",
+        "packages/session-query/session-log-export"
+      ],
+      "why": "projection correctness and export shapes"
+    },
+    {
+      "area": "subagent/workflow execution",
+      "packages": [
+        "packages/subagent/subagent",
+        "packages/subagent/tool-subagent",
+        "packages/workflow/workflow-ptc",
+        "packages/core/tool-executor-ptc"
+      ],
+      "why": "process/runtime boundaries, continuation and structured output behavior"
+    },
+    {
+      "area": "recorded end-to-end snapshots",
+      "packages": [
+        "snapshots/session",
+        "snapshots/sdk",
+        "snapshots/acp"
+      ],
+      "why": "keyless replay of user/model-visible behavior through shipped profiles"
+    }
+  ],
+  "snapshot_summary_compact": [
+    {
+      "tree": "snapshots/AGENTS.md",
+      "files": 1,
+      "bytes": 3497,
+      "snapshot_cases": 0,
+      "representative_cases": []
+    },
+    {
+      "tree": "snapshots/acp",
+      "files": 66,
+      "bytes": 258139,
+      "snapshot_cases": 9,
+      "representative_cases": [
+        "snapshots/acp/cancel",
+        "snapshots/acp/cancel-tool-calls",
+        "snapshots/acp/escalation-approved",
+        "snapshots/acp/escalation-rejected",
+        "snapshots/acp/fs-escalation-approved",
+        "snapshots/acp/fs-same-mode"
+      ]
+    },
+    {
+      "tree": "snapshots/sdk",
+      "files": 319,
+      "bytes": 2937316,
+      "snapshot_cases": 46,
+      "representative_cases": [
+        "snapshots/sdk/account-provider-signout",
+        "snapshots/sdk/approval",
+        "snapshots/sdk/background-wait-steer",
+        "snapshots/sdk/bash-tool",
+        "snapshots/sdk/command-attachments",
+        "snapshots/sdk/command-identity"
+      ]
+    },
+    {
+      "tree": "snapshots/session",
+      "files": 1429,
+      "bytes": 9709090,
+      "snapshot_cases": 232,
+      "representative_cases": [
+        "snapshots/session/advanced-toolchain",
+        "snapshots/session/advanced-toolchain-runtime",
+        "snapshots/session/advanced-toolchain-scoped",
+        "snapshots/session/agent-instructions",
+        "snapshots/session/agent-instructions-budget",
+        "snapshots/session/agent-instructions-budget-chains"
+      ]
+    },
+    {
+      "tree": "snapshots/web",
+      "files": 439,
+      "bytes": 2556671,
+      "snapshot_cases": 82,
+      "representative_cases": [
+        "snapshots/web/approval-composer",
+        "snapshots/web/auto-review-approval",
+        "snapshots/web/auto-review-denial",
+        "snapshots/web/autolink-cjk-punctuation",
+        "snapshots/web/background-job-list",
+        "snapshots/web/bash-abort-row"
+      ]
+    }
+  ],
+  "packages_without_lane_local_tests": [
+    "packages/core/tool-executor-native"
+  ],
+  "per_package": [
+    {
+      "package": "packages/compaction/command-compact",
+      "crate": "dsh-compaction-command-compact",
+      "target_scope": "rust/crates/compaction/command-compact/src/units/u037a",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/compaction/command-compact/tests/command-compact.spec.ts",
+          "kind": "unit",
+          "lines": 282
+        },
+        {
+          "path": "packages/compaction/command-compact/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 187
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/compaction/compaction",
+      "crate": "dsh-compaction-compaction",
+      "target_scope": "rust/crates/compaction/compaction/src/units/u027a",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/compaction/compaction/tests/compaction.spec.ts",
+          "kind": "unit",
+          "lines": 179
+        },
+        {
+          "path": "packages/compaction/compaction/tests/tool-pairing.spec.ts",
+          "kind": "unit",
+          "lines": 423
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/compaction/compaction-basic",
+      "crate": "dsh-compaction-compaction-basic",
+      "target_scope": "rust/crates/compaction/compaction-basic/src/units/u032a",
+      "test_file_count": 5,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/compaction/compaction-basic/tests/compaction-basic.spec.ts",
+          "kind": "unit",
+          "lines": 2687
+        },
+        {
+          "path": "packages/compaction/compaction-basic/tests/compaction-loop-repro.spec.ts",
+          "kind": "unit",
+          "lines": 615
+        },
+        {
+          "path": "packages/compaction/compaction-basic/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 149
+        },
+        {
+          "path": "packages/compaction/compaction-basic/tests/manual-compaction.spec.ts",
+          "kind": "unit",
+          "lines": 946
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/compaction/compaction-image-offload",
+      "crate": "dsh-compaction-compaction-image-offload",
+      "target_scope": "rust/crates/compaction/compaction-image-offload/src/units/u034a",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/compaction/compaction-image-offload/tests/image-offload.spec.ts",
+          "kind": "unit",
+          "lines": 473
+        },
+        {
+          "path": "packages/compaction/compaction-image-offload/tests/projection.spec.ts",
+          "kind": "unit",
+          "lines": 141
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/compaction/compaction-tool-result-pruner",
+      "crate": "dsh-compaction-compaction-tool-result-pruner",
+      "target_scope": "rust/crates/compaction/compaction-tool-result-pruner/src/units/u025a",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/compaction/compaction-tool-result-pruner/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 75
+        },
+        {
+          "path": "packages/compaction/compaction-tool-result-pruner/tests/tool-result-pruner.spec.ts",
+          "kind": "unit",
+          "lines": 281
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/connector/cli-account",
+      "crate": "dsh-connector-cli-account",
+      "target_scope": "rust/crates/connector/cli-account/src/units/u028a",
+      "test_file_count": 6,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/connector/cli-account/tests/context.spec.ts",
+          "kind": "unit",
+          "lines": 78
+        },
+        {
+          "path": "packages/connector/cli-account/tests/executor.spec.ts",
+          "kind": "unit",
+          "lines": 267
+        },
+        {
+          "path": "packages/connector/cli-account/tests/harness.ts",
+          "kind": "fixture_or_harness",
+          "lines": 110
+        },
+        {
+          "path": "packages/connector/cli-account/tests/runtime.spec.ts",
+          "kind": "unit",
+          "lines": 265
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/connector/dingtalk",
+      "crate": "dsh-connector-dingtalk",
+      "target_scope": "rust/crates/connector/dingtalk/src/units/u036a",
+      "test_file_count": 6,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/connector/dingtalk/tests/account.spec.ts",
+          "kind": "unit",
+          "lines": 267
+        },
+        {
+          "path": "packages/connector/dingtalk/tests/harness.ts",
+          "kind": "fixture_or_harness",
+          "lines": 209
+        },
+        {
+          "path": "packages/connector/dingtalk/tests/plugin.spec.ts",
+          "kind": "unit",
+          "lines": 137
+        },
+        {
+          "path": "packages/connector/dingtalk/tests/presentation.spec.ts",
+          "kind": "unit",
+          "lines": 127
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/connector/feishu",
+      "crate": "dsh-connector-feishu",
+      "target_scope": "rust/crates/connector/feishu/src/units/u026a",
+      "test_file_count": 6,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/connector/feishu/tests/account.spec.ts",
+          "kind": "unit",
+          "lines": 224
+        },
+        {
+          "path": "packages/connector/feishu/tests/cli.spec.ts",
+          "kind": "unit",
+          "lines": 37
+        },
+        {
+          "path": "packages/connector/feishu/tests/harness.ts",
+          "kind": "fixture_or_harness",
+          "lines": 154
+        },
+        {
+          "path": "packages/connector/feishu/tests/plugin.spec.ts",
+          "kind": "unit",
+          "lines": 91
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/connector/linear",
+      "crate": "dsh-connector-linear",
+      "target_scope": "rust/crates/connector/linear/src/units/u038a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/connector/linear/tests/plugin.spec.ts",
+          "kind": "unit",
+          "lines": 145
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/connector/notion",
+      "crate": "dsh-connector-notion",
+      "target_scope": "rust/crates/connector/notion/src/units/u037a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/connector/notion/tests/plugin.spec.ts",
+          "kind": "unit",
+          "lines": 139
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/connector/tencent-docs",
+      "crate": "dsh-connector-tencent-docs",
+      "target_scope": "rust/crates/connector/tencent-docs/src/units/u039a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/connector/tencent-docs/tests/plugin.spec.ts",
+          "kind": "unit",
+          "lines": 139
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/connector/tencent-meeting",
+      "crate": "dsh-connector-tencent-meeting",
+      "target_scope": "rust/crates/connector/tencent-meeting/src/units/u036a",
+      "test_file_count": 6,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/connector/tencent-meeting/tests/account.spec.ts",
+          "kind": "unit",
+          "lines": 254
+        },
+        {
+          "path": "packages/connector/tencent-meeting/tests/directory.spec.ts",
+          "kind": "unit",
+          "lines": 48
+        },
+        {
+          "path": "packages/connector/tencent-meeting/tests/harness.ts",
+          "kind": "fixture_or_harness",
+          "lines": 166
+        },
+        {
+          "path": "packages/connector/tencent-meeting/tests/plugin.spec.ts",
+          "kind": "unit",
+          "lines": 100
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/connector/upstream-skills",
+      "crate": "dsh-connector-upstream-skills",
+      "target_scope": "rust/crates/connector/upstream-skills/src/units/u042a",
+      "test_file_count": 3,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/connector/upstream-skills/tests/archive.spec.ts",
+          "kind": "unit",
+          "lines": 82
+        },
+        {
+          "path": "packages/connector/upstream-skills/tests/harness.ts",
+          "kind": "fixture_or_harness",
+          "lines": 125
+        },
+        {
+          "path": "packages/connector/upstream-skills/tests/service.spec.ts",
+          "kind": "unit",
+          "lines": 483
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/connector/wecom",
+      "crate": "dsh-connector-wecom",
+      "target_scope": "rust/crates/connector/wecom/src/units/u033a",
+      "test_file_count": 6,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/connector/wecom/tests/account.spec.ts",
+          "kind": "unit",
+          "lines": 230
+        },
+        {
+          "path": "packages/connector/wecom/tests/directory.spec.ts",
+          "kind": "unit",
+          "lines": 44
+        },
+        {
+          "path": "packages/connector/wecom/tests/harness.ts",
+          "kind": "fixture_or_harness",
+          "lines": 166
+        },
+        {
+          "path": "packages/connector/wecom/tests/plugin.spec.ts",
+          "kind": "unit",
+          "lines": 99
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/context/agent-instructions",
+      "crate": "dsh-context-agent-instructions",
+      "target_scope": "rust/crates/context/agent-instructions/src/units/u028b",
+      "test_file_count": 2,
+      "unit_count": 1,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/context/agent-instructions/tests/agent-instructions.e2e.ts",
+          "kind": "e2e",
+          "lines": 126
+        },
+        {
+          "path": "packages/context/agent-instructions/tests/agent-instructions.spec.ts",
+          "kind": "unit",
+          "lines": 6596
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/context/file-reference",
+      "crate": "dsh-context-file-reference",
+      "target_scope": "rust/crates/context/file-reference/src/units/u039a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/context/file-reference/tests/service.spec.ts",
+          "kind": "unit",
+          "lines": 21
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/context/file-reference-local",
+      "crate": "dsh-context-file-reference-local",
+      "target_scope": "rust/crates/context/file-reference-local/src/units/u030a",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/context/file-reference-local/tests/search.spec.ts",
+          "kind": "unit",
+          "lines": 326
+        },
+        {
+          "path": "packages/context/file-reference-local/tests/service.spec.ts",
+          "kind": "unit",
+          "lines": 215
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/context/harness-dev-context",
+      "crate": "dsh-context-harness-dev-context",
+      "target_scope": "rust/crates/context/harness-dev-context/src/units/u033a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/context/harness-dev-context/tests/harness-dev-context.spec.ts",
+          "kind": "unit",
+          "lines": 286
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/context/session-reference",
+      "crate": "dsh-context-session-reference",
+      "target_scope": "rust/crates/context/session-reference/src/units/u035a",
+      "test_file_count": 3,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/context/session-reference/tests/fixtures/source-session.ts",
+          "kind": "fixture_or_harness",
+          "lines": 41
+        },
+        {
+          "path": "packages/context/session-reference/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 149
+        },
+        {
+          "path": "packages/context/session-reference/tests/session-reference.spec.ts",
+          "kind": "unit",
+          "lines": 1340
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/context/time-context",
+      "crate": "dsh-context-time-context",
+      "target_scope": "rust/crates/context/time-context/src/units/u031a",
+      "test_file_count": 6,
+      "unit_count": 3,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/context/time-context/tests/fixtures/driver.ts",
+          "kind": "fixture_or_harness",
+          "lines": 21
+        },
+        {
+          "path": "packages/context/time-context/tests/fixtures/mock-llm.ts",
+          "kind": "fixture_or_harness",
+          "lines": 22
+        },
+        {
+          "path": "packages/context/time-context/tests/initialization.spec.ts",
+          "kind": "unit",
+          "lines": 69
+        },
+        {
+          "path": "packages/context/time-context/tests/request-zone.spec.ts",
+          "kind": "unit",
+          "lines": 111
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/context/tmux-context",
+      "crate": "dsh-context-tmux-context",
+      "target_scope": "rust/crates/context/tmux-context/src/units/u024a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/context/tmux-context/tests/tmux-context.spec.ts",
+          "kind": "unit",
+          "lines": 484
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/agent",
+      "crate": "dsh-core-agent",
+      "target_scope": "rust/crates/core/agent/src/units/u031b",
+      "test_file_count": 6,
+      "unit_count": 6,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/core/agent/tests/agent-initiator.spec.ts",
+          "kind": "unit",
+          "lines": 268
+        },
+        {
+          "path": "packages/core/agent/tests/agent.spec.ts",
+          "kind": "unit",
+          "lines": 387
+        },
+        {
+          "path": "packages/core/agent/tests/archive-admission.spec.ts",
+          "kind": "unit",
+          "lines": 99
+        },
+        {
+          "path": "packages/core/agent/tests/consumed-work.spec.ts",
+          "kind": "unit",
+          "lines": 161
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/agent-default-model",
+      "crate": "dsh-core-agent-default-model",
+      "target_scope": "rust/crates/core/agent-default-model/src/units/u041a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/core/agent-default-model/tests/agent-default-model.spec.ts",
+          "kind": "unit",
+          "lines": 70
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/agent-loop",
+      "crate": "dsh-core-agent-loop",
+      "target_scope": "rust/crates/core/agent-loop/src/units/u029a",
+      "test_file_count": 31,
+      "unit_count": 29,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/core/agent-loop/tests/agent-initiator.spec.ts",
+          "kind": "unit",
+          "lines": 415
+        },
+        {
+          "path": "packages/core/agent-loop/tests/agent.spec.ts",
+          "kind": "unit",
+          "lines": 182
+        },
+        {
+          "path": "packages/core/agent-loop/tests/cancel.spec.ts",
+          "kind": "unit",
+          "lines": 1188
+        },
+        {
+          "path": "packages/core/agent-loop/tests/config-session-id.spec.ts",
+          "kind": "unit",
+          "lines": 578
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/agent-tool-presentation",
+      "crate": "dsh-core-agent-tool-presentation",
+      "target_scope": "rust/crates/core/agent-tool-presentation/src/units/u027a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/core/agent-tool-presentation/tests/agent-tool-presentation.spec.ts",
+          "kind": "unit",
+          "lines": 141
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/scope",
+      "crate": "dsh-core-scope",
+      "target_scope": "rust/crates/core/scope/src/units/u041a",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/core/scope/tests/scope.spec.ts",
+          "kind": "unit",
+          "lines": 222
+        },
+        {
+          "path": "packages/core/scope/tests/store.spec.ts",
+          "kind": "unit",
+          "lines": 289
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/session",
+      "crate": "dsh-core-session",
+      "target_scope": "rust/crates/core/session/src/units/u023a",
+      "test_file_count": 24,
+      "unit_count": 22,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/core/session/tests/append.spec.ts",
+          "kind": "unit",
+          "lines": 214
+        },
+        {
+          "path": "packages/core/session/tests/append.type-test.ts",
+          "kind": "fixture_or_harness",
+          "lines": 24
+        },
+        {
+          "path": "packages/core/session/tests/canonical-envelopes.spec.ts",
+          "kind": "unit",
+          "lines": 405
+        },
+        {
+          "path": "packages/core/session/tests/derived-cache.spec.ts",
+          "kind": "unit",
+          "lines": 145
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/system-prompt",
+      "crate": "dsh-core-system-prompt",
+      "target_scope": "rust/crates/core/system-prompt/src/units/u042a",
+      "test_file_count": 4,
+      "unit_count": 4,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/core/system-prompt/tests/admission.spec.ts",
+          "kind": "unit",
+          "lines": 1093
+        },
+        {
+          "path": "packages/core/system-prompt/tests/scoped.spec.ts",
+          "kind": "unit",
+          "lines": 324
+        },
+        {
+          "path": "packages/core/system-prompt/tests/system-prompt.spec.ts",
+          "kind": "unit",
+          "lines": 874
+        },
+        {
+          "path": "packages/core/system-prompt/tests/tool-order.spec.ts",
+          "kind": "unit",
+          "lines": 114
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/tool-executor-native",
+      "crate": "dsh-core-tool-executor-native",
+      "target_scope": "rust/crates/core/tool-executor-native/src/units/u024a",
+      "test_file_count": 0,
+      "unit_count": 0,
+      "e2e_count": 0,
+      "representative_oracles": [],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/tool-executor-ptc",
+      "crate": "dsh-core-tool-executor-ptc",
+      "target_scope": "rust/crates/core/tool-executor-ptc/src/units/u035b",
+      "test_file_count": 5,
+      "unit_count": 4,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/core/tool-executor-ptc/tests/exports.built.e2e.ts",
+          "kind": "e2e",
+          "lines": 69
+        },
+        {
+          "path": "packages/core/tool-executor-ptc/tests/ptc-calls.spec.ts",
+          "kind": "unit",
+          "lines": 191
+        },
+        {
+          "path": "packages/core/tool-executor-ptc/tests/ptc.spec.ts",
+          "kind": "unit",
+          "lines": 3322
+        },
+        {
+          "path": "packages/core/tool-executor-ptc/tests/run-code.spec.ts",
+          "kind": "unit",
+          "lines": 295
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/core/tools",
+      "crate": "dsh-core-tools",
+      "target_scope": "rust/crates/core/tools/src/units/u022a",
+      "test_file_count": 11,
+      "unit_count": 9,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/core/tools/tests/activation.spec.ts",
+          "kind": "unit",
+          "lines": 169
+        },
+        {
+          "path": "packages/core/tools/tests/execution-mode.spec.ts",
+          "kind": "unit",
+          "lines": 143
+        },
+        {
+          "path": "packages/core/tools/tests/execution-signal-types.spec.ts",
+          "kind": "unit",
+          "lines": 105
+        },
+        {
+          "path": "packages/core/tools/tests/exports.built.e2e.ts",
+          "kind": "e2e",
+          "lines": 45
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/deliverables/deliverable-file-references",
+      "crate": "dsh-deliverables-deliverable-file-references",
+      "target_scope": "rust/crates/deliverables/deliverable-file-references/src/units/u026a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/deliverables/deliverable-file-references/tests/prompt.spec.ts",
+          "kind": "unit",
+          "lines": 44
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/deliverables/tool-present",
+      "crate": "dsh-deliverables-tool-present",
+      "target_scope": "rust/crates/deliverables/tool-present/src/units/u022b",
+      "test_file_count": 2,
+      "unit_count": 1,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/deliverables/tool-present/tests/built-errors.e2e.ts",
+          "kind": "e2e",
+          "lines": 62
+        },
+        {
+          "path": "packages/deliverables/tool-present/tests/present.spec.ts",
+          "kind": "unit",
+          "lines": 220
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/deliverables/workspace-changes",
+      "crate": "dsh-deliverables-workspace-changes",
+      "target_scope": "rust/crates/deliverables/workspace-changes/src/units/u040a",
+      "test_file_count": 11,
+      "unit_count": 10,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/deliverables/workspace-changes/tests/apply-patch.spec.ts",
+          "kind": "unit",
+          "lines": 247
+        },
+        {
+          "path": "packages/deliverables/workspace-changes/tests/capture.spec.ts",
+          "kind": "unit",
+          "lines": 45
+        },
+        {
+          "path": "packages/deliverables/workspace-changes/tests/compare.spec.ts",
+          "kind": "unit",
+          "lines": 42
+        },
+        {
+          "path": "packages/deliverables/workspace-changes/tests/current-directory.spec.ts",
+          "kind": "unit",
+          "lines": 86
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/document/office-kit",
+      "crate": "dsh-document-office-kit",
+      "target_scope": "rust/crates/document/office-kit/src/units/u037a",
+      "test_file_count": 11,
+      "unit_count": 10,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/document/office-kit/tests/anchors.spec.ts",
+          "kind": "unit",
+          "lines": 34
+        },
+        {
+          "path": "packages/document/office-kit/tests/default-outputs.ts",
+          "kind": "fixture_or_harness",
+          "lines": 23
+        },
+        {
+          "path": "packages/document/office-kit/tests/engine-package.spec.ts",
+          "kind": "unit",
+          "lines": 134
+        },
+        {
+          "path": "packages/document/office-kit/tests/engine-resolver.spec.ts",
+          "kind": "unit",
+          "lines": 23
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/document/tool-office",
+      "crate": "dsh-document-tool-office",
+      "target_scope": "rust/crates/document/tool-office/src/units/u039a",
+      "test_file_count": 3,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/document/tool-office/tests/activation.spec.ts",
+          "kind": "unit",
+          "lines": 259
+        },
+        {
+          "path": "packages/document/tool-office/tests/fixtures/fake-kit.ts",
+          "kind": "fixture_or_harness",
+          "lines": 24
+        },
+        {
+          "path": "packages/document/tool-office/tests/tool-office.spec.ts",
+          "kind": "unit",
+          "lines": 800
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/goal/command-goal",
+      "crate": "dsh-goal-command-goal",
+      "target_scope": "rust/crates/goal/command-goal/src/units/u035b",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/goal/command-goal/tests/command-goal.spec.ts",
+          "kind": "unit",
+          "lines": 355
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/goal/goal",
+      "crate": "dsh-goal-goal",
+      "target_scope": "rust/crates/goal/goal/src/units/u039b",
+      "test_file_count": 4,
+      "unit_count": 2,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/goal/goal/tests/fixtures/domain/seed-goal.ts",
+          "kind": "fixture_or_harness",
+          "lines": 23
+        },
+        {
+          "path": "packages/goal/goal/tests/goal.e2e.ts",
+          "kind": "e2e",
+          "lines": 76
+        },
+        {
+          "path": "packages/goal/goal/tests/goal.spec.ts",
+          "kind": "unit",
+          "lines": 847
+        },
+        {
+          "path": "packages/goal/goal/tests/projection.spec.ts",
+          "kind": "unit",
+          "lines": 267
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/goal/goal-round-driver",
+      "crate": "dsh-goal-goal-round-driver",
+      "target_scope": "rust/crates/goal/goal-round-driver/src/units/u029b",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/goal/goal-round-driver/tests/goal-round-driver.spec.ts",
+          "kind": "unit",
+          "lines": 1300
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/goal/tool-goal",
+      "crate": "dsh-goal-tool-goal",
+      "target_scope": "rust/crates/goal/tool-goal/src/units/u037b",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/goal/tool-goal/tests/tool-goal.spec.ts",
+          "kind": "unit",
+          "lines": 751
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/guard/repeat-tool-reminder",
+      "crate": "dsh-guard-repeat-tool-reminder",
+      "target_scope": "rust/crates/guard/repeat-tool-reminder/src/units/u040a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/guard/repeat-tool-reminder/tests/repeat-tool-reminder.spec.ts",
+          "kind": "unit",
+          "lines": 480
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/guard/timeout-policy",
+      "crate": "dsh-guard-timeout-policy",
+      "target_scope": "rust/crates/guard/timeout-policy/src/units/u042a",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/guard/timeout-policy/tests/timeout-policy.spec.ts",
+          "kind": "unit",
+          "lines": 256
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/jobs/jobs",
+      "crate": "dsh-jobs-jobs",
+      "target_scope": "rust/crates/jobs/jobs/src/units/u042b",
+      "test_file_count": 3,
+      "unit_count": 3,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/jobs/jobs/tests/archive-admission.spec.ts",
+          "kind": "unit",
+          "lines": 146
+        },
+        {
+          "path": "packages/jobs/jobs/tests/error.spec.ts",
+          "kind": "unit",
+          "lines": 13
+        },
+        {
+          "path": "packages/jobs/jobs/tests/service.spec.ts",
+          "kind": "unit",
+          "lines": 153
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/jobs/jobs-local",
+      "crate": "dsh-jobs-jobs-local",
+      "target_scope": "rust/crates/jobs/jobs-local/src/units/u039c",
+      "test_file_count": 5,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/jobs/jobs-local/tests/events.spec.ts",
+          "kind": "unit",
+          "lines": 148
+        },
+        {
+          "path": "packages/jobs/jobs-local/tests/jobs.spec.ts",
+          "kind": "unit",
+          "lines": 1692
+        },
+        {
+          "path": "packages/jobs/jobs-local/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 66
+        },
+        {
+          "path": "packages/jobs/jobs-local/tests/pump.spec.ts",
+          "kind": "unit",
+          "lines": 156
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/jobs/tool-jobs",
+      "crate": "dsh-jobs-tool-jobs",
+      "target_scope": "rust/crates/jobs/tool-jobs/src/units/u037b",
+      "test_file_count": 3,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/jobs/tool-jobs/tests/scripted-adapter.ts",
+          "kind": "fixture_or_harness",
+          "lines": 31
+        },
+        {
+          "path": "packages/jobs/tool-jobs/tests/steer-wait.spec.ts",
+          "kind": "unit",
+          "lines": 272
+        },
+        {
+          "path": "packages/jobs/tool-jobs/tests/tool-jobs.spec.ts",
+          "kind": "unit",
+          "lines": 1703
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/plan/plan-mode",
+      "crate": "dsh-plan-plan-mode",
+      "target_scope": "rust/crates/plan/plan-mode/src/units/u032b",
+      "test_file_count": 4,
+      "unit_count": 4,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/plan/plan-mode/tests/initialization.spec.ts",
+          "kind": "unit",
+          "lines": 65
+        },
+        {
+          "path": "packages/plan/plan-mode/tests/integration.spec.ts",
+          "kind": "unit",
+          "lines": 315
+        },
+        {
+          "path": "packages/plan/plan-mode/tests/plan-mode.spec.ts",
+          "kind": "unit",
+          "lines": 1266
+        },
+        {
+          "path": "packages/plan/plan-mode/tests/projection.spec.ts",
+          "kind": "unit",
+          "lines": 157
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/schedule/schedule",
+      "crate": "dsh-schedule-schedule",
+      "target_scope": "rust/crates/schedule/schedule/src/units/u024a",
+      "test_file_count": 29,
+      "unit_count": 26,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/schedule/schedule/tests/change-notice.spec.ts",
+          "kind": "unit",
+          "lines": 114
+        },
+        {
+          "path": "packages/schedule/schedule/tests/cron.spec.ts",
+          "kind": "unit",
+          "lines": 231
+        },
+        {
+          "path": "packages/schedule/schedule/tests/daily.spec.ts",
+          "kind": "unit",
+          "lines": 266
+        },
+        {
+          "path": "packages/schedule/schedule/tests/delete-inactive.perf.ts",
+          "kind": "fixture_or_harness",
+          "lines": 183
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/schedule/tool-schedule",
+      "crate": "dsh-schedule-tool-schedule",
+      "target_scope": "rust/crates/schedule/tool-schedule/src/units/u026a",
+      "test_file_count": 2,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/schedule/tool-schedule/tests/harness.ts",
+          "kind": "fixture_or_harness",
+          "lines": 32
+        },
+        {
+          "path": "packages/schedule/tool-schedule/tests/tool-schedule.spec.ts",
+          "kind": "unit",
+          "lines": 632
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session-query/session-log-export",
+      "crate": "dsh-session-query-session-log-export",
+      "target_scope": "rust/crates/session-query/session-log-export/src/units/u030b",
+      "test_file_count": 12,
+      "unit_count": 12,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session-query/session-log-export/tests/archive.host.spec.ts",
+          "kind": "unit",
+          "lines": 1096
+        },
+        {
+          "path": "packages/session-query/session-log-export/tests/client-apply.client.spec.tsx",
+          "kind": "unit",
+          "lines": 179
+        },
+        {
+          "path": "packages/session-query/session-log-export/tests/command.host.spec.ts",
+          "kind": "unit",
+          "lines": 36
+        },
+        {
+          "path": "packages/session-query/session-log-export/tests/controller.client.spec.ts",
+          "kind": "unit",
+          "lines": 193
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session-query/session-query",
+      "crate": "dsh-session-query-session-query",
+      "target_scope": "rust/crates/session-query/session-query/src/units/u026b",
+      "test_file_count": 6,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session-query/session-query/tests/list-metadata.spec.ts",
+          "kind": "unit",
+          "lines": 75
+        },
+        {
+          "path": "packages/session-query/session-query/tests/observation.spec.ts",
+          "kind": "unit",
+          "lines": 794
+        },
+        {
+          "path": "packages/session-query/session-query/tests/search-helpers.spec.ts",
+          "kind": "unit",
+          "lines": 317
+        },
+        {
+          "path": "packages/session-query/session-query/tests/session-query.spec.ts",
+          "kind": "unit",
+          "lines": 1336
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session-query/session-query-sqlite",
+      "crate": "dsh-session-query-session-query-sqlite",
+      "target_scope": "rust/crates/session-query/session-query-sqlite/src/units/u033b",
+      "test_file_count": 3,
+      "unit_count": 2,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/session-query/session-query-sqlite/tests/load-path.e2e.ts",
+          "kind": "e2e",
+          "lines": 71
+        },
+        {
+          "path": "packages/session-query/session-query-sqlite/tests/query.spec.ts",
+          "kind": "unit",
+          "lines": 263
+        },
+        {
+          "path": "packages/session-query/session-query-sqlite/tests/sqlite.spec.ts",
+          "kind": "unit",
+          "lines": 1881
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session-query/tool-session-list",
+      "crate": "dsh-session-query-tool-session-list",
+      "target_scope": "rust/crates/session-query/tool-session-list/src/units/u031c",
+      "test_file_count": 2,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session-query/tool-session-list/tests/fixtures/session-list-seed.ts",
+          "kind": "fixture_or_harness",
+          "lines": 65
+        },
+        {
+          "path": "packages/session-query/tool-session-list/tests/tool-session-list.spec.ts",
+          "kind": "unit",
+          "lines": 336
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/message-quotes",
+      "crate": "dsh-session-message-quotes",
+      "target_scope": "rust/crates/session/message-quotes/src/units/u042b",
+      "test_file_count": 5,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/message-quotes/tests/browser-plugin.client.spec.tsx",
+          "kind": "unit",
+          "lines": 94
+        },
+        {
+          "path": "packages/session/message-quotes/tests/host-entry.client.spec.ts",
+          "kind": "unit",
+          "lines": 7
+        },
+        {
+          "path": "packages/session/message-quotes/tests/quote-selection.client.spec.tsx",
+          "kind": "unit",
+          "lines": 82
+        },
+        {
+          "path": "packages/session/message-quotes/tests/quote-text.client.spec.ts",
+          "kind": "unit",
+          "lines": 20
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-checkpoint-policy",
+      "crate": "dsh-session-session-checkpoint-policy",
+      "target_scope": "rust/crates/session/session-checkpoint-policy/src/units/u038a",
+      "test_file_count": 3,
+      "unit_count": 1,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-checkpoint-policy/tests/crash-recovery.e2e.ts",
+          "kind": "e2e",
+          "lines": 121
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/tests/fixtures/crash-child.ts",
+          "kind": "fixture_or_harness",
+          "lines": 61
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/tests/session-checkpoint-policy.spec.ts",
+          "kind": "unit",
+          "lines": 274
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-format",
+      "crate": "dsh-session-session-format",
+      "target_scope": "rust/crates/session/session-format/src/units/u034a",
+      "test_file_count": 4,
+      "unit_count": 4,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-format/tests/catalog.spec.ts",
+          "kind": "unit",
+          "lines": 368
+        },
+        {
+          "path": "packages/session/session-format/tests/chain.spec.ts",
+          "kind": "unit",
+          "lines": 302
+        },
+        {
+          "path": "packages/session/session-format/tests/filename.spec.ts",
+          "kind": "unit",
+          "lines": 31
+        },
+        {
+          "path": "packages/session/session-format/tests/json.spec.ts",
+          "kind": "unit",
+          "lines": 57
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-format-catalog",
+      "crate": "dsh-session-session-format-catalog",
+      "target_scope": "rust/crates/session/session-format-catalog/src/units/u030c",
+      "test_file_count": 5,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-format-catalog/tests/catalog.spec.ts",
+          "kind": "unit",
+          "lines": 306
+        },
+        {
+          "path": "packages/session/session-format-catalog/tests/children.spec.ts",
+          "kind": "unit",
+          "lines": 38
+        },
+        {
+          "path": "packages/session/session-format-catalog/tests/current.spec.ts",
+          "kind": "unit",
+          "lines": 53
+        },
+        {
+          "path": "packages/session/session-format-catalog/tests/developer-history.spec.ts",
+          "kind": "unit",
+          "lines": 122
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-format-v0-to-v1",
+      "crate": "dsh-session-session-format-v0-to-v1",
+      "target_scope": "rust/crates/session/session-format-v0-to-v1/src/units/u025a",
+      "test_file_count": 5,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-format-v0-to-v1/tests/codec.spec.ts",
+          "kind": "unit",
+          "lines": 263
+        },
+        {
+          "path": "packages/session/session-format-v0-to-v1/tests/legacy.spec.ts",
+          "kind": "unit",
+          "lines": 296
+        },
+        {
+          "path": "packages/session/session-format-v0-to-v1/tests/migration.spec.ts",
+          "kind": "unit",
+          "lines": 415
+        },
+        {
+          "path": "packages/session/session-format-v0-to-v1/tests/relationships.spec.ts",
+          "kind": "unit",
+          "lines": 695
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-format-v1-to-v2",
+      "crate": "dsh-session-session-format-v1-to-v2",
+      "target_scope": "rust/crates/session/session-format-v1-to-v2/src/units/u042c",
+      "test_file_count": 3,
+      "unit_count": 3,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-format-v1-to-v2/tests/codec.spec.ts",
+          "kind": "unit",
+          "lines": 294
+        },
+        {
+          "path": "packages/session/session-format-v1-to-v2/tests/migration.spec.ts",
+          "kind": "unit",
+          "lines": 1251
+        },
+        {
+          "path": "packages/session/session-format-v1-to-v2/tests/validation.spec.ts",
+          "kind": "unit",
+          "lines": 444
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-format-v2-to-v3",
+      "crate": "dsh-session-session-format-v2-to-v3",
+      "target_scope": "rust/crates/session/session-format-v2-to-v3/src/units/u027a",
+      "test_file_count": 9,
+      "unit_count": 8,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-format-v2-to-v3/tests/admission.spec.ts",
+          "kind": "unit",
+          "lines": 139
+        },
+        {
+          "path": "packages/session/session-format-v2-to-v3/tests/canonical-envelopes.spec.ts",
+          "kind": "unit",
+          "lines": 520
+        },
+        {
+          "path": "packages/session/session-format-v2-to-v3/tests/canonical-regressions.spec.ts",
+          "kind": "unit",
+          "lines": 193
+        },
+        {
+          "path": "packages/session/session-format-v2-to-v3/tests/catalog.ts",
+          "kind": "fixture_or_harness",
+          "lines": 21
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-format-v3-to-v4",
+      "crate": "dsh-session-session-format-v3-to-v4",
+      "target_scope": "rust/crates/session/session-format-v3-to-v4/src/units/u034b",
+      "test_file_count": 20,
+      "unit_count": 20,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-format-v3-to-v4/tests/attribution.spec.ts",
+          "kind": "unit",
+          "lines": 42
+        },
+        {
+          "path": "packages/session/session-format-v3-to-v4/tests/canonical.spec.ts",
+          "kind": "unit",
+          "lines": 111
+        },
+        {
+          "path": "packages/session/session-format-v3-to-v4/tests/catalog-completion.spec.ts",
+          "kind": "unit",
+          "lines": 179
+        },
+        {
+          "path": "packages/session/session-format-v3-to-v4/tests/codec.spec.ts",
+          "kind": "unit",
+          "lines": 221
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-log-deepseek",
+      "crate": "dsh-session-session-log-deepseek",
+      "target_scope": "rust/crates/session/session-log-deepseek/src/units/u032b",
+      "test_file_count": 3,
+      "unit_count": 3,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-log-deepseek/tests/config.spec.ts",
+          "kind": "unit",
+          "lines": 40
+        },
+        {
+          "path": "packages/session/session-log-deepseek/tests/feedback-composition.spec.ts",
+          "kind": "unit",
+          "lines": 211
+        },
+        {
+          "path": "packages/session/session-log-deepseek/tests/upload.spec.ts",
+          "kind": "unit",
+          "lines": 834
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-persistence",
+      "crate": "dsh-session-session-persistence",
+      "target_scope": "rust/crates/session/session-persistence/src/units/u034c",
+      "test_file_count": 3,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-persistence/tests/contract.ts",
+          "kind": "fixture_or_harness",
+          "lines": 615
+        },
+        {
+          "path": "packages/session/session-persistence/tests/live-write-contract.ts",
+          "kind": "fixture_or_harness",
+          "lines": 312
+        },
+        {
+          "path": "packages/session/session-persistence/tests/storage-contract.spec.ts",
+          "kind": "unit",
+          "lines": 316
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-persistence-jsonl",
+      "crate": "dsh-session-session-persistence-jsonl",
+      "target_scope": "rust/crates/session/session-persistence-jsonl/src/units/u020a",
+      "test_file_count": 28,
+      "unit_count": 23,
+      "e2e_count": 3,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-persistence-jsonl/tests/built-migration-worker.e2e.ts",
+          "kind": "e2e",
+          "lines": 92
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/tests/catalog-migration.perf.ts",
+          "kind": "fixture_or_harness",
+          "lines": 78
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/tests/catalog-migration.spec.ts",
+          "kind": "unit",
+          "lines": 463
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/tests/content-admission.spec.ts",
+          "kind": "unit",
+          "lines": 248
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-persistence-sqlite",
+      "crate": "dsh-session-session-persistence-sqlite",
+      "target_scope": "rust/crates/session/session-persistence-sqlite/src/units/u027b",
+      "test_file_count": 29,
+      "unit_count": 26,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-persistence-sqlite/tests/buffer.spec.ts",
+          "kind": "unit",
+          "lines": 109
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/tests/codec.spec.ts",
+          "kind": "unit",
+          "lines": 57
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/tests/creation-identity.spec.ts",
+          "kind": "unit",
+          "lines": 138
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/tests/directory-durability.spec.ts",
+          "kind": "unit",
+          "lines": 93
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-projection",
+      "crate": "dsh-session-session-projection",
+      "target_scope": "rust/crates/session/session-projection/src/units/u038a",
+      "test_file_count": 8,
+      "unit_count": 4,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-projection/tests/compatibility.spec.ts",
+          "kind": "unit",
+          "lines": 343
+        },
+        {
+          "path": "packages/session/session-projection/tests/fixtures/driver.ts",
+          "kind": "fixture_or_harness",
+          "lines": 29
+        },
+        {
+          "path": "packages/session/session-projection/tests/fixtures/legacy-plugin.ts",
+          "kind": "fixture_or_harness",
+          "lines": 49
+        },
+        {
+          "path": "packages/session/session-projection/tests/loader-compatibility.e2e.ts",
+          "kind": "e2e",
+          "lines": 23
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-projection-cache",
+      "crate": "dsh-session-session-projection-cache",
+      "target_scope": "rust/crates/session/session-projection-cache/src/units/u031c",
+      "test_file_count": 7,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-projection-cache/tests/cache.spec.ts",
+          "kind": "unit",
+          "lines": 951
+        },
+        {
+          "path": "packages/session/session-projection-cache/tests/fixtures/v3-single-unit.json",
+          "kind": "fixture_or_harness",
+          "lines": 136
+        },
+        {
+          "path": "packages/session/session-projection-cache/tests/fixtures/v4-session-doc.json",
+          "kind": "fixture_or_harness",
+          "lines": 212
+        },
+        {
+          "path": "packages/session/session-projection-cache/tests/fixtures/v5-lineageless-doc.json",
+          "kind": "fixture_or_harness",
+          "lines": 128
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-stats",
+      "crate": "dsh-session-session-stats",
+      "target_scope": "rust/crates/session/session-stats/src/units/u028c",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-stats/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 87
+        },
+        {
+          "path": "packages/session/session-stats/tests/projection.spec.ts",
+          "kind": "unit",
+          "lines": 363
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-telemetry",
+      "crate": "dsh-session-session-telemetry",
+      "target_scope": "rust/crates/session/session-telemetry/src/units/u038a",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-telemetry/tests/redact.spec.ts",
+          "kind": "unit",
+          "lines": 130
+        },
+        {
+          "path": "packages/session/session-telemetry/tests/telemetry.spec.ts",
+          "kind": "unit",
+          "lines": 780
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-telemetry-otel",
+      "crate": "dsh-session-session-telemetry-otel",
+      "target_scope": "rust/crates/session/session-telemetry-otel/src/units/u036a",
+      "test_file_count": 5,
+      "unit_count": 2,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-telemetry-otel/tests/egress.spec.ts",
+          "kind": "unit",
+          "lines": 135
+        },
+        {
+          "path": "packages/session/session-telemetry-otel/tests/fixtures/driver.ts",
+          "kind": "fixture_or_harness",
+          "lines": 67
+        },
+        {
+          "path": "packages/session/session-telemetry-otel/tests/fixtures/telemetry-redact-rule.ts",
+          "kind": "fixture_or_harness",
+          "lines": 29
+        },
+        {
+          "path": "packages/session/session-telemetry-otel/tests/loader-composition.e2e.ts",
+          "kind": "e2e",
+          "lines": 183
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-title",
+      "crate": "dsh-session-session-title",
+      "target_scope": "rust/crates/session/session-title/src/units/u037c",
+      "test_file_count": 7,
+      "unit_count": 7,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-title/tests/initialization.spec.ts",
+          "kind": "unit",
+          "lines": 181
+        },
+        {
+          "path": "packages/session/session-title/tests/persistence.spec.ts",
+          "kind": "unit",
+          "lines": 86
+        },
+        {
+          "path": "packages/session/session-title/tests/projection.spec.ts",
+          "kind": "unit",
+          "lines": 131
+        },
+        {
+          "path": "packages/session/session-title/tests/provider.spec.ts",
+          "kind": "unit",
+          "lines": 597
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-title-first-prompt-llm",
+      "crate": "dsh-session-session-title-first-prompt-llm",
+      "target_scope": "rust/crates/session/session-title-first-prompt-llm/src/units/u025c",
+      "test_file_count": 3,
+      "unit_count": 2,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-title-first-prompt-llm/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 217
+        },
+        {
+          "path": "packages/session/session-title-first-prompt-llm/tests/provider.e2e.ts",
+          "kind": "e2e",
+          "lines": 66
+        },
+        {
+          "path": "packages/session/session-title-first-prompt-llm/tests/provider.spec.ts",
+          "kind": "unit",
+          "lines": 270
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-title-llm",
+      "crate": "dsh-session-session-title-llm",
+      "target_scope": "rust/crates/session/session-title-llm/src/units/u027c",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-title-llm/tests/llm.spec.ts",
+          "kind": "unit",
+          "lines": 569
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/session-turn-outline",
+      "crate": "dsh-session-session-turn-outline",
+      "target_scope": "rust/crates/session/session-turn-outline/src/units/u032b",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/session-turn-outline/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 99
+        },
+        {
+          "path": "packages/session/session-turn-outline/tests/projection.spec.ts",
+          "kind": "unit",
+          "lines": 278
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/tool-session-control",
+      "crate": "dsh-session-tool-session-control",
+      "target_scope": "rust/crates/session/tool-session-control/src/units/u023c",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/tool-session-control/tests/tool-session-control.spec.ts",
+          "kind": "unit",
+          "lines": 210
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/session/working-directory",
+      "crate": "dsh-session-working-directory",
+      "target_scope": "rust/crates/session/working-directory/src/units/u030c",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/session/working-directory/tests/stored-changes.spec.ts",
+          "kind": "unit",
+          "lines": 113
+        },
+        {
+          "path": "packages/session/working-directory/tests/working-directory.spec.ts",
+          "kind": "unit",
+          "lines": 349
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/settings/settings",
+      "crate": "dsh-settings-settings",
+      "target_scope": "rust/crates/settings/settings/src/units/u041a",
+      "test_file_count": 8,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/settings/settings/tests/configuration-fixture.ts",
+          "kind": "fixture_or_harness",
+          "lines": 63
+        },
+        {
+          "path": "packages/settings/settings/tests/configuration-inheritance.spec.ts",
+          "kind": "unit",
+          "lines": 91
+        },
+        {
+          "path": "packages/settings/settings/tests/configuration.spec.ts",
+          "kind": "unit",
+          "lines": 369
+        },
+        {
+          "path": "packages/settings/settings/tests/editor-failures.spec.ts",
+          "kind": "unit",
+          "lines": 34
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/skill/skill",
+      "crate": "dsh-skill-skill",
+      "target_scope": "rust/crates/skill/skill/src/units/u031c",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/skill/skill/tests/skill.spec.ts",
+          "kind": "unit",
+          "lines": 1275
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/skill/skill-filesystem",
+      "crate": "dsh-skill-skill-filesystem",
+      "target_scope": "rust/crates/skill/skill-filesystem/src/units/u040b",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/skill/skill-filesystem/tests/skill-filesystem-watcher.spec.ts",
+          "kind": "unit",
+          "lines": 489
+        },
+        {
+          "path": "packages/skill/skill-filesystem/tests/skill-filesystem.spec.ts",
+          "kind": "unit",
+          "lines": 1041
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/skill/skill-office",
+      "crate": "dsh-skill-skill-office",
+      "target_scope": "rust/crates/skill/skill-office/src/units/u028c",
+      "test_file_count": 12,
+      "unit_count": 4,
+      "e2e_count": 6,
+      "representative_oracles": [
+        {
+          "path": "packages/skill/skill-office/tests/converted-pdf.spec.ts",
+          "kind": "unit",
+          "lines": 32
+        },
+        {
+          "path": "packages/skill/skill-office/tests/docx-validation.e2e.ts",
+          "kind": "e2e",
+          "lines": 61
+        },
+        {
+          "path": "packages/skill/skill-office/tests/fixtures/real-office.ts",
+          "kind": "fixture_or_harness",
+          "lines": 106
+        },
+        {
+          "path": "packages/skill/skill-office/tests/fixtures/visual-intent.ts",
+          "kind": "fixture_or_harness",
+          "lines": 135
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/skill/tool-skill",
+      "crate": "dsh-skill-tool-skill",
+      "target_scope": "rust/crates/skill/tool-skill/src/units/u039c",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/skill/tool-skill/tests/tool-skill.spec.ts",
+          "kind": "unit",
+          "lines": 1257
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/skill/tool-workspace-dependencies",
+      "crate": "dsh-skill-tool-workspace-dependencies",
+      "target_scope": "rust/crates/skill/tool-workspace-dependencies/src/units/u033c",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/skill/tool-workspace-dependencies/tests/primary-runtime-copy.spec.ts",
+          "kind": "unit",
+          "lines": 87
+        },
+        {
+          "path": "packages/skill/tool-workspace-dependencies/tests/tool-workspace-dependencies.spec.ts",
+          "kind": "unit",
+          "lines": 544
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/spill/spill",
+      "crate": "dsh-spill-spill",
+      "target_scope": "rust/crates/spill/spill/src/units/u029b",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/spill/spill/tests/service.spec.ts",
+          "kind": "unit",
+          "lines": 61
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/spill/spill-local",
+      "crate": "dsh-spill-spill-local",
+      "target_scope": "rust/crates/spill/spill-local/src/units/u038b",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/spill/spill-local/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 78
+        },
+        {
+          "path": "packages/spill/spill-local/tests/spill-local.spec.ts",
+          "kind": "unit",
+          "lines": 585
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/spill/spill-policy",
+      "crate": "dsh-spill-spill-policy",
+      "target_scope": "rust/crates/spill/spill-policy/src/units/u029b",
+      "test_file_count": 5,
+      "unit_count": 5,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/spill/spill-policy/tests/multimodal-recovery.spec.ts",
+          "kind": "unit",
+          "lines": 249
+        },
+        {
+          "path": "packages/spill/spill-policy/tests/multimodal.spec.ts",
+          "kind": "unit",
+          "lines": 242
+        },
+        {
+          "path": "packages/spill/spill-policy/tests/notice.spec.ts",
+          "kind": "unit",
+          "lines": 56
+        },
+        {
+          "path": "packages/spill/spill-policy/tests/retention.spec.ts",
+          "kind": "unit",
+          "lines": 71
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/storage/storage",
+      "crate": "dsh-storage-storage",
+      "target_scope": "rust/crates/storage/storage/src/units/u034c",
+      "test_file_count": 2,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/storage/storage/tests/contract.ts",
+          "kind": "fixture_or_harness",
+          "lines": 257
+        },
+        {
+          "path": "packages/storage/storage/tests/registry.spec.ts",
+          "kind": "unit",
+          "lines": 89
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/storage/storage-domain",
+      "crate": "dsh-storage-storage-domain",
+      "target_scope": "rust/crates/storage/storage-domain/src/units/u032c",
+      "test_file_count": 2,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/storage/storage-domain/tests/domain.spec.ts",
+          "kind": "unit",
+          "lines": 543
+        },
+        {
+          "path": "packages/storage/storage-domain/tests/helpers/memory-backend.ts",
+          "kind": "fixture_or_harness",
+          "lines": 171
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/storage/storage-json",
+      "crate": "dsh-storage-storage-json",
+      "target_scope": "rust/crates/storage/storage-json/src/units/u029b",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/storage/storage-json/tests/json-backend.spec.ts",
+          "kind": "unit",
+          "lines": 584
+        },
+        {
+          "path": "packages/storage/storage-json/tests/per-record-batch.spec.ts",
+          "kind": "unit",
+          "lines": 255
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/storage/storage-sqlite",
+      "crate": "dsh-storage-storage-sqlite",
+      "target_scope": "rust/crates/storage/storage-sqlite/src/units/u028c",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/storage/storage-sqlite/tests/sqlite-backend.spec.ts",
+          "kind": "unit",
+          "lines": 499
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/subagent/subagent",
+      "crate": "dsh-subagent-subagent",
+      "target_scope": "rust/crates/subagent/subagent/src/units/u021a",
+      "test_file_count": 32,
+      "unit_count": 26,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/subagent/subagent/tests/activation-policy.spec.ts",
+          "kind": "unit",
+          "lines": 324
+        },
+        {
+          "path": "packages/subagent/subagent/tests/activation-presets.spec.ts",
+          "kind": "unit",
+          "lines": 162
+        },
+        {
+          "path": "packages/subagent/subagent/tests/archive-admission.spec.ts",
+          "kind": "unit",
+          "lines": 289
+        },
+        {
+          "path": "packages/subagent/subagent/tests/assistant-output.spec.ts",
+          "kind": "unit",
+          "lines": 96
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/subagent/subagent-acp",
+      "crate": "dsh-subagent-subagent-acp",
+      "target_scope": "rust/crates/subagent/subagent-acp/src/units/u040b",
+      "test_file_count": 6,
+      "unit_count": 1,
+      "e2e_count": 2,
+      "representative_oracles": [
+        {
+          "path": "packages/subagent/subagent-acp/tests/fixtures/loader/driver.ts",
+          "kind": "fixture_or_harness",
+          "lines": 27
+        },
+        {
+          "path": "packages/subagent/subagent-acp/tests/fixtures/loader/mock-delegating-llm.ts",
+          "kind": "fixture_or_harness",
+          "lines": 46
+        },
+        {
+          "path": "packages/subagent/subagent-acp/tests/loader-composition.e2e.ts",
+          "kind": "e2e",
+          "lines": 104
+        },
+        {
+          "path": "packages/subagent/subagent-acp/tests/mock-acp-server.ts",
+          "kind": "fixture_or_harness",
+          "lines": 298
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/subagent/subagent-claude-code",
+      "crate": "dsh-subagent-subagent-claude-code",
+      "target_scope": "rust/crates/subagent/subagent-claude-code/src/units/u030c",
+      "test_file_count": 7,
+      "unit_count": 2,
+      "e2e_count": 2,
+      "representative_oracles": [
+        {
+          "path": "packages/subagent/subagent-claude-code/tests/fixtures/loader/driver.ts",
+          "kind": "fixture_or_harness",
+          "lines": 83
+        },
+        {
+          "path": "packages/subagent/subagent-claude-code/tests/fixtures/loader/fixture.ts",
+          "kind": "fixture_or_harness",
+          "lines": 7
+        },
+        {
+          "path": "packages/subagent/subagent-claude-code/tests/loader-composition.e2e.ts",
+          "kind": "e2e",
+          "lines": 105
+        },
+        {
+          "path": "packages/subagent/subagent-claude-code/tests/messages-fixture.ts",
+          "kind": "fixture_or_harness",
+          "lines": 224
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/subagent/subagent-codex",
+      "crate": "dsh-subagent-subagent-codex",
+      "target_scope": "rust/crates/subagent/subagent-codex/src/units/u041b",
+      "test_file_count": 10,
+      "unit_count": 3,
+      "e2e_count": 2,
+      "representative_oracles": [
+        {
+          "path": "packages/subagent/subagent-codex/tests/deepseek-responses-bridge.ts",
+          "kind": "fixture_or_harness",
+          "lines": 181
+        },
+        {
+          "path": "packages/subagent/subagent-codex/tests/fixtures/loader/driver.ts",
+          "kind": "fixture_or_harness",
+          "lines": 77
+        },
+        {
+          "path": "packages/subagent/subagent-codex/tests/fixtures/loader/fixture.ts",
+          "kind": "fixture_or_harness",
+          "lines": 22
+        },
+        {
+          "path": "packages/subagent/subagent-codex/tests/loader-composition.e2e.ts",
+          "kind": "e2e",
+          "lines": 90
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/subagent/subagent-dsh-sdk",
+      "crate": "dsh-subagent-subagent-dsh-sdk",
+      "target_scope": "rust/crates/subagent/subagent-dsh-sdk/src/units/u025c",
+      "test_file_count": 8,
+      "unit_count": 1,
+      "e2e_count": 2,
+      "representative_oracles": [
+        {
+          "path": "packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/child-mock-llm.ts",
+          "kind": "fixture_or_harness",
+          "lines": 76
+        },
+        {
+          "path": "packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/driver.ts",
+          "kind": "fixture_or_harness",
+          "lines": 27
+        },
+        {
+          "path": "packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/mock-delegating-llm.ts",
+          "kind": "fixture_or_harness",
+          "lines": 92
+        },
+        {
+          "path": "packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/nested-mock-llm.ts",
+          "kind": "fixture_or_harness",
+          "lines": 55
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/subagent/subagent-fork-in-process",
+      "crate": "dsh-subagent-subagent-fork-in-process",
+      "target_scope": "rust/crates/subagent/subagent-fork-in-process/src/units/u040b",
+      "test_file_count": 3,
+      "unit_count": 3,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/subagent/subagent-fork-in-process/tests/fork-source.spec.ts",
+          "kind": "unit",
+          "lines": 138
+        },
+        {
+          "path": "packages/subagent/subagent-fork-in-process/tests/multi-subagent.spec.ts",
+          "kind": "unit",
+          "lines": 97
+        },
+        {
+          "path": "packages/subagent/subagent-fork-in-process/tests/subagent-fork-in-process.spec.ts",
+          "kind": "unit",
+          "lines": 250
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/subagent/subagent-spawn-in-process",
+      "crate": "dsh-subagent-subagent-spawn-in-process",
+      "target_scope": "rust/crates/subagent/subagent-spawn-in-process/src/units/u036b",
+      "test_file_count": 3,
+      "unit_count": 1,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/subagent/subagent-spawn-in-process/tests/harness.ts",
+          "kind": "fixture_or_harness",
+          "lines": 55
+        },
+        {
+          "path": "packages/subagent/subagent-spawn-in-process/tests/spawn-in-process.e2e.ts",
+          "kind": "e2e",
+          "lines": 46
+        },
+        {
+          "path": "packages/subagent/subagent-spawn-in-process/tests/subagent-spawn-in-process.spec.ts",
+          "kind": "unit",
+          "lines": 426
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/subagent/tool-subagent",
+      "crate": "dsh-subagent-tool-subagent",
+      "target_scope": "rust/crates/subagent/tool-subagent/src/units/u033c",
+      "test_file_count": 9,
+      "unit_count": 7,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/subagent/tool-subagent/tests/depth-context.spec.ts",
+          "kind": "unit",
+          "lines": 110
+        },
+        {
+          "path": "packages/subagent/tool-subagent/tests/harness.ts",
+          "kind": "fixture_or_harness",
+          "lines": 133
+        },
+        {
+          "path": "packages/subagent/tool-subagent/tests/list-models.spec.ts",
+          "kind": "unit",
+          "lines": 425
+        },
+        {
+          "path": "packages/subagent/tool-subagent/tests/model-selection-settings.spec.ts",
+          "kind": "unit",
+          "lines": 353
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/subagent/tool-subagent-control",
+      "crate": "dsh-subagent-tool-subagent-control",
+      "target_scope": "rust/crates/subagent/tool-subagent-control/src/units/u035c",
+      "test_file_count": 5,
+      "unit_count": 3,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/subagent/tool-subagent-control/tests/list-agents.spec.ts",
+          "kind": "unit",
+          "lines": 455
+        },
+        {
+          "path": "packages/subagent/tool-subagent-control/tests/park-parent.ts",
+          "kind": "fixture_or_harness",
+          "lines": 22
+        },
+        {
+          "path": "packages/subagent/tool-subagent-control/tests/test-session-query.ts",
+          "kind": "fixture_or_harness",
+          "lines": 14
+        },
+        {
+          "path": "packages/subagent/tool-subagent-control/tests/tool-subagent-control.spec.ts",
+          "kind": "unit",
+          "lines": 724
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/team/agent-team",
+      "crate": "dsh-team-agent-team",
+      "target_scope": "rust/crates/team/agent-team/src/units/u041c",
+      "test_file_count": 8,
+      "unit_count": 3,
+      "e2e_count": 1,
+      "representative_oracles": [
+        {
+          "path": "packages/team/agent-team/tests/built-lib.e2e.ts",
+          "kind": "e2e",
+          "lines": 73
+        },
+        {
+          "path": "packages/team/agent-team/tests/enable-team-fixture.ts",
+          "kind": "fixture_or_harness",
+          "lines": 17
+        },
+        {
+          "path": "packages/team/agent-team/tests/historical-records-fixture.ts",
+          "kind": "fixture_or_harness",
+          "lines": 34
+        },
+        {
+          "path": "packages/team/agent-team/tests/persistence.spec.ts",
+          "kind": "unit",
+          "lines": 235
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/team/tool-agent-team",
+      "crate": "dsh-team-tool-agent-team",
+      "target_scope": "rust/crates/team/tool-agent-team/src/units/u041c",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/team/tool-agent-team/tests/tool-team.spec.ts",
+          "kind": "unit",
+          "lines": 1120
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/telemetry/otel",
+      "crate": "dsh-telemetry-otel",
+      "target_scope": "rust/crates/telemetry/otel/src/units/u040c",
+      "test_file_count": 2,
+      "unit_count": 2,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/telemetry/otel/tests/event-log.spec.ts",
+          "kind": "unit",
+          "lines": 150
+        },
+        {
+          "path": "packages/telemetry/otel/tests/session-log.spec.ts",
+          "kind": "unit",
+          "lines": 316
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/todo/tool-todo",
+      "crate": "dsh-todo-tool-todo",
+      "target_scope": "rust/crates/todo/tool-todo/src/units/u026c",
+      "test_file_count": 4,
+      "unit_count": 4,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/todo/tool-todo/tests/integration.spec.ts",
+          "kind": "unit",
+          "lines": 102
+        },
+        {
+          "path": "packages/todo/tool-todo/tests/loader-composition.spec.ts",
+          "kind": "unit",
+          "lines": 151
+        },
+        {
+          "path": "packages/todo/tool-todo/tests/projection.spec.ts",
+          "kind": "unit",
+          "lines": 118
+        },
+        {
+          "path": "packages/todo/tool-todo/tests/tool-todo.spec.ts",
+          "kind": "unit",
+          "lines": 312
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/workflow/tool-workflow",
+      "crate": "dsh-workflow-tool-workflow",
+      "target_scope": "rust/crates/workflow/tool-workflow/src/units/u035c",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/workflow/tool-workflow/tests/tool-workflow.spec.ts",
+          "kind": "unit",
+          "lines": 745
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/workflow/workflow",
+      "crate": "dsh-workflow-workflow",
+      "target_scope": "rust/crates/workflow/workflow/src/units/u036b",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/workflow/workflow/tests/workflow.spec.ts",
+          "kind": "unit",
+          "lines": 130
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/workflow/workflow-ptc",
+      "crate": "dsh-workflow-workflow-ptc",
+      "target_scope": "rust/crates/workflow/workflow-ptc/src/units/u038c",
+      "test_file_count": 11,
+      "unit_count": 8,
+      "e2e_count": 2,
+      "representative_oracles": [
+        {
+          "path": "packages/workflow/workflow-ptc/tests/built-runtime.e2e.ts",
+          "kind": "e2e",
+          "lines": 83
+        },
+        {
+          "path": "packages/workflow/workflow-ptc/tests/egress.spec.ts",
+          "kind": "unit",
+          "lines": 44
+        },
+        {
+          "path": "packages/workflow/workflow-ptc/tests/guest.spec.ts",
+          "kind": "unit",
+          "lines": 362
+        },
+        {
+          "path": "packages/workflow/workflow-ptc/tests/host.spec.ts",
+          "kind": "unit",
+          "lines": 341
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    },
+    {
+      "package": "packages/workspace/workspace",
+      "crate": "dsh-workspace-workspace",
+      "target_scope": "rust/crates/workspace/workspace/src/units/u036b",
+      "test_file_count": 1,
+      "unit_count": 1,
+      "e2e_count": 0,
+      "representative_oracles": [
+        {
+          "path": "packages/workspace/workspace/tests/workspace.spec.ts",
+          "kind": "unit",
+          "lines": 1604
+        }
+      ],
+      "reuse_mode": "cite and execute in TypeScript oracle; extract small input/expected pairs rather than copying large test files"
+    }
+  ],
+  "compact_reusable_fixtures": [
+    {
+      "fixture": "packages/session/session-persistence-jsonl/tests/fixtures/released-v0-real-shapes.jsonl",
+      "use": "durable released-session input shape for migration/admission parity",
+      "format": "existing compact JSONL oracle input"
+    },
+    {
+      "fixture": "packages/session/session-format-v3-to-v4/tests/codec.spec.ts",
+      "use": "extract minimal canonical event encode/decode pairs",
+      "format": "cite spec; copy only selected input/expected literals"
+    },
+    {
+      "fixture": "packages/session/session-format-v3-to-v4/tests/migration.spec.ts",
+      "use": "migration acceptance/rejection and field preservation cases",
+      "format": "cite spec; extract case table"
+    },
+    {
+      "fixture": "packages/core/session/tests/canonical-envelopes.spec.ts",
+      "use": "session envelope canonical serialization and discriminants",
+      "format": "cite spec; extract compact envelopes"
+    },
+    {
+      "fixture": "packages/core/session/tests/sequence-types.spec.ts",
+      "use": "branded sequence/id type behavior and ordering expectations",
+      "format": "cite spec; encode as Rust type/invariant tests"
+    },
+    {
+      "fixture": "packages/core/agent-loop/tests/mock-adapter.ts",
+      "use": "scripted model/provider oracle for loop behavior without network",
+      "format": "small reusable harness port"
+    },
+    {
+      "fixture": "packages/core/agent-loop/tests/request-reconstruction.spec.ts",
+      "use": "model-visible request reconstruction from logged events",
+      "format": "cite spec; snapshot selected request JSON"
+    },
+    {
+      "fixture": "packages/core/agent-loop/tests/cancel.spec.ts",
+      "use": "abort/cancellation race matrix",
+      "format": "cite spec; extract state-machine transition table"
+    },
+    {
+      "fixture": "packages/core/tools/tests/json-schema.spec.ts",
+      "use": "tool schema conversion edge cases",
+      "format": "cite spec; extract schema input/output pairs"
+    },
+    {
+      "fixture": "packages/workflow/workflow-ptc/tests/source-runtime.compat.spec.ts",
+      "use": "PTC runtime compatibility and host/guest boundary behavior",
+      "format": "cite spec; retain only compact IPC transcripts"
+    },
+    {
+      "fixture": "snapshots/session/dynamic-tool-prompt-updates/snapshot.yml",
+      "use": "keyless end-to-end dynamic tool/prompt regression",
+      "format": "existing recorded-session oracle"
+    },
+    {
+      "fixture": "snapshots/session/model-switch-notice/snapshot.yml",
+      "use": "model-visible session notice behavior",
+      "format": "existing recorded-session oracle"
+    },
+    {
+      "fixture": "snapshots/sdk/sdk.snapshot.ts",
+      "use": "TypeScript SDK projection contract",
+      "format": "existing snapshot harness entry"
+    }
+  ]
+}

@@ -1,0 +1,1173 @@
+{
+  "schema": "vm3-oracle-fixture-plan-v1",
+  "lane": "experimental-b",
+  "principles": [
+    "Reuse TypeScript tests as behavioral oracles; do not copy large fixture bodies into migration artifacts.",
+    "Prioritize pure protocol/codec/format tests for mechanical parity, then lifecycle/stream/disposal tests, then client render/locale tests.",
+    "For every Rust unit, record which oracle test and expected output validates it before marking conversion complete."
+  ],
+  "totals": {
+    "test_files": 526,
+    "fixture_files": 66,
+    "test_support_files": 32,
+    "packages_with_zero_test_files": 3
+  },
+  "high_confidence_snapshot_directories": [
+    "snapshots/session/headless-auto-review",
+    "snapshots/web/auto-review-denial",
+    "snapshots/session/browser-use-stagehand-native",
+    "snapshots/session/claude-code-mods",
+    "snapshots/session/computer-use-cua-driver-native",
+    "snapshots/web/deepseek-chat-import",
+    "snapshots/web/session-inspector",
+    "snapshots/session/timeline-follow-chat",
+    "snapshots/session/timeline-plan",
+    "snapshots/session/session-query-spill",
+    "snapshots/session/product-subagent-oar",
+    "snapshots/session/terminal-panel-tools",
+    "snapshots/session/pty-tools-sandbox-backend",
+    "snapshots/session/worktree",
+    "snapshots/session/hook-cc-invalid-matcher",
+    "snapshots/session/hook-cc-posttool-block",
+    "snapshots/session/hook-cc-posttool-context",
+    "snapshots/session/hook-cc-pretool-ask",
+    "snapshots/session/hook-cc-pretool-deny",
+    "snapshots/session/hook-cc-promptsubmit-block",
+    "snapshots/session/hook-cc-promptsubmit-context",
+    "snapshots/session/hook-cc-stop-continue",
+    "snapshots/session/hook-codex-invalid-matcher",
+    "snapshots/session/hook-codex-posttool-block",
+    "snapshots/session/hook-codex-posttool-context",
+    "snapshots/session/hook-codex-pretool-block",
+    "snapshots/session/hook-codex-promptsubmit-block",
+    "snapshots/session/hook-codex-promptsubmit-context",
+    "snapshots/session/hook-codex-stop-continue"
+  ],
+  "packages": [
+    {
+      "package": "packages/experimental/auto-review",
+      "crate": "dsh-experimental-auto-review",
+      "target_scope": "rust/crates/experimental/auto-review/src/units/u076a",
+      "test_file_count": 2,
+      "fixture_file_count": 1,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/auto-review/tests/auto-review.e2e.ts",
+        "packages/experimental/auto-review/tests/auto-review.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/auto-review/tests/fixtures/headless-reviewer.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 3
+    },
+    {
+      "package": "packages/experimental/browser-use-stagehand-native",
+      "crate": "dsh-experimental-browser-use-stagehand-native",
+      "target_scope": "rust/crates/experimental/browser-use-stagehand-native/src/units/u080a",
+      "test_file_count": 11,
+      "fixture_file_count": 4,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/browser-use-stagehand-native/tests/loader-composition.spec.ts",
+        "packages/experimental/browser-use-stagehand-native/tests/worker-protocol.spec.ts",
+        "packages/experimental/browser-use-stagehand-native/tests/worker-rpc.spec.ts",
+        "packages/experimental/browser-use-stagehand-native/tests/built-attachment.e2e.ts",
+        "packages/experimental/browser-use-stagehand-native/tests/launch-process.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/browser-use-stagehand-native/tests/fixtures/attachment-worker.mjs",
+        "packages/experimental/browser-use-stagehand-native/tests/fixtures/built-attachment.mjs",
+        "packages/experimental/browser-use-stagehand-native/tests/fixtures/chromium.ts",
+        "packages/experimental/browser-use-stagehand-native/tests/fixtures/stagehand.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/claude-code-mods",
+      "crate": "dsh-experimental-claude-code-mods",
+      "target_scope": "rust/crates/experimental/claude-code-mods/src/units/u063b",
+      "test_file_count": 15,
+      "fixture_file_count": 6,
+      "test_support_file_count": 2,
+      "selected_reusable_tests": [
+        "packages/experimental/claude-code-mods/tests/loader-composition.spec.ts",
+        "packages/experimental/claude-code-mods/examples/blast-radius/tests/blast-radius.test.ts",
+        "packages/experimental/claude-code-mods/examples/replay-theater/tests/replay-theater.test.ts",
+        "packages/experimental/claude-code-mods/examples/token-weather/tests/token-weather.test.ts",
+        "packages/experimental/claude-code-mods/tests/bridge.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/claude-code-mods/tests/fixtures/first-mod.mjs",
+        "packages/experimental/claude-code-mods/tests/fixtures/first-mod.ts",
+        "packages/experimental/claude-code-mods/tests/fixtures/guard-mod.mjs",
+        "packages/experimental/claude-code-mods/tests/fixtures/guard-mod.ts",
+        "packages/experimental/claude-code-mods/tests/fixtures/ticket-mod.mjs"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/client-ui-claude-code-mods",
+      "crate": "dsh-experimental-client-ui-claude-code-mods",
+      "target_scope": "rust/crates/experimental/client-ui-claude-code-mods/src/units/u074a",
+      "test_file_count": 2,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/client-ui-claude-code-mods/tests/band.client.spec.tsx",
+        "packages/experimental/client-ui-claude-code-mods/tests/mount.client.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 1
+    },
+    {
+      "package": "packages/experimental/client-ui-forge",
+      "crate": "dsh-experimental-client-ui-forge",
+      "target_scope": "rust/crates/experimental/client-ui-forge/src/units/u048a",
+      "test_file_count": 60,
+      "fixture_file_count": 3,
+      "test_support_file_count": 2,
+      "selected_reusable_tests": [
+        "packages/experimental/client-ui-forge/tests/base-menu.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/change-request-card.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/change-request-overview.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/changes-tab.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/components.client.spec.tsx"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/client-ui-forge/tests/client-fixtures.client.ts",
+        "packages/experimental/client-ui-forge/tests/review-fixtures.client.ts",
+        "packages/experimental/client-ui-forge/tests/thread-fixtures.client.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 22
+    },
+    {
+      "package": "packages/experimental/client-ui-stats",
+      "crate": "dsh-experimental-client-ui-stats",
+      "target_scope": "rust/crates/experimental/client-ui-stats/src/units/u055b",
+      "test_file_count": 5,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/client-ui-stats/tests/stats-view.client.spec.tsx",
+        "packages/experimental/client-ui-stats/tests/stats-fold.client.spec.ts",
+        "packages/experimental/client-ui-stats/tests/stats-metrics.client.spec.ts",
+        "packages/experimental/client-ui-stats/tests/stats-plugin.client.spec.ts",
+        "packages/experimental/client-ui-stats/tests/stats-totals.client.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 1
+    },
+    {
+      "package": "packages/experimental/computer-use-cua-driver-native",
+      "crate": "dsh-experimental-computer-use-cua-driver-native",
+      "target_scope": "rust/crates/experimental/computer-use-cua-driver-native/src/units/u074a",
+      "test_file_count": 4,
+      "fixture_file_count": 1,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/computer-use-cua-driver-native/tests/loader-composition.spec.ts",
+        "packages/experimental/computer-use-cua-driver-native/tests/cancellation.spec.ts",
+        "packages/experimental/computer-use-cua-driver-native/tests/native.e2e.ts",
+        "packages/experimental/computer-use-cua-driver-native/tests/provider.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/computer-use-cua-driver-native/tests/fixtures/cua-driver.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/cua",
+      "crate": "dsh-experimental-cua",
+      "target_scope": "rust/crates/experimental/cua/src/units/u045a",
+      "test_file_count": 19,
+      "fixture_file_count": 3,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/cua/tests/application-approval.client.spec.tsx",
+        "packages/experimental/cua/tests/panel.client.spec.tsx",
+        "packages/experimental/cua/tests/protocol.spec.ts",
+        "packages/experimental/cua/tests/run-code-composition.spec.ts",
+        "packages/experimental/cua/tests/access.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/cua/tests/fixtures/exports.mjs",
+        "packages/experimental/cua/tests/fixtures/permission-store-worker.ts",
+        "packages/experimental/cua/tests/permission-fixture.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 1
+    },
+    {
+      "package": "packages/experimental/cua-bundle",
+      "crate": "dsh-experimental-cua-bundle",
+      "target_scope": "rust/crates/experimental/cua-bundle/src/units/u080a",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/cua-bundle/tests/platform.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 3
+    },
+    {
+      "package": "packages/experimental/cua-mcp",
+      "crate": "dsh-experimental-cua-mcp",
+      "target_scope": "rust/crates/experimental/cua-mcp/src/units/u077b",
+      "test_file_count": 6,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/cua-mcp/tests/composition.spec.ts",
+        "packages/experimental/cua-mcp/tests/bundle.spec.ts",
+        "packages/experimental/cua-mcp/tests/consent.spec.ts",
+        "packages/experimental/cua-mcp/tests/projection.spec.ts",
+        "packages/experimental/cua-mcp/tests/server.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 1
+    },
+    {
+      "package": "packages/experimental/cua-windows",
+      "crate": "dsh-experimental-cua-windows",
+      "target_scope": "rust/crates/experimental/cua-windows/src/units/u079a",
+      "test_file_count": 10,
+      "fixture_file_count": 0,
+      "test_support_file_count": 1,
+      "selected_reusable_tests": [
+        "packages/experimental/cua-windows/tests/loader-composition.spec.ts",
+        "packages/experimental/cua-windows/tests/native-transport.spec.ts",
+        "packages/experimental/cua-windows/tests/protocol.spec.ts",
+        "packages/experimental/cua-windows/tests/provider-lifecycle.spec.ts",
+        "packages/experimental/cua-windows/tests/desktop-runtime.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/deepseek-chat-import",
+      "crate": "dsh-experimental-deepseek-chat-import",
+      "target_scope": "rust/crates/experimental/deepseek-chat-import/src/units/u071a",
+      "test_file_count": 9,
+      "fixture_file_count": 0,
+      "test_support_file_count": 2,
+      "selected_reusable_tests": [
+        "packages/experimental/deepseek-chat-import/tests/composition.host.spec.ts",
+        "packages/experimental/deepseek-chat-import/tests/import-sessions.client.spec.tsx",
+        "packages/experimental/deepseek-chat-import/tests/archive.host.spec.ts",
+        "packages/experimental/deepseek-chat-import/tests/conversation.host.spec.ts",
+        "packages/experimental/deepseek-chat-import/tests/importer.host.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 2
+    },
+    {
+      "package": "packages/experimental/forge",
+      "crate": "dsh-experimental-forge",
+      "target_scope": "rust/crates/experimental/forge/src/units/u075a",
+      "test_file_count": 8,
+      "fixture_file_count": 0,
+      "test_support_file_count": 1,
+      "selected_reusable_tests": [
+        "packages/experimental/forge/tests/lifecycle.spec.ts",
+        "packages/experimental/forge/tests/registry.spec.ts",
+        "packages/experimental/forge/tests/brief.spec.ts",
+        "packages/experimental/forge/tests/cadence.spec.ts",
+        "packages/experimental/forge/tests/parts.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/forge-github",
+      "crate": "dsh-experimental-forge-github",
+      "target_scope": "rust/crates/experimental/forge-github/src/units/u069a",
+      "test_file_count": 15,
+      "fixture_file_count": 1,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/forge-github/tests/briefs.spec.ts",
+        "packages/experimental/forge-github/tests/commands.spec.ts",
+        "packages/experimental/forge-github/tests/compare.spec.ts",
+        "packages/experimental/forge-github/tests/description.spec.ts",
+        "packages/experimental/forge-github/tests/gh.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/forge-github/tests/fixtures.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/forge-gitlab",
+      "crate": "dsh-experimental-forge-gitlab",
+      "target_scope": "rust/crates/experimental/forge-gitlab/src/units/u073a",
+      "test_file_count": 14,
+      "fixture_file_count": 1,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/forge-gitlab/tests/api.spec.ts",
+        "packages/experimental/forge-gitlab/tests/commands.spec.ts",
+        "packages/experimental/forge-gitlab/tests/commits.spec.ts",
+        "packages/experimental/forge-gitlab/tests/diff.spec.ts",
+        "packages/experimental/forge-gitlab/tests/glab.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/forge-gitlab/tests/fixtures.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/hook-protocol",
+      "crate": "dsh-experimental-hook-protocol",
+      "target_scope": "rust/crates/experimental/hook-protocol/src/units/u082b",
+      "test_file_count": 6,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/hook-protocol/tests/codec.spec.ts",
+        "packages/experimental/hook-protocol/tests/detached.spec.ts",
+        "packages/experimental/hook-protocol/tests/events.spec.ts",
+        "packages/experimental/hook-protocol/tests/matcher.spec.ts",
+        "packages/experimental/hook-protocol/tests/merge.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/hooks-claude-code",
+      "crate": "dsh-experimental-hooks-claude-code",
+      "target_scope": "rust/crates/experimental/hooks-claude-code/src/units/u073b",
+      "test_file_count": 6,
+      "fixture_file_count": 0,
+      "test_support_file_count": 1,
+      "selected_reusable_tests": [
+        "packages/experimental/hooks-claude-code/tests/bridge.spec.ts",
+        "packages/experimental/hooks-claude-code/tests/config.spec.ts",
+        "packages/experimental/hooks-claude-code/tests/coverage-config.spec.ts",
+        "packages/experimental/hooks-claude-code/tests/coverage-context.spec.ts",
+        "packages/experimental/hooks-claude-code/tests/coverage-edge-paths.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/hooks-codex",
+      "crate": "dsh-experimental-hooks-codex",
+      "target_scope": "rust/crates/experimental/hooks-codex/src/units/u082b",
+      "test_file_count": 5,
+      "fixture_file_count": 0,
+      "test_support_file_count": 1,
+      "selected_reusable_tests": [
+        "packages/experimental/hooks-codex/tests/bridge.spec.ts",
+        "packages/experimental/hooks-codex/tests/config.spec.ts",
+        "packages/experimental/hooks-codex/tests/coverage-post-tool.spec.ts",
+        "packages/experimental/hooks-codex/tests/coverage-prompt.spec.ts",
+        "packages/experimental/hooks-codex/tests/coverage-result-shape.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/inspector",
+      "crate": "dsh-experimental-inspector",
+      "target_scope": "rust/crates/experimental/inspector/src/units/u046a",
+      "test_file_count": 33,
+      "fixture_file_count": 4,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/inspector/tests/bottom.client.spec.tsx",
+        "packages/experimental/inspector/tests/dispose.host.spec.ts",
+        "packages/experimental/inspector/tests/loader-composition.host.spec.ts",
+        "packages/experimental/inspector/tests/protocol.host.spec.ts",
+        "packages/experimental/inspector/tests/worker-lifecycle.host.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/inspector/tests/fixtures/client-source.client.ts",
+        "packages/experimental/inspector/tests/fixtures/client-source.host.ts",
+        "packages/experimental/inspector/tests/fixtures/debug-host.ts",
+        "packages/experimental/inspector/tests/fixtures/web-carrier.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 2
+    },
+    {
+      "package": "packages/experimental/inspector-profile",
+      "crate": "dsh-experimental-inspector-profile",
+      "target_scope": "rust/crates/experimental/inspector-profile/src/units/u083a",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/inspector-profile/tests/profile.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 3
+    },
+    {
+      "package": "packages/experimental/liveshare",
+      "crate": "dsh-experimental-liveshare",
+      "target_scope": "rust/crates/experimental/liveshare/src/units/u049d",
+      "test_file_count": 132,
+      "fixture_file_count": 6,
+      "test_support_file_count": 17,
+      "selected_reusable_tests": [
+        "packages/experimental/liveshare/tests/share-capabilities-render.client.spec.tsx",
+        "packages/experimental/liveshare/tests/client-apply.client.spec.tsx",
+        "packages/experimental/liveshare/tests/fork-registry-cross-process.e2e.ts",
+        "packages/experimental/liveshare/tests/fork-registry-durability.spec.ts",
+        "packages/experimental/liveshare/tests/fork-registry-errors.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/liveshare/tests/fixtures/agent-watch.mjs",
+        "packages/experimental/liveshare/tests/fixtures/base-llm.mjs",
+        "packages/experimental/liveshare/tests/owner-identity-fixture.ts",
+        "packages/experimental/liveshare/tests/viewer-endpoint-fixture.ts",
+        "packages/experimental/liveshare/tests/viewer-fixture.client.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 7
+    },
+    {
+      "package": "packages/experimental/ralph-bundle",
+      "crate": "dsh-experimental-ralph-bundle",
+      "target_scope": "rust/crates/experimental/ralph-bundle/src/units/u070a",
+      "test_file_count": 0,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 3
+    },
+    {
+      "package": "packages/experimental/session-inspector",
+      "crate": "dsh-experimental-session-inspector",
+      "target_scope": "rust/crates/experimental/session-inspector/src/units/u068a",
+      "test_file_count": 26,
+      "fixture_file_count": 1,
+      "test_support_file_count": 1,
+      "selected_reusable_tests": [
+        "packages/experimental/session-inspector/tests/details.client.spec.tsx",
+        "packages/experimental/session-inspector/tests/format.client.spec.ts",
+        "packages/experimental/session-inspector/tests/object-tree.client.spec.tsx",
+        "packages/experimental/session-inspector/tests/presentation.client.spec.tsx",
+        "packages/experimental/session-inspector/tests/stream-summary.client.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/session-inspector/tests/chat-node-fixture.client.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 1
+    },
+    {
+      "package": "packages/experimental/skill-badge",
+      "crate": "dsh-experimental-skill-badge",
+      "target_scope": "rust/crates/experimental/skill-badge/src/units/u076a",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/skill-badge/tests/skill-badge.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 2
+    },
+    {
+      "package": "packages/experimental/speech-to-text",
+      "crate": "dsh-experimental-speech-to-text",
+      "target_scope": "rust/crates/experimental/speech-to-text/src/units/u081a",
+      "test_file_count": 2,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/speech-to-text/tests/configuration.spec.ts",
+        "packages/experimental/speech-to-text/tests/service.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/subagent-oar",
+      "crate": "dsh-experimental-subagent-oar",
+      "target_scope": "rust/crates/experimental/subagent-oar/src/units/u080b",
+      "test_file_count": 7,
+      "fixture_file_count": 6,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/subagent-oar/tests/loader-composition.e2e.ts",
+        "packages/experimental/subagent-oar/tests/environment.e2e.ts",
+        "packages/experimental/subagent-oar/tests/native.e2e.ts",
+        "packages/experimental/subagent-oar/tests/packed-artifact.e2e.ts",
+        "packages/experimental/subagent-oar/tests/permission-mode.e2e.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/subagent-oar/tests/fixtures/claude-protocol.mjs",
+        "packages/experimental/subagent-oar/tests/fixtures/codex-startup.mjs",
+        "packages/experimental/subagent-oar/tests/fixtures/environment-driver.ts",
+        "packages/experimental/subagent-oar/tests/fixtures/environment-probe.mjs",
+        "packages/experimental/subagent-oar/tests/fixtures/loader/driver.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 1
+    },
+    {
+      "package": "packages/experimental/timeline",
+      "crate": "dsh-experimental-timeline",
+      "target_scope": "rust/crates/experimental/timeline/src/units/u053b",
+      "test_file_count": 31,
+      "fixture_file_count": 1,
+      "test_support_file_count": 2,
+      "selected_reusable_tests": [
+        "packages/experimental/timeline/tests/card.client.spec.tsx",
+        "packages/experimental/timeline/tests/dock.client.spec.tsx",
+        "packages/experimental/timeline/tests/locales.client.spec.ts",
+        "packages/experimental/timeline/tests/panel.client.spec.tsx",
+        "packages/experimental/timeline/tests/progress.client.spec.tsx"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/timeline/tests/fixture.ts"
+      ],
+      "locale_file_count": 8,
+      "asset_file_count": 4
+    },
+    {
+      "package": "packages/experimental/tool-session-query",
+      "crate": "dsh-experimental-tool-session-query",
+      "target_scope": "rust/crates/experimental/tool-session-query/src/units/u080b",
+      "test_file_count": 2,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/tool-session-query/tests/sqlite-integration.spec.ts",
+        "packages/experimental/tool-session-query/tests/tool-session-query.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/tool-subagent-oar",
+      "crate": "dsh-experimental-tool-subagent-oar",
+      "target_scope": "rust/crates/experimental/tool-subagent-oar/src/units/u069b",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/tool-subagent-oar/tests/tool-subagent-oar.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/tool-terminal",
+      "crate": "dsh-experimental-tool-terminal",
+      "target_scope": "rust/crates/experimental/tool-terminal/src/units/u078a",
+      "test_file_count": 3,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/tool-terminal/tests/loader-composition.spec.ts",
+        "packages/experimental/tool-terminal/tests/render.spec.ts",
+        "packages/experimental/tool-terminal/tests/tools.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/tool-worktree",
+      "crate": "dsh-experimental-tool-worktree",
+      "target_scope": "rust/crates/experimental/tool-worktree/src/units/u068c",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/tool-worktree/tests/loader-composition.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 3
+    },
+    {
+      "package": "packages/experimental/voice-input-bundle",
+      "crate": "dsh-experimental-voice-input-bundle",
+      "target_scope": "rust/crates/experimental/voice-input-bundle/src/units/u076a",
+      "test_file_count": 0,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 3
+    },
+    {
+      "package": "packages/experimental/webhook",
+      "crate": "dsh-experimental-webhook",
+      "target_scope": "rust/crates/experimental/webhook/src/units/u070a",
+      "test_file_count": 3,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/experimental/webhook/tests/loader-composition.spec.ts",
+        "packages/experimental/webhook/tests/runtime.spec.ts",
+        "packages/experimental/webhook/tests/session.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 8,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/experimental/webworker-runtime",
+      "crate": "dsh-experimental-webworker-runtime",
+      "target_scope": "rust/crates/experimental/webworker-runtime/src/units/u052a",
+      "test_file_count": 43,
+      "fixture_file_count": 4,
+      "test_support_file_count": 1,
+      "selected_reusable_tests": [
+        "packages/experimental/webworker-runtime/tests/node/fs-watch-stream.spec.ts",
+        "packages/experimental/webworker-runtime/tests/transport/frames.spec.ts",
+        "packages/experimental/webworker-runtime/tests/transport/tunnel-client.spec.ts",
+        "packages/experimental/webworker-runtime/tests/transport/tunnel-server.spec.ts",
+        "packages/experimental/webworker-runtime/tests/client/apply-injections.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/experimental/webworker-runtime/tests/fixture-manifest.spec.ts",
+        "packages/experimental/webworker-runtime/tests/fixtures/vfs-example/workspace/src/preview.ts",
+        "packages/experimental/webworker-runtime/tests/vfs-example-fixture.spec.ts",
+        "packages/experimental/webworker-runtime/tests/vfs-example-fixture.ts"
+      ],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/test-support/client-runtime",
+      "crate": "dsh-test-support-client-runtime",
+      "target_scope": "rust/crates/test-support/client-runtime/src/units/u070b",
+      "test_file_count": 14,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/test-support/client-runtime/tests/context-menu.client.spec.tsx",
+        "packages/test-support/client-runtime/tests/helpers.client.spec.tsx",
+        "packages/test-support/client-runtime/tests/runtime.client.spec.tsx",
+        "packages/test-support/client-runtime/tests/access.client.spec.ts",
+        "packages/test-support/client-runtime/tests/assembly-bundle-roster.client.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/test-support/llm-mock-server",
+      "crate": "dsh-test-support-llm-mock-server",
+      "target_scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+      "test_file_count": 2,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/test-support/llm-mock-server/tests/cli.spec.ts",
+        "packages/test-support/llm-mock-server/tests/server.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/test-support/llm-replay",
+      "crate": "dsh-test-support-llm-replay",
+      "target_scope": "rust/crates/test-support/llm-replay/src/units/u083b",
+      "test_file_count": 2,
+      "fixture_file_count": 0,
+      "test_support_file_count": 1,
+      "selected_reusable_tests": [
+        "packages/test-support/llm-replay/tests/session-format-corpus.spec.ts",
+        "packages/test-support/llm-replay/tests/llm-replay.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/test-support/remote-mock",
+      "crate": "dsh-test-support-remote-mock",
+      "target_scope": "rust/crates/test-support/remote-mock/src/units/u078a",
+      "test_file_count": 5,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/test-support/remote-mock/tests/rpc.client.spec.ts",
+        "packages/test-support/remote-mock/tests/streams.client.spec.ts",
+        "packages/test-support/remote-mock/tests/proxy-types.client.spec.ts",
+        "packages/test-support/remote-mock/tests/proxy.client.spec.ts",
+        "packages/test-support/remote-mock/tests/unary.client.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/test-support/session-snapshot",
+      "crate": "dsh-test-support-session-snapshot",
+      "target_scope": "rust/crates/test-support/session-snapshot/src/units/u043a",
+      "test_file_count": 7,
+      "fixture_file_count": 24,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/test-support/session-snapshot/tests/harness.spec.ts",
+        "packages/test-support/session-snapshot/tests/identity.spec.ts",
+        "packages/test-support/session-snapshot/tests/manifest.spec.ts",
+        "packages/test-support/session-snapshot/tests/normalize.spec.ts",
+        "packages/test-support/session-snapshot/tests/storage-policy.spec.ts"
+      ],
+      "selected_reusable_fixtures": [
+        "packages/test-support/session-snapshot/tests/fixtures/child-question-tripwire.ts",
+        "packages/test-support/session-snapshot/tests/fixtures/compaction-working-directory.ts",
+        "packages/test-support/session-snapshot/tests/fixtures/complete-prompt-update.ts",
+        "packages/test-support/session-snapshot/tests/fixtures/dynamic-tool-prompt-updates.ts",
+        "packages/test-support/session-snapshot/tests/fixtures/dynamic-tool-updates.ts"
+      ],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/atomic-write",
+      "crate": "dsh-util-atomic-write",
+      "target_scope": "rust/crates/util/atomic-write/src/units/u077b",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/util/atomic-write/tests/atomic-write.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/chunked-list",
+      "crate": "dsh-util-chunked-list",
+      "target_scope": "rust/crates/util/chunked-list/src/units/u074c",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/util/chunked-list/tests/chunked-list.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/crypto",
+      "crate": "dsh-util-crypto",
+      "target_scope": "rust/crates/util/crypto/src/units/u083b",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/util/crypto/tests/uuid.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/error",
+      "crate": "dsh-util-error",
+      "target_scope": "rust/crates/util/error/src/units/u077b",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/util/error/tests/error.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/launch-environment",
+      "crate": "dsh-util-launch-environment",
+      "target_scope": "rust/crates/util/launch-environment/src/units/u078a",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/util/launch-environment/tests/launch-environment.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/package-manifest",
+      "crate": "dsh-util-package-manifest",
+      "target_scope": "rust/crates/util/package-manifest/src/units/u079b",
+      "test_file_count": 0,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/ripgrep",
+      "crate": "dsh-util-ripgrep",
+      "target_scope": "rust/crates/util/ripgrep/src/units/u075b",
+      "test_file_count": 2,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/util/ripgrep/tests/stream.spec.ts",
+        "packages/util/ripgrep/tests/path.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/text-search",
+      "crate": "dsh-util-text-search",
+      "target_scope": "rust/crates/util/text-search/src/units/u078a",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/util/text-search/tests/text-search.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/timeout",
+      "crate": "dsh-util-timeout",
+      "target_scope": "rust/crates/util/timeout/src/units/u068c",
+      "test_file_count": 1,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/util/timeout/tests/timeout.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    },
+    {
+      "package": "packages/util/workspace-path",
+      "crate": "dsh-util-workspace-path",
+      "target_scope": "rust/crates/util/workspace-path/src/units/u076c",
+      "test_file_count": 3,
+      "fixture_file_count": 0,
+      "test_support_file_count": 0,
+      "selected_reusable_tests": [
+        "packages/util/workspace-path/tests/file-address.spec.ts",
+        "packages/util/workspace-path/tests/file-media-url.spec.ts",
+        "packages/util/workspace-path/tests/index.spec.ts"
+      ],
+      "selected_reusable_fixtures": [],
+      "locale_file_count": 0,
+      "asset_file_count": 0
+    }
+  ],
+  "priority_oracles": [
+    {
+      "risk": "async streams/rpc",
+      "tests": [
+        "packages/test-support/remote-mock/tests/streams.client.spec.ts",
+        "packages/test-support/remote-mock/tests/rpc.client.spec.ts",
+        "packages/experimental/webworker-runtime/tests/transport/tunnel-server.spec.ts"
+      ]
+    },
+    {
+      "risk": "durable format",
+      "tests": [
+        "packages/test-support/llm-replay/tests/session-format-corpus.spec.ts",
+        "packages/test-support/session-snapshot/tests/manifest.spec.ts",
+        "packages/experimental/deepseek-chat-import/tests/importer.host.spec.ts"
+      ]
+    },
+    {
+      "risk": "lifecycle/disposal",
+      "tests": [
+        "packages/experimental/inspector/tests/dispose.host.spec.ts",
+        "packages/experimental/client-ui-forge/tests/states.host.spec.ts",
+        "packages/experimental/liveshare/tests/viewer-stream-batching.spec.ts"
+      ]
+    },
+    {
+      "risk": "UI/render/locale",
+      "tests": [
+        "packages/experimental/client-ui-forge/tests/components.client.spec.tsx",
+        "packages/experimental/client-ui-stats/tests/stats-view.client.spec.tsx",
+        "packages/experimental/timeline/tests/locales.client.spec.ts"
+      ]
+    },
+    {
+      "risk": "wire/worker boundary",
+      "tests": [
+        "packages/experimental/browser-use-stagehand-native/tests/worker-protocol.spec.ts",
+        "packages/experimental/browser-use-stagehand-native/tests/worker-client.spec.ts",
+        "packages/experimental/inspector/tests/bootstrap-route.host.spec.ts"
+      ]
+    }
+  ],
+  "product_surface_oracles": [
+    {
+      "surface": "permission/auto preset review gate",
+      "category": "agent preset",
+      "owner_package": "packages/experimental/auto-review",
+      "crate": "dsh-experimental-auto-review",
+      "target_scope": "rust/crates/experimental/auto-review/src/units/u076a",
+      "production_scope_status": "placeholder-only",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/auto-review/tests/auto-review.spec.ts",
+        "packages/experimental/auto-review/tests/auto-review.e2e.ts"
+      ],
+      "snapshots": [
+        "snapshots/session/headless-auto-review",
+        "snapshots/web/auto-review-denial"
+      ],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "MCP computer-use agent preset mount",
+      "category": "agent preset",
+      "owner_package": "packages/experimental/cua-mcp",
+      "crate": "dsh-experimental-cua-mcp",
+      "target_scope": "rust/crates/experimental/cua-mcp/src/units/u077b",
+      "production_scope_status": "placeholder-only",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/cua-mcp/tests/server.spec.ts",
+        "packages/experimental/cua-mcp/tests/composition.spec.ts",
+        "packages/experimental/cua-mcp/tests/startup.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Webhook-created session agent preset",
+      "category": "agent preset",
+      "owner_package": "packages/experimental/webhook",
+      "crate": "dsh-experimental-webhook",
+      "target_scope": "rust/crates/experimental/webhook/src/units/u070a",
+      "production_scope_status": "content-present",
+      "parity_defect": false,
+      "tests": [
+        "packages/experimental/webhook/tests/session.spec.ts",
+        "packages/experimental/webhook/tests/runtime.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "CUA detail-page default preset and execution-mode settings",
+      "category": "agent preset / settings",
+      "owner_package": "packages/experimental/cua",
+      "crate": "dsh-experimental-cua",
+      "target_scope": "rust/crates/experimental/cua/src/units/u045a",
+      "production_scope_status": "placeholder-only",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/cua/tests/panel.client.spec.tsx",
+        "packages/experimental/cua/tests/mount.client.spec.ts",
+        "packages/experimental/cua/tests/permission-store.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Computer Use built-in plugin bundle",
+      "category": "built-in plugin",
+      "owner_package": "packages/experimental/cua-bundle",
+      "crate": "dsh-experimental-cua-bundle",
+      "target_scope": "rust/crates/experimental/cua-bundle/src/units/u080a",
+      "production_scope_status": "placeholder-only",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/cua-bundle/tests/platform.spec.ts",
+        "packages/experimental/cua/tests/run-code-composition.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Ralph built-in plugin bundle",
+      "category": "built-in plugin",
+      "owner_package": "packages/experimental/ralph-bundle",
+      "crate": "dsh-experimental-ralph-bundle",
+      "target_scope": "rust/crates/experimental/ralph-bundle/src/units/u070a",
+      "production_scope_status": "content-present",
+      "parity_defect": false,
+      "tests": [],
+      "snapshots": [],
+      "oracle_evidence_gap": true
+    },
+    {
+      "surface": "Voice input built-in plugin bundle",
+      "category": "built-in plugin",
+      "owner_package": "packages/experimental/voice-input-bundle",
+      "crate": "dsh-experimental-voice-input-bundle",
+      "target_scope": "rust/crates/experimental/voice-input-bundle/src/units/u076a",
+      "production_scope_status": "content-present",
+      "parity_defect": false,
+      "tests": [
+        "packages/experimental/speech-to-text/tests/service.spec.ts",
+        "packages/experimental/speech-to-text/tests/configuration.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Stagehand native model/provider credentials",
+      "category": "model/provider setting",
+      "owner_package": "packages/experimental/browser-use-stagehand-native",
+      "crate": "dsh-experimental-browser-use-stagehand-native",
+      "target_scope": "rust/crates/experimental/browser-use-stagehand-native/src/units/u080a",
+      "production_scope_status": "placeholder-only",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/browser-use-stagehand-native/tests/provider.spec.ts",
+        "packages/experimental/browser-use-stagehand-native/tests/native.spec.ts",
+        "packages/experimental/browser-use-stagehand-native/tests/worker-client.spec.ts"
+      ],
+      "snapshots": [
+        "snapshots/session/browser-use-stagehand-native"
+      ],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Auto-review session model/provider routing",
+      "category": "model/provider behavior",
+      "owner_package": "packages/experimental/auto-review",
+      "crate": "dsh-experimental-auto-review",
+      "target_scope": "rust/crates/experimental/auto-review/src/units/u076a",
+      "production_scope_status": "placeholder-only",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/auto-review/tests/auto-review.spec.ts",
+        "packages/experimental/auto-review/tests/auto-review.e2e.ts"
+      ],
+      "snapshots": [
+        "snapshots/session/headless-auto-review",
+        "snapshots/web/auto-review-denial"
+      ],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Statistics model/provider/compaction visibility",
+      "category": "model/provider behavior",
+      "owner_package": "packages/experimental/client-ui-stats",
+      "crate": "dsh-experimental-client-ui-stats",
+      "target_scope": "rust/crates/experimental/client-ui-stats/src/units/u055b",
+      "production_scope_status": "placeholder-only",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/client-ui-stats/tests/stats-metrics.client.spec.ts",
+        "packages/experimental/client-ui-stats/tests/stats-plugin.client.spec.ts",
+        "packages/experimental/client-ui-stats/tests/stats-view.client.spec.tsx"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Webhook model/provider override",
+      "category": "model/provider setting",
+      "owner_package": "packages/experimental/webhook",
+      "crate": "dsh-experimental-webhook",
+      "target_scope": "rust/crates/experimental/webhook/src/units/u070a",
+      "production_scope_status": "content-present",
+      "parity_defect": false,
+      "tests": [
+        "packages/experimental/webhook/tests/session.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Speech transcription provider/defaultProvider setting",
+      "category": "model/provider setting",
+      "owner_package": "packages/experimental/speech-to-text",
+      "crate": "dsh-experimental-speech-to-text",
+      "target_scope": "rust/crates/experimental/speech-to-text/src/units/u081a",
+      "production_scope_status": "placeholder-only",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/speech-to-text/tests/service.spec.ts",
+        "packages/experimental/speech-to-text/tests/configuration.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Timeline plugin-detail General settings",
+      "category": "General setting / settings surface",
+      "owner_package": "packages/experimental/timeline",
+      "crate": "dsh-experimental-timeline",
+      "target_scope": "rust/crates/experimental/timeline/src/units/u053b",
+      "production_scope_status": "placeholder-only",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/timeline/tests/settings.client.spec.tsx",
+        "packages/experimental/timeline/tests/config.spec.ts",
+        "packages/experimental/timeline/tests/locales.client.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Forge Plugins-row worktree settings",
+      "category": "settings surface",
+      "owner_package": "packages/experimental/client-ui-forge",
+      "crate": "dsh-experimental-client-ui-forge",
+      "target_scope": "rust/crates/experimental/client-ui-forge/src/units/u048a",
+      "production_scope_status": "placeholder-marker-with-content",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/client-ui-forge/tests/worktree-settings.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/worktree.host.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    },
+    {
+      "surface": "Forge More menus and folded toolbar actions",
+      "category": "Settings/More surface",
+      "owner_package": "packages/experimental/client-ui-forge",
+      "crate": "dsh-experimental-client-ui-forge",
+      "target_scope": "rust/crates/experimental/client-ui-forge/src/units/u048a",
+      "production_scope_status": "placeholder-marker-with-content",
+      "parity_defect": true,
+      "tests": [
+        "packages/experimental/client-ui-forge/tests/review-detail.client.spec.tsx",
+        "packages/experimental/client-ui-forge/tests/toolbar-fold.client.spec.ts"
+      ],
+      "snapshots": [],
+      "oracle_evidence_gap": false
+    }
+  ]
+}

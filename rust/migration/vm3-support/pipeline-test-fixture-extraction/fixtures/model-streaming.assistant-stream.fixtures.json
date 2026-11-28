@@ -1,0 +1,240 @@
+{
+  "schema": "dsh-conversion-fixtures/v1",
+  "domain": "model-streaming",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rewrite_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+  "target": {
+    "lane": "api-model",
+    "crate": "dsh-llm-llm",
+    "target": "rust/crates/llm/llm",
+    "unit": "rust/crates/llm/llm/src/units/u085a"
+  },
+  "fixtures": [
+    {
+      "id": "model.assistant-stream.compact-expand-roundtrip",
+      "oracle_test_path": "packages/llm/llm/tests/assistant-stream.spec.ts",
+      "oracle_lines": [
+        24,
+        66
+      ],
+      "behavior": "AssistantStreamAccumulator packs adjacent compatible deltas without losing member boundaries or timestamps; expansion reproduces the exact timed input stream.",
+      "input": {
+        "timedChunks": [
+          {
+            "time": 1000,
+            "chunk": {
+              "type": "text-delta",
+              "index": 0,
+              "text": "hel"
+            }
+          },
+          {
+            "time": 1006,
+            "chunk": {
+              "type": "text-delta",
+              "index": 0,
+              "text": "lo"
+            }
+          },
+          {
+            "time": 1008,
+            "chunk": {
+              "type": "tool-call-delta",
+              "index": 1,
+              "id": "call-1",
+              "name": "run_code",
+              "argumentsDelta": "{"
+            }
+          },
+          {
+            "time": 1011,
+            "chunk": {
+              "type": "tool-call-delta",
+              "index": 1,
+              "id": "call-1",
+              "name": "run_code",
+              "argumentsDelta": "}"
+            }
+          },
+          {
+            "time": 1020,
+            "chunk": {
+              "type": "finish",
+              "reason": {
+                "kind": "stop"
+              }
+            }
+          }
+        ]
+      },
+      "expected_evidence": {
+        "snapshot": [
+          {
+            "type": "text-chunks",
+            "time0": 1000,
+            "index": 0,
+            "dt": [
+              6
+            ],
+            "texts": [
+              "hel",
+              "lo"
+            ]
+          },
+          {
+            "type": "tool-call-chunks",
+            "time0": 1008,
+            "index": 1,
+            "id": "call-1",
+            "name": "run_code",
+            "dt": [
+              3
+            ],
+            "args": [
+              "{",
+              "}"
+            ]
+          },
+          {
+            "type": "chunk",
+            "time": 1020,
+            "chunk": {
+              "type": "finish",
+              "reason": {
+                "kind": "stop"
+              }
+            }
+          }
+        ],
+        "expandSnapshotEqualsInput": true
+      },
+      "rust_validation_surface": "pure stream compaction/expansion unit test in rust/crates/llm/llm/src/units/u085a",
+      "conversion_mode": "directly executable",
+      "determinism": "pure data transformation",
+      "extraction_notes": "small high-value serde/state machine oracle"
+    },
+    {
+      "id": "model.stream-chunk.visibility-classification",
+      "oracle_test_path": "packages/llm/llm/tests/assistant-stream.spec.ts",
+      "oracle_lines": [
+        292,
+        337
+      ],
+      "behavior": "Token, visible-content, and visible-text classifiers distinguish empty, whitespace, reasoning, text, Tool-call, image, usage, and finish chunks exactly.",
+      "input": {
+        "cases": [
+          {
+            "fn": "isTokenDelta",
+            "chunk": {
+              "type": "text-delta",
+              "index": 0,
+              "text": " "
+            }
+          },
+          {
+            "fn": "isTokenDelta",
+            "chunk": {
+              "type": "text-delta",
+              "index": 0,
+              "text": ""
+            }
+          },
+          {
+            "fn": "isVisibleChunk",
+            "chunk": {
+              "type": "reasoning-delta",
+              "index": 0,
+              "text": "\u00a0"
+            }
+          },
+          {
+            "fn": "isVisibleChunk",
+            "chunk": {
+              "type": "block-start",
+              "index": 0,
+              "blockType": "image"
+            }
+          },
+          {
+            "fn": "chunkHasVisibleText",
+            "chunk": {
+              "type": "block-end",
+              "index": 0,
+              "block": {
+                "type": "reasoning",
+                "text": "a"
+              }
+            }
+          }
+        ]
+      },
+      "expected_evidence": {
+        "results": [
+          true,
+          false,
+          false,
+          true,
+          false
+        ]
+      },
+      "rust_validation_surface": "pure classifier table test in rust/crates/llm/llm/src/units/u085a",
+      "conversion_mode": "directly executable",
+      "determinism": "pure predicates",
+      "extraction_notes": "NBSP case is semantic and must not be ASCII-only whitespace logic"
+    },
+    {
+      "id": "model.packed-run.first-times",
+      "oracle_test_path": "packages/llm/llm/tests/assistant-stream.spec.ts",
+      "oracle_lines": [
+        340,
+        369
+      ],
+      "behavior": "Packed dt arrays reconstruct first token/visible times from time0 plus preceding gaps and stop scanning at the first qualifying fragment.",
+      "input": {
+        "runs": [
+          {
+            "type": "text-chunks",
+            "time0": 1000,
+            "index": 0,
+            "dt": [
+              5,
+              -3,
+              10
+            ],
+            "texts": [
+              "",
+              "",
+              "x",
+              "y"
+            ]
+          },
+          {
+            "type": "tool-call-chunks",
+            "time0": 50,
+            "index": 0,
+            "dt": [
+              2,
+              2
+            ],
+            "id": "call",
+            "args": [
+              "",
+              "",
+              "{"
+            ]
+          }
+        ]
+      },
+      "expected_evidence": {
+        "runFirstTokenTime": [
+          1002,
+          54
+        ]
+      },
+      "rust_validation_surface": "pure packed-run reader test in rust/crates/llm/llm/src/units/u085a",
+      "conversion_mode": "directly executable",
+      "determinism": "pure data transformation",
+      "extraction_notes": "negative dt affects accumulation; early-exit read counts are an additional complexity invariant"
+    }
+  ]
+}

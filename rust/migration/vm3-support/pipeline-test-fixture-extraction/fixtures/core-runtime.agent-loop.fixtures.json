@@ -1,0 +1,112 @@
+{
+  "schema": "dsh-conversion-fixtures/v1",
+  "domain": "core-runtime",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rewrite_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+  "target": {
+    "lane": "core-runtime",
+    "crate": "dsh-core-agent-loop",
+    "target": "rust/crates/core/agent-loop",
+    "unit": "rust/crates/core/agent-loop/src/units/u029a"
+  },
+  "fixtures": [
+    {
+      "id": "core.agent-loop.sync-burst-turn-invariant",
+      "oracle_test_path": "packages/core/agent-loop/tests/properties.spec.ts",
+      "oracle_lines": [
+        113,
+        139
+      ],
+      "behavior": "A same-tick FIFO burst preserves every user message exactly once and gives each message a strictly increasing independent turn while status settles running then idle.",
+      "input": {
+        "texts": [
+          "a",
+          "b",
+          "c"
+        ],
+        "adapter": "deterministic echo adapter yielding text ok, usage 1/1, finish stop"
+      },
+      "expected_evidence": {
+        "userMessageTexts": [
+          "a",
+          "b",
+          "c"
+        ],
+        "turnNumbers": [
+          1,
+          2,
+          3
+        ],
+        "turnEndNumbers": [
+          1,
+          2,
+          3
+        ],
+        "userMessageCountsByTurn": [
+          1,
+          1,
+          1
+        ],
+        "statusTrace": [
+          "running",
+          "idle"
+        ]
+      },
+      "rust_validation_surface": "agent inbox/turn scheduler integration test in rust/crates/core/agent-loop/src/units/u029a",
+      "conversion_mode": "transliterated",
+      "determinism": "event-driven; oracle uses agent/status waits rather than wall-clock sleeps",
+      "extraction_notes": "fixed-size transliteration of a fast-check property; retain the property as invariant even though JSON carries one deterministic instance"
+    },
+    {
+      "id": "core.agent-loop.mixed-settle-fifo-invariant",
+      "oracle_test_path": "packages/core/agent-loop/tests/properties.spec.ts",
+      "oracle_lines": [
+        163,
+        196
+      ],
+      "behavior": "Settling or not settling between sends does not reorder or coalesce ordinary user messages; FIFO messages still map one-to-one to turns.",
+      "input": {
+        "steps": [
+          {
+            "text": "first",
+            "settle": true
+          },
+          {
+            "text": "second",
+            "settle": false
+          },
+          {
+            "text": "third",
+            "settle": true
+          }
+        ]
+      },
+      "expected_evidence": {
+        "userMessageTexts": [
+          "first",
+          "second",
+          "third"
+        ],
+        "turnNumbers": [
+          1,
+          2,
+          3
+        ],
+        "turnEndNumbers": [
+          1,
+          2,
+          3
+        ],
+        "userMessageCountsByTurn": [
+          1,
+          1,
+          1
+        ]
+      },
+      "rust_validation_surface": "agent inbox/turn scheduler integration test in rust/crates/core/agent-loop/src/units/u029a",
+      "conversion_mode": "transliterated",
+      "determinism": "event-driven",
+      "extraction_notes": "requires orchestration harness; not a pure function fixture"
+    }
+  ]
+}

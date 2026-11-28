@@ -1,0 +1,2850 @@
+{
+ "plugin_registration": [
+  {
+   "file": "packages/client/config/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/config/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/authentication.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/connection/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/peer.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/rpc-host.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/hmr/src/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/hmr/src/plugin-events.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/locale/src/client/index.ts",
+   "hits": 12
+  },
+  {
+   "file": "packages/client/locale/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/client/entries.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/modules/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/config-sync.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/modules/src/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/product-analytics/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/product-analytics/src/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/remote-connection/src/anonymous-assets.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/remote-connection/src/pairing-routes.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/resources/src/client/contract.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/resources/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/resources/src/client/resources.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/resources/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/script-realm-iframe/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/script-realm-iframe/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/script-realm/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/script-realm/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/shortcuts/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/shortcuts/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/index.ts",
+   "hits": 8
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/mount.ts",
+   "hits": 10
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/registry.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-attachment/src/client/index.ts",
+   "hits": 12
+  },
+  {
+   "file": "packages/client/ui-attachment/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/home-whale/artwork.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/index.ts",
+   "hits": 7
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/service.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-commands/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/client/index.ts",
+   "hits": 14
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/index.ts",
+   "hits": 7
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-creation-recommendations/src/client/mount.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-creation-recommendations/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-directory-picker-browse/src/client/index.ts",
+   "hits": 9
+  },
+  {
+   "file": "packages/client/ui-directory-picker-browse/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-directory-picker-native/src/client/index.ts",
+   "hits": 8
+  },
+  {
+   "file": "packages/client/ui-directory-picker-native/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/engine/operations.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-entry-customization/src/client/index.ts",
+   "hits": 8
+  },
+  {
+   "file": "packages/client/ui-entry-customization/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/index.ts",
+   "hits": 9
+  },
+  {
+   "file": "packages/client/ui-goal/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/service.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/index.ts",
+   "hits": 10
+  },
+  {
+   "file": "packages/client/ui-layout/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/service.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/slots.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/index.ts",
+   "hits": 11
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/index.ts",
+   "hits": 15
+  },
+  {
+   "file": "packages/client/ui-plan/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/context-menu.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/index.ts",
+   "hits": 7
+  },
+  {
+   "file": "packages/client/ui-reference/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-secret-mask/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-secret-mask/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/acknowledge.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/status.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-session-status/src/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/index.ts",
+   "hits": 7
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/icon-sprite.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/index.ts",
+   "hits": 11
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/styles.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/apply.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/bash-sample.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/details-row.tsx",
+   "hits": 43
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/file-mutation-row.tsx",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/office-row.tsx",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/read-image-row.tsx",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/read-row.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/search-row.tsx",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/todo-row.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/web-row.tsx",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-tool/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/web/src/boot-client.ts",
+   "hits": 1
+  }
+ ],
+ "event_maps_declaration_merging": [
+  {
+   "file": "packages/client/config/src/types.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/authentication.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/connection/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/client/socket.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/connection/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/rpc-host.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/locale/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/locale/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/modules/src/client/manifest.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/product-analytics/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/product-analytics/src/events.ts",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/product-analytics/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/pairing-resource.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/slots.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/types.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/resources/src/client/contract.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/script-realm/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/shortcuts/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/mount.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-attachment/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/service.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-commands/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/client/locales.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-creation-recommendations/src/client/mount.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-creation-recommendations/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-directory-picker-browse/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-entry-customization/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-entry-customization/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/goal-command-input.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/user-text-rules.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-layout/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/service.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/slots.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/plan-definition.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/plan-resource.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/review-preview.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/locales.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/user-text-rules.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-secret-mask/src/client/locales.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-secret-mask/src/client/secret-rule.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-secret-mask/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/status.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-session-status/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/types.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-slots/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-theme/src/css-modules.d.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/contract/slots.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/todo-history.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/locales.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-contract.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/css-modules.d.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/web/src/css-modules.d.ts",
+   "hits": 2
+  }
+ ],
+ "serde_wire_json": [
+  {
+   "file": "packages/client/connection/src/api-request-trust.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/client/rpc.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/connection/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/recovery-config.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/rpc-host.ts",
+   "hits": 10
+  },
+  {
+   "file": "packages/client/connection/src/rpc-schema.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/hmr/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/locale/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/locale/src/locale-settings.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/client/entries.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/client/manifest.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/modules/src/client/release-change.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/client/system.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/modules/src/config-projection.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/modules/src/index.ts",
+   "hits": 8
+  },
+  {
+   "file": "packages/client/product-analytics/src/environment.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/product-analytics/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/anonymous/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/anonymous/pairing.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/host-route.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/remote-connection/src/login-page.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/pairing-routes.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/remote-connection/src/remote-auth.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/resources/src/client/resources.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/script-realm-iframe/src/client/iframe.ts",
+   "hits": 7
+  },
+  {
+   "file": "packages/client/script-realm/src/client/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/shortcuts/src/configuration.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/shortcuts/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/shortcuts/src/persistence.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/store/src/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/notification-controller.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/target-key.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-creation-recommendations/src/client/Card.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/engine/tree.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/catalog.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/plan.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/ui-primitives/src/markdown/JsonBlock.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/path-presence.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-slots/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/boot-theme.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-theme/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/theme-settings.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/detail-model-shared.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/raw-tool-call.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/tool-call-model.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/todo-row.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/code-program.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/layout.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-event-projection.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-search-index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-tool-definition.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/web/src/apply-injections.ts",
+   "hits": 1
+  }
+ ],
+ "error_typing": [
+  {
+   "file": "packages/client/connection/src/api-request-trust.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/authentication.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/connection/src/client/connection.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/connection/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/connection/src/client/rpc.ts",
+   "hits": 19
+  },
+  {
+   "file": "packages/client/connection/src/client/socket.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/recovery-config.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/rpc-host.ts",
+   "hits": 10
+  },
+  {
+   "file": "packages/client/hmr/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/hmr/src/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/locale/src/client/bootstrap.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/locale/src/client/index.ts",
+   "hits": 14
+  },
+  {
+   "file": "packages/client/modules/src/client/entries.ts",
+   "hits": 8
+  },
+  {
+   "file": "packages/client/modules/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/client/manifest.ts",
+   "hits": 22
+  },
+  {
+   "file": "packages/client/modules/src/client/notify.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/client/system.ts",
+   "hits": 22
+  },
+  {
+   "file": "packages/client/modules/src/config-projection.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/modules/src/config-sync.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/modules/src/index.ts",
+   "hits": 27
+  },
+  {
+   "file": "packages/client/product-analytics/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/product-analytics/src/environment-query.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/product-analytics/src/environment.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/product-analytics/src/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/remote-connection/src/anonymous/pairing.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/login-link-controller.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/pairing-approval.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/pairing-resource.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/remote-connection-controller.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/remote-connection/src/host-route.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/index.ts",
+   "hits": 7
+  },
+  {
+   "file": "packages/client/remote-connection/src/login-page.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/remote-connection/src/login-tickets.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/pairing-routes.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/remote-connection/src/remote-auth.ts",
+   "hits": 11
+  },
+  {
+   "file": "packages/client/resources/src/client/resources.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/script-realm-iframe/src/client/iframe.ts",
+   "hits": 11
+  },
+  {
+   "file": "packages/client/script-realm/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/shortcuts/src/binding.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/shortcuts/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/shortcuts/src/client/registry.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/shortcuts/src/configuration.ts",
+   "hits": 12
+  },
+  {
+   "file": "packages/client/shortcuts/src/persistence.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/store/src/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/notification-controller.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/registry.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-attachment/src/MessageImage.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/home-whale/renderer.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/directory.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/popup.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/service.ts",
+   "hits": 12
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/client/components.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/client/state.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/registry.ts",
+   "hits": 9
+  },
+  {
+   "file": "packages/client/ui-directory-picker-browse/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/components/TabLayout.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/engine/operations.ts",
+   "hits": 22
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/engine/tree.ts",
+   "hits": 12
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/goal-command-input.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/controller.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/service.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/service.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/catalog.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/directory.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/service.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/catalog.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/settings-store.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/plan-resource.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/plan.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-primitives/src/DiffBlock.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/FileTypeIcon.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/LinkIcon.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/clipboard.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/markdown/cjkFriendlyStrong.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/markdown/file-link.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/markdown/highlight.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-primitives/src/markdown/katex.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/settings-form/form-model.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-primitives/src/useRowDragPreview.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/context-menu.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/acknowledge.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/model.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/Editor.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-slots/src/index.ts",
+   "hits": 14
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/index.ts",
+   "hits": 8
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/todo-history.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/tool-call-model.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-assistant-definition.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-compaction-definition.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-message-definitions.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-request-header-definition.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-tool-definition.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/watch-tool-result.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/web/src/apply-injections.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/web/src/boot-client.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/web/src/boot.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/web/src/seed.ts",
+   "hits": 1
+  }
+ ],
+ "class_disposal_lifecycle": [
+  {
+   "file": "packages/client/connection/src/authentication.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/connection/src/peer.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/connection/src/rpc-host.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/hmr/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/hmr/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/hmr/src/plugin-events.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/locale/src/client/index.ts",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/modules/src/client/entries.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/modules/src/client/main-realm.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/client/manifest.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/modules/src/client/system.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/modules/src/config-sync.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/modules/src/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/product-analytics/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/product-analytics/src/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/remote-connection/src/anonymous-assets.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/login-link-controller.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/pairing-approval.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/remote-connection-controller.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/remote-connection/src/login-tickets.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/pairing-routes.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/resources/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/resources/src/client/resources.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/script-realm-iframe/src/client/iframe.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/script-realm/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/script-realm/src/client/types.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/shortcuts/src/client/dom.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/shortcuts/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/shortcuts/src/client/storage.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/shortcuts/src/persistence.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/mount.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/registry.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/home-whale/artwork.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/home-whale/code-fill.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/home-whale/renderer.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/popup.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/service.ts",
+   "hits": 8
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/client/index.ts",
+   "hits": 7
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/client/state.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/registry.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/types.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-creation-recommendations/src/client/mount.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-directory-picker-browse/src/client/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/components/TabMenu.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-entry-customization/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/activation-source.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/controller.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/service.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/index.ts",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/service.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/theme-presenter.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/directory.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/service.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/catalog.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/index.ts",
+   "hits": 8
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/settings-store.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Menu.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/keyboard-composition.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/settings-form/form-model.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/useModalLayer.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/context-menu.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/path-presence.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-secret-mask/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/acknowledge.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/read.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/status.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-session-status/src/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/Editor.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/index.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/icon-sprite.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/styles.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/apply.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/watch-tool-result.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/web/src/boot-client.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/web/src/boot-page.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/web/src/boot.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/web/src/window-drag/recall.ts",
+   "hits": 2
+  }
+ ],
+ "async_generators_streams": [
+  {
+   "file": "packages/client/connection/src/client/index.ts",
+   "hits": 16
+  },
+  {
+   "file": "packages/client/connection/src/client/rpc.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/connection/src/client/socket.ts",
+   "hits": 16
+  },
+  {
+   "file": "packages/client/connection/src/http-bridge.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/connection/src/rpc.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/hmr/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/hmr/src/plugin-events.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/modules/src/client/system.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/modules/src/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/product-analytics/src/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/pairing-resource.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/remote-connection/src/index.ts",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/remote-connection/src/pairing-routes.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/resources/src/client/contract.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/resources/src/client/resources.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/shortcuts/src/client/dom.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/store/src/contract.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/home-whale/artwork.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/client/index.ts",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-directory-picker-browse/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-directory-picker-native/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/plan-resource.ts",
+   "hits": 8
+  },
+  {
+   "file": "packages/client/ui-primitives/src/useModalLayer.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/index.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-session-status/src/client/read.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-session-status/src/feed.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-session-status/src/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-slots/src/renderer.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/details-row.tsx",
+   "hits": 43
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/file-mutation-row.tsx",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/office-row.tsx",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/search-row.tsx",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/web-row.tsx",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/index.ts",
+   "hits": 3
+  }
+ ],
+ "branded_types": [
+  {
+   "file": "packages/client/connection/src/rpc.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/pairing-types.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/types.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/script-realm/src/client/types.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/shortcuts/src/binding.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/shortcuts/src/persistence.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/types.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/contract/types.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/service.ts",
+   "hits": 1
+  }
+ ],
+ "css_modules_assets": [
+  {
+   "file": "packages/client/locale/src/client/LanguageRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/locale/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/PairingRequests.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/RemoteConnectionSettings.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/Card.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/SettingsRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-attachment/src/AttachmentRail.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-attachment/src/DropOverlay.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-attachment/src/FileCard.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-attachment/src/MessageImage.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-attachment/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/PopupSelectView.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-commands/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/client/components.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-creation-recommendations/src/client/Card.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-creation-recommendations/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-directory-picker-browse/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/components/DockSurface.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/components/FloatLayer.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/components/PaneTree.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/components/TabLayout.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/components/TabMenu.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/components/TabPanel.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/components/TabTitle.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-dockkit/src/engine/geometry.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-entry-customization/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/GoalBar.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/GoalCommandInputView.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-goal/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/MenuView.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/AppFrame.tsx",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-layout/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/ModelSelect.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/PlanCard.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/PlanModeControl.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/PlanPreview.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-plan/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/AnimatedRows.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Button.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Checkbox.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/CodeToolbar.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/CommandText.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/ConfigField.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/ConnectionIndicator.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/DetailDocument.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/DiffBlock.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-primitives/src/DisclosureRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/FileTypeIcon.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/HoverCard.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/ImageLightbox.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/ImagePreview.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/InlineEditor.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Input.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/JsonTree.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Marquee.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Menu.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/MenuGroup.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/MenuRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/MenuSurface.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Modal.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/PathLabel.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Pill.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/QuotePreview.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/ReadBlock.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-primitives/src/RiskConfirmation.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/SearchBlock.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/SearchField.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/SegmentedControl.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/SegmentedTabs.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/ShortcutKeys.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/StateDot.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/SubmenuPanel.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Switch.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Tag.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/TerminalBlock.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/TextShimmer.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Toast.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/Tooltip.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/UserMessageBubble.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/WebBlock.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/ZoomControls.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/markdown/CodeBlock.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/markdown/JsonBlock.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/markdown/MarkdownText.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/markdown/render.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-primitives/src/menu-submenu-position.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/settings-form/SettingsForm.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/settings-form/fields.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/useRowDragPreview.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-primitives/src/user-text.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-secret-mask/src/client/SecretText.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-secret-mask/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/Editor.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/Reference.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/AppearanceRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/FontFamilyRow.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/FontSettingsGroup.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/FontSizeRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/components/AskQuestionCard.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/components/ExitCodeBadge.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/components/QuestionToolRow.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/components/ToolDetails.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/bash-sample.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryCell.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryGroupHeader.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryTimeline.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryToolbar.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryTurn.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryTurnHeader.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryView.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/css-modules.d.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/web/src/boot-page.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/web/src/css-modules.d.ts",
+   "hits": 1
+  }
+ ],
+ "localization": [
+  {
+   "file": "packages/client/locale/src/client/LanguageRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/PairingRequests.tsx",
+   "hits": 11
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+   "hits": 18
+  },
+  {
+   "file": "packages/client/remote-connection/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/Card.tsx",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-action-cards/src/client/SettingsRow.tsx",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+   "hits": 7
+  },
+  {
+   "file": "packages/client/ui-attachment/src/client/labels.ts",
+   "hits": 18
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/PopupSelectView.tsx",
+   "hits": 9
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/presentation.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-commands/src/client/service.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-connector-account/src/client/components.tsx",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/View.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-context-menu/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-creation-recommendations/src/client/Card.tsx",
+   "hits": 17
+  },
+  {
+   "file": "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+   "hits": 20
+  },
+  {
+   "file": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/GoalBar.tsx",
+   "hits": 10
+  },
+  {
+   "file": "packages/client/ui-goal/src/client/GoalCommandInputView.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-input-trigger/src/client/MenuView.tsx",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/AppFrame.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/ModelSelect.tsx",
+   "hits": 27
+  },
+  {
+   "file": "packages/client/ui-model-selection/src/client/index.ts",
+   "hits": 9
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx",
+   "hits": 10
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx",
+   "hits": 14
+  },
+  {
+   "file": "packages/client/ui-permission-presets/src/client/index.ts",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/PlanCard.tsx",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/PlanModeControl.tsx",
+   "hits": 4
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/PlanPreview.tsx",
+   "hits": 10
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/failure-line.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-plan/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/FileReference.tsx",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/context-menu.ts",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-reference/src/client/index.ts",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/Editor.tsx",
+   "hits": 13
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/Reference.tsx",
+   "hits": 25
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/feedback.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-shortcuts/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/AppearanceRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/FontFamilyRow.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-theme/src/client/FontSizeRow.tsx",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/components/QuestionToolRow.tsx",
+   "hits": 5
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/components/ToolDetails.tsx",
+   "hits": 2
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx",
+   "hits": 12
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/auto-review-denial.ts",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/control-details-model.ts",
+   "hits": 50
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/detail-model-shared.ts",
+   "hits": 6
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/details-card-model.ts",
+   "hits": 24
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/inspection-details-model.ts",
+   "hits": 24
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/primitive-labels.ts",
+   "hits": 30
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/terminal-card-model.ts",
+   "hits": 19
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/models/todo-diff-model.ts",
+   "hits": 10
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx",
+   "hits": 20
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/bash-sample.tsx",
+   "hits": 9
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/file-mutation-row.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-tool/src/client/tool/toolviews/todo-row.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx",
+   "hits": 186
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryTimeline.tsx",
+   "hits": 21
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryToolbar.tsx",
+   "hits": 23
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryTurnHeader.tsx",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/TrajectoryView.tsx",
+   "hits": 3
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/layout.ts",
+   "hits": 27
+  },
+  {
+   "file": "packages/client/ui-trajectory/src/client/trajectory-record.ts",
+   "hits": 1
+  }
+ ],
+ "process_env": [
+  {
+   "file": "packages/client/modules/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/product-analytics/src/environment.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/store/src/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-brand-official/src/client/index.ts",
+   "hits": 1
+  },
+  {
+   "file": "packages/client/ui-layout/src/client/AppFrame.tsx",
+   "hits": 1
+  }
+ ]
+}

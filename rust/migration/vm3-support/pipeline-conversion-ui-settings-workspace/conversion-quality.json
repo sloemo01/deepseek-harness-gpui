@@ -1,0 +1,2689 @@
+{
+  "schema": "dsh-vm3-ts2rust-conversion-quality-v1",
+  "generated_by": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/analyze_pipeline.py",
+  "aggregate": {
+    "baseline": {
+      "rewrite_head": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "required_baseline": "4e26708c6b",
+      "oracle_root": "/Users/devin/repos/deepseek-harness",
+      "rewrite_root": "/Users/devin/repos/deepseek-harness-gpui",
+      "rewrite_node_modules_typescript_present": false,
+      "typescript_resolution": "extractor createRequire(path.join(root, package.json)) resolves oracle typescript; no rewrite-checkout symlink was recreated"
+    },
+    "command": "python3 rust/tools/ts2rust_bundle.py --assignments rust/migration/lanes.json --lane ui-settings-workspace --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/repos/deepseek-harness-gpui --out /tmp/ts2rust-validation-ui-settings-workspace",
+    "exit_status": 0,
+    "lane": {
+      "name": "ui-settings-workspace",
+      "mode": "fusion",
+      "domains": [
+        "architecture-ui-settings",
+        "architecture-ui-workspace"
+      ],
+      "packages": 31,
+      "declared_loc": 91076
+    },
+    "file_coverage": {
+      "assigned_files": 652,
+      "pipeline_input_files_after_extension_filter": 565,
+      "excluded_asset_or_non_ts_files": 87,
+      "excluded_pct_of_assigned": 13.34,
+      "manifest_files": 565,
+      "ir_files": 565,
+      "skeleton_sources": 565,
+      "missing_supported_files": [],
+      "unexpected_ir_files": [],
+      "manifest_equals_extension_filtered_assignments": true,
+      "ir_file_set_equals_manifest": true
+    },
+    "source_totals": {
+      "source_lines": 76146,
+      "source_bytes": 3820265,
+      "imports": 2735,
+      "type_only_imports": 1453,
+      "export_entries": 1867,
+      "exported_declarations": 1867
+    },
+    "declarations_extracted": {
+      "ClassDeclaration": 62,
+      "ExportAssignment": 32,
+      "ExportDeclaration": 123,
+      "ExpressionStatement": 2,
+      "FunctionDeclaration": 1075,
+      "InterfaceDeclaration": 503,
+      "ModuleDeclaration": 129,
+      "TypeAliasDeclaration": 431,
+      "VariableStatement": 715
+    },
+    "aggregate_members_and_variables": {
+      "interface_property_members": 1764,
+      "interface_nonproperty_members": 122,
+      "class_method_members": 532,
+      "variable_statements": 715,
+      "variable_initializers": 715,
+      "variable_callable_initializers": 22,
+      "export_declarations": 123,
+      "export_assignments": 32,
+      "module_declarations": 129
+    },
+    "skeleton_index_counts": {
+      "interfaces": 503,
+      "enums": 0,
+      "typeAliases": 431,
+      "functions": 1075,
+      "jsxRoots": 444
+    },
+    "generated_output_counts": {
+      "pub_type_aliases": 373,
+      "pub_structs": 503,
+      "pub_enums": 58,
+      "empty_structs": 24,
+      "pub_functions": 1075,
+      "pub_async_functions": 21,
+      "todo_bodies": 1075,
+      "serde_value_parameters": 164,
+      "serde_value_returns": 182
+    },
+    "flat_output_collisions": {
+      "duplicate_function_names": {
+        "apply": 68,
+        "is_record": 7,
+        "card_description": 2,
+        "counts": 2,
+        "bucket": 2,
+        "assert_never": 4,
+        "dot_state": 2,
+        "format_duration": 2,
+        "terminal_labels": 2,
+        "list_skeleton": 2,
+        "failure_text": 2,
+        "confirm_dialog": 2,
+        "failure_of": 2,
+        "installable": 2,
+        "pad": 2,
+        "glyph": 2,
+        "version_row": 2,
+        "first_line": 2,
+        "result_text": 2,
+        "form_labels": 4,
+        "text_of": 2,
+        "row_half": 2,
+        "failure_line": 2,
+        "parent_of": 2
+      },
+      "duplicate_function_name_count": 24,
+      "duplicate_function_extra_definitions": 99,
+      "duplicate_type_names": {
+        "Applications": 2,
+        "Result": 2,
+        "Translate": 5,
+        "Config": 7,
+        "Props": 4,
+        "PanelProps": 2,
+        "State": 2,
+        "Actions": 2,
+        "SchemaNode": 2,
+        "ExcelLimits": 2,
+        "SessionOrderBy": 2
+      },
+      "duplicate_type_name_count": 11,
+      "duplicate_type_extra_definitions": 21
+    },
+    "type_alias_shape_categories": {
+      "counts": {
+        "branded/opaque alias": 3,
+        "function type": 51,
+        "generic reference": 33,
+        "indexed access": 47,
+        "intersection": 88,
+        "keyof/typeof type query": 30,
+        "mixed union/intersection": 20,
+        "object literal": 6,
+        "simple/reference": 23,
+        "union": 130
+      },
+      "examples": {
+        "union": {
+          "path": "packages/client/file-upload/src/client/contract.ts",
+          "name": "FileUploadBody",
+          "aliasType": "Blob | ReadableStream<Uint8Array>"
+        },
+        "function type": {
+          "path": "packages/client/file-upload/src/client/runtime.ts",
+          "name": "UploadWorkerFetch",
+          "aliasType": "( input: string, init: RequestInit & { readonly duplex: 'half' }, ) => Promise<Response>"
+        },
+        "branded/opaque alias": {
+          "path": "packages/client/file-upload/src/types.ts",
+          "name": "FileUploadReceiptId",
+          "aliasType": "Branded<'file-upload-receipt-id'>"
+        },
+        "intersection": {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetLabel.tsx",
+          "name": "AgentPresetLabelProps",
+          "aliasType": "PropsRuntime<'conversation.session.header.actions'> & PropsLocale<'settings.agentPreset'> & InjectFace<AgentPresetLabelInjected>"
+        },
+        "keyof/typeof type query": {
+          "path": "packages/client/ui-agent-preset/src/client/guide-locales.ts",
+          "name": "PresetGuideKey",
+          "aliasType": "keyof typeof guideEn"
+        },
+        "indexed access": {
+          "path": "packages/client/ui-agent-preset/src/client/settings-store.ts",
+          "name": "RosterPreset",
+          "aliasType": "AgentPresetRoster['presets'][number]"
+        },
+        "simple/reference": {
+          "path": "packages/client/ui-deliverables/src/changes.ts",
+          "name": "ChangesDiff",
+          "aliasType": "WorkspaceFileDiff"
+        },
+        "mixed union/intersection": {
+          "path": "packages/client/ui-deliverables/src/client/ChangedFiles.tsx",
+          "name": "PreviewProps",
+          "aliasType": "Pick<InjectFace<DeliverablesInjected>, 'useChangesDiff' | 'loadChangesDiff'> & Pick<SessionStandardProps, 'sessionId'>"
+        },
+        "generic reference": {
+          "path": "packages/client/ui-plugin-manager/src/client/detail-store.ts",
+          "name": "BundleDetailsState",
+          "aliasType": "Readonly<Record<string, BundleDetailState>>"
+        },
+        "object literal": {
+          "path": "packages/client/ui-plugin-manager/src/client/navigation-store.ts",
+          "name": "NavigationState",
+          "aliasType": "{ view: View; tab: string }"
+        }
+      }
+    },
+    "generics": {
+      "generic_function_declarations": 10,
+      "generic_type_declarations": 20,
+      "examples": [
+        {
+          "path": "packages/client/file-upload/src/client/runtime.ts",
+          "name": "parseUploadResult"
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/settings-store.ts",
+          "name": "beginRosterRead"
+        },
+        {
+          "path": "packages/client/ui-plugin-market/src/client/presentation.ts",
+          "name": "displayDeclarations"
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/catalog-source.ts",
+          "name": "createCatalogSource"
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/index.ts",
+          "name": "settle"
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/schedule-format.ts",
+          "name": "orderScheduleRecords"
+        },
+        {
+          "path": "packages/client/ui-schedule/src/client/task-cron.ts",
+          "name": "cronElementAt"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/path-suffix.ts",
+          "name": "distinguishingPathSuffixes"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/derived.ts",
+          "name": "derive"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/toast/Toast.tsx",
+          "name": "ToastEntry"
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/host-read-store.ts",
+          "name": "HostReadPolicy",
+          "kind": "InterfaceDeclaration"
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/host-read-store.ts",
+          "name": "HostReadStore",
+          "kind": "ClassDeclaration"
+        }
+      ]
+    },
+    "jsx_shape": {
+      "expression_nodes": 828,
+      "expressions_with_embedded_jsx_text": 418,
+      "spread_props": 77,
+      "element_nodes": 1308,
+      "embedded_jsx_expression_examples": [
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+          "count": 3
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+          "count": 4
+        },
+        {
+          "path": "packages/client/ui-agent-preset/src/client/PresetGuideDialog.tsx",
+          "count": 1
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamBoard.tsx",
+          "count": 3
+        },
+        {
+          "path": "packages/client/ui-agent-team/src/client/TeamDisableConfirmation.tsx",
+          "count": 1
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ChangedFiles.tsx",
+          "count": 5
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/Deliverables.tsx",
+          "count": 2
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "count": 6
+        }
+      ]
+    },
+    "generated_snippet_examples": [
+      {
+        "generated_file": "types.generated.rs",
+        "generated_lines": "5-6",
+        "source": "packages/client/file-upload/src/client/contract.ts:7",
+        "snippet": "pub type FileUploadBody = BlobReadableStream;"
+      },
+      {
+        "generated_file": "types.generated.rs",
+        "generated_lines": "18-21",
+        "source": "packages/client/file-upload/src/client/contract.ts:16-54",
+        "snippet": "pub struct FileUploadService { /* empty */ }"
+      },
+      {
+        "generated_file": "types.generated.rs",
+        "generated_lines": "158-159",
+        "source": "packages/client/file-upload/src/types.ts:39",
+        "snippet": "pub type FileUploadReceiptId = Branded;"
+      },
+      {
+        "generated_file": "types.generated.rs",
+        "generated_lines": "254-255",
+        "source": "packages/client/ui-agent-preset/src/client/guide-locales.ts",
+        "snippet": "pub type PresetGuideKey = KeyofTypeofGuideEn;"
+      },
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_lines": "6-8 and 162-164",
+        "source": "multiple apply functions",
+        "snippet": "duplicate pub fn apply(...) -> () { todo!(...) } definitions"
+      }
+    ],
+    "semantic_pattern_scan": {
+      "branded_or_opaque_types": {
+        "matching_lines": 3,
+        "matching_files": 3,
+        "evidence": [
+          {
+            "path": "packages/client/file-upload/src/types.ts",
+            "line": 39,
+            "snippet": "export type FileUploadReceiptId = Branded<'file-upload-receipt-id'>"
+          },
+          {
+            "path": "packages/client/ui-sidebar-browser/src/types.ts",
+            "line": 5,
+            "snippet": "export type DesktopBrowserLeaseId = Branded<'DesktopBrowserLeaseId'>"
+          },
+          {
+            "path": "packages/client/ui-sidebar-right/src/client/tab-domain.ts",
+            "line": 46,
+            "snippet": "export type SidebarRightOccurrenceId = Branded<'SidebarRightOccurrenceId'>"
+          }
+        ]
+      },
+      "streams_workers_network": {
+        "matching_lines": 125,
+        "matching_files": 36,
+        "evidence": [
+          {
+            "path": "packages/client/file-upload/src/client/contract.ts",
+            "line": 7,
+            "snippet": "export type FileUploadBody = Blob | ReadableStream<Uint8Array>"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/contract.ts",
+            "line": 29,
+            "snippet": "data: Blob | Uint8Array | ReadableStream<Uint8Array>,"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 75,
+            "snippet": "* Self-contained Worker body; its string form becomes the Blob Worker source."
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 76,
+            "snippet": "* @param scope - Worker global used for requests and progress messages."
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 77,
+            "snippet": "* @param createXhr - XMLHttpRequest factory used for Blob progress."
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 78,
+            "snippet": "* @param doFetch - Fetch carrier used for one-shot ReadableStream bodies."
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 82,
+            "snippet": "createXhr: () => UploadXhr = () => new XMLHttpRequest(),"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 83,
+            "snippet": "doFetch: UploadWorkerFetch = (input, init) => fetch(input, init),"
+          }
+        ]
+      },
+      "plugin_registration_effects": {
+        "matching_lines": 312,
+        "matching_files": 57,
+        "evidence": [
+          {
+            "path": "packages/client/file-upload/src/index.ts",
+            "line": 75,
+            "snippet": "ctx.effect("
+          },
+          {
+            "path": "packages/client/file-upload/src/index.ts",
+            "line": 79,
+            "snippet": "ctx.effect("
+          },
+          {
+            "path": "packages/client/file-upload/src/index.ts",
+            "line": 80,
+            "snippet": "() => ctx.connection.fetch.register({"
+          },
+          {
+            "path": "packages/client/file-upload/src/index.ts",
+            "line": 88,
+            "snippet": "ctx.on('session/event', (session, event) => { this.observeSessionEvent(session, event) })"
+          },
+          {
+            "path": "packages/client/file-upload/src/index.ts",
+            "line": 89,
+            "snippet": "ctx.on('session/disposed', (session) => { this.stagedFiles.delete(session) })"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/index.ts",
+            "line": 83,
+            "snippet": "ctx.effect(() => async () => {"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/index.ts",
+            "line": 99,
+            "snippet": "const dispose = binding.ctx.effect(() => {"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/index.ts",
+            "line": 113,
+            "snippet": "ctx.effect(() => developerTools.subscribe(() => {"
+          }
+        ]
+      },
+      "localization_or_assets": {
+        "matching_lines": 2528,
+        "matching_files": 286,
+        "evidence": [
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetLabel.tsx",
+            "line": 19,
+            "snippet": "import { presetDisplayText } from './locales.ts'"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetLabel.tsx",
+            "line": 20,
+            "snippet": "import css from './AgentPresetLabel.module.css'"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetLabel.tsx",
+            "line": 63,
+            "snippet": "<span className={css.label} title={text?.description ?? t('headerHint')}>"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+            "line": 24,
+            "snippet": "import { presetDisplayText } from './locales.ts'"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+            "line": 26,
+            "snippet": "import css from './AgentPresetSeat.module.css'"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+            "line": 176,
+            "snippet": "<span className={css.itemDesc}>{text.description ?? t('noDescription')}</span>"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+            "line": 195,
+            "snippet": "title={(typeof state.error === 'object' ? state.error?.reason : state.error) ?? t('seatHint')}"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+            "line": 208,
+            "snippet": "text={t('switchRefused', { name: presetDisplayText(toast.error.preset, t).name, reason: toast.error.reason })}"
+          }
+        ]
+      },
+      "browser_persistence": {
+        "matching_lines": 18,
+        "matching_files": 6,
+        "evidence": [
+          {
+            "path": "packages/client/ui-schedule/src/client/recent-time-zones.ts",
+            "line": 17,
+            "snippet": "if (typeof localStorage === 'undefined') return defaults(system)"
+          },
+          {
+            "path": "packages/client/ui-schedule/src/client/recent-time-zones.ts",
+            "line": 19,
+            "snippet": "const raw = localStorage.getItem(STORAGE_KEY)"
+          },
+          {
+            "path": "packages/client/ui-schedule/src/client/recent-time-zones.ts",
+            "line": 38,
+            "snippet": "if (typeof localStorage !== 'undefined') {"
+          },
+          {
+            "path": "packages/client/ui-schedule/src/client/recent-time-zones.ts",
+            "line": 40,
+            "snippet": "localStorage.setItem(STORAGE_KEY, JSON.stringify(next))"
+          },
+          {
+            "path": "packages/client/ui-schedule/src/client/task-tab-bindings.ts",
+            "line": 187,
+            "snippet": "if (typeof localStorage === 'undefined') return new Map()"
+          },
+          {
+            "path": "packages/client/ui-schedule/src/client/task-tab-bindings.ts",
+            "line": 190,
+            "snippet": "raw = localStorage.getItem(PREFIX + sessionId)"
+          },
+          {
+            "path": "packages/client/ui-schedule/src/client/task-tab-bindings.ts",
+            "line": 214,
+            "snippet": "if (typeof localStorage === 'undefined') return"
+          },
+          {
+            "path": "packages/client/ui-schedule/src/client/task-tab-bindings.ts",
+            "line": 217,
+            "snippet": "if (kept.size === 0) localStorage.removeItem(key)"
+          }
+        ]
+      },
+      "typed_errors_and_catch": {
+        "matching_lines": 145,
+        "matching_files": 74,
+        "evidence": [
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 146,
+            "snippet": "})().catch((error: unknown) => {"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 149,
+            "snippet": "message: error instanceof Error ? error.message : String(error),"
+          },
+          {
+            "path": "packages/client/file-upload/src/http-route.ts",
+            "line": 52,
+            "snippet": "} catch (error) {"
+          },
+          {
+            "path": "packages/client/file-upload/src/http-route.ts",
+            "line": 60,
+            "snippet": "message: error instanceof Error ? error.message : String(error),"
+          },
+          {
+            "path": "packages/client/file-upload/src/index.ts",
+            "line": 240,
+            "snippet": "} catch (error) {"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/seat-store.ts",
+            "line": 255,
+            "snippet": "} catch (error) {"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/seat-store.ts",
+            "line": 256,
+            "snippet": "return refuse(error instanceof Error ? error.message : String(error))"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/section-store.ts",
+            "line": 27,
+            "snippet": "const message = (error: unknown): string => error instanceof Error ? error.message : String(error)"
+          }
+        ]
+      },
+      "event_maps_and_discriminators": {
+        "matching_lines": 9,
+        "matching_files": 6,
+        "evidence": [
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 282,
+            "snippet": "], { type: 'text/javascript' }))"
+          },
+          {
+            "path": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+            "line": 2,
+            "snippet": "import type { ProductEventMap } from '@deepseek-ai/dsh-client-product-analytics/client'"
+          },
+          {
+            "path": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+            "line": 75,
+            "snippet": "const popupClick = (button_name: ProductEventMap['onboarding_popup_click']['button_name']) => {"
+          },
+          {
+            "path": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+            "line": 82,
+            "snippet": "const click = (button_name: ProductEventMap['onboarding_page_click']['button_name']) => {"
+          },
+          {
+            "path": "packages/client/ui-sidebar/src/client/contract/slots.ts",
+            "line": 18,
+            "snippet": "import type { ProductEventMap } from '@deepseek-ai/dsh-client-product-analytics/client'"
+          },
+          {
+            "path": "packages/client/ui-sidebar/src/client/contract/slots.ts",
+            "line": 253,
+            "snippet": "trackEntryClick: (attributes: ProductEventMap['sidebar_menu_click']) => void"
+          },
+          {
+            "path": "packages/client/ui-sidebar-documentpreview/src/client/excel/parse.ts",
+            "line": 20,
+            "snippet": "const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))"
+          },
+          {
+            "path": "packages/client/ui-sidebar-documentpreview/src/client/html/HtmlBody.tsx",
+            "line": 50,
+            "snippet": "url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))"
+          }
+        ]
+      },
+      "wire_serialization_validation": {
+        "matching_lines": 309,
+        "matching_files": 67,
+        "evidence": [
+          {
+            "path": "packages/client/file-upload/src/client/contract.ts",
+            "line": 3,
+            "snippet": "import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/contract.ts",
+            "line": 33,
+            "snippet": "): Promise<RemoteResult<FileUploadValue>>"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/contract.ts",
+            "line": 53,
+            "snippet": "): Promise<RemoteResult<ImageUploadValue>>"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 7,
+            "snippet": "import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 36,
+            "snippet": "): Promise<RemoteResult<FileUploadValue>>"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 198,
+            "snippet": "): Promise<RemoteResult<FileUploadValue>> {"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 231,
+            "snippet": "): Promise<RemoteResult<ImageUploadValue>> {"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 334,
+            "snippet": "function parseUploadResult<T>(body: string, parseValue: (value: unknown) => T): RemoteResult<T> {"
+          }
+        ]
+      },
+      "lifecycle_disposal_timers_listeners": {
+        "matching_lines": 383,
+        "matching_files": 108,
+        "evidence": [
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 290,
+            "snippet": "request.signal?.removeEventListener('abort', abort)"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 296,
+            "snippet": "request.signal?.removeEventListener('abort', abort)"
+          },
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 320,
+            "snippet": "request.signal?.addEventListener('abort', abort, { once: true })"
+          },
+          {
+            "path": "packages/client/file-upload/src/index.ts",
+            "line": 50,
+            "snippet": "[Symbol.dispose](): void {"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+            "line": 132,
+            "snippet": "const done = window.setTimeout(() => {"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+            "line": 136,
+            "snippet": "return () => { window.clearTimeout(done) }"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/index.ts",
+            "line": 84,
+            "snippet": "await Promise.all([...boundSeatDisposers].map(dispose => dispose()))"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/index.ts",
+            "line": 99,
+            "snippet": "const dispose = binding.ctx.effect(() => {"
+          }
+        ]
+      },
+      "class_declarations": {
+        "matching_lines": 61,
+        "matching_files": 57,
+        "evidence": [
+          {
+            "path": "packages/client/file-upload/src/client/runtime.ts",
+            "line": 164,
+            "snippet": "export class FileUploadRuntime extends Service implements FileUploadService {"
+          },
+          {
+            "path": "packages/client/file-upload/src/index.ts",
+            "line": 41,
+            "snippet": "class PromptFileBindingGuard implements PromptFileBinding {"
+          },
+          {
+            "path": "packages/client/file-upload/src/index.ts",
+            "line": 58,
+            "snippet": "export class FileUploads extends TypertRemoteService {"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/seat-store.ts",
+            "line": 65,
+            "snippet": "export class AgentPresetSeatController {"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/section-store.ts",
+            "line": 30,
+            "snippet": "export class AgentPresetSectionController {"
+          },
+          {
+            "path": "packages/client/ui-agent-preset/src/client/settings-store.ts",
+            "line": 143,
+            "snippet": "export class AgentPresetSettingsController {"
+          },
+          {
+            "path": "packages/client/ui-deliverables/src/client/changes-diff.ts",
+            "line": 13,
+            "snippet": "export class ChangesDiffStore extends HostReadStore<ChangesDiffState> {"
+          },
+          {
+            "path": "packages/client/ui-deliverables/src/client/changes-summary.ts",
+            "line": 10,
+            "snippet": "export class ChangesSummaryStore extends HostReadStore<ChangesSummaryState> {"
+          }
+        ]
+      }
+    },
+    "oracle_tests": {
+      "test_files": 404,
+      "spec_files": 311,
+      "expected_fixture_files": 50,
+      "test_bytes": 4862558
+    },
+    "recorded_session_snapshots": {
+      "relevant_scenarios": 23,
+      "files": 113,
+      "bytes": 520416,
+      "scenarios": [
+        {
+          "scenario": "background-job-list",
+          "relevant_packages": [
+            "packages/client/ui-jobs"
+          ],
+          "files": 3,
+          "bytes": 962,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/background-job-list/running.expected.md",
+            "snapshots/web/background-job-list/settled.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/background-job-list/snapshot.yml"
+        },
+        {
+          "scenario": "changed-files-turn",
+          "relevant_packages": [
+            "packages/client/ui-deliverables"
+          ],
+          "files": 9,
+          "bytes": 72617,
+          "session_inputs": [
+            "snapshots/web/changed-files-turn/session.v3.jsonl",
+            "snapshots/web/changed-files-turn/session.v4.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/changed-files-turn/hover.expected.md",
+            "snapshots/web/changed-files-turn/preparing-edit-content.expected.md",
+            "snapshots/web/changed-files-turn/preparing-edit.expected.md",
+            "snapshots/web/changed-files-turn/preparing-write-content.expected.md",
+            "snapshots/web/changed-files-turn/preparing-write.expected.md",
+            "snapshots/web/changed-files-turn/ui.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/changed-files-turn/snapshot.yml"
+        },
+        {
+          "scenario": "creation-recommendations",
+          "relevant_packages": [
+            "packages/client/ui-plugin-recommendations",
+            "packages/client/ui-agent-preset"
+          ],
+          "files": 11,
+          "bytes": 88050,
+          "session_inputs": [
+            "snapshots/web/creation-recommendations/session.v4.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/creation-recommendations/custom-location.expected.md",
+            "snapshots/web/creation-recommendations/dismissed.expected.md",
+            "snapshots/web/creation-recommendations/expanded.expected.md",
+            "snapshots/web/creation-recommendations/info.expected.md",
+            "snapshots/web/creation-recommendations/location-menu.expected.md",
+            "snapshots/web/creation-recommendations/offered.expected.md",
+            "snapshots/web/creation-recommendations/options.expected.md",
+            "snapshots/web/creation-recommendations/system-prompt.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/creation-recommendations/snapshot.yml"
+        },
+        {
+          "scenario": "default-workspace",
+          "relevant_packages": [
+            "packages/client/ui-workspace"
+          ],
+          "files": 2,
+          "bytes": 1279,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/default-workspace/ui.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/default-workspace/snapshot.yml"
+        },
+        {
+          "scenario": "document-preview",
+          "relevant_packages": [
+            "packages/client/ui-sidebar-documentpreview"
+          ],
+          "files": 5,
+          "bytes": 4674,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/document-preview/applications-no-default.expected.md",
+            "snapshots/web/document-preview/applications.expected.md",
+            "snapshots/web/document-preview/document.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/document-preview/snapshot.yml"
+        },
+        {
+          "scenario": "excel-opc",
+          "relevant_packages": [
+            "packages/client/ui-sidebar-documentpreview"
+          ],
+          "files": 2,
+          "bytes": 1246,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/excel-opc/excel.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/excel-opc/snapshot.yml"
+        },
+        {
+          "scenario": "file-upload-round",
+          "relevant_packages": [
+            "packages/client/file-upload"
+          ],
+          "files": 8,
+          "bytes": 32505,
+          "session_inputs": [
+            "snapshots/web/file-upload-round/session.v2.jsonl",
+            "snapshots/web/file-upload-round/session.v3.jsonl",
+            "snapshots/web/file-upload-round/session.v4.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/file-upload-round/trajectory-status.expected.md",
+            "snapshots/web/file-upload-round/trajectory.expected.md",
+            "snapshots/web/file-upload-round/ui.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/file-upload-round/snapshot.yml"
+        },
+        {
+          "scenario": "minimal-preset",
+          "relevant_packages": [
+            "packages/client/ui-agent-preset"
+          ],
+          "files": 7,
+          "bytes": 16637,
+          "session_inputs": [
+            "snapshots/web/minimal-preset/session.v2.jsonl",
+            "snapshots/web/minimal-preset/session.v3.jsonl",
+            "snapshots/web/minimal-preset/session.v4.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/minimal-preset/system-prompt.expected.md",
+            "snapshots/web/minimal-preset/ui.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/minimal-preset/snapshot.yml"
+        },
+        {
+          "scenario": "navigation-panes",
+          "relevant_packages": [
+            "packages/client/ui-workspace",
+            "packages/client/ui-sidebar"
+          ],
+          "files": 8,
+          "bytes": 26921,
+          "session_inputs": [
+            "snapshots/web/navigation-panes/session.v2.jsonl",
+            "snapshots/web/navigation-panes/session.v3.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/navigation-panes/search-id-results.expected.md",
+            "snapshots/web/navigation-panes/search-results.expected.md",
+            "snapshots/web/navigation-panes/terminal-card.expected.md",
+            "snapshots/web/navigation-panes/timing.expected.md",
+            "snapshots/web/navigation-panes/trajectory.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/navigation-panes/snapshot.yml"
+        },
+        {
+          "scenario": "open-in-app-ssh",
+          "relevant_packages": [
+            "packages/client/ui-open-in-app"
+          ],
+          "files": 2,
+          "bytes": 434,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/open-in-app-ssh/header.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/open-in-app-ssh/snapshot.yml"
+        },
+        {
+          "scenario": "plugin-recommendations",
+          "relevant_packages": [
+            "packages/client/ui-plugin-recommendations"
+          ],
+          "files": 6,
+          "bytes": 71710,
+          "session_inputs": [
+            "snapshots/web/plugin-recommendations/session.v4.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/plugin-recommendations/dismissed.expected.md",
+            "snapshots/web/plugin-recommendations/offered.expected.md",
+            "snapshots/web/plugin-recommendations/system-prompt.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/plugin-recommendations/snapshot.yml"
+        },
+        {
+          "scenario": "present",
+          "relevant_packages": [
+            "packages/client/ui-deliverables"
+          ],
+          "files": 6,
+          "bytes": 82768,
+          "session_inputs": [
+            "snapshots/web/present/session.v2.jsonl",
+            "snapshots/web/present/session.v3.jsonl",
+            "snapshots/web/present/session.v4.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/present/mobile-open.expected.md",
+            "snapshots/web/present/ui.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/present/snapshot.yml"
+        },
+        {
+          "scenario": "present-after-closing-reply",
+          "relevant_packages": [
+            "packages/client/ui-deliverables"
+          ],
+          "files": 3,
+          "bytes": 2709,
+          "session_inputs": [
+            "snapshots/web/present-after-closing-reply/session.v4.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/present-after-closing-reply/ui.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/present-after-closing-reply/snapshot.yml"
+        },
+        {
+          "scenario": "preset-migration",
+          "relevant_packages": [
+            "packages/client/ui-agent-preset"
+          ],
+          "files": 3,
+          "bytes": 1140,
+          "session_inputs": [
+            "snapshots/web/preset-migration/session.1.v2.jsonl",
+            "snapshots/web/preset-migration/session.v2.jsonl"
+          ],
+          "expected_outputs": [],
+          "snapshot_config": "snapshots/web/preset-migration/snapshot.yml"
+        },
+        {
+          "scenario": "pwsh-terminal",
+          "relevant_packages": [
+            "packages/client/ui-sidebar-terminal"
+          ],
+          "files": 4,
+          "bytes": 6548,
+          "session_inputs": [
+            "snapshots/web/pwsh-terminal/session.v2.jsonl",
+            "snapshots/web/pwsh-terminal/session.v3.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/pwsh-terminal/terminal-card.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/pwsh-terminal/snapshot.yml"
+        },
+        {
+          "scenario": "schedule-catalog",
+          "relevant_packages": [
+            "packages/client/ui-schedule"
+          ],
+          "files": 6,
+          "bytes": 58980,
+          "session_inputs": [
+            "snapshots/web/schedule-catalog/session.v2.jsonl",
+            "snapshots/web/schedule-catalog/session.v3.jsonl"
+          ],
+          "expected_outputs": [
+            "snapshots/web/schedule-catalog/catalog.expected.md",
+            "snapshots/web/schedule-catalog/system-prompt.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/schedule-catalog/snapshot.yml"
+        },
+        {
+          "scenario": "sidebar-browser",
+          "relevant_packages": [
+            "packages/client/ui-sidebar-browser"
+          ],
+          "files": 2,
+          "bytes": 656,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/sidebar-browser/browser.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/sidebar-browser/snapshot.yml"
+        },
+        {
+          "scenario": "skill-tool-row",
+          "relevant_packages": [
+            "packages/client/ui-skill"
+          ],
+          "files": 2,
+          "bytes": 7113,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/skill-tool-row/ui.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/skill-tool-row/snapshot.yml"
+        },
+        {
+          "scenario": "subagent-conversation",
+          "relevant_packages": [
+            "packages/client/ui-subagent"
+          ],
+          "files": 11,
+          "bytes": 8220,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/subagent-conversation/branchless.expected.md",
+            "snapshots/web/subagent-conversation/catalog-push.expected.md",
+            "snapshots/web/subagent-conversation/disclosures.expected.md",
+            "snapshots/web/subagent-conversation/fork.expected.md",
+            "snapshots/web/subagent-conversation/nested.expected.md",
+            "snapshots/web/subagent-conversation/sidebar-chat.expected.md",
+            "snapshots/web/subagent-conversation/sidebar.expected.md",
+            "snapshots/web/subagent-conversation/tree.expected.md",
+            "snapshots/web/subagent-conversation/ui-expanded.expected.md",
+            "snapshots/web/subagent-conversation/ui.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/subagent-conversation/snapshot.yml"
+        },
+        {
+          "scenario": "subagent-fork-schedule",
+          "relevant_packages": [
+            "packages/client/ui-schedule",
+            "packages/client/ui-subagent"
+          ],
+          "files": 3,
+          "bytes": 32075,
+          "session_inputs": [
+            "snapshots/web/subagent-fork-schedule/session.1.v4.jsonl",
+            "snapshots/web/subagent-fork-schedule/session.v4.jsonl"
+          ],
+          "expected_outputs": [],
+          "snapshot_config": "snapshots/web/subagent-fork-schedule/snapshot.yml"
+        },
+        {
+          "scenario": "workflow-run",
+          "relevant_packages": [
+            "packages/client/ui-workflow-run"
+          ],
+          "files": 3,
+          "bytes": 1471,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/workflow-run/ui-live.expected.md",
+            "snapshots/web/workflow-run/ui.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/workflow-run/snapshot.yml"
+        },
+        {
+          "scenario": "workspace-management",
+          "relevant_packages": [
+            "packages/client/ui-workspace"
+          ],
+          "files": 4,
+          "bytes": 1116,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/workspace-management/directory-browser.expected.md",
+            "snapshots/web/workspace-management/new-session.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/workspace-management/snapshot.yml"
+        },
+        {
+          "scenario": "workspace-recency",
+          "relevant_packages": [
+            "packages/client/ui-workspace"
+          ],
+          "files": 3,
+          "bytes": 585,
+          "session_inputs": [],
+          "expected_outputs": [
+            "snapshots/web/workspace-recency/manual-blank.expected.md",
+            "snapshots/web/workspace-recency/sidebar.expected.md"
+          ],
+          "snapshot_config": "snapshots/web/workspace-recency/snapshot.yml"
+        }
+      ]
+    }
+  },
+  "packages": [
+    {
+      "package": "packages/client/file-upload",
+      "crate": "dsh-client-file-upload",
+      "target": "rust/crates/client/file-upload",
+      "target_scope": "rust/crates/client/file-upload/src/units/u167a",
+      "assigned_files": 8,
+      "pipeline_input_files": 8,
+      "asset_or_non_ts_files_excluded": 0,
+      "extracted_files": 8,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 986,
+      "source_bytes": 38168,
+      "imports": 35,
+      "type_only_imports": 23,
+      "export_entries": 20,
+      "exported_declarations": 20,
+      "interfaces": 16,
+      "enums": 0,
+      "type_aliases": 8,
+      "function_declarations": 15,
+      "classes": 3,
+      "class_method_members": 22,
+      "interface_property_members": 30,
+      "interface_nonproperty_members": 8,
+      "variable_statements": 3,
+      "variable_initializers": 3,
+      "variable_callable_initializers": 0,
+      "export_declarations": 3,
+      "export_assignments": 2,
+      "module_declarations": 2,
+      "functions_rendered": 15,
+      "type_blocks_rendered": 24,
+      "component_blocks_rendered": 0,
+      "jsx_roots": 0,
+      "jsx_element_nodes": 0,
+      "jsx_expression_nodes": 0,
+      "jsx_expressions_with_embedded_jsx_text": 0,
+      "jsx_spread_props": 0,
+      "excluded_files": [],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 100.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-agent-preset",
+      "crate": "dsh-client-ui-agent-preset",
+      "target": "rust/crates/client/ui-agent-preset",
+      "target_scope": "rust/crates/client/ui-agent-preset/src/units/u154a",
+      "assigned_files": 20,
+      "pipeline_input_files": 15,
+      "asset_or_non_ts_files_excluded": 5,
+      "extracted_files": 15,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 2524,
+      "source_bytes": 163591,
+      "imports": 83,
+      "type_only_imports": 44,
+      "export_entries": 55,
+      "exported_declarations": 55,
+      "interfaces": 11,
+      "enums": 0,
+      "type_aliases": 10,
+      "function_declarations": 19,
+      "classes": 3,
+      "class_method_members": 23,
+      "interface_property_members": 41,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 30,
+      "variable_initializers": 30,
+      "variable_callable_initializers": 1,
+      "export_declarations": 9,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 19,
+      "type_blocks_rendered": 21,
+      "component_blocks_rendered": 9,
+      "jsx_roots": 9,
+      "jsx_element_nodes": 31,
+      "jsx_expression_nodes": 20,
+      "jsx_expressions_with_embedded_jsx_text": 8,
+      "jsx_spread_props": 0,
+      "excluded_files": [
+        "packages/client/ui-agent-preset/src/client/AgentPresetLabel.module.css",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSection.module.css",
+        "packages/client/ui-agent-preset/src/client/CreatePluginMenuItem.module.css",
+        "packages/client/ui-agent-preset/src/client/PresetGuideDialog.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 75.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-agent-team",
+      "crate": "dsh-client-ui-agent-team",
+      "target": "rust/crates/client/ui-agent-team",
+      "target_scope": "rust/crates/client/ui-agent-team/src/units/u157a",
+      "assigned_files": 15,
+      "pipeline_input_files": 11,
+      "asset_or_non_ts_files_excluded": 4,
+      "extracted_files": 11,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 909,
+      "source_bytes": 43149,
+      "imports": 53,
+      "type_only_imports": 29,
+      "export_entries": 31,
+      "exported_declarations": 31,
+      "interfaces": 4,
+      "enums": 0,
+      "type_aliases": 9,
+      "function_declarations": 18,
+      "classes": 0,
+      "class_method_members": 0,
+      "interface_property_members": 7,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 15,
+      "variable_initializers": 15,
+      "variable_callable_initializers": 0,
+      "export_declarations": 3,
+      "export_assignments": 1,
+      "module_declarations": 3,
+      "functions_rendered": 18,
+      "type_blocks_rendered": 13,
+      "component_blocks_rendered": 11,
+      "jsx_roots": 11,
+      "jsx_element_nodes": 24,
+      "jsx_expression_nodes": 13,
+      "jsx_expressions_with_embedded_jsx_text": 4,
+      "jsx_spread_props": 3,
+      "excluded_files": [
+        "packages/client/ui-agent-team/src/client/TeamBoard.module.css",
+        "packages/client/ui-agent-team/src/client/TeamCommandRow.module.css",
+        "packages/client/ui-agent-team/src/client/TeamDisableConfirmation.module.css",
+        "packages/client/ui-agent-team/src/client/TeamModeToggle.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 73.33,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-deliverables",
+      "crate": "dsh-client-ui-deliverables",
+      "target": "rust/crates/client/ui-deliverables",
+      "target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "assigned_files": 27,
+      "pipeline_input_files": 22,
+      "asset_or_non_ts_files_excluded": 5,
+      "extracted_files": 22,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 2674,
+      "source_bytes": 134174,
+      "imports": 140,
+      "type_only_imports": 74,
+      "export_entries": 88,
+      "exported_declarations": 88,
+      "interfaces": 17,
+      "enums": 0,
+      "type_aliases": 13,
+      "function_declarations": 69,
+      "classes": 4,
+      "class_method_members": 17,
+      "interface_property_members": 46,
+      "interface_nonproperty_members": 2,
+      "variable_statements": 32,
+      "variable_initializers": 32,
+      "variable_callable_initializers": 2,
+      "export_declarations": 2,
+      "export_assignments": 1,
+      "module_declarations": 6,
+      "functions_rendered": 69,
+      "type_blocks_rendered": 30,
+      "component_blocks_rendered": 24,
+      "jsx_roots": 24,
+      "jsx_element_nodes": 56,
+      "jsx_expression_nodes": 42,
+      "jsx_expressions_with_embedded_jsx_text": 21,
+      "jsx_spread_props": 4,
+      "excluded_files": [
+        "packages/client/ui-deliverables/src/client/ChangedFiles.module.css",
+        "packages/client/ui-deliverables/src/client/Deliverables.module.css",
+        "packages/client/ui-deliverables/src/client/FileDiff.module.css",
+        "packages/client/ui-deliverables/src/client/PresentRow.module.css",
+        "packages/client/ui-deliverables/src/client/ReviewTab.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 81.48,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-file-actions",
+      "crate": "dsh-client-ui-file-actions",
+      "target": "rust/crates/client/ui-file-actions",
+      "target_scope": "rust/crates/client/ui-file-actions/src/units/u166a",
+      "assigned_files": 7,
+      "pipeline_input_files": 7,
+      "asset_or_non_ts_files_excluded": 0,
+      "extracted_files": 7,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 434,
+      "source_bytes": 21306,
+      "imports": 20,
+      "type_only_imports": 12,
+      "export_entries": 19,
+      "exported_declarations": 19,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 2,
+      "function_declarations": 4,
+      "classes": 1,
+      "class_method_members": 5,
+      "interface_property_members": 5,
+      "interface_nonproperty_members": 4,
+      "variable_statements": 9,
+      "variable_initializers": 9,
+      "variable_callable_initializers": 0,
+      "export_declarations": 1,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 4,
+      "type_blocks_rendered": 5,
+      "component_blocks_rendered": 0,
+      "jsx_roots": 0,
+      "jsx_element_nodes": 0,
+      "jsx_expression_nodes": 0,
+      "jsx_expressions_with_embedded_jsx_text": 0,
+      "jsx_spread_props": 0,
+      "excluded_files": [],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 100.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-file-drag",
+      "crate": "dsh-client-ui-file-drag",
+      "target": "rust/crates/client/ui-file-drag",
+      "target_scope": "rust/crates/client/ui-file-drag/src/units/u168a",
+      "assigned_files": 6,
+      "pipeline_input_files": 6,
+      "asset_or_non_ts_files_excluded": 0,
+      "extracted_files": 6,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 283,
+      "source_bytes": 12501,
+      "imports": 17,
+      "type_only_imports": 9,
+      "export_entries": 16,
+      "exported_declarations": 16,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 0,
+      "function_declarations": 3,
+      "classes": 1,
+      "class_method_members": 9,
+      "interface_property_members": 6,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 9,
+      "variable_initializers": 9,
+      "variable_callable_initializers": 0,
+      "export_declarations": 0,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 3,
+      "type_blocks_rendered": 3,
+      "component_blocks_rendered": 1,
+      "jsx_roots": 1,
+      "jsx_element_nodes": 1,
+      "jsx_expression_nodes": 0,
+      "jsx_expressions_with_embedded_jsx_text": 0,
+      "jsx_spread_props": 0,
+      "excluded_files": [],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 100.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-jobs",
+      "crate": "dsh-client-ui-jobs",
+      "target": "rust/crates/client/ui-jobs",
+      "target_scope": "rust/crates/client/ui-jobs/src/units/u158a",
+      "assigned_files": 8,
+      "pipeline_input_files": 7,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 7,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 1045,
+      "source_bytes": 45736,
+      "imports": 22,
+      "type_only_imports": 13,
+      "export_entries": 22,
+      "exported_declarations": 22,
+      "interfaces": 2,
+      "enums": 0,
+      "type_aliases": 7,
+      "function_declarations": 15,
+      "classes": 0,
+      "class_method_members": 0,
+      "interface_property_members": 7,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 14,
+      "variable_initializers": 14,
+      "variable_callable_initializers": 0,
+      "export_declarations": 1,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 15,
+      "type_blocks_rendered": 9,
+      "component_blocks_rendered": 6,
+      "jsx_roots": 6,
+      "jsx_element_nodes": 13,
+      "jsx_expression_nodes": 13,
+      "jsx_expressions_with_embedded_jsx_text": 2,
+      "jsx_spread_props": 1,
+      "excluded_files": [
+        "packages/client/ui-jobs/src/client/JobsSection.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 87.5,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-open-in-app",
+      "crate": "dsh-client-ui-open-in-app",
+      "target": "rust/crates/client/ui-open-in-app",
+      "target_scope": "rust/crates/client/ui-open-in-app/src/units/u169a",
+      "assigned_files": 19,
+      "pipeline_input_files": 18,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 18,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 1610,
+      "source_bytes": 78143,
+      "imports": 112,
+      "type_only_imports": 69,
+      "export_entries": 46,
+      "exported_declarations": 46,
+      "interfaces": 11,
+      "enums": 0,
+      "type_aliases": 15,
+      "function_declarations": 21,
+      "classes": 2,
+      "class_method_members": 16,
+      "interface_property_members": 38,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 16,
+      "variable_initializers": 16,
+      "variable_callable_initializers": 0,
+      "export_declarations": 5,
+      "export_assignments": 1,
+      "module_declarations": 3,
+      "functions_rendered": 21,
+      "type_blocks_rendered": 26,
+      "component_blocks_rendered": 15,
+      "jsx_roots": 15,
+      "jsx_element_nodes": 15,
+      "jsx_expression_nodes": 0,
+      "jsx_expressions_with_embedded_jsx_text": 0,
+      "jsx_spread_props": 2,
+      "excluded_files": [
+        "packages/client/ui-open-in-app/src/client/OpenTargetButton.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 94.74,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-plugin-manager",
+      "crate": "dsh-client-ui-plugin-manager",
+      "target": "rust/crates/client/ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u151a",
+      "assigned_files": 22,
+      "pipeline_input_files": 21,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 21,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 7763,
+      "source_bytes": 435003,
+      "imports": 111,
+      "type_only_imports": 58,
+      "export_entries": 94,
+      "exported_declarations": 94,
+      "interfaces": 37,
+      "enums": 0,
+      "type_aliases": 27,
+      "function_declarations": 102,
+      "classes": 4,
+      "class_method_members": 55,
+      "interface_property_members": 206,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 43,
+      "variable_initializers": 43,
+      "variable_callable_initializers": 1,
+      "export_declarations": 5,
+      "export_assignments": 1,
+      "module_declarations": 6,
+      "functions_rendered": 102,
+      "type_blocks_rendered": 64,
+      "component_blocks_rendered": 55,
+      "jsx_roots": 55,
+      "jsx_element_nodes": 168,
+      "jsx_expression_nodes": 143,
+      "jsx_expressions_with_embedded_jsx_text": 86,
+      "jsx_spread_props": 5,
+      "excluded_files": [
+        "packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 95.45,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-plugin-market",
+      "crate": "dsh-client-ui-plugin-market",
+      "target": "rust/crates/client/ui-plugin-market",
+      "target_scope": "rust/crates/client/ui-plugin-market/src/units/u157a",
+      "assigned_files": 10,
+      "pipeline_input_files": 9,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 9,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 2221,
+      "source_bytes": 108656,
+      "imports": 37,
+      "type_only_imports": 19,
+      "export_entries": 40,
+      "exported_declarations": 40,
+      "interfaces": 12,
+      "enums": 0,
+      "type_aliases": 12,
+      "function_declarations": 34,
+      "classes": 1,
+      "class_method_members": 18,
+      "interface_property_members": 55,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 21,
+      "variable_initializers": 21,
+      "variable_callable_initializers": 0,
+      "export_declarations": 2,
+      "export_assignments": 1,
+      "module_declarations": 3,
+      "functions_rendered": 34,
+      "type_blocks_rendered": 24,
+      "component_blocks_rendered": 20,
+      "jsx_roots": 20,
+      "jsx_element_nodes": 92,
+      "jsx_expression_nodes": 59,
+      "jsx_expressions_with_embedded_jsx_text": 29,
+      "jsx_spread_props": 1,
+      "excluded_files": [
+        "packages/client/ui-plugin-market/src/client/DiscoverSection.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 90.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-plugin-recommendations",
+      "crate": "dsh-client-ui-plugin-recommendations",
+      "target": "rust/crates/client/ui-plugin-recommendations",
+      "target_scope": "rust/crates/client/ui-plugin-recommendations/src/units/u153c",
+      "assigned_files": 8,
+      "pipeline_input_files": 7,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 7,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 449,
+      "source_bytes": 25851,
+      "imports": 22,
+      "type_only_imports": 13,
+      "export_entries": 16,
+      "exported_declarations": 16,
+      "interfaces": 1,
+      "enums": 0,
+      "type_aliases": 5,
+      "function_declarations": 5,
+      "classes": 0,
+      "class_method_members": 0,
+      "interface_property_members": 4,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 13,
+      "variable_initializers": 13,
+      "variable_callable_initializers": 0,
+      "export_declarations": 1,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 5,
+      "type_blocks_rendered": 6,
+      "component_blocks_rendered": 1,
+      "jsx_roots": 1,
+      "jsx_element_nodes": 6,
+      "jsx_expression_nodes": 9,
+      "jsx_expressions_with_embedded_jsx_text": 6,
+      "jsx_spread_props": 0,
+      "excluded_files": [
+        "packages/client/ui-plugin-recommendations/src/client/Card.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 87.5,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u148a",
+      "assigned_files": 58,
+      "pipeline_input_files": 49,
+      "asset_or_non_ts_files_excluded": 9,
+      "extracted_files": 49,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 8465,
+      "source_bytes": 446371,
+      "imports": 287,
+      "type_only_imports": 129,
+      "export_entries": 201,
+      "exported_declarations": 201,
+      "interfaces": 51,
+      "enums": 0,
+      "type_aliases": 53,
+      "function_declarations": 131,
+      "classes": 1,
+      "class_method_members": 8,
+      "interface_property_members": 167,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 69,
+      "variable_initializers": 69,
+      "variable_callable_initializers": 3,
+      "export_declarations": 0,
+      "export_assignments": 1,
+      "module_declarations": 5,
+      "functions_rendered": 131,
+      "type_blocks_rendered": 104,
+      "component_blocks_rendered": 53,
+      "jsx_roots": 53,
+      "jsx_element_nodes": 182,
+      "jsx_expression_nodes": 83,
+      "jsx_expressions_with_embedded_jsx_text": 51,
+      "jsx_spread_props": 12,
+      "excluded_files": [
+        "packages/client/ui-schedule/src/client/ClockPicker.module.css",
+        "packages/client/ui-schedule/src/client/DatePicker.module.css",
+        "packages/client/ui-schedule/src/client/PickerPopover.module.css",
+        "packages/client/ui-schedule/src/client/ScheduleCatalogAction.module.css",
+        "packages/client/ui-schedule/src/client/ScheduleCreateCard.module.css",
+        "packages/client/ui-schedule/src/client/ScheduleTurnCard.module.css",
+        "packages/client/ui-schedule/src/client/SessionScheduleMark.module.css",
+        "packages/client/ui-schedule/src/client/TaskManagerPage.module.css",
+        "packages/client/ui-schedule/src/client/TaskMenu.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 84.48,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-settings",
+      "crate": "dsh-client-ui-settings",
+      "target": "rust/crates/client/ui-settings",
+      "target_scope": "rust/crates/client/ui-settings/src/units/u155a",
+      "assigned_files": 11,
+      "pipeline_input_files": 11,
+      "asset_or_non_ts_files_excluded": 0,
+      "extracted_files": 11,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 1114,
+      "source_bytes": 46369,
+      "imports": 37,
+      "type_only_imports": 22,
+      "export_entries": 29,
+      "exported_declarations": 29,
+      "interfaces": 17,
+      "enums": 0,
+      "type_aliases": 1,
+      "function_declarations": 4,
+      "classes": 5,
+      "class_method_members": 34,
+      "interface_property_members": 34,
+      "interface_nonproperty_members": 9,
+      "variable_statements": 5,
+      "variable_initializers": 5,
+      "variable_callable_initializers": 0,
+      "export_declarations": 6,
+      "export_assignments": 1,
+      "module_declarations": 5,
+      "functions_rendered": 4,
+      "type_blocks_rendered": 18,
+      "component_blocks_rendered": 0,
+      "jsx_roots": 0,
+      "jsx_element_nodes": 0,
+      "jsx_expression_nodes": 0,
+      "jsx_expressions_with_embedded_jsx_text": 0,
+      "jsx_spread_props": 0,
+      "excluded_files": [],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 100.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "crate": "dsh-client-ui-settings-account",
+      "target": "rust/crates/client/ui-settings-account",
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152a",
+      "assigned_files": 50,
+      "pipeline_input_files": 42,
+      "asset_or_non_ts_files_excluded": 8,
+      "extracted_files": 42,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 3069,
+      "source_bytes": 173582,
+      "imports": 190,
+      "type_only_imports": 79,
+      "export_entries": 88,
+      "exported_declarations": 88,
+      "interfaces": 18,
+      "enums": 0,
+      "type_aliases": 13,
+      "function_declarations": 34,
+      "classes": 3,
+      "class_method_members": 25,
+      "interface_property_members": 65,
+      "interface_nonproperty_members": 14,
+      "variable_statements": 27,
+      "variable_initializers": 27,
+      "variable_callable_initializers": 0,
+      "export_declarations": 5,
+      "export_assignments": 1,
+      "module_declarations": 5,
+      "functions_rendered": 34,
+      "type_blocks_rendered": 31,
+      "component_blocks_rendered": 27,
+      "jsx_roots": 27,
+      "jsx_element_nodes": 120,
+      "jsx_expression_nodes": 65,
+      "jsx_expressions_with_embedded_jsx_text": 24,
+      "jsx_spread_props": 1,
+      "excluded_files": [
+        "packages/client/ui-settings-account/src/client/AccountAvatar.module.css",
+        "packages/client/ui-settings-account/src/client/AccountMenu.module.css",
+        "packages/client/ui-settings-account/src/client/AccountNotices.module.css",
+        "packages/client/ui-settings-account/src/client/AccountSection.module.css",
+        "packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css",
+        "packages/client/ui-settings-account/src/client/OnboardingSurface.module.css",
+        "packages/client/ui-settings-account/src/client/PlatformOverlay.module.css",
+        "packages/client/ui-settings-account/src/client/SignInDialog.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 84.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-settings-agent-loop",
+      "crate": "dsh-client-ui-settings-agent-loop",
+      "target": "rust/crates/client/ui-settings-agent-loop",
+      "target_scope": "rust/crates/client/ui-settings-agent-loop/src/units/u153c",
+      "assigned_files": 7,
+      "pipeline_input_files": 7,
+      "asset_or_non_ts_files_excluded": 0,
+      "extracted_files": 7,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 324,
+      "source_bytes": 15432,
+      "imports": 17,
+      "type_only_imports": 10,
+      "export_entries": 21,
+      "exported_declarations": 21,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 2,
+      "function_declarations": 4,
+      "classes": 1,
+      "class_method_members": 4,
+      "interface_property_members": 3,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 11,
+      "variable_initializers": 11,
+      "variable_callable_initializers": 0,
+      "export_declarations": 3,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 4,
+      "type_blocks_rendered": 5,
+      "component_blocks_rendered": 1,
+      "jsx_roots": 1,
+      "jsx_element_nodes": 2,
+      "jsx_expression_nodes": 0,
+      "jsx_expressions_with_embedded_jsx_text": 0,
+      "jsx_spread_props": 1,
+      "excluded_files": [],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 100.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-settings-general",
+      "crate": "dsh-client-ui-settings-general",
+      "target": "rust/crates/client/ui-settings-general",
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158a",
+      "assigned_files": 30,
+      "pipeline_input_files": 21,
+      "asset_or_non_ts_files_excluded": 9,
+      "extracted_files": 21,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 2059,
+      "source_bytes": 113645,
+      "imports": 98,
+      "type_only_imports": 51,
+      "export_entries": 57,
+      "exported_declarations": 57,
+      "interfaces": 14,
+      "enums": 0,
+      "type_aliases": 19,
+      "function_declarations": 22,
+      "classes": 3,
+      "class_method_members": 14,
+      "interface_property_members": 31,
+      "interface_nonproperty_members": 10,
+      "variable_statements": 14,
+      "variable_initializers": 14,
+      "variable_callable_initializers": 0,
+      "export_declarations": 6,
+      "export_assignments": 1,
+      "module_declarations": 3,
+      "functions_rendered": 22,
+      "type_blocks_rendered": 33,
+      "component_blocks_rendered": 22,
+      "jsx_roots": 22,
+      "jsx_element_nodes": 54,
+      "jsx_expression_nodes": 29,
+      "jsx_expressions_with_embedded_jsx_text": 8,
+      "jsx_spread_props": 2,
+      "excluded_files": [
+        "packages/client/ui-settings-general/src/client/CurrentVersionRow.module.css",
+        "packages/client/ui-settings-general/src/client/DesktopChannelRow.module.css",
+        "packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.module.css",
+        "packages/client/ui-settings-general/src/client/DeveloperToolsRow.module.css",
+        "packages/client/ui-settings-general/src/client/GeneralSection.module.css",
+        "packages/client/ui-settings-general/src/client/HostReleasePrompt.module.css",
+        "packages/client/ui-settings-general/src/client/SettingsDocumentAction.module.css",
+        "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+        "packages/client/ui-settings-general/src/client/chrome.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 70.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-settings-models",
+      "crate": "dsh-client-ui-settings-models",
+      "target": "rust/crates/client/ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u150a",
+      "assigned_files": 34,
+      "pipeline_input_files": 30,
+      "asset_or_non_ts_files_excluded": 4,
+      "extracted_files": 30,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 6472,
+      "source_bytes": 324365,
+      "imports": 174,
+      "type_only_imports": 90,
+      "export_entries": 97,
+      "exported_declarations": 97,
+      "interfaces": 36,
+      "enums": 0,
+      "type_aliases": 22,
+      "function_declarations": 75,
+      "classes": 2,
+      "class_method_members": 10,
+      "interface_property_members": 206,
+      "interface_nonproperty_members": 4,
+      "variable_statements": 37,
+      "variable_initializers": 37,
+      "variable_callable_initializers": 1,
+      "export_declarations": 5,
+      "export_assignments": 1,
+      "module_declarations": 4,
+      "functions_rendered": 75,
+      "type_blocks_rendered": 58,
+      "component_blocks_rendered": 25,
+      "jsx_roots": 25,
+      "jsx_element_nodes": 110,
+      "jsx_expression_nodes": 82,
+      "jsx_expressions_with_embedded_jsx_text": 40,
+      "jsx_spread_props": 8,
+      "excluded_files": [
+        "packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.module.css",
+        "packages/client/ui-settings-models/src/client/ModelsSection.module.css",
+        "packages/client/ui-settings-models/src/client/OnboardingModal.module.css",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 88.24,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-settings-session-log",
+      "crate": "dsh-client-ui-settings-session-log",
+      "target": "rust/crates/client/ui-settings-session-log",
+      "target_scope": "rust/crates/client/ui-settings-session-log/src/units/u152c",
+      "assigned_files": 8,
+      "pipeline_input_files": 7,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 7,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 222,
+      "source_bytes": 9077,
+      "imports": 17,
+      "type_only_imports": 10,
+      "export_entries": 17,
+      "exported_declarations": 17,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 1,
+      "function_declarations": 4,
+      "classes": 1,
+      "class_method_members": 3,
+      "interface_property_members": 5,
+      "interface_nonproperty_members": 2,
+      "variable_statements": 9,
+      "variable_initializers": 9,
+      "variable_callable_initializers": 0,
+      "export_declarations": 0,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 4,
+      "type_blocks_rendered": 4,
+      "component_blocks_rendered": 2,
+      "jsx_roots": 2,
+      "jsx_element_nodes": 6,
+      "jsx_expression_nodes": 2,
+      "jsx_expressions_with_embedded_jsx_text": 0,
+      "jsx_spread_props": 1,
+      "excluded_files": [
+        "packages/client/ui-settings-session-log/src/client/UploadRow.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 87.5,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-settings-shell",
+      "crate": "dsh-client-ui-settings-shell",
+      "target": "rust/crates/client/ui-settings-shell",
+      "target_scope": "rust/crates/client/ui-settings-shell/src/units/u159b",
+      "assigned_files": 7,
+      "pipeline_input_files": 7,
+      "asset_or_non_ts_files_excluded": 0,
+      "extracted_files": 7,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 362,
+      "source_bytes": 17415,
+      "imports": 17,
+      "type_only_imports": 10,
+      "export_entries": 22,
+      "exported_declarations": 22,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 2,
+      "function_declarations": 4,
+      "classes": 1,
+      "class_method_members": 4,
+      "interface_property_members": 5,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 12,
+      "variable_initializers": 12,
+      "variable_callable_initializers": 0,
+      "export_declarations": 3,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 4,
+      "type_blocks_rendered": 5,
+      "component_blocks_rendered": 1,
+      "jsx_roots": 1,
+      "jsx_element_nodes": 3,
+      "jsx_expression_nodes": 0,
+      "jsx_expressions_with_embedded_jsx_text": 0,
+      "jsx_spread_props": 2,
+      "excluded_files": [],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 100.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-settings-subagent",
+      "crate": "dsh-client-ui-settings-subagent",
+      "target": "rust/crates/client/ui-settings-subagent",
+      "target_scope": "rust/crates/client/ui-settings-subagent/src/units/u159b",
+      "assigned_files": 14,
+      "pipeline_input_files": 11,
+      "asset_or_non_ts_files_excluded": 3,
+      "extracted_files": 11,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 1203,
+      "source_bytes": 61448,
+      "imports": 39,
+      "type_only_imports": 20,
+      "export_entries": 37,
+      "exported_declarations": 37,
+      "interfaces": 9,
+      "enums": 0,
+      "type_aliases": 4,
+      "function_declarations": 12,
+      "classes": 2,
+      "class_method_members": 23,
+      "interface_property_members": 33,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 12,
+      "variable_initializers": 12,
+      "variable_callable_initializers": 0,
+      "export_declarations": 5,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 12,
+      "type_blocks_rendered": 13,
+      "component_blocks_rendered": 4,
+      "jsx_roots": 4,
+      "jsx_element_nodes": 16,
+      "jsx_expression_nodes": 9,
+      "jsx_expressions_with_embedded_jsx_text": 5,
+      "jsx_spread_props": 2,
+      "excluded_files": [
+        "packages/client/ui-settings-subagent/src/client/SubagentCard.module.css",
+        "packages/client/ui-settings-subagent/src/client/SubagentLimitsFields.module.css",
+        "packages/client/ui-settings-subagent/src/client/SubagentModelSelectionFields.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 78.57,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-settings-web-search",
+      "crate": "dsh-client-ui-settings-web-search",
+      "target": "rust/crates/client/ui-settings-web-search",
+      "target_scope": "rust/crates/client/ui-settings-web-search/src/units/u160c",
+      "assigned_files": 8,
+      "pipeline_input_files": 7,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 7,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 1476,
+      "source_bytes": 75592,
+      "imports": 23,
+      "type_only_imports": 12,
+      "export_entries": 37,
+      "exported_declarations": 37,
+      "interfaces": 11,
+      "enums": 0,
+      "type_aliases": 11,
+      "function_declarations": 10,
+      "classes": 1,
+      "class_method_members": 25,
+      "interface_property_members": 49,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 23,
+      "variable_initializers": 23,
+      "variable_callable_initializers": 0,
+      "export_declarations": 3,
+      "export_assignments": 1,
+      "module_declarations": 2,
+      "functions_rendered": 10,
+      "type_blocks_rendered": 22,
+      "component_blocks_rendered": 6,
+      "jsx_roots": 6,
+      "jsx_element_nodes": 21,
+      "jsx_expression_nodes": 14,
+      "jsx_expressions_with_embedded_jsx_text": 7,
+      "jsx_spread_props": 0,
+      "excluded_files": [
+        "packages/client/ui-settings-web-search/src/client/WebSearchCard.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 87.5,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-sidebar",
+      "crate": "dsh-client-ui-sidebar",
+      "target": "rust/crates/client/ui-sidebar",
+      "target_scope": "rust/crates/client/ui-sidebar/src/units/u168a",
+      "assigned_files": 13,
+      "pipeline_input_files": 11,
+      "asset_or_non_ts_files_excluded": 2,
+      "extracted_files": 11,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 1302,
+      "source_bytes": 58865,
+      "imports": 41,
+      "type_only_imports": 24,
+      "export_entries": 39,
+      "exported_declarations": 39,
+      "interfaces": 17,
+      "enums": 0,
+      "type_aliases": 7,
+      "function_declarations": 17,
+      "classes": 0,
+      "class_method_members": 0,
+      "interface_property_members": 29,
+      "interface_nonproperty_members": 1,
+      "variable_statements": 19,
+      "variable_initializers": 19,
+      "variable_callable_initializers": 1,
+      "export_declarations": 2,
+      "export_assignments": 1,
+      "module_declarations": 4,
+      "functions_rendered": 17,
+      "type_blocks_rendered": 24,
+      "component_blocks_rendered": 5,
+      "jsx_roots": 5,
+      "jsx_element_nodes": 22,
+      "jsx_expression_nodes": 22,
+      "jsx_expressions_with_embedded_jsx_text": 9,
+      "jsx_spread_props": 0,
+      "excluded_files": [
+        "packages/client/ui-sidebar/src/client/HeaderLeadingControls.module.css",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 84.62,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-sidebar-browser",
+      "crate": "dsh-client-ui-sidebar-browser",
+      "target": "rust/crates/client/ui-sidebar-browser",
+      "target_scope": "rust/crates/client/ui-sidebar-browser/src/units/u169b",
+      "assigned_files": 25,
+      "pipeline_input_files": 24,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 24,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 1841,
+      "source_bytes": 84666,
+      "imports": 87,
+      "type_only_imports": 51,
+      "export_entries": 65,
+      "exported_declarations": 65,
+      "interfaces": 22,
+      "enums": 0,
+      "type_aliases": 13,
+      "function_declarations": 16,
+      "classes": 6,
+      "class_method_members": 71,
+      "interface_property_members": 55,
+      "interface_nonproperty_members": 29,
+      "variable_statements": 15,
+      "variable_initializers": 15,
+      "variable_callable_initializers": 0,
+      "export_declarations": 9,
+      "export_assignments": 1,
+      "module_declarations": 3,
+      "functions_rendered": 16,
+      "type_blocks_rendered": 35,
+      "component_blocks_rendered": 3,
+      "jsx_roots": 3,
+      "jsx_element_nodes": 20,
+      "jsx_expression_nodes": 10,
+      "jsx_expressions_with_embedded_jsx_text": 9,
+      "jsx_spread_props": 0,
+      "excluded_files": [
+        "packages/client/ui-sidebar-browser/src/client/view/Browser.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 96.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-sidebar-documentpreview",
+      "crate": "dsh-client-ui-sidebar-documentpreview",
+      "target": "rust/crates/client/ui-sidebar-documentpreview",
+      "target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "assigned_files": 97,
+      "pipeline_input_files": 85,
+      "asset_or_non_ts_files_excluded": 12,
+      "extracted_files": 85,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 6568,
+      "source_bytes": 306966,
+      "imports": 374,
+      "type_only_imports": 174,
+      "export_entries": 262,
+      "exported_declarations": 262,
+      "interfaces": 39,
+      "enums": 0,
+      "type_aliases": 60,
+      "function_declarations": 117,
+      "classes": 6,
+      "class_method_members": 18,
+      "interface_property_members": 118,
+      "interface_nonproperty_members": 2,
+      "variable_statements": 122,
+      "variable_initializers": 122,
+      "variable_callable_initializers": 8,
+      "export_declarations": 10,
+      "export_assignments": 1,
+      "module_declarations": 18,
+      "functions_rendered": 117,
+      "type_blocks_rendered": 99,
+      "component_blocks_rendered": 44,
+      "jsx_roots": 44,
+      "jsx_element_nodes": 84,
+      "jsx_expression_nodes": 44,
+      "jsx_expressions_with_embedded_jsx_text": 19,
+      "jsx_spread_props": 8,
+      "excluded_files": [
+        "packages/client/ui-sidebar-documentpreview/src/client/LoadingIndicator.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/code/CodeBody.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/excel/ExcelBody.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/html/HtmlBody.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/image/ImageBody.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/markdown/MarkdownBody.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/markdown/frontmatter-fields.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/office/FontNotice.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/office/OfficeBody.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/pdf/PdfBody.module.css",
+        "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 87.63,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-sidebar-files",
+      "crate": "dsh-client-ui-sidebar-files",
+      "target": "rust/crates/client/ui-sidebar-files",
+      "target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "assigned_files": 23,
+      "pipeline_input_files": 21,
+      "asset_or_non_ts_files_excluded": 2,
+      "extracted_files": 21,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 4077,
+      "source_bytes": 198873,
+      "imports": 125,
+      "type_only_imports": 67,
+      "export_entries": 91,
+      "exported_declarations": 91,
+      "interfaces": 24,
+      "enums": 0,
+      "type_aliases": 17,
+      "function_declarations": 60,
+      "classes": 1,
+      "class_method_members": 12,
+      "interface_property_members": 114,
+      "interface_nonproperty_members": 3,
+      "variable_statements": 28,
+      "variable_initializers": 28,
+      "variable_callable_initializers": 0,
+      "export_declarations": 10,
+      "export_assignments": 1,
+      "module_declarations": 7,
+      "functions_rendered": 60,
+      "type_blocks_rendered": 41,
+      "component_blocks_rendered": 18,
+      "jsx_roots": 18,
+      "jsx_element_nodes": 62,
+      "jsx_expression_nodes": 38,
+      "jsx_expressions_with_embedded_jsx_text": 21,
+      "jsx_spread_props": 3,
+      "excluded_files": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css",
+        "packages/client/ui-sidebar-files/src/client/FilesBody.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 91.3,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-sidebar-right",
+      "crate": "dsh-client-ui-sidebar-right",
+      "target": "rust/crates/client/ui-sidebar-right",
+      "target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161a",
+      "assigned_files": 34,
+      "pipeline_input_files": 31,
+      "asset_or_non_ts_files_excluded": 3,
+      "extracted_files": 31,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 4794,
+      "source_bytes": 232689,
+      "imports": 180,
+      "type_only_imports": 109,
+      "export_entries": 111,
+      "exported_declarations": 111,
+      "interfaces": 47,
+      "enums": 0,
+      "type_aliases": 25,
+      "function_declarations": 65,
+      "classes": 6,
+      "class_method_members": 77,
+      "interface_property_members": 171,
+      "interface_nonproperty_members": 21,
+      "variable_statements": 30,
+      "variable_initializers": 30,
+      "variable_callable_initializers": 2,
+      "export_declarations": 14,
+      "export_assignments": 1,
+      "module_declarations": 5,
+      "functions_rendered": 65,
+      "type_blocks_rendered": 72,
+      "component_blocks_rendered": 21,
+      "jsx_roots": 21,
+      "jsx_element_nodes": 46,
+      "jsx_expression_nodes": 15,
+      "jsx_expressions_with_embedded_jsx_text": 6,
+      "jsx_spread_props": 3,
+      "excluded_files": [
+        "packages/client/ui-sidebar-right/src/client/shell/ExpandButton.module.css",
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 91.18,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-sidebar-terminal",
+      "crate": "dsh-client-ui-sidebar-terminal",
+      "target": "rust/crates/client/ui-sidebar-terminal",
+      "target_scope": "rust/crates/client/ui-sidebar-terminal/src/units/u168c",
+      "assigned_files": 19,
+      "pipeline_input_files": 15,
+      "asset_or_non_ts_files_excluded": 4,
+      "extracted_files": 15,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 1034,
+      "source_bytes": 61307,
+      "imports": 70,
+      "type_only_imports": 45,
+      "export_entries": 28,
+      "exported_declarations": 28,
+      "interfaces": 6,
+      "enums": 0,
+      "type_aliases": 3,
+      "function_declarations": 18,
+      "classes": 1,
+      "class_method_members": 5,
+      "interface_property_members": 10,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 16,
+      "variable_initializers": 16,
+      "variable_callable_initializers": 1,
+      "export_declarations": 0,
+      "export_assignments": 1,
+      "module_declarations": 4,
+      "functions_rendered": 18,
+      "type_blocks_rendered": 9,
+      "component_blocks_rendered": 9,
+      "jsx_roots": 9,
+      "jsx_element_nodes": 22,
+      "jsx_expression_nodes": 14,
+      "jsx_expressions_with_embedded_jsx_text": 8,
+      "jsx_spread_props": 1,
+      "excluded_files": [
+        "packages/client/ui-sidebar-terminal/src/client/TerminalCleanup.module.css",
+        "packages/client/ui-sidebar-terminal/src/client/TerminalGuide.module.css",
+        "packages/client/ui-sidebar-terminal/src/client/TerminalTitle.module.css",
+        "packages/client/ui-sidebar-terminal/src/client/terminal.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 78.95,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-skill",
+      "crate": "dsh-client-ui-skill",
+      "target": "rust/crates/client/ui-skill",
+      "target_scope": "rust/crates/client/ui-skill/src/units/u154c",
+      "assigned_files": 9,
+      "pipeline_input_files": 8,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 8,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 630,
+      "source_bytes": 26212,
+      "imports": 25,
+      "type_only_imports": 14,
+      "export_entries": 17,
+      "exported_declarations": 17,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 4,
+      "function_declarations": 11,
+      "classes": 0,
+      "class_method_members": 0,
+      "interface_property_members": 8,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 11,
+      "variable_initializers": 11,
+      "variable_callable_initializers": 0,
+      "export_declarations": 1,
+      "export_assignments": 1,
+      "module_declarations": 5,
+      "functions_rendered": 11,
+      "type_blocks_rendered": 7,
+      "component_blocks_rendered": 7,
+      "jsx_roots": 7,
+      "jsx_element_nodes": 21,
+      "jsx_expression_nodes": 8,
+      "jsx_expressions_with_embedded_jsx_text": 2,
+      "jsx_spread_props": 3,
+      "excluded_files": [
+        "packages/client/ui-skill/src/client/SkillRow.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 88.89,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-subagent",
+      "crate": "dsh-client-ui-subagent",
+      "target": "rust/crates/client/ui-subagent",
+      "target_scope": "rust/crates/client/ui-subagent/src/units/u156a",
+      "assigned_files": 16,
+      "pipeline_input_files": 12,
+      "asset_or_non_ts_files_excluded": 4,
+      "extracted_files": 12,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 2100,
+      "source_bytes": 90106,
+      "imports": 72,
+      "type_only_imports": 42,
+      "export_entries": 56,
+      "exported_declarations": 56,
+      "interfaces": 11,
+      "enums": 0,
+      "type_aliases": 13,
+      "function_declarations": 46,
+      "classes": 0,
+      "class_method_members": 0,
+      "interface_property_members": 52,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 15,
+      "variable_initializers": 15,
+      "variable_callable_initializers": 0,
+      "export_declarations": 5,
+      "export_assignments": 1,
+      "module_declarations": 5,
+      "functions_rendered": 46,
+      "type_blocks_rendered": 24,
+      "component_blocks_rendered": 14,
+      "jsx_roots": 14,
+      "jsx_element_nodes": 25,
+      "jsx_expression_nodes": 17,
+      "jsx_expressions_with_embedded_jsx_text": 7,
+      "jsx_spread_props": 1,
+      "excluded_files": [
+        "packages/client/ui-subagent/src/client/SubagentCatalog.module.css",
+        "packages/client/ui-subagent/src/client/SubagentReadOnlyComposer.module.css",
+        "packages/client/ui-subagent/src/client/sidebar-chat/SessionDropZone.module.css",
+        "packages/client/ui-subagent/src/client/sidebar-chat/SidebarChat.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 75.0,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-workflow-run",
+      "crate": "dsh-client-ui-workflow-run",
+      "target": "rust/crates/client/ui-workflow-run",
+      "target_scope": "rust/crates/client/ui-workflow-run/src/units/u156c",
+      "assigned_files": 8,
+      "pipeline_input_files": 7,
+      "asset_or_non_ts_files_excluded": 1,
+      "extracted_files": 7,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 931,
+      "source_bytes": 34381,
+      "imports": 28,
+      "type_only_imports": 20,
+      "export_entries": 22,
+      "exported_declarations": 22,
+      "interfaces": 9,
+      "enums": 0,
+      "type_aliases": 6,
+      "function_declarations": 30,
+      "classes": 0,
+      "class_method_members": 0,
+      "interface_property_members": 21,
+      "interface_nonproperty_members": 0,
+      "variable_statements": 12,
+      "variable_initializers": 12,
+      "variable_callable_initializers": 1,
+      "export_declarations": 0,
+      "export_assignments": 1,
+      "module_declarations": 4,
+      "functions_rendered": 30,
+      "type_blocks_rendered": 15,
+      "component_blocks_rendered": 7,
+      "jsx_roots": 7,
+      "jsx_element_nodes": 15,
+      "jsx_expression_nodes": 7,
+      "jsx_expressions_with_embedded_jsx_text": 2,
+      "jsx_spread_props": 1,
+      "excluded_files": [
+        "packages/client/ui-workflow-run/src/client/WorkflowRunPanel.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 87.5,
+      "pipeline_input_extraction_pct": 100.0
+    },
+    {
+      "package": "packages/client/ui-workspace",
+      "crate": "dsh-client-ui-workspace",
+      "target": "rust/crates/client/ui-workspace",
+      "target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "assigned_files": 31,
+      "pipeline_input_files": 28,
+      "asset_or_non_ts_files_excluded": 3,
+      "extracted_files": 28,
+      "missing_extracted_files": 0,
+      "unexpected_extracted_files": 0,
+      "extraction_failures": 0,
+      "source_lines": 7205,
+      "source_bytes": 336626,
+      "imports": 182,
+      "type_only_imports": 111,
+      "export_entries": 123,
+      "exported_declarations": 123,
+      "interfaces": 43,
+      "enums": 0,
+      "type_aliases": 47,
+      "function_declarations": 90,
+      "classes": 3,
+      "class_method_members": 34,
+      "interface_property_members": 143,
+      "interface_nonproperty_members": 13,
+      "variable_statements": 23,
+      "variable_initializers": 23,
+      "variable_callable_initializers": 1,
+      "export_declarations": 4,
+      "export_assignments": 1,
+      "module_declarations": 9,
+      "functions_rendered": 90,
+      "type_blocks_rendered": 90,
+      "component_blocks_rendered": 33,
+      "jsx_roots": 33,
+      "jsx_element_nodes": 71,
+      "jsx_expression_nodes": 70,
+      "jsx_expressions_with_embedded_jsx_text": 44,
+      "jsx_spread_props": 12,
+      "excluded_files": [
+        "packages/client/ui-workspace/src/client/WorkspacePicker.module.css",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css",
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css"
+      ],
+      "missing_files": [],
+      "function_skeleton_coverage_pct_of_function_declarations": 100.0,
+      "assigned_file_extraction_pct": 90.32,
+      "pipeline_input_extraction_pct": 100.0
+    }
+  ],
+  "artifact_policy": "Compact metrics and snippets only; generated IR/skeleton temporary files were not copied into final artifacts."
+}

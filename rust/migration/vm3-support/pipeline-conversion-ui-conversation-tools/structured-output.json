@@ -1,0 +1,17 @@
+{
+  "lane": "ui-conversation-tools",
+  "status": "complete-with-gaps",
+  "summary": "Pipeline exits 0 and emits records for 495/495 eligible TS/JS files, but represents only 495/533 assigned files (92.87%) because 38 CSS modules are excluded. Two plain TypeScript files are misparsed as TSX with 116 ignored diagnostics. All 1,472 extracted function declarations are emitted as todo skeletons, while 182 classes, 878 variable statements (114 function-like initializers), 78 module declarations, and key type semantics are not faithfully rendered; duplicate flat-file names make skeletons non-compilable without redesign.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/conversion-quality.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/crate-unit-coverage.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/unhandled-constructs.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/semantic-conversion-risks.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/oracle-fixture-plan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/analyze_conversion.py",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/product-surface-parity.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/analyze_product_parity.py"
+  ],
+  "critical_findings": "Critical: 9 plain .ts files are forced into TSX mode and 2 have 58 parse errors each; flat generated files contain duplicate names (Config x27, ResolvedConfig x11, apply x31); classes/module augmentation/function-like variables are absent; branded/utility/callback types are incorrectly erased; optional/destructured parameters and async streams are misrendered; CSS modules required for UI fidelity are silently filtered out. Extraction itself had zero missing eligible files. Product parity: 6 production target scopes are exact placeholders and 8/9 curated mandatory surfaces lack production behavior evidence, including General settings rows, model/provider seat, agent-preset hero/submission metadata, conversation More menu, and built-in session source."
+}

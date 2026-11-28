@@ -1,0 +1,831 @@
+{
+  "schema": "dsh-vm3-product-surface-parity-v1",
+  "lane": "plugin-apps-shell",
+  "requirement": "agent presets, built-in plugins, models/providers, General settings, and Settings/More surfaces are all required parity surfaces; none is optional",
+  "placeholder_scope_count": 16,
+  "placeholder_production_scope_parity_defects": [
+    {
+      "source_package": "apps/desktop-publisher",
+      "crate": "dsh-app-desktop-publisher",
+      "target_scope": "rust/apps/desktop-publisher/src/units/u017a",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/apps/desktop-publisher/src/units/u017a/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "apps/desktop-publisher/src/cos-operation.ts",
+        "apps/desktop-publisher/src/desktop-auto-update-environment.mjs",
+        "apps/desktop-publisher/src/desktop-cos.ts",
+        "apps/desktop-publisher/src/desktop-publication-failure.ts",
+        "apps/desktop-publisher/src/desktop-publish-config.ts",
+        "apps/desktop-publisher/src/desktop-publish-cos.ts",
+        "apps/desktop-publisher/src/desktop-publish-qualification.mjs",
+        "apps/desktop-publisher/src/desktop-publish-record.ts"
+      ],
+      "oracle_line_count": 1997,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "apps/plugin-market-generator",
+      "crate": "dsh-app-plugin-market-generator",
+      "target_scope": "rust/apps/plugin-market-generator/src/units/u019b",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/apps/plugin-market-generator/src/units/u019b/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "apps/plugin-market-generator/src/bin.ts",
+        "apps/plugin-market-generator/src/cli.ts",
+        "apps/plugin-market-generator/src/fetchers.ts",
+        "apps/plugin-market-generator/src/files.ts",
+        "apps/plugin-market-generator/src/generate.ts",
+        "apps/plugin-market-generator/src/metadata.ts",
+        "apps/plugin-market-generator/src/metrics.ts",
+        "apps/plugin-market-generator/src/packages.ts"
+      ],
+      "oracle_line_count": 1453,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "apps/web",
+      "crate": "dsh-app-web",
+      "target_scope": "rust/apps/web/src/units/u017b",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/apps/web/src/units/u017b/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "apps/web/katex-fonts.ts",
+        "apps/web/product-isolation.ts",
+        "apps/web/scripts/render-app-icons.ts",
+        "apps/web/src/main.ts",
+        "apps/web/src/node-module-stub.ts",
+        "apps/web/src/preview.ts",
+        "apps/web/src/vite-env.d.ts",
+        "apps/web/stress-tests/reasoning-chunks.stress.ts"
+      ],
+      "oracle_line_count": 915,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "packages/boot/plugin-manager",
+      "crate": "dsh-boot-plugin-manager",
+      "target_scope": "rust/crates/boot/plugin-manager/src/units/u094a",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/boot/plugin-manager/src/units/u094a/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "packages/boot/plugin-manager/src/build-approval.ts",
+        "packages/boot/plugin-manager/src/bundle-detail.ts",
+        "packages/boot/plugin-manager/src/catalog.ts",
+        "packages/boot/plugin-manager/src/diagnostic.ts",
+        "packages/boot/plugin-manager/src/error.ts",
+        "packages/boot/plugin-manager/src/failure.ts",
+        "packages/boot/plugin-manager/src/git-transport.ts",
+        "packages/boot/plugin-manager/src/github-connection.ts"
+      ],
+      "oracle_line_count": 3952,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "packages/boot/plugin-market",
+      "crate": "dsh-boot-plugin-market",
+      "target_scope": "rust/crates/boot/plugin-market/src/units/u099b",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/boot/plugin-market/src/units/u099b/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "packages/boot/plugin-market/src/detail-files.ts",
+        "packages/boot/plugin-market/src/detail.ts",
+        "packages/boot/plugin-market/src/error.ts",
+        "packages/boot/plugin-market/src/index-url.ts",
+        "packages/boot/plugin-market/src/index.ts",
+        "packages/boot/plugin-market/src/parse-thread.ts",
+        "packages/boot/plugin-market/src/parse.ts",
+        "packages/boot/plugin-market/src/repository-cache.ts"
+      ],
+      "oracle_line_count": 2088,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "packages/extensions/cordis-client-runner",
+      "crate": "dsh-extensions-cordis-client-runner",
+      "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/extensions/cordis-client-runner/src/units/u092/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "packages/extensions/cordis-client-runner/src/client/api-catalog.ts",
+        "packages/extensions/cordis-client-runner/src/client/evaluator.ts",
+        "packages/extensions/cordis-client-runner/src/client/guard.ts",
+        "packages/extensions/cordis-client-runner/src/client/index.ts",
+        "packages/extensions/cordis-client-runner/src/client/inspect-registry.ts",
+        "packages/extensions/cordis-client-runner/src/client/orchestrator.ts",
+        "packages/extensions/cordis-client-runner/src/client/providers.ts",
+        "packages/extensions/cordis-client-runner/src/client/runtime.ts"
+      ],
+      "oracle_line_count": 10075,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "packages/extensions/cordis-host-runner",
+      "crate": "dsh-extensions-cordis-host-runner",
+      "target_scope": "rust/crates/extensions/cordis-host-runner/src/units/u095a",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/extensions/cordis-host-runner/src/units/u095a/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "packages/extensions/cordis-host-runner/src/guard.ts",
+        "packages/extensions/cordis-host-runner/src/index.ts",
+        "packages/extensions/cordis-host-runner/src/inspect-registry.ts",
+        "packages/extensions/cordis-host-runner/src/lifecycle.ts",
+        "packages/extensions/cordis-host-runner/src/registry.ts",
+        "packages/extensions/cordis-host-runner/src/sandbox.ts",
+        "packages/extensions/cordis-host-runner/src/types.ts"
+      ],
+      "oracle_line_count": 3539,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "packages/extensions/tool-cordis",
+      "crate": "dsh-extensions-tool-cordis",
+      "target_scope": "rust/crates/extensions/tool-cordis/src/units/u091",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/extensions/tool-cordis/src/units/u091/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "packages/extensions/tool-cordis/src/api-catalog.ts",
+        "packages/extensions/tool-cordis/src/config.ts",
+        "packages/extensions/tool-cordis/src/host.ts",
+        "packages/extensions/tool-cordis/src/index.ts",
+        "packages/extensions/tool-cordis/src/present.ts",
+        "packages/extensions/tool-cordis/src/providers.ts"
+      ],
+      "oracle_line_count": 12413,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "packages/extensions/ui-cordis",
+      "crate": "dsh-extensions-ui-cordis",
+      "target_scope": "rust/crates/extensions/ui-cordis/src/units/u098a",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/extensions/ui-cordis/src/units/u098a/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "packages/extensions/ui-cordis/src/client/CordisActionRow.tsx",
+        "packages/extensions/ui-cordis/src/client/CordisDefineRow.module.css",
+        "packages/extensions/ui-cordis/src/client/CordisDefineRow.tsx",
+        "packages/extensions/ui-cordis/src/client/CordisPanel.module.css",
+        "packages/extensions/ui-cordis/src/client/CordisPanel.tsx",
+        "packages/extensions/ui-cordis/src/client/CordisPreparingRow.tsx",
+        "packages/extensions/ui-cordis/src/client/CordisRunRow.module.css",
+        "packages/extensions/ui-cordis/src/client/CordisRunRow.tsx"
+      ],
+      "oracle_line_count": 2842,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "vendor/cordis",
+      "crate": "dsh-vendor-cordis",
+      "target_scope": "rust/crates/vendor/cordis/src/units/u097a",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/vendor/cordis/src/units/u097a/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "vendor/cordis/bin.js",
+        "vendor/cordis/src/context.ts",
+        "vendor/cordis/src/events.ts",
+        "vendor/cordis/src/fiber.ts",
+        "vendor/cordis/src/index.ts",
+        "vendor/cordis/src/logger.ts",
+        "vendor/cordis/src/reflect.ts",
+        "vendor/cordis/src/registry.ts"
+      ],
+      "oracle_line_count": 2881,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "vendor/cosmokit",
+      "crate": "dsh-vendor-cosmokit",
+      "target_scope": "rust/crates/vendor/cosmokit/src/units/u101a",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/vendor/cosmokit/src/units/u101a/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "vendor/cosmokit/src/array.ts",
+        "vendor/cosmokit/src/index.ts",
+        "vendor/cosmokit/src/misc.ts",
+        "vendor/cosmokit/src/string.ts",
+        "vendor/cosmokit/src/time.ts",
+        "vendor/cosmokit/src/types.ts",
+        "vendor/cosmokit/src/volatile.ts"
+      ],
+      "oracle_line_count": 591,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "vendor/group",
+      "crate": "dsh-vendor-group",
+      "target_scope": "rust/crates/vendor/group/src/units/u100b",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/vendor/group/src/units/u100b/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "vendor/group/src/index.ts"
+      ],
+      "oracle_line_count": 3,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "vendor/hmr",
+      "crate": "dsh-vendor-hmr",
+      "target_scope": "rust/crates/vendor/hmr/src/units/u103b",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/vendor/hmr/src/units/u103b/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "vendor/hmr/src/error.ts",
+        "vendor/hmr/src/index.ts"
+      ],
+      "oracle_line_count": 464,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "vendor/logger-console",
+      "crate": "dsh-vendor-logger-console",
+      "target_scope": "rust/crates/vendor/logger-console/src/units/u102a",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/vendor/logger-console/src/units/u102a/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "vendor/logger-console/src/browser.ts",
+        "vendor/logger-console/src/index.ts",
+        "vendor/logger-console/src/shared.ts",
+        "vendor/logger-console/tsdown.config.ts"
+      ],
+      "oracle_line_count": 169,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "vendor/schemastery",
+      "crate": "dsh-vendor-schemastery",
+      "target_scope": "rust/crates/vendor/schemastery/src/units/u102b",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/vendor/schemastery/src/units/u102b/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "vendor/schemastery/src/index.ts",
+        "vendor/schemastery/tsdown.config.ts"
+      ],
+      "oracle_line_count": 979,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    },
+    {
+      "source_package": "vendor/timer",
+      "crate": "dsh-vendor-timer",
+      "target_scope": "rust/crates/vendor/timer/src/units/u101b",
+      "production_files": 1,
+      "production_lines": 3,
+      "placeholder_evidence": [
+        {
+          "path": "rust/crates/vendor/timer/src/units/u101b/mod.rs",
+          "line": 3,
+          "text": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_files": [
+        "vendor/timer/src/index.ts"
+      ],
+      "oracle_line_count": 153,
+      "status": "parity-defect-placeholder-production-scope",
+      "optional": false
+    }
+  ],
+  "surface_accounts": [
+    {
+      "surface": "agent presets and persona",
+      "status": "parity-defect-partial-production-not-placeholder",
+      "owning_crates_units": [
+        {
+          "crate": "dsh-preset-agent-preset",
+          "target_scope": "rust/crates/preset/agent-preset/src/units/u102a",
+          "production_state": "present, 47 lines"
+        },
+        {
+          "crate": "dsh-preset-agent-preset-registry",
+          "target_scope": "rust/crates/preset/agent-preset-registry/src/units/u103b",
+          "production_state": "present, 406 lines"
+        },
+        {
+          "crate": "dsh-preset-persona",
+          "target_scope": "rust/crates/preset/persona/src/units/u103b",
+          "production_state": "present, 101 lines"
+        }
+      ],
+      "defects": [
+        "Oracle remote surface list/read/select is absent as a production Typert remote service: production RegistryPlugin only provides an in-process service.",
+        "The Settings-backed selectedDefault flow is not wired in the owning server scope; set_default exists but no production caller or remote select endpoint was found in the lane implementation scan.",
+        "Composition inspection/introspection APIs used by preset UI and diagnostics are not represented in the Rust registry surface."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/preset/agent-preset-registry/src/index.ts",
+          "line": 209,
+          "text": "@Remote('list')"
+        },
+        {
+          "path": "packages/preset/agent-preset-registry/src/index.ts",
+          "line": 232,
+          "text": "@Remote('read')"
+        },
+        {
+          "path": "packages/preset/agent-preset-registry/src/index.ts",
+          "line": 363,
+          "text": "@Remote('select')"
+        },
+        {
+          "path": "packages/preset/agent-preset-registry/src/preset.ts",
+          "line": 16,
+          "text": "User-selected default; edited through Settings."
+        },
+        {
+          "path": "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+          "line": 79,
+          "text": "remoteExportList roster oracle"
+        },
+        {
+          "path": "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+          "line": 110,
+          "text": "select minimal oracle"
+        },
+        {
+          "path": "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+          "line": 136,
+          "text": "readDocument oracle"
+        },
+        {
+          "path": "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+          "line": 226,
+          "text": "live selectedDefault update oracle"
+        }
+      ],
+      "production_evidence": [
+        {
+          "path": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+          "line": 304,
+          "text": "pub fn document — in-process only"
+        },
+        {
+          "path": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+          "line": 321,
+          "text": "pub async fn roster — in-process only"
+        },
+        {
+          "path": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+          "line": 352,
+          "text": "pub async fn bind — no Remote select wrapper"
+        },
+        {
+          "path": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+          "line": 389,
+          "text": "ctx.provide(SERVICE) without Typert remote exposure"
+        }
+      ],
+      "oracle_fixtures": [
+        "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+        "packages/preset/agent-preset-registry/tests/composition-inventory.spec.ts",
+        "packages/client/ui-agent-preset/tests/apply.client.spec.ts"
+      ]
+    },
+    {
+      "surface": "built-in/official plugins and plugin management",
+      "status": "parity-defect-placeholder-and-blocked-partials",
+      "owning_crates_units": [
+        {
+          "crate": "dsh-boot-plugin-manager",
+          "target_scope": "rust/crates/boot/plugin-manager/src/units/u094a",
+          "production_state": "placeholder"
+        },
+        {
+          "crate": "dsh-boot-plugin-market",
+          "target_scope": "rust/crates/boot/plugin-market/src/units/u099b",
+          "production_state": "placeholder"
+        },
+        {
+          "crate": "dsh-app-plugin-market-generator",
+          "target_scope": "rust/apps/plugin-market-generator/src/units/u019b",
+          "production_state": "placeholder"
+        },
+        {
+          "crate": "dsh-extensions-plugin-recommendations",
+          "target_scope": "rust/crates/extensions/plugin-recommendations/src/units/u102a",
+          "production_state": "present but dependent on missing manager/market/runtime parity"
+        },
+        {
+          "crate": "dsh-extensions-creation-recommendations",
+          "target_scope": "rust/crates/extensions/creation-recommendations/src/units/u100b",
+          "production_state": "present but dependent on missing manager/market/runtime parity"
+        }
+      ],
+      "defects": [
+        "Plugin install/remove/detail/log/run persistence and plugin-manager Remote methods have no production implementation because the owning unit is a three-line placeholder.",
+        "Plugin market index configuration, parsing, search, detail, and Settings-driven setIndexes behavior have no production implementation because the owning unit is a three-line placeholder.",
+        "The plugin-market generator production unit is a placeholder, so official/built-in plugin index evidence cannot be regenerated parity-for-parity.",
+        "Recommendation implementations exist, but end-to-end built-in plugin enable/create flows remain blocked by placeholder manager/market and dynamic-Cordis runtime units."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "line": 325,
+          "text": "export class PluginManager extends TypertRemoteService"
+        },
+        {
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "line": 417,
+          "text": "@Remote readBundleDetail"
+        },
+        {
+          "path": "packages/boot/plugin-market/src/index.ts",
+          "line": 46,
+          "text": "Index URLs in display order; Settings and setIndexes write this field"
+        },
+        {
+          "path": "packages/boot/plugin-market/src/index.ts",
+          "line": 195,
+          "text": "Replace the configured index sources through Settings"
+        },
+        {
+          "path": "packages/boot/plugin-market/tests/parse.spec.ts",
+          "line": 8,
+          "text": "parseIndexBody valid body/icon oracle"
+        },
+        {
+          "path": "packages/boot/plugin-manager/tests/versions.spec.ts",
+          "line": 5,
+          "text": "versionFacts compact oracle"
+        },
+        {
+          "path": "snapshots/web/plugin-recommendations/offered.expected.md",
+          "line": 1,
+          "text": "recommended plugin UI oracle"
+        }
+      ],
+      "production_evidence": [
+        {
+          "path": "rust/crates/boot/plugin-manager/src/units/u094a/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        },
+        {
+          "path": "rust/crates/boot/plugin-market/src/units/u099b/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        },
+        {
+          "path": "rust/apps/plugin-market-generator/src/units/u019b/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        }
+      ],
+      "oracle_fixtures": [
+        "packages/boot/plugin-manager/tests/versions.spec.ts",
+        "packages/boot/plugin-market/tests/parse.spec.ts",
+        "packages/boot/plugin-manager/tests/operations-process.spec.ts",
+        "snapshots/web/plugin-recommendations"
+      ]
+    },
+    {
+      "surface": "model/provider settings",
+      "status": "parity-defect-cross-lane-surface-blocked-by-lane-owned-shell-and-slot-runtime",
+      "owning_crates_units": [
+        {
+          "crate": "dsh-app-web",
+          "target_scope": "rust/apps/web/src/units/u017b",
+          "production_state": "placeholder; blocks browser Settings surface composition"
+        },
+        {
+          "crate": "dsh-extensions-cordis-client-runner",
+          "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092",
+          "production_state": "placeholder; owns lane-side dynamic slot contract/runtime evidence"
+        }
+      ],
+      "ownership_boundary": "The direct TypeScript implementation is packages/client/ui-settings-models and is outside this lane; the lane nevertheless owns the web shell and dynamic slot/runtime catalog required for that surface to exist in the rewritten product.",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-settings-models/README.md",
+          "line": 74,
+          "text": "Add model provider / provider editor behavior"
+        },
+        {
+          "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+          "line": 4307,
+          "text": "declaredBy settings.section client-ui-settings-models"
+        },
+        {
+          "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+          "line": 4314,
+          "text": "key: 'settings.models.provider-card'"
+        },
+        {
+          "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+          "line": 4560,
+          "text": "settings.section list"
+        }
+      ],
+      "production_evidence": [
+        {
+          "path": "rust/apps/web/src/units/u017b/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        },
+        {
+          "path": "rust/crates/extensions/cordis-client-runner/src/units/u092/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        }
+      ],
+      "oracle_fixtures": [
+        "packages/client/ui-settings-models/tests",
+        "snapshots/sdk/desktop-context"
+      ],
+      "optional": false
+    },
+    {
+      "surface": "General settings and Settings/More shell surfaces",
+      "status": "parity-defect-lane-owned-infrastructure-missing",
+      "owning_crates_units": [
+        {
+          "crate": "dsh-extensions-cordis-client-runner",
+          "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092",
+          "production_state": "placeholder"
+        },
+        {
+          "crate": "dsh-app-web",
+          "target_scope": "rust/apps/web/src/units/u017b",
+          "production_state": "placeholder"
+        },
+        {
+          "crate": "dsh-app-desktop",
+          "target_scope": "rust/apps/desktop/src/units/u012a",
+          "production_state": "present but no settings persistence symbols found in scoped production scan"
+        }
+      ],
+      "ownership_boundary": "The direct General/More React owners are packages/client/ui-settings-general, ui-theme, locale, and related client packages outside this lane. This lane owns the web shell, dynamic slot catalog/runtime, desktop shell settings persistence, plugin-manager backend, and recommendation surfaces those rows depend on.",
+      "defects": [
+        "The lane-owned slot catalog/runtime unit is a placeholder while the oracle catalog defines settings.general.item, settings.section, settings.section.view, settings trigger/nav/notice seats, and occupants including general, models, agent-presets, and plugin-manager.",
+        "The lane-owned Web app unit is a placeholder, so no Settings/More surface can be served through the rewritten browser shell.",
+        "Desktop shell settings persistence assigned in this lane has no counterpart in the scoped Rust desktop unit: a scoped grep found no settings symbols, while the oracle defines DesktopSettingsFile and update channel persistence."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+          "line": 4095,
+          "text": "settings.general.item"
+        },
+        {
+          "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+          "line": 4560,
+          "text": "settings.section"
+        },
+        {
+          "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+          "line": 4604,
+          "text": "settings.section.view"
+        },
+        {
+          "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+          "line": 6164,
+          "text": "client-ui-settings-general SettingsRoot occupant"
+        },
+        {
+          "path": "apps/desktop/src/settings-file.ts",
+          "line": 1,
+          "text": "Shared shell settings storage; reads have no side effects and fields fail independently"
+        },
+        {
+          "path": "apps/desktop/src/settings.ts",
+          "line": 14,
+          "text": "readDesktopSettings startup policy"
+        },
+        {
+          "path": "apps/desktop/tests/settings-file.spec.ts",
+          "line": 189,
+          "text": "DesktopUpdateSettings save/load oracle"
+        },
+        {
+          "path": "packages/extensions/plugin-recommendations/README.md",
+          "line": 28,
+          "text": "Settings → General → Personalized recommendations"
+        }
+      ],
+      "production_evidence": [
+        {
+          "path": "rust/crates/extensions/cordis-client-runner/src/units/u092/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        },
+        {
+          "path": "rust/apps/web/src/units/u017b/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        },
+        {
+          "path": "rust/apps/desktop/src/units/u012a",
+          "line": 0,
+          "text": "scoped validation grep found no settings/Settings symbols"
+        }
+      ],
+      "oracle_fixtures": [
+        "apps/desktop/tests/settings-file.spec.ts",
+        "apps/desktop/tests/settings.spec.ts",
+        "apps/desktop/tests/locale-cache.spec.ts",
+        "packages/client/ui-theme/tests/apply.client.spec.ts",
+        "packages/client/ui-settings-session-log/tests/apply.client.spec.ts"
+      ],
+      "optional": false
+    },
+    {
+      "surface": "dynamic Cordis built-in plugin surface",
+      "status": "parity-defect-placeholder-production-scopes",
+      "owning_crates_units": [
+        {
+          "crate": "dsh-extensions-tool-cordis",
+          "target_scope": "rust/crates/extensions/tool-cordis/src/units/u091",
+          "production_state": "placeholder"
+        },
+        {
+          "crate": "dsh-extensions-cordis-host-runner",
+          "target_scope": "rust/crates/extensions/cordis-host-runner/src/units/u095a",
+          "production_state": "placeholder"
+        },
+        {
+          "crate": "dsh-extensions-cordis-client-runner",
+          "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092",
+          "production_state": "placeholder"
+        },
+        {
+          "crate": "dsh-extensions-ui-cordis",
+          "target_scope": "rust/crates/extensions/ui-cordis/src/units/u098a",
+          "production_state": "placeholder"
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/extensions/cordis-host-runner/src/index.ts",
+          "line": 145,
+          "text": "DynamicCordisRunnerService"
+        },
+        {
+          "path": "packages/extensions/ui-cordis/src/client/CordisPanel.tsx",
+          "line": 118,
+          "text": "export function CordisPanel"
+        },
+        {
+          "path": "packages/extensions/tool-cordis/tests/cordis-lifecycle.spec.ts",
+          "line": 1,
+          "text": "dynamic lifecycle oracle"
+        },
+        {
+          "path": "snapshots/web/cordis-tool-round/session.v3.jsonl",
+          "line": 5,
+          "text": "cordis_define/cordis run recorded oracle"
+        }
+      ],
+      "production_evidence": [
+        {
+          "path": "rust/crates/extensions/tool-cordis/src/units/u091/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        },
+        {
+          "path": "rust/crates/extensions/cordis-host-runner/src/units/u095a/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        },
+        {
+          "path": "rust/crates/extensions/cordis-client-runner/src/units/u092/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        },
+        {
+          "path": "rust/crates/extensions/ui-cordis/src/units/u098a/mod.rs",
+          "line": 3,
+          "text": "Replace this placeholder"
+        }
+      ],
+      "oracle_fixtures": [
+        "packages/extensions/tool-cordis/tests/cordis-lifecycle.spec.ts",
+        "packages/extensions/ui-cordis/tests/status-icons.client.spec.tsx",
+        "snapshots/web/cordis-tool-round"
+      ],
+      "optional": false
+    }
+  ],
+  "validation_commands": [
+    "python3 scan of every lane target_scope for 'Replace this placeholder|todo!|unimplemented!'",
+    "grep -RIn -E 'settings|Settings|model|provider|agentPreset|pluginManager|pluginMarket' rust/apps/desktop/src/units/u012a rust/apps/web/src/units/u017b rust/apps/cli/src/units/u019a",
+    "grep -RIn 'set_default|SELECTED_EVENT|apply_selection|agentPresets' rust"
+  ]
+}

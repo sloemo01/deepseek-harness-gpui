@@ -1,0 +1,792 @@
+{
+  "schema": "dsh-vm3-oracle-fixture-plan-v1",
+  "lane": "api-model",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "policy": "Reference existing TypeScript tests in place; do not duplicate large test files. Convert compact assertions and fixture vectors only after Rust API shape stabilizes.",
+  "summary": {
+    "packages_with_test_or_support_files": 53,
+    "spec_files": 321,
+    "e2e_files": 10,
+    "support_files": 56,
+    "total_test_or_support_files": 387
+  },
+  "priority_fixture_groups": [
+    {
+      "group": "wire_protocol_and_serialization",
+      "why": "Lane crosses Typert, SDK, ACP, LLM wire types and serde-visible zod shapes.",
+      "representative_specs": [
+        "packages/acp/acp/tests/codec.spec.ts",
+        "packages/api/workspace-files/tests/binary-rpc.spec.ts",
+        "packages/sdk/protocol/tests/transport.spec.ts",
+        "packages/typert/protocol/tests/protocol.spec.ts",
+        "packages/llm/llm-deepseek/tests/adapter.spec.ts"
+      ]
+    },
+    {
+      "group": "streaming_and_backpressure",
+      "why": "Remote/journal/assistant/SSE streams depend on ordering, cancellation and async-iterator semantics.",
+      "representative_specs": [
+        "packages/api/gateway/tests/echo-stream.host.spec.ts",
+        "packages/api/session-controller/tests/assistant-stream.client.spec.ts",
+        "packages/llm/llm/tests/assistant-stream.spec.ts",
+        "packages/llm/llm-pi-ai/tests/tool-argument-streaming.spec.ts"
+      ]
+    },
+    {
+      "group": "projection_persistence",
+      "why": "Projection state versions and persisted session formats require golden input/output vectors.",
+      "representative_specs": [
+        "packages/interaction/action-cards/tests/projection.spec.ts",
+        "packages/interaction/user-approval/tests/projection.spec.ts",
+        "packages/llm/token-meter/tests/token-usage-projection.spec.ts",
+        "packages/llm/llm-retry/tests/persistence.spec.ts"
+      ]
+    },
+    {
+      "group": "process_and_worker_boundaries",
+      "why": "Win32 dialog workers and Typert generator workers cross process/worker serialization boundaries.",
+      "representative_specs": [
+        "packages/host/directory-picker-native/tests/win32-dialog-logic.spec.ts",
+        "packages/host/directory-picker-native/tests/built-worker.e2e.ts",
+        "packages/typert/protocol/tests/built-runtime.e2e.ts"
+      ]
+    },
+    {
+      "group": "recorded_session_and_sdk_snapshots",
+      "why": "ACP, SDK and session projections are model-visible or wire-visible oracle surfaces; repository policy expects both TypeScript and Python SDK projections to remain aligned.",
+      "representative_specs": [
+        "snapshots/acp/acp.snapshot.ts",
+        "snapshots/sdk/sdk.snapshot.ts",
+        "snapshots/session/headless.snapshot.ts",
+        "python/sdk/tests/expected/cot-translation-projection.json",
+        "python/sdk/tests/expected/team-mode-projection.json"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "package": "packages/account/deepseek-account",
+      "spec_count": 9,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 10,
+      "selected_behavior_specs": [
+        "packages/account/deepseek-account/tests/account.spec.ts",
+        "packages/account/deepseek-account/tests/authorization-response.spec.ts",
+        "packages/account/deepseek-account/tests/client-headers.spec.ts",
+        "packages/account/deepseek-account/tests/details.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/account/deepseek-account/tests/account-stub.ts"
+      ]
+    },
+    {
+      "package": "packages/account/deepseek-auth",
+      "spec_count": 3,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 4,
+      "selected_behavior_specs": [
+        "packages/account/deepseek-auth/tests/authorize.spec.ts",
+        "packages/account/deepseek-auth/tests/candidates.spec.ts",
+        "packages/account/deepseek-auth/tests/destinations.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/account/deepseek-auth/tests/harness.ts"
+      ]
+    },
+    {
+      "package": "packages/acp/acp",
+      "spec_count": 11,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 12,
+      "selected_behavior_specs": [
+        "packages/acp/acp/tests/approval.spec.ts",
+        "packages/acp/acp/tests/bridge.spec.ts",
+        "packages/acp/acp/tests/codec.spec.ts",
+        "packages/acp/acp/tests/content.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/acp/acp/tests/harness.ts"
+      ]
+    },
+    {
+      "package": "packages/api/gateway",
+      "spec_count": 14,
+      "e2e_count": 0,
+      "support_count": 3,
+      "total_test_or_support_files": 17,
+      "selected_behavior_specs": [
+        "packages/api/gateway/tests/authenticated-node.client.spec.ts",
+        "packages/api/gateway/tests/authentication-provider.host.spec.ts",
+        "packages/api/gateway/tests/control-retry.client.spec.ts",
+        "packages/api/gateway/tests/echo-stream.host.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/api/gateway/tests/operator-connect-fixture.ts"
+      ]
+    },
+    {
+      "package": "packages/api/job-controller",
+      "spec_count": 5,
+      "e2e_count": 1,
+      "support_count": 1,
+      "total_test_or_support_files": 7,
+      "selected_behavior_specs": [
+        "packages/api/job-controller/tests/client-apply.client.spec.ts",
+        "packages/api/job-controller/tests/kill.host.spec.ts",
+        "packages/api/job-controller/tests/model.client.spec.ts",
+        "packages/api/job-controller/tests/observe.host.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/api/job-controller/tests/host-harness.ts"
+      ]
+    },
+    {
+      "package": "packages/api/remote-access",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/api/remote-access/tests/client-access.client.spec.ts",
+        "packages/api/remote-access/tests/remote-access.host.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/api/remotes",
+      "spec_count": 1,
+      "e2e_count": 1,
+      "support_count": 0,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/api/remotes/tests/remote-events.host.spec.ts",
+        "packages/api/remotes/tests/built-lib.e2e.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/api/session-controller",
+      "spec_count": 52,
+      "e2e_count": 0,
+      "support_count": 7,
+      "total_test_or_support_files": 59,
+      "selected_behavior_specs": [
+        "packages/api/session-controller/tests/agent.host.spec.ts",
+        "packages/api/session-controller/tests/archived-session-gate.host.spec.ts",
+        "packages/api/session-controller/tests/assistant-stream.client.spec.ts",
+        "packages/api/session-controller/tests/assistant-stream.host.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/api/settings-controller",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/api/settings-controller/tests/credentials-controller.host.spec.ts",
+        "packages/api/settings-controller/tests/settings-controller.host.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/api/terminal-controller",
+      "spec_count": 11,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 12,
+      "selected_behavior_specs": [
+        "packages/api/terminal-controller/tests/bindings.client.spec.ts",
+        "packages/api/terminal-controller/tests/controller.spec.ts",
+        "packages/api/terminal-controller/tests/inventory.client.spec.ts",
+        "packages/api/terminal-controller/tests/model.client.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/api/terminal-controller/tests/input.ts"
+      ]
+    },
+    {
+      "package": "packages/api/workspace-controller",
+      "spec_count": 5,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 6,
+      "selected_behavior_specs": [
+        "packages/api/workspace-controller/tests/default-directory.host.spec.ts",
+        "packages/api/workspace-controller/tests/directory-picker.host.spec.ts",
+        "packages/api/workspace-controller/tests/model.client.spec.ts",
+        "packages/api/workspace-controller/tests/transport.client.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/api/workspace-files",
+      "spec_count": 14,
+      "e2e_count": 0,
+      "support_count": 3,
+      "total_test_or_support_files": 17,
+      "selected_behavior_specs": [
+        "packages/api/workspace-files/tests/apply.client.spec.ts",
+        "packages/api/workspace-files/tests/binary-rpc.spec.ts",
+        "packages/api/workspace-files/tests/change-feed.client.spec.ts",
+        "packages/api/workspace-files/tests/changes.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/api/workspace-files/tests/fake-remote.client.ts",
+        "packages/api/workspace-files/tests/harness.ts",
+        "packages/api/workspace-files/tests/search-harness.ts"
+      ]
+    },
+    {
+      "package": "packages/attachment/attachment",
+      "spec_count": 3,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 3,
+      "selected_behavior_specs": [
+        "packages/attachment/attachment/tests/admission.spec.ts",
+        "packages/attachment/attachment/tests/index.spec.ts",
+        "packages/attachment/attachment/tests/request-projection.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/attachment/attachment-local",
+      "spec_count": 10,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 10,
+      "selected_behavior_specs": [
+        "packages/attachment/attachment-local/tests/encoding.spec.ts",
+        "packages/attachment/attachment-local/tests/file-store.spec.ts",
+        "packages/attachment/attachment-local/tests/image.spec.ts",
+        "packages/attachment/attachment-local/tests/index.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/credentials/authorization",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/credentials/authorization/tests/authorization.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/credentials/authorization/tests/memory.ts"
+      ]
+    },
+    {
+      "package": "packages/credentials/credentials",
+      "spec_count": 3,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 4,
+      "selected_behavior_specs": [
+        "packages/credentials/credentials/tests/api-key.spec.ts",
+        "packages/credentials/credentials/tests/credentials.spec.ts",
+        "packages/credentials/credentials/tests/reference-fallback.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/credentials/credentials/tests/memory.ts"
+      ]
+    },
+    {
+      "package": "packages/credentials/credentials-local",
+      "spec_count": 6,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 6,
+      "selected_behavior_specs": [
+        "packages/credentials/credentials-local/tests/drain.spec.ts",
+        "packages/credentials/credentials-local/tests/local.spec.ts",
+        "packages/credentials/credentials-local/tests/migration.spec.ts",
+        "packages/credentials/credentials-local/tests/records.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/feedback/command-feedback",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/feedback/command-feedback/tests/command-feedback.spec.ts",
+        "packages/feedback/command-feedback/tests/loader-composition.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/feedback/message-feedback",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 3,
+      "selected_behavior_specs": [
+        "packages/feedback/message-feedback/tests/loader-composition.spec.ts",
+        "packages/feedback/message-feedback/tests/message-feedback.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/authentication-desktop",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/host/authentication-desktop/tests/plugin.host.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/authentication-token",
+      "spec_count": 3,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 4,
+      "selected_behavior_specs": [
+        "packages/host/authentication-token/tests/browser-auth.host.spec.ts",
+        "packages/host/authentication-token/tests/loader.host.spec.ts",
+        "packages/host/authentication-token/tests/plugin.host.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/directory-picker",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/host/directory-picker/tests/seam.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/directory-picker-auto",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/host/directory-picker-auto/tests/loader-composition.spec.ts",
+        "packages/host/directory-picker-auto/tests/resolve.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/directory-picker-browse",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/host/directory-picker-browse/tests/service.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/directory-picker-native",
+      "spec_count": 5,
+      "e2e_count": 1,
+      "support_count": 0,
+      "total_test_or_support_files": 6,
+      "selected_behavior_specs": [
+        "packages/host/directory-picker-native/tests/native-picker.spec.ts",
+        "packages/host/directory-picker-native/tests/service.spec.ts",
+        "packages/host/directory-picker-native/tests/win32-dialog-bindings.spec.ts",
+        "packages/host/directory-picker-native/tests/win32-dialog-logic.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/frontend-static",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/host/frontend-static/tests/frontend-static.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/open-in-app",
+      "spec_count": 4,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 4,
+      "selected_behavior_specs": [
+        "packages/host/open-in-app/tests/host-routes.spec.ts",
+        "packages/host/open-in-app/tests/icons.spec.ts",
+        "packages/host/open-in-app/tests/launch-detached.spec.ts",
+        "packages/host/open-in-app/tests/resolver.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/plugin-inventory",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/host/plugin-inventory/tests/inventory.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/host/product-telemetry-otel",
+      "spec_count": 1,
+      "e2e_count": 1,
+      "support_count": 2,
+      "total_test_or_support_files": 4,
+      "selected_behavior_specs": [
+        "packages/host/product-telemetry-otel/tests/telemetry.spec.ts",
+        "packages/host/product-telemetry-otel/tests/loader-composition.e2e.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/host/product-telemetry-otel/tests/fixtures/driver.ts",
+        "packages/host/product-telemetry-otel/tests/fixtures/shutdown.ts"
+      ]
+    },
+    {
+      "package": "packages/host/webserver",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 3,
+      "selected_behavior_specs": [
+        "packages/host/webserver/tests/event-isolation.host.spec.ts",
+        "packages/host/webserver/tests/webserver.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/host/webserver/tests/tls-fixture.ts"
+      ]
+    },
+    {
+      "package": "packages/identity/anonymous-user-id",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/identity/anonymous-user-id/tests/anonymous-user-id.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/interaction/action-cards",
+      "spec_count": 5,
+      "e2e_count": 0,
+      "support_count": 1,
+      "total_test_or_support_files": 6,
+      "selected_behavior_specs": [
+        "packages/interaction/action-cards/tests/act.spec.ts",
+        "packages/interaction/action-cards/tests/fence.spec.ts",
+        "packages/interaction/action-cards/tests/projection.spec.ts",
+        "packages/interaction/action-cards/tests/skills.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/interaction/action-cards/tests/fixture.ts"
+      ]
+    },
+    {
+      "package": "packages/interaction/commands",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/interaction/commands/tests/builtin.spec.ts",
+        "packages/interaction/commands/tests/commands.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/interaction/permission-presets",
+      "spec_count": 4,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 4,
+      "selected_behavior_specs": [
+        "packages/interaction/permission-presets/tests/initialization.spec.ts",
+        "packages/interaction/permission-presets/tests/permission-presets.spec.ts",
+        "packages/interaction/permission-presets/tests/projection.spec.ts",
+        "packages/interaction/permission-presets/tests/resources.host.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/interaction/tool-ask-user",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/interaction/tool-ask-user/tests/tool-ask-user.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/interaction/user-approval",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/interaction/user-approval/tests/approval.spec.ts",
+        "packages/interaction/user-approval/tests/projection.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/interaction/user-questions",
+      "spec_count": 3,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 3,
+      "selected_behavior_specs": [
+        "packages/interaction/user-questions/tests/projection.spec.ts",
+        "packages/interaction/user-questions/tests/timed-wait.spec.ts",
+        "packages/interaction/user-questions/tests/user-questions.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/llm/deepseek-llm-api-extensions",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/llm/deepseek-llm-api-extensions/tests/registry.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/llm/llm",
+      "spec_count": 11,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 11,
+      "selected_behavior_specs": [
+        "packages/llm/llm/tests/adapter-failure.spec.ts",
+        "packages/llm/llm/tests/assembler.spec.ts",
+        "packages/llm/llm/tests/assistant-stream.spec.ts",
+        "packages/llm/llm/tests/attribution.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/llm/llm-deepseek",
+      "spec_count": 26,
+      "e2e_count": 2,
+      "support_count": 7,
+      "total_test_or_support_files": 35,
+      "selected_behavior_specs": [
+        "packages/llm/llm-deepseek/tests/account-routing.spec.ts",
+        "packages/llm/llm-deepseek/tests/account-signout-composition.spec.ts",
+        "packages/llm/llm-deepseek/tests/adapter.spec.ts",
+        "packages/llm/llm-deepseek/tests/built-in-catalog.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/llm/llm-deepseek/tests/fixtures/all-deferred-tools.ts",
+        "packages/llm/llm-deepseek/tests/fixtures/deferred-tools.ts",
+        "packages/llm/llm-deepseek/tests/fixtures/history.ts"
+      ]
+    },
+    {
+      "package": "packages/llm/llm-deepseek-account",
+      "spec_count": 5,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 5,
+      "selected_behavior_specs": [
+        "packages/llm/llm-deepseek-account/tests/account-quota.spec.ts",
+        "packages/llm/llm-deepseek-account/tests/account-signout.spec.ts",
+        "packages/llm/llm-deepseek-account/tests/account-tasks.spec.ts",
+        "packages/llm/llm-deepseek-account/tests/config.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/llm/llm-deepseek-api-key",
+      "spec_count": 3,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 3,
+      "selected_behavior_specs": [
+        "packages/llm/llm-deepseek-api-key/tests/config.spec.ts",
+        "packages/llm/llm-deepseek-api-key/tests/discovery.spec.ts",
+        "packages/llm/llm-deepseek-api-key/tests/listing.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/llm/llm-pi-ai",
+      "spec_count": 23,
+      "e2e_count": 2,
+      "support_count": 4,
+      "total_test_or_support_files": 29,
+      "selected_behavior_specs": [
+        "packages/llm/llm-pi-ai/tests/adapter.spec.ts",
+        "packages/llm/llm-pi-ai/tests/auth.spec.ts",
+        "packages/llm/llm-pi-ai/tests/catalog-provider-ids.spec.ts",
+        "packages/llm/llm-pi-ai/tests/catalog.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/llm/llm-pi-ai/tests/fixtures/image-limits.ts"
+      ]
+    },
+    {
+      "package": "packages/llm/llm-retry",
+      "spec_count": 5,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 5,
+      "selected_behavior_specs": [
+        "packages/llm/llm-retry/tests/initialization.spec.ts",
+        "packages/llm/llm-retry/tests/loader-composition.spec.ts",
+        "packages/llm/llm-retry/tests/persistence.spec.ts",
+        "packages/llm/llm-retry/tests/retry.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/llm/plugin-package-inventory-deepseek",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/llm/plugin-package-inventory-deepseek/tests/inventory.spec.ts",
+        "packages/llm/plugin-package-inventory-deepseek/tests/private-package-composition.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/llm/token-meter",
+      "spec_count": 6,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 6,
+      "selected_behavior_specs": [
+        "packages/llm/token-meter/tests/context-breakdown-projection.spec.ts",
+        "packages/llm/token-meter/tests/measurement-projection.spec.ts",
+        "packages/llm/token-meter/tests/route-pricing.spec.ts",
+        "packages/llm/token-meter/tests/token-meter.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/sdk/client",
+      "spec_count": 6,
+      "e2e_count": 0,
+      "support_count": 3,
+      "total_test_or_support_files": 9,
+      "selected_behavior_specs": [
+        "packages/sdk/client/tests/cot-translation-projection.spec.ts",
+        "packages/sdk/client/tests/dispose.spec.ts",
+        "packages/sdk/client/tests/launch.spec.ts",
+        "packages/sdk/client/tests/run.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/sdk/client/tests/fake-runtime.ts",
+        "packages/sdk/client/tests/fixtures/query.ts",
+        "packages/sdk/client/tests/fixtures/user-questions.ts"
+      ]
+    },
+    {
+      "package": "packages/sdk/protocol",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/sdk/protocol/tests/transport.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/sdk/server",
+      "spec_count": 18,
+      "e2e_count": 1,
+      "support_count": 2,
+      "total_test_or_support_files": 21,
+      "selected_behavior_specs": [
+        "packages/sdk/server/tests/approval.spec.ts",
+        "packages/sdk/server/tests/commands.spec.ts",
+        "packages/sdk/server/tests/compact-parity.spec.ts",
+        "packages/sdk/server/tests/disposal-context.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/sdk/server/tests/command-model-input.ts"
+      ]
+    },
+    {
+      "package": "packages/typert/generator",
+      "spec_count": 10,
+      "e2e_count": 0,
+      "support_count": 12,
+      "total_test_or_support_files": 22,
+      "selected_behavior_specs": [
+        "packages/typert/generator/tests/cordis-catalog-contract.spec.ts",
+        "packages/typert/generator/tests/cordis-catalog.spec.ts",
+        "packages/typert/generator/tests/remote-metadata.spec.ts",
+        "packages/typert/generator/tests/remote-model.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/typert/generator/tests/fixtures/remote-model/packages/domain/src/index.ts",
+        "packages/typert/generator/tests/fixtures/remote-model/packages/domain/src/types.ts",
+        "packages/typert/generator/tests/fixtures/remote-model/packages/remote/src/index.ts"
+      ]
+    },
+    {
+      "package": "packages/typert/loader",
+      "spec_count": 2,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 2,
+      "selected_behavior_specs": [
+        "packages/typert/loader/tests/lazy-info.spec.ts",
+        "packages/typert/loader/tests/loader.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    },
+    {
+      "package": "packages/typert/protocol",
+      "spec_count": 5,
+      "e2e_count": 1,
+      "support_count": 1,
+      "total_test_or_support_files": 7,
+      "selected_behavior_specs": [
+        "packages/typert/protocol/tests/owned-value.spec.ts",
+        "packages/typert/protocol/tests/protocol.spec.ts",
+        "packages/typert/protocol/tests/remote-access.spec.ts",
+        "packages/typert/protocol/tests/remote-error.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": [
+        "packages/typert/protocol/tests/fixtures/source-launch.ts"
+      ]
+    },
+    {
+      "package": "packages/typert/registry",
+      "spec_count": 1,
+      "e2e_count": 0,
+      "support_count": 0,
+      "total_test_or_support_files": 1,
+      "selected_behavior_specs": [
+        "packages/typert/registry/tests/typert.spec.ts"
+      ],
+      "compact_fixture_or_harness_candidates": []
+    }
+  ]
+}

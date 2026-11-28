@@ -1,0 +1,246 @@
+{
+  "schema": "vm3-ts2rust-oracle-fixture-plan-v1",
+  "inventory": {
+    "package_test_files": 397,
+    "packages_with_tests": 55,
+    "package_count": 56,
+    "web_snapshot_cases": 82,
+    "session_snapshot_cases": 232
+  },
+  "selected_unit_fixtures": [
+    {
+      "category": "ui composition and approval lifecycle",
+      "oracle_path": "packages/client/ui-approval/tests/ui-approval.client.spec.tsx",
+      "use": "extract small pending-approval state transitions and rendered copy assertions",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 32629,
+      "lines": 725
+    },
+    {
+      "category": "chat markdown/image rendering",
+      "oracle_path": "packages/client/ui-chat/tests/image-labels.client.spec.tsx",
+      "use": "small render oracle for labels, fallbacks, and localization-sensitive content",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 6815,
+      "lines": 139
+    },
+    {
+      "category": "tool preparation behavior",
+      "oracle_path": "packages/client/ui-chat/tests/tool-preparation.client.spec.ts",
+      "use": "model/tool UI state preparation cases",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 18440,
+      "lines": 382
+    },
+    {
+      "category": "conversation assembly",
+      "oracle_path": "packages/client/ui-conversation/tests/conversation-assembler.client.spec.ts",
+      "use": "large oracle; extract selected node-ordering cases only, do not copy wholesale",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 84020,
+      "lines": 2076
+    },
+    {
+      "category": "CSS module contract",
+      "oracle_path": "packages/client/ui-renderer/tests/module-styles.client.spec.ts",
+      "use": "class-name/module-style mapping expectations",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 22996,
+      "lines": 447
+    },
+    {
+      "category": "pure patch parser",
+      "oracle_path": "packages/fs/fs-patch/tests/parse.spec.ts",
+      "use": "small input/output pairs for deterministic parser parity",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 9190,
+      "lines": 205
+    },
+    {
+      "category": "patch apply behavior",
+      "oracle_path": "packages/fs/fs-patch/tests/apply.spec.ts",
+      "use": "filesystem mutation and error cases",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 11739,
+      "lines": 129
+    },
+    {
+      "category": "diff rendering",
+      "oracle_path": "packages/fs/tool-fs/tests/diff.spec.ts",
+      "use": "compact expected diff/presentation pairs",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 5222,
+      "lines": 113
+    },
+    {
+      "category": "LSP service contract",
+      "oracle_path": "packages/lsp/lsp/tests/lsp.spec.ts",
+      "use": "typed error/service behavior cases",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 8364,
+      "lines": 188
+    },
+    {
+      "category": "MCP protocol",
+      "oracle_path": "packages/mcp/mcp-client/tests/protocol.spec.ts",
+      "use": "wire/protocol framing and capability cases",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 9281,
+      "lines": 184
+    },
+    {
+      "category": "sandbox vocabulary",
+      "oracle_path": "packages/sandbox/sandbox/tests/vocabulary.spec.ts",
+      "use": "small pure vocabulary/policy mapping",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 2434,
+      "lines": 46
+    },
+    {
+      "category": "shell presentation",
+      "oracle_path": "packages/shell/shell/tests/render.spec.ts",
+      "use": "tiny exact model-facing render strings",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 1822,
+      "lines": 36
+    },
+    {
+      "category": "SSH wire protocol",
+      "oracle_path": "packages/ssh/ssh/tests/protocol.spec.ts",
+      "use": "compact framing/security oracle",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 3513,
+      "lines": 78
+    },
+    {
+      "category": "subprocess typed errors",
+      "oracle_path": "packages/subprocess/subprocess/tests/error.spec.ts",
+      "use": "small typed-error shape oracle",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 2513,
+      "lines": 53
+    },
+    {
+      "category": "terminal sanitization",
+      "oracle_path": "packages/terminal/terminal-bash/tests/sanitize.spec.ts",
+      "use": "terminal escape/output sanitization vectors",
+      "copy_policy": "reference only; extract minimal cases into Rust fixtures",
+      "bytes": 3939,
+      "lines": 76
+    }
+  ],
+  "selected_session_or_web_snapshots": [
+    {
+      "category": "web UI markdown/file-link oracle",
+      "oracle_path": "snapshots/web/markdown-file-links",
+      "use": "compact end-to-end UI expected markdown plus session v3 log",
+      "copy_policy": "reference only; retain paths and small expected excerpts",
+      "bytes": 3264,
+      "files": 5
+    },
+    {
+      "category": "web tool details oracle",
+      "oracle_path": "snapshots/web/tool-details",
+      "use": "tool-card expected UI evidence; large, extract targeted rows",
+      "copy_policy": "reference only; retain paths and small expected excerpts",
+      "bytes": 70117,
+      "files": 3
+    },
+    {
+      "category": "web conversation presentation oracle",
+      "oracle_path": "snapshots/web/present",
+      "use": "conversation presentation and localized/mobile expectations",
+      "copy_policy": "reference only; retain paths and small expected excerpts",
+      "bytes": 82800,
+      "files": 8
+    },
+    {
+      "category": "PTC/tool preparation oracle",
+      "oracle_path": "snapshots/web/ptc-round",
+      "use": "tool schemas, preparing text, UI and trajectory evidence",
+      "copy_policy": "reference only; retain paths and small expected excerpts",
+      "bytes": 107531,
+      "files": 12
+    },
+    {
+      "category": "patch tool session oracle",
+      "oracle_path": "snapshots/session/apply-patch-update",
+      "use": "session/tool visibility and file mutation evidence",
+      "copy_policy": "reference only; retain paths and small expected excerpts",
+      "bytes": 46642,
+      "files": 11
+    },
+    {
+      "category": "web search failure oracle",
+      "oracle_path": "snapshots/session/web-search-endpoint-guidance",
+      "use": "wire failure and model-facing guidance evidence",
+      "copy_policy": "reference only; retain paths and small expected excerpts",
+      "bytes": 50137,
+      "files": 7
+    }
+  ],
+  "per_package_test_counts": {
+    "packages/browser-use/browser-use": 1,
+    "packages/client/ui-approval": 1,
+    "packages/client/ui-chat": 63,
+    "packages/client/ui-conversation": 61,
+    "packages/client/ui-message-feedback": 6,
+    "packages/client/ui-renderer": 15,
+    "packages/client/ui-session": 1,
+    "packages/client/ui-session-panel": 6,
+    "packages/client/ui-user-questions": 9,
+    "packages/computer-use/computer-use": 1,
+    "packages/fs/fs": 2,
+    "packages/fs/fs-local": 5,
+    "packages/fs/fs-observation-policy": 1,
+    "packages/fs/fs-patch": 2,
+    "packages/fs/fs-sandbox": 2,
+    "packages/fs/tool-fs": 13,
+    "packages/fs/tool-fs-search": 6,
+    "packages/fs/tool-str-replace-editor": 1,
+    "packages/lsp/lsp": 1,
+    "packages/lsp/lsp-stdio": 7,
+    "packages/lsp/tool-lsp": 4,
+    "packages/mcp/mcp-account": 2,
+    "packages/mcp/mcp-client": 19,
+    "packages/mcp/mcp-manager": 3,
+    "packages/mcp/mcp-resources": 1,
+    "packages/ptc-runtime/ptc-runtime": 2,
+    "packages/ptc-runtime/ptc-runtime-node": 30,
+    "packages/sandbox/sandbox": 4,
+    "packages/sandbox/sandbox-local": 3,
+    "packages/sandbox/sandbox-policy": 3,
+    "packages/sandbox/sandbox-windows-acl": 16,
+    "packages/shell/bash-local": 2,
+    "packages/shell/bash-sandbox": 3,
+    "packages/shell/pwsh-local": 2,
+    "packages/shell/pwsh-sandbox": 2,
+    "packages/shell/shell": 2,
+    "packages/shell/shell-env": 1,
+    "packages/shell/tool-bash": 4,
+    "packages/shell/tool-bash-persistent": 2,
+    "packages/shell/tool-pwsh": 5,
+    "packages/shell/tool-pwsh-persistent": 3,
+    "packages/ssh/fs-ssh": 1,
+    "packages/ssh/sandbox-ssh": 1,
+    "packages/ssh/ssh": 20,
+    "packages/ssh/ssh-helper-runtime": 0,
+    "packages/ssh/subprocess-ssh": 5,
+    "packages/subprocess/subprocess": 4,
+    "packages/subprocess/subprocess-local": 16,
+    "packages/subprocess/win32-process": 6,
+    "packages/terminal/terminal": 1,
+    "packages/terminal/terminal-bash": 6,
+    "packages/web/tool-web": 4,
+    "packages/web/web": 1,
+    "packages/web/web-deepseek-api": 8,
+    "packages/web/web-fetch-http": 3,
+    "packages/web/web-search-deepseek": 4
+  },
+  "execution_policy": [
+    "Do not copy large TypeScript test files into the rewrite.",
+    "Extract minimal input/expected-output pairs with provenance comments containing oracle path and line range.",
+    "Prefer pure parser/render/presentation fixtures first; isolate process/network tests behind integration harnesses.",
+    "For UI, compare semantic render trees and user-visible copy rather than React implementation details; CSS fixtures must include class-token ownership because TS2RUST currently drops CSS modules."
+  ]
+}

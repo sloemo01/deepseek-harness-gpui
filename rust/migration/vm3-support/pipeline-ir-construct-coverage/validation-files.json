@@ -1,0 +1,392 @@
+[
+  {
+    "file": "apps/cli/src/args.ts",
+    "reasons": [
+      "arrow_function_expression",
+      "arrow_function_expression",
+      "arrow_function_expression",
+      "arrow_function_expression",
+      "arrow_function_expression",
+      "comments_exterior_to_top_level_text"
+    ]
+  },
+  {
+    "file": "apps/cli/src/bin.ts",
+    "reasons": [
+      "comments_exterior_to_top_level_text"
+    ]
+  },
+  {
+    "file": "apps/cli/src/dump-config-schema.ts",
+    "reasons": [
+      "comments_exterior_to_top_level_text"
+    ]
+  },
+  {
+    "file": "apps/cli/src/dump-config.ts",
+    "reasons": [
+      "comments_exterior_to_top_level_text"
+    ]
+  },
+  {
+    "file": "apps/cli/src/installed-bin.ts",
+    "reasons": [
+      "comments_exterior_to_top_level_text"
+    ]
+  },
+  {
+    "file": "apps/cli/src/process-shutdown.ts",
+    "reasons": [
+      "object_literal_method_or_accessor",
+      "object_literal_method_or_accessor",
+      "interface_method_signature",
+      "interface_method_signature"
+    ]
+  },
+  {
+    "file": "apps/cli/src/profile-boot.ts",
+    "reasons": [
+      "object_literal_method_or_accessor",
+      "object_literal_method_or_accessor"
+    ]
+  },
+  {
+    "file": "apps/cli/tsdown.config.ts",
+    "reasons": [
+      "export_default_expression"
+    ]
+  },
+  {
+    "file": "apps/desktop-host/src/authentication.ts",
+    "reasons": [
+      "object_literal_method_or_accessor",
+      "interface_method_signature",
+      "interface_method_signature",
+      "interface_method_signature",
+      "constructor_parameter_property"
+    ]
+  },
+  {
+    "file": "apps/desktop-host/tsdown.config.ts",
+    "reasons": [
+      "export_default_expression"
+    ]
+  },
+  {
+    "file": "apps/desktop-publisher/src/cos-operation.ts",
+    "reasons": [
+      "generic_type_parametered_declaration"
+    ]
+  },
+  {
+    "file": "apps/desktop-publisher/src/desktop-publication-failure.ts",
+    "reasons": [
+      "constructor_parameter_property"
+    ]
+  },
+  {
+    "file": "apps/desktop-publisher/src/desktop-publish-cos.ts",
+    "reasons": [
+      "async_iterator_type_reference"
+    ]
+  },
+  {
+    "file": "apps/desktop-publisher/src/desktop-publish-record.ts",
+    "reasons": [
+      "generic_type_parametered_declaration"
+    ]
+  },
+  {
+    "file": "apps/desktop-publisher/src/desktop-publish.ts",
+    "reasons": [
+      "async_iterator_type_reference",
+      "constructor_parameter_property"
+    ]
+  },
+  {
+    "file": "apps/desktop-publisher/src/desktop-purge-recovery.ts",
+    "reasons": [
+      "constructor_parameter_property"
+    ]
+  },
+  {
+    "file": "apps/desktop-publisher/src/desktop-release-store.ts",
+    "reasons": [
+      "async_iterator_type_reference"
+    ]
+  },
+  {
+    "file": "apps/desktop-publisher/src/desktop-website-installer.ts",
+    "reasons": [
+      "async_iterator_type_reference"
+    ]
+  },
+  {
+    "file": "apps/desktop/scripts/desktop-edgeone.ts",
+    "reasons": [
+      "reexport_named"
+    ]
+  },
+  {
+    "file": "apps/desktop/scripts/desktop-upload-plan.ts",
+    "reasons": [
+      "reexport_named"
+    ]
+  },
+  {
+    "file": "apps/desktop/scripts/installed-update-cos.ts",
+    "reasons": [
+      "async_generator_function_like",
+      "async_iterator_type_reference"
+    ]
+  },
+  {
+    "file": "apps/desktop/scripts/macos-notarization-proxy.ts",
+    "reasons": [
+      "generic_type_parametered_declaration",
+      "generic_type_parametered_declaration"
+    ]
+  },
+  {
+    "file": "apps/desktop/scripts/retain-desktop-ci.ts",
+    "reasons": [
+      "reexport_named"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/backend-controller.ts",
+    "reasons": [
+      "generic_type_parametered_declaration",
+      "class_getter",
+      "class_getter",
+      "constructor_parameter_property"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/client/styles.d.ts",
+    "reasons": [
+      "declare_statement_top_level"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/client/welcome.tsx",
+    "reasons": [
+      "namespace_with_module_block",
+      "declare_statement_top_level"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/client/WelcomePage.tsx",
+    "reasons": [
+      "jsx_nested_inside_expression"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/fatal-recovery.ts",
+    "reasons": [
+      "class_getter"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/host-process.ts",
+    "reasons": [
+      "class_getter"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/ipc.ts",
+    "reasons": [
+      "reexport_named"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/main.ts",
+    "reasons": [
+      "object_literal_getter"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/mandatory-update-policy.ts",
+    "reasons": [
+      "class_getter"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/platform-view.ts",
+    "reasons": [
+      "reexport_named"
+    ]
+  },
+  {
+    "file": "apps/desktop/src/update-overlay.ts",
+    "reasons": [
+      "object_literal_getter"
+    ]
+  },
+  {
+    "file": "apps/desktop/tsdown.config.ts",
+    "reasons": [
+      "export_default_expression"
+    ]
+  },
+  {
+    "file": "apps/web/src/node-module-stub.ts",
+    "reasons": [
+      "exported_arrow_function_variable"
+    ]
+  },
+  {
+    "file": "apps/web/stress-tests/reasoning-chunks.stress.ts",
+    "reasons": [
+      "async_generator_function_like"
+    ]
+  },
+  {
+    "file": "apps/web/vite.config.ts",
+    "reasons": [
+      "export_default_expression"
+    ]
+  },
+  {
+    "file": "packages/account/deepseek-account/src/index.ts",
+    "reasons": [
+      "reexport_star",
+      "export_default_expression",
+      "namespace_with_module_block",
+      "declare_statement_top_level",
+      "decorated_node",
+      "decorated_node",
+      "decorated_node",
+      "decorated_node",
+      "decorated_node",
+      "async_generator_function_like",
+      "async_generator_function_like"
+    ]
+  },
+  {
+    "file": "packages/account/deepseek-account/src/types.ts",
+    "reasons": [
+      "namespace_with_module_block",
+      "declare_statement_top_level"
+    ]
+  },
+  {
+    "file": "packages/account/deepseek-auth/src/index.ts",
+    "reasons": [
+      "reexport_star",
+      "namespace_with_module_block",
+      "declare_statement_top_level"
+    ]
+  },
+  {
+    "file": "packages/api/gateway/src/client/index.ts",
+    "reasons": [
+      "namespace_with_module_block",
+      "overload_signature_with_implementation",
+      "overload_signature_with_implementation",
+      "async_generator_function_like"
+    ]
+  },
+  {
+    "file": "packages/api/job-controller/src/index.ts",
+    "reasons": [
+      "reexport_star"
+    ]
+  },
+  {
+    "file": "packages/api/remote-access/src/index.ts",
+    "reasons": [
+      "reexport_star"
+    ]
+  },
+  {
+    "file": "packages/api/remotes/src/client/index.ts",
+    "reasons": [
+      "reexport_star"
+    ]
+  },
+  {
+    "file": "packages/api/session-controller/src/agent.ts",
+    "reasons": [
+      "object_literal_getter",
+      "object_literal_getter",
+      "object_literal_getter"
+    ]
+  },
+  {
+    "file": "packages/api/session-controller/src/history/controller.ts",
+    "reasons": [
+      "overload_signature_with_implementation",
+      "overload_signature_with_implementation"
+    ]
+  },
+  {
+    "file": "packages/client/locale/src/client/index.ts",
+    "reasons": [
+      "overload_signature_with_implementation"
+    ]
+  },
+  {
+    "file": "packages/client/locale/src/client/LanguageRow.tsx",
+    "reasons": [
+      "jsx_nested_inside_expression",
+      "jsx_nested_inside_expression"
+    ]
+  },
+  {
+    "file": "packages/client/remote-connection/src/client/PairingRequests.tsx",
+    "reasons": [
+      "jsx_nested_inside_expression",
+      "jsx_nested_inside_expression"
+    ]
+  },
+  {
+    "file": "packages/client/ui-input-trigger/src/core/detect.ts",
+    "reasons": [
+      "exported_arrow_function_variable"
+    ]
+  },
+  {
+    "file": "packages/client/ui-input-trigger/src/core/menu.ts",
+    "reasons": [
+      "exported_arrow_function_variable",
+      "exported_arrow_function_variable"
+    ]
+  },
+  {
+    "file": "packages/client/ui-primitives/src/icons/shared-artwork.tsx",
+    "reasons": [
+      "exported_arrow_function_variable"
+    ]
+  },
+  {
+    "file": "packages/core/session/src/index.ts",
+    "reasons": [
+      "class_static_block"
+    ]
+  },
+  {
+    "file": "packages/experimental/webworker-runtime/src/index.ts",
+    "reasons": [
+      "reexport_namespace"
+    ]
+  },
+  {
+    "file": "vendor/cordis/src/context.ts",
+    "reasons": [
+      "class_static_block"
+    ]
+  },
+  {
+    "file": "vendor/cordis/src/fiber.ts",
+    "reasons": [
+      "class_setter"
+    ]
+  },
+  {
+    "file": "vendor/cordis/src/logger.ts",
+    "reasons": [
+      "class_static_block"
+    ]
+  }
+]

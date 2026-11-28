@@ -1,0 +1,1380 @@
+{
+  "schema": "vm3-ui-conversation-tools-product-surface-parity-v1",
+  "product_requirement": "agent presets, built-in plugins, models/providers, General settings, and Settings/More surfaces are mandatory parity, not optional",
+  "production_scope_inventory": [
+    {
+      "package": "packages/browser-use/browser-use",
+      "crate": "dsh-browser-use-browser-use",
+      "target_scope": "rust/crates/browser-use/browser-use/src/units/u108a",
+      "exists": true,
+      "file_count": 6,
+      "lines": 290,
+      "bytes": 9820,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/client/ui-approval",
+      "crate": "dsh-client-ui-approval",
+      "target_scope": "rust/crates/client/ui-approval/src/units/u124a",
+      "exists": true,
+      "file_count": 4,
+      "lines": 503,
+      "bytes": 15505,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "exists": true,
+      "file_count": 5,
+      "lines": 4625,
+      "bytes": 158417,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "exists": true,
+      "file_count": 6,
+      "lines": 6922,
+      "bytes": 265488,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/client/ui-message-feedback",
+      "crate": "dsh-client-ui-message-feedback",
+      "target_scope": "rust/crates/client/ui-message-feedback/src/units/u125c",
+      "exists": true,
+      "file_count": 4,
+      "lines": 804,
+      "bytes": 26123,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/client/ui-renderer",
+      "crate": "dsh-client-ui-renderer",
+      "target_scope": "rust/crates/client/ui-renderer/src/units/u124a",
+      "exists": true,
+      "file_count": 2,
+      "lines": 164,
+      "bytes": 5167,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/client/ui-session",
+      "crate": "dsh-client-ui-session",
+      "target_scope": "rust/crates/client/ui-session/src/units/u123a",
+      "exists": true,
+      "file_count": 2,
+      "lines": 149,
+      "bytes": 4357,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/client/ui-session-panel",
+      "crate": "dsh-client-ui-session-panel",
+      "target_scope": "rust/crates/client/ui-session-panel/src/units/u126b",
+      "exists": true,
+      "file_count": 4,
+      "lines": 290,
+      "bytes": 9728,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/client/ui-user-questions",
+      "crate": "dsh-client-ui-user-questions",
+      "target_scope": "rust/crates/client/ui-user-questions/src/units/u123a",
+      "exists": true,
+      "file_count": 5,
+      "lines": 1072,
+      "bytes": 36721,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/computer-use/computer-use",
+      "crate": "dsh-computer-use-computer-use",
+      "target_scope": "rust/crates/computer-use/computer-use/src/units/u114a",
+      "exists": true,
+      "file_count": 4,
+      "lines": 62,
+      "bytes": 3000,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/fs/fs",
+      "crate": "dsh-fs-fs",
+      "target_scope": "rust/crates/fs/fs/src/units/u113a",
+      "exists": true,
+      "file_count": 3,
+      "lines": 97,
+      "bytes": 3051,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/fs/fs-local",
+      "crate": "dsh-fs-fs-local",
+      "target_scope": "rust/crates/fs/fs-local/src/units/u112a",
+      "exists": true,
+      "file_count": 1,
+      "lines": 1,
+      "bytes": 32,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/fs/fs-observation-policy",
+      "crate": "dsh-fs-fs-observation-policy",
+      "target_scope": "rust/crates/fs/fs-observation-policy/src/units/u112a",
+      "exists": true,
+      "file_count": 2,
+      "lines": 92,
+      "bytes": 3224,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/fs/fs-patch",
+      "crate": "dsh-fs-fs-patch",
+      "target_scope": "rust/crates/fs/fs-patch/src/units/u110a",
+      "exists": true,
+      "file_count": 3,
+      "lines": 437,
+      "bytes": 13682,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/fs/fs-sandbox",
+      "crate": "dsh-fs-fs-sandbox",
+      "target_scope": "rust/crates/fs/fs-sandbox/src/units/u113a",
+      "exists": true,
+      "file_count": 1,
+      "lines": 126,
+      "bytes": 4255,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/fs/tool-fs",
+      "crate": "dsh-fs-tool-fs",
+      "target_scope": "rust/crates/fs/tool-fs/src/units/u107a",
+      "exists": true,
+      "file_count": 3,
+      "lines": 526,
+      "bytes": 19478,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/fs/tool-fs-search",
+      "crate": "dsh-fs-tool-fs-search",
+      "target_scope": "rust/crates/fs/tool-fs-search/src/units/u110a",
+      "exists": true,
+      "file_count": 1,
+      "lines": 3,
+      "bytes": 110,
+      "exact_placeholder_evidence": [
+        {
+          "path": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ]
+    },
+    {
+      "package": "packages/fs/tool-str-replace-editor",
+      "crate": "dsh-fs-tool-str-replace-editor",
+      "target_scope": "rust/crates/fs/tool-str-replace-editor/src/units/u112b",
+      "exists": true,
+      "file_count": 4,
+      "lines": 666,
+      "bytes": 26983,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/lsp/lsp",
+      "crate": "dsh-lsp-lsp",
+      "target_scope": "rust/crates/lsp/lsp/src/units/u111a",
+      "exists": true,
+      "file_count": 1,
+      "lines": 334,
+      "bytes": 9672,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/lsp/lsp-stdio",
+      "crate": "dsh-lsp-lsp-stdio",
+      "target_scope": "rust/crates/lsp/lsp-stdio/src/units/u109a",
+      "exists": true,
+      "file_count": 7,
+      "lines": 1408,
+      "bytes": 48197,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/lsp/tool-lsp",
+      "crate": "dsh-lsp-tool-lsp",
+      "target_scope": "rust/crates/lsp/tool-lsp/src/units/u111a",
+      "exists": true,
+      "file_count": 2,
+      "lines": 470,
+      "bytes": 16540,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/mcp/mcp-account",
+      "crate": "dsh-mcp-mcp-account",
+      "target_scope": "rust/crates/mcp/mcp-account/src/units/u107b",
+      "exists": true,
+      "file_count": 2,
+      "lines": 476,
+      "bytes": 14438,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/mcp/mcp-client",
+      "crate": "dsh-mcp-mcp-client",
+      "target_scope": "rust/crates/mcp/mcp-client/src/units/u106a",
+      "exists": true,
+      "file_count": 2,
+      "lines": 650,
+      "bytes": 22377,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/mcp/mcp-manager",
+      "crate": "dsh-mcp-mcp-manager",
+      "target_scope": "rust/crates/mcp/mcp-manager/src/units/u109b",
+      "exists": true,
+      "file_count": 5,
+      "lines": 935,
+      "bytes": 33833,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/mcp/mcp-resources",
+      "crate": "dsh-mcp-mcp-resources",
+      "target_scope": "rust/crates/mcp/mcp-resources/src/units/u108a",
+      "exists": true,
+      "file_count": 2,
+      "lines": 336,
+      "bytes": 11490,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/ptc-runtime/ptc-runtime",
+      "crate": "dsh-ptc-runtime-ptc-runtime",
+      "target_scope": "rust/crates/ptc-runtime/ptc-runtime/src/units/u107b",
+      "exists": true,
+      "file_count": 2,
+      "lines": 427,
+      "bytes": 13225,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/ptc-runtime/ptc-runtime-node",
+      "crate": "dsh-ptc-runtime-ptc-runtime-node",
+      "target_scope": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105a",
+      "exists": true,
+      "file_count": 1,
+      "lines": 3,
+      "bytes": 110,
+      "exact_placeholder_evidence": [
+        {
+          "path": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105a/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ]
+    },
+    {
+      "package": "packages/sandbox/sandbox",
+      "crate": "dsh-sandbox-sandbox",
+      "target_scope": "rust/crates/sandbox/sandbox/src/units/u110b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 153,
+      "bytes": 4648,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/sandbox/sandbox-local",
+      "crate": "dsh-sandbox-sandbox-local",
+      "target_scope": "rust/crates/sandbox/sandbox-local/src/units/u110b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 163,
+      "bytes": 5308,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/sandbox/sandbox-policy",
+      "crate": "dsh-sandbox-sandbox-policy",
+      "target_scope": "rust/crates/sandbox/sandbox-policy/src/units/u106c",
+      "exists": true,
+      "file_count": 2,
+      "lines": 110,
+      "bytes": 3960,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/sandbox/sandbox-windows-acl",
+      "crate": "dsh-sandbox-sandbox-windows-acl",
+      "target_scope": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108a",
+      "exists": true,
+      "file_count": 1,
+      "lines": 3,
+      "bytes": 110,
+      "exact_placeholder_evidence": [
+        {
+          "path": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108a/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ]
+    },
+    {
+      "package": "packages/shell/bash-local",
+      "crate": "dsh-shell-bash-local",
+      "target_scope": "rust/crates/shell/bash-local/src/units/u110b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 28,
+      "bytes": 797,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/shell/bash-sandbox",
+      "crate": "dsh-shell-bash-sandbox",
+      "target_scope": "rust/crates/shell/bash-sandbox/src/units/u112b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 58,
+      "bytes": 1934,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/shell/pwsh-local",
+      "crate": "dsh-shell-pwsh-local",
+      "target_scope": "rust/crates/shell/pwsh-local/src/units/u108c",
+      "exists": true,
+      "file_count": 1,
+      "lines": 203,
+      "bytes": 6729,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/shell/pwsh-sandbox",
+      "crate": "dsh-shell-pwsh-sandbox",
+      "target_scope": "rust/crates/shell/pwsh-sandbox/src/units/u109b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 104,
+      "bytes": 3451,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/shell/shell",
+      "crate": "dsh-shell-shell",
+      "target_scope": "rust/crates/shell/shell/src/units/u109b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 101,
+      "bytes": 3295,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/shell/shell-env",
+      "crate": "dsh-shell-shell-env",
+      "target_scope": "rust/crates/shell/shell-env/src/units/u114a",
+      "exists": true,
+      "file_count": 2,
+      "lines": 351,
+      "bytes": 11293,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/shell/tool-bash",
+      "crate": "dsh-shell-tool-bash",
+      "target_scope": "rust/crates/shell/tool-bash/src/units/u111a",
+      "exists": true,
+      "file_count": 2,
+      "lines": 286,
+      "bytes": 11228,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/shell/tool-bash-persistent",
+      "crate": "dsh-shell-tool-bash-persistent",
+      "target_scope": "rust/crates/shell/tool-bash-persistent/src/units/u113a",
+      "exists": true,
+      "file_count": 4,
+      "lines": 755,
+      "bytes": 26071,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/shell/tool-pwsh",
+      "crate": "dsh-shell-tool-pwsh",
+      "target_scope": "rust/crates/shell/tool-pwsh/src/units/u113b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 3,
+      "bytes": 110,
+      "exact_placeholder_evidence": [
+        {
+          "path": "rust/crates/shell/tool-pwsh/src/units/u113b/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ]
+    },
+    {
+      "package": "packages/shell/tool-pwsh-persistent",
+      "crate": "dsh-shell-tool-pwsh-persistent",
+      "target_scope": "rust/crates/shell/tool-pwsh-persistent/src/units/u114a",
+      "exists": true,
+      "file_count": 2,
+      "lines": 72,
+      "bytes": 2462,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/ssh/fs-ssh",
+      "crate": "dsh-ssh-fs-ssh",
+      "target_scope": "rust/crates/ssh/fs-ssh/src/units/u113b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 329,
+      "bytes": 10956,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/ssh/sandbox-ssh",
+      "crate": "dsh-ssh-sandbox-ssh",
+      "target_scope": "rust/crates/ssh/sandbox-ssh/src/units/u111a",
+      "exists": true,
+      "file_count": 1,
+      "lines": 66,
+      "bytes": 2515,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/ssh/ssh",
+      "crate": "dsh-ssh-ssh",
+      "target_scope": "rust/crates/ssh/ssh/src/units/u111b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 3,
+      "bytes": 110,
+      "exact_placeholder_evidence": [
+        {
+          "path": "rust/crates/ssh/ssh/src/units/u111b/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ]
+    },
+    {
+      "package": "packages/ssh/ssh-helper-runtime",
+      "crate": "dsh-ssh-ssh-helper-runtime",
+      "target_scope": "rust/crates/ssh/ssh-helper-runtime/src/units/u106c",
+      "exists": true,
+      "file_count": 4,
+      "lines": 92,
+      "bytes": 4037,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/ssh/subprocess-ssh",
+      "crate": "dsh-ssh-subprocess-ssh",
+      "target_scope": "rust/crates/ssh/subprocess-ssh/src/units/u107b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 96,
+      "bytes": 3257,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/subprocess/subprocess",
+      "crate": "dsh-subprocess-subprocess",
+      "target_scope": "rust/crates/subprocess/subprocess/src/units/u111c",
+      "exists": true,
+      "file_count": 2,
+      "lines": 106,
+      "bytes": 3478,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/subprocess/subprocess-local",
+      "crate": "dsh-subprocess-subprocess-local",
+      "target_scope": "rust/crates/subprocess/subprocess-local/src/units/u104a",
+      "exists": true,
+      "file_count": 1,
+      "lines": 103,
+      "bytes": 3261,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/subprocess/win32-process",
+      "crate": "dsh-subprocess-win32-process",
+      "target_scope": "rust/crates/subprocess/win32-process/src/units/u114b",
+      "exists": true,
+      "file_count": 5,
+      "lines": 372,
+      "bytes": 13242,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/terminal/terminal",
+      "crate": "dsh-terminal-terminal",
+      "target_scope": "rust/crates/terminal/terminal/src/units/u114b",
+      "exists": true,
+      "file_count": 3,
+      "lines": 761,
+      "bytes": 23463,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/terminal/terminal-bash",
+      "crate": "dsh-terminal-terminal-bash",
+      "target_scope": "rust/crates/terminal/terminal-bash/src/units/u113c",
+      "exists": true,
+      "file_count": 1,
+      "lines": 3,
+      "bytes": 110,
+      "exact_placeholder_evidence": [
+        {
+          "path": "rust/crates/terminal/terminal-bash/src/units/u113c/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ]
+    },
+    {
+      "package": "packages/web/tool-web",
+      "crate": "dsh-web-tool-web",
+      "target_scope": "rust/crates/web/tool-web/src/units/u114c",
+      "exists": true,
+      "file_count": 3,
+      "lines": 836,
+      "bytes": 29915,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/web/web",
+      "crate": "dsh-web-web",
+      "target_scope": "rust/crates/web/web/src/units/u109b",
+      "exists": true,
+      "file_count": 1,
+      "lines": 90,
+      "bytes": 2350,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/web/web-deepseek-api",
+      "crate": "dsh-web-web-deepseek-api",
+      "target_scope": "rust/crates/web/web-deepseek-api/src/units/u112b",
+      "exists": true,
+      "file_count": 3,
+      "lines": 503,
+      "bytes": 18785,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/web/web-fetch-http",
+      "crate": "dsh-web-web-fetch-http",
+      "target_scope": "rust/crates/web/web-fetch-http/src/units/u112c",
+      "exists": true,
+      "file_count": 2,
+      "lines": 450,
+      "bytes": 16067,
+      "exact_placeholder_evidence": []
+    },
+    {
+      "package": "packages/web/web-search-deepseek",
+      "crate": "dsh-web-web-search-deepseek",
+      "target_scope": "rust/crates/web/web-search-deepseek/src/units/u108c",
+      "exists": true,
+      "file_count": 1,
+      "lines": 215,
+      "bytes": 7895,
+      "exact_placeholder_evidence": []
+    }
+  ],
+  "placeholder_scope_defects": [
+    {
+      "package": "packages/fs/tool-fs-search",
+      "crate": "dsh-fs-tool-fs-search",
+      "target_scope": "rust/crates/fs/tool-fs-search/src/units/u110a",
+      "assigned_oracle_files": [
+        "packages/fs/tool-fs-search/src/direct-call.ts",
+        "packages/fs/tool-fs-search/src/glob.ts",
+        "packages/fs/tool-fs-search/src/grep.ts",
+        "packages/fs/tool-fs-search/src/index.ts",
+        "packages/fs/tool-fs-search/src/presentation.ts",
+        "packages/fs/tool-fs-search/src/ripgrep.d.ts",
+        "packages/fs/tool-fs-search/src/search-core.ts"
+      ],
+      "assigned_file_count": 7,
+      "declared_loc": 1555,
+      "production_evidence": [
+        {
+          "path": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/tool-fs-search/src/direct-call.ts",
+          "line": 1,
+          "snippet": "first assigned oracle implementation file; full assigned file list is in conversion-quality.json"
+        }
+      ],
+      "parity_defect": "placeholder-production-scope"
+    },
+    {
+      "package": "packages/ptc-runtime/ptc-runtime-node",
+      "crate": "dsh-ptc-runtime-ptc-runtime-node",
+      "target_scope": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105a",
+      "assigned_oracle_files": [
+        "packages/ptc-runtime/ptc-runtime-node/src/bindings.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/bootstrap.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/config.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/configuration.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/environment.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/evaluators/async-function.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/evaluators/index.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/evaluators/repl.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/evaluators/scoped-repl-evaluator.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/evaluators/scoped-repl.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/evaluators/types.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/evaluators/vm-script-await.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/evaluators/vm-script.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/execution.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/imports/evaluation-ended.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/imports/module-hooks.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/imports/vm-modules.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/index.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/json-wire.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/launch.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/output-json.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/output-stream.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/persistent-process-entry.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/persistent-process.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/policy-processes.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/process-entry.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/process.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/protocol.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/rpc.ts",
+        "packages/ptc-runtime/ptc-runtime-node/src/worker.ts",
+        "packages/ptc-runtime/ptc-runtime-node/tsdown.config.ts"
+      ],
+      "assigned_file_count": 32,
+      "declared_loc": 4137,
+      "production_evidence": [
+        {
+          "path": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105a/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/ptc-runtime/ptc-runtime-node/src/bindings.ts",
+          "line": 1,
+          "snippet": "first assigned oracle implementation file; full assigned file list is in conversion-quality.json"
+        }
+      ],
+      "parity_defect": "placeholder-production-scope"
+    },
+    {
+      "package": "packages/sandbox/sandbox-windows-acl",
+      "crate": "dsh-sandbox-sandbox-windows-acl",
+      "target_scope": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108a",
+      "assigned_oracle_files": [
+        "packages/sandbox/sandbox-windows-acl/src/acl-skill.ts",
+        "packages/sandbox/sandbox-windows-acl/src/acl.ts",
+        "packages/sandbox/sandbox-windows-acl/src/ffi.ts",
+        "packages/sandbox/sandbox-windows-acl/src/grant.ts",
+        "packages/sandbox/sandbox-windows-acl/src/index.ts",
+        "packages/sandbox/sandbox-windows-acl/src/path-boundary.ts",
+        "packages/sandbox/sandbox-windows-acl/src/runner.ts",
+        "packages/sandbox/sandbox-windows-acl/src/spawn.ts",
+        "packages/sandbox/sandbox-windows-acl/src/token.ts",
+        "packages/sandbox/sandbox-windows-acl/src/win32-abi.ts",
+        "packages/sandbox/sandbox-windows-acl/src/workspace-sid.ts",
+        "packages/sandbox/sandbox-windows-acl/tsdown.config.ts"
+      ],
+      "assigned_file_count": 12,
+      "declared_loc": 2210,
+      "production_evidence": [
+        {
+          "path": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108a/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/sandbox/sandbox-windows-acl/src/acl-skill.ts",
+          "line": 1,
+          "snippet": "first assigned oracle implementation file; full assigned file list is in conversion-quality.json"
+        }
+      ],
+      "parity_defect": "placeholder-production-scope"
+    },
+    {
+      "package": "packages/shell/tool-pwsh",
+      "crate": "dsh-shell-tool-pwsh",
+      "target_scope": "rust/crates/shell/tool-pwsh/src/units/u113b",
+      "assigned_oracle_files": [
+        "packages/shell/tool-pwsh/src/background.ts",
+        "packages/shell/tool-pwsh/src/index.ts",
+        "packages/shell/tool-pwsh/src/render.ts"
+      ],
+      "assigned_file_count": 3,
+      "declared_loc": 946,
+      "production_evidence": [
+        {
+          "path": "rust/crates/shell/tool-pwsh/src/units/u113b/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/shell/tool-pwsh/src/background.ts",
+          "line": 1,
+          "snippet": "first assigned oracle implementation file; full assigned file list is in conversion-quality.json"
+        }
+      ],
+      "parity_defect": "placeholder-production-scope"
+    },
+    {
+      "package": "packages/ssh/ssh",
+      "crate": "dsh-ssh-ssh",
+      "target_scope": "rust/crates/ssh/ssh/src/units/u111b",
+      "assigned_oracle_files": [
+        "packages/ssh/ssh/src/helper-entry.ts",
+        "packages/ssh/ssh/src/helper-processes.ts",
+        "packages/ssh/ssh/src/helper.ts",
+        "packages/ssh/ssh/src/index.ts",
+        "packages/ssh/ssh/src/protocol.ts",
+        "packages/ssh/ssh/src/schemas.ts",
+        "packages/ssh/ssh/src/stream-security.ts",
+        "packages/ssh/ssh/tsdown.config.ts"
+      ],
+      "assigned_file_count": 8,
+      "declared_loc": 1515,
+      "production_evidence": [
+        {
+          "path": "rust/crates/ssh/ssh/src/units/u111b/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/ssh/ssh/src/helper-entry.ts",
+          "line": 1,
+          "snippet": "first assigned oracle implementation file; full assigned file list is in conversion-quality.json"
+        }
+      ],
+      "parity_defect": "placeholder-production-scope"
+    },
+    {
+      "package": "packages/terminal/terminal-bash",
+      "crate": "dsh-terminal-terminal-bash",
+      "target_scope": "rust/crates/terminal/terminal-bash/src/units/u113c",
+      "assigned_oracle_files": [
+        "packages/terminal/terminal-bash/src/config.ts",
+        "packages/terminal/terminal-bash/src/index.ts",
+        "packages/terminal/terminal-bash/src/sanitize.ts",
+        "packages/terminal/terminal-bash/src/session.ts"
+      ],
+      "assigned_file_count": 4,
+      "declared_loc": 1369,
+      "production_evidence": [
+        {
+          "path": "rust/crates/terminal/terminal-bash/src/units/u113c/mod.rs",
+          "line": 3,
+          "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/terminal/terminal-bash/src/config.ts",
+          "line": 1,
+          "snippet": "first assigned oracle implementation file; full assigned file list is in conversion-quality.json"
+        }
+      ],
+      "parity_defect": "placeholder-production-scope"
+    }
+  ],
+  "surface_inventory": [
+    {
+      "id": "general-settings-link-opening",
+      "product_area": "General setting",
+      "owning_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 174,
+          "snippet": "scope.slots.inject('settings.general.item', () => scope.slots.register({"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 176,
+          "snippet": "id: 'link-opening'"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx",
+          "line": 12,
+          "snippet": "built-in browser availability is bound as useBrowserAvailable"
+        }
+      ],
+      "production_probe_terms": [
+        "link-opening",
+        "settings.general.item",
+        "LinkOpeningRow"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Persist and render the link-opening General preference, including browser availability and fallback behavior."
+    },
+    {
+      "id": "general-settings-transcript-view",
+      "product_area": "General setting",
+      "owning_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 212,
+          "snippet": "ctx.slots.inject('settings.general.item', () => ctx.slots.register({"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 214,
+          "snippet": "id: 'transcript-view'"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 219,
+          "snippet": "transcriptView: transcriptView.mode"
+        }
+      ],
+      "production_probe_terms": [
+        "transcript-view",
+        "TranscriptViewRow",
+        "collapseTiming",
+        "foldedReplies"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Persist/render transcript-view mode, collapse timing, and folded replies in General settings."
+    },
+    {
+      "id": "general-settings-performance-usage",
+      "product_area": "General setting",
+      "owning_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 201,
+          "snippet": "ctx.slots.inject('settings.general.item', () => ctx.slots.register({"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 203,
+          "snippet": "id: 'performance-usage'"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 208,
+          "snippet": "setPerformanceUsage: (mode) => { performancePolicy.setMode(mode) }"
+        }
+      ],
+      "production_probe_terms": [
+        "performance-usage",
+        "PerformanceUsageRow",
+        "PerformanceUsagePolicy"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Persist/render performance-usage mode in General settings and connect it to chat rendering policy."
+    },
+    {
+      "id": "general-settings-composer-enter",
+      "product_area": "General setting",
+      "owning_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "line": 195,
+          "snippet": "ctx.slots.inject('settings.general.item', () => ctx.slots.register({"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "line": 197,
+          "snippet": "id: 'composer-enter'"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+          "line": 1,
+          "snippet": "General Settings row for the Composer's busy-state Enter preference"
+        }
+      ],
+      "production_probe_terms": [
+        "composer-enter",
+        "EnterBehaviorRow",
+        "busyEnter"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Persist/render busy-state Enter behavior queue/steer in General settings."
+    },
+    {
+      "id": "model-provider-composer-seat",
+      "product_area": "model/provider setting",
+      "owning_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/contract/slots.ts",
+          "line": 678,
+          "snippet": "'conversation.input.model': { kind: 'single', scope: 'session' }"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 543,
+          "snippet": "renderSlot('conversation.input.model', { locked: modelSeatLocked })"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/hub.ts",
+          "line": 160,
+          "snippet": "const model = session.projections.faceOf('modelSelection').getSnapshot()"
+        }
+      ],
+      "production_probe_terms": [
+        "conversation.input.model",
+        "modelSelection",
+        "modelSeatLocked"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Preserve the live model-selection seat, lock rules, and submitted provider/model metadata. The selector implementation may be owned elsewhere, but this lane owns the seat and data handoff."
+    },
+    {
+      "id": "agent-preset-hero-and-submission",
+      "product_area": "agent preset",
+      "owning_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "line": 356,
+          "snippet": "'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' }"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "line": 145,
+          "snippet": "renderSlot('conversation.hero.agentPreset', {})"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/hub.ts",
+          "line": 163,
+          "snippet": "const agentPreset = session.projections.faceOf('agentPreset').getSnapshot()"
+        }
+      ],
+      "production_probe_terms": [
+        "conversation.hero.agentPreset",
+        "agentPreset",
+        "agent_preset"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Render the agent-preset hero seat and preserve agentPreset in submission/analytics metadata."
+    },
+    {
+      "id": "conversation-views-more-menu",
+      "product_area": "Settings/More surface",
+      "owning_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "line": 27,
+          "snippet": "The View tab row's More launcher"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "line": 247,
+          "snippet": "<ViewsMoreMenu"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "line": 248,
+          "snippet": "label={t('session.moreViews')}"
+        }
+      ],
+      "production_probe_terms": [
+        "ViewsMoreMenu",
+        "visibleTabs",
+        "moreTabs",
+        "session.moreViews"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Preserve view-tab overflow pinning, More-menu launch behavior, current-in-More state, and localized labels. Locale keys alone are not behavior parity."
+    },
+    {
+      "id": "built-in-session-source",
+      "product_area": "built-in plugin/session infrastructure",
+      "owning_package": "packages/client/ui-session",
+      "crate": "dsh-client-ui-session",
+      "target_scope": "rust/crates/client/ui-session/src/units/u123a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-session/src/client/index.ts",
+          "line": 255,
+          "snippet": "const BUILTIN_SOURCE = {"
+        },
+        {
+          "path": "packages/client/ui-session/src/client/index.ts",
+          "line": 273,
+          "snippet": "BUILTIN_SOURCE"
+        }
+      ],
+      "production_probe_terms": [
+        "BUILTIN_SOURCE",
+        "keyedHooks",
+        "projection"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Preserve built-in session/projection/sessionId source semantics used by all session-scoped plugin rendering."
+    },
+    {
+      "id": "web-search-built-in-plugin-guidance",
+      "product_area": "built-in plugin settings guidance",
+      "owning_package": "packages/web/web-search-deepseek",
+      "crate": "dsh-web-web-search-deepseek",
+      "target_scope": "rust/crates/web/web-search-deepseek/src/units/u108c",
+      "oracle_evidence": [
+        {
+          "path": "packages/web/web-search-deepseek/src/provider.ts",
+          "line": 424,
+          "snippet": "guide the user to Plugins > Built-in plugin settings > Web search and fetch"
+        }
+      ],
+      "production_probe_terms": [
+        "Built-in plugin settings",
+        "web-search-deepseek.baseURL"
+      ],
+      "production_matches": [
+        {
+          "path": "rust/crates/web/web-search-deepseek/src/units/u108c/mod.rs",
+          "line": 99,
+          "snippet": "\"{message}\\n\\nThe web request used endpoint {}. Search endpoint configuration is separate from chat. If that endpoint is not intended, guide the user to Plugins > Built-in plugin s"
+        }
+      ],
+      "status": "present-in-production-scope",
+      "parity_defect": false,
+      "required_parity_control": "Preserve exact user guidance for built-in web-search endpoint recovery."
+    }
+  ],
+  "surface_parity_defects": [
+    {
+      "id": "general-settings-link-opening",
+      "product_area": "General setting",
+      "owning_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 174,
+          "snippet": "scope.slots.inject('settings.general.item', () => scope.slots.register({"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 176,
+          "snippet": "id: 'link-opening'"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx",
+          "line": 12,
+          "snippet": "built-in browser availability is bound as useBrowserAvailable"
+        }
+      ],
+      "production_probe_terms": [
+        "link-opening",
+        "settings.general.item",
+        "LinkOpeningRow"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Persist and render the link-opening General preference, including browser availability and fallback behavior."
+    },
+    {
+      "id": "general-settings-transcript-view",
+      "product_area": "General setting",
+      "owning_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 212,
+          "snippet": "ctx.slots.inject('settings.general.item', () => ctx.slots.register({"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 214,
+          "snippet": "id: 'transcript-view'"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 219,
+          "snippet": "transcriptView: transcriptView.mode"
+        }
+      ],
+      "production_probe_terms": [
+        "transcript-view",
+        "TranscriptViewRow",
+        "collapseTiming",
+        "foldedReplies"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Persist/render transcript-view mode, collapse timing, and folded replies in General settings."
+    },
+    {
+      "id": "general-settings-performance-usage",
+      "product_area": "General setting",
+      "owning_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 201,
+          "snippet": "ctx.slots.inject('settings.general.item', () => ctx.slots.register({"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 203,
+          "snippet": "id: 'performance-usage'"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 208,
+          "snippet": "setPerformanceUsage: (mode) => { performancePolicy.setMode(mode) }"
+        }
+      ],
+      "production_probe_terms": [
+        "performance-usage",
+        "PerformanceUsageRow",
+        "PerformanceUsagePolicy"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Persist/render performance-usage mode in General settings and connect it to chat rendering policy."
+    },
+    {
+      "id": "general-settings-composer-enter",
+      "product_area": "General setting",
+      "owning_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "line": 195,
+          "snippet": "ctx.slots.inject('settings.general.item', () => ctx.slots.register({"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "line": 197,
+          "snippet": "id: 'composer-enter'"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+          "line": 1,
+          "snippet": "General Settings row for the Composer's busy-state Enter preference"
+        }
+      ],
+      "production_probe_terms": [
+        "composer-enter",
+        "EnterBehaviorRow",
+        "busyEnter"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Persist/render busy-state Enter behavior queue/steer in General settings."
+    },
+    {
+      "id": "model-provider-composer-seat",
+      "product_area": "model/provider setting",
+      "owning_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/contract/slots.ts",
+          "line": 678,
+          "snippet": "'conversation.input.model': { kind: 'single', scope: 'session' }"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 543,
+          "snippet": "renderSlot('conversation.input.model', { locked: modelSeatLocked })"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/hub.ts",
+          "line": 160,
+          "snippet": "const model = session.projections.faceOf('modelSelection').getSnapshot()"
+        }
+      ],
+      "production_probe_terms": [
+        "conversation.input.model",
+        "modelSelection",
+        "modelSeatLocked"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Preserve the live model-selection seat, lock rules, and submitted provider/model metadata. The selector implementation may be owned elsewhere, but this lane owns the seat and data handoff."
+    },
+    {
+      "id": "agent-preset-hero-and-submission",
+      "product_area": "agent preset",
+      "owning_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "line": 356,
+          "snippet": "'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' }"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "line": 145,
+          "snippet": "renderSlot('conversation.hero.agentPreset', {})"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/hub.ts",
+          "line": 163,
+          "snippet": "const agentPreset = session.projections.faceOf('agentPreset').getSnapshot()"
+        }
+      ],
+      "production_probe_terms": [
+        "conversation.hero.agentPreset",
+        "agentPreset",
+        "agent_preset"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Render the agent-preset hero seat and preserve agentPreset in submission/analytics metadata."
+    },
+    {
+      "id": "conversation-views-more-menu",
+      "product_area": "Settings/More surface",
+      "owning_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "line": 27,
+          "snippet": "The View tab row's More launcher"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "line": 247,
+          "snippet": "<ViewsMoreMenu"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "line": 248,
+          "snippet": "label={t('session.moreViews')}"
+        }
+      ],
+      "production_probe_terms": [
+        "ViewsMoreMenu",
+        "visibleTabs",
+        "moreTabs",
+        "session.moreViews"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Preserve view-tab overflow pinning, More-menu launch behavior, current-in-More state, and localized labels. Locale keys alone are not behavior parity."
+    },
+    {
+      "id": "built-in-session-source",
+      "product_area": "built-in plugin/session infrastructure",
+      "owning_package": "packages/client/ui-session",
+      "crate": "dsh-client-ui-session",
+      "target_scope": "rust/crates/client/ui-session/src/units/u123a",
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-session/src/client/index.ts",
+          "line": 255,
+          "snippet": "const BUILTIN_SOURCE = {"
+        },
+        {
+          "path": "packages/client/ui-session/src/client/index.ts",
+          "line": 273,
+          "snippet": "BUILTIN_SOURCE"
+        }
+      ],
+      "production_probe_terms": [
+        "BUILTIN_SOURCE",
+        "keyedHooks",
+        "projection"
+      ],
+      "production_matches": [],
+      "status": "missing-behavior-in-production-scope",
+      "parity_defect": true,
+      "required_parity_control": "Preserve built-in session/projection/sessionId source semantics used by all session-scoped plugin rendering."
+    }
+  ],
+  "settings_more_accounting": {
+    "literal_settings_dot_more_registrations_in_lane_oracle": 0,
+    "conclusion": "No assigned oracle file registers a literal `settings.more` slot. The lane-owned More surface found is the conversation view overflow menu; it is audited as `conversation-views-more-menu`."
+  },
+  "summary": {
+    "production_scopes": 56,
+    "missing_scopes": 0,
+    "exact_placeholder_scopes": 6,
+    "surface_count": 9,
+    "surface_parity_defect_count": 8,
+    "surface_present_count": 1
+  }
+}

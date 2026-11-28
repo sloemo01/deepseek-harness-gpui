@@ -1,0 +1,3814 @@
+{
+  "schema": "dsh-vm3-ts2rust-conversion-quality-v1",
+  "lane": "api-model",
+  "baseline": {
+    "rewrite_commit_required": "4e26708c6b",
+    "rewrite_commit_observed": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+    "oracle_root": "/Users/devin/repos/deepseek-harness"
+  },
+  "command": {
+    "cwd": "/Users/devin/repos/deepseek-harness-gpui",
+    "argv": "python3 rust/tools/ts2rust_bundle.py --assignments rust/migration/lanes.json --lane api-model --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/repos/deepseek-harness-gpui --out /tmp/ts2rust-validation-api-model",
+    "exit_code": 0
+  },
+  "input_integrity": {
+    "manifest_schema": "dsh-ts2rust-bundle-v1",
+    "ir_schema": "dsh-ts2rust-ir-v1",
+    "skeleton_schema": "dsh-ts2rust-skeleton-index-v1",
+    "bundle_file_count": 343,
+    "ir_fileCount": 343,
+    "bundle_sha256": {
+      "bundle-manifest.json": "c3ae6d3774840899fa8102368051c66c4d4ac73bd16b5b21ebbceed5bebca525",
+      "ts2rust-ir.json": "866bb728750019507d0e4961d0a8665b12c90faab9aa3d0d4908fcdded692cc8",
+      "types.generated.rs": "b04b101e572c831b1bda0ef26dcc0a654523a79afe25f2f31d28fd60aeb08fb9",
+      "functions.generated.rs": "397a483b30d3d58281d62fa85640e43189b147f48ad6b8d709e07046a088b843",
+      "components.generated.jsxmap": "5a914b8bd805dd0395aa5be5ac0a6dbbc402314856dee8b32cb4f52afa26eaff",
+      "skeleton-index.json": "4aacea75bb95c82a9bc2a2e1c943fcf4f6825cb8c1ec06d8b350b5566ee51228"
+    }
+  },
+  "totals": {
+    "packages": 53,
+    "crates": 53,
+    "target_scopes": 53,
+    "assigned_files": 343,
+    "manifest_files": 343,
+    "extracted_files": 343,
+    "missing_in_manifest": 0,
+    "missing_in_ir": 0,
+    "declared_loc": 72950,
+    "ir_lines": 73293,
+    "source_bytes": 3125261,
+    "imports": 1765,
+    "exports": 1715,
+    "interfaces": 802,
+    "enums": 0,
+    "type_aliases": 385,
+    "top_level_functions_extracted": 1134,
+    "top_level_functions_rendered": 1134,
+    "classes_extracted": 193,
+    "class_callable_members_extracted": 1567,
+    "variable_statements_extracted": 535,
+    "variable_function_initializers_extracted": 13,
+    "zod_schema_variables_extracted": 86,
+    "module_declarations_extracted": 83,
+    "export_declarations_extracted": 279,
+    "export_assignments_extracted": 46,
+    "callable_ir_units": 2714,
+    "callable_units_rendered_in_function_skeleton": 1134,
+    "jsx_roots": 0,
+    "extraction_failures": 0,
+    "obvious_skeleton_omissions": 1136,
+    "non_src_assigned_files": 16,
+    "file_coverage_pct": 100.0,
+    "top_level_function_render_pct": 100.0,
+    "callable_render_coverage_pct": 41.78,
+    "ir_line_delta_vs_declared_loc": 343,
+    "assigned_tsx_files": 0
+  },
+  "determinism_check": {
+    "performed": true,
+    "repeat_command_out": "/tmp/ts2rust-validation-api-model-repeat",
+    "byte_identical": {
+      "bundle-manifest.json": true,
+      "ts2rust-ir.json": false,
+      "types.generated.rs": true,
+      "functions.generated.rs": true,
+      "components.generated.jsxmap": true,
+      "skeleton-index.json": true
+    },
+    "ir_equal_ignoring_generatedAt": true,
+    "interpretation": "All semantic outputs were byte-identical; only ts2rust-ir.json differed because generatedAt embeds wall-clock time."
+  },
+  "generated_skeleton_surface_stats": {
+    "types_generated": {
+      "pub_struct_count": 802,
+      "pub_type_count": 346,
+      "pub_enum_count": 39,
+      "serde_json_value_count": 132
+    },
+    "functions_generated": {
+      "pub_fn_count": 1007,
+      "pub_async_fn_count": 127,
+      "serde_json_value_count": 273,
+      "pick_parameter_count": 11,
+      "async_generator_return_count": 5,
+      "todo_body_count": 1134
+    },
+    "components_generated_bytes": 82
+  },
+  "targeted_generated_skeleton_snippets": {
+    "branded_type_erasure": [
+      {
+        "generated_file": "types.generated.rs",
+        "generated_line": 85,
+        "source_comment": "// source: packages/account/deepseek-account/src/types.ts",
+        "snippet": "pub type SignInAttemptId = Branded;"
+      }
+    ],
+    "mapped_type_name_mangling": [
+      {
+        "generated_file": "types.generated.rs",
+        "generated_line": 9499,
+        "source_comment": "// source: packages/typert/protocol/src/remote-access.ts",
+        "snippet": "pub type RemoteAccessResource = ReadonlyKindGlobalKindInTypertResourceKindReadonlyKindKindReadonlyIdTypertResourceId;"
+      }
+    ],
+    "duplicate_config_structs": [
+      {
+        "generated_file": "types.generated.rs",
+        "generated_line": 7,
+        "source_comment": null,
+        "snippet": "pub struct Config {"
+      },
+      {
+        "generated_file": "types.generated.rs",
+        "generated_line": 761,
+        "source_comment": null,
+        "snippet": "pub struct Config {"
+      },
+      {
+        "generated_file": "types.generated.rs",
+        "generated_line": 1107,
+        "source_comment": null,
+        "snippet": "pub struct Config {"
+      },
+      {
+        "generated_file": "types.generated.rs",
+        "generated_line": 2060,
+        "source_comment": null,
+        "snippet": "pub struct Config {"
+      },
+      {
+        "generated_file": "types.generated.rs",
+        "generated_line": 2906,
+        "source_comment": null,
+        "snippet": "pub struct Config {"
+      }
+    ],
+    "pick_generic_erasure": [
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_line": 564,
+        "source_comment": "// source: packages/api/gateway/src/client/remote-stream.ts",
+        "snippet": "pub async fn wait_for_remote_stream_retry(connection: Pick, error: RemoteStreamCarrierFailure, attempt: f64, signal: AbortSignal) -> () {"
+      }
+    ],
+    "async_generator_erasure": [
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_line": 3972,
+        "source_comment": "// source: packages/llm/llm-deepseek/src/sse.ts",
+        "snippet": "pub async fn parse_sse(body: ReadableStream, activity: Void) -> AsyncGenerator {"
+      }
+    ],
+    "overloaded_function_collision": [
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_line": 3558,
+        "source_comment": "// source: packages/llm/llm-deepseek/src/file-id.ts",
+        "snippet": "pub fn deep_seek_file_scope(scope: String) -> DeepSeekFileScope {"
+      },
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_line": 4050,
+        "source_comment": "// source: packages/llm/llm-deepseek/src/upload-index.ts",
+        "snippet": "pub fn deep_seek_file_scope(base_url: String, credentials: String) -> DeepSeekFileScopeType {"
+      }
+    ],
+    "flattened_apply_collision": [
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_line": 240,
+        "source_comment": "// source: packages/acp/acp/src/index.ts",
+        "snippet": "pub fn apply(ctx: Context, config: AcpConfig) -> () {"
+      },
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_line": 420,
+        "source_comment": "// source: packages/api/gateway/src/client/index.ts",
+        "snippet": "pub fn apply(ctx: Context) -> () {"
+      },
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_line": 888,
+        "source_comment": "// source: packages/api/job-controller/src/client/index.ts",
+        "snippet": "pub fn apply(ctx: Context) -> () {"
+      },
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_line": 924,
+        "source_comment": "// source: packages/api/remote-access/src/client/index.ts",
+        "snippet": "pub fn apply(ctx: Context) -> Promise {"
+      },
+      {
+        "generated_file": "functions.generated.rs",
+        "generated_line": 1026,
+        "source_comment": "// source: packages/api/remotes/src/index.ts",
+        "snippet": "pub fn apply(ctx: Context) -> () {"
+      }
+    ]
+  },
+  "declaration_kind_counts": {
+    "ClassDeclaration": 193,
+    "ExportAssignment": 46,
+    "ExportDeclaration": 279,
+    "ExpressionStatement": 3,
+    "FirstStatement": 535,
+    "FunctionDeclaration": 1134,
+    "IfStatement": 4,
+    "InterfaceDeclaration": 802,
+    "ModuleDeclaration": 83,
+    "TypeAliasDeclaration": 385
+  },
+  "interface_member_kind_counts": {
+    "CallSignature": 3,
+    "MethodSignature": 195,
+    "PropertySignature": 2595
+  },
+  "class_member_kind_counts": {
+    "Constructor": 168,
+    "GetAccessor": 47,
+    "MethodDeclaration": 1352,
+    "PropertyDeclaration": 709
+  },
+  "type_system_risks": {
+    "generic_declarations_by_kind": {
+      "FunctionDeclaration": 34,
+      "TypeAliasDeclaration": 41,
+      "InterfaceDeclaration": 36,
+      "ClassDeclaration": 8
+    },
+    "unique_complex_type_aliases": 325,
+    "complex_type_alias_category_hits": {
+      "generic_instantiation": 176,
+      "brand_or_opaque": 30,
+      "non_literal_union": 154,
+      "indexed_access": 78,
+      "tuple_or_array": 93,
+      "intersection": 26,
+      "conditional_or_infer": 42,
+      "keyof_typeof": 50,
+      "mapped_type": 18
+    },
+    "complex_type_alias_examples": {
+      "generic_instantiation": [
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 16,
+          "declaration": "SignInAttemptId",
+          "aliasType": "Branded<'SignInAttemptId'>"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 52,
+          "declaration": "AccountUserId",
+          "aliasType": "Branded<'AccountUserId'>"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 73,
+          "declaration": "AccountNotificationId",
+          "aliasType": "Branded<'AccountNotificationId'>"
+        },
+        {
+          "path": "packages/api/gateway/src/client/index.ts",
+          "line": 632,
+          "declaration": "InvokeRemote",
+          "aliasType": "( direct: DirectMethod | undefined, scoped: ScopedMethod | undefined, callerCtx: Context, args: readonly unknown[], ) => Promise<RemoteResult<unknown>>"
+        },
+        {
+          "path": "packages/api/gateway/src/client/journal-stream.ts",
+          "line": 43,
+          "declaration": "JournalStreamItem",
+          "aliasType": "RemoteStreamItem< RemoteJournalFrame<Entry, Cursor, Page, Notification> >"
+        }
+      ],
+      "brand_or_opaque": [
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 16,
+          "declaration": "SignInAttemptId",
+          "aliasType": "Branded<'SignInAttemptId'>"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 52,
+          "declaration": "AccountUserId",
+          "aliasType": "Branded<'AccountUserId'>"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 73,
+          "declaration": "AccountNotificationId",
+          "aliasType": "Branded<'AccountNotificationId'>"
+        },
+        {
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "line": 22,
+          "declaration": "RemoteEventClientId",
+          "aliasType": "Branded<'RemoteEventClientId'>"
+        },
+        {
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "line": 25,
+          "declaration": "RemoteEventId",
+          "aliasType": "Branded<'RemoteEventId'>"
+        }
+      ],
+      "non_literal_union": [
+        {
+          "path": "packages/account/deepseek-auth/src/index.ts",
+          "line": 47,
+          "declaration": "DeepSeekAuthErrorCode",
+          "aliasType": "| 'DUPLICATE_CONNECTION' /** The configured API key is blank or cannot travel in an HTTP header. */ | 'INVALID_CREDENTIAL' /** The connection of the kind"
+        },
+        {
+          "path": "packages/account/deepseek-auth/src/types.ts",
+          "line": 12,
+          "declaration": "DeepSeekAuthBilling",
+          "aliasType": "'auto' | DeepSeekAuthKind"
+        },
+        {
+          "path": "packages/account/deepseek-auth/src/types.ts",
+          "line": 34,
+          "declaration": "DeepSeekAuthDestination",
+          "aliasType": "{ readonly path: string } | { readonly url: string }"
+        },
+        {
+          "path": "packages/api/gateway/src/access.ts",
+          "line": 18,
+          "declaration": "ResourceIds",
+          "aliasType": "readonly unknown[] | 'invalid'"
+        },
+        {
+          "path": "packages/api/gateway/src/client/index.ts",
+          "line": 632,
+          "declaration": "InvokeRemote",
+          "aliasType": "( direct: DirectMethod | undefined, scoped: ScopedMethod | undefined, callerCtx: Context, args: readonly unknown[], ) => Promise<RemoteResult<unknown>>"
+        }
+      ],
+      "indexed_access": [
+        {
+          "path": "packages/api/gateway/src/access.ts",
+          "line": 18,
+          "declaration": "ResourceIds",
+          "aliasType": "readonly unknown[] | 'invalid'"
+        },
+        {
+          "path": "packages/api/gateway/src/client/index.ts",
+          "line": 632,
+          "declaration": "InvokeRemote",
+          "aliasType": "( direct: DirectMethod | undefined, scoped: ScopedMethod | undefined, callerCtx: Context, args: readonly unknown[], ) => Promise<RemoteResult<unknown>>"
+        },
+        {
+          "path": "packages/api/gateway/src/client/journal-stream.ts",
+          "line": 17,
+          "declaration": "RemoteJournalFrame",
+          "aliasType": "| { readonly type: 'opened'; readonly cursor: Cursor; readonly page: Page } | { readonly type: 'entry'; readonly entry: Entry } | ([Notification] extends [n"
+        },
+        {
+          "path": "packages/api/gateway/src/client/journal-stream.ts",
+          "line": 25,
+          "declaration": "RemoteJournalChange",
+          "aliasType": "| { readonly type: 'replace' readonly page: Page readonly entries: readonly Entry[] readonly hasMore: boolean } | { readonly type: 'prep"
+        },
+        {
+          "path": "packages/api/gateway/src/client/remote-events.ts",
+          "line": 39,
+          "declaration": "RemoteEventListener",
+          "aliasType": "(this: Context, ...args: unknown[]) => unknown"
+        }
+      ],
+      "tuple_or_array": [
+        {
+          "path": "packages/api/gateway/src/access.ts",
+          "line": 18,
+          "declaration": "ResourceIds",
+          "aliasType": "readonly unknown[] | 'invalid'"
+        },
+        {
+          "path": "packages/api/gateway/src/client/index.ts",
+          "line": 632,
+          "declaration": "InvokeRemote",
+          "aliasType": "( direct: DirectMethod | undefined, scoped: ScopedMethod | undefined, callerCtx: Context, args: readonly unknown[], ) => Promise<RemoteResult<unknown>>"
+        },
+        {
+          "path": "packages/api/gateway/src/client/journal-stream.ts",
+          "line": 17,
+          "declaration": "RemoteJournalFrame",
+          "aliasType": "| { readonly type: 'opened'; readonly cursor: Cursor; readonly page: Page } | { readonly type: 'entry'; readonly entry: Entry } | ([Notification] extends [n"
+        },
+        {
+          "path": "packages/api/gateway/src/client/journal-stream.ts",
+          "line": 25,
+          "declaration": "RemoteJournalChange",
+          "aliasType": "| { readonly type: 'replace' readonly page: Page readonly entries: readonly Entry[] readonly hasMore: boolean } | { readonly type: 'prep"
+        },
+        {
+          "path": "packages/api/gateway/src/client/remote-events.ts",
+          "line": 39,
+          "declaration": "RemoteEventListener",
+          "aliasType": "(this: Context, ...args: unknown[]) => unknown"
+        }
+      ],
+      "intersection": [
+        {
+          "path": "packages/api/gateway/src/client/index.ts",
+          "line": 875,
+          "declaration": "MarkedConnectionStreamFailure",
+          "aliasType": "Error & { readonly dshRemoteStreamFailure?: | { readonly kind: 'remote'; readonly code: string; readonly details: object } | { readonly kind: 'carrier"
+        },
+        {
+          "path": "packages/api/session-controller/src/client/contract/session.ts",
+          "line": 174,
+          "declaration": "SessionFace",
+          "aliasType": "ISession & ObservableSnapshot<SessionSnapshot>"
+        },
+        {
+          "path": "packages/api/session-controller/src/client/scope.ts",
+          "line": 9,
+          "declaration": "AgentContext",
+          "aliasType": "Omit<Context, 'remote'> & { readonly remote: ClientRemote & TypertRemoteScopeApi<'agent'> }"
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 91,
+          "declaration": "ResolvedConfig",
+          "aliasType": "Config & { readonly listWorkSliceMs: number }"
+        },
+        {
+          "path": "packages/api/session-controller/src/types.ts",
+          "line": 63,
+          "declaration": "SessionProjectionValues",
+          "aliasType": "Partial<SessionProjectionMap> & Readonly<Record<string, SessionProjectionValue>>"
+        }
+      ],
+      "conditional_or_infer": [
+        {
+          "path": "packages/api/gateway/src/client/journal-stream.ts",
+          "line": 17,
+          "declaration": "RemoteJournalFrame",
+          "aliasType": "| { readonly type: 'opened'; readonly cursor: Cursor; readonly page: Page } | { readonly type: 'entry'; readonly entry: Entry } | ([Notification] extends [n"
+        },
+        {
+          "path": "packages/api/gateway/src/client/journal-stream.ts",
+          "line": 25,
+          "declaration": "RemoteJournalChange",
+          "aliasType": "| { readonly type: 'replace' readonly page: Page readonly entries: readonly Entry[] readonly hasMore: boolean } | { readonly type: 'prep"
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/projection-store.ts",
+          "line": 38,
+          "declaration": "UseProjection",
+          "aliasType": "{ <K extends Extract<keyof SessionProjectionMap, string>>(key: K): SessionProjectionMap[K] | undefined <K extends Extract<keyof SessionProjectionMap, string"
+        },
+        {
+          "path": "packages/api/session-controller/src/continuation.ts",
+          "line": 21,
+          "declaration": "ContinuationState",
+          "aliasType": "z.infer<typeof stateSchema>"
+        },
+        {
+          "path": "packages/interaction/action-cards/src/projection.ts",
+          "line": 58,
+          "declaration": "ActionCardState",
+          "aliasType": "z.infer<typeof stateSchema>"
+        }
+      ],
+      "keyof_typeof": [
+        {
+          "path": "packages/api/gateway/src/client/remote-events.ts",
+          "line": 54,
+          "declaration": "RemoteEventReplyOutcome",
+          "aliasType": "| { readonly kind: 'result'; readonly value: unknown } | { readonly kind: 'next' } | { readonly kind: 'rejected'; readonly error: ReturnType<typeof projectR"
+        },
+        {
+          "path": "packages/api/remote-access/src/client/mount.ts",
+          "line": 27,
+          "declaration": "RemoteEndpoint",
+          "aliasType": "Extract<keyof TypertRemoteMap, string>"
+        },
+        {
+          "path": "packages/api/remotes/src/types.ts",
+          "line": 15,
+          "declaration": "ApiRemoteForwardedEvent",
+          "aliasType": "typeof API_REMOTE_FORWARDED_EVENTS[number]['event']"
+        },
+        {
+          "path": "packages/api/session-controller/src/client/index.ts",
+          "line": 88,
+          "declaration": "SessionReferenceSource",
+          "aliasType": "Extract<keyof SessionReferenceSourceMap, string>"
+        },
+        {
+          "path": "packages/api/session-controller/src/client/index.ts",
+          "line": 97,
+          "declaration": "SessionRetainFacet",
+          "aliasType": "Extract<keyof SessionRetainFacetMap, string>"
+        }
+      ],
+      "mapped_type": [
+        {
+          "path": "packages/api/remote-access/src/types.ts",
+          "line": 60,
+          "declaration": "RemoteAccessBinding",
+          "aliasType": "{ [K in RemoteAccessResourceKind]: { readonly role: RemoteAccessRole<K> readonly resource: RemoteAccessResourceOf<K> /** Without a condition, the"
+        },
+        {
+          "path": "packages/llm/llm/src/message.ts",
+          "line": 223,
+          "declaration": "NewMessage",
+          "aliasType": "{ [Role in keyof MessageRoleMap]: Omit<MessageRoleMap[Role], 'id'> }[keyof MessageRoleMap]"
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/config.ts",
+          "line": 65,
+          "declaration": "Options",
+          "aliasType": "{ [K in keyof Config]?: Config[K] extends Volatile<infer T> ? Exclude<T, undefined> : never }"
+        },
+        {
+          "path": "packages/llm/llm-pi-ai/src/catalog.ts",
+          "line": 327,
+          "declaration": "ApiWithCompat",
+          "aliasType": "{ [K in KnownApi]: NonNullable<Model<K>['compat']> extends never ? never : K }[KnownApi]"
+        },
+        {
+          "path": "packages/llm/llm-pi-ai/src/catalog.ts",
+          "line": 360,
+          "declaration": "OfferedIn",
+          "aliasType": "{ [K in keyof G]: G[K] extends 'offer' ? K : never }[keyof G]"
+        }
+      ]
+    },
+    "literal_union_aliases": 41,
+    "branded_type_declaration_count": 42,
+    "branded_type_examples": [
+      {
+        "path": "packages/account/deepseek-account/src/types.ts",
+        "line": 16,
+        "declaration": "SignInAttemptId",
+        "snippet": "export type SignInAttemptId = Branded<'SignInAttemptId'>"
+      },
+      {
+        "path": "packages/account/deepseek-account/src/types.ts",
+        "line": 52,
+        "declaration": "AccountUserId",
+        "snippet": "export type AccountUserId = Branded<'AccountUserId'>"
+      },
+      {
+        "path": "packages/account/deepseek-account/src/types.ts",
+        "line": 73,
+        "declaration": "AccountNotificationId",
+        "snippet": "export type AccountNotificationId = Branded<'AccountNotificationId'>"
+      },
+      {
+        "path": "packages/api/gateway/src/stream-protocol.ts",
+        "line": 22,
+        "declaration": "RemoteEventClientId",
+        "snippet": "export type RemoteEventClientId = Branded<'RemoteEventClientId'>"
+      },
+      {
+        "path": "packages/api/gateway/src/stream-protocol.ts",
+        "line": 25,
+        "declaration": "RemoteEventId",
+        "snippet": "export type RemoteEventId = Branded<'RemoteEventId'>"
+      },
+      {
+        "path": "packages/api/gateway/src/stream-protocol.ts",
+        "line": 42,
+        "declaration": "RemoteEventAgentId",
+        "snippet": "export type RemoteEventAgentId = Branded<'RemoteEventAgentId'>"
+      },
+      {
+        "path": "packages/api/session-controller/src/types.ts",
+        "line": 72,
+        "declaration": "PromptContentPart",
+        "snippet": "export type PromptContentPart = | { readonly type: 'text'; readonly text: string } | { readonly type: 'image' readonly mediaType: ImageMediaType readonly data: stri"
+      },
+      {
+        "path": "packages/api/session-controller/src/types.ts",
+        "line": 318,
+        "declaration": "SessionRequestId",
+        "snippet": "export type SessionRequestId = Branded<'session-request-id'>"
+      }
+    ],
+    "interface_heritage_count": 80,
+    "interface_heritage_examples": [
+      {
+        "path": "packages/acp/acp/src/session.ts",
+        "line": 42,
+        "declaration": "CreateAcpSessionOptions",
+        "heritage": [
+          "extends AcpSessionBuildOptions"
+        ]
+      },
+      {
+        "path": "packages/acp/acp/src/session.ts",
+        "line": 47,
+        "declaration": "ResumeAcpSessionOptions",
+        "heritage": [
+          "extends AcpSessionBuildOptions"
+        ]
+      },
+      {
+        "path": "packages/api/gateway/src/client/index.ts",
+        "line": 67,
+        "declaration": "ScopedMethod",
+        "heritage": [
+          "extends DirectMethod"
+        ]
+      },
+      {
+        "path": "packages/api/gateway/src/client/index.ts",
+        "line": 104,
+        "declaration": "ClientRemote",
+        "heritage": [
+          "extends TypertClientRemote"
+        ]
+      },
+      {
+        "path": "packages/api/gateway/src/client/stream-client.ts",
+        "line": 19,
+        "declaration": "RemoteStreamCarrierFailure",
+        "heritage": [
+          "extends Error"
+        ]
+      }
+    ],
+    "interface_non_property_members": 198,
+    "interface_index_signature_members": 0,
+    "function_params_missing_type": 15,
+    "function_returns_missing_type": 1,
+    "number_type_occurrences_in_extracted_types": 723,
+    "promise_type_occurrences_in_extracted_types": 795,
+    "async_stream_type_occurrences_in_extracted_types": 124,
+    "duplicate_type_names": {
+      "Config": [
+        "packages/account/deepseek-account/src/index.ts",
+        "packages/api/gateway/src/index.ts",
+        "packages/api/job-controller/src/index.ts",
+        "packages/api/session-controller/src/index.ts",
+        "packages/api/terminal-controller/src/index.ts",
+        "packages/api/workspace-controller/src/index.ts",
+        "packages/api/workspace-files/src/index.ts",
+        "packages/attachment/attachment-local/src/index.ts"
+      ],
+      "FileAttachmentRef": [
+        "packages/attachment/attachment/src/types.ts",
+        "packages/llm/token-meter/src/route-pricing.ts",
+        "packages/llm/token-meter/src/surface-fold.ts"
+      ],
+      "ListingEntry": [
+        "packages/llm/llm-deepseek/src/listing.ts",
+        "packages/llm/llm-pi-ai/src/discovery.ts"
+      ],
+      "ModelReasoning": [
+        "packages/api/session-controller/src/types.ts",
+        "packages/llm/llm-pi-ai/src/catalog.ts"
+      ],
+      "Options": [
+        "packages/llm/llm-deepseek-api-key/src/config.ts",
+        "packages/llm/llm-deepseek/src/config.ts",
+        "packages/llm/llm-pi-ai/src/config.ts"
+      ],
+      "PackageManifest": [
+        "packages/llm/plugin-package-inventory-deepseek/src/index.ts",
+        "packages/sdk/client/src/launch.ts"
+      ],
+      "PromptContentPart": [
+        "packages/api/session-controller/src/types.ts",
+        "packages/attachment/attachment/src/types.ts"
+      ],
+      "ProviderData": [
+        "packages/llm/llm-pi-ai/scripts/gen-provider-data.ts",
+        "packages/llm/llm-pi-ai/src/provider-data.generated.ts"
+      ],
+      "RemoteEventQueue": [
+        "packages/api/gateway/src/index.ts",
+        "packages/api/remotes/src/index.ts"
+      ],
+      "RemoteStream": [
+        "packages/api/gateway/src/client/remote-stream.ts",
+        "packages/typert/protocol/src/types.ts"
+      ],
+      "ResolvedConfig": [
+        "packages/api/gateway/src/index.ts",
+        "packages/api/session-controller/src/index.ts",
+        "packages/api/workspace-controller/src/index.ts",
+        "packages/host/webserver/src/index.ts",
+        "packages/typert/loader/src/index.ts"
+      ],
+      "ResolvedDeepSeekOptions": [
+        "packages/llm/llm-deepseek-api-key/src/config.ts",
+        "packages/llm/llm-deepseek/src/config.ts"
+      ],
+      "SessionSummary": [
+        "packages/api/session-controller/src/client/sessions/service.ts",
+        "packages/api/session-controller/src/types.ts"
+      ],
+      "TypertFace": [
+        "packages/typert/generator/src/model.ts",
+        "packages/typert/registry/src/types.ts"
+      ],
+      "WorkspaceController": [
+        "packages/api/workspace-controller/src/client/service.ts",
+        "packages/api/workspace-controller/src/index.ts"
+      ]
+    },
+    "duplicate_function_names_after_snake_case": {
+      "abort_error": [
+        "packages/interaction/commands/src/index.ts",
+        "packages/sdk/protocol/src/transport.ts"
+      ],
+      "abort_reason": [
+        "packages/attachment/attachment-local/src/index.ts",
+        "packages/llm/llm-deepseek/src/file-store.ts"
+      ],
+      "apply": [
+        "packages/acp/acp/src/index.ts",
+        "packages/api/gateway/src/client/index.ts",
+        "packages/api/job-controller/src/client/index.ts",
+        "packages/api/remote-access/src/client/index.ts",
+        "packages/api/remotes/src/client/index.ts",
+        "packages/api/remotes/src/index.ts",
+        "packages/api/session-controller/src/client/index.ts",
+        "packages/api/terminal-controller/src/client/index.ts"
+      ],
+      "assert_json_value": [
+        "packages/api/gateway/src/index.ts",
+        "packages/credentials/credentials-local/src/index.ts"
+      ],
+      "assert_never": [
+        "packages/api/remote-access/src/client/state.ts",
+        "packages/api/remote-access/src/index.ts",
+        "packages/api/workspace-controller/src/client/index.ts",
+        "packages/api/workspace-controller/src/index.ts",
+        "packages/api/workspace-files/src/client/change-feed.ts",
+        "packages/host/directory-picker-native/src/win32-dialog.ts",
+        "packages/host/open-in-app/src/resolver.ts",
+        "packages/host/webserver/src/injections.ts"
+      ],
+      "capacity": [
+        "packages/llm/llm-deepseek/src/listing.ts",
+        "packages/llm/llm-pi-ai/src/discovery.ts"
+      ],
+      "deep_seek_file_scope": [
+        "packages/llm/llm-deepseek/src/file-id.ts",
+        "packages/llm/llm-deepseek/src/file-id.ts",
+        "packages/llm/llm-deepseek/src/upload-index.ts"
+      ],
+      "digest": [
+        "packages/attachment/attachment-local/src/request-image.ts",
+        "packages/attachment/attachment-local/src/store.ts"
+      ],
+      "endpoint_of": [
+        "packages/api/gateway/src/client/index.ts",
+        "packages/api/gateway/src/index.ts"
+      ],
+      "error_message": [
+        "packages/api/workspace-controller/src/commands.ts",
+        "packages/api/workspace-controller/src/directory-picker.ts",
+        "packages/llm/llm/src/adapter-failure.ts",
+        "packages/sdk/client/src/client.ts"
+      ],
+      "exact_keys": [
+        "packages/api/gateway/src/stream-protocol.ts",
+        "packages/llm/llm/src/assistant-stream.ts"
+      ],
+      "extension": [
+        "packages/llm/llm-deepseek/src/file-store.ts",
+        "packages/llm/llm/src/content.ts"
+      ],
+      "first_sentence": [
+        "packages/typert/generator/src/analyzer.ts",
+        "packages/typert/generator/src/cordis-catalog.ts"
+      ],
+      "internal_error": [
+        "packages/acp/acp/src/index.ts",
+        "packages/acp/acp/src/session.ts"
+      ],
+      "invalid_params": [
+        "packages/acp/acp/src/index.ts",
+        "packages/acp/acp/src/session.ts"
+      ],
+      "is_aborted": [
+        "packages/api/gateway/src/client/remote-stream.ts",
+        "packages/api/settings-controller/src/index.ts"
+      ],
+      "is_record": [
+        "packages/api/gateway/src/stream-protocol.ts",
+        "packages/api/remote-access/src/client/state.ts",
+        "packages/host/authentication-token/src/browser-auth.ts",
+        "packages/interaction/user-questions/src/index.ts",
+        "packages/interaction/user-questions/src/projection.ts",
+        "packages/sdk/client/src/client.ts",
+        "packages/typert/generator/src/tsdown-plugin.ts"
+      ],
+      "message_of": [
+        "packages/api/settings-controller/src/index.ts",
+        "packages/host/directory-picker-browse/src/index.ts"
+      ],
+      "package_export_specifier": [
+        "packages/typert/generator/src/analyzer.ts",
+        "packages/typert/generator/src/emitter.ts"
+      ],
+      "parse_record": [
+        "packages/credentials/credentials-local/src/index.ts",
+        "packages/llm/llm-deepseek/src/upload-index.ts"
+      ]
+    },
+    "rust_keyword_member_or_param_count": 76,
+    "rust_keyword_member_or_param_examples": [
+      {
+        "path": "packages/account/deepseek-account/src/client-metadata.ts",
+        "declaration": "mergePlatformCookies",
+        "member": "override",
+        "kind": "parameter"
+      },
+      {
+        "path": "packages/account/deepseek-account/src/types.ts",
+        "declaration": "AccountUpdate",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/gateway/src/client/index.ts",
+        "declaration": "LoaderReadiness",
+        "member": "await",
+        "kind": "MethodSignature"
+      },
+      {
+        "path": "packages/api/gateway/src/stream-protocol.ts",
+        "declaration": "RemoteEventReadyFrame",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/gateway/src/stream-protocol.ts",
+        "declaration": "RemoteEventEmitFrame",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/gateway/src/stream-protocol.ts",
+        "declaration": "RemoteEventInvocationFrame",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/gateway/src/stream-protocol.ts",
+        "declaration": "RemoteEventCancellationFrame",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/job-controller/src/types.ts",
+        "declaration": "JobListFrame",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/session-controller/src/client/contract/events.ts",
+        "declaration": "AssistantLiveChunkEvent",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/session-controller/src/client/contract/events.ts",
+        "declaration": "SessionAssistantSettlementEntry",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/session-controller/src/client/contract/snapshot.ts",
+        "declaration": "PendingSubmissionImageAttachment",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/session-controller/src/client/contract/snapshot.ts",
+        "declaration": "PendingSubmissionFileAttachment",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/session-controller/src/client/sessions/facets.ts",
+        "declaration": "shiftRetention",
+        "member": "use",
+        "kind": "parameter"
+      },
+      {
+        "path": "packages/api/session-controller/src/client/sessions/session.ts",
+        "declaration": "scheduleFrame",
+        "member": "fn",
+        "kind": "parameter"
+      },
+      {
+        "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+        "declaration": "AssistantItem",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/session-controller/src/types.ts",
+        "declaration": "SessionEventEntry",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/session-controller/src/types.ts",
+        "declaration": "SessionWireEvent",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/terminal-controller/src/types.ts",
+        "declaration": "TerminalRetentionFrame",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/workspace-files/src/types.ts",
+        "declaration": "WorkspaceDirectoryEntry",
+        "member": "type",
+        "kind": "PropertySignature"
+      },
+      {
+        "path": "packages/api/workspace-files/src/types.ts",
+        "declaration": "WorkspaceFileSearchMatch",
+        "member": "type",
+        "kind": "PropertySignature"
+      }
+    ]
+  },
+  "semantic_pattern_scan": {
+    "branded_opaque_types": {
+      "occurrences": 113,
+      "files": 56,
+      "pattern": "\\b(?:Branded|Brand|Opaque)\\s*<|unique symbol|\\bbrand\\b",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 3,
+          "snippet": "brand' import type { JsonValue } from '@deepseek-ai/dsh-util-values' /** Identity of the requesting UI for one account operation; the Host derives Platform request headers from it"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 16,
+          "snippet": "Branded<'SignInAttemptId'> /** * Safe failure codes rendered through the caller's locale dictionary. * `no-response`: fetch returned no Response; `network`: HTTP or account-detai"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 52,
+          "snippet": "Branded<'AccountUserId'> /** Display identity; contacts retain Platform masking. */ export interface AccountProfile { readonly id: AccountUserId | null readonly name: string |"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 73,
+          "snippet": "Branded<'AccountNotificationId'> /** Presentation, any non-dismiss action click, or explicit dismissal; independent of backend consumption. */ export type AccountNotificationEvent"
+        },
+        {
+          "path": "packages/acp/acp/src/index.ts",
+          "line": 19,
+          "snippet": "brand' import { errorChain } from '@deepseek-ai/dsh-llm' import { agent as createAcpAgentApp, methods, ndJsonStream, PROTOCOL_VERSION, RequestError, type AgentContext,"
+        }
+      ]
+    },
+    "zod_validation_and_serde_shapes": {
+      "occurrences": 510,
+      "files": 73,
+      "pattern": "\\bz\\.(?:object|enum|literal|array|union|discriminatedUnion|string|number|boolean)|\\.safeParse\\(|\\.parse\\(|\\.refine\\(|\\.transform\\(",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/details.ts",
+          "line": 6,
+          "snippet": "z.object({ id: z.string().nullish(), email: z.string(), mobile: z.string().optional(), mobile_number: z.string().optional(), id_profile: z.object({ name: z.string().nullable("
+        },
+        {
+          "path": "packages/account/deepseek-account/src/details.ts",
+          "line": 7,
+          "snippet": "z.string().nullish(), email: z.string(), mobile: z.string().optional(), mobile_number: z.string().optional(), id_profile: z.object({ name: z.string().nullable(), picture: z.str"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/details.ts",
+          "line": 8,
+          "snippet": "z.string(), mobile: z.string().optional(), mobile_number: z.string().optional(), id_profile: z.object({ name: z.string().nullable(), picture: z.string().nullish() }).nullish(), }"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/details.ts",
+          "line": 8,
+          "snippet": "z.string().optional(), mobile_number: z.string().optional(), id_profile: z.object({ name: z.string().nullable(), picture: z.string().nullish() }).nullish(), }) // balance and amo"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/details.ts",
+          "line": 8,
+          "snippet": "z.string().optional(), id_profile: z.object({ name: z.string().nullable(), picture: z.string().nullish() }).nullish(), }) // balance and amount arrive as strings that Platform's"
+        }
+      ]
+    },
+    "async_streams_generators": {
+      "occurrences": 379,
+      "files": 66,
+      "pattern": "\\bAsyncIterable\\b|\\bAsyncIterator\\b|\\bAsyncGenerator\\b|async\\s*\\*|\\bfor\\s+await\\b|Symbol\\.asyncIterator|\\byield\\b",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 628,
+          "snippet": "async *watchExpiry(signal: AbortSignal): AsyncIterable<'session-expired'> { const lifetime = AbortSignal.any([signal, this.logoutLifetime.signal]) let pending = 0 let w"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 628,
+          "snippet": "AsyncIterable<'session-expired'> { const lifetime = AbortSignal.any([signal, this.logoutLifetime.signal]) let pending = 0 let wake: (() => void) | undefined const s"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 637,
+          "snippet": "yield 'session-expired'; continue } await new Promise<void>((resolve) => { wake = resolve }) } } finally { stop() lifetime.removeEventListener('abort'"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 652,
+          "snippet": "AsyncIterable<AccountUpdate> { return this.observeUpdates(signal, includeIdentityChanges) } /** * Stream account state without the Host-only identity subscription optio"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 662,
+          "snippet": "AsyncIterable<AccountUpdate> { return this.observeUpdates(signal, false) } private async *observeUpdates(signal: AbortSignal, includeIdentityChanges: boolean): AsyncIterab"
+        }
+      ]
+    },
+    "class_lifecycle_disposal": {
+      "occurrences": 215,
+      "files": 88,
+      "pattern": "\\bdispose\\s*\\(|\\bDisposable\\b|onDispose|ctx\\.effect\\(|static\\s+inject\\b|apply\\s*\\(ctx",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 106,
+          "snippet": "static inject = ['credentials', 'authorization'] static Config = Config private readonly origin: string private readonly harnessOrigin: string private readonly embeddedPage"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 177,
+          "snippet": "ctx.effect(() => async () => { this.closed = true this.logoutLifetime.abort() this.invalidateDetails() const active = this.attempt if (active !== unde"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 603,
+          "snippet": "ctx.effect()`; without any report nothing is known to be running. * @param report - answers whether such work is running now. * @returns the disposer removing the report."
+        },
+        {
+          "path": "packages/account/deepseek-auth/src/index.ts",
+          "line": 106,
+          "snippet": "ctx.effect()`. * @param kind - the kind the plugin's route bills. * @param route - provider route the plugin registers; {@link routeKind} answers `kind` for it while connecte"
+        },
+        {
+          "path": "packages/acp/acp/src/index.ts",
+          "line": 96,
+          "snippet": "apply(ctx: Context, config: AcpConfig): void { // ACP handlers execute outside this plugin's injection scope, so capture the // injected service during apply rather than readin"
+        }
+      ]
+    },
+    "plugin_registration_effects": {
+      "occurrences": 213,
+      "files": 71,
+      "pattern": "ctx\\.effect\\(|ctx\\.on\\(|\\.register\\(|static\\s+inject\\b|apply\\s*\\(ctx",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 106,
+          "snippet": "static inject = ['credentials', 'authorization'] static Config = Config private readonly origin: string private readonly harnessOrigin: string private readonly embeddedPage"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 172,
+          "snippet": "ctx.on('credentials/record-updated', (key) => { if (key !== KEY) return this.invalidateDetails() this.changed('credentials-changed') }) ctx.effect(() => a"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 177,
+          "snippet": "ctx.effect(() => async () => { this.closed = true this.logoutLifetime.abort() this.invalidateDetails() const active = this.attempt if (active !== unde"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 603,
+          "snippet": "ctx.effect()`; without any report nothing is known to be running. * @param report - answers whether such work is running now. * @returns the disposer removing the report."
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 632,
+          "snippet": "ctx.on('deepseek-account/session-expired', () => { pending++; wake?.() }) const abort = (): void => { wake?.() } lifetime.addEventListener('abort', abort, { once: true })"
+        }
+      ]
+    },
+    "error_typing": {
+      "occurrences": 756,
+      "files": 120,
+      "pattern": "extends\\s+(?:HarnessError|Error)|throw\\s+new\\s+[A-Za-z_$][\\w$]*Error|\\berrorCode\\b|\\bcode\\s*:",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/details.ts",
+          "line": 24,
+          "snippet": "throw new PlatformAuthError('protocol') return projectProfile(parsed.data) } function projectProfile(value: z.infer<typeof user>): AccountProfile { const { email, mobile, mobi"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/details.ts",
+          "line": 41,
+          "snippet": "code: issue.code })), }) throw new PlatformAuthError('protocol') } return parsed.data } const queries: { [K in keyof AccountDetails]: { path: '/auth-api/v0/users/cur"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/details.ts",
+          "line": 43,
+          "snippet": "throw new PlatformAuthError('protocol') } return parsed.data } const queries: { [K in keyof AccountDetails]: { path: '/auth-api/v0/users/current' | '/api/v0/users/get_user_s"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 195,
+          "snippet": "throw new PlatformAuthError('storage') const parsed = grant.safeParse(record.payload) if (!parsed.success) throw new PlatformAuthError('storage') if (parsed.data.issuer"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 197,
+          "snippet": "throw new PlatformAuthError('storage') if (parsed.data.issuer === this.origin) return await this.ctx.credentials.deleteRecord(KEY) } /** * Read stored-account prese"
+        }
+      ]
+    },
+    "event_maps_module_augmentation": {
+      "occurrences": 93,
+      "files": 65,
+      "pattern": "declare\\s+module\\s+[\\'\\\"]@deepseek-ai/cordis[\\'\\\"]|interface\\s+Events\\b|SessionEventMap|RemoteErrorDetailsMap",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 22,
+          "snippet": "declare module '@deepseek-ai/cordis' { interface Context { deepseekAccount: DeepSeekAccount } interface Events { /** Local grant removal has completed. After the listeners"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 24,
+          "snippet": "interface Events { /** Local grant removal has completed. After the listeners return, the `revoked` signal of that grant's request credentials aborts. * @mode emit */"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 101,
+          "snippet": "declare module '@deepseek-ai/cordis' { interface Events { /** Server rejection removed the current account credential; this notification is not replayed. * @mode emit"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/types.ts",
+          "line": 102,
+          "snippet": "interface Events { /** Server rejection removed the current account credential; this notification is not replayed. * @mode emit */ 'deepseek-account/session-expir"
+        },
+        {
+          "path": "packages/account/deepseek-auth/src/index.ts",
+          "line": 30,
+          "snippet": "declare module '@deepseek-ai/cordis' { interface Context { deepseekAuth: DeepSeekAuth } } /** Base URL of the official DeepSeek API, where `DEEPSEEK_API_KEY` is sent without a c"
+        }
+      ]
+    },
+    "persistence_formats": {
+      "occurrences": 37,
+      "files": 17,
+      "pattern": "\\bstateSchema\\b|\\bstateVersion\\b|SESSION_FORMAT_VERSION|\\bschemaVersion\\b|projectionDefinition|\\bversion\\s*:\\s*\\d+",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/index.ts",
+          "line": 817,
+          "snippet": "version: 1, token: result.data.token, issuer: this.origin } }) } catch { throw new PlatformAuthError('storage') } } catch (error) { if (deadline.signal.aborted) thr"
+        },
+        {
+          "path": "packages/api/session-controller/src/continuation.ts",
+          "line": 14,
+          "snippet": "stateSchema = z.object({ admitted: z.boolean(), failedAttempt: z.boolean(), ending: endingSchema, }) /** Recoverable manual-continuation facts over admitted user input and e"
+        },
+        {
+          "path": "packages/api/session-controller/src/continuation.ts",
+          "line": 21,
+          "snippet": "stateSchema> const EMPTY: ContinuationState = { admitted: false, failedAttempt: false, ending: null } /** Eligibility requires admitted human work and a failed settlement in the"
+        },
+        {
+          "path": "packages/api/session-controller/src/continuation.ts",
+          "line": 28,
+          "snippet": "stateVersion: 4, stateSchema, init: (): ContinuationState => EMPTY, apply: (state, event) => { switch (event.type) { case 'turn/start': return EMPTY c"
+        },
+        {
+          "path": "packages/api/session-controller/src/continuation.ts",
+          "line": 29,
+          "snippet": "stateSchema, init: (): ContinuationState => EMPTY, apply: (state, event) => { switch (event.type) { case 'turn/start': return EMPTY case 'step/start':"
+        }
+      ]
+    },
+    "jsx_render_behavior": {
+      "occurrences": 0,
+      "files": 0,
+      "pattern": "\\bclassName\\s*=|\\bchildren\\s*=\\s*\\{",
+      "examples": [],
+      "assigned_tsx_files": 0,
+      "ir_jsx_roots": 0
+    },
+    "localization_assets": {
+      "occurrences": 32,
+      "files": 12,
+      "pattern": "\\bt\\s*\\(|\\blocale\\b|\\.svg\\b|\\.png\\b",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/client-metadata.ts",
+          "line": 43,
+          "snippet": "locale': platformWireLocale(client.locale), 'x-client-timezone-offset': String(client.timezoneOffsetSeconds), } } /** * Reduce a caller's UI language to the region-tagged P"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/client-metadata.ts",
+          "line": 43,
+          "snippet": "locale), 'x-client-timezone-offset': String(client.timezoneOffsetSeconds), } } /** * Reduce a caller's UI language to the region-tagged Platform locale. * Shares one norma"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/client-metadata.ts",
+          "line": 49,
+          "snippet": "locale. * Shares one normalization with the header and with request body locale fields. * @param locale - active UI language such as `zh-CN`, `zh_TW`, or `en-US`. * @returns the"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/client-metadata.ts",
+          "line": 50,
+          "snippet": "locale fields. * @param locale - active UI language such as `zh-CN`, `zh_TW`, or `en-US`. * @returns the region-tagged Platform locale for that language, `zh_CN` or `en_US`. */"
+        },
+        {
+          "path": "packages/account/deepseek-account/src/client-metadata.ts",
+          "line": 51,
+          "snippet": "locale - active UI language such as `zh-CN`, `zh_TW`, or `en-US`. * @returns the region-tagged Platform locale for that language, `zh_CN` or `en_US`. */ export function platformW"
+        }
+      ]
+    },
+    "process_wire_boundaries": {
+      "occurrences": 113,
+      "files": 35,
+      "pattern": "child_process|parentPort|new\\s+Worker|process\\.send|WebSocket|\\bfetch\\s*\\(|jsonrpc|JSON-RPC",
+      "examples": [
+        {
+          "path": "packages/account/deepseek-account/src/protocol.ts",
+          "line": 197,
+          "snippet": "fetch(url, { ...init, redirect: 'error', signal }) } catch { if (!callerCancelled(signal)) console.error('[deepseek-account] request failed', { path, errorCode: 'no-response'"
+        },
+        {
+          "path": "packages/acp/acp/src/index.ts",
+          "line": 2,
+          "snippet": "JSON-RPC stdio. * * The bridge exposes persistent harness sessions to trusted programmatic * clients. It carries standard configuration, MCP mounts, prompt content, * committed"
+        },
+        {
+          "path": "packages/acp/acp/src/session.ts",
+          "line": 220,
+          "snippet": "JSON-RPC request cancellation signal. * @returns the correlated standard stop reason after ordered updates drain. */ async prompt( params: PromptRequest, imageEnabl"
+        },
+        {
+          "path": "packages/api/gateway/src/client/index.ts",
+          "line": 161,
+          "snippet": "WebSocket(path), connection.interactions === 'answer', ) if (connection.interactions === 'answer') { this.events = new ClientRemoteEvents( ctx,"
+        },
+        {
+          "path": "packages/api/gateway/src/client/remote-events.ts",
+          "line": 71,
+          "snippet": "WebSocket stream opener. */ constructor( private readonly ownerCtx: Context, private readonly connection: ConnectionHandle, private readonly openStream: RemoteEven"
+        }
+      ]
+    }
+  },
+  "representative_source_ir_skeleton_pairs": [
+    {
+      "path": "packages/account/deepseek-account/src/index.ts",
+      "source_lines": 877,
+      "ir_summary": {
+        "imports": 17,
+        "exports": 2,
+        "declarations": {
+          "ExportDeclaration": 1,
+          "ModuleDeclaration": 1,
+          "FirstStatement": 5,
+          "InterfaceDeclaration": 2,
+          "ClassDeclaration": 1,
+          "ExportAssignment": 1,
+          "FunctionDeclaration": 1
+        },
+        "first_class": "DeepSeekAccount",
+        "first_function": "deviceOsVersion"
+      },
+      "skeleton_observation": "// source: packages/account/deepseek-account/src/index.ts pub fn device_os_version() -> String { todo!(\"port exact TypeScript body from migration IR\") }"
+    },
+    {
+      "path": "packages/api/gateway/src/client/remote-stream.ts",
+      "source_lines": 231,
+      "ir_summary": {
+        "imports": 3,
+        "exports": 3,
+        "declarations": {
+          "InterfaceDeclaration": 2,
+          "ClassDeclaration": 1,
+          "FunctionDeclaration": 4
+        },
+        "first_class": "RemoteStream",
+        "first_function": "waitForRemoteStreamRetry"
+      },
+      "skeleton_observation": "// source: packages/api/gateway/src/client/remote-stream.ts pub async fn wait_for_remote_stream_retry(connection: Pick, error: RemoteStreamCarrierFailure, attempt: f64, signal: AbortSignal) -> () { todo!(\"port exact TypeScript body from migration IR\") }"
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/session.ts",
+      "source_lines": 1102,
+      "ir_summary": {
+        "imports": 25,
+        "exports": 4,
+        "declarations": {
+          "FunctionDeclaration": 3,
+          "FirstStatement": 4,
+          "InterfaceDeclaration": 3,
+          "ClassDeclaration": 1
+        },
+        "first_class": "Session",
+        "first_function": "projectionsBaseline"
+      },
+      "skeleton_observation": "// source: packages/api/session-controller/src/client/sessions/session.ts pub fn projections_baseline(value: SessionProjectionBaseline) -> ProjectionsBaseline { todo!(\"port exact TypeScript body from migration IR\") }"
+    },
+    {
+      "path": "packages/llm/llm/src/assistant-stream.ts",
+      "source_lines": 534,
+      "ir_summary": {
+        "imports": 3,
+        "exports": 18,
+        "declarations": {
+          "InterfaceDeclaration": 1,
+          "TypeAliasDeclaration": 4,
+          "FunctionDeclaration": 24,
+          "ClassDeclaration": 1
+        },
+        "first_class": "AssistantStreamAccumulator",
+        "first_function": "safeTime"
+      },
+      "skeleton_observation": "// source: packages/llm/llm/src/assistant-stream.ts pub fn safe_time(value: f64) -> f64 { todo!(\"port exact TypeScript body from migration IR\") }"
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/sse.ts",
+      "source_lines": 29,
+      "ir_summary": {
+        "imports": 4,
+        "exports": 1,
+        "declarations": {
+          "FunctionDeclaration": 1
+        },
+        "first_class": null,
+        "first_function": "parseSse"
+      },
+      "skeleton_observation": "// source: packages/llm/llm-deepseek/src/sse.ts pub async fn parse_sse(body: ReadableStream, activity: Void) -> AsyncGenerator { todo!(\"port exact TypeScript body from migration IR\") }"
+    },
+    {
+      "path": "packages/typert/protocol/src/remote-access.ts",
+      "source_lines": 39,
+      "ir_summary": {
+        "imports": 1,
+        "exports": 3,
+        "declarations": {
+          "TypeAliasDeclaration": 3
+        },
+        "first_class": null,
+        "first_function": null
+      },
+      "skeleton_observation": "no top-level function rendered; any class/module/constant logic is absent from generated skeletons"
+    }
+  ],
+  "per_package": [
+    {
+      "package": "packages/account/deepseek-account",
+      "crate": "dsh-account-deepseek-account",
+      "target": "rust/crates/account/deepseek-account",
+      "target_scope": "rust/crates/account/deepseek-account/src/units/u010a",
+      "assigned_files": 7,
+      "manifest_files": 7,
+      "extracted_files": 7,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1575,
+      "ir_lines": 1582,
+      "ir_line_delta_vs_declared_loc": 7,
+      "source_bytes": 77204,
+      "imports": 31,
+      "exports": 46,
+      "interfaces": 16,
+      "enums": 0,
+      "type_aliases": 5,
+      "top_level_functions_extracted": 28,
+      "top_level_functions_rendered": 28,
+      "classes_extracted": 3,
+      "class_callable_members_extracted": 39,
+      "variable_statements_extracted": 17,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 11,
+      "module_declarations_extracted": 2,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 67,
+      "callable_units_rendered_in_function_skeleton": 28,
+      "callable_render_coverage_pct": 41.79,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 24,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 1,
+        "PropertySignature": 71
+      },
+      "class_member_kinds": {
+        "Constructor": 3,
+        "MethodDeclaration": 36,
+        "PropertyDeclaration": 24
+      }
+    },
+    {
+      "package": "packages/account/deepseek-auth",
+      "crate": "dsh-account-deepseek-auth",
+      "target": "rust/crates/account/deepseek-auth",
+      "target_scope": "rust/crates/account/deepseek-auth/src/units/u004a",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 372,
+      "ir_lines": 374,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 18437,
+      "imports": 8,
+      "exports": 12,
+      "interfaces": 5,
+      "enums": 0,
+      "type_aliases": 5,
+      "top_level_functions_extracted": 1,
+      "top_level_functions_rendered": 1,
+      "classes_extracted": 3,
+      "class_callable_members_extracted": 12,
+      "variable_statements_extracted": 3,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 13,
+      "callable_units_rendered_in_function_skeleton": 1,
+      "callable_render_coverage_pct": 7.69,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 9,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 3,
+        "PropertySignature": 21
+      },
+      "class_member_kinds": {
+        "Constructor": 3,
+        "MethodDeclaration": 9,
+        "PropertyDeclaration": 2
+      }
+    },
+    {
+      "package": "packages/acp/acp",
+      "crate": "dsh-acp-acp",
+      "target": "rust/crates/acp/acp",
+      "target_scope": "rust/crates/acp/acp/src/units/u006a",
+      "assigned_files": 7,
+      "manifest_files": 7,
+      "extracted_files": 7,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1786,
+      "ir_lines": 1793,
+      "ir_line_delta_vs_declared_loc": 7,
+      "source_bytes": 71894,
+      "imports": 52,
+      "exports": 21,
+      "interfaces": 9,
+      "enums": 0,
+      "type_aliases": 1,
+      "top_level_functions_extracted": 34,
+      "top_level_functions_rendered": 34,
+      "classes_extracted": 5,
+      "class_callable_members_extracted": 28,
+      "variable_statements_extracted": 10,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 0,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 62,
+      "callable_units_rendered_in_function_skeleton": 34,
+      "callable_render_coverage_pct": 54.84,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 15,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 2,
+        "PropertySignature": 31
+      },
+      "class_member_kinds": {
+        "Constructor": 5,
+        "MethodDeclaration": 23,
+        "PropertyDeclaration": 9
+      }
+    },
+    {
+      "package": "packages/api/gateway",
+      "crate": "dsh-api-gateway",
+      "target": "rust/crates/api/gateway",
+      "target_scope": "rust/crates/api/gateway/src/units/u001",
+      "assigned_files": 13,
+      "manifest_files": 13,
+      "extracted_files": 13,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 5744,
+      "ir_lines": 5757,
+      "ir_line_delta_vs_declared_loc": 13,
+      "source_bytes": 221820,
+      "imports": 54,
+      "exports": 74,
+      "interfaces": 51,
+      "enums": 0,
+      "type_aliases": 25,
+      "top_level_functions_extracted": 84,
+      "top_level_functions_rendered": 84,
+      "classes_extracted": 19,
+      "class_callable_members_extracted": 176,
+      "variable_statements_extracted": 20,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 3,
+      "export_declarations_extracted": 12,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 260,
+      "callable_units_rendered_in_function_skeleton": 84,
+      "callable_render_coverage_pct": 32.31,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 56,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "MethodSignature": 15,
+        "PropertySignature": 151
+      },
+      "class_member_kinds": {
+        "Constructor": 17,
+        "GetAccessor": 5,
+        "MethodDeclaration": 154,
+        "PropertyDeclaration": 94
+      }
+    },
+    {
+      "package": "packages/api/job-controller",
+      "crate": "dsh-api-job-controller",
+      "target": "rust/crates/api/job-controller",
+      "target_scope": "rust/crates/api/job-controller/src/units/u008a",
+      "assigned_files": 9,
+      "manifest_files": 9,
+      "extracted_files": 9,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1004,
+      "ir_lines": 1013,
+      "ir_line_delta_vs_declared_loc": 9,
+      "source_bytes": 38324,
+      "imports": 34,
+      "exports": 24,
+      "interfaces": 16,
+      "enums": 0,
+      "type_aliases": 1,
+      "top_level_functions_extracted": 6,
+      "top_level_functions_rendered": 6,
+      "classes_extracted": 4,
+      "class_callable_members_extracted": 25,
+      "variable_statements_extracted": 4,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 3,
+      "export_declarations_extracted": 5,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 31,
+      "callable_units_rendered_in_function_skeleton": 6,
+      "callable_render_coverage_pct": 19.35,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 18,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "MethodSignature": 8,
+        "PropertySignature": 29
+      },
+      "class_member_kinds": {
+        "Constructor": 2,
+        "MethodDeclaration": 23,
+        "PropertyDeclaration": 14
+      }
+    },
+    {
+      "package": "packages/api/remote-access",
+      "crate": "dsh-api-remote-access",
+      "target": "rust/crates/api/remote-access",
+      "target_scope": "rust/crates/api/remote-access/src/units/u009a",
+      "assigned_files": 8,
+      "manifest_files": 8,
+      "extracted_files": 8,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1080,
+      "ir_lines": 1088,
+      "ir_line_delta_vs_declared_loc": 8,
+      "source_bytes": 44368,
+      "imports": 25,
+      "exports": 24,
+      "interfaces": 8,
+      "enums": 0,
+      "type_aliases": 16,
+      "top_level_functions_extracted": 16,
+      "top_level_functions_rendered": 16,
+      "classes_extracted": 4,
+      "class_callable_members_extracted": 28,
+      "variable_statements_extracted": 13,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 4,
+      "export_declarations_extracted": 6,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 44,
+      "callable_units_rendered_in_function_skeleton": 16,
+      "callable_render_coverage_pct": 36.36,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 29,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "MethodSignature": 6,
+        "PropertySignature": 15
+      },
+      "class_member_kinds": {
+        "Constructor": 4,
+        "GetAccessor": 1,
+        "MethodDeclaration": 23,
+        "PropertyDeclaration": 9
+      }
+    },
+    {
+      "package": "packages/api/remotes",
+      "crate": "dsh-api-remotes",
+      "target": "rust/crates/api/remotes",
+      "target_scope": "rust/crates/api/remotes/src/units/u010b",
+      "assigned_files": 5,
+      "manifest_files": 5,
+      "extracted_files": 5,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 486,
+      "ir_lines": 491,
+      "ir_line_delta_vs_declared_loc": 5,
+      "source_bytes": 23321,
+      "imports": 66,
+      "exports": 6,
+      "interfaces": 0,
+      "enums": 0,
+      "type_aliases": 1,
+      "top_level_functions_extracted": 6,
+      "top_level_functions_rendered": 6,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 3,
+      "variable_statements_extracted": 3,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 2,
+      "export_declarations_extracted": 70,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 9,
+      "callable_units_rendered_in_function_skeleton": 6,
+      "callable_render_coverage_pct": 66.67,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 77,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {},
+      "class_member_kinds": {
+        "MethodDeclaration": 3,
+        "PropertyDeclaration": 3
+      }
+    },
+    {
+      "package": "packages/api/session-controller",
+      "crate": "dsh-api-session-controller",
+      "target": "rust/crates/api/session-controller",
+      "target_scope": "rust/crates/api/session-controller/src/units/u002",
+      "assigned_files": 45,
+      "manifest_files": 45,
+      "extracted_files": 45,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 9702,
+      "ir_lines": 9747,
+      "ir_line_delta_vs_declared_loc": 45,
+      "source_bytes": 403596,
+      "imports": 332,
+      "exports": 220,
+      "interfaces": 112,
+      "enums": 0,
+      "type_aliases": 54,
+      "top_level_functions_extracted": 73,
+      "top_level_functions_rendered": 73,
+      "classes_extracted": 34,
+      "class_callable_members_extracted": 300,
+      "variable_statements_extracted": 27,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 3,
+      "module_declarations_extracted": 9,
+      "export_declarations_extracted": 24,
+      "export_assignments_extracted": 4,
+      "callable_ir_units": 373,
+      "callable_units_rendered_in_function_skeleton": 73,
+      "callable_render_coverage_pct": 19.57,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 98,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "MethodSignature": 30,
+        "PropertySignature": 344
+      },
+      "class_member_kinds": {
+        "Constructor": 27,
+        "GetAccessor": 2,
+        "MethodDeclaration": 271,
+        "PropertyDeclaration": 135
+      }
+    },
+    {
+      "package": "packages/api/settings-controller",
+      "crate": "dsh-api-settings-controller",
+      "target": "rust/crates/api/settings-controller",
+      "target_scope": "rust/crates/api/settings-controller/src/units/u006b",
+      "assigned_files": 3,
+      "manifest_files": 3,
+      "extracted_files": 3,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 461,
+      "ir_lines": 464,
+      "ir_line_delta_vs_declared_loc": 3,
+      "source_bytes": 19030,
+      "imports": 15,
+      "exports": 4,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 7,
+      "top_level_functions_rendered": 7,
+      "classes_extracted": 2,
+      "class_callable_members_extracted": 14,
+      "variable_statements_extracted": 6,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 5,
+      "module_declarations_extracted": 3,
+      "export_declarations_extracted": 2,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 21,
+      "callable_units_rendered_in_function_skeleton": 7,
+      "callable_render_coverage_pct": 33.33,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 15,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 6
+      },
+      "class_member_kinds": {
+        "Constructor": 2,
+        "MethodDeclaration": 12,
+        "PropertyDeclaration": 1
+      }
+    },
+    {
+      "package": "packages/api/terminal-controller",
+      "crate": "dsh-api-terminal-controller",
+      "target": "rust/crates/api/terminal-controller",
+      "target_scope": "rust/crates/api/terminal-controller/src/units/u004a",
+      "assigned_files": 17,
+      "manifest_files": 17,
+      "extracted_files": 17,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 2864,
+      "ir_lines": 2881,
+      "ir_line_delta_vs_declared_loc": 17,
+      "source_bytes": 126531,
+      "imports": 80,
+      "exports": 50,
+      "interfaces": 24,
+      "enums": 0,
+      "type_aliases": 11,
+      "top_level_functions_extracted": 18,
+      "top_level_functions_rendered": 18,
+      "classes_extracted": 14,
+      "class_callable_members_extracted": 158,
+      "variable_statements_extracted": 6,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 4,
+      "export_declarations_extracted": 5,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 176,
+      "callable_units_rendered_in_function_skeleton": 18,
+      "callable_render_coverage_pct": 10.23,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 31,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "MethodSignature": 10,
+        "PropertySignature": 112
+      },
+      "class_member_kinds": {
+        "Constructor": 13,
+        "GetAccessor": 9,
+        "MethodDeclaration": 136,
+        "PropertyDeclaration": 69
+      }
+    },
+    {
+      "package": "packages/api/workspace-controller",
+      "crate": "dsh-api-workspace-controller",
+      "target": "rust/crates/api/workspace-controller",
+      "target_scope": "rust/crates/api/workspace-controller/src/units/u005a",
+      "assigned_files": 11,
+      "manifest_files": 11,
+      "extracted_files": 11,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1970,
+      "ir_lines": 1981,
+      "ir_line_delta_vs_declared_loc": 11,
+      "source_bytes": 76310,
+      "imports": 57,
+      "exports": 44,
+      "interfaces": 24,
+      "enums": 0,
+      "type_aliases": 8,
+      "top_level_functions_extracted": 18,
+      "top_level_functions_rendered": 18,
+      "classes_extracted": 9,
+      "class_callable_members_extracted": 82,
+      "variable_statements_extracted": 4,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 1,
+      "module_declarations_extracted": 4,
+      "export_declarations_extracted": 10,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 100,
+      "callable_units_rendered_in_function_skeleton": 18,
+      "callable_render_coverage_pct": 18.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 29,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "MethodSignature": 18,
+        "PropertySignature": 45
+      },
+      "class_member_kinds": {
+        "Constructor": 8,
+        "MethodDeclaration": 74,
+        "PropertyDeclaration": 36
+      }
+    },
+    {
+      "package": "packages/api/workspace-files",
+      "crate": "dsh-api-workspace-files",
+      "target": "rust/crates/api/workspace-files",
+      "target_scope": "rust/crates/api/workspace-files/src/units/u008b",
+      "assigned_files": 10,
+      "manifest_files": 10,
+      "extracted_files": 10,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1657,
+      "ir_lines": 1667,
+      "ir_line_delta_vs_declared_loc": 10,
+      "source_bytes": 70039,
+      "imports": 47,
+      "exports": 32,
+      "interfaces": 22,
+      "enums": 0,
+      "type_aliases": 6,
+      "top_level_functions_extracted": 17,
+      "top_level_functions_rendered": 17,
+      "classes_extracted": 6,
+      "class_callable_members_extracted": 40,
+      "variable_statements_extracted": 3,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 5,
+      "export_declarations_extracted": 2,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 57,
+      "callable_units_rendered_in_function_skeleton": 17,
+      "callable_render_coverage_pct": 29.82,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 18,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "MethodSignature": 3,
+        "PropertySignature": 59
+      },
+      "class_member_kinds": {
+        "Constructor": 6,
+        "GetAccessor": 1,
+        "MethodDeclaration": 33,
+        "PropertyDeclaration": 24
+      }
+    },
+    {
+      "package": "packages/attachment/attachment",
+      "crate": "dsh-attachment-attachment",
+      "target": "rust/crates/attachment/attachment",
+      "target_scope": "rust/crates/attachment/attachment/src/units/u009a",
+      "assigned_files": 6,
+      "manifest_files": 6,
+      "extracted_files": 6,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 717,
+      "ir_lines": 723,
+      "ir_line_delta_vs_declared_loc": 6,
+      "source_bytes": 28643,
+      "imports": 12,
+      "exports": 30,
+      "interfaces": 12,
+      "enums": 0,
+      "type_aliases": 8,
+      "top_level_functions_extracted": 14,
+      "top_level_functions_rendered": 14,
+      "classes_extracted": 2,
+      "class_callable_members_extracted": 16,
+      "variable_statements_extracted": 4,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 8,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 30,
+      "callable_units_rendered_in_function_skeleton": 14,
+      "callable_render_coverage_pct": 46.67,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 16,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 47
+      },
+      "class_member_kinds": {
+        "Constructor": 2,
+        "MethodDeclaration": 14,
+        "PropertyDeclaration": 2
+      }
+    },
+    {
+      "package": "packages/attachment/attachment-local",
+      "crate": "dsh-attachment-attachment-local",
+      "target": "rust/crates/attachment/attachment-local",
+      "target_scope": "rust/crates/attachment/attachment-local/src/units/u009b",
+      "assigned_files": 9,
+      "manifest_files": 9,
+      "extracted_files": 9,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1622,
+      "ir_lines": 1631,
+      "ir_line_delta_vs_declared_loc": 9,
+      "source_bytes": 67345,
+      "imports": 57,
+      "exports": 52,
+      "interfaces": 14,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 58,
+      "top_level_functions_rendered": 58,
+      "classes_extracted": 3,
+      "class_callable_members_extracted": 17,
+      "variable_statements_extracted": 21,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 6,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 75,
+      "callable_units_rendered_in_function_skeleton": 58,
+      "callable_render_coverage_pct": 77.33,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 31,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 48
+      },
+      "class_member_kinds": {
+        "Constructor": 3,
+        "MethodDeclaration": 14,
+        "PropertyDeclaration": 15
+      }
+    },
+    {
+      "package": "packages/credentials/authorization",
+      "crate": "dsh-credentials-authorization",
+      "target": "rust/crates/credentials/authorization",
+      "target_scope": "rust/crates/credentials/authorization/src/units/u005b",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 541,
+      "ir_lines": 543,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 22818,
+      "imports": 5,
+      "exports": 15,
+      "interfaces": 10,
+      "enums": 0,
+      "type_aliases": 3,
+      "top_level_functions_extracted": 0,
+      "top_level_functions_rendered": 0,
+      "classes_extracted": 3,
+      "class_callable_members_extracted": 12,
+      "variable_statements_extracted": 0,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 12,
+      "callable_units_rendered_in_function_skeleton": 0,
+      "callable_render_coverage_pct": 0.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 6,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 6,
+        "PropertySignature": 24
+      },
+      "class_member_kinds": {
+        "Constructor": 3,
+        "MethodDeclaration": 9,
+        "PropertyDeclaration": 3
+      }
+    },
+    {
+      "package": "packages/credentials/credentials",
+      "crate": "dsh-credentials-credentials",
+      "target": "rust/crates/credentials/credentials",
+      "target_scope": "rust/crates/credentials/credentials/src/units/u007a",
+      "assigned_files": 3,
+      "manifest_files": 3,
+      "extracted_files": 3,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 485,
+      "ir_lines": 488,
+      "ir_line_delta_vs_declared_loc": 3,
+      "source_bytes": 20907,
+      "imports": 5,
+      "exports": 22,
+      "interfaces": 6,
+      "enums": 0,
+      "type_aliases": 5,
+      "top_level_functions_extracted": 10,
+      "top_level_functions_rendered": 10,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 14,
+      "variable_statements_extracted": 3,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 2,
+      "export_declarations_extracted": 2,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 24,
+      "callable_units_rendered_in_function_skeleton": 10,
+      "callable_render_coverage_pct": 41.67,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 9,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 16
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 13
+      }
+    },
+    {
+      "package": "packages/credentials/credentials-local",
+      "crate": "dsh-credentials-credentials-local",
+      "target": "rust/crates/credentials/credentials-local",
+      "target_scope": "rust/crates/credentials/credentials-local/src/units/u005b",
+      "assigned_files": 1,
+      "manifest_files": 1,
+      "extracted_files": 1,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 930,
+      "ir_lines": 931,
+      "ir_line_delta_vs_declared_loc": 1,
+      "source_bytes": 43404,
+      "imports": 12,
+      "exports": 8,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 20,
+      "top_level_functions_rendered": 20,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 24,
+      "variable_statements_extracted": 4,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 0,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 44,
+      "callable_units_rendered_in_function_skeleton": 20,
+      "callable_render_coverage_pct": 45.45,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 6,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 10
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 23,
+        "PropertyDeclaration": 7
+      }
+    },
+    {
+      "package": "packages/feedback/command-feedback",
+      "crate": "dsh-feedback-command-feedback",
+      "target": "rust/crates/feedback/command-feedback",
+      "target_scope": "rust/crates/feedback/command-feedback/src/units/u004c",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 197,
+      "ir_lines": 199,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 7126,
+      "imports": 9,
+      "exports": 12,
+      "interfaces": 4,
+      "enums": 0,
+      "type_aliases": 2,
+      "top_level_functions_extracted": 3,
+      "top_level_functions_rendered": 3,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 2,
+      "variable_statements_extracted": 4,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 2,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 5,
+      "callable_units_rendered_in_function_skeleton": 3,
+      "callable_render_coverage_pct": 60.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 8,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 8
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 1,
+        "PropertyDeclaration": 1
+      }
+    },
+    {
+      "package": "packages/feedback/message-feedback",
+      "crate": "dsh-feedback-message-feedback",
+      "target": "rust/crates/feedback/message-feedback",
+      "target_scope": "rust/crates/feedback/message-feedback/src/units/u011a",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 490,
+      "ir_lines": 492,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 20131,
+      "imports": 18,
+      "exports": 23,
+      "interfaces": 16,
+      "enums": 0,
+      "type_aliases": 11,
+      "top_level_functions_extracted": 4,
+      "top_level_functions_rendered": 4,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 9,
+      "variable_statements_extracted": 4,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 4,
+      "module_declarations_extracted": 2,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 13,
+      "callable_units_rendered_in_function_skeleton": 4,
+      "callable_render_coverage_pct": 30.77,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 9,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 39
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 8,
+        "PropertyDeclaration": 5
+      }
+    },
+    {
+      "package": "packages/host/authentication-desktop",
+      "crate": "dsh-host-authentication-desktop",
+      "target": "rust/crates/host/authentication-desktop",
+      "target_scope": "rust/crates/host/authentication-desktop/src/units/u007a",
+      "assigned_files": 1,
+      "manifest_files": 1,
+      "extracted_files": 1,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 42,
+      "ir_lines": 43,
+      "ir_line_delta_vs_declared_loc": 1,
+      "source_bytes": 2034,
+      "imports": 3,
+      "exports": 4,
+      "interfaces": 1,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 1,
+      "top_level_functions_rendered": 1,
+      "classes_extracted": 0,
+      "class_callable_members_extracted": 0,
+      "variable_statements_extracted": 2,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 0,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 1,
+      "callable_units_rendered_in_function_skeleton": 1,
+      "callable_render_coverage_pct": 100.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 2,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 1
+      },
+      "class_member_kinds": {}
+    },
+    {
+      "package": "packages/host/authentication-token",
+      "crate": "dsh-host-authentication-token",
+      "target": "rust/crates/host/authentication-token",
+      "target_scope": "rust/crates/host/authentication-token/src/units/u010c",
+      "assigned_files": 3,
+      "manifest_files": 3,
+      "extracted_files": 3,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 629,
+      "ir_lines": 632,
+      "ir_line_delta_vs_declared_loc": 3,
+      "source_bytes": 26543,
+      "imports": 15,
+      "exports": 9,
+      "interfaces": 6,
+      "enums": 0,
+      "type_aliases": 2,
+      "top_level_functions_extracted": 20,
+      "top_level_functions_rendered": 20,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 9,
+      "variable_statements_extracted": 14,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 1,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 29,
+      "callable_units_rendered_in_function_skeleton": 20,
+      "callable_render_coverage_pct": 68.97,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 16,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 2,
+        "PropertySignature": 11
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 8,
+        "PropertyDeclaration": 2
+      }
+    },
+    {
+      "package": "packages/host/directory-picker",
+      "crate": "dsh-host-directory-picker",
+      "target": "rust/crates/host/directory-picker",
+      "target_scope": "rust/crates/host/directory-picker/src/units/u011a",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 154,
+      "ir_lines": 156,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 6459,
+      "imports": 2,
+      "exports": 9,
+      "interfaces": 5,
+      "enums": 0,
+      "type_aliases": 2,
+      "top_level_functions_extracted": 0,
+      "top_level_functions_rendered": 0,
+      "classes_extracted": 2,
+      "class_callable_members_extracted": 3,
+      "variable_statements_extracted": 0,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 3,
+      "callable_units_rendered_in_function_skeleton": 0,
+      "callable_render_coverage_pct": 0.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 5,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 3,
+        "PropertySignature": 12
+      },
+      "class_member_kinds": {
+        "Constructor": 2,
+        "MethodDeclaration": 1
+      }
+    },
+    {
+      "package": "packages/host/directory-picker-auto",
+      "crate": "dsh-host-directory-picker-auto",
+      "target": "rust/crates/host/directory-picker-auto",
+      "target_scope": "rust/crates/host/directory-picker-auto/src/units/u005b",
+      "assigned_files": 3,
+      "manifest_files": 3,
+      "extracted_files": 3,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 217,
+      "ir_lines": 220,
+      "ir_line_delta_vs_declared_loc": 3,
+      "source_bytes": 9962,
+      "imports": 11,
+      "exports": 11,
+      "interfaces": 1,
+      "enums": 0,
+      "type_aliases": 2,
+      "top_level_functions_extracted": 4,
+      "top_level_functions_rendered": 4,
+      "classes_extracted": 0,
+      "class_callable_members_extracted": 0,
+      "variable_statements_extracted": 6,
+      "variable_function_initializers_extracted": 1,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 3,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 5,
+      "callable_units_rendered_in_function_skeleton": 4,
+      "callable_render_coverage_pct": 80.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 9,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 6
+      },
+      "class_member_kinds": {}
+    },
+    {
+      "package": "packages/host/directory-picker-browse",
+      "crate": "dsh-host-directory-picker-browse",
+      "target": "rust/crates/host/directory-picker-browse",
+      "target_scope": "rust/crates/host/directory-picker-browse/src/units/u005c",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 339,
+      "ir_lines": 341,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 14983,
+      "imports": 8,
+      "exports": 6,
+      "interfaces": 2,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 8,
+      "top_level_functions_rendered": 8,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 4,
+      "variable_statements_extracted": 0,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 0,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 12,
+      "callable_units_rendered_in_function_skeleton": 8,
+      "callable_render_coverage_pct": 66.67,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 2,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "PropertySignature": 4
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 3,
+        "PropertyDeclaration": 2
+      }
+    },
+    {
+      "package": "packages/host/directory-picker-native",
+      "crate": "dsh-host-directory-picker-native",
+      "target": "rust/crates/host/directory-picker-native",
+      "target_scope": "rust/crates/host/directory-picker-native/src/units/u008c",
+      "assigned_files": 8,
+      "manifest_files": 8,
+      "extracted_files": 8,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 812,
+      "ir_lines": 820,
+      "ir_line_delta_vs_declared_loc": 8,
+      "source_bytes": 35036,
+      "imports": 14,
+      "exports": 20,
+      "interfaces": 9,
+      "enums": 0,
+      "type_aliases": 2,
+      "top_level_functions_extracted": 14,
+      "top_level_functions_rendered": 14,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 1,
+      "variable_statements_extracted": 27,
+      "variable_function_initializers_extracted": 1,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 3,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 16,
+      "callable_units_rendered_in_function_skeleton": 14,
+      "callable_render_coverage_pct": 87.5,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 32,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "CallSignature": 1,
+        "MethodSignature": 25,
+        "PropertySignature": 7
+      },
+      "class_member_kinds": {
+        "MethodDeclaration": 1,
+        "PropertyDeclaration": 1
+      }
+    },
+    {
+      "package": "packages/host/frontend-static",
+      "crate": "dsh-host-frontend-static",
+      "target": "rust/crates/host/frontend-static",
+      "target_scope": "rust/crates/host/frontend-static/src/units/u009b",
+      "assigned_files": 1,
+      "manifest_files": 1,
+      "extracted_files": 1,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 153,
+      "ir_lines": 154,
+      "ir_line_delta_vs_declared_loc": 1,
+      "source_bytes": 7069,
+      "imports": 7,
+      "exports": 5,
+      "interfaces": 1,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 3,
+      "top_level_functions_rendered": 3,
+      "classes_extracted": 0,
+      "class_callable_members_extracted": 0,
+      "variable_statements_extracted": 6,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 1,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 0,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 3,
+      "callable_units_rendered_in_function_skeleton": 3,
+      "callable_render_coverage_pct": 100.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 6,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 1
+      },
+      "class_member_kinds": {}
+    },
+    {
+      "package": "packages/host/open-in-app",
+      "crate": "dsh-host-open-in-app",
+      "target": "rust/crates/host/open-in-app",
+      "target_scope": "rust/crates/host/open-in-app/src/units/u007b",
+      "assigned_files": 7,
+      "manifest_files": 7,
+      "extracted_files": 7,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1682,
+      "ir_lines": 1689,
+      "ir_line_delta_vs_declared_loc": 7,
+      "source_bytes": 66704,
+      "imports": 28,
+      "exports": 47,
+      "interfaces": 12,
+      "enums": 0,
+      "type_aliases": 6,
+      "top_level_functions_extracted": 44,
+      "top_level_functions_rendered": 44,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 2,
+      "variable_statements_extracted": 18,
+      "variable_function_initializers_extracted": 2,
+      "zod_schema_variables_extracted": 2,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 48,
+      "callable_units_rendered_in_function_skeleton": 44,
+      "callable_render_coverage_pct": 91.67,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 21,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "PropertySignature": 39
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 1,
+        "PropertyDeclaration": 1
+      }
+    },
+    {
+      "package": "packages/host/plugin-inventory",
+      "crate": "dsh-host-plugin-inventory",
+      "target": "rust/crates/host/plugin-inventory",
+      "target_scope": "rust/crates/host/plugin-inventory/src/units/u008c",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 198,
+      "ir_lines": 200,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 7828,
+      "imports": 9,
+      "exports": 10,
+      "interfaces": 4,
+      "enums": 0,
+      "type_aliases": 3,
+      "top_level_functions_extracted": 2,
+      "top_level_functions_rendered": 2,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 2,
+      "variable_statements_extracted": 2,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 4,
+      "callable_units_rendered_in_function_skeleton": 2,
+      "callable_render_coverage_pct": 50.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 5,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 20
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 1,
+        "PropertyDeclaration": 1
+      }
+    },
+    {
+      "package": "packages/host/product-telemetry-otel",
+      "crate": "dsh-host-product-telemetry-otel",
+      "target": "rust/crates/host/product-telemetry-otel",
+      "target_scope": "rust/crates/host/product-telemetry-otel/src/units/u006b",
+      "assigned_files": 1,
+      "manifest_files": 1,
+      "extracted_files": 1,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 121,
+      "ir_lines": 122,
+      "ir_line_delta_vs_declared_loc": 1,
+      "source_bytes": 5327,
+      "imports": 5,
+      "exports": 5,
+      "interfaces": 1,
+      "enums": 0,
+      "type_aliases": 2,
+      "top_level_functions_extracted": 0,
+      "top_level_functions_rendered": 0,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 2,
+      "variable_statements_extracted": 2,
+      "variable_function_initializers_extracted": 1,
+      "zod_schema_variables_extracted": 2,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 0,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 3,
+      "callable_units_rendered_in_function_skeleton": 0,
+      "callable_render_coverage_pct": 0.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 4,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 11
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 1,
+        "PropertyDeclaration": 3
+      }
+    },
+    {
+      "package": "packages/host/webserver",
+      "crate": "dsh-host-webserver",
+      "target": "rust/crates/host/webserver",
+      "target_scope": "rust/crates/host/webserver/src/units/u007c",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 991,
+      "ir_lines": 993,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 44170,
+      "imports": 14,
+      "exports": 21,
+      "interfaces": 8,
+      "enums": 0,
+      "type_aliases": 9,
+      "top_level_functions_extracted": 17,
+      "top_level_functions_rendered": 17,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 19,
+      "variable_statements_extracted": 6,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 2,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 36,
+      "callable_units_rendered_in_function_skeleton": 17,
+      "callable_render_coverage_pct": 47.22,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 11,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 31
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "GetAccessor": 3,
+        "MethodDeclaration": 15,
+        "PropertyDeclaration": 12
+      }
+    },
+    {
+      "package": "packages/identity/anonymous-user-id",
+      "crate": "dsh-identity-anonymous-user-id",
+      "target": "rust/crates/identity/anonymous-user-id",
+      "target_scope": "rust/crates/identity/anonymous-user-id/src/units/u010c",
+      "assigned_files": 1,
+      "manifest_files": 1,
+      "extracted_files": 1,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 100,
+      "ir_lines": 101,
+      "ir_line_delta_vs_declared_loc": 1,
+      "source_bytes": 4335,
+      "imports": 5,
+      "exports": 4,
+      "interfaces": 1,
+      "enums": 0,
+      "type_aliases": 1,
+      "top_level_functions_extracted": 2,
+      "top_level_functions_rendered": 2,
+      "classes_extracted": 0,
+      "class_callable_members_extracted": 0,
+      "variable_statements_extracted": 3,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 0,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 2,
+      "callable_units_rendered_in_function_skeleton": 2,
+      "callable_render_coverage_pct": 100.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 3,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 2
+      },
+      "class_member_kinds": {}
+    },
+    {
+      "package": "packages/interaction/action-cards",
+      "crate": "dsh-interaction-action-cards",
+      "target": "rust/crates/interaction/action-cards",
+      "target_scope": "rust/crates/interaction/action-cards/src/units/u011a",
+      "assigned_files": 5,
+      "manifest_files": 5,
+      "extracted_files": 5,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 653,
+      "ir_lines": 658,
+      "ir_line_delta_vs_declared_loc": 5,
+      "source_bytes": 31447,
+      "imports": 29,
+      "exports": 21,
+      "interfaces": 9,
+      "enums": 0,
+      "type_aliases": 8,
+      "top_level_functions_extracted": 9,
+      "top_level_functions_rendered": 9,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 14,
+      "variable_statements_extracted": 13,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 7,
+      "module_declarations_extracted": 4,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 23,
+      "callable_units_rendered_in_function_skeleton": 9,
+      "callable_render_coverage_pct": 39.13,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 21,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "MethodSignature": 3,
+        "PropertySignature": 34
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 13,
+        "PropertyDeclaration": 9
+      }
+    },
+    {
+      "package": "packages/interaction/commands",
+      "crate": "dsh-interaction-commands",
+      "target": "rust/crates/interaction/commands",
+      "target_scope": "rust/crates/interaction/commands/src/units/u007c",
+      "assigned_files": 4,
+      "manifest_files": 4,
+      "extracted_files": 4,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 734,
+      "ir_lines": 738,
+      "ir_line_delta_vs_declared_loc": 4,
+      "source_bytes": 31252,
+      "imports": 19,
+      "exports": 22,
+      "interfaces": 8,
+      "enums": 0,
+      "type_aliases": 7,
+      "top_level_functions_extracted": 12,
+      "top_level_functions_rendered": 12,
+      "classes_extracted": 2,
+      "class_callable_members_extracted": 13,
+      "variable_statements_extracted": 6,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 3,
+      "export_declarations_extracted": 3,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 25,
+      "callable_units_rendered_in_function_skeleton": 12,
+      "callable_render_coverage_pct": 48.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 15,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 24
+      },
+      "class_member_kinds": {
+        "Constructor": 2,
+        "MethodDeclaration": 11,
+        "PropertyDeclaration": 5
+      }
+    },
+    {
+      "package": "packages/interaction/permission-presets",
+      "crate": "dsh-interaction-permission-presets",
+      "target": "rust/crates/interaction/permission-presets",
+      "target_scope": "rust/crates/interaction/permission-presets/src/units/u006b",
+      "assigned_files": 3,
+      "manifest_files": 3,
+      "extracted_files": 3,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 641,
+      "ir_lines": 644,
+      "ir_line_delta_vs_declared_loc": 3,
+      "source_bytes": 26874,
+      "imports": 19,
+      "exports": 11,
+      "interfaces": 9,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 1,
+      "top_level_functions_rendered": 1,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 19,
+      "variable_statements_extracted": 5,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 4,
+      "export_declarations_extracted": 2,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 20,
+      "callable_units_rendered_in_function_skeleton": 1,
+      "callable_render_coverage_pct": 5.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 13,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 20
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "GetAccessor": 2,
+        "MethodDeclaration": 16,
+        "PropertyDeclaration": 6
+      }
+    },
+    {
+      "package": "packages/interaction/tool-ask-user",
+      "crate": "dsh-interaction-tool-ask-user",
+      "target": "rust/crates/interaction/tool-ask-user",
+      "target_scope": "rust/crates/interaction/tool-ask-user/src/units/u008c",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 332,
+      "ir_lines": 334,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 13922,
+      "imports": 9,
+      "exports": 7,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 6,
+      "top_level_functions_rendered": 6,
+      "classes_extracted": 0,
+      "class_callable_members_extracted": 0,
+      "variable_statements_extracted": 7,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 1,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 0,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 6,
+      "callable_units_rendered_in_function_skeleton": 6,
+      "callable_render_coverage_pct": 100.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 7,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 8
+      },
+      "class_member_kinds": {}
+    },
+    {
+      "package": "packages/interaction/user-approval",
+      "crate": "dsh-interaction-user-approval",
+      "target": "rust/crates/interaction/user-approval",
+      "target_scope": "rust/crates/interaction/user-approval/src/units/u009c",
+      "assigned_files": 3,
+      "manifest_files": 3,
+      "extracted_files": 3,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 445,
+      "ir_lines": 448,
+      "ir_line_delta_vs_declared_loc": 3,
+      "source_bytes": 18283,
+      "imports": 19,
+      "exports": 10,
+      "interfaces": 4,
+      "enums": 0,
+      "type_aliases": 3,
+      "top_level_functions_extracted": 2,
+      "top_level_functions_rendered": 2,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 8,
+      "variable_statements_extracted": 6,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 5,
+      "export_declarations_extracted": 2,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 10,
+      "callable_units_rendered_in_function_skeleton": 2,
+      "callable_render_coverage_pct": 20.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 16,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "PropertySignature": 14
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 7,
+        "PropertyDeclaration": 3
+      }
+    },
+    {
+      "package": "packages/interaction/user-questions",
+      "crate": "dsh-interaction-user-questions",
+      "target": "rust/crates/interaction/user-questions",
+      "target_scope": "rust/crates/interaction/user-questions/src/units/u006c",
+      "assigned_files": 4,
+      "manifest_files": 4,
+      "extracted_files": 4,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 985,
+      "ir_lines": 989,
+      "ir_line_delta_vs_declared_loc": 4,
+      "source_bytes": 42709,
+      "imports": 27,
+      "exports": 24,
+      "interfaces": 11,
+      "enums": 0,
+      "type_aliases": 4,
+      "top_level_functions_extracted": 11,
+      "top_level_functions_rendered": 11,
+      "classes_extracted": 3,
+      "class_callable_members_extracted": 16,
+      "variable_statements_extracted": 15,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 11,
+      "module_declarations_extracted": 4,
+      "export_declarations_extracted": 2,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 27,
+      "callable_units_rendered_in_function_skeleton": 11,
+      "callable_render_coverage_pct": 40.74,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 25,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 27
+      },
+      "class_member_kinds": {
+        "Constructor": 3,
+        "GetAccessor": 2,
+        "MethodDeclaration": 11,
+        "PropertyDeclaration": 9
+      }
+    },
+    {
+      "package": "packages/llm/deepseek-llm-api-extensions",
+      "crate": "dsh-llm-deepseek-llm-api-extensions",
+      "target": "rust/crates/llm/deepseek-llm-api-extensions",
+      "target_scope": "rust/crates/llm/deepseek-llm-api-extensions/src/units/u089a",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 203,
+      "ir_lines": 205,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 8398,
+      "imports": 2,
+      "exports": 7,
+      "interfaces": 6,
+      "enums": 0,
+      "type_aliases": 1,
+      "top_level_functions_extracted": 3,
+      "top_level_functions_rendered": 3,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 3,
+      "variable_statements_extracted": 0,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 6,
+      "callable_units_rendered_in_function_skeleton": 3,
+      "callable_render_coverage_pct": 50.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 4,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 4,
+        "PropertySignature": 6
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 2,
+        "PropertyDeclaration": 2
+      }
+    },
+    {
+      "package": "packages/llm/llm",
+      "crate": "dsh-llm-llm",
+      "target": "rust/crates/llm/llm",
+      "target_scope": "rust/crates/llm/llm/src/units/u085a",
+      "assigned_files": 13,
+      "manifest_files": 13,
+      "extracted_files": 13,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 4256,
+      "ir_lines": 4269,
+      "ir_line_delta_vs_declared_loc": 13,
+      "source_bytes": 178410,
+      "imports": 53,
+      "exports": 166,
+      "interfaces": 68,
+      "enums": 0,
+      "type_aliases": 33,
+      "top_level_functions_extracted": 93,
+      "top_level_functions_rendered": 93,
+      "classes_extracted": 5,
+      "class_callable_members_extracted": 54,
+      "variable_statements_extracted": 28,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 4,
+      "module_declarations_extracted": 3,
+      "export_declarations_extracted": 17,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 147,
+      "callable_units_rendered_in_function_skeleton": 93,
+      "callable_render_coverage_pct": 63.27,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 54,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "CallSignature": 2,
+        "MethodSignature": 5,
+        "PropertySignature": 213
+      },
+      "class_member_kinds": {
+        "Constructor": 2,
+        "GetAccessor": 3,
+        "MethodDeclaration": 49,
+        "PropertyDeclaration": 10
+      }
+    },
+    {
+      "package": "packages/llm/llm-deepseek",
+      "crate": "dsh-llm-llm-deepseek",
+      "target": "rust/crates/llm/llm-deepseek",
+      "target_scope": "rust/crates/llm/llm-deepseek/src/units/u087a",
+      "assigned_files": 29,
+      "manifest_files": 29,
+      "extracted_files": 29,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 3896,
+      "ir_lines": 3925,
+      "ir_line_delta_vs_declared_loc": 29,
+      "source_bytes": 186416,
+      "imports": 144,
+      "exports": 124,
+      "interfaces": 35,
+      "enums": 0,
+      "type_aliases": 14,
+      "top_level_functions_extracted": 93,
+      "top_level_functions_rendered": 93,
+      "classes_extracted": 9,
+      "class_callable_members_extracted": 53,
+      "variable_statements_extracted": 63,
+      "variable_function_initializers_extracted": 2,
+      "zod_schema_variables_extracted": 5,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 28,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 148,
+      "callable_units_rendered_in_function_skeleton": 93,
+      "callable_render_coverage_pct": 62.84,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 100,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 168
+      },
+      "class_member_kinds": {
+        "Constructor": 8,
+        "MethodDeclaration": 45,
+        "PropertyDeclaration": 26
+      }
+    },
+    {
+      "package": "packages/llm/llm-deepseek-account",
+      "crate": "dsh-llm-llm-deepseek-account",
+      "target": "rust/crates/llm/llm-deepseek-account",
+      "target_scope": "rust/crates/llm/llm-deepseek-account/src/units/u090a",
+      "assigned_files": 3,
+      "manifest_files": 3,
+      "extracted_files": 3,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 272,
+      "ir_lines": 275,
+      "ir_line_delta_vs_declared_loc": 3,
+      "source_bytes": 14259,
+      "imports": 19,
+      "exports": 11,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 1,
+      "top_level_functions_extracted": 7,
+      "top_level_functions_rendered": 7,
+      "classes_extracted": 0,
+      "class_callable_members_extracted": 0,
+      "variable_statements_extracted": 7,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 2,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 7,
+      "callable_units_rendered_in_function_skeleton": 7,
+      "callable_render_coverage_pct": 100.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 8,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 5
+      },
+      "class_member_kinds": {}
+    },
+    {
+      "package": "packages/llm/llm-deepseek-api-key",
+      "crate": "dsh-llm-llm-deepseek-api-key",
+      "target": "rust/crates/llm/llm-deepseek-api-key",
+      "target_scope": "rust/crates/llm/llm-deepseek-api-key/src/units/u090a",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 198,
+      "ir_lines": 200,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 10507,
+      "imports": 16,
+      "exports": 9,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 1,
+      "top_level_functions_extracted": 3,
+      "top_level_functions_rendered": 3,
+      "classes_extracted": 0,
+      "class_callable_members_extracted": 0,
+      "variable_statements_extracted": 6,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 1,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 2,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 3,
+      "callable_units_rendered_in_function_skeleton": 3,
+      "callable_render_coverage_pct": 100.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 8,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 6
+      },
+      "class_member_kinds": {}
+    },
+    {
+      "package": "packages/llm/llm-pi-ai",
+      "crate": "dsh-llm-llm-pi-ai",
+      "target": "rust/crates/llm/llm-pi-ai",
+      "target_scope": "rust/crates/llm/llm-pi-ai/src/units/u084a",
+      "assigned_files": 18,
+      "manifest_files": 18,
+      "extracted_files": 18,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 4842,
+      "ir_lines": 4860,
+      "ir_line_delta_vs_declared_loc": 18,
+      "source_bytes": 228605,
+      "imports": 123,
+      "exports": 87,
+      "interfaces": 26,
+      "enums": 0,
+      "type_aliases": 23,
+      "top_level_functions_extracted": 99,
+      "top_level_functions_rendered": 99,
+      "classes_extracted": 2,
+      "class_callable_members_extracted": 13,
+      "variable_statements_extracted": 61,
+      "variable_function_initializers_extracted": 1,
+      "zod_schema_variables_extracted": 9,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 7,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 113,
+      "callable_units_rendered_in_function_skeleton": 99,
+      "callable_render_coverage_pct": 87.61,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 71,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "PropertySignature": 167
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 12,
+        "PropertyDeclaration": 1
+      }
+    },
+    {
+      "package": "packages/llm/llm-retry",
+      "crate": "dsh-llm-llm-retry",
+      "target": "rust/crates/llm/llm-retry",
+      "target_scope": "rust/crates/llm/llm-retry/src/units/u089a",
+      "assigned_files": 4,
+      "manifest_files": 4,
+      "extracted_files": 4,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 334,
+      "ir_lines": 338,
+      "ir_line_delta_vs_declared_loc": 4,
+      "source_bytes": 11392,
+      "imports": 14,
+      "exports": 10,
+      "interfaces": 3,
+      "enums": 0,
+      "type_aliases": 5,
+      "top_level_functions_extracted": 8,
+      "top_level_functions_rendered": 8,
+      "classes_extracted": 0,
+      "class_callable_members_extracted": 0,
+      "variable_statements_extracted": 4,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 1,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 3,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 8,
+      "callable_units_rendered_in_function_skeleton": 8,
+      "callable_render_coverage_pct": 100.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 9,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "PropertySignature": 7
+      },
+      "class_member_kinds": {}
+    },
+    {
+      "package": "packages/llm/plugin-package-inventory-deepseek",
+      "crate": "dsh-llm-plugin-package-inventory-deepseek",
+      "target": "rust/crates/llm/plugin-package-inventory-deepseek",
+      "target_scope": "rust/crates/llm/plugin-package-inventory-deepseek/src/units/u089a",
+      "assigned_files": 2,
+      "manifest_files": 2,
+      "extracted_files": 2,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 233,
+      "ir_lines": 235,
+      "ir_line_delta_vs_declared_loc": 2,
+      "source_bytes": 9831,
+      "imports": 15,
+      "exports": 7,
+      "interfaces": 5,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 8,
+      "top_level_functions_rendered": 8,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 2,
+      "variable_statements_extracted": 3,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 1,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 10,
+      "callable_units_rendered_in_function_skeleton": 8,
+      "callable_render_coverage_pct": 80.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 6,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 10
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 1,
+        "PropertyDeclaration": 1
+      }
+    },
+    {
+      "package": "packages/llm/token-meter",
+      "crate": "dsh-llm-token-meter",
+      "target": "rust/crates/llm/token-meter",
+      "target_scope": "rust/crates/llm/token-meter/src/units/u090b",
+      "assigned_files": 12,
+      "manifest_files": 12,
+      "extracted_files": 12,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1627,
+      "ir_lines": 1639,
+      "ir_line_delta_vs_declared_loc": 12,
+      "source_bytes": 69339,
+      "imports": 61,
+      "exports": 33,
+      "interfaces": 15,
+      "enums": 0,
+      "type_aliases": 11,
+      "top_level_functions_extracted": 27,
+      "top_level_functions_rendered": 27,
+      "classes_extracted": 1,
+      "class_callable_members_extracted": 10,
+      "variable_statements_extracted": 27,
+      "variable_function_initializers_extracted": 5,
+      "zod_schema_variables_extracted": 13,
+      "module_declarations_extracted": 2,
+      "export_declarations_extracted": 5,
+      "export_assignments_extracted": 1,
+      "callable_ir_units": 42,
+      "callable_units_rendered_in_function_skeleton": 27,
+      "callable_render_coverage_pct": 64.29,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 36,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 60
+      },
+      "class_member_kinds": {
+        "Constructor": 1,
+        "MethodDeclaration": 9,
+        "PropertyDeclaration": 5
+      }
+    },
+    {
+      "package": "packages/sdk/client",
+      "crate": "dsh-sdk-client",
+      "target": "rust/crates/sdk/client",
+      "target_scope": "rust/crates/sdk/client/src/units/u011b",
+      "assigned_files": 6,
+      "manifest_files": 6,
+      "extracted_files": 6,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1438,
+      "ir_lines": 1444,
+      "ir_line_delta_vs_declared_loc": 6,
+      "source_bytes": 62735,
+      "imports": 22,
+      "exports": 28,
+      "interfaces": 10,
+      "enums": 0,
+      "type_aliases": 1,
+      "top_level_functions_extracted": 21,
+      "top_level_functions_rendered": 21,
+      "classes_extracted": 8,
+      "class_callable_members_extracted": 50,
+      "variable_statements_extracted": 3,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 10,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 71,
+      "callable_units_rendered_in_function_skeleton": 21,
+      "callable_render_coverage_pct": 29.58,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 21,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 3,
+        "PropertySignature": 47
+      },
+      "class_member_kinds": {
+        "Constructor": 10,
+        "GetAccessor": 1,
+        "MethodDeclaration": 39,
+        "PropertyDeclaration": 29
+      }
+    },
+    {
+      "package": "packages/sdk/protocol",
+      "crate": "dsh-sdk-protocol",
+      "target": "rust/crates/sdk/protocol",
+      "target_scope": "rust/crates/sdk/protocol/src/units/u004c",
+      "assigned_files": 3,
+      "manifest_files": 3,
+      "extracted_files": 3,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 577,
+      "ir_lines": 580,
+      "ir_line_delta_vs_declared_loc": 3,
+      "source_bytes": 22036,
+      "imports": 8,
+      "exports": 31,
+      "interfaces": 25,
+      "enums": 0,
+      "type_aliases": 8,
+      "top_level_functions_extracted": 2,
+      "top_level_functions_rendered": 2,
+      "classes_extracted": 2,
+      "class_callable_members_extracted": 16,
+      "variable_statements_extracted": 0,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 4,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 18,
+      "callable_units_rendered_in_function_skeleton": 2,
+      "callable_render_coverage_pct": 11.11,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 6,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 2,
+        "PropertySignature": 66
+      },
+      "class_member_kinds": {
+        "Constructor": 2,
+        "MethodDeclaration": 14,
+        "PropertyDeclaration": 10
+      }
+    },
+    {
+      "package": "packages/sdk/server",
+      "crate": "dsh-sdk-server",
+      "target": "rust/crates/sdk/server",
+      "target_scope": "rust/crates/sdk/server/src/units/u011c",
+      "assigned_files": 7,
+      "manifest_files": 7,
+      "extracted_files": 7,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1274,
+      "ir_lines": 1281,
+      "ir_line_delta_vs_declared_loc": 7,
+      "source_bytes": 60961,
+      "imports": 45,
+      "exports": 16,
+      "interfaces": 6,
+      "enums": 0,
+      "type_aliases": 0,
+      "top_level_functions_extracted": 11,
+      "top_level_functions_rendered": 11,
+      "classes_extracted": 3,
+      "class_callable_members_extracted": 28,
+      "variable_statements_extracted": 5,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 1,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 39,
+      "callable_units_rendered_in_function_skeleton": 11,
+      "callable_render_coverage_pct": 28.21,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 10,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 5,
+        "PropertySignature": 12
+      },
+      "class_member_kinds": {
+        "Constructor": 3,
+        "MethodDeclaration": 25,
+        "PropertyDeclaration": 38
+      }
+    },
+    {
+      "package": "packages/typert/generator",
+      "crate": "dsh-typert-generator",
+      "target": "rust/crates/typert/generator",
+      "target_scope": "rust/crates/typert/generator/src/units/u086a",
+      "assigned_files": 12,
+      "manifest_files": 12,
+      "extracted_files": 12,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 7598,
+      "ir_lines": 7610,
+      "ir_line_delta_vs_declared_loc": 12,
+      "source_bytes": 328135,
+      "imports": 47,
+      "exports": 90,
+      "interfaces": 74,
+      "enums": 0,
+      "type_aliases": 16,
+      "top_level_functions_extracted": 131,
+      "top_level_functions_rendered": 131,
+      "classes_extracted": 16,
+      "class_callable_members_extracted": 162,
+      "variable_statements_extracted": 17,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 10,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 293,
+      "callable_units_rendered_in_function_skeleton": 131,
+      "callable_render_coverage_pct": 44.71,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 43,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 2,
+        "PropertySignature": 311
+      },
+      "class_member_kinds": {
+        "Constructor": 9,
+        "MethodDeclaration": 153,
+        "PropertyDeclaration": 50
+      }
+    },
+    {
+      "package": "packages/typert/loader",
+      "crate": "dsh-typert-loader",
+      "target": "rust/crates/typert/loader",
+      "target_scope": "rust/crates/typert/loader/src/units/u089a",
+      "assigned_files": 1,
+      "manifest_files": 1,
+      "extracted_files": 1,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 507,
+      "ir_lines": 508,
+      "ir_line_delta_vs_declared_loc": 1,
+      "source_bytes": 24233,
+      "imports": 10,
+      "exports": 7,
+      "interfaces": 2,
+      "enums": 0,
+      "type_aliases": 1,
+      "top_level_functions_extracted": 14,
+      "top_level_functions_rendered": 14,
+      "classes_extracted": 0,
+      "class_callable_members_extracted": 0,
+      "variable_statements_extracted": 5,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 1,
+      "module_declarations_extracted": 0,
+      "export_declarations_extracted": 0,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 14,
+      "callable_units_rendered_in_function_skeleton": 14,
+      "callable_render_coverage_pct": 100.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 5,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "PropertySignature": 3
+      },
+      "class_member_kinds": {}
+    },
+    {
+      "package": "packages/typert/protocol",
+      "crate": "dsh-typert-protocol",
+      "target": "rust/crates/typert/protocol",
+      "target_scope": "rust/crates/typert/protocol/src/units/u089b",
+      "assigned_files": 8,
+      "manifest_files": 8,
+      "extracted_files": 8,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 1804,
+      "ir_lines": 1812,
+      "ir_line_delta_vs_declared_loc": 8,
+      "source_bytes": 76428,
+      "imports": 12,
+      "exports": 103,
+      "interfaces": 52,
+      "enums": 0,
+      "type_aliases": 55,
+      "top_level_functions_extracted": 29,
+      "top_level_functions_rendered": 29,
+      "classes_extracted": 5,
+      "class_callable_members_extracted": 21,
+      "variable_statements_extracted": 10,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 8,
+      "export_assignments_extracted": 0,
+      "callable_ir_units": 50,
+      "callable_units_rendered_in_function_skeleton": 29,
+      "callable_render_coverage_pct": 58.0,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 24,
+      "non_src_assigned_files": 0,
+      "interface_member_kinds": {
+        "MethodSignature": 37,
+        "PropertySignature": 109
+      },
+      "class_member_kinds": {
+        "Constructor": 5,
+        "GetAccessor": 13,
+        "MethodDeclaration": 3,
+        "PropertyDeclaration": 7
+      }
+    },
+    {
+      "package": "packages/typert/registry",
+      "crate": "dsh-typert-registry",
+      "target": "rust/crates/typert/registry",
+      "target_scope": "rust/crates/typert/registry/src/units/u090c",
+      "assigned_files": 5,
+      "manifest_files": 5,
+      "extracted_files": 5,
+      "missing_in_manifest": [],
+      "missing_in_ir": [],
+      "file_coverage_pct": 100.0,
+      "declared_loc": 980,
+      "ir_lines": 985,
+      "ir_line_delta_vs_declared_loc": 5,
+      "source_bytes": 37391,
+      "imports": 12,
+      "exports": 21,
+      "interfaces": 19,
+      "enums": 0,
+      "type_aliases": 2,
+      "top_level_functions_extracted": 12,
+      "top_level_functions_rendered": 12,
+      "classes_extracted": 7,
+      "class_callable_members_extracted": 44,
+      "variable_statements_extracted": 2,
+      "variable_function_initializers_extracted": 0,
+      "zod_schema_variables_extracted": 0,
+      "module_declarations_extracted": 1,
+      "export_declarations_extracted": 2,
+      "export_assignments_extracted": 2,
+      "callable_ir_units": 56,
+      "callable_units_rendered_in_function_skeleton": 12,
+      "callable_render_coverage_pct": 21.43,
+      "jsx_roots": 0,
+      "extraction_failures": 0,
+      "obvious_skeleton_omissions": 14,
+      "non_src_assigned_files": 1,
+      "interface_member_kinds": {
+        "MethodSignature": 2,
+        "PropertySignature": 57
+      },
+      "class_member_kinds": {
+        "Constructor": 7,
+        "GetAccessor": 5,
+        "MethodDeclaration": 32,
+        "PropertyDeclaration": 23
+      }
+    }
+  ],
+  "notes": [
+    "IR lines are source.split(\"\\n\").length from rust/tools/ts2rust-extract.mjs:103, so files ending in a newline count one extra empty final fragment; this exactly explains the +343 lane delta when every file has a trailing newline.",
+    "Extraction failures mean assigned files absent because the extraction command failed or omitted them. The observed bundle had zero; the extractor itself records no parse diagnostics or per-file error objects.",
+    "obvious_skeleton_omissions counts whole declaration statements (classes, variables, module augmentation, re-exports/default exports) not rendered as types/functions/components. It is an omission inventory, not a measure of implementation correctness."
+  ]
+}

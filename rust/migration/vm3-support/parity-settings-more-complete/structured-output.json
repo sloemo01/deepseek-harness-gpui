@@ -1,0 +1,15 @@
+{
+  "lane": "parity-settings-more-complete",
+  "status": "complete-with-gaps",
+  "summary": "Inventory contains 118 oracle surfaces across 9 categories; every row is defective or unvalidated in the shipped native runtime. Coverage statuses: divergent-unintegrated=13, library-partial-unintegrated=52, missing-placeholder=19, missing-runtime=34. Defect register: 33 defects (15 critical, 17 high, 1 medium).",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-complete/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-complete/parity-matrix.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-complete/parity-matrix.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-complete/parity-defects.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-complete/ownership-map.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-complete/conversion-quality-notes.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-complete/structured-output.json"
+  ],
+  "critical_findings": "No Settings or More surface is reachable in dsh-gpui; 15 critical defects. Assigned placeholder scopes include models u150a, account u152a, plugin-manager u151a/u151b, remote-connection u134a/b/c, schedule u148a and conversation/sidebar sibling units. Several partial libraries exist but are unmounted and adapter-incomplete."
+}

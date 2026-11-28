@@ -1,0 +1,1273 @@
+{
+  "schema": "dsh-ts2rust-ir-construct-coverage-report-v1",
+  "generatedAt": "2026-11-28T04:00:26.094Z",
+  "baseline": {
+    "rewrite": "/Users/devin/repos/deepseek-harness-gpui",
+    "rewriteCommit": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+    "branch": "gpui-rust-rewrite",
+    "oracle": "/Users/devin/repos/deepseek-harness",
+    "oracleTypeScriptVersion": "6.0.3"
+  },
+  "denominators": {
+    "allLaneInputFileReferences": 4144,
+    "typescriptTsxInventoryFiles": 3783,
+    "tsFiles": 3283,
+    "tsxFiles": 500,
+    "cssFilesExcludedFromConstructInventory": 278,
+    "mjsFilesAdmittedByBundlerButExcludedFromConstructInventory": 58,
+    "jsFilesAdmittedByBundlerButExcludedFromConstructInventory": 9,
+    "pythonFilesExcludedFromConstructInventory": 16,
+    "lanes": 8,
+    "laneFileCounts": {
+      "api-model": 343,
+      "core-runtime": 489,
+      "experimental-a": 415,
+      "experimental-b": 508,
+      "plugin-apps-shell": 382,
+      "ui-conversation-tools": 494,
+      "ui-foundation": 587,
+      "ui-settings-workspace": 565
+    }
+  },
+  "commands": {
+    "baselineRevision": "git rev-parse HEAD",
+    "baselinePipelineDiff": "git diff --stat 4e26708c6bbcd74823115e1e50aa333a6556a00e..HEAD -- rust/tools/TS2RUST.md rust/tools/ts2rust-extract.mjs rust/tools/ts2rust-skeleton.mjs rust/tools/ts2rust_bundle.py",
+    "inventory": "node audit-constructs.mjs",
+    "pipelineValidationDriver": "python3 run_validation_extract.py",
+    "comparison": "node analyze-validation-ir.mjs",
+    "scriptKindHeuristicScan": "node scan-scriptkind.mjs",
+    "oracleInputScan": "python3 scan-oracle-inputs.py",
+    "artifactGeneration": "python3 generate_final_artifacts.py",
+    "extractorArgvExactJson": "validation-command-lines.json",
+    "skeletonArgvExactJson": "validation-command-lines.json"
+  },
+  "validationSet": {
+    "fileCount": 60,
+    "selection": "greedy representative files containing priority constructs plus the two persistent-shell parse-corruption files",
+    "irDeclarations": 678,
+    "irDeclarationKinds": {
+      "InterfaceDeclaration": 105,
+      "TypeAliasDeclaration": 43,
+      "FirstStatement": 132,
+      "FunctionDeclaration": 194,
+      "IfStatement": 7,
+      "ExportAssignment": 9,
+      "ClassDeclaration": 40,
+      "ExportDeclaration": 124,
+      "ModuleDeclaration": 16,
+      "ExpressionStatement": 6,
+      "EnumDeclaration": 2
+    },
+    "extractorParseDiagnostics": {
+      "files": 2,
+      "count": 116,
+      "byFile": {
+        "packages/shell/tool-bash-persistent/src/index.ts": {
+          "scriptKind": "TSX",
+          "count": 58,
+          "examples": [
+            {
+              "line": 405,
+              "message": "',' expected."
+            },
+            {
+              "line": 405,
+              "message": "',' expected."
+            },
+            {
+              "line": 405,
+              "message": "',' expected."
+            },
+            {
+              "line": 405,
+              "message": "',' expected."
+            },
+            {
+              "line": 405,
+              "message": "Unexpected token. Did you mean `{'>'}` or `&gt;`?"
+            }
+          ]
+        },
+        "packages/shell/tool-pwsh-persistent/src/index.ts": {
+          "scriptKind": "TSX",
+          "count": 58,
+          "examples": [
+            {
+              "line": 415,
+              "message": "',' expected."
+            },
+            {
+              "line": 415,
+              "message": "',' expected."
+            },
+            {
+              "line": 415,
+              "message": "',' expected."
+            },
+            {
+              "line": 415,
+              "message": "',' expected."
+            },
+            {
+              "line": 415,
+              "message": "Unexpected token. Did you mean `{'>'}` or `&gt;`?"
+            }
+          ]
+        }
+      }
+    },
+    "correctParseDiagnostics": {
+      "files": 0,
+      "count": 0,
+      "byFile": {}
+    },
+    "skeletonIndexCounts": {
+      "interfaces": 105,
+      "enums": 2,
+      "typeAliases": 43,
+      "functions": 194,
+      "jsxRoots": 12
+    }
+  },
+  "globalConstructCounts": {
+    "top_level_ImportDeclaration": {
+      "occurrences": 17662,
+      "files": 3222,
+      "file_percent": 85.17
+    },
+    "top_level_FunctionDeclaration": {
+      "occurrences": 10637,
+      "files": 2652,
+      "file_percent": 70.1
+    },
+    "variable_statement_top_level": {
+      "occurrences": 6349,
+      "files": 1781,
+      "file_percent": 47.08
+    },
+    "top_level_ClassDeclaration": {
+      "occurrences": 1086,
+      "files": 825,
+      "file_percent": 21.81
+    },
+    "top_level_InterfaceDeclaration": {
+      "occurrences": 5297,
+      "files": 1823,
+      "file_percent": 48.19
+    },
+    "top_level_TypeAliasDeclaration": {
+      "occurrences": 2979,
+      "files": 1386,
+      "file_percent": 36.64
+    },
+    "top_level_EnumDeclaration": {
+      "occurrences": 5,
+      "files": 5,
+      "file_percent": 0.13
+    },
+    "top_level_ModuleDeclaration": {
+      "occurrences": 667,
+      "files": 518,
+      "file_percent": 13.69
+    },
+    "top_level_ExportDeclaration": {
+      "occurrences": 1520,
+      "files": 462,
+      "file_percent": 12.21
+    },
+    "top_level_ExportAssignment": {
+      "occurrences": 324,
+      "files": 324,
+      "file_percent": 8.56
+    },
+    "top_level_ExpressionStatement": {
+      "occurrences": 127,
+      "files": 45,
+      "file_percent": 1.19
+    },
+    "top_level_IfStatement": {
+      "occurrences": 55,
+      "files": 52,
+      "file_percent": 1.37
+    },
+    "top_level_ForOfStatement": {
+      "occurrences": 4,
+      "files": 3,
+      "file_percent": 0.08
+    },
+    "top_level_TryStatement": {
+      "occurrences": 6,
+      "files": 6,
+      "file_percent": 0.16
+    },
+    "export_declaration_all": {
+      "occurrences": 1520,
+      "files": 462,
+      "file_percent": 12.21
+    },
+    "reexport_from_or_star": {
+      "occurrences": 1461,
+      "files": 413,
+      "file_percent": 10.92
+    },
+    "reexport_named": {
+      "occurrences": 1256,
+      "files": 342,
+      "file_percent": 9.04
+    },
+    "reexport_named_specifiers": {
+      "occurrences": 3731,
+      "files": 337,
+      "file_percent": 8.91
+    },
+    "reexport_star": {
+      "occurrences": 204,
+      "files": 110,
+      "file_percent": 2.91
+    },
+    "reexport_namespace": {
+      "occurrences": 1,
+      "files": 1,
+      "file_percent": 0.03
+    },
+    "export_local_list": {
+      "occurrences": 59,
+      "files": 56,
+      "file_percent": 1.48
+    },
+    "export_local_specifiers": {
+      "occurrences": 79,
+      "files": 38,
+      "file_percent": 1
+    },
+    "export_assignment_all": {
+      "occurrences": 324,
+      "files": 324,
+      "file_percent": 8.56
+    },
+    "export_default_expression": {
+      "occurrences": 324,
+      "files": 324,
+      "file_percent": 8.56
+    },
+    "namespace_or_module_declaration": {
+      "occurrences": 667,
+      "files": 518,
+      "file_percent": 13.69
+    },
+    "namespace_with_module_block": {
+      "occurrences": 622,
+      "files": 516,
+      "file_percent": 13.64
+    },
+    "namespace_nested_statement": {
+      "occurrences": 807,
+      "files": 516,
+      "file_percent": 13.64
+    },
+    "declare_statement_top_level": {
+      "occurrences": 663,
+      "files": 516,
+      "file_percent": 13.64
+    },
+    "default_modifier_top_level_declaration": {
+      "occurrences": 23,
+      "files": 23,
+      "file_percent": 0.61
+    },
+    "decorated_node": {
+      "occurrences": 266,
+      "files": 50,
+      "file_percent": 1.32
+    },
+    "decorator_usages_total": {
+      "occurrences": 268,
+      "files": 50,
+      "file_percent": 1.32
+    },
+    "generic_type_parametered_declaration": {
+      "occurrences": 1043,
+      "files": 384,
+      "file_percent": 10.15
+    },
+    "generic_type_parameters_total": {
+      "occurrences": 1261,
+      "files": 384,
+      "file_percent": 10.15
+    },
+    "overload_signature_with_implementation": {
+      "occurrences": 54,
+      "files": 20,
+      "file_percent": 0.53
+    },
+    "overload_signature_all": {
+      "occurrences": 85,
+      "files": 26,
+      "file_percent": 0.69
+    },
+    "overload_signature_without_implementation": {
+      "occurrences": 31,
+      "files": 6,
+      "file_percent": 0.16
+    },
+    "method_signature_all": {
+      "occurrences": 2169,
+      "files": 459,
+      "file_percent": 12.13
+    },
+    "interface_method_signature": {
+      "occurrences": 1935,
+      "files": 416,
+      "file_percent": 11
+    },
+    "interface_method_signature_parameters": {
+      "occurrences": 2495,
+      "files": 365,
+      "file_percent": 9.65
+    },
+    "type_literal_method_signature": {
+      "occurrences": 234,
+      "files": 77,
+      "file_percent": 2.04
+    },
+    "interface_property_signature": {
+      "occurrences": 31317,
+      "files": 2346,
+      "file_percent": 62.01
+    },
+    "index_signature": {
+      "occurrences": 44,
+      "files": 33,
+      "file_percent": 0.87
+    },
+    "call_signature": {
+      "occurrences": 36,
+      "files": 16,
+      "file_percent": 0.42
+    },
+    "construct_signature": {
+      "occurrences": 4,
+      "files": 3,
+      "file_percent": 0.08
+    },
+    "class_method_or_accessor": {
+      "occurrences": 7147,
+      "files": 718,
+      "file_percent": 18.98
+    },
+    "class_getter": {
+      "occurrences": 227,
+      "files": 121,
+      "file_percent": 3.2
+    },
+    "class_setter": {
+      "occurrences": 1,
+      "files": 1,
+      "file_percent": 0.03
+    },
+    "object_literal_method_or_accessor": {
+      "occurrences": 700,
+      "files": 277,
+      "file_percent": 7.32
+    },
+    "object_literal_getter": {
+      "occurrences": 42,
+      "files": 19,
+      "file_percent": 0.5
+    },
+    "constructor_parameter_property": {
+      "occurrences": 1169,
+      "files": 507,
+      "file_percent": 13.4
+    },
+    "class_static_block": {
+      "occurrences": 3,
+      "files": 3,
+      "file_percent": 0.08
+    },
+    "static_block_or_advanced_signature": {
+      "occurrences": 87,
+      "files": 50,
+      "file_percent": 1.32
+    },
+    "arrow_function_expression": {
+      "occurrences": 23328,
+      "files": 2280,
+      "file_percent": 60.27
+    },
+    "arrow_function_variable_initializer": {
+      "occurrences": 2879,
+      "files": 990,
+      "file_percent": 26.17
+    },
+    "exported_arrow_function_variable": {
+      "occurrences": 20,
+      "files": 10,
+      "file_percent": 0.26
+    },
+    "function_expression": {
+      "occurrences": 220,
+      "files": 146,
+      "file_percent": 3.86
+    },
+    "generator_function_like": {
+      "occurrences": 225,
+      "files": 167,
+      "file_percent": 4.41
+    },
+    "async_generator_function_like": {
+      "occurrences": 110,
+      "files": 85,
+      "file_percent": 2.25
+    },
+    "async_iterator_type_reference": {
+      "occurrences": 274,
+      "files": 123,
+      "file_percent": 3.25
+    },
+    "for_await_statement": {
+      "occurrences": 98,
+      "files": 86,
+      "file_percent": 2.27
+    },
+    "jsx_outermost_root": {
+      "occurrences": 1583,
+      "files": 480,
+      "file_percent": 12.69
+    },
+    "jsx_element": {
+      "occurrences": 5634,
+      "files": 413,
+      "file_percent": 10.92
+    },
+    "jsx_self_closing_element": {
+      "occurrences": 2440,
+      "files": 428,
+      "file_percent": 11.31
+    },
+    "jsx_fragment": {
+      "occurrences": 309,
+      "files": 160,
+      "file_percent": 4.23
+    },
+    "jsx_expression_container": {
+      "occurrences": 20274,
+      "files": 477,
+      "file_percent": 12.61
+    },
+    "jsx_nested_inside_expression": {
+      "occurrences": 4134,
+      "files": 324,
+      "file_percent": 8.56
+    },
+    "comments_total_files": {
+      "occurrences": 38646,
+      "files": 3598,
+      "file_percent": 95.11
+    },
+    "comments_exterior_to_top_level_text": {
+      "occurrences": 19241,
+      "files": 3596,
+      "file_percent": 95.06
+    }
+  },
+  "positiveCoverage": [
+    {
+      "construct": "correctly parsed TypeScript/TSX grammar when ScriptKind follows extension",
+      "count": 3783,
+      "evidence": "audit-constructs.mjs parsed all 3,783 inventory files by extension with 0 parse diagnostic files"
+    },
+    {
+      "construct": "imports",
+      "count": 17662,
+      "files": 3222,
+      "evidence": "import declarations are structured with module, default/namespace/named clause, and clause-level typeOnly"
+    },
+    {
+      "construct": "top-level function declarations",
+      "count": 10637,
+      "files": 2652,
+      "evidence": "params, returnType, body, async, modifiers are extracted; generics/overload grouping remain gaps"
+    },
+    {
+      "construct": "interface property signatures",
+      "count": 31317,
+      "files": 2346,
+      "evidence": "property name/type/optional/readonly are extracted for interface members"
+    },
+    {
+      "construct": "class methods and accessors in extractor IR",
+      "count": 7147,
+      "files": 718,
+      "evidence": "MethodDeclaration, Constructor, GetAccessor, and SetAccessor receive params/returnType/body in members(); skeleton still drops classes"
+    },
+    {
+      "construct": "outermost JSX roots",
+      "count": 1583,
+      "files": 480,
+      "evidence": "validation has 10 genuine source roots and 10 corresponding genuine IR roots, plus 2 spurious roots caused by TSX parse corruption"
+    }
+  ],
+  "fieldNotes": {
+    "global_file_percent": "percentage of the 3,783 .ts/.tsx inventory files unless the row explicitly states an all-input denominator",
+    "validation_ir_structured_count": "count explicitly represented for the row's target feature in validation IR; raw-only text and partial adjacent evidence do not count"
+  },
+  "gaps": [
+    {
+      "id": "scriptkind-heuristic-parse-corruption",
+      "category": "extractor coverage gap",
+      "construct": "TypeScript/TSX ScriptKind selection and parse diagnostics",
+      "severity": "critical",
+      "global_occurrences": 41,
+      "global_files": 41,
+      "global_file_percent": 1.08,
+      "validation_source_count": 2,
+      "validation_ir_structured_count": 0,
+      "ir_state": "corrupt partial AST; diagnostics omitted",
+      "raw_text_state": "partial and sometimes grammatically wrong",
+      "evidence": [
+        {
+          "file": "packages/shell/tool-bash-persistent/src/index.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/packages/shell/tool-bash-persistent/src/index.ts",
+          "line": 405,
+          "kind": "ParseDiagnostic",
+          "snippet": "const serialized = async <T>(owner: Agent, operation: () => Promise<T>): Promise<T> => {",
+          "detail": "58 diagnostics in this file; exports[] empty in generated IR",
+          "lane": "ui-conversation-tools",
+          "crate": "dsh-shell-tool-bash-persistent",
+          "target_scope": "rust/crates/shell/tool-bash-persistent/src/units/u113a"
+        }
+      ],
+      "impact": "41 .ts files are parsed as TSX merely because strings contain </ or />; 2 files produce 116 diagnostics. In the bash persistent tool the generic arrow is interpreted as JSX and all real exports disappear from file.exports.",
+      "recommendation": "Select ScriptKind strictly from extension and fail extraction on parseDiagnostics."
+    },
+    {
+      "id": "variable-statement-kind-alias",
+      "category": "extractor coverage gap",
+      "construct": "VariableStatement kind identity",
+      "severity": "high",
+      "global_occurrences": 6349,
+      "global_files": 1781,
+      "global_file_percent": 47.08,
+      "validation_source_count": 138,
+      "validation_ir_structured_count": 0,
+      "ir_state": "present but mislabeled as FirstStatement",
+      "raw_text_state": "present",
+      "evidence": [
+        {
+          "file": "apps/cli/src/args.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/cli/src/args.ts",
+          "line": 76,
+          "kind": "FirstStatement",
+          "snippet": "const collect = (value: string, previous: string[] = []): string[] => [...previous, value]",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-cli",
+          "target_scope": "rust/apps/cli/src/units/u019a"
+        }
+      ],
+      "impact": "ts.SyntaxKind reverse lookup chooses the FirstStatement alias. In the validation IR 132/132 extracted variable statements have kind FirstStatement, not VariableStatement, so consumers keyed on the documented kind miss them.",
+      "recommendation": "Canonicalize aliases, at minimum ts.isVariableStatement(node) -> VariableStatement, before writing IR."
+    },
+    {
+      "id": "exported-variable-api-surface",
+      "category": "extractor coverage gap plus skeleton/rendering gap",
+      "construct": "exported const/let/var declarations, including exported arrow values",
+      "severity": "high",
+      "global_occurrences": 2986,
+      "global_files": 1039,
+      "global_file_percent": 27.46,
+      "validation_source_count": 32,
+      "validation_ir_structured_count": 0,
+      "ir_state": "variables structured inside declarations but exports[] contains placeholder FirstStatement",
+      "raw_text_state": "present",
+      "evidence": [
+        {
+          "file": "packages/client/ui-input-trigger/src/core/menu.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-input-trigger/src/core/menu.ts",
+          "line": 94,
+          "kind": "ArrowFunction",
+          "snippet": "export const menuReduce: MenuReduce = (state, ev) => {",
+          "detail": "validation IR exports contain FirstStatement placeholders rather than menuReduce/exactMatch",
+          "lane": "ui-foundation",
+          "crate": "dsh-client-ui-input-trigger",
+          "target_scope": "rust/crates/client/ui-input-trigger/src/units/u141b"
+        }
+      ],
+      "impact": "2,986 exported variable names occur in 1,039 files. In validation, 0/32 correct exported variable names appear in exports[]; 26 become FirstStatement placeholders and 6 are omitted after parse corruption. Skeleton emits 0 variable statements.",
+      "recommendation": "Use declarationList names for exports[] and render exported values/functions from VariableStatement."
+    },
+    {
+      "id": "reexports-unstructured",
+      "category": "extractor coverage gap",
+      "construct": "export ... from, export *, export * as, type-only re-exports, local export lists",
+      "severity": "critical",
+      "global_occurrences": 1520,
+      "global_files": 462,
+      "global_file_percent": 12.21,
+      "validation_source_count": 124,
+      "validation_ir_structured_count": 0,
+      "ir_state": "raw-only; exported=false and no module/clause structure",
+      "raw_text_state": "present in declaration.text",
+      "evidence": [
+        {
+          "file": "apps/desktop/scripts/desktop-edgeone.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/desktop/scripts/desktop-edgeone.ts",
+          "line": 8,
+          "kind": "ExportDeclaration",
+          "snippet": "export type { DesktopPurgeConfig } from '@deepseek-ai/dsh-desktop-publisher/desktop-purge-types.ts'",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-desktop",
+          "target_scope": "rust/apps/desktop/src/units/u012a"
+        },
+        {
+          "file": "packages/account/deepseek-account/src/index.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/packages/account/deepseek-account/src/index.ts",
+          "line": 20,
+          "kind": "ExportDeclaration",
+          "snippet": "export type * from './types.ts'",
+          "detail": "",
+          "lane": "api-model",
+          "crate": "dsh-account-deepseek-account",
+          "target_scope": "rust/crates/account/deepseek-account/src/units/u010a"
+        }
+      ],
+      "impact": "1,461/1,520 export declarations are re-exports; named re-exports carry 3731 specifiers globally. Validation has 124 declarations and 264 named re-exported symbols, but 0 are represented in exports[] or structured clauses.",
+      "recommendation": "Extract moduleSpecifier, isTypeOnly, named/namespace/star clause elements, aliases, and export entries."
+    },
+    {
+      "id": "export-assignments-unstructured",
+      "category": "extractor coverage gap",
+      "construct": "export default expression / export assignment",
+      "severity": "high",
+      "global_occurrences": 324,
+      "global_files": 324,
+      "global_file_percent": 8.56,
+      "validation_source_count": 9,
+      "validation_ir_structured_count": 0,
+      "ir_state": "raw-only; exported=false and no expression structure",
+      "raw_text_state": "present in declaration.text",
+      "evidence": [
+        {
+          "file": "apps/cli/tsdown.config.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/cli/tsdown.config.ts",
+          "line": 7,
+          "kind": "ExportAssignment",
+          "snippet": "export default defineConfig({",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-cli",
+          "target_scope": "rust/apps/cli/src/units/u019a"
+        },
+        {
+          "file": "packages/account/deepseek-account/src/index.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/packages/account/deepseek-account/src/index.ts",
+          "line": 871,
+          "kind": "ExportAssignment",
+          "snippet": "export default DeepSeekAccount",
+          "detail": "",
+          "lane": "api-model",
+          "crate": "dsh-account-deepseek-account",
+          "target_scope": "rust/crates/account/deepseek-account/src/units/u010a"
+        }
+      ],
+      "impact": "324 files use export-assignment syntax; validation has 9/9 marked exported=false and omitted from exports[]. No export= occurrences were found in the inventory.",
+      "recommendation": "Represent export assignments as explicit default/equals exports with expression text and referenced identifier when available."
+    },
+    {
+      "id": "namespace-module-nested-drop",
+      "category": "extractor coverage gap",
+      "construct": "namespace/module/declare global blocks and nested declarations",
+      "severity": "high",
+      "global_occurrences": 667,
+      "global_files": 518,
+      "global_file_percent": 13.69,
+      "validation_source_count": 16,
+      "validation_ir_structured_count": 0,
+      "ir_state": "moduleBody raw string only; nested statements absent as nodes",
+      "raw_text_state": "present as opaque moduleBody",
+      "evidence": [
+        {
+          "file": "apps/desktop/src/client/welcome.tsx",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/desktop/src/client/welcome.tsx",
+          "line": 9,
+          "kind": "ModuleDeclaration",
+          "snippet": "declare global {",
+          "detail": "1 nested top-level statements",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-desktop",
+          "target_scope": "rust/apps/desktop/src/units/u012a"
+        }
+      ],
+      "impact": "667 module declarations occur in 518 files; 622 have blocks containing 807 nested statements. Validation has 19 nested statements; 8 interface method signatures are outside top-level interfaces and therefore absent from structured members (5 additional type-literal methods are raw-only for a separate reason).",
+      "recommendation": "Recursively extract ModuleBlock statements with the same declaration extractor and preserve augmentation target/module kind."
+    },
+    {
+      "id": "declare-statements-partially-preserved",
+      "category": "extractor validation case",
+      "construct": "declare statements / ambient declarations",
+      "severity": "low",
+      "global_occurrences": 663,
+      "global_files": 516,
+      "global_file_percent": 13.64,
+      "validation_source_count": 14,
+      "validation_ir_structured_count": 14,
+      "ir_state": "partial: DeclareKeyword is preserved in modifiers; ambient module contents remain raw-only",
+      "raw_text_state": "present",
+      "evidence": [
+        {
+          "file": "apps/desktop/src/client/styles.d.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/desktop/src/client/styles.d.ts",
+          "line": 2,
+          "kind": "ModuleDeclaration",
+          "snippet": "declare module '*.css'",
+          "detail": "validation IR modifiers include DeclareKeyword",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-desktop",
+          "target_scope": "rust/apps/desktop/src/units/u012a"
+        }
+      ],
+      "impact": "663 top-level declare statements occur in 516 files. The modifier itself is machine-readable, but there is no normalized ambient boolean and declare module/global blocks inherit the namespace nesting gap.",
+      "recommendation": "Keep the modifier and add an explicit ambient boolean plus recursive ambient module contents."
+    },
+    {
+      "id": "generic-type-parameters-missing",
+      "category": "extractor coverage gap and semantic conversion risk",
+      "construct": "generic type parameters, constraints, defaults, variance-relevant API shape",
+      "severity": "high",
+      "global_occurrences": 1043,
+      "global_files": 384,
+      "global_file_percent": 10.15,
+      "validation_source_count": 33,
+      "validation_ir_structured_count": 0,
+      "ir_state": "no structured typeParameters field",
+      "raw_text_state": "present only inside raw declaration/member text",
+      "evidence": [
+        {
+          "file": "apps/desktop-publisher/src/cos-operation.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/desktop-publisher/src/cos-operation.ts",
+          "line": 13,
+          "kind": "FunctionDeclaration",
+          "snippet": "export async function cosOperation<T>(cos: COS, timeoutMs: number, operation: () => Promise<T>): Promise<T> {",
+          "detail": "1 type parameter(s)",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-desktop-publisher",
+          "target_scope": "rust/apps/desktop-publisher/src/units/u017a"
+        }
+      ],
+      "impact": "1,043 declarations carry 1261 type parameters in 384 files. Validation IR has 0 typeParameters objects for 33 generic declarations.",
+      "recommendation": "Extract name, constraint, default, and variance-relevant position for every type parameter on interfaces, aliases, classes, functions, and methods."
+    },
+    {
+      "id": "decorators-missing",
+      "category": "extractor coverage gap and semantic conversion risk",
+      "construct": "class/member/parameter decorators",
+      "severity": "high",
+      "global_occurrences": 266,
+      "global_files": 50,
+      "global_file_percent": 1.32,
+      "validation_source_count": 16,
+      "validation_ir_structured_count": 0,
+      "ir_state": "no structured decorators field; modifiers exclude decorators",
+      "raw_text_state": "often present only in enclosing class/declaration raw text, not member objects",
+      "evidence": [
+        {
+          "file": "packages/account/deepseek-account/src/index.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/packages/account/deepseek-account/src/index.ts",
+          "line": 206,
+          "kind": "MethodDeclaration",
+          "snippet": "@Remote",
+          "detail": "1 decorator(s)",
+          "lane": "api-model",
+          "crate": "dsh-account-deepseek-account",
+          "target_scope": "rust/crates/account/deepseek-account/src/units/u010a"
+        },
+        {
+          "file": "packages/account/deepseek-account/src/index.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/packages/account/deepseek-account/src/index.ts",
+          "line": 627,
+          "kind": "MethodDeclaration",
+          "snippet": "@Remote({ mode: 'stream' })",
+          "detail": "",
+          "lane": "api-model",
+          "crate": "dsh-account-deepseek-account",
+          "target_scope": "rust/crates/account/deepseek-account/src/units/u010a"
+        }
+      ],
+      "impact": "266 decorated nodes carry 268 decorators in 50 files. Validation IR has 0 decorators keys for 16 decorated nodes. @Remote mode/stream metadata is behaviorally significant.",
+      "recommendation": "Use ts.getDecorators for declarations, members, and parameters; store expression text and arguments."
+    },
+    {
+      "id": "interface-method-parameters-missing",
+      "category": "extractor coverage gap plus skeleton/rendering gap",
+      "construct": "interface method signatures",
+      "severity": "critical",
+      "global_occurrences": 1935,
+      "global_files": 416,
+      "global_file_percent": 11,
+      "validation_source_count": 38,
+      "validation_ir_structured_count": 0,
+      "ir_state": "name/kind/return type present; params absent",
+      "raw_text_state": "present in enclosing interface raw text",
+      "evidence": [
+        {
+          "file": "apps/cli/src/process-shutdown.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/cli/src/process-shutdown.ts",
+          "line": 9,
+          "kind": "MethodSignature",
+          "snippet": "shutdown(code: number): Promise<void>",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-cli",
+          "target_scope": "rust/apps/cli/src/units/u019a"
+        }
+      ],
+      "impact": "1,935 interface method signatures carry 2495 parameters globally. In validation, 38 top-level interface methods are in IR but 0 have params; the skeleton renders ProcessShutdown as an empty struct.",
+      "recommendation": "Treat MethodSignature like other signatures: params, returnType, typeParameters, optional/modifiers; render methods as trait/service contract entries rather than dropping them."
+    },
+    {
+      "id": "type-literal-methods-raw-only",
+      "category": "extractor coverage gap",
+      "construct": "method signatures inside inline type literals",
+      "severity": "medium",
+      "global_occurrences": 234,
+      "global_files": 77,
+      "global_file_percent": 2.04,
+      "validation_source_count": 5,
+      "validation_ir_structured_count": 0,
+      "ir_state": "raw-only inside aliasType or type text",
+      "raw_text_state": "present as type text",
+      "evidence": [
+        {
+          "file": "apps/cli/src/profile-boot.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/cli/src/profile-boot.ts",
+          "line": 42,
+          "kind": "MethodSignature",
+          "snippet": "function createAppReady(): { service: AppReady; commit(): void } {",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-cli",
+          "target_scope": "rust/apps/cli/src/units/u019a"
+        }
+      ],
+      "impact": "234 type-literal method signatures occur in 77 files and receive no member-level representation because only interface members are extracted.",
+      "recommendation": "Add a structured type-node representation or at least method-member extraction for type literals."
+    },
+    {
+      "id": "object-literal-methods-raw-only",
+      "category": "extractor coverage gap and semantic conversion risk",
+      "construct": "object literal methods/getters/setters",
+      "severity": "high",
+      "global_occurrences": 700,
+      "global_files": 277,
+      "global_file_percent": 7.32,
+      "validation_source_count": 39,
+      "validation_ir_structured_count": 0,
+      "ir_state": "raw-only inside variable/property initializer text",
+      "raw_text_state": "present in initializer text",
+      "evidence": [
+        {
+          "file": "apps/cli/src/process-shutdown.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/cli/src/process-shutdown.ts",
+          "line": 66,
+          "kind": "MethodDeclaration",
+          "snippet": "shutdown(code) {",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-cli",
+          "target_scope": "rust/apps/cli/src/units/u019a"
+        }
+      ],
+      "impact": "700 object-literal methods/accessors occur in 277 files, including 42 getters. These frequently implement tool execute/render/presenter behavior but have no structured params, return types, or bodies.",
+      "recommendation": "Extract object literal member signatures/bodies recursively for initializers, at least for exported values and tool/config object literals."
+    },
+    {
+      "id": "arrow-function-expressions-raw-only",
+      "category": "extractor coverage gap plus skeleton/rendering gap",
+      "construct": "arrow functions and function expressions",
+      "severity": "high",
+      "global_occurrences": 23328,
+      "global_files": 2280,
+      "global_file_percent": 60.27,
+      "validation_source_count": 716,
+      "validation_ir_structured_count": 0,
+      "ir_state": "raw-only as initializer/body text; no params/returnType/body fields",
+      "raw_text_state": "present where enclosed by an extracted declaration",
+      "evidence": [
+        {
+          "file": "apps/web/src/node-module-stub.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/web/src/node-module-stub.ts",
+          "line": 7,
+          "kind": "ArrowFunction",
+          "snippet": "export const createRequire = (): never => {",
+          "detail": "(): never => { throw new Error('node:module is not available in the browser') }",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-web",
+          "target_scope": "rust/apps/web/src/units/u017b"
+        }
+      ],
+      "impact": "23,328 arrows occur in 60.27% of files; 2,879 are variable initializers and 20 are directly exported arrow variables. Validation has 716 arrows and 9 exported arrow variables; skeleton functions omit createRequire, detectTrigger, and menuReduce.",
+      "recommendation": "When a variable initializer is ArrowFunction or FunctionExpression, extract the same signature/body fields as FunctionDeclaration and render it as a function/value skeleton."
+    },
+    {
+      "id": "function-expressions-raw-only",
+      "category": "extractor coverage gap",
+      "construct": "function expressions",
+      "severity": "medium",
+      "global_occurrences": 220,
+      "global_files": 146,
+      "global_file_percent": 3.86,
+      "validation_source_count": 4,
+      "validation_ir_structured_count": 0,
+      "ir_state": "raw-only as initializer/body text; no params/returnType/body fields",
+      "raw_text_state": "present where enclosed by an extracted declaration",
+      "evidence": [
+        {
+          "file": "packages/api/gateway/src/client/index.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/index.ts",
+          "line": 692,
+          "kind": "FunctionExpression",
+          "snippet": "get: function (this: RemoteNamespaceService): (...args: unknown[]) => unknown {",
+          "detail": "",
+          "lane": "api-model",
+          "crate": "dsh-api-gateway",
+          "target_scope": "rust/crates/api/gateway/src/units/u001"
+        }
+      ],
+      "impact": "220 function expressions occur in 146 files. They are less common than arrows but have the same missing signature/body structure when assigned or nested.",
+      "recommendation": "Use the same initializer signature extraction proposed for arrow functions."
+    },
+    {
+      "id": "async-generators-and-iterators-unmarked",
+      "category": "extractor coverage gap and semantic conversion risk",
+      "construct": "generator functions, async generators, AsyncIterable/AsyncIterator types",
+      "severity": "high",
+      "global_occurrences": 110,
+      "global_files": 85,
+      "global_file_percent": 2.25,
+      "validation_source_count": 9,
+      "validation_ir_structured_count": 0,
+      "ir_state": "async flag may be present; generator/asterisk and yield/stream nature absent",
+      "raw_text_state": "present in raw signature/body text",
+      "evidence": [
+        {
+          "file": "apps/desktop/scripts/installed-update-cos.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/desktop/scripts/installed-update-cos.ts",
+          "line": 78,
+          "kind": "FunctionDeclaration",
+          "snippet": "async function* bytes() {",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-desktop",
+          "target_scope": "rust/apps/desktop/src/units/u012a"
+        },
+        {
+          "file": "apps/desktop-publisher/src/desktop-publish-cos.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/desktop-publisher/src/desktop-publish-cos.ts",
+          "line": 70,
+          "kind": "TypeReference",
+          "snippet": "? createReadStream(artifact.path) as AsyncIterable<Buffer> : [Buffer.from(artifact.contents)]",
+          "detail": "AsyncIterable",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-desktop-publisher",
+          "target_scope": "rust/apps/desktop-publisher/src/units/u017a"
+        }
+      ],
+      "impact": "225 generator function-likes occur in 167 files; 110 are async generators in 85 files. There are also 98 for-await consumers in 86 files and 274 async-iterator type references in 123 files. Validation IR has 0 generator markers for 9 async generators.",
+      "recommendation": "Capture generator and asyncGenerator booleans plus yield points; map explicitly to Rust streams/iterators rather than ordinary async functions."
+    },
+    {
+      "id": "overloads-unlinked",
+      "category": "extractor coverage gap and semantic conversion risk",
+      "construct": "function/method overload signatures and implementations",
+      "severity": "medium",
+      "global_occurrences": 85,
+      "global_files": 26,
+      "global_file_percent": 0.69,
+      "validation_source_count": 18,
+      "validation_ir_structured_count": 0,
+      "ir_state": "partial: signatures are separate members/declarations but not linked to implementation",
+      "raw_text_state": "present",
+      "evidence": [
+        {
+          "file": "packages/api/gateway/src/client/index.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/index.ts",
+          "line": 681,
+          "kind": "MethodDeclaration",
+          "snippet": "private install(method: string, kind: 'direct', value: DirectMethod): void",
+          "detail": "",
+          "lane": "api-model",
+          "crate": "dsh-api-gateway",
+          "target_scope": "rust/crates/api/gateway/src/units/u001"
+        }
+      ],
+      "impact": "85 overload signatures occur in 26 files: 54 with implementations and 31 signature-only/ambient overload signatures. Consumers must infer grouping by adjacent identical names; skeleton generation can duplicate or drop the public contract depending on declaration kind.",
+      "recommendation": "Add overloadGroup/implementation indexes and mark signatureOnly versus implementation explicitly."
+    },
+    {
+      "id": "constructor-parameter-properties-missing-modifiers",
+      "category": "extractor coverage gap and semantic conversion risk",
+      "construct": "constructor parameter properties (readonly/public/private/protected)",
+      "severity": "high",
+      "global_occurrences": 1169,
+      "global_files": 507,
+      "global_file_percent": 13.4,
+      "validation_source_count": 48,
+      "validation_ir_structured_count": 0,
+      "ir_state": "parameter name/type/default only; property-generation modifiers absent",
+      "raw_text_state": "present in constructor raw text",
+      "evidence": [
+        {
+          "file": "apps/desktop-host/src/authentication.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/desktop-host/src/authentication.ts",
+          "line": 13,
+          "kind": "Parameter",
+          "snippet": "constructor(readonly kind: 'shutdown' | 'disconnected') {",
+          "detail": "ReadonlyKeyword",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-desktop-host",
+          "target_scope": "rust/apps/desktop-host/src/units/u019a"
+        }
+      ],
+      "impact": "1,169 constructor parameter properties occur in 507 files. They imply generated instance fields in TypeScript; Rust conversion needs explicit struct fields, but IR does not expose visibility/readonly/property semantics.",
+      "recommendation": "Include parameter modifiers, decorators, and a parameterProperty boolean in params()."
+    },
+    {
+      "id": "classes-not-rendered-by-skeleton",
+      "category": "skeleton/rendering gap",
+      "construct": "class declarations and class methods/getters/setters",
+      "severity": "high",
+      "global_occurrences": 1086,
+      "global_files": 825,
+      "global_file_percent": 21.81,
+      "validation_source_count": 259,
+      "validation_ir_structured_count": 259,
+      "ir_state": "extractor partial/present for top-level classes; skeleton absent",
+      "raw_text_state": "present",
+      "evidence": [
+        {
+          "file": "apps/desktop/src/backend-controller.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/desktop/src/backend-controller.ts",
+          "line": 50,
+          "kind": "GetAccessor",
+          "snippet": "get state(): DesktopBackendState { return this.current }",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-desktop",
+          "target_scope": "rust/apps/desktop/src/units/u012a"
+        },
+        {
+          "file": "vendor/cordis/src/fiber.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/vendor/cordis/src/fiber.ts",
+          "line": 676,
+          "kind": "SetAccessor",
+          "snippet": "set rawConfig(config: unknown) {",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-vendor-cordis",
+          "target_scope": "rust/crates/vendor/cordis/src/units/u097a"
+        }
+      ],
+      "impact": "1,086 top-level classes and 7147 class methods/accessors occur globally. Validation IR contains 40 classes and 259 source class methods/accessors, but skeleton-index has no classes collection and the renderer never emits class/trait/impl structure.",
+      "recommendation": "Add class/impl skeleton rendering with lifecycle, constructors, accessors, static members, inheritance/trait mapping, and disposal review checklists."
+    },
+    {
+      "id": "jsx-expression-nesting-raw-only",
+      "category": "extractor coverage gap plus UI semantic conversion risk",
+      "construct": "JSX nested inside expression containers and exact text whitespace",
+      "severity": "high",
+      "global_occurrences": 4134,
+      "global_files": 324,
+      "global_file_percent": 8.56,
+      "validation_source_count": 23,
+      "validation_ir_structured_count": 0,
+      "ir_state": "partial: direct JSX tree structured; expression-contained JSX remains opaque expression text",
+      "raw_text_state": "present inside expression text; whitespace normalized for JSX text",
+      "evidence": [
+        {
+          "file": "apps/desktop/src/client/WelcomePage.tsx",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/desktop/src/client/WelcomePage.tsx",
+          "line": 176,
+          "kind": "JsxSelfClosingElement",
+          "snippet": "{expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={() => { setExpiryNotice(false) }} />}",
+          "detail": "",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-desktop",
+          "target_scope": "rust/apps/desktop/src/units/u012a"
+        }
+      ],
+      "impact": "4,134 JSX nodes occur inside expression containers in 324 files, compared with 1583 outermost roots. Validation has 23 embedded nodes that are not structured as nodes, hiding conditional/repeated render trees needed for GPUI reconstruction.",
+      "recommendation": "Recursively analyze JSX expressions, represent nested JSX as child nodes with conditional-expression context, and preserve raw whitespace/spans."
+    },
+    {
+      "id": "exterior-comments-dropped",
+      "category": "extractor coverage gap and missing oracle evidence",
+      "construct": "file-leading, inter-statement, trailing comments and JSDoc outside node text",
+      "severity": "medium",
+      "global_occurrences": 19241,
+      "global_files": 3596,
+      "global_file_percent": 95.06,
+      "validation_source_count": 314,
+      "validation_ir_structured_count": 0,
+      "ir_state": "dropped unless inside an extracted node span",
+      "raw_text_state": "absent for exterior comments; interior comments incidental in raw text",
+      "evidence": [
+        {
+          "file": "apps/cli/src/args.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/apps/cli/src/args.ts",
+          "line": 1,
+          "kind": "CommentTrivia",
+          "snippet": "/**",
+          "detail": "10 exterior / 20 total comments in file",
+          "lane": "plugin-apps-shell",
+          "crate": "dsh-app-cli",
+          "target_scope": "rust/apps/cli/src/units/u019a"
+        }
+      ],
+      "impact": "19241 of 38646 comments (49.79%) are exterior to top-level node text, affecting 95.06% of files. Validation has 314/676 exterior comments and zero structured comment fields.",
+      "recommendation": "Capture leading/trailing comment ranges and JSDoc per file/declaration with source spans, or retain a lossless source trivia map."
+    },
+    {
+      "id": "static-blocks-and-advanced-signatures-incomplete",
+      "category": "extractor coverage gap plus skeleton/rendering gap",
+      "construct": "class static blocks, call/construct/index signatures",
+      "severity": "medium",
+      "global_occurrences": 87,
+      "global_files": 50,
+      "global_file_percent": 1.32,
+      "validation_source_count": 3,
+      "validation_ir_structured_count": 0,
+      "ir_state": "kind/name only or raw-only; bodies/params not structured",
+      "raw_text_state": "present in enclosing raw text",
+      "evidence": [
+        {
+          "file": "packages/core/session/src/index.ts",
+          "pathBase": "oracle",
+          "absolutePath": "/Users/devin/repos/deepseek-harness/packages/core/session/src/index.ts",
+          "line": 618,
+          "kind": "ClassStaticBlockDeclaration",
+          "snippet": "static {",
+          "detail": "",
+          "lane": "core-runtime",
+          "crate": "dsh-core-session",
+          "target_scope": "rust/crates/core/session/src/units/u023a"
+        }
+      ],
+      "impact": "Inventory finds 3 static blocks, 36 call signatures, 4 construct signatures, and 44 index signatures. None receive full signature/body extraction or skeleton rendering.",
+      "recommendation": "Handle ClassStaticBlockDeclaration bodies and signature-like interface members explicitly."
+    },
+    {
+      "id": "css-assets-excluded-from-bundle",
+      "category": "missing test/oracle evidence",
+      "construct": "CSS/asset oracle inputs for UI migration",
+      "severity": "medium",
+      "global_occurrences": 278,
+      "global_files": 278,
+      "global_file_percent": 6.71,
+      "validation_source_count": 0,
+      "validation_ir_structured_count": 0,
+      "ir_state": "not represented in ts2rust IR or bundle manifest",
+      "raw_text_state": "absent from bundle",
+      "evidence": [
+        {
+          "file": "rust/tools/ts2rust_bundle.py",
+          "pathBase": "rewrite",
+          "absolutePath": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust_bundle.py",
+          "line": 50,
+          "kind": "PipelineCode",
+          "snippet": "files = [x for x in files if x and x.endswith(('.ts', '.tsx', '.js', '.mjs'))]",
+          "detail": "lanes.json contains 278 .css references",
+          "lane": null,
+          "crate": null,
+          "target_scope": null
+        }
+      ],
+      "impact": "TS2RUST.md step 4 requires exact CSS/locale/assets for UI, but the bundler filters inputs to code extensions only; 278/4,144 lane input references (6.71%) are CSS and do not travel as oracle evidence.",
+      "recommendation": "Add an asset oracle manifest or copy mechanism for CSS/locale/static assets instead of treating them as extractor inputs."
+    },
+    {
+      "id": "test-oracle-inputs-absent",
+      "category": "missing test/oracle evidence",
+      "construct": "behavior fixtures/tests in migration bundle inputs",
+      "severity": "high",
+      "global_occurrences": 0,
+      "global_files": 0,
+      "global_file_percent": 0,
+      "validation_source_count": 0,
+      "validation_ir_structured_count": 0,
+      "ir_state": "not represented by design in current bundle",
+      "raw_text_state": "absent",
+      "evidence": [
+        {
+          "file": "rust/tools/ts2rust_bundle.py",
+          "pathBase": "rewrite",
+          "absolutePath": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust_bundle.py",
+          "line": 50,
+          "kind": "PipelineCode",
+          "snippet": "files = [x for x in files if x and x.endswith(('.ts', '.tsx', '.js', '.mjs'))]",
+          "detail": "lanes.json supplies 4,144 input file references; none are test/spec files",
+          "lane": null,
+          "crate": null,
+          "target_scope": null
+        }
+      ],
+      "impact": "TS2RUST.md step 5 requires behavior fixtures, but bundle generation only invokes extractor/skeleton and writes manifests; 0/4,144 lane input references are tests/specs, so no oracle evidence travels with a lane bundle.",
+      "recommendation": "Add explicit oracle mapping per package: relevant tests, snapshot identifiers, commands, and expected behavioral fixtures in bundle-manifest.json."
+    },
+    {
+      "id": "js-mjs-scriptkind-uncertain",
+      "category": "semantic conversion risk",
+      "construct": ".js/.mjs files accepted by bundle but parsed through TS/TSX heuristic",
+      "severity": "medium",
+      "global_occurrences": 67,
+      "global_files": 67,
+      "global_file_percent": 1.62,
+      "validation_source_count": 0,
+      "validation_ir_structured_count": 0,
+      "ir_state": "not audited as TypeScript/TSX in this lane; no ScriptKind.JS branch exists",
+      "raw_text_state": "unknown/partial depending on syntax",
+      "evidence": [
+        {
+          "file": "rust/tools/ts2rust_bundle.py",
+          "pathBase": "rewrite",
+          "absolutePath": "/Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust_bundle.py",
+          "line": 50,
+          "kind": "PipelineCode",
+          "snippet": "files = [x for x in files if x and x.endswith(('.ts', '.tsx', '.js', '.mjs'))]",
+          "detail": "",
+          "lane": null,
+          "crate": null,
+          "target_scope": null
+        }
+      ],
+      "impact": "The migration inventory has 58 .mjs and 9 .js inputs (67/4,144 = 1.62%). ts2rust-extract has only TS/TSX selection, so JavaScript-specific parsing is not explicit even though the bundler admits these files.",
+      "recommendation": "Either exclude non-TypeScript inputs loudly or parse them with ScriptKind.JS/JSX and record the distinction in IR."
+    }
+  ]
+}

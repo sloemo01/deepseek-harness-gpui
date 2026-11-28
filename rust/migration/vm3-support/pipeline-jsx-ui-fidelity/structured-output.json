@@ -1,0 +1,17 @@
+{
+  "lane": "pipeline-jsx-ui-fidelity",
+  "status": "complete-with-gaps",
+  "summary": "Validated all 399 TSX files across ui-conversation-tools, ui-foundation and ui-settings-workspace plus full original lane bundle runs (1,647 files). Outer JSX root capture is exact at 1,154/1,154 with 0 missed and 0 extra in the TSX corpus, but only 2,961/5,834 JSX syntax nodes are structured (50.75%); 2,873 nodes (49.25%) are hidden inside opaque expressions/attributes. The generated component map has 1,154 parsable blocks under a custom splitter but is not a single schema-versioned JSON document. Full-lane runs emitted 1,156 roots because two non-TSX generic-arrow files were falsely parsed as TSX.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/coverage-report.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/gap-matrix.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/patch-recommendations.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/validate-jsx-fidelity.mjs",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/fixture-observations.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/fixtures/jsx-oracle-fixture.tsx",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/fixtures/generic-arrow.ts",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-jsx-ui-fidelity/structured-output.json"
+  ],
+  "critical_findings": "Critical gaps: (1) rust/tools/ts2rust-extract.mjs:61 and 69-73 hide JSX nested in conditional/logical/map expressions and attribute initializers; example ApprovalCard.tsx:68-77. (2) rust/tools/ts2rust-extract.mjs:101 infers TSX from markup-looking strings in .ts files, causing false <T> roots at packages/shell/tool-bash-persistent/src/index.ts:405 and packages/shell/tool-pwsh-persistent/src/index.ts:415. (3) rust/tools/ts2rust-skeleton.mjs:111 and 123-125 emit concatenated comment-plus-JSON blocks without positions/owners/imports rather than a machine-readable schema. (4) Locale, event, styling, dynamic-tag, icon/asset, branch and iteration semantics are raw text or absent; visible counts are only 1,177/2,356 locale expressions, 712/1,421 event attributes and 1,730/3,400 styling attributes. (5) No ts2rust regression fixtures/tests were found under rust/. Detailed row-per-gap evidence is in gap-matrix.csv and patch proposals in patch-recommendations.md."
+}

@@ -1,0 +1,14 @@
+{
+  "lane": "pipeline-bootstrap-resolution",
+  "status": "complete-with-gaps",
+  "summary": "Validated the updated gpui-rust-rewrite baseline 4e26708c6bbcd74823115e1e50aa333a6556a00e. The upstream createRequire(<oracle>/package.json) bootstrap fix works from /tmp with no rewrite node_modules/typescript symlink; a two-file backend+TSX bundle completed with exit 0 and 2/2 files extracted. Extraction captured 3/3 imports, 1/1 variable initializer, 1/1 TSX function body and 1/1 JSX root, but only 3/4 smoke export names were correct and skeleton top-level coverage was 2/4 (50%). A targeted 12-declaration fixture had 12/12 IR declaration objects but only 7/12 correct name-only export facets and 6/12 skeleton coverage. Canonical IR is deterministic across cwd/repeated runs only after removing generatedAt; raw IR differed in 3/3 runs. Fifteen CLI/failure cases were recorded. No production files or rust/tools files were edited.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-bootstrap-resolution/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-bootstrap-resolution/coverage-report.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-bootstrap-resolution/gap-matrix.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-bootstrap-resolution/patch-recommendations.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-bootstrap-resolution/coverage-fixture.ts",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-bootstrap-resolution/structured-output.json"
+  ],
+  "critical_findings": "High/critical gaps remain after the validated upstream bootstrap fix: (1) raw IR is not byte-for-byte deterministic because ts2rust-extract.mjs:136 emits wall-clock generatedAt; (2) variable statements are emitted as FirstStatement and exported const names are wrong; export aliases/star/default facets are not structured; (3) skeleton generation silently drops classes, constants, arrow functions, export surfaces and interface methods, yielding 50% mechanical top-level coverage in both smoke and targeted fixture measurements; (4) semantic conversion can invent invalid Rust type names for typeof/indexed-access types, lose string enum wire values and misrepresent destructured TSX props; (5) extractor/skeleton CLI parsing accepts or mishandles invalid arguments and often emits raw Node stacks; (6) components.generated.jsxmap is concatenated comment+JSON text rather than one machine-parseable document; (7) no checked-in pipeline tests/expected-output oracle fixtures were found. The oracle typescript dependency is now explicitly resolved but remains undocumented and fails raw if the oracle checkout has not installed dependencies."
+}

@@ -1,0 +1,1091 @@
+{
+  "schema": "vm3-unhandled-constructs-v1",
+  "lane": "experimental-b",
+  "items": [
+    {
+      "id": "SKELETON-TYPE-ERASURE",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "title": "Rust type synthesis erases utility types, generics, tagged unions and function types into undefined or concatenated identifiers",
+      "count": 64,
+      "denominator": 410,
+      "percentage": 15.61,
+      "evidence": [
+        {
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "line": 461,
+          "snippet": "export type ForgeLensId = Branded<'ForgeLensId'>"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "line": 487,
+          "snippet": "export type ForgeLensSource ="
+        },
+        {
+          "generatedSnippet": "pub type ForgeLensSource = ReadonlyKindLocalReadonlyScopeForgeLocalScopeAChangeRequestAtOneHeadCommitWholeOrAsConsecutiveCommitsReadonlyKindChangeReadonlyRefChangeRequestRefReadonlyHeadShaStringReadonlyCommitsForgeCommitRangeNull;   // source: packages/experimental/client-ui-forge/src/types.ts #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)] pub"
+        },
+        {
+          "generatedSnippet": "pub type ForgeLensId = Branded;   // source: packages/experimental/client-ui-forge/src/types.ts pub type ForgeLensFile = Pick;   // source: packages/experimental/client-ui-forge/src/types.ts #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)] pub struct ForgeLineRange {     pub start: f64,     pub end: f64, }   // source: packages/experimental/clie"
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-skeleton.mjs lines 30-53 strips generic arguments with t.replace(/<.*$/, \"\") and upper-camels unknown type expressions; lines 89-97 render non-literal aliases as that single type.",
+      "impact": "Branded opaque ids, Pick/Omit/Partial/Extract shapes and discriminated object unions are not merely approximate; many rendered names are meaningless concatenations that cannot guide correct Rust serde design.",
+      "recommendation": "Represent TypeScript utility types structurally, preserve generic parameters/arguments, parse union/object type nodes instead of text concatenation, and emit explicit unsupported-type diagnostics."
+    },
+    {
+      "id": "DEPENDENCY-CLOSURE-MISSING",
+      "severity": "critical",
+      "category": "extractor coverage gap",
+      "title": "Lane bundle omits existing relative-import source dependencies and does not warn",
+      "count": 324,
+      "denominator": 2082,
+      "percentage": 15.56,
+      "evidence": [
+        {
+          "source": "packages/experimental/claude-code-mods/src/api.ts",
+          "line": 17,
+          "import": "./types.ts",
+          "resolvedOutsideLane": "packages/experimental/claude-code-mods/src/types.ts"
+        },
+        {
+          "source": "packages/experimental/client-ui-forge/src/client/ChangesTab.tsx",
+          "line": 59,
+          "import": "./locales.ts",
+          "resolvedOutsideLane": "packages/experimental/client-ui-forge/src/client/locales.ts"
+        },
+        {
+          "distinctOutsideLaneFiles": 140,
+          "topOutsideLaneFiles": [
+            [
+              "packages/experimental/inspector/src/shared/bridge/messages/observation.ts",
+              24
+            ],
+            [
+              "packages/experimental/client-ui-forge/src/client/locales.ts",
+              21
+            ],
+            [
+              "packages/experimental/client-ui-forge/src/client/status.ts",
+              11
+            ],
+            [
+              "packages/experimental/liveshare/src/host/fork-policy.ts",
+              10
+            ],
+            [
+              "packages/client/tsdown.client.ts",
+              9
+            ],
+            [
+              "packages/experimental/inspector/src/shared/cdp/realm.ts",
+              8
+            ],
+            [
+              "packages/experimental/client-ui-forge/src/client/glyphs.tsx",
+              7
+            ],
+            [
+              "packages/experimental/claude-code-mods/src/types.ts",
+              6
+            ]
+          ]
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust_bundle.py lines 50-60 passes only assigned files to the extractor; no dependency closure or post-import validation exists.",
+      "impact": "Types and values imported from 140 existing files are invisible in the IR, so generated type references cannot be resolved or faithfully converted from the bundle alone.",
+      "recommendation": "Either close over local imports recursively or emit a machine-readable missing-dependency report separated into lane-assignment exclusions and true external dependencies."
+    },
+    {
+      "id": "CLASSES-NOT-RENDERED",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "title": "All classes and class members are absent from generated Rust skeletons",
+      "count": 118,
+      "denominator": 118,
+      "percentage": 100.0,
+      "rendered_percentage": 0.0,
+      "evidence": [
+        {
+          "classesInIr": 118,
+          "classMembersByKind": {
+            "PropertyDeclaration": 372,
+            "Constructor": 92,
+            "GetAccessor": 7,
+            "MethodDeclaration": 744
+          },
+          "classSkeletonBlocks": 0
+        },
+        {
+          "path": "packages/experimental/browser-use-stagehand-native/src/error.ts",
+          "line": 36,
+          "snippet": "export class StagehandError extends HarnessError {"
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-extract.mjs lines 117-119 captures class declarations/members in IR, but rust/tools/ts2rust-skeleton.mjs lines 117-121 handles only interfaces, enums, aliases and standalone functions.",
+      "impact": "Constructors, ownership, private state, inheritance, accessors, disposal methods and 744 class methods require fully manual reconstruction with no skeleton checklist.",
+      "recommendation": "Render class inventory units with fields, constructors, methods, heritage, visibility and disposal hooks even if bodies remain todo."
+    },
+    {
+      "id": "PRODUCTION-SCOPE-PLACEHOLDER-PARITY",
+      "severity": "critical",
+      "category": "product-surface parity defect",
+      "title": "Assigned production target scopes contain explicit placeholder markers; none of these surfaces is optional",
+      "count": 24,
+      "denominator": 49,
+      "percentage": 48.98,
+      "evidence": [
+        {
+          "missing_target_scopes": 0,
+          "placeholder_only_scopes": 23,
+          "placeholder_marker_with_content_scopes": 1,
+          "content_present_scopes": 25,
+          "affected_scopes": [
+            {
+              "package": "packages/experimental/auto-review",
+              "crate": "dsh-experimental-auto-review",
+              "target_scope": "rust/crates/experimental/auto-review/src/units/u076a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/auto-review/src/units/u076a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/auto-review/tests/auto-review.e2e.ts",
+                "packages/experimental/auto-review/tests/auto-review.spec.ts"
+              ],
+              "oracle_test_file_count": 2
+            },
+            {
+              "package": "packages/experimental/browser-use-stagehand-native",
+              "crate": "dsh-experimental-browser-use-stagehand-native",
+              "target_scope": "rust/crates/experimental/browser-use-stagehand-native/src/units/u080a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/browser-use-stagehand-native/src/units/u080a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/browser-use-stagehand-native/tests/loader-composition.spec.ts",
+                "packages/experimental/browser-use-stagehand-native/tests/worker-protocol.spec.ts",
+                "packages/experimental/browser-use-stagehand-native/tests/worker-rpc.spec.ts"
+              ],
+              "oracle_test_file_count": 11
+            },
+            {
+              "package": "packages/experimental/claude-code-mods",
+              "crate": "dsh-experimental-claude-code-mods",
+              "target_scope": "rust/crates/experimental/claude-code-mods/src/units/u063b",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/claude-code-mods/src/units/u063b/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/claude-code-mods/tests/loader-composition.spec.ts",
+                "packages/experimental/claude-code-mods/examples/blast-radius/tests/blast-radius.test.ts",
+                "packages/experimental/claude-code-mods/examples/replay-theater/tests/replay-theater.test.ts"
+              ],
+              "oracle_test_file_count": 15
+            },
+            {
+              "package": "packages/experimental/client-ui-claude-code-mods",
+              "crate": "dsh-experimental-client-ui-claude-code-mods",
+              "target_scope": "rust/crates/experimental/client-ui-claude-code-mods/src/units/u074a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/client-ui-claude-code-mods/src/units/u074a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/client-ui-claude-code-mods/tests/band.client.spec.tsx",
+                "packages/experimental/client-ui-claude-code-mods/tests/mount.client.spec.ts"
+              ],
+              "oracle_test_file_count": 2
+            },
+            {
+              "package": "packages/experimental/client-ui-forge",
+              "crate": "dsh-experimental-client-ui-forge",
+              "target_scope": "rust/crates/experimental/client-ui-forge/src/units/u048a",
+              "production_scope_status": "placeholder-marker-with-content",
+              "production_files": 24,
+              "production_bytes": 478751,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/client-ui-forge/src/units/u048a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/client-ui-forge/tests/base-menu.client.spec.tsx",
+                "packages/experimental/client-ui-forge/tests/change-request-card.client.spec.tsx",
+                "packages/experimental/client-ui-forge/tests/change-request-overview.client.spec.tsx"
+              ],
+              "oracle_test_file_count": 60
+            },
+            {
+              "package": "packages/experimental/client-ui-stats",
+              "crate": "dsh-experimental-client-ui-stats",
+              "target_scope": "rust/crates/experimental/client-ui-stats/src/units/u055b",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/client-ui-stats/src/units/u055b/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/client-ui-stats/tests/stats-view.client.spec.tsx",
+                "packages/experimental/client-ui-stats/tests/stats-fold.client.spec.ts",
+                "packages/experimental/client-ui-stats/tests/stats-metrics.client.spec.ts"
+              ],
+              "oracle_test_file_count": 5
+            },
+            {
+              "package": "packages/experimental/computer-use-cua-driver-native",
+              "crate": "dsh-experimental-computer-use-cua-driver-native",
+              "target_scope": "rust/crates/experimental/computer-use-cua-driver-native/src/units/u074a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/computer-use-cua-driver-native/src/units/u074a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/computer-use-cua-driver-native/tests/loader-composition.spec.ts",
+                "packages/experimental/computer-use-cua-driver-native/tests/cancellation.spec.ts",
+                "packages/experimental/computer-use-cua-driver-native/tests/native.e2e.ts"
+              ],
+              "oracle_test_file_count": 4
+            },
+            {
+              "package": "packages/experimental/cua",
+              "crate": "dsh-experimental-cua",
+              "target_scope": "rust/crates/experimental/cua/src/units/u045a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/cua/src/units/u045a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/cua/tests/application-approval.client.spec.tsx",
+                "packages/experimental/cua/tests/panel.client.spec.tsx",
+                "packages/experimental/cua/tests/protocol.spec.ts"
+              ],
+              "oracle_test_file_count": 19
+            },
+            {
+              "package": "packages/experimental/cua-bundle",
+              "crate": "dsh-experimental-cua-bundle",
+              "target_scope": "rust/crates/experimental/cua-bundle/src/units/u080a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/cua-bundle/src/units/u080a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/cua-bundle/tests/platform.spec.ts"
+              ],
+              "oracle_test_file_count": 1
+            },
+            {
+              "package": "packages/experimental/cua-mcp",
+              "crate": "dsh-experimental-cua-mcp",
+              "target_scope": "rust/crates/experimental/cua-mcp/src/units/u077b",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/cua-mcp/src/units/u077b/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/cua-mcp/tests/composition.spec.ts",
+                "packages/experimental/cua-mcp/tests/bundle.spec.ts",
+                "packages/experimental/cua-mcp/tests/consent.spec.ts"
+              ],
+              "oracle_test_file_count": 6
+            },
+            {
+              "package": "packages/experimental/cua-windows",
+              "crate": "dsh-experimental-cua-windows",
+              "target_scope": "rust/crates/experimental/cua-windows/src/units/u079a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/cua-windows/src/units/u079a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/cua-windows/tests/loader-composition.spec.ts",
+                "packages/experimental/cua-windows/tests/native-transport.spec.ts",
+                "packages/experimental/cua-windows/tests/protocol.spec.ts"
+              ],
+              "oracle_test_file_count": 10
+            },
+            {
+              "package": "packages/experimental/deepseek-chat-import",
+              "crate": "dsh-experimental-deepseek-chat-import",
+              "target_scope": "rust/crates/experimental/deepseek-chat-import/src/units/u071a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/deepseek-chat-import/src/units/u071a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/deepseek-chat-import/tests/composition.host.spec.ts",
+                "packages/experimental/deepseek-chat-import/tests/import-sessions.client.spec.tsx",
+                "packages/experimental/deepseek-chat-import/tests/archive.host.spec.ts"
+              ],
+              "oracle_test_file_count": 9
+            },
+            {
+              "package": "packages/experimental/forge",
+              "crate": "dsh-experimental-forge",
+              "target_scope": "rust/crates/experimental/forge/src/units/u075a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/forge/src/units/u075a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/forge/tests/lifecycle.spec.ts",
+                "packages/experimental/forge/tests/registry.spec.ts",
+                "packages/experimental/forge/tests/brief.spec.ts"
+              ],
+              "oracle_test_file_count": 8
+            },
+            {
+              "package": "packages/experimental/forge-github",
+              "crate": "dsh-experimental-forge-github",
+              "target_scope": "rust/crates/experimental/forge-github/src/units/u069a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/forge-github/src/units/u069a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/forge-github/tests/briefs.spec.ts",
+                "packages/experimental/forge-github/tests/commands.spec.ts",
+                "packages/experimental/forge-github/tests/compare.spec.ts"
+              ],
+              "oracle_test_file_count": 15
+            },
+            {
+              "package": "packages/experimental/forge-gitlab",
+              "crate": "dsh-experimental-forge-gitlab",
+              "target_scope": "rust/crates/experimental/forge-gitlab/src/units/u073a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/forge-gitlab/src/units/u073a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/forge-gitlab/tests/api.spec.ts",
+                "packages/experimental/forge-gitlab/tests/commands.spec.ts",
+                "packages/experimental/forge-gitlab/tests/commits.spec.ts"
+              ],
+              "oracle_test_file_count": 14
+            },
+            {
+              "package": "packages/experimental/inspector",
+              "crate": "dsh-experimental-inspector",
+              "target_scope": "rust/crates/experimental/inspector/src/units/u046a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/inspector/src/units/u046a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/inspector/tests/bottom.client.spec.tsx",
+                "packages/experimental/inspector/tests/dispose.host.spec.ts",
+                "packages/experimental/inspector/tests/loader-composition.host.spec.ts"
+              ],
+              "oracle_test_file_count": 33
+            },
+            {
+              "package": "packages/experimental/session-inspector",
+              "crate": "dsh-experimental-session-inspector",
+              "target_scope": "rust/crates/experimental/session-inspector/src/units/u068a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/session-inspector/src/units/u068a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/session-inspector/tests/details.client.spec.tsx",
+                "packages/experimental/session-inspector/tests/format.client.spec.ts",
+                "packages/experimental/session-inspector/tests/object-tree.client.spec.tsx"
+              ],
+              "oracle_test_file_count": 26
+            },
+            {
+              "package": "packages/experimental/speech-to-text",
+              "crate": "dsh-experimental-speech-to-text",
+              "target_scope": "rust/crates/experimental/speech-to-text/src/units/u081a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/speech-to-text/src/units/u081a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/speech-to-text/tests/configuration.spec.ts",
+                "packages/experimental/speech-to-text/tests/service.spec.ts"
+              ],
+              "oracle_test_file_count": 2
+            },
+            {
+              "package": "packages/experimental/timeline",
+              "crate": "dsh-experimental-timeline",
+              "target_scope": "rust/crates/experimental/timeline/src/units/u053b",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/timeline/src/units/u053b/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/timeline/tests/card.client.spec.tsx",
+                "packages/experimental/timeline/tests/dock.client.spec.tsx",
+                "packages/experimental/timeline/tests/locales.client.spec.ts"
+              ],
+              "oracle_test_file_count": 31
+            },
+            {
+              "package": "packages/experimental/webworker-runtime",
+              "crate": "dsh-experimental-webworker-runtime",
+              "target_scope": "rust/crates/experimental/webworker-runtime/src/units/u052a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/experimental/webworker-runtime/src/units/u052a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/experimental/webworker-runtime/tests/node/fs-watch-stream.spec.ts",
+                "packages/experimental/webworker-runtime/tests/transport/frames.spec.ts",
+                "packages/experimental/webworker-runtime/tests/transport/tunnel-client.spec.ts"
+              ],
+              "oracle_test_file_count": 43
+            },
+            {
+              "package": "packages/test-support/client-runtime",
+              "crate": "dsh-test-support-client-runtime",
+              "target_scope": "rust/crates/test-support/client-runtime/src/units/u070b",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/test-support/client-runtime/src/units/u070b/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/test-support/client-runtime/tests/context-menu.client.spec.tsx",
+                "packages/test-support/client-runtime/tests/helpers.client.spec.tsx",
+                "packages/test-support/client-runtime/tests/runtime.client.spec.tsx"
+              ],
+              "oracle_test_file_count": 14
+            },
+            {
+              "package": "packages/test-support/llm-replay",
+              "crate": "dsh-test-support-llm-replay",
+              "target_scope": "rust/crates/test-support/llm-replay/src/units/u083b",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/test-support/llm-replay/src/units/u083b/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/test-support/llm-replay/tests/session-format-corpus.spec.ts",
+                "packages/test-support/llm-replay/tests/llm-replay.spec.ts"
+              ],
+              "oracle_test_file_count": 2
+            },
+            {
+              "package": "packages/test-support/remote-mock",
+              "crate": "dsh-test-support-remote-mock",
+              "target_scope": "rust/crates/test-support/remote-mock/src/units/u078a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/test-support/remote-mock/src/units/u078a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/test-support/remote-mock/tests/rpc.client.spec.ts",
+                "packages/test-support/remote-mock/tests/streams.client.spec.ts",
+                "packages/test-support/remote-mock/tests/proxy-types.client.spec.ts"
+              ],
+              "oracle_test_file_count": 5
+            },
+            {
+              "package": "packages/test-support/session-snapshot",
+              "crate": "dsh-test-support-session-snapshot",
+              "target_scope": "rust/crates/test-support/session-snapshot/src/units/u043a",
+              "production_scope_status": "placeholder-only",
+              "production_files": 1,
+              "production_bytes": 110,
+              "placeholder_evidence": {
+                "path": "rust/crates/test-support/session-snapshot/src/units/u043a/mod.rs",
+                "line": 3,
+                "snippet": "//! Replace this placeholder with the Rust implementation owned by this unit."
+              },
+              "oracle_tests": [
+                "packages/test-support/session-snapshot/tests/harness.spec.ts",
+                "packages/test-support/session-snapshot/tests/identity.spec.ts",
+                "packages/test-support/session-snapshot/tests/manifest.spec.ts"
+              ],
+              "oracle_test_file_count": 7
+            }
+          ]
+        }
+      ],
+      "pipeline_evidence": "Read-only inspection of rust/migration/lanes.json target_scope directories at rewrite baseline 4e26708c6b. Example: rust/crates/experimental/auto-review/src/units/u076a/mod.rs line 3 says \"Replace this placeholder with the Rust implementation owned by this unit.\"",
+      "impact": "Agent preset, built-in plugin composition, model/provider, General/settings, and More-menu behavior owned by these crates cannot be accepted as migrated while the owning production unit is missing or marked placeholder.",
+      "recommendation": "Track each affected crate/unit as a parity defect, bind the listed TypeScript tests/snapshots as acceptance evidence, and remove placeholder markers only when behavior parity is demonstrated."
+    },
+    {
+      "id": "INTERFACE-MEMBERS-OMITTED",
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "title": "Interface method, index and call signatures are silently dropped from generated structs",
+      "count": 304,
+      "denominator": 3274,
+      "percentage": 9.29,
+      "evidence": [
+        {
+          "byKind": {
+            "PropertySignature": 2970,
+            "MethodSignature": 299,
+            "IndexSignature": 4,
+            "CallSignature": 1
+          }
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "line": 520,
+          "snippet": "classify(input: ForgeLensInput, signal: AbortSignal): Promise<ForgeLensResult>"
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-skeleton.mjs lines 59-66 renders only members whose kind is PropertySignature.",
+      "impact": "Public service seams become data-only structs; method contracts, index signatures and callable interfaces disappear from the mechanical conversion surface.",
+      "recommendation": "Render method signatures as trait methods or explicit unsupported entries and preserve index/call signatures in a typed gap report."
+    },
+    {
+      "id": "TYPE-PARAMETERS-DROPPED",
+      "severity": "high",
+      "category": "extractor and skeleton gap",
+      "title": "Generic type parameters are not captured or rendered",
+      "count": 137,
+      "denominator": null,
+      "percentage": null,
+      "evidence": [
+        {
+          "interfaces": 39,
+          "typeAliases": 19,
+          "classes": 4,
+          "functions": 49,
+          "methods": 26
+        },
+        {
+          "path": "packages/experimental/inspector/src/shared/identity.ts",
+          "line": 6,
+          "snippet": "export type InspectorId<Role extends string> = Branded<Role>"
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-extract.mjs lines 75-94 extracts parameters and members but never node.typeParameters; rendering in rust/tools/ts2rust-skeleton.mjs therefore has no generic inputs.",
+      "impact": "Type safety and variance information is lost precisely where Rust conversion most needs explicit ownership and parameterization decisions.",
+      "recommendation": "Add type parameter names, constraints, defaults and use sites to the IR and render Rust generic placeholders or explicit gaps."
+    },
+    {
+      "id": "DUPLICATE-CONCATENATED-DEFINITIONS",
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "title": "Single concatenated output contains duplicate Rust type/function names across unrelated crates",
+      "count": 163,
+      "denominator": 2610,
+      "percentage": 6.25,
+      "evidence": [
+        {
+          "duplicateSummary": {
+            "interfaces": {
+              "total": 739,
+              "unique": 717,
+              "duplicated_names": 7,
+              "excess_definitions": 22,
+              "top_examples": [
+                [
+                  "Config",
+                  17
+                ],
+                [
+                  "DeepseekChatImportLimits",
+                  2
+                ],
+                [
+                  "Edit",
+                  2
+                ],
+                [
+                  "Registration",
+                  2
+                ],
+                [
+                  "SearchCollection",
+                  2
+                ],
+                [
+                  "SkippedHook",
+                  2
+                ],
+                [
+                  "TunnelProcessCommand",
+                  2
+                ]
+              ]
+            },
+            "typeAliases": {
+              "total": 410,
+              "unique": 378,
+              "duplicated_names": 5,
+              "excess_definitions": 32,
+              "top_examples": [
+                [
+                  "NodeFace",
+                  19
+                ],
+                [
+                  "Translate",
+                  12
+                ],
+                [
+                  "Listener",
+                  2
+                ],
+                [
+                  "MatchEvent",
+                  2
+                ],
+                [
+                  "MutationResult",
+                  2
+                ]
+              ]
+            },
+            "functions": {
+              "total": 1461,
+              "unique": 1352,
+              "duplicated_names": 60,
+              "excess_definitions": 109,
+              "top_examples": [
+                [
+                  "apply",
+                  27
+                ],
+                [
+                  "isRecord",
+                  7
+                ],
+                [
+                  "assertNever",
+                  6
+                ],
+                [
+                  "renderError",
+                  6
+                ],
+                [
+                  "messageOf",
+                  5
+                ],
+                [
+                  "failure",
+                  4
+                ],
+                [
+                  "failureOf",
+                  4
+                ],
+                [
+                  "createServer",
+                  3
+                ],
+                [
+                  "json",
+                  3
+                ],
+                [
+                  "parse",
+                  3
+                ],
+                [
+                  "resolve",
+                  3
+                ],
+                [
+                  "Details",
+                  2
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-skeleton.mjs lines 114-127 concatenates every lane file into one types.generated.rs and one functions.generated.rs without modules, crate names or target_scope namespacing.",
+      "impact": "Even valid individual translations collide (for example apply 27 times, NodeFace 19 times, Config 17 times), preventing skeleton compilation or direct per-crate use.",
+      "recommendation": "Generate one module per source package/crate/target scope and include package/crate ownership in skeleton-index.json."
+    },
+    {
+      "id": "GENERATOR-STREAM-SEMANTICS",
+      "severity": "high",
+      "category": "semantic conversion risk amplified by skeleton gap",
+      "title": "Async generators and stream lifecycles are rendered as ordinary async functions or not represented",
+      "count": 17,
+      "denominator": 2377,
+      "percentage": 0.72,
+      "evidence": [
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/mount.ts",
+          "line": 125,
+          "snippet": "async function* frames(): AsyncGenerator<ForgePanelState> {"
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/mount.ts",
+          "line": 144,
+          "snippet": "return Object.assign(frames(), { dispose: () => { inner?.dispose() } })"
+        },
+        {
+          "asyncGeneratorFunctions": 7,
+          "yieldExpressions": 37,
+          "forAwaitOrStreamPattern": {
+            "files": 29,
+            "matches": 69,
+            "examples": [
+              {
+                "path": "packages/experimental/auto-review/src/index.ts",
+                "line": 643,
+                "snippet": "async function readDecision(stream: AsyncIterable<StreamChunk>): Promise<AutoReviewDecision> {"
+              },
+              {
+                "path": "packages/experimental/auto-review/src/index.ts",
+                "line": 646,
+                "snippet": "for await (const chunk of stream) {"
+              },
+              {
+                "path": "packages/experimental/browser-use-stagehand-native/src/index.ts",
+                "line": 99,
+                "snippet": "ctx.effect(function* () {"
+              },
+              {
+                "path": "packages/experimental/client-ui-claude-code-mods/src/client/mount.ts",
+                "line": 61,
+                "snippet": "for await (const snapshot of handle) store.set(snapshot)"
+              },
+              {
+                "path": "packages/experimental/client-ui-forge/src/client/mount.ts",
+                "line": 125,
+                "snippet": "async function* frames(): AsyncGenerator<ForgePanelState> {"
+              },
+              {
+                "path": "packages/experimental/client-ui-forge/src/client/mount.ts",
+                "line": 132,
+                "snippet": "for await (const frame of inner) {"
+              },
+              {
+                "path": "packages/experimental/client-ui-forge/src/client/review-page/host-stream.ts",
+                "line": 42,
+                "snippet": "for await (const frame of stream) {"
+              },
+              {
+                "path": "packages/experimental/client-ui-forge/src/client/review-page/review-mount.ts",
+                "line": 192,
+                "snippet": "ctx.effect(() => ctx.remoteAccess.whenAccess('forgePanel/reviewLists', function* () {"
+              }
+            ],
+            "pattern": "async function\\*|function\\*|AsyncIterable|AsyncGenerator|for await|ReadableStream|TransformStream"
+          }
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-extract.mjs line 116 records only an async boolean; it does not record asteriskToken/generator kind. rust/tools/ts2rust-skeleton.mjs line 104 emits async fn based only on that boolean.",
+      "impact": "Rust conversion must choose streams, cancellation, buffering, backpressure and disposal semantics; the skeleton actively obscures the distinction.",
+      "recommendation": "Capture generator/async-generator flags and yield types in IR; render stream-oriented conversion units rather than async fn signatures."
+    },
+    {
+      "id": "VARIABLE-FUNCTIONS-OMITTED",
+      "severity": "medium",
+      "category": "skeleton/rendering gap",
+      "title": "Top-level arrow/function expressions assigned to variables are present only as initializers, never as rendered function units",
+      "count": 51,
+      "denominator": 1512,
+      "percentage": 3.37,
+      "evidence": [
+        {
+          "topVariableFunctionInitializers": 51,
+          "exportedVariableFunctionInitializers": 0
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-skeleton.mjs lines 99-106 has a VariableStatement branch that immediately returns null.",
+      "impact": "Helper closures and component/function objects are absent from the function checklist even when they contain meaningful behavior.",
+      "recommendation": "Render named variable function initializers as function units with variable binding context."
+    },
+    {
+      "id": "FUNCTION-PARAMETER-DETAILS-DROPPED",
+      "severity": "medium",
+      "category": "skeleton/rendering gap",
+      "title": "Optional, variadic, default and destructured parameter semantics are dropped from rendered signatures",
+      "count": 213,
+      "denominator": 2430,
+      "percentage": 8.77,
+      "evidence": [
+        {
+          "functions": 1461,
+          "async": 163,
+          "return_type_missing": 19,
+          "params": 2430,
+          "optional_params": 41,
+          "variadic_params": 7,
+          "default_params": 61,
+          "untyped_params": 23,
+          "destructured_params": 104
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-skeleton.mjs line 102 renders only snake(name): rustType(type); it ignores optional, variadic, default and object/array binding shape.",
+      "impact": "Call semantics and overload-like behavior must be rediscovered manually from bodies; incorrect arity or defaulting is likely.",
+      "recommendation": "Render parameter metadata into explicit conversion notes or typed Rust patterns."
+    },
+    {
+      "id": "MODULE-AUGMENTATION-OPAQUE",
+      "severity": "high",
+      "category": "extractor coverage gap",
+      "title": "Nested module augmentation members are opaque text rather than typed declarations",
+      "count": 36,
+      "denominator": 1185,
+      "percentage": 3.04,
+      "evidence": [
+        {
+          "path": "packages/experimental/hook-protocol/src/types.ts",
+          "line": 9,
+          "snippet": "interface SessionEventMap {"
+        },
+        {
+          "moduleDeclarationsTopLevel": 43,
+          "nestedInterfaces": 34,
+          "nestedTypeAliases": 2
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-extract.mjs lines 121-123 stores ModuleDeclaration moduleBody as raw text and does not recursively extract contained declarations.",
+      "impact": "Typed event maps and service augmentation are easy to miss, yet they define cross-plugin wire/session contracts.",
+      "recommendation": "Recursively extract module bodies with provenance for declaration merging."
+    },
+    {
+      "id": "JSX-EXPRESSION-OPACITY",
+      "severity": "high",
+      "category": "extractor/UI coverage gap",
+      "title": "JSX roots are detected, but nearly half of element/fragment nodes are hidden inside opaque expressions",
+      "count": 596,
+      "denominator": 1242,
+      "percentage": 47.99,
+      "evidence": [
+        {
+          "jsx": {
+            "outermost_roots": 214,
+            "files_with_jsx_roots": 32,
+            "ast_element_fragment_nodes": 1242,
+            "serialized_element_fragment_nodes": 646,
+            "element_fragment_nodes_hidden_inside_opaque_expressions": 596,
+            "ast_jsx_expressions": 2908,
+            "serialized_expression_nodes": 403
+          }
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/client/DiffFile.tsx",
+          "line": 141,
+          "snippet": "return ("
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-extract.mjs lines 50-64 serializes JSX expressions as raw text and lines 67-72 stop descending after each outer root.",
+      "impact": "Conditional/repeated GPUI composition cannot be reconstructed node-by-node from components.generated.jsxmap alone.",
+      "recommendation": "Recursively encode JSX inside JSX expression containers while preserving expression boundaries and provenance."
+    },
+    {
+      "id": "NONCODE-ASSETS-EXCLUDED",
+      "severity": "high",
+      "category": "extractor coverage gap",
+      "title": "Assigned CSS modules are silently excluded from the bundle",
+      "count": 8,
+      "denominator": 517,
+      "percentage": 1.55,
+      "evidence": [
+        {
+          "missingAssignedFiles": [
+            "packages/experimental/client-ui-claude-code-mods/src/client/Band.module.css",
+            "packages/experimental/client-ui-forge/src/client/ChangesTab.module.css",
+            "packages/experimental/client-ui-forge/src/client/WorktreeProgress.module.css",
+            "packages/experimental/client-ui-forge/src/client/WorktreeToggle.module.css",
+            "packages/experimental/client-ui-forge/src/client/review-page/ReviewPage.module.css",
+            "packages/experimental/cua/src/client/PermissionPanel.module.css",
+            "packages/experimental/inspector/src/client/bottom/page.module.css",
+            "packages/experimental/liveshare/src/client/ShareDialog.module.css"
+          ],
+          "relativeImportsToAssignedNonExtracted": 16
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust_bundle.py line 50 filters to .ts/.tsx/.js/.mjs and line 66 reports the filtered list as the bundle manifest without an exclusion list.",
+      "impact": "UI conversion loses exact layout/style evidence despite lanes.json explicitly assigning those files.",
+      "recommendation": "Include noncode assets as opaque asset records with bytes/hash/path and link CSS imports to importing components."
+    },
+    {
+      "id": "EXPORTS-SHALLOW",
+      "severity": "medium",
+      "category": "extractor coverage gap",
+      "title": "Re-export bindings are not structurally decoded",
+      "count": 201,
+      "denominator": 201,
+      "percentage": 100.0,
+      "evidence": [
+        {
+          "exportDeclarations": 201,
+          "exportAssignments": 52,
+          "shallowExportEntries": 2135
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-extract.mjs lines 102-126 pushes declaration.name ?? declaration.kind into exports but never parses ExportDeclaration named bindings or module specifiers.",
+      "impact": "Public API surface and crate re-export composition cannot be mechanically determined.",
+      "recommendation": "Extract export clauses, aliases, type-only flags, and source modules."
+    },
+    {
+      "id": "NUMBER-TO-F64",
+      "severity": "medium",
+      "category": "semantic conversion risk amplified by rendering",
+      "title": "Every TypeScript number is rendered as f64",
+      "count": 325,
+      "denominator": 2970,
+      "percentage": 10.94,
+      "evidence": [
+        {
+          "directStructF64Fields": 325
+        },
+        {
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "line": 468,
+          "snippet": "readonly start: number"
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-skeleton.mjs line 37 maps number/integer/float/double uniformly to f64.",
+      "impact": "Integer identifiers, byte sizes, timestamps, counts and protocol numeric bounds lose exactness and validation semantics.",
+      "recommendation": "Use semantic oracle evidence/tests to select integer/finite types and preserve numeric constraints in IR comments/metadata."
+    },
+    {
+      "id": "TEST-ORACLE-NOT-INTEGRATED",
+      "severity": "high",
+      "category": "missing test/oracle evidence",
+      "title": "Pipeline output has no oracle/test binding, and three assigned packages have no package test files",
+      "count": 509,
+      "denominator": 509,
+      "percentage": 100.0,
+      "evidence": [
+        {
+          "sourceFilesWithoutOracleBinding": 509,
+          "laneTestFilesAvailable": 526,
+          "laneFixtureFilesAvailable": 66,
+          "packagesWithZeroTestFiles": [
+            "packages/experimental/ralph-bundle",
+            "packages/experimental/voice-input-bundle",
+            "packages/util/package-manifest"
+          ]
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust_bundle.py lines 62-70 writes only IR, skeletons and a file manifest; no test, fixture, snapshot, or expected-output linkage is generated.",
+      "impact": "A converter cannot determine which TypeScript behavior test or snapshot proves a generated Rust unit, so mechanical conversion can drift without an objective acceptance gate.",
+      "recommendation": "Add a machine-readable oracle map per package/target scope with relevant tests, fixtures, snapshots and required validation commands; treat packages with no tests as explicit evidence gaps."
+    },
+    {
+      "id": "NO-DECLARATION-PROVENANCE",
+      "severity": "medium",
+      "category": "missing oracle evidence",
+      "title": "IR declarations have no line/column provenance",
+      "count": 4110,
+      "denominator": 4110,
+      "percentage": 100.0,
+      "evidence": [
+        {
+          "declarations": 4110
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-extract.mjs lines 101-124 records path/kind/name/text but no start/end positions.",
+      "impact": "Conversion findings cannot be traced mechanically back to exact source locations; reviewers must re-search large files.",
+      "recommendation": "Add start/end line and character offsets for every declaration/import/JSX root."
+    },
+    {
+      "id": "LINE-COUNT-OFF-BY-ONE",
+      "severity": "low",
+      "category": "extractor metadata gap",
+      "title": "Pipeline-reported line count is one greater than physical splitlines count for every trailing-newline file",
+      "count": 509,
+      "denominator": 509,
+      "percentage": 100.0,
+      "evidence": [
+        {
+          "physicalLines": 80471,
+          "pipelineReportedLines": 80980
+        }
+      ],
+      "pipeline_evidence": "rust/tools/ts2rust-extract.mjs line 101 uses source.split(\"\\n\").length.",
+      "impact": "Minor, but invalidates exact line-count metrics if consumers treat them as physical lines.",
+      "recommendation": "Use splitlines semantics or document trailing-empty counting."
+    }
+  ]
+}

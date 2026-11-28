@@ -1,0 +1,199 @@
+{
+  "schema": "dsh-vm3-pipeline-fixture-coverage/v1",
+  "lane": "pipeline-test-fixture-extraction",
+  "status": "complete-with-gaps",
+  "baselines": {
+    "rewrite_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+    "rewrite_revision": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "oracle_revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "commands": [
+    "git rev-parse HEAD (in /Users/devin/repos/deepseek-harness-gpui) -> 4e26708c6bbcd74823115e1e50aa333a6556a00e",
+    "node rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/vm3-ts2rust-probe/a/ir.json packages/core/agent-loop/src/index.ts packages/core/scope/src/index.ts packages/llm/llm/src/assistant-stream.ts packages/session/session-format-v3-to-v4/src/index.ts packages/session/session-persistence-jsonl/src/index.ts packages/client/store/src/index.ts packages/client/ui-session-status/src/client/model.ts",
+    "same extractor command with --out /tmp/vm3-ts2rust-probe/b/ir.json",
+    "node rust/tools/ts2rust-skeleton.mjs --ir /tmp/vm3-ts2rust-probe/a/ir.json --out /tmp/vm3-ts2rust-probe/a/skeleton",
+    "shasum -a 256 /tmp/vm3-ts2rust-probe/a/ir.json /tmp/vm3-ts2rust-probe/b/ir.json",
+    "grep -RInE \"vitest|fixture|expect\\(|it\\.each|test\\(\" rust/tools/TS2RUST.md rust/tools/ts2rust-extract.mjs rust/tools/ts2rust-skeleton.mjs rust/tools/ts2rust_bundle.py"
+  ],
+  "headline_metrics": {
+    "required_domains_covered": 5,
+    "required_domain_total": 5,
+    "required_domain_coverage_percent": 100.0,
+    "fixture_files_written": 5,
+    "fixtures_extracted": 15,
+    "fixtures_by_domain": {
+      "core-runtime": 2,
+      "model-streaming": 3,
+      "persistence-session-format": 3,
+      "plugin-lifecycle": 3,
+      "ui-state-mapping": 4
+    },
+    "fixtures_by_conversion_mode": {
+      "directly executable": 7,
+      "transliterated": 8
+    },
+    "selected_surface_packages": 7,
+    "selected_surface_packages_with_test_files": 7,
+    "selected_surface_package_test_coverage_percent": 100.0,
+    "selected_surface_oracle_test_files": 94,
+    "selected_surface_assigned_source_files": 68,
+    "assigned_migration_packages_total": 414,
+    "assigned_packages_with_colocated_test_files": 390,
+    "assigned_packages_without_colocated_test_files": 24,
+    "assigned_package_test_file_presence_percent": 94.2,
+    "assigned_typescript_packages_total": 397,
+    "assigned_typescript_packages_with_colocated_test_files": 384,
+    "assigned_typescript_packages_without_colocated_test_files": 13,
+    "assigned_typescript_package_test_file_presence_percent": 96.73,
+    "assigned_source_files_total": 3862,
+    "oracle_test_files_visible_to_assigned_packages": 2788,
+    "pipeline_fixture_emitter_count": 0,
+    "pipeline_fixture_outputs_in_probe": 0
+  },
+  "selected_surfaces": [
+    {
+      "package": "packages/core/agent-loop",
+      "lane": "core-runtime",
+      "crate": "dsh-core-agent-loop",
+      "target_scope": "rust/crates/core/agent-loop/src/units/u029a",
+      "assigned_source_files": 7,
+      "oracle_test_files": 29
+    },
+    {
+      "package": "packages/core/scope",
+      "lane": "core-runtime",
+      "crate": "dsh-core-scope",
+      "target_scope": "rust/crates/core/scope/src/units/u041a",
+      "assigned_source_files": 3,
+      "oracle_test_files": 2
+    },
+    {
+      "package": "packages/llm/llm",
+      "lane": "api-model",
+      "crate": "dsh-llm-llm",
+      "target_scope": "rust/crates/llm/llm/src/units/u085a",
+      "assigned_source_files": 13,
+      "oracle_test_files": 11
+    },
+    {
+      "package": "packages/session/session-format-v3-to-v4",
+      "lane": "core-runtime",
+      "crate": "dsh-session-session-format-v3-to-v4",
+      "target_scope": "rust/crates/session/session-format-v3-to-v4/src/units/u034b",
+      "assigned_source_files": 18,
+      "oracle_test_files": 20
+    },
+    {
+      "package": "packages/session/session-persistence-jsonl",
+      "lane": "core-runtime",
+      "crate": "dsh-session-session-persistence-jsonl",
+      "target_scope": "rust/crates/session/session-persistence-jsonl/src/units/u020a",
+      "assigned_source_files": 14,
+      "oracle_test_files": 23
+    },
+    {
+      "package": "packages/client/store",
+      "lane": "ui-foundation",
+      "crate": "dsh-client-store",
+      "target_scope": "rust/crates/client/store/src/units/u139b",
+      "assigned_source_files": 3,
+      "oracle_test_files": 1
+    },
+    {
+      "package": "packages/client/ui-session-status",
+      "lane": "ui-foundation",
+      "crate": "dsh-client-ui-session-status",
+      "target_scope": "rust/crates/client/ui-session-status/src/units/u145c",
+      "assigned_source_files": 10,
+      "oracle_test_files": 8
+    }
+  ],
+  "probe": {
+    "input_files": [
+      "packages/core/agent-loop/src/index.ts",
+      "packages/core/scope/src/index.ts",
+      "packages/llm/llm/src/assistant-stream.ts",
+      "packages/session/session-format-v3-to-v4/src/index.ts",
+      "packages/session/session-persistence-jsonl/src/index.ts",
+      "packages/client/store/src/index.ts",
+      "packages/client/ui-session-status/src/client/model.ts"
+    ],
+    "ir_file_count": 7,
+    "declarations_total": 122,
+    "declaration_kinds": {
+      "FirstStatement": 13,
+      "FunctionDeclaration": 60,
+      "ClassDeclaration": 5,
+      "InterfaceDeclaration": 24,
+      "ModuleDeclaration": 1,
+      "ExportDeclaration": 11,
+      "ExportAssignment": 1,
+      "TypeAliasDeclaration": 7
+    },
+    "classes_extracted": 5,
+    "class_methods_extracted": 91,
+    "class_constructors_extracted": 4,
+    "class_properties_extracted": 22,
+    "skeleton_counts": {
+      "interfaces": 24,
+      "enums": 0,
+      "typeAliases": 7,
+      "functions": 60,
+      "jsxRoots": 0,
+      "classes": 0,
+      "fixtures": 0
+    },
+    "first_statement_mislabeled_variable_statements": 13,
+    "variable_statement_correct_labels": 0,
+    "repeat_ir_sha256": [
+      "9f7110360ab42c7aa42dcb2bb8d595b48cac4057f4cf98366167071e7bb791f5",
+      "4bb8313b0f0d5e64a5832e2882b07600e5e7b2100e383c887baa6e21ac0d636a"
+    ],
+    "repeat_ir_byte_identical": false,
+    "skeleton_command_output": "wrote /tmp/vm3-ts2rust-probe/a/skeleton: 24 interfaces, 0 enums, 7 aliases, 60 functions, 0 jsx roots"
+  },
+  "oracle_gap_summary": {
+    "typescript_packages_without_colocated_tests": [
+      "packages/core/tool-executor-native",
+      "packages/experimental/badge-skill-bundle",
+      "packages/experimental/cot-translation-bundle",
+      "packages/experimental/forge-bundle",
+      "packages/experimental/plugin-market-bundle",
+      "packages/experimental/session-search",
+      "packages/experimental/session-titles-bundle",
+      "packages/experimental/terminal-bundle",
+      "packages/experimental/ralph-bundle",
+      "packages/experimental/voice-input-bundle",
+      "packages/util/package-manifest",
+      "packages/boot/config-editor",
+      "packages/ssh/ssh-helper-runtime"
+    ],
+    "non_package_or_vendor_without_colocated_tests": [
+      "python/sdk",
+      "python/sdk-runtime",
+      "vendor/cordis",
+      "vendor/cosmokit",
+      "vendor/group",
+      "vendor/hmr",
+      "vendor/include",
+      "vendor/loader",
+      "vendor/logger-console",
+      "vendor/schemastery",
+      "vendor/timer"
+    ],
+    "high_impact_examples": [
+      "vendor/cordis has no colocated test/spec file even though plugin lifecycle semantics depend on it",
+      "packages/core/tool-executor-native has no colocated test file despite being a core runtime execution provider"
+    ]
+  },
+  "artifact_files": {
+    "fixtures": [
+      "fixtures/core-runtime.agent-loop.fixtures.json",
+      "fixtures/model-streaming.assistant-stream.fixtures.json",
+      "fixtures/persistence-session-format.fixtures.json",
+      "fixtures/plugin-lifecycle.scope.fixtures.json",
+      "fixtures/ui-state-mapping.fixtures.json"
+    ]
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "schema": "dsh-ts2rust-validation-ir-analysis-v1",
+  "fileCount": 60,
+  "sourceConstructs": {
+    "reexportNamed": 112,
+    "reexportStar": 11,
+    "reexportNamespace": 1,
+    "reexportedNamedSymbols": 264,
+    "exportLocalList": 0,
+    "exportLocalSymbols": 0,
+    "exportDeclarations": 124,
+    "exportAssignments": 9,
+    "exportEquals": 0,
+    "exportDefaultExpressions": 9,
+    "variableStatements": 138,
+    "exportedVariableStatements": 32,
+    "exportedVariableNames": 32,
+    "topLevelFunctionDeclarations": 196,
+    "moduleDeclarations": 16,
+    "moduleNestedStatements": 19,
+    "declareStatements": 14,
+    "genericDeclarations": 33,
+    "typeParameters": 33,
+    "decoratedNodes": 16,
+    "decoratorUsages": 16,
+    "overloadSignatures": 18,
+    "overloadSignaturesWithImplementation": 14,
+    "overloadSignaturesWithoutImplementation": 4,
+    "objectMethodsAccessors": 39,
+    "objectGetters": 5,
+    "objectSetters": 0,
+    "classMethodsAccessors": 259,
+    "classGetters": 15,
+    "classSetters": 1,
+    "arrowFunctions": 716,
+    "asyncArrowFunctions": 98,
+    "exportedArrowVariables": 9,
+    "functionExpressions": 4,
+    "generators": 10,
+    "asyncGenerators": 9,
+    "asyncIteratorTypeReferences": 24,
+    "forAwaitStatements": 7,
+    "methodSignatures": 51,
+    "interfaceMethodSignatures": 46,
+    "typeLiteralMethodSignatures": 5,
+    "interfaceMethodSignaturesInTopLevelInterfaces": 38,
+    "interfaceMethodSignatureParameters": 44,
+    "constructorParameterProperties": 48,
+    "classStaticBlocks": 3,
+    "jsxElements": 61,
+    "jsxSelfClosing": 26,
+    "jsxFragments": 1,
+    "jsxExpressions": 144,
+    "jsxEmbeddedInExpression": 23,
+    "jsxOutermost": 10,
+    "commentsTotal": 676,
+    "commentsExterior": 314,
+    "commentsInterior": 362,
+    "parseDiagnosticCount": 0,
+    "extractorParseDiagnosticCount": 116
+  },
+  "parseDiagnostics": {
+    "files": 0,
+    "count": 0,
+    "byFile": {}
+  },
+  "extractorParseDiagnostics": {
+    "files": 2,
+    "count": 116,
+    "byFile": {
+      "packages/shell/tool-bash-persistent/src/index.ts": {
+        "scriptKind": "TSX",
+        "count": 58,
+        "examples": [
+          {
+            "line": 405,
+            "message": "',' expected."
+          },
+          {
+            "line": 405,
+            "message": "',' expected."
+          },
+          {
+            "line": 405,
+            "message": "',' expected."
+          },
+          {
+            "line": 405,
+            "message": "',' expected."
+          },
+          {
+            "line": 405,
+            "message": "Unexpected token. Did you mean `{'>'}` or `&gt;`?"
+          }
+        ]
+      },
+      "packages/shell/tool-pwsh-persistent/src/index.ts": {
+        "scriptKind": "TSX",
+        "count": 58,
+        "examples": [
+          {
+            "line": 415,
+            "message": "',' expected."
+          },
+          {
+            "line": 415,
+            "message": "',' expected."
+          },
+          {
+            "line": 415,
+            "message": "',' expected."
+          },
+          {
+            "line": 415,
+            "message": "',' expected."
+          },
+          {
+            "line": 415,
+            "message": "Unexpected token. Did you mean `{'>'}` or `&gt;`?"
+          }
+        ]
+      }
+    }
+  },
+  "irStats": {
+    "files": 60,
+    "declarations": 678,
+    "declarationKinds": {
+      "InterfaceDeclaration": 105,
+      "TypeAliasDeclaration": 43,
+      "FirstStatement": 132,
+      "FunctionDeclaration": 194,
+      "IfStatement": 7,
+      "ExportAssignment": 9,
+      "ClassDeclaration": 40,
+      "ExportDeclaration": 124,
+      "ModuleDeclaration": 16,
+      "ExpressionStatement": 6,
+      "EnumDeclaration": 2
+    },
+    "exportEntries": 211,
+    "exportPlaceholdersFirstStatement": 26,
+    "exportDeclarationsMarkedExported": 0,
+    "exportAssignmentsMarkedExported": 0,
+    "memberKinds": {
+      "PropertySignature": 340,
+      "MethodSignature": 38,
+      "Constructor": 34,
+      "PropertyDeclaration": 163,
+      "GetAccessor": 15,
+      "MethodDeclaration": 243,
+      "ClassStaticBlockDeclaration": 3,
+      "CallSignature": 2,
+      "SetAccessor": 1
+    },
+    "methodSignaturesWithParams": 0,
+    "methodSignatures": 38,
+    "objectsWithTypeParametersKey": 0,
+    "objectsWithDecoratorsKey": 0,
+    "objectsWithGeneratorKey": 0,
+    "objectsWithCommentsKey": 0,
+    "jsxStructuredNodes": 188,
+    "jsxStructuredElements": 72,
+    "jsxStructuredFragments": 1,
+    "jsxRoots": 12
+  },
+  "skeletonIndexCounts": {
+    "interfaces": 105,
+    "enums": 2,
+    "typeAliases": 43,
+    "functions": 194,
+    "jsxRoots": 12
+  },
+  "evidence": {
+    "exported_variable_statement": {
+      "file": "apps/cli/src/process-shutdown.ts",
+      "line": 4,
+      "kind": "FirstStatement",
+      "snippet": "export const PROCESS_SHUTDOWN_TIMEOUT_MS = 5_000",
+      "detail": ""
+    },
+    "interface_method_signature": {
+      "file": "apps/cli/src/process-shutdown.ts",
+      "line": 9,
+      "kind": "MethodSignature",
+      "snippet": "shutdown(code: number): Promise<void>",
+      "detail": ""
+    },
+    "object_method_accessor": {
+      "file": "apps/cli/src/process-shutdown.ts",
+      "line": 66,
+      "kind": "MethodDeclaration",
+      "snippet": "shutdown(code) {",
+      "detail": ""
+    },
+    "export_assignment": {
+      "file": "apps/cli/tsdown.config.ts",
+      "line": 7,
+      "kind": "ExportAssignment",
+      "snippet": "export default defineConfig({",
+      "detail": ""
+    },
+    "constructor_parameter_property": {
+      "file": "apps/desktop-host/src/authentication.ts",
+      "line": 13,
+      "kind": "Parameter",
+      "snippet": "constructor(readonly kind: 'shutdown' | 'disconnected') {",
+      "detail": "ReadonlyKeyword"
+    },
+    "overload_signature": {
+      "file": "apps/desktop-host/src/authentication.ts",
+      "line": 5,
+      "kind": "MethodSignature",
+      "snippet": "on(event: 'message', listener: (message: unknown) => void): unknown",
+      "detail": ""
+    },
+    "generic_declaration": {
+      "file": "apps/desktop-publisher/src/cos-operation.ts",
+      "line": 13,
+      "kind": "FunctionDeclaration",
+      "snippet": "export async function cosOperation<T>(cos: COS, timeoutMs: number, operation: () => Promise<T>): Promise<T> {",
+      "detail": "1 type parameter(s)"
+    },
+    "export_declaration": {
+      "file": "apps/desktop/scripts/desktop-edgeone.ts",
+      "line": 8,
+      "kind": "ExportDeclaration",
+      "snippet": "export type { DesktopPurgeConfig } from '@deepseek-ai/dsh-desktop-publisher/desktop-purge-types.ts'",
+      "detail": ""
+    },
+    "async_generator": {
+      "file": "apps/desktop/scripts/installed-update-cos.ts",
+      "line": 78,
+      "kind": "FunctionDeclaration",
+      "snippet": "async function* bytes() {",
+      "detail": ""
+    },
+    "jsx_embedded": {
+      "file": "apps/desktop/src/client/WelcomePage.tsx",
+      "line": 176,
+      "kind": "JsxSelfClosingElement",
+      "snippet": "{expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={() => { setExpiryNotice(false) }} />}",
+      "detail": ""
+    },
+    "module_declaration": {
+      "file": "apps/desktop/src/client/styles.d.ts",
+      "line": 2,
+      "kind": "ModuleDeclaration",
+      "snippet": "declare module '*.css'",
+      "detail": ""
+    },
+    "exported_arrow_variable": {
+      "file": "apps/web/src/node-module-stub.ts",
+      "line": 7,
+      "kind": "ArrowFunction",
+      "snippet": "export const createRequire = (): never => {",
+      "detail": ""
+    },
+    "decorated_node": {
+      "file": "packages/account/deepseek-account/src/index.ts",
+      "line": 206,
+      "kind": "MethodDeclaration",
+      "snippet": "@Remote",
+      "detail": "1 decorator(s)"
+    }
+  }
+}

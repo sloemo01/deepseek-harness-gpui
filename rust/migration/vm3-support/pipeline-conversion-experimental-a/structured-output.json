@@ -1,0 +1,19 @@
+{
+  "lane": "pipeline-conversion-experimental-a",
+  "status": "complete-with-gaps",
+  "summary": "experimental-a bundle completed for 421/451 files, but deterministic conversion quality is incomplete: 30 CSS/Python inputs filtered; 0 parse diagnostics; 1,403/1,403 extracted top-level functions rendered as todo skeletons while 136 classes, 739 variables, 875 class methods and 76 decorators are unrendered/unrepresented; type mapping corrupts unions/intersections/brands/generics and flattens async semantics.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/conversion-quality.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/crate-unit-coverage.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/unhandled-constructs.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/semantic-conversion-risks.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/oracle-fixture-plan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/pipeline-strengthening-proposals.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/structured-output.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/analyze_conversion.py",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/parse_probe.mjs",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-conversion-experimental-a/parse-diagnostics.json"
+  ],
+  "critical_findings": "Pipeline output is a useful navigation aid but unsafe as a conversion contract: file coverage 93.35%, line coverage 94.89%; class/variable/interface-callable skeleton coverage is effectively 0%; generated type aliases for TunnelInboundFrame, BrowserMcpConfig, CuaApplicationId and Branded are invalid or semantically wrong; decorators and module augmentation are missing; oracle evidence exists but is uneven (560 executable oracle files: 543 TS/JS spec/e2e plus 17 Python native tests; 7 packages without direct executable oracle)."
+}

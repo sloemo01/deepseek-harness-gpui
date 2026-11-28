@@ -1,0 +1,766 @@
+{
+  "schema": "dsh-vm3-ts2rust-oracle-fixture-plan-v1",
+  "lane": "plugin-apps-shell",
+  "evidence_inventory": {
+    "nearby_test_files_total": 693,
+    "nearby_fixture_files_total": 609,
+    "recorded_session_snapshot_roots": [
+      "snapshots/web/plugin-recommendations",
+      "snapshots/web/cordis-tool-round",
+      "snapshots/sdk/desktop-context"
+    ],
+    "per_package": [
+      {
+        "source": "apps/cli",
+        "test_files_nearby": 72,
+        "fixture_files_nearby": 69,
+        "example_tests": [
+          "apps/cli/tests/agent-team-headless.e2e.ts",
+          "apps/cli/tests/args.spec.ts",
+          "apps/cli/tests/built-bin.e2e.ts",
+          "apps/cli/tests/desktop-host.e2e.ts",
+          "apps/cli/tests/dsh-badge.expected.e2e.ts"
+        ]
+      },
+      {
+        "source": "apps/desktop",
+        "test_files_nearby": 182,
+        "fixture_files_nearby": 88,
+        "example_tests": [
+          "apps/desktop/tests/account-backend.spec.ts",
+          "apps/desktop/tests/acl-skill.built.e2e.ts",
+          "apps/desktop/tests/backend-controller.spec.ts",
+          "apps/desktop/tests/background-notice.spec.ts",
+          "apps/desktop/tests/cli-launcher.spec.ts"
+        ]
+      },
+      {
+        "source": "apps/desktop-host",
+        "test_files_nearby": 6,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "apps/desktop-host/tests/authentication.spec.ts",
+          "apps/desktop-host/tests/fatal-diagnostic.spec.ts",
+          "apps/desktop-host/tests/file-drag.spec.ts",
+          "apps/desktop-host/tests/operation-diagnostics.spec.ts",
+          "apps/desktop-host/tests/platform-session.spec.ts"
+        ]
+      },
+      {
+        "source": "apps/desktop-publisher",
+        "test_files_nearby": 14,
+        "fixture_files_nearby": 4,
+        "example_tests": [
+          "apps/desktop-publisher/tests/cos-operation.spec.ts",
+          "apps/desktop-publisher/tests/desktop-auto-update-environment.spec.ts",
+          "apps/desktop-publisher/tests/desktop-package-selection.spec.ts",
+          "apps/desktop-publisher/tests/desktop-publication-failure.spec.ts",
+          "apps/desktop-publisher/tests/desktop-publish-config.spec.ts"
+        ]
+      },
+      {
+        "source": "apps/plugin-market-generator",
+        "test_files_nearby": 5,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "apps/plugin-market-generator/tests/cli.spec.ts",
+          "apps/plugin-market-generator/tests/discovery.spec.ts",
+          "apps/plugin-market-generator/tests/generate.spec.ts",
+          "apps/plugin-market-generator/tests/git.spec.ts",
+          "apps/plugin-market-generator/tests/metrics.spec.ts"
+        ]
+      },
+      {
+        "source": "apps/web",
+        "test_files_nearby": 268,
+        "fixture_files_nearby": 432,
+        "example_tests": [
+          "apps/web/tests/access-confirmation.e2e.ts",
+          "apps/web/tests/account-login.e2e.ts",
+          "apps/web/tests/action-cards-setting.e2e.ts",
+          "apps/web/tests/additional-locales.e2e.ts",
+          "apps/web/tests/agent-preset-authoring.e2e.ts"
+        ]
+      },
+      {
+        "source": "packages/boot/app-boot",
+        "test_files_nearby": 22,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/boot/app-boot/tests/app-boot.spec.ts",
+          "packages/boot/app-boot/tests/bundle-platform.spec.ts",
+          "packages/boot/app-boot/tests/compatibility-preflight.spec.ts",
+          "packages/boot/app-boot/tests/config-dump.spec.ts",
+          "packages/boot/app-boot/tests/config-pattern.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/boot/cmdline",
+        "test_files_nearby": 1,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/boot/cmdline/tests/cmdline.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/boot/config-editor",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "packages/boot/hmr",
+        "test_files_nearby": 10,
+        "fixture_files_nearby": 1,
+        "example_tests": [
+          "packages/boot/hmr/tests/coordination.spec.ts",
+          "packages/boot/hmr/tests/error.spec.ts",
+          "packages/boot/hmr/tests/module-files.spec.ts",
+          "packages/boot/hmr/tests/modules.spec.ts",
+          "packages/boot/hmr/tests/package-manifest-dispatch.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/boot/plugin-manager",
+        "test_files_nearby": 17,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/boot/plugin-manager/tests/build-approval.spec.ts",
+          "packages/boot/plugin-manager/tests/bundle-detail.spec.ts",
+          "packages/boot/plugin-manager/tests/diagnostic.spec.ts",
+          "packages/boot/plugin-manager/tests/git-transport.spec.ts",
+          "packages/boot/plugin-manager/tests/github-connection.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/boot/plugin-market",
+        "test_files_nearby": 12,
+        "fixture_files_nearby": 1,
+        "example_tests": [
+          "packages/boot/plugin-market/tests/built-worker.e2e.ts",
+          "packages/boot/plugin-market/tests/configuration.spec.ts",
+          "packages/boot/plugin-market/tests/detail-files.spec.ts",
+          "packages/boot/plugin-market/tests/detail-reader.spec.ts",
+          "packages/boot/plugin-market/tests/detail-remote.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/bundle/acp-app",
+        "test_files_nearby": 2,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/bundle/acp-app/tests/acp-app.spec.ts",
+          "packages/bundle/acp-app/tests/startup.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/bundle/base",
+        "test_files_nearby": 1,
+        "fixture_files_nearby": 1,
+        "example_tests": [
+          "packages/bundle/base/tests/base.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/bundle/headless",
+        "test_files_nearby": 4,
+        "fixture_files_nearby": 1,
+        "example_tests": [
+          "packages/bundle/headless/tests/headless.spec.ts",
+          "packages/bundle/headless/tests/json-stream.spec.ts",
+          "packages/bundle/headless/tests/startup.spec.ts",
+          "packages/bundle/headless/tests/terminal-failures.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/bundle/sdk-app",
+        "test_files_nearby": 2,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/bundle/sdk-app/tests/sdk-app.spec.ts",
+          "packages/bundle/sdk-app/tests/startup.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/bundle/sdk-minimal",
+        "test_files_nearby": 1,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/bundle/sdk-minimal/tests/sdk-minimal.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/bundle/web-app",
+        "test_files_nearby": 12,
+        "fixture_files_nearby": 1,
+        "example_tests": [
+          "packages/bundle/web-app/tests/browser-defaults.spec.ts",
+          "packages/bundle/web-app/tests/browser-launcher.host.spec.ts",
+          "packages/bundle/web-app/tests/browser-open.host.spec.ts",
+          "packages/bundle/web-app/tests/desktop-office.spec.ts",
+          "packages/bundle/web-app/tests/document-conversion.e2e.ts"
+        ]
+      },
+      {
+        "source": "packages/extensions/cordis-client-runner",
+        "test_files_nearby": 7,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/extensions/cordis-client-runner/tests/api-catalog.client.spec.ts",
+          "packages/extensions/cordis-client-runner/tests/evaluator.client.spec.ts",
+          "packages/extensions/cordis-client-runner/tests/guard.client.spec.ts",
+          "packages/extensions/cordis-client-runner/tests/orchestrator.client.spec.ts",
+          "packages/extensions/cordis-client-runner/tests/plugin.client.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/extensions/cordis-host-runner",
+        "test_files_nearby": 6,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/extensions/cordis-host-runner/tests/composition.spec.ts",
+          "packages/extensions/cordis-host-runner/tests/inspect-registry.spec.ts",
+          "packages/extensions/cordis-host-runner/tests/runner.spec.ts",
+          "packages/extensions/cordis-host-runner/tests/sandbox-context.spec.ts",
+          "packages/extensions/cordis-host-runner/tests/sandbox.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/extensions/creation-recommendations",
+        "test_files_nearby": 4,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/extensions/creation-recommendations/tests/creation.spec.ts",
+          "packages/extensions/creation-recommendations/tests/generated-bundle.spec.ts",
+          "packages/extensions/creation-recommendations/tests/loader-composition.spec.ts",
+          "packages/extensions/creation-recommendations/tests/status-context.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/extensions/plugin-recommendations",
+        "test_files_nearby": 3,
+        "fixture_files_nearby": 1,
+        "example_tests": [
+          "packages/extensions/plugin-recommendations/tests/loader-composition.spec.ts",
+          "packages/extensions/plugin-recommendations/tests/recommendations.spec.ts",
+          "packages/extensions/plugin-recommendations/tests/status-context.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/extensions/tool-cordis",
+        "test_files_nearby": 4,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/extensions/tool-cordis/tests/config.spec.ts",
+          "packages/extensions/tool-cordis/tests/cordis-lifecycle.spec.ts",
+          "packages/extensions/tool-cordis/tests/host.spec.ts",
+          "packages/extensions/tool-cordis/tests/tool.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/extensions/ui-cordis",
+        "test_files_nearby": 4,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/extensions/ui-cordis/tests/card-model.client.spec.ts",
+          "packages/extensions/ui-cordis/tests/inventory.client.spec.ts",
+          "packages/extensions/ui-cordis/tests/status-icons.client.spec.tsx",
+          "packages/extensions/ui-cordis/tests/versioning.client.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/preset/agent-preset",
+        "test_files_nearby": 1,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/preset/agent-preset/tests/skills.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/preset/agent-preset-registry",
+        "test_files_nearby": 6,
+        "fixture_files_nearby": 6,
+        "example_tests": [
+          "packages/preset/agent-preset-registry/tests/composition-inventory.spec.ts",
+          "packages/preset/agent-preset-registry/tests/display.spec.ts",
+          "packages/preset/agent-preset-registry/tests/mount.spec.ts",
+          "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+          "packages/preset/agent-preset-registry/tests/session.spec.ts"
+        ]
+      },
+      {
+        "source": "packages/preset/persona",
+        "test_files_nearby": 1,
+        "fixture_files_nearby": 0,
+        "example_tests": [
+          "packages/preset/persona/tests/persona.spec.ts"
+        ]
+      },
+      {
+        "source": "python/sdk",
+        "test_files_nearby": 26,
+        "fixture_files_nearby": 4,
+        "example_tests": [
+          "python/sdk/tests/test_account_provider_snapshot.py",
+          "python/sdk/tests/test_approval.py",
+          "python/sdk/tests/test_approval_runtime.py",
+          "python/sdk/tests/test_bundled_runtime.py",
+          "python/sdk/tests/test_client.py"
+        ]
+      },
+      {
+        "source": "python/sdk-runtime",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "vendor/cordis",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "vendor/cosmokit",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "vendor/group",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "vendor/hmr",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "vendor/include",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "vendor/loader",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "vendor/logger-console",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "vendor/schemastery",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      },
+      {
+        "source": "vendor/timer",
+        "test_files_nearby": 0,
+        "fixture_files_nearby": 0,
+        "example_tests": []
+      }
+    ]
+  },
+  "compact_fixture_sets": [
+    {
+      "id": "plugin-manager-version-parsing",
+      "priority": "P0",
+      "oracle_type": "pure unit table",
+      "source": {
+        "path": "packages/boot/plugin-manager/tests/versions.spec.ts",
+        "exists": true,
+        "lines": 20,
+        "bytes": 1315
+      },
+      "target_crate": "dsh-boot-plugin-manager",
+      "target_scope": "rust/crates/boot/plugin-manager/src/units/u094a",
+      "covers": [
+        "registry manifest normalization",
+        "semantic version ordering",
+        "malformed pnpm view answers"
+      ],
+      "reuse_plan": "Transcribe only the two compact it() cases into JSON input/output rows; do not copy setup because there is none."
+    },
+    {
+      "id": "plugin-market-index-body-parse",
+      "priority": "P0",
+      "oracle_type": "pure parser fixture",
+      "source": {
+        "path": "packages/boot/plugin-market/tests/parse.spec.ts",
+        "exists": true,
+        "lines": 20,
+        "bytes": 1161
+      },
+      "target_crate": "dsh-boot-plugin-market",
+      "target_scope": "rust/crates/boot/plugin-market/src/units/u099b",
+      "covers": [
+        "UTF-8 validation",
+        "JSON parse failure",
+        "format discriminant",
+        "relative icon URL resolution"
+      ],
+      "reuse_plan": "Reuse the inline byte/body rows as compact fixtures; preserve exact error path/reason strings."
+    },
+    {
+      "id": "preset-composition-inventory",
+      "priority": "P0",
+      "oracle_type": "pure structural fixture",
+      "source": {
+        "path": "packages/preset/agent-preset-registry/tests/composition-inventory.spec.ts",
+        "exists": true,
+        "lines": 27,
+        "bytes": 1452
+      },
+      "target_crate": "dsh-preset-agent-preset-registry",
+      "target_scope": "rust/crates/preset/agent-preset-registry/src/units/u103b",
+      "covers": [
+        "conditional enablement",
+        "ancestor group inheritance",
+        "broken composition reporting"
+      ],
+      "reuse_plan": "Copy the inline definition tree as a small YAML/JSON fixture and compare row order exactly."
+    },
+    {
+      "id": "desktop-locale-cache",
+      "priority": "P0",
+      "oracle_type": "filesystem persistence fixture",
+      "source": {
+        "path": "apps/desktop/tests/locale-cache.spec.ts",
+        "exists": true,
+        "lines": 62,
+        "bytes": 3023
+      },
+      "target_crate": "dsh-app-desktop",
+      "target_scope": "rust/apps/desktop/src/units/u012a",
+      "covers": [
+        "locale-cache persistence",
+        "invalid cache fallback",
+        "nonblocking read/write failures",
+        "shipped locale restoration"
+      ],
+      "reuse_plan": "Extract cache file bytes and expected message strings for zh-CN/ja plus invalid-cache rows; use temporary directories in Rust tests."
+    },
+    {
+      "id": "desktop-host-quit-and-file-drag",
+      "priority": "P1",
+      "oracle_type": "small host behavior specs",
+      "source": [
+        {
+          "path": "apps/desktop-host/tests/quit-inspection.spec.ts",
+          "exists": true,
+          "lines": 104,
+          "bytes": 4843
+        },
+        {
+          "path": "apps/desktop-host/tests/file-drag.spec.ts",
+          "exists": true,
+          "lines": 87,
+          "bytes": 4245
+        }
+      ],
+      "target_crate": "dsh-app-desktop-host",
+      "target_scope": "rust/apps/desktop-host/src/units/u019a",
+      "covers": [
+        "quit inspection state",
+        "drag payload validation",
+        "host process boundary behavior"
+      ],
+      "reuse_plan": "Port only narrow arrange/act/assert rows; keep Electron-facing mocks at the boundary."
+    },
+    {
+      "id": "cordis-dynamic-lifecycle",
+      "priority": "P1",
+      "oracle_type": "integration lifecycle spec",
+      "source": {
+        "path": "packages/extensions/tool-cordis/tests/cordis-lifecycle.spec.ts",
+        "exists": true,
+        "lines": 287,
+        "bytes": 9460
+      },
+      "target_crate": "dsh-extensions-tool-cordis",
+      "target_scope": "rust/crates/extensions/tool-cordis/src/units/u091",
+      "covers": [
+        "dynamic plugin lifecycle",
+        "host/client orchestration",
+        "error surfacing"
+      ],
+      "reuse_plan": "Extract a small sequence of define/approve/run/stop/remove operations and expected states; do not duplicate the 287-line harness wholesale."
+    },
+    {
+      "id": "cordis-ui-status-icons",
+      "priority": "P1",
+      "oracle_type": "client render behavior spec",
+      "source": {
+        "path": "packages/extensions/ui-cordis/tests/status-icons.client.spec.tsx",
+        "exists": true,
+        "lines": 154,
+        "bytes": 8300
+      },
+      "target_crate": "dsh-extensions-ui-cordis",
+      "target_scope": "rust/crates/extensions/ui-cordis/src/units/u098a",
+      "covers": [
+        "status-to-icon mapping",
+        "client render states",
+        "localized labels"
+      ],
+      "reuse_plan": "Convert row/status cases into a compact table; snapshot GPUI semantic output rather than DOM HTML."
+    },
+    {
+      "id": "python-sdk-wire-smoke",
+      "priority": "P1",
+      "oracle_type": "Python black-box contract",
+      "source": [
+        {
+          "path": "python/sdk/tests/test_account_provider_snapshot.py",
+          "exists": true,
+          "lines": 35,
+          "bytes": 1335
+        },
+        {
+          "path": "python/sdk/tests/test_goal_result_text_runtime.py",
+          "exists": true,
+          "lines": 29,
+          "bytes": 1594
+        },
+        {
+          "path": "python/sdk/tests/test_working_directory.py",
+          "exists": true,
+          "lines": 54,
+          "bytes": 2080
+        }
+      ],
+      "target_crate": "dsh-python-sdk",
+      "target_scope": "rust/python/sdk/src/units/u018b",
+      "covers": [
+        "Python-visible result shapes",
+        "runtime resolution",
+        "working-directory behavior"
+      ],
+      "reuse_plan": "Because .py inputs are outside the TS extractor, use these compact tests as independent black-box wire oracles; record request/response JSON rather than migrating Python implementation wholesale."
+    },
+    {
+      "id": "operation-journal-persistence",
+      "priority": "P1",
+      "oracle_type": "append/replay persistence spec",
+      "source": {
+        "path": "apps/desktop/tests/operation-journal.spec.ts",
+        "exists": true,
+        "lines": 115,
+        "bytes": 6356
+      },
+      "target_crate": "dsh-app-desktop",
+      "target_scope": "rust/apps/desktop/src/units/u012a",
+      "covers": [
+        "operation journal persistence",
+        "crash recovery ordering",
+        "diagnostic reporting"
+      ],
+      "reuse_plan": "Extract representative journal entry byte sequences and replay expectations."
+    },
+    {
+      "id": "snapshot-plugin-recommendations-ui",
+      "priority": "P1",
+      "oracle_type": "recorded-session/UI expected output",
+      "source": [
+        {
+          "path": "snapshots/web/plugin-recommendations/snapshot.yml",
+          "exists": true,
+          "lines": 8,
+          "bytes": 173
+        },
+        {
+          "path": "snapshots/web/plugin-recommendations/offered.expected.md",
+          "exists": true,
+          "lines": 8,
+          "bytes": 328
+        },
+        {
+          "path": "snapshots/web/plugin-recommendations/dismissed.expected.md",
+          "exists": true,
+          "lines": 6,
+          "bytes": 255
+        },
+        {
+          "path": "snapshots/web/plugin-recommendations/session.v4.jsonl",
+          "exists": true,
+          "lines": 34,
+          "bytes": 20391
+        }
+      ],
+      "target_crate": "dsh-extensions-plugin-recommendations",
+      "target_scope": "rust/crates/extensions/plugin-recommendations/src/units/u102a",
+      "covers": [
+        "recommended-plugin user-visible copy",
+        "web composition wiring",
+        "session-format v4 replay shape"
+      ],
+      "reuse_plan": "Reuse the two small expected Markdown files verbatim as compact UI oracles; reference the session JSONL and large schema sidecar by path/hash rather than duplicating them."
+    },
+    {
+      "id": "snapshot-cordis-tool-round",
+      "priority": "P1",
+      "oracle_type": "recorded dynamic-Cordis session oracle",
+      "source": [
+        {
+          "path": "snapshots/web/cordis-tool-round/snapshot.yml",
+          "exists": true,
+          "lines": 11,
+          "bytes": 199
+        },
+        {
+          "path": "snapshots/web/cordis-tool-round/session.v3.jsonl",
+          "exists": true,
+          "lines": 53,
+          "bytes": 17945
+        },
+        {
+          "path": "snapshots/web/cordis-tool-round/session.v2.jsonl",
+          "exists": true,
+          "lines": 52,
+          "bytes": 17678
+        }
+      ],
+      "target_crate": "dsh-extensions-tool-cordis",
+      "target_scope": "rust/crates/extensions/tool-cordis/src/units/u091",
+      "covers": [
+        "dynamic Cordis tool sequence",
+        "retired-tool historical session compatibility",
+        "model-visible tool schemas"
+      ],
+      "reuse_plan": "Extract the define/run tool-call sequence and a few schema entries into compact JSON; preserve the historical V3/V2 files by reference for migration coverage."
+    },
+    {
+      "id": "snapshot-desktop-context",
+      "priority": "P2",
+      "oracle_type": "recorded desktop-context composition oracle",
+      "source": [
+        {
+          "path": "snapshots/sdk/desktop-context/snapshot.yml",
+          "exists": true,
+          "lines": 8,
+          "bytes": 136
+        },
+        {
+          "path": "snapshots/sdk/desktop-context/cordis.yml",
+          "exists": true,
+          "lines": 41,
+          "bytes": 1091
+        },
+        {
+          "path": "snapshots/sdk/desktop-context/session.v4.jsonl",
+          "exists": true,
+          "lines": 20,
+          "bytes": 11201
+        },
+        {
+          "path": "snapshots/sdk/desktop-context/system-prompt.expected.md",
+          "exists": true,
+          "lines": 37,
+          "bytes": 5308
+        }
+      ],
+      "target_crate": "dsh-app-desktop",
+      "target_scope": "rust/apps/desktop/src/units/u012a",
+      "covers": [
+        "desktop context prompt projection",
+        "profile composition",
+        "tool-schema exposure"
+      ],
+      "reuse_plan": "Use the small cordis.yml and system-prompt expected output as golden composition evidence; do not duplicate the 41 KiB schema sidecar."
+    },
+    {
+      "id": "agent-preset-settings-remote-contract",
+      "priority": "P0",
+      "oracle_type": "server remote + settings write contract",
+      "source": [
+        {
+          "path": "packages/preset/agent-preset-registry/tests/registry.spec.ts",
+          "lines": 414,
+          "exists": true
+        },
+        {
+          "path": "packages/client/ui-agent-preset/tests/apply.client.spec.ts",
+          "lines": 1636,
+          "exists": true
+        }
+      ],
+      "target_crate": "dsh-preset-agent-preset-registry",
+      "target_scope": "rust/crates/preset/agent-preset-registry/src/units/u103b",
+      "covers": [
+        "agentPresets list/read/select remote contract",
+        "Settings selectedDefault write",
+        "composition inventory and broken preset reporting"
+      ],
+      "reuse_plan": "Extract compact remote request/response rows for list/read/select and the selectedDefault update cases at registry.spec.ts:226-243; do not duplicate the large client spec wholesale."
+    },
+    {
+      "id": "desktop-settings-file-contract",
+      "priority": "P0",
+      "oracle_type": "filesystem settings persistence fixture",
+      "source": [
+        {
+          "path": "apps/desktop/tests/settings-file.spec.ts",
+          "lines": 222,
+          "exists": true
+        },
+        {
+          "path": "apps/desktop/tests/settings.spec.ts",
+          "lines": 84,
+          "exists": true
+        }
+      ],
+      "target_crate": "dsh-app-desktop",
+      "target_scope": "rust/apps/desktop/src/units/u012a",
+      "covers": [
+        "settings.json schema preservation",
+        "independent invalid fields",
+        "atomic save semantics",
+        "desktop update channel persistence"
+      ],
+      "reuse_plan": "Extract compact valid/invalid JSON documents and save/load expected states, including unknown-field preservation and write-failure outcomes."
+    },
+    {
+      "id": "settings-navigation-slot-contract",
+      "priority": "P0",
+      "oracle_type": "slot catalog/settings navigation contract",
+      "source": [
+        {
+          "path": "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+          "lines": 6689,
+          "exists": true
+        }
+      ],
+      "target_crate": "dsh-extensions-cordis-client-runner",
+      "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092",
+      "covers": [
+        "settings.general.item",
+        "settings.section",
+        "settings.section.view",
+        "settings trigger/nav/notice seats",
+        "models/provider-card extension slots"
+      ],
+      "reuse_plan": "Extract a compact slot-key/occupant table for general, models, agent-presets, and plugin-manager entries rather than copying the generated catalog file."
+    }
+  ],
+  "missing_or_weak_oracle_evidence": [
+    "vendor/cordis, vendor/cosmokit, vendor/loader, vendor/schemastery and other vendored packages have zero checked-in package-level tests in this oracle tree; upstream or downstream integration oracles must be added before relying on conversion.",
+    "python/sdk-runtime has zero nearby tests, while all Python implementation files are outside the TS extractor.",
+    "apps/web has many end-to-end tests, but most cover the broad web product rather than isolated plugin-apps-shell conversion units; select narrow oracle slices rather than bulk-copying them.",
+    "Large desktop packaging tests often depend on platform signing/network credentials; use small golden JSON/plans before attempting process integration parity."
+  ],
+  "fixture_rules": [
+    "Keep extracted fixtures small and data-only; cite source path/line rather than duplicating large specs.",
+    "Prefer exact input/output rows for pure parsers and state machines; use black-box wire/event sequences for plugin lifecycle and process boundaries.",
+    "Every Rust conversion unit should name at least one oracle fixture or explicitly record why none exists."
+  ],
+  "product_surface_requirement": "No agent preset, built-in plugin, model/provider, General, or Settings/More parity surface is optional."
+}

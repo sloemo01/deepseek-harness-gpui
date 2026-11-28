@@ -1,0 +1,18 @@
+{
+  "lane": "pipeline-ir-construct-coverage",
+  "status": "complete-with-gaps",
+  "summary": "At baseline gpui-rust-rewrite@57a22bc1c9747bb065bf72aa8a7435697f503641, audited all 3,783 unique .ts/.tsx migration inputs across 8 lanes and empirically validated the unmodified extractor/skeleton on 60 construct-rich files. The pipeline is deterministic scaffolding but not yet an authoritative structured IR: 1,520 export declarations (including 1,461 re-exports and 3,731 named re-export specifiers), 324 export assignments, 2,986 exported variable names, 1,043 generic declarations, 266 decorated nodes, 1,935 interface method signatures, 700 object-literal methods/accessors, 23,328 arrow functions, 110 async generators, and 4,134 expression-nested JSX nodes are absent, raw-only, or materially incomplete. The TSX heuristic misclassifies 41 .ts files and causes 116 parse diagnostics in 2 files. Skeletons additionally omit classes, interface methods, and variable/arrow functions. No production or pipeline files were edited.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/coverage-report.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/gap-matrix.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/patch-recommendations.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/structured-output.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/validation-command-lines.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/validation-ir-analysis.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/scriptkind-heuristic-scan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/construct-inventory.compact.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/pipeline-ir-construct-coverage/oracle-input-scan.json"
+  ],
+  "critical_findings": "Critical extractor gaps: (1) /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:101-102 parses .ts files as TSX when strings contain </ or />, misclassifying 41 files and producing 116 diagnostics in /Users/devin/repos/deepseek-harness/packages/shell/tool-bash-persistent/src/index.ts:405 and /Users/devin/repos/deepseek-harness/packages/shell/tool-pwsh-persistent/src/index.ts:415; (2) export declarations/assignments at /Users/devin/repos/deepseek-harness-gpui/rust/tools/ts2rust-extract.mjs:109-127 are raw-only and omitted from exports[], including 264 re-exported symbols in the 60-file validation set; (3) interface method parameters are absent (0/38 validation methods with params) and skeleton rendering drops those methods entirely. High-severity additional risks include exported variables becoming FirstStatement placeholders, missing generic/decorator/generator metadata, raw-only object and arrow methods, missing constructor parameter-property modifiers, no class skeleton rendering, JSX expression nesting opacity, and zero behavior-test oracle inputs (0/4,144 lane file references)."
+}

@@ -1,0 +1,126 @@
+{
+  "schema": "dsh-vm3-unhandled-constructs-v1",
+  "lane": "ui-foundation",
+  "baseline": "gpui-rust-rewrite@4e26708c6b",
+  "evidence_command": "python3 rust/tools/ts2rust_bundle.py --assignments rust/migration/lanes.json --lane ui-foundation --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/repos/deepseek-harness-gpui --out /tmp/ts2rust-validation-ui-foundation (run from /Users/devin/repos/deepseek-harness-gpui; succeeded, exit 0, no workaround needed)",
+  "findings": [
+    {
+      "id": "SKEL-CLASS-001",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "title": "Classes are extracted into IR but never rendered anywhere in the skeletons",
+      "evidence": "75 ClassDeclaration entries in ts2rust-ir.json with 611 methods/constructors/accessors (e.g. ConnectionAuthentication in packages/client/connection/src/authentication.ts extends Service); ts2rust-skeleton.mjs lines 142-147 only handle InterfaceDeclaration/EnumDeclaration/TypeAliasDeclaration/FunctionDeclaration - no ClassDeclaration branch; zero 'impl' blocks in types.generated.rs/functions.generated.rs",
+      "impact": "Cordis service classes, lifecycle/disposal ownership, and inheritance (extends Service) - the backbone of non-UI packages like dsh-client-connection - have no mechanical starting point",
+      "counts": {"classes": 75, "class_methods": 611}
+    },
+    {
+      "id": "SKEL-VAR-002",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "title": "Variable statements never render into functions.generated.rs; 972 statements (incl. 68 exported arrow-function behaviors) invisible in the function skeleton",
+      "evidence": "ts2rust-extract.mjs line 21 labels VariableStatement nodes as 'FirstStatement' (TypeScript SyntaxKind enum aliasing: FirstStatement === VariableStatement share one enum value); ts2rust-skeleton.mjs functionParts() checks decl.kind === 'VariableStatement' which can never match, and would return null anyway. Examples lost: packages/client/ui-input-trigger/src/core/detect.ts export const detectTrigger; packages/client/ui-primitives/src/DisclosureRow.tsx export const DisclosureRow (React component); packages/client/ui-brand-official/src/client/home-whale/artwork.ts WHALE_ARTWORK",
+      "impact": "All const-arrow exported behaviors, including React function components written as const arrow functions (25 JSX-bearing ones in .tsx files) and all exported constants/assets, have no skeleton coverage",
+      "counts": {"variable_statements": 972, "arrow_function_variables": 68, "tsx_arrow_components": 25}
+    },
+    {
+      "id": "SKEL-IFACE-METHOD-003",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "title": "Interface method signatures are silently dropped: 190 MethodSignature members never render",
+      "evidence": "ts2rust-skeleton.mjs renderInterface() line: 'if (!member.name || member.kind !== \"PropertySignature\") continue' - skips MethodSignature (190) and CallSignature (4) members. Result: 51 of 598 structs (8.5%) render as empty zero-field structs. Examples: ConnectionGenerationState (packages/client/connection/src/client/index.ts, 2 methods), AuthenticationProvider (packages/client/connection/src/rpc.ts), PluginEventsNamespace (packages/client/hmr/src/client/index.ts) all render as 'pub struct X {\\n\\n}'",
+      "impact": "Method-only service contracts - the dominant shape of cordis capability seams in this lane - render as empty structs, erasing the exact API surface the lane must port",
+      "counts": {"method_signatures_dropped": 190, "call_signatures_dropped": 4, "empty_structs": 51, "structs_total": 598}
+    },
+    {
+      "id": "SKEL-GENERICS-004",
+      "severity": "critical",
+      "category": "skeleton/rendering gap",
+      "title": "All generics are stripped: 32 generic interfaces and 80 generic type aliases lose type parameters",
+      "evidence": "ts2rust-skeleton.mjs renderInterface uses upperCamel(decl.name) with no type-parameter handling; rustType() falls through to upperCamel(t.replace(/<.*$/, '')) stripping arguments. Evidence: packages/client/config/src/types.ts line 19 'export interface SyncedConfigRef<T> extends Volatile<T>, ObservableSnapshot<VolatileSnapshot<T>> {}' renders as 'pub struct SyncedConfigRef {\\n\\n}' - no generic param, no heritage. Other victims: RpcRequest/RpcResponse (packages/client/connection/src/rpc.ts), ResourceSnapshot/ResourceProvider (packages/client/resources/src/client/contract.ts), SyncedConfig<C> mapped type (packages/client/config/src/types.ts lines 27-30)",
+      "impact": "The generic core of the connection/rpc/store/resources contracts must be reconstructed entirely by hand; skeleton output is actively misleading (suggests a concrete struct where a generic type constructor exists)",
+      "counts": {"generic_interfaces": 32, "generic_type_aliases": 80}
+    },
+    {
+      "id": "SKEL-HERITAGE-005",
+      "severity": "high",
+      "category": "skeleton/rendering gap",
+      "title": "Interface extends clauses are extracted into IR but never rendered",
+      "evidence": "IR captures heritage arrays (e.g. SyncedConfigRef heritage ['extends Volatile<T>, ObservableSnapshot<VolatileSnapshot<T>>']); renderInterface() has no heritage handling. Inherited members do not appear in the struct fields either",
+      "impact": "Inherited fields must be manually flattened or modeled; silent omission skews field counts and serde shape"
+    },
+    {
+      "id": "EXTRACT-IFACE-METHOD-PARAMS-006",
+      "severity": "high",
+      "category": "extractor coverage gap",
+      "title": "Interface MethodSignature params/returnType not captured in structured form",
+      "evidence": "ts2rust-extract.mjs members() line 88 only extracts params/returnType for ts.isMethodDeclaration - interface members are MethodSignature nodes, so they get only {kind,name,type,optional,readonly}; typeText reads node.type which for a MethodSignature is the return type, so parameter names/types are absent from structured data (still present in the declaration-level 'text' blob)",
+      "impact": "Downstream structured consumers cannot reconstruct method contracts without re-parsing the raw text blob"
+    },
+    {
+      "id": "EXTRACT-MODULE-AUG-007",
+      "severity": "high",
+      "category": "extractor coverage gap",
+      "title": "114 ModuleDeclaration (declare module) entries captured only as opaque text, never rendered",
+      "evidence": "Counter over IR declarations: ModuleDeclaration=114; ts2rust-skeleton.mjs has no ModuleDeclaration branch; moduleBody is a raw text blob. These are cordis declaration-merging augmentations (service/event maps) central to the harness architecture",
+      "impact": "Event maps and service injection contracts - merge-extensible by design - get no structured treatment at all"
+    },
+    {
+      "id": "EXTRACT-TSX-HEURISTIC-008",
+      "severity": "medium",
+      "category": "extractor coverage gap",
+      "title": "Script-kind heuristic parses .ts files as TSX whenever source text contains '</' or '/>' anywhere (including strings/comments)",
+      "evidence": "ts2rust-extract.mjs line 99: const isTsx = relative.endsWith('.tsx') || source.includes('</') || source.includes('/>'). 5 .ts files in this lane flip to TSX: packages/client/remote-connection/src/login-page.ts (HTML template literals at lines 50/151/153), packages/client/ui-input-trigger/src/client/controller.ts, packages/client/ui-input-trigger/src/types.ts (line 145 comment '<skill>name</skill>'), packages/client/ui-primitives/src/code-file-icon-artwork.ts, packages/client/ui-primitives/src/icons/artwork.ts. Parsecheck (typescript parse diagnostics comparison, script in artifact dir parsecheck.mjs) shows 0 diagnostics under both kinds for all 587 files, so no corruption materialized in this lane; however TSX mode forbids <T> type assertions and reparses generic arrow functions, so the heuristic is a latent corruption vector with no parse-error reporting anywhere in the pipeline",
+      "impact": "Latent: any future file combining HTML-in-string with <T> generics or type assertions silently misextracts; the extractor never checks sf.parseDiagnostics, so corruption would not be surfaced",
+      "counts": {"ts_files_flipped_to_tsx": 5, "files_with_parse_diagnostics": 0}
+    },
+    {
+      "id": "EXTRACT-EXPORTS-009",
+      "severity": "low",
+      "category": "extractor coverage gap",
+      "title": "exports[] array loses names for re-export and unnamed declarations",
+      "evidence": "ts2rust-extract.mjs line 125: file.exports.push(declaration.name ?? declaration.kind) - 292 ExportDeclaration entries (e.g. \"export type * from '../types.ts'\" in packages/client/config/src/client/index.ts) record the literal string 'ExportDeclaration' as an export name; 45 ExportAssignment entries likewise",
+      "impact": "Export-surface diffing against the Rust crate public API is unreliable without reparsing"
+    },
+    {
+      "id": "BUNDLE-CSS-010",
+      "severity": "high",
+      "category": "pipeline coverage gap",
+      "title": "All 108 .module.css files are excluded from the bundle though CSS is the dominant styling source for this UI lane",
+      "evidence": "ts2rust_bundle.py: files = [x for x in files if x and x.endswith(('.ts', '.tsx', '.js', '.mjs'))] drops every .css; lanes.json assigns them (e.g. packages/client/locale/src/client/LanguageRow.module.css). 137 lane source files import CSS modules/assets (148 import-site hits). TS2RUST.md step 4 says 'apply exact CSS/locale/assets from the source package' but the pipeline carries none of it",
+      "impact": "Exact visual parity requires manual per-file CSS extraction outside the deterministic pipeline - the largest undocumented manual surface in this lane",
+      "counts": {"css_files_excluded": 108, "css_importing_sources": 137}
+    },
+    {
+      "id": "BUNDLE-TSDOWN-011",
+      "severity": "low",
+      "category": "pipeline coverage gap",
+      "title": "tsdown.config.ts build-config files are extracted as if they were implementation sources",
+      "evidence": "Each package's tsdown.config.ts appears in lanes.json files[] and the IR (e.g. packages/client/config/tsdown.config.ts, 4 lines); they are build tooling, not port surface",
+      "impact": "Noise in metrics/skeletons (~40 files); harmless but inflates file coverage"
+    },
+    {
+      "id": "SKEL-RUSTTYPE-012",
+      "severity": "high",
+      "category": "semantic conversion risk (mechanical)",
+      "title": "rustType() mapping is lossy in systemic ways: number->f64, object literal types ->serde_json::Value, unions only partially unwrapped",
+      "evidence": "ts2rust-skeleton.mjs rustType(): number maps to f64 (wrong for integer ids/counts - lane has none branded as int); inline object types '/^{/' collapse to serde_json::Value (70 of 2220 rendered struct fields are serde_json::Value); union splitting uses naive t.split('|') which breaks on nested unions inside generics/parens; Promise<T> unwrap drops the async boundary marker (only 19 of 1258 rendered fns are async); template-literal/mapped/conditional types all fall to UpperCamel or Value",
+      "impact": "Serde shape of the wire contracts (packages/client/connection rpc-schema.ts, connect-protocol.ts) cannot be trusted from skeleton output; each field needs manual review as TS2RUST.md step 3 acknowledges"
+    },
+    {
+      "id": "SKEL-NOENUM-013",
+      "severity": "info",
+      "category": "verified non-gap",
+      "title": "0 enums in skeleton is correct: lane sources contain zero enum declarations",
+      "evidence": "grep '^\\s*(export\\s+)?(const\\s+)?enum\\s+' over all 587 extracted sources: 0 hits; skeleton enums: 0",
+      "impact": "none - confirms extraction/rendering parity for enums in this lane"
+    },
+    {
+      "id": "EXTRACT-COVERAGE-014",
+      "severity": "info",
+      "category": "verified non-gap",
+      "title": "File extraction coverage is complete: 587/587 assigned TypeScript files extracted with zero failures and zero parse diagnostics",
+      "evidence": "lanes.json ui-foundation: 695 file entries across 40 packages; 108 are .css (excluded by design); 587 TS/TSX files, all present in ts2rust-ir.json files[], no duplicates across packages, 0 missing. IR totals: 73,379 lines / 3,378,003 bytes vs declared lane loc 87,509 (declared loc includes css and counts differently; per-file IR lines sum verified)",
+      "impact": "none - the deterministic extraction front-end is reliable at file granularity for this lane"
+    }
+  ]
+}

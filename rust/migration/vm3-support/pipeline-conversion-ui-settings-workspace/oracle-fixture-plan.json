@@ -1,0 +1,1327 @@
+{
+  "schema": "dsh-vm3-oracle-fixture-plan-v1",
+  "lane": "ui-settings-workspace",
+  "principles": [
+    "Reuse existing TypeScript tests as oracles; do not duplicate large test files into migration artifacts.",
+    "Extract compact input/output pairs for pure validation/formatting functions first.",
+    "For UI, record small render/layout/localization matrices rather than relying on implementation-internal snapshots.",
+    "For effects/process boundaries, record ordered event/registration/disposal/network traces."
+  ],
+  "summary": {
+    "packages": 31,
+    "test_files": 404,
+    "spec_files": 311,
+    "expected_fixture_files": 50,
+    "test_bytes": 4862558,
+    "recorded_snapshot_scenarios": 23,
+    "recorded_snapshot_expected_outputs": 59
+  },
+  "priority_fixtures": [
+    {
+      "priority": 1,
+      "package": "packages/client/file-upload",
+      "oracle_paths": [
+        "packages/client/file-upload/tests/file-upload.client.spec.ts",
+        "packages/client/file-upload/tests/file-upload-http.host.spec.ts"
+      ],
+      "extract": [
+        "successful Blob upload progress ordering",
+        "ReadableStream upload fetch fallback",
+        "abort/cancellation result",
+        "HTTP success/error RemoteResult wire JSON"
+      ]
+    },
+    {
+      "priority": 2,
+      "package": "packages/client/ui-settings",
+      "oracle_paths": [
+        "packages/client/ui-settings/tests/schema.client.spec.ts",
+        "packages/client/ui-settings/tests/config-form.client.spec.ts",
+        "packages/client/ui-settings/tests/config.host.spec.ts"
+      ],
+      "extract": [
+        "settings schema valid/invalid payloads",
+        "config form dirty/apply/reset state transitions",
+        "host persistence round trips"
+      ]
+    },
+    {
+      "priority": 3,
+      "package": "packages/client/ui-schedule",
+      "oracle_paths": [
+        "packages/client/ui-schedule/tests/timing-pickers.client.spec.tsx",
+        "packages/client/ui-schedule/tests/task-tab-bindings.client.spec.ts",
+        "packages/client/ui-schedule/tests/session-schedule-shared.client.spec.tsx"
+      ],
+      "extract": [
+        "timezone/recent-time-zone localStorage payloads",
+        "task-tab binding migration and corruption cases",
+        "schedule creation/editing UI state transitions"
+      ]
+    },
+    {
+      "priority": 4,
+      "package": "packages/client/ui-workspace",
+      "oracle_paths": [
+        "packages/client/ui-workspace/tests/workspaces-service.client.spec.ts",
+        "packages/client/ui-workspace/tests/session-context-menu.client.spec.tsx"
+      ],
+      "extract": [
+        "workspace service operation ordering",
+        "context-menu enablement and invocation outcomes"
+      ]
+    },
+    {
+      "priority": 5,
+      "package": "packages/client/ui-sidebar-right",
+      "oracle_paths": [
+        "packages/client/ui-sidebar-right/tests/stores.client.spec.ts",
+        "packages/client/ui-sidebar-right/tests/service.client.spec.ts"
+      ],
+      "extract": [
+        "store reducer transitions",
+        "sidebar persistence golden JSON",
+        "service registration/disposal order"
+      ]
+    },
+    {
+      "priority": 6,
+      "package": "packages/client/ui-agent-preset",
+      "oracle_paths": [
+        "packages/client/ui-agent-preset/tests/locales.client.spec.ts",
+        "packages/client/ui-agent-preset/tests/components.client.spec.tsx",
+        "packages/client/ui-agent-preset/tests/section-store.client.spec.ts"
+      ],
+      "extract": [
+        "English/Chinese locale key parity",
+        "small component render snapshots",
+        "preset section/seat state transitions"
+      ]
+    }
+  ],
+  "recorded_session_snapshots": [
+    {
+      "scenario": "background-job-list",
+      "relevant_packages": [
+        "packages/client/ui-jobs"
+      ],
+      "files": 3,
+      "bytes": 962,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/background-job-list/running.expected.md",
+        "snapshots/web/background-job-list/settled.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/background-job-list/snapshot.yml"
+    },
+    {
+      "scenario": "changed-files-turn",
+      "relevant_packages": [
+        "packages/client/ui-deliverables"
+      ],
+      "files": 9,
+      "bytes": 72617,
+      "session_inputs": [
+        "snapshots/web/changed-files-turn/session.v3.jsonl",
+        "snapshots/web/changed-files-turn/session.v4.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/changed-files-turn/hover.expected.md",
+        "snapshots/web/changed-files-turn/preparing-edit-content.expected.md",
+        "snapshots/web/changed-files-turn/preparing-edit.expected.md",
+        "snapshots/web/changed-files-turn/preparing-write-content.expected.md",
+        "snapshots/web/changed-files-turn/preparing-write.expected.md",
+        "snapshots/web/changed-files-turn/ui.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/changed-files-turn/snapshot.yml"
+    },
+    {
+      "scenario": "creation-recommendations",
+      "relevant_packages": [
+        "packages/client/ui-plugin-recommendations",
+        "packages/client/ui-agent-preset"
+      ],
+      "files": 11,
+      "bytes": 88050,
+      "session_inputs": [
+        "snapshots/web/creation-recommendations/session.v4.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/creation-recommendations/custom-location.expected.md",
+        "snapshots/web/creation-recommendations/dismissed.expected.md",
+        "snapshots/web/creation-recommendations/expanded.expected.md",
+        "snapshots/web/creation-recommendations/info.expected.md",
+        "snapshots/web/creation-recommendations/location-menu.expected.md",
+        "snapshots/web/creation-recommendations/offered.expected.md",
+        "snapshots/web/creation-recommendations/options.expected.md",
+        "snapshots/web/creation-recommendations/system-prompt.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/creation-recommendations/snapshot.yml"
+    },
+    {
+      "scenario": "default-workspace",
+      "relevant_packages": [
+        "packages/client/ui-workspace"
+      ],
+      "files": 2,
+      "bytes": 1279,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/default-workspace/ui.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/default-workspace/snapshot.yml"
+    },
+    {
+      "scenario": "document-preview",
+      "relevant_packages": [
+        "packages/client/ui-sidebar-documentpreview"
+      ],
+      "files": 5,
+      "bytes": 4674,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/document-preview/applications-no-default.expected.md",
+        "snapshots/web/document-preview/applications.expected.md",
+        "snapshots/web/document-preview/document.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/document-preview/snapshot.yml"
+    },
+    {
+      "scenario": "excel-opc",
+      "relevant_packages": [
+        "packages/client/ui-sidebar-documentpreview"
+      ],
+      "files": 2,
+      "bytes": 1246,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/excel-opc/excel.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/excel-opc/snapshot.yml"
+    },
+    {
+      "scenario": "file-upload-round",
+      "relevant_packages": [
+        "packages/client/file-upload"
+      ],
+      "files": 8,
+      "bytes": 32505,
+      "session_inputs": [
+        "snapshots/web/file-upload-round/session.v2.jsonl",
+        "snapshots/web/file-upload-round/session.v3.jsonl",
+        "snapshots/web/file-upload-round/session.v4.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/file-upload-round/trajectory-status.expected.md",
+        "snapshots/web/file-upload-round/trajectory.expected.md",
+        "snapshots/web/file-upload-round/ui.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/file-upload-round/snapshot.yml"
+    },
+    {
+      "scenario": "minimal-preset",
+      "relevant_packages": [
+        "packages/client/ui-agent-preset"
+      ],
+      "files": 7,
+      "bytes": 16637,
+      "session_inputs": [
+        "snapshots/web/minimal-preset/session.v2.jsonl",
+        "snapshots/web/minimal-preset/session.v3.jsonl",
+        "snapshots/web/minimal-preset/session.v4.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/minimal-preset/system-prompt.expected.md",
+        "snapshots/web/minimal-preset/ui.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/minimal-preset/snapshot.yml"
+    },
+    {
+      "scenario": "navigation-panes",
+      "relevant_packages": [
+        "packages/client/ui-workspace",
+        "packages/client/ui-sidebar"
+      ],
+      "files": 8,
+      "bytes": 26921,
+      "session_inputs": [
+        "snapshots/web/navigation-panes/session.v2.jsonl",
+        "snapshots/web/navigation-panes/session.v3.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/navigation-panes/search-id-results.expected.md",
+        "snapshots/web/navigation-panes/search-results.expected.md",
+        "snapshots/web/navigation-panes/terminal-card.expected.md",
+        "snapshots/web/navigation-panes/timing.expected.md",
+        "snapshots/web/navigation-panes/trajectory.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/navigation-panes/snapshot.yml"
+    },
+    {
+      "scenario": "open-in-app-ssh",
+      "relevant_packages": [
+        "packages/client/ui-open-in-app"
+      ],
+      "files": 2,
+      "bytes": 434,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/open-in-app-ssh/header.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/open-in-app-ssh/snapshot.yml"
+    },
+    {
+      "scenario": "plugin-recommendations",
+      "relevant_packages": [
+        "packages/client/ui-plugin-recommendations"
+      ],
+      "files": 6,
+      "bytes": 71710,
+      "session_inputs": [
+        "snapshots/web/plugin-recommendations/session.v4.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/plugin-recommendations/dismissed.expected.md",
+        "snapshots/web/plugin-recommendations/offered.expected.md",
+        "snapshots/web/plugin-recommendations/system-prompt.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/plugin-recommendations/snapshot.yml"
+    },
+    {
+      "scenario": "present",
+      "relevant_packages": [
+        "packages/client/ui-deliverables"
+      ],
+      "files": 6,
+      "bytes": 82768,
+      "session_inputs": [
+        "snapshots/web/present/session.v2.jsonl",
+        "snapshots/web/present/session.v3.jsonl",
+        "snapshots/web/present/session.v4.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/present/mobile-open.expected.md",
+        "snapshots/web/present/ui.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/present/snapshot.yml"
+    },
+    {
+      "scenario": "present-after-closing-reply",
+      "relevant_packages": [
+        "packages/client/ui-deliverables"
+      ],
+      "files": 3,
+      "bytes": 2709,
+      "session_inputs": [
+        "snapshots/web/present-after-closing-reply/session.v4.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/present-after-closing-reply/ui.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/present-after-closing-reply/snapshot.yml"
+    },
+    {
+      "scenario": "preset-migration",
+      "relevant_packages": [
+        "packages/client/ui-agent-preset"
+      ],
+      "files": 3,
+      "bytes": 1140,
+      "session_inputs": [
+        "snapshots/web/preset-migration/session.1.v2.jsonl",
+        "snapshots/web/preset-migration/session.v2.jsonl"
+      ],
+      "expected_outputs": [],
+      "snapshot_config": "snapshots/web/preset-migration/snapshot.yml"
+    },
+    {
+      "scenario": "pwsh-terminal",
+      "relevant_packages": [
+        "packages/client/ui-sidebar-terminal"
+      ],
+      "files": 4,
+      "bytes": 6548,
+      "session_inputs": [
+        "snapshots/web/pwsh-terminal/session.v2.jsonl",
+        "snapshots/web/pwsh-terminal/session.v3.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/pwsh-terminal/terminal-card.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/pwsh-terminal/snapshot.yml"
+    },
+    {
+      "scenario": "schedule-catalog",
+      "relevant_packages": [
+        "packages/client/ui-schedule"
+      ],
+      "files": 6,
+      "bytes": 58980,
+      "session_inputs": [
+        "snapshots/web/schedule-catalog/session.v2.jsonl",
+        "snapshots/web/schedule-catalog/session.v3.jsonl"
+      ],
+      "expected_outputs": [
+        "snapshots/web/schedule-catalog/catalog.expected.md",
+        "snapshots/web/schedule-catalog/system-prompt.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/schedule-catalog/snapshot.yml"
+    },
+    {
+      "scenario": "sidebar-browser",
+      "relevant_packages": [
+        "packages/client/ui-sidebar-browser"
+      ],
+      "files": 2,
+      "bytes": 656,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/sidebar-browser/browser.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/sidebar-browser/snapshot.yml"
+    },
+    {
+      "scenario": "skill-tool-row",
+      "relevant_packages": [
+        "packages/client/ui-skill"
+      ],
+      "files": 2,
+      "bytes": 7113,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/skill-tool-row/ui.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/skill-tool-row/snapshot.yml"
+    },
+    {
+      "scenario": "subagent-conversation",
+      "relevant_packages": [
+        "packages/client/ui-subagent"
+      ],
+      "files": 11,
+      "bytes": 8220,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/subagent-conversation/branchless.expected.md",
+        "snapshots/web/subagent-conversation/catalog-push.expected.md",
+        "snapshots/web/subagent-conversation/disclosures.expected.md",
+        "snapshots/web/subagent-conversation/fork.expected.md",
+        "snapshots/web/subagent-conversation/nested.expected.md",
+        "snapshots/web/subagent-conversation/sidebar-chat.expected.md",
+        "snapshots/web/subagent-conversation/sidebar.expected.md",
+        "snapshots/web/subagent-conversation/tree.expected.md",
+        "snapshots/web/subagent-conversation/ui-expanded.expected.md",
+        "snapshots/web/subagent-conversation/ui.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/subagent-conversation/snapshot.yml"
+    },
+    {
+      "scenario": "subagent-fork-schedule",
+      "relevant_packages": [
+        "packages/client/ui-schedule",
+        "packages/client/ui-subagent"
+      ],
+      "files": 3,
+      "bytes": 32075,
+      "session_inputs": [
+        "snapshots/web/subagent-fork-schedule/session.1.v4.jsonl",
+        "snapshots/web/subagent-fork-schedule/session.v4.jsonl"
+      ],
+      "expected_outputs": [],
+      "snapshot_config": "snapshots/web/subagent-fork-schedule/snapshot.yml"
+    },
+    {
+      "scenario": "workflow-run",
+      "relevant_packages": [
+        "packages/client/ui-workflow-run"
+      ],
+      "files": 3,
+      "bytes": 1471,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/workflow-run/ui-live.expected.md",
+        "snapshots/web/workflow-run/ui.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/workflow-run/snapshot.yml"
+    },
+    {
+      "scenario": "workspace-management",
+      "relevant_packages": [
+        "packages/client/ui-workspace"
+      ],
+      "files": 4,
+      "bytes": 1116,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/workspace-management/directory-browser.expected.md",
+        "snapshots/web/workspace-management/new-session.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/workspace-management/snapshot.yml"
+    },
+    {
+      "scenario": "workspace-recency",
+      "relevant_packages": [
+        "packages/client/ui-workspace"
+      ],
+      "files": 3,
+      "bytes": 585,
+      "session_inputs": [],
+      "expected_outputs": [
+        "snapshots/web/workspace-recency/manual-blank.expected.md",
+        "snapshots/web/workspace-recency/sidebar.expected.md"
+      ],
+      "snapshot_config": "snapshots/web/workspace-recency/snapshot.yml"
+    }
+  ],
+  "per_package": [
+    {
+      "package": "packages/client/file-upload",
+      "crate": "dsh-client-file-upload",
+      "test_files": 2,
+      "spec_files": 2,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 29728,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/file-upload/tests/file-upload-http.host.spec.ts",
+          "bytes": 6707
+        },
+        {
+          "path": "packages/client/file-upload/tests/file-upload.client.spec.ts",
+          "bytes": 23021
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-agent-preset",
+      "crate": "dsh-client-ui-agent-preset",
+      "test_files": 8,
+      "spec_files": 8,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 150343,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-agent-preset/tests/analytics.client.spec.ts",
+          "bytes": 857
+        },
+        {
+          "path": "packages/client/ui-agent-preset/tests/locales.client.spec.ts",
+          "bytes": 1618
+        },
+        {
+          "path": "packages/client/ui-agent-preset/tests/create-plugin-menu-item.client.spec.tsx",
+          "bytes": 5571
+        },
+        {
+          "path": "packages/client/ui-agent-preset/tests/section-store.client.spec.ts",
+          "bytes": 10852
+        },
+        {
+          "path": "packages/client/ui-agent-preset/tests/settings-store.client.spec.ts",
+          "bytes": 17653
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-agent-team",
+      "crate": "dsh-client-ui-agent-team",
+      "test_files": 6,
+      "spec_files": 6,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 60719,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-agent-team/tests/team-disable-confirmation-callbacks.client.spec.tsx",
+          "bytes": 2547
+        },
+        {
+          "path": "packages/client/ui-agent-team/tests/team-command.client.spec.tsx",
+          "bytes": 5671
+        },
+        {
+          "path": "packages/client/ui-agent-team/tests/browser-plugin.client.spec.ts",
+          "bytes": 7941
+        },
+        {
+          "path": "packages/client/ui-agent-team/tests/team-mode.client.spec.tsx",
+          "bytes": 9710
+        },
+        {
+          "path": "packages/client/ui-agent-team/tests/team-disable-confirmation.client.spec.tsx",
+          "bytes": 9756
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-deliverables",
+      "crate": "dsh-client-ui-deliverables",
+      "test_files": 11,
+      "spec_files": 10,
+      "expected_fixture_files": 0,
+      "helper_files": 1,
+      "test_bytes": 148808,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-deliverables/tests/file-actions.tsx",
+          "bytes": 740
+        },
+        {
+          "path": "packages/client/ui-deliverables/tests/turn-tail-spacing.client.spec.ts",
+          "bytes": 1453
+        },
+        {
+          "path": "packages/client/ui-deliverables/tests/changes-diff.client.spec.ts",
+          "bytes": 3287
+        },
+        {
+          "path": "packages/client/ui-deliverables/tests/presented-file-card.client.spec.tsx",
+          "bytes": 3810
+        },
+        {
+          "path": "packages/client/ui-deliverables/tests/present-row.client.spec.tsx",
+          "bytes": 4671
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-file-actions",
+      "crate": "dsh-client-ui-file-actions",
+      "test_files": 2,
+      "spec_files": 2,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 17166,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-file-actions/tests/plugin-menus.client.spec.ts",
+          "bytes": 3754
+        },
+        {
+          "path": "packages/client/ui-file-actions/tests/files.client.spec.ts",
+          "bytes": 13412
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-file-drag",
+      "crate": "dsh-client-ui-file-drag",
+      "test_files": 2,
+      "spec_files": 2,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 15131,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-file-drag/tests/plugin.client.spec.tsx",
+          "bytes": 5149
+        },
+        {
+          "path": "packages/client/ui-file-drag/tests/transfers.client.spec.ts",
+          "bytes": 9982
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-jobs",
+      "crate": "dsh-client-ui-jobs",
+      "test_files": 3,
+      "spec_files": 3,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 49810,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-jobs/tests/jobs-styles.client.spec.ts",
+          "bytes": 1802
+        },
+        {
+          "path": "packages/client/ui-jobs/tests/browser-plugin.client.spec.ts",
+          "bytes": 6874
+        },
+        {
+          "path": "packages/client/ui-jobs/tests/jobs-section.client.spec.tsx",
+          "bytes": 41134
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-open-in-app",
+      "crate": "dsh-client-ui-open-in-app",
+      "test_files": 11,
+      "spec_files": 11,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 118938,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-open-in-app/tests/file-applications.client.spec.tsx",
+          "bytes": 2691
+        },
+        {
+          "path": "packages/client/ui-open-in-app/tests/file-route-action.client.spec.tsx",
+          "bytes": 4441
+        },
+        {
+          "path": "packages/client/ui-open-in-app/tests/context-menus.client.spec.ts",
+          "bytes": 4499
+        },
+        {
+          "path": "packages/client/ui-open-in-app/tests/open-toast.client.spec.tsx",
+          "bytes": 4845
+        },
+        {
+          "path": "packages/client/ui-open-in-app/tests/controller.client.spec.ts",
+          "bytes": 5503
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-plugin-manager",
+      "crate": "dsh-client-ui-plugin-manager",
+      "test_files": 10,
+      "spec_files": 10,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 409160,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-plugin-manager/tests/sanitize-install-input.client.spec.ts",
+          "bytes": 846
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/tests/settings-link.client.spec.tsx",
+          "bytes": 996
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/tests/touch-styles.client.spec.ts",
+          "bytes": 5131
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/tests/config-ledger.client.spec.ts",
+          "bytes": 5684
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/tests/registry-probe.host.spec.ts",
+          "bytes": 5708
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-plugin-market",
+      "crate": "dsh-client-ui-plugin-market",
+      "test_files": 6,
+      "spec_files": 6,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 83893,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-plugin-market/tests/node-plugin.client.spec.ts",
+          "bytes": 166
+        },
+        {
+          "path": "packages/client/ui-plugin-market/tests/browser-plugin.client.spec.ts",
+          "bytes": 2479
+        },
+        {
+          "path": "packages/client/ui-plugin-market/tests/plugin-detail.client.spec.tsx",
+          "bytes": 4582
+        },
+        {
+          "path": "packages/client/ui-plugin-market/tests/presentation.client.spec.ts",
+          "bytes": 8437
+        },
+        {
+          "path": "packages/client/ui-plugin-market/tests/market-store.client.spec.ts",
+          "bytes": 32672
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-plugin-recommendations",
+      "crate": "dsh-client-ui-plugin-recommendations",
+      "test_files": 2,
+      "spec_files": 2,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 17953,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-plugin-recommendations/tests/browser-plugin.client.spec.tsx",
+          "bytes": 4487
+        },
+        {
+          "path": "packages/client/ui-plugin-recommendations/tests/card.client.spec.tsx",
+          "bytes": 13466
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "test_files": 25,
+      "spec_files": 24,
+      "expected_fixture_files": 0,
+      "helper_files": 1,
+      "test_bytes": 575281,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-schedule/tests/definition.client.spec.ts",
+          "bytes": 869
+        },
+        {
+          "path": "packages/client/ui-schedule/tests/session-link.client.spec.ts",
+          "bytes": 1885
+        },
+        {
+          "path": "packages/client/ui-schedule/tests/recent-time-zones.client.spec.ts",
+          "bytes": 2105
+        },
+        {
+          "path": "packages/client/ui-schedule/tests/new-session-limit.client.spec.tsx",
+          "bytes": 2471
+        },
+        {
+          "path": "packages/client/ui-schedule/tests/clear-ended.client.spec.ts",
+          "bytes": 2997
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-settings",
+      "crate": "dsh-client-ui-settings",
+      "test_files": 7,
+      "spec_files": 7,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 50412,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-settings/tests/config.host.spec.ts",
+          "bytes": 1047
+        },
+        {
+          "path": "packages/client/ui-settings/tests/plugin.client.spec.ts",
+          "bytes": 3289
+        },
+        {
+          "path": "packages/client/ui-settings/tests/while-served.client.spec.ts",
+          "bytes": 3541
+        },
+        {
+          "path": "packages/client/ui-settings/tests/schema.client.spec.ts",
+          "bytes": 5174
+        },
+        {
+          "path": "packages/client/ui-settings/tests/developer-tools.client.spec.ts",
+          "bytes": 5593
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "crate": "dsh-client-ui-settings-account",
+      "test_files": 72,
+      "spec_files": 24,
+      "expected_fixture_files": 48,
+      "helper_files": 0,
+      "test_bytes": 249160,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-settings-account/tests/expected/menu-signed-out-en.txt",
+          "bytes": 24
+        },
+        {
+          "path": "packages/client/ui-settings-account/tests/expected/platform-header-zh.txt",
+          "bytes": 24
+        },
+        {
+          "path": "packages/client/ui-settings-account/tests/expected/menu-en.txt",
+          "bytes": 25
+        },
+        {
+          "path": "packages/client/ui-settings-account/tests/expected/menu-signed-out-zh.txt",
+          "bytes": 25
+        },
+        {
+          "path": "packages/client/ui-settings-account/tests/expected/platform-header-en.txt",
+          "bytes": 25
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-settings-agent-loop",
+      "crate": "dsh-client-ui-settings-agent-loop",
+      "test_files": 3,
+      "spec_files": 3,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 10289,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-settings-agent-loop/tests/card.client.spec.tsx",
+          "bytes": 2950
+        },
+        {
+          "path": "packages/client/ui-settings-agent-loop/tests/controller.client.spec.ts",
+          "bytes": 2979
+        },
+        {
+          "path": "packages/client/ui-settings-agent-loop/tests/apply.client.spec.ts",
+          "bytes": 4360
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-settings-general",
+      "crate": "dsh-client-ui-settings-general",
+      "test_files": 11,
+      "spec_files": 11,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 109215,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-settings-general/tests/settings-root-styles.client.spec.ts",
+          "bytes": 541
+        },
+        {
+          "path": "packages/client/ui-settings-general/tests/config.host.spec.ts",
+          "bytes": 967
+        },
+        {
+          "path": "packages/client/ui-settings-general/tests/section-view.client.spec.tsx",
+          "bytes": 993
+        },
+        {
+          "path": "packages/client/ui-settings-general/tests/section-icon.client.spec.tsx",
+          "bytes": 3913
+        },
+        {
+          "path": "packages/client/ui-settings-general/tests/settings-document-store.client.spec.ts",
+          "bytes": 4371
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-settings-models",
+      "crate": "dsh-client-ui-settings-models",
+      "test_files": 15,
+      "spec_files": 14,
+      "expected_fixture_files": 0,
+      "helper_files": 1,
+      "test_bytes": 372167,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-settings-models/tests/settings-schema.client.ts",
+          "bytes": 409
+        },
+        {
+          "path": "packages/client/ui-settings-models/tests/model-input-types.client.spec.tsx",
+          "bytes": 4466
+        },
+        {
+          "path": "packages/client/ui-settings-models/tests/styles.client.spec.ts",
+          "bytes": 4840
+        },
+        {
+          "path": "packages/client/ui-settings-models/tests/readiness.client.spec.ts",
+          "bytes": 4922
+        },
+        {
+          "path": "packages/client/ui-settings-models/tests/model-list-catalog.client.spec.tsx",
+          "bytes": 5688
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-settings-session-log",
+      "crate": "dsh-client-ui-settings-session-log",
+      "test_files": 3,
+      "spec_files": 2,
+      "expected_fixture_files": 1,
+      "helper_files": 0,
+      "test_bytes": 7399,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-settings-session-log/tests/expected/upload-row.zh.txt",
+          "bytes": 85
+        },
+        {
+          "path": "packages/client/ui-settings-session-log/tests/apply.client.spec.ts",
+          "bytes": 3408
+        },
+        {
+          "path": "packages/client/ui-settings-session-log/tests/upload.client.spec.tsx",
+          "bytes": 3906
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-settings-shell",
+      "crate": "dsh-client-ui-settings-shell",
+      "test_files": 3,
+      "spec_files": 3,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 15246,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-settings-shell/tests/controller.client.spec.ts",
+          "bytes": 4293
+        },
+        {
+          "path": "packages/client/ui-settings-shell/tests/card.client.spec.tsx",
+          "bytes": 5328
+        },
+        {
+          "path": "packages/client/ui-settings-shell/tests/apply.client.spec.ts",
+          "bytes": 5625
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-settings-subagent",
+      "crate": "dsh-client-ui-settings-subagent",
+      "test_files": 3,
+      "spec_files": 3,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 43877,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-settings-subagent/tests/apply.client.spec.ts",
+          "bytes": 5453
+        },
+        {
+          "path": "packages/client/ui-settings-subagent/tests/card.client.spec.tsx",
+          "bytes": 12531
+        },
+        {
+          "path": "packages/client/ui-settings-subagent/tests/controllers.client.spec.ts",
+          "bytes": 25893
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-settings-web-search",
+      "crate": "dsh-client-ui-settings-web-search",
+      "test_files": 4,
+      "spec_files": 4,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 87445,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-settings-web-search/tests/styles.client.spec.ts",
+          "bytes": 1672
+        },
+        {
+          "path": "packages/client/ui-settings-web-search/tests/apply.client.spec.ts",
+          "bytes": 5922
+        },
+        {
+          "path": "packages/client/ui-settings-web-search/tests/card.client.spec.tsx",
+          "bytes": 25970
+        },
+        {
+          "path": "packages/client/ui-settings-web-search/tests/controller.client.spec.ts",
+          "bytes": 53881
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-sidebar",
+      "crate": "dsh-client-ui-sidebar",
+      "test_files": 10,
+      "spec_files": 9,
+      "expected_fixture_files": 1,
+      "helper_files": 0,
+      "test_bytes": 138281,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-sidebar/tests/panel-pins.client.spec.ts",
+          "bytes": 2324
+        },
+        {
+          "path": "packages/client/ui-sidebar/tests/scrollbar-quiet-styles.client.spec.ts",
+          "bytes": 2634
+        },
+        {
+          "path": "packages/client/ui-sidebar/tests/pointer-scrollbars.client.spec.tsx",
+          "bytes": 6292
+        },
+        {
+          "path": "packages/client/ui-sidebar/tests/sidebar-snapshot.client.spec.tsx",
+          "bytes": 6443
+        },
+        {
+          "path": "packages/client/ui-sidebar/tests/apply.client.spec.tsx",
+          "bytes": 9966
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-sidebar-browser",
+      "crate": "dsh-client-ui-sidebar-browser",
+      "test_files": 13,
+      "spec_files": 12,
+      "expected_fixture_files": 0,
+      "helper_files": 1,
+      "test_bytes": 65702,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-sidebar-browser/tests/apply.host.spec.ts",
+          "bytes": 166
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/tests/store.client.spec.ts",
+          "bytes": 995
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/tests/browser-title.client.spec.tsx",
+          "bytes": 1208
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/tests/browser-frame.client.spec.ts",
+          "bytes": 2326
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/tests/electron-frame.client.spec.ts",
+          "bytes": 2797
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-sidebar-documentpreview",
+      "crate": "dsh-client-ui-sidebar-documentpreview",
+      "test_files": 88,
+      "spec_files": 58,
+      "expected_fixture_files": 0,
+      "helper_files": 30,
+      "test_bytes": 625576,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/tests/fixtures/office-cache.patch.yml",
+          "bytes": 81
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/tests/fuzz/README.i18n.yaml",
+          "bytes": 704
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/tests/excel-opc-fixture.ts",
+          "bytes": 723
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/tests/excel-xml-fixture.ts",
+          "bytes": 749
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/tests/pdf-worker.fixture.mjs",
+          "bytes": 749
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-sidebar-files",
+      "crate": "dsh-client-ui-sidebar-files",
+      "test_files": 24,
+      "spec_files": 19,
+      "expected_fixture_files": 0,
+      "helper_files": 5,
+      "test_bytes": 287864,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-sidebar-files/tests/files-title.client.spec.tsx",
+          "bytes": 945
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/tests/tree-fixture.client.tsx",
+          "bytes": 1710
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/tests/definition.client.spec.ts",
+          "bytes": 2176
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/tests/file-tree-interactions.client.spec.tsx",
+          "bytes": 2909
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/tests/file-tree-factory.client.spec.tsx",
+          "bytes": 3117
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-sidebar-right",
+      "crate": "dsh-client-ui-sidebar-right",
+      "test_files": 21,
+      "spec_files": 20,
+      "expected_fixture_files": 0,
+      "helper_files": 1,
+      "test_bytes": 298746,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-sidebar-right/tests/tab-menu-content.client.spec.tsx",
+          "bytes": 1078
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/tests/guide-pins.client.spec.ts",
+          "bytes": 2260
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/tests/sidebar-right-styles.client.spec.ts",
+          "bytes": 2930
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/tests/controller-harness.client.ts",
+          "bytes": 2989
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/tests/close-focus.client.spec.ts",
+          "bytes": 3224
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-sidebar-terminal",
+      "crate": "dsh-client-ui-sidebar-terminal",
+      "test_files": 8,
+      "spec_files": 8,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 64174,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-sidebar-terminal/tests/bundle-split.client.spec.ts",
+          "bytes": 1375
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/tests/terminal-cursor.client.spec.ts",
+          "bytes": 2567
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/tests/cleanup.client.spec.tsx",
+          "bytes": 3191
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/tests/terminal-theme.client.spec.ts",
+          "bytes": 3582
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/tests/recovery.client.spec.tsx",
+          "bytes": 3979
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-skill",
+      "crate": "dsh-client-ui-skill",
+      "test_files": 4,
+      "spec_files": 4,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 42296,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-skill/tests/skill-row-styles.client.spec.ts",
+          "bytes": 1735
+        },
+        {
+          "path": "packages/client/ui-skill/tests/user-text-rules.client.spec.ts",
+          "bytes": 4023
+        },
+        {
+          "path": "packages/client/ui-skill/tests/skill-row.client.spec.tsx",
+          "bytes": 7992
+        },
+        {
+          "path": "packages/client/ui-skill/tests/browser-plugin.client.spec.ts",
+          "bytes": 28546
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-subagent",
+      "crate": "dsh-client-ui-subagent",
+      "test_files": 4,
+      "spec_files": 4,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 118101,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-subagent/tests/session-drop.client.spec.tsx",
+          "bytes": 10848
+        },
+        {
+          "path": "packages/client/ui-subagent/tests/browser-plugin.client.spec.ts",
+          "bytes": 11021
+        },
+        {
+          "path": "packages/client/ui-subagent/tests/sidebar-chat.client.spec.tsx",
+          "bytes": 13712
+        },
+        {
+          "path": "packages/client/ui-subagent/tests/conversation-ui.client.spec.tsx",
+          "bytes": 82520
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-workflow-run",
+      "crate": "dsh-client-ui-workflow-run",
+      "test_files": 2,
+      "spec_files": 2,
+      "expected_fixture_files": 0,
+      "helper_files": 0,
+      "test_bytes": 46283,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-workflow-run/tests/panel-styles.client.spec.ts",
+          "bytes": 2275
+        },
+        {
+          "path": "packages/client/ui-workflow-run/tests/workflow-run.client.spec.tsx",
+          "bytes": 44008
+        }
+      ]
+    },
+    {
+      "package": "packages/client/ui-workspace",
+      "crate": "dsh-client-ui-workspace",
+      "test_files": 21,
+      "spec_files": 18,
+      "expected_fixture_files": 0,
+      "helper_files": 3,
+      "test_bytes": 553395,
+      "smallest_reusable_fixtures": [
+        {
+          "path": "packages/client/ui-workspace/tests/menu-button.tsx",
+          "bytes": 596
+        },
+        {
+          "path": "packages/client/ui-workspace/tests/section-scroller.client.ts",
+          "bytes": 764
+        },
+        {
+          "path": "packages/client/ui-workspace/tests/config.host.spec.ts",
+          "bytes": 1092
+        },
+        {
+          "path": "packages/client/ui-workspace/tests/session-context-menu.client.spec.tsx",
+          "bytes": 1491
+        },
+        {
+          "path": "packages/client/ui-workspace/tests/session-status.client.ts",
+          "bytes": 1505
+        }
+      ]
+    }
+  ]
+}

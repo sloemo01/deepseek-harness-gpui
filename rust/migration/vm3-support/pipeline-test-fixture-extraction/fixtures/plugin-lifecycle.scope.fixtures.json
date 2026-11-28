@@ -1,0 +1,116 @@
+{
+  "schema": "dsh-conversion-fixtures/v1",
+  "domain": "plugin-lifecycle",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rewrite_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+  "target": {
+    "lane": "core-runtime",
+    "crate": "dsh-core-scope",
+    "target": "rust/crates/core/scope",
+    "unit": "rust/crates/core/scope/src/units/u041a"
+  },
+  "fixtures": [
+    {
+      "id": "plugin.scope.ordered-composite-teardown",
+      "oracle_test_path": "packages/core/scope/tests/scope.spec.ts",
+      "oracle_lines": [
+        74,
+        89
+      ],
+      "behavior": "A generator effect containing an exposed raw scope disposer tears down in exact reverse composite order: inner cleanup, nested scope cleanup, outer cleanup.",
+      "input": {
+        "effectOrder": [
+          "outer-cleanup-registration",
+          "nested-scope-registration",
+          "rawDispose-yield",
+          "inner-cleanup-registration"
+        ]
+      },
+      "expected_evidence": {
+        "teardownOrder": [
+          "inner",
+          "scope",
+          "outer"
+        ]
+      },
+      "rust_validation_surface": "scope/fiber disposal integration test in rust/crates/core/scope/src/units/u041a",
+      "conversion_mode": "transliterated",
+      "determinism": "single deterministic disposal sequence",
+      "extraction_notes": "depends on Cordis effect/fiber lifecycle semantics"
+    },
+    {
+      "id": "plugin.scope.targeted-event-routing",
+      "oracle_test_path": "packages/core/scope/tests/scope.spec.ts",
+      "oracle_lines": [
+        93,
+        109
+      ],
+      "behavior": "scopeTarget routes scoped emissions to the matching scope plus global listeners, never to sibling scopes.",
+      "input": {
+        "listeners": [
+          "global",
+          "A",
+          "B"
+        ],
+        "emissions": [
+          {
+            "key": "A",
+            "value": "a"
+          },
+          {
+            "key": "B",
+            "value": "b"
+          },
+          {
+            "key": null,
+            "value": "none"
+          }
+        ]
+      },
+      "expected_evidence": {
+        "heard": [
+          "global:a",
+          "A:a",
+          "global:b",
+          "B:b",
+          "global:none"
+        ]
+      },
+      "rust_validation_surface": "scoped event dispatcher test in rust/crates/core/scope/src/units/u041a",
+      "conversion_mode": "transliterated",
+      "determinism": "synchronous emit order",
+      "extraction_notes": "event ordering is part of the contract"
+    },
+    {
+      "id": "plugin.scope.parent-chain-cycle-rejection",
+      "oracle_test_path": "packages/core/scope/tests/scope.spec.ts",
+      "oracle_lines": [
+        157,
+        171
+      ],
+      "behavior": "Scope parent links walk child to root and reject self or ancestor cycles.",
+      "input": {
+        "keys": [
+          "agent",
+          "preset"
+        ],
+        "parent": {
+          "agent": "preset"
+        }
+      },
+      "expected_evidence": {
+        "scopeChainOfAgent": [
+          "agent",
+          "preset"
+        ],
+        "scopeParentOfPreset": null,
+        "bindPresetToAgent": "throws /cycle/",
+        "bindPresetToPreset": "throws /cycle/"
+      },
+      "rust_validation_surface": "scope parent graph unit test in rust/crates/core/scope/src/units/u041a",
+      "conversion_mode": "directly executable",
+      "determinism": "pure graph operation after minting",
+      "extraction_notes": "identity keys can be represented by indices or opaque ids in Rust"
+    }
+  ]
+}
