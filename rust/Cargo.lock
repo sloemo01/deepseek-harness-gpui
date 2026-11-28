@@ -2195,6 +2195,7 @@ dependencies = [
  "dsh-client-connection-trust",
  "dsh-client-file-upload",
  "dsh-client-web",
+ "dsh-cordis",
  "dsh-core",
  "dsh-core-agent-default-model",
  "dsh-core-agent-loop",
@@ -3738,6 +3739,8 @@ dependencies = [
 name = "dsh-core-tools"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
+ "dsh-cordis",
  "dsh-core",
  "dsh-core-agent",
  "dsh-core-scope",
@@ -3745,6 +3748,7 @@ dependencies = [
  "dsh-llm-llm",
  "dsh-prelude",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
