@@ -16,6 +16,10 @@ dsh-host = { path = "../../crates/host" }
 dsh-host-authentication-token = { path = "../../crates/host/authentication-token" }
 dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
+dsh-host-directory-picker-auto = { path = "../../crates/host/directory-picker-auto" }
+dsh-host-directory-picker-browse = { path = "../../crates/host/directory-picker-browse" }
+dsh-host-directory-picker-native = { path = "../../crates/host/directory-picker-native" }
+dsh-util-native-command = { path = "../../crates/util/native-command" }
 dsh-core = { path = "../../crates/core" }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
