@@ -2326,6 +2326,7 @@ dependencies = [
  "dsh-preset-persona",
  "dsh-sandbox-sandbox",
  "dsh-sandbox-sandbox-local",
+ "dsh-sandbox-sandbox-policy",
  "dsh-session-session-checkpoint-policy",
  "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",
@@ -2482,8 +2483,13 @@ dependencies = [
  "dsh-core-session",
  "dsh-core-system-prompt",
  "dsh-core-tools",
+ "dsh-interaction-permission-presets",
+ "dsh-interaction-user-approval",
  "dsh-prelude",
+ "dsh-sandbox-sandbox",
+ "dsh-sandbox-sandbox-policy",
  "dsh-session-session-persistence",
+ "dsh-session-session-projection",
  "dsh-vendor-loader",
  "serde",
  "serde_json",
@@ -3814,11 +3820,13 @@ dependencies = [
  "dsh-prelude",
  "futures",
  "libc",
+ "rowan",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
+ "yaml-edit",
  "yaml-rust2",
 ]
 
@@ -5487,8 +5495,11 @@ dependencies = [
 name = "dsh-sandbox-sandbox-policy"
 version = "0.0.0"
 dependencies = [
+ "dsh-core-agent",
+ "dsh-core-session",
  "dsh-prelude",
  "dsh-sandbox-sandbox",
+ "dsh-session-session-projection",
 ]
 
 [[package]]

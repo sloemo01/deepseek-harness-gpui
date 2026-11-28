@@ -28,6 +28,7 @@ dsh-jobs-jobs-local = { path = "../../jobs/jobs-local" }
 dsh-jobs-tool-jobs = { path = "../../jobs/tool-jobs" }
 dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
 dsh-sandbox-sandbox-local = { path = "../../sandbox/sandbox-local" }
+dsh-sandbox-sandbox-policy = { path = "../../sandbox/sandbox-policy" }
 dsh-shell-shell = { path = "../../shell/shell" }
 dsh-shell-bash-sandbox = { path = "../../shell/bash-sandbox" }
 dsh-shell-pwsh-sandbox = { path = "../../shell/pwsh-sandbox" }
