@@ -117,6 +117,10 @@ pub struct SidebarRightLayout {
     #[serde(default)]
     pub fullscreen: bool,
     pub width: f32,
+    /// Whether `width` is a user drag result. The oracle's first-open width is
+    /// 45% of the frame; only a drag freezes an explicit pixel preference.
+    #[serde(default)]
+    pub width_customized: bool,
     pub primary: SidebarPaneState,
     pub secondary: Option<SidebarPaneState>,
     /// Primary pane's share of the two-pane horizontal split. The oracle
@@ -131,9 +135,12 @@ pub struct SidebarRightLayout {
 impl Default for SidebarRightLayout {
     fn default() -> Self {
         Self {
-            expanded: true,
+            // Dockkit starts collapsed and empty; the first expansion seeds
+            // the registered default page, never an unasked-for hidden page.
+            expanded: false,
             fullscreen: false,
             width: DEFAULT_WIDTH,
+            width_customized: false,
             primary: SidebarPaneState::new("primary", SidebarPaneKind::Primary),
             secondary: None,
             split_ratio: default_split_ratio(),
