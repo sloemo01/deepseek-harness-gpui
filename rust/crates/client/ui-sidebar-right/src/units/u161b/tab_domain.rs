@@ -456,7 +456,7 @@ mod tests {
 
     #[test]
     fn navigation_steps_revision_even_for_equal_values() {
-        let calls = Rc::new(RefCell::new(Vec::new()));
+        let calls = Rc::new(RefCell::new(Vec::<(String, String, String)>::new()));
         let navigator = Rc::new(NavigatorCallbacks {
             open_resource: Rc::new({
                 let calls = Rc::clone(&calls);
