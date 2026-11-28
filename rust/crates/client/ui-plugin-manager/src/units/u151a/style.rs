@@ -159,19 +159,22 @@ pub mod cards {
 /// Detail document chrome and row list.
 pub mod detail {
     pub const TOP_INSET: f32 = super::page::TOP_INSET;
-    pub const HEAD_GAP: f32 = 16.0;
+    pub const HEAD_GAP: f32 = 12.0;
+    pub const HEAD_TOP_MARGIN: f32 = 32.0;
     pub const ACTIONS_GAP: f32 = 16.0;
-    pub const MAIN_GAP: f32 = 4.0;
+    pub const MAIN_TOP_MARGIN: f32 = 20.0;
+    pub const MAIN_GAP: f32 = 8.0;
     pub const TITLE_FONT: f32 = 20.0;
     pub const TITLE_LINE: f32 = 28.0;
-    pub const DESCRIPTION_FONT: f32 = 13.0;
-    pub const DESCRIPTION_LINE: f32 = 20.0;
-    pub const NAME_FONT: f32 = 12.5;
+    pub const DESCRIPTION_FONT: f32 = 14.0;
+    pub const DESCRIPTION_LINE: f32 = 22.0;
+    pub const NAME_FONT: f32 = 12.0;
     pub const NAME_LINE: f32 = 18.0;
+    pub const SECTIONS_TOP_MARGIN: f32 = 32.0;
     pub const SECTIONS_GAP: f32 = 32.0;
     pub const SECTION_GAP: f32 = 12.0;
     pub const SECTION_TITLE_FONT: f32 = 14.0;
-    pub const SECTION_TITLE_LINE: f32 = 22.0;
+    pub const SECTION_TITLE_LINE: f32 = 20.0;
     pub const SECTION_COUNT_FONT: f32 = 12.0;
     pub const SECTION_COUNT_LINE: f32 = 18.0;
     pub const ROW_BORDER: f32 = 0.5;
