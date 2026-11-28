@@ -19,9 +19,9 @@ use dsh_core_agent_loop::units::u029a::{
 use dsh_core_agent_loop::{
     AgentLoop, AssistantFrame, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
     PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction, RequestErrorHookInput,
-    RequestHeader, RequestHookInput, RequestRetryPolicy, StepPosition, StepTools, StreamChunk,
-    ToolDefinition, ToolError, ToolOutcome, ToolRequest, ToolResolver, ToolResult, TurnEndReason,
-    TurnError, TurnEvent, TurnHooks, TurnInput, TurnSession, TurnStoppingHookInput,
+    RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk, ToolDefinition,
+    ToolError, ToolOutcome, ToolRequest, ToolResolver, ToolResult, TurnEndReason, TurnError,
+    TurnEvent, TurnHooks, TurnInput, TurnSession, TurnStoppingHookInput,
 };
 use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
 use dsh_core_system_prompt::units::u042a::{
@@ -39,7 +39,6 @@ use dsh_llm_llm::chat_completions::{
     ChatApiKey, ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason,
     ProviderError, ProviderErrorKind, RetryPolicy,
 };
-use dsh_llm_llm::units::u085a::{LlmFailure, ResolvedRetryPolicy, resolve_retry_policy_json};
 use dsh_prelude::async_trait;
 use dsh_prelude::futures::channel::mpsc;
 use dsh_prelude::futures::{SinkExt, StreamExt, stream};
@@ -495,107 +494,9 @@ impl AssistantFrameHub {
     }
 }
 
-fn retry_policy_key(policy: &ResolvedRetryPolicy) -> String {
-    match policy {
-        ResolvedRetryPolicy::Normal {
-            max_retries,
-            retryable_codes,
-            initial_delay_ms,
-            max_delay_ms,
-            jitter_ratio,
-        } => {
-            let mut codes = retryable_codes.clone();
-            codes.sort();
-            json!([
-                "normal",
-                max_retries,
-                codes,
-                initial_delay_ms,
-                max_delay_ms,
-                jitter_ratio,
-            ])
-            .to_string()
-        }
-        ResolvedRetryPolicy::Always {
-            initial_delay_ms,
-            max_delay_ms,
-            jitter_ratio,
-        } => json!(["always", initial_delay_ms, max_delay_ms, jitter_ratio,]).to_string(),
-    }
-}
-
-fn retry_state_key(provider: &str, policy_key: &str) -> String {
-    json!([provider, policy_key]).to_string()
-}
-
-fn retry_local_delay(policy: &ResolvedRetryPolicy, retry: u32) -> u64 {
-    let backoff = policy.backoff();
-    let exponent = retry.saturating_sub(1).min(1024);
-    let exponential = (backoff.initial_delay_ms as u128)
-        .saturating_mul(1u128 << exponent.min(63))
-        .min(backoff.max_delay_ms as u128) as f64;
-    let jitter = 1.0 - backoff.jitter_ratio + 2.0 * backoff.jitter_ratio * rand::random::<f64>();
-    (exponential * jitter).min(backoff.max_delay_ms).round() as u64
-}
-
-fn failure_as_llm(failure: &Failure) -> LlmFailure {
-    LlmFailure {
-        message: failure.message.clone(),
-        code: failure.code.clone(),
-        status: failure.provider.status.map(f64::from),
-        provider_retry_after_ms: failure.provider.provider_retry_after_ms.map(|v| v as f64),
-        request_id: failure
-            .provider
-            .request_id
-            .clone()
-            .map(dsh_llm_llm::units::u085a::ProviderRequestId::from),
-        offload_images: failure.provider.offload_images.map(|v| v as f64),
-    }
-}
-
-struct RetryScan {
-    retry: u32,
-    retry_id: Option<String>,
-}
-
-fn scan_retry_state(agent: &Agent, provider: &str, policy_key: &str) -> RetryScan {
-    let key = retry_state_key(provider, policy_key);
-    let mut scan = RetryScan {
-        retry: 0,
-        retry_id: None,
-    };
-    for event in agent.events() {
-        if event.kind == "step/start" || event.kind == "turn/end" {
-            scan.retry = 0;
-            scan.retry_id = None;
-            continue;
-        }
-        if event.kind != "llm/retry" {
-            continue;
-        }
-        let data = &event.data;
-        let event_key = retry_state_key(
-            data.get("provider").and_then(Value::as_str).unwrap_or(""),
-            data.get("policyKey").and_then(Value::as_str).unwrap_or(""),
-        );
-        if event_key != key {
-            continue;
-        }
-        scan.retry = scan
-            .retry
-            .max(data.get("retry").and_then(Value::as_u64).unwrap_or(0) as u32);
-        if scan.retry_id.is_none()
-            && let Some(id) = data.get("retryId").and_then(Value::as_str)
-        {
-            scan.retry_id = Some(id.to_owned());
-        }
-    }
-    scan
-}
-
-/// Production request-error recovery equivalent to the oracle llm-retry listener.
+/// Production request-error recovery delegated to the oracle llm-retry executor.
 struct DurableRequestRetryListener {
-    agent: Arc<Agent>,
+    executor: dsh_llm_llm_retry::LlmRetryExecutor,
 }
 
 #[async_trait]
@@ -605,102 +506,7 @@ impl RequestErrorListener for DurableRequestRetryListener {
         input: RequestErrorHookInput,
         next: RequestErrorNext,
     ) -> Result<Option<RequestErrorAction>, Failure> {
-        let mut next = Some(next);
-        let Some(policy_value) = input.retry_policy.clone() else {
-            return next.expect("request-error continuation").run().await;
-        };
-        let policy = resolve_retry_policy_json(Some(&policy_value), "retryPolicy")
-            .map_err(|error| failure("INVALID_RETRY_POLICY", error.to_string()))?;
-        if input.signal.cause().is_some() {
-            return Ok(None);
-        }
-        if matches!(policy, ResolvedRetryPolicy::Always { .. }) {
-            let downstream = next.take().expect("request-error continuation").run().await;
-            if let Ok(Some(action)) = downstream {
-                return Ok(Some(action));
-            }
-        } else if let ResolvedRetryPolicy::Normal {
-            retryable_codes, ..
-        } = &policy
-        {
-            if !retryable_codes.contains(&input.failure.code) {
-                return next.expect("request-error continuation").run().await;
-            }
-        }
-
-        let policy_key = retry_policy_key(&policy);
-        let previous = scan_retry_state(&self.agent, &input.provider, &policy_key);
-        if let ResolvedRetryPolicy::Normal { max_retries, .. } = &policy
-            && f64::from(previous.retry) >= *max_retries
-        {
-            return next.expect("request-error continuation").run().await;
-        }
-        let retry = previous.retry + 1;
-        let retry_id = previous
-            .retry_id
-            .unwrap_or_else(|| Uuid::new_v4().to_string());
-        let llm_failure = failure_as_llm(&input.failure);
-        let provider_delay = llm_failure
-            .provider_retry_after_ms
-            .filter(|delay| delay.is_finite() && *delay > 0.0);
-        let max_delay_ms = policy.backoff().max_delay_ms;
-        let delay_ms = if let Some(provider_delay) = provider_delay {
-            if provider_delay > max_delay_ms {
-                if matches!(policy, ResolvedRetryPolicy::Normal { .. }) {
-                    return next.expect("request-error continuation").run().await;
-                }
-                retry_local_delay(&policy, retry)
-            } else {
-                provider_delay.ceil() as u64
-            }
-        } else {
-            retry_local_delay(&policy, retry)
-        };
-        let failure_json = dsh_prelude::serde_json::to_value(&llm_failure)
-            .map_err(|error| failure("RETRY_EVENT_SERIALIZATION_FAILED", error.to_string()))?;
-        let mut event = Map::new();
-        event.insert("retryId".into(), retry_id.clone().into());
-        event.insert("turn".into(), input.position.turn.into());
-        event.insert("step".into(), input.position.step.into());
-        event.insert("provider".into(), input.provider.clone().into());
-        event.insert(
-            "mode".into(),
-            match &policy {
-                ResolvedRetryPolicy::Normal { .. } => "normal",
-                ResolvedRetryPolicy::Always { .. } => "always",
-            }
-            .into(),
-        );
-        event.insert("policyKey".into(), policy_key.into());
-        event.insert("retry".into(), retry.into());
-        if let ResolvedRetryPolicy::Normal { max_retries, .. } = &policy {
-            event.insert("maxRetries".into(), (*max_retries).into());
-        }
-        event.insert("delayMs".into(), delay_ms.into());
-        event.insert("failure".into(), failure_json);
-        self.agent
-            .append_event("llm/retry", Value::Object(event))
-            .map_err(session_failure)?;
-        let waited = tokio::select! {
-            biased;
-            _ = input.signal.cancelled() => false,
-            _ = tokio::time::sleep(std::time::Duration::from_millis(delay_ms)) => true,
-        };
-        if !waited {
-            return Ok(None);
-        }
-        self.agent
-            .append_event(
-                "llm/retry-started",
-                json!({
-                    "retryId": retry_id,
-                    "turn": input.position.turn,
-                    "step": input.position.step,
-                    "retry": retry,
-                }),
-            )
-            .map_err(session_failure)?;
-        Ok(Some(RequestErrorAction::Retry))
+        self.executor.recover(input, next.run()).await
     }
 }
 
@@ -1666,19 +1472,13 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
         Ok(Box::new(OpenAiPreparedModel {
             route: route.clone(),
             client: Arc::new(client),
-            retry: self.retry,
         }))
-    }
-
-    fn retry_policy(&self, provider: &str) -> Option<RequestRetryPolicy> {
-        (provider == self.provider).then(RequestRetryPolicy::default_normal)
     }
 }
 
 struct OpenAiPreparedModel {
     route: ModelRoute,
     client: Arc<ChatCompletions>,
-    retry: RetryPolicy,
 }
 
 fn block_text(block: &Value) -> Option<String> {
@@ -1777,15 +1577,7 @@ impl PreparedModel for OpenAiPreparedModel {
     }
 
     fn retry_policy(&self) -> Option<Value> {
-        Some(json!({
-            "mode": "normal",
-            "maxRetries": self.retry.max_retries,
-            "backoff": {
-                "initialDelayMs": self.retry.initial_delay.as_millis() as u64,
-                "maxDelayMs": self.retry.max_delay.as_millis() as u64,
-                "jitterRatio": self.retry.jitter_ratio,
-            },
-        }))
+        Some(json!({ "mode": "normal" }))
     }
 
     fn stream(
@@ -2278,7 +2070,7 @@ impl AgentTurnComposer {
         let retry_registration = hooks.register_request_error(
             Some(agent.scope_key()),
             Arc::new(DurableRequestRetryListener {
-                agent: agent.clone(),
+                executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
             }),
         );
         let last_turn = agent.turn_boundary().last_turn;
