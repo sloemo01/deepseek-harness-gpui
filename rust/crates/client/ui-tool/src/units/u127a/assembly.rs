@@ -26,16 +26,43 @@ pub fn assemble_tool_row(
     expanded: bool,
     t: &TranslateFn<'_>,
 ) -> ToolRowRenderModel {
+    assemble_tool_row_with_ask_inputs(
+        block,
+        tool_name,
+        session_cwd,
+        home,
+        locale,
+        expanded,
+        None,
+        t,
+    )
+}
+
+/// Assemble a row with the current user-question projection facts. Callers
+/// without that projection use [`assemble_tool_row`], matching a composition
+/// whose projection has no entries for the call.
+#[allow(clippy::too_many_arguments)]
+pub fn assemble_tool_row_with_ask_inputs(
+    block: &ToolCallBlock,
+    tool_name: &str,
+    session_cwd: Option<&str>,
+    home: Option<&str>,
+    locale: &str,
+    expanded: bool,
+    ask_inputs: Option<&AskQuestionInputs>,
+    t: &TranslateFn<'_>,
+) -> ToolRowRenderModel {
     let base = tool_row_model(tool_name, block, session_cwd, home, None);
-    let ask = (tool_name == "ask_user_question").then(|| {
-        ask_question_row_model(
-            block.call_id(),
-            tool_name,
-            block,
-            &AskQuestionInputs::default(),
-            t,
-        )
-    });
+    let default_ask_inputs;
+    let ask_inputs = match ask_inputs {
+        Some(inputs) => inputs,
+        None => {
+            default_ask_inputs = AskQuestionInputs::default();
+            &default_ask_inputs
+        }
+    };
+    let ask = (tool_name == "ask_user_question")
+        .then(|| ask_question_row_model(block.call_id(), tool_name, block, ask_inputs, t));
     let terminal = if ask.is_none() {
         terminal_card_model(block, session_cwd)
     } else {
