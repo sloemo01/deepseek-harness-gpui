@@ -801,7 +801,50 @@ async function handleInspect(params) {
 
 const activations = new Map();
 
+// Activation logs have no live consumer after activation completes; they are
+// retained only so disposal diagnostics can include recent noise. The global
+// budget therefore spans all live activations rather than letting plugin count
+// multiply the per-activation tail into unbounded worker residency.
+const ACTIVATION_LOG_GLOBAL_CAP = 1024;
+const ACTIVATION_LOG_GLOBAL_TOTAL_CHARS = 262144;
+const activationLogOrder = [];
+let activationLogOrderChars = 0;
+
+function untrackActivationLog(record) {
+  const index = activationLogOrder.findIndex((entry) => entry.record === record);
+  if (index >= 0) {
+    activationLogOrder.splice(index, 1);
+    activationLogOrderChars = Math.max(0, activationLogOrderChars - record.message.length);
+  }
+}
+
+function trimGlobalActivationLogs() {
+  while (
+    activationLogOrder.length > ACTIVATION_LOG_GLOBAL_CAP
+    || activationLogOrderChars > ACTIVATION_LOG_GLOBAL_TOTAL_CHARS
+  ) {
+    const oldest = activationLogOrder.shift();
+    if (!oldest) break;
+    activationLogOrderChars = Math.max(0, activationLogOrderChars - oldest.record.message.length);
+    const index = oldest.activation.logs.indexOf(oldest.record);
+    if (index >= 0) {
+      oldest.activation.logs.splice(index, 1);
+      oldest.activation.logChars = Math.max(
+        0,
+        oldest.activation.logChars - oldest.record.message.length,
+      );
+    }
+  }
+}
+
+function trackActivationLog(activation, record) {
+  activationLogOrder.push({ activation, record });
+  activationLogOrderChars += record.message.length;
+  trimGlobalActivationLogs();
+}
+
 function drainActivationLogs(activation) {
+  for (const record of activation.logs) untrackActivationLog(record);
   activation.logChars = 0;
   return activation.logs.splice(0);
 }
@@ -890,15 +933,18 @@ async function handleActivate(params) {
   };
   const pushActivationLog = (level, args) => {
     const message = boundedLogMessage(formatLog(args));
-    activation.logs.push({ level, message });
+    const record = { level, message };
+    activation.logs.push(record);
     activation.logChars += message.length;
+    trackActivationLog(activation, record);
     while (
       activation.logs.length > ACTIVATION_LOG_CAP
       || activation.logChars > ACTIVATION_LOG_TOTAL_CHARS
     ) {
       const removed = activation.logs.shift();
       if (!removed) break;
-      activation.logChars -= removed.message.length;
+      activation.logChars = Math.max(0, activation.logChars - removed.message.length);
+      untrackActivationLog(removed);
     }
   };
 
@@ -1157,6 +1203,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn first_party_eval_fast_path_does_not_spawn_node_worker() {
+        let bridge = NodeJsBridge::new(fast_config());
+        let scope = EvalScope::new()
+            .with_dsh_home("/tmp/dsh-home")
+            .with_cwd("/tmp/project")
+            .with_service("profileContext", serde_json::json!({"name":"desktop"}));
+        let value = bridge
+            .eval_expression("dshHomePath('sessions')", &scope)
+            .await
+            .expect("first-party fast path evaluates natively");
+        assert_eq!(
+            value.into_json(),
+            serde_json::json!("/tmp/dsh-home/sessions")
+        );
+        assert!(
+            !worker_resident(&bridge).await,
+            "recognized first-party deployment expressions must not spawn the Node worker"
+        );
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
     async fn eval_only_worker_is_reaped_when_idle_and_respawns_transparently() {
         let bridge = NodeJsBridge::new(fast_config());
         let scope = EvalScope::new();
@@ -1276,6 +1344,61 @@ export function apply(ctx) {
                 .sum::<usize>()
                 <= 65536,
             "retained activation log tail must stay character-bounded"
+        );
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn activation_log_retention_has_global_budget_across_live_plugins() {
+        let dir = temp_dir("noisy-global");
+        for index in 0..5 {
+            std::fs::write(
+                dir.join(format!("noisy-{index}.mjs")),
+                r#"
+export function apply(ctx) {
+  let ticks = 0;
+  const timer = setInterval(() => {
+    for (let i = 0; i < 50; i++) ctx.logger.warn('noise');
+    ticks += 1;
+    if (ticks >= 20) clearInterval(timer);
+  }, 5);
+  ctx.effect(() => () => clearInterval(timer));
+}
+"#,
+            )
+            .unwrap();
+        }
+
+        let bridge = NodeJsBridge::new(NodeJsBridgeConfig::default());
+        let scope = EvalScope::new();
+        let mut activations = Vec::new();
+        for index in 0..5 {
+            activations.push(
+                bridge
+                    .activate_plugin(
+                        &JsPluginSpec::new(
+                            format!("noisy-{index}"),
+                            format!("./noisy-{index}.mjs"),
+                        )
+                        .with_base_url(dir.to_string_lossy().into_owned()),
+                        &scope,
+                    )
+                    .await
+                    .expect("activation"),
+            );
+        }
+        time::sleep(Duration::from_millis(500)).await;
+        let mut retained = 0;
+        for activation in activations {
+            let report = bridge
+                .dispose_plugin(&activation.activation_id)
+                .await
+                .expect("dispose");
+            retained += report.logs.len();
+        }
+        assert!(
+            retained <= 1024,
+            "global activation log retention must stay bounded across live plugins, got {retained}"
         );
         bridge.shutdown().await.unwrap();
     }
