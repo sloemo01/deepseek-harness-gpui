@@ -150,10 +150,14 @@ pub trait SessionMigrationPort: Send + Sync {
 }
 
 /// Model catalog/default ports owned by the catalog and agent-default-model units.
+///
+/// The shell owns the oracle's `initializeDefaultModel` decision flow; this
+/// port supplies exactly the host facts and durable default mutation it needs.
 #[async_trait]
 pub trait SessionModelPort: Send + Sync {
-    async fn initialize_default_model(&self) -> RemoteResult<()>;
+    async fn has_provider_api_key(&self) -> RemoteResult<bool>;
     async fn model_catalog(&self) -> RemoteResult<ModelCatalog>;
+    async fn save_default_selection(&self, selection: ModelSelection) -> RemoteResult<()>;
 }
 
 /// Host integration bundle for the Session Controller shell.
@@ -226,8 +230,10 @@ impl HostSessionController {
         self.ports.commands.select_model(request).await
     }
 
+    /// Select the first available account model after login when no provider
+    /// API key is configured, exactly as the oracle's endpoint does.
     pub async fn initialize_default_model(&self) -> RemoteResult<()> {
-        self.ports.models.initialize_default_model().await
+        initialize_default_model_with_port(self.ports.models.as_ref()).await
     }
 
     pub async fn model_catalog(&self) -> RemoteResult<ModelCatalog> {
@@ -482,6 +488,38 @@ impl HostSessionController {
     }
 }
 
+/// Oracle-owned account-model initialization flow, factored so endpoint tests
+/// exercise the decision logic without needing every unrelated Host port.
+async fn initialize_default_model_with_port(models: &dyn SessionModelPort) -> RemoteResult<()> {
+    const PROVIDER: &str = "deepseek-account";
+    if models.has_provider_api_key().await? {
+        return Ok(());
+    }
+    let catalog = models.model_catalog().await?;
+    let model = catalog
+        .groups
+        .iter()
+        .find(|group| group.id == PROVIDER)
+        .and_then(|group| group.models.first())
+        .ok_or_else(|| {
+            RemoteFailure::new(
+                "session/provider-models-unavailable",
+                format!("provider \"{PROVIDER}\" has no available models"),
+                serde_json::json!({ "provider": PROVIDER }),
+            )
+        })?;
+    models
+        .save_default_selection(ModelSelection {
+            provider: PROVIDER.to_owned(),
+            model: model.id.clone(),
+            reasoning_effort: model
+                .reasoning
+                .as_ref()
+                .and_then(|reasoning| reasoning.default_effort.clone()),
+        })
+        .await
+}
+
 /// Serving-desktop description returned by `workspaceDesktop`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -539,11 +577,19 @@ pub fn canonical_client_time_zone(value: &str) -> Option<String> {
 }
 
 fn normalize_host_path(path: &str) -> String {
-    // Preserve absolute paths and perform only lexical `.`/`..` normalization;
-    // the filesystem port remains the authority for symlink and sandbox mapping.
+    // TypeScript `path.resolve` first anchors relative input at the Host
+    // process cwd, then applies lexical `.`/`..` normalization. The filesystem
+    // port remains the authority for symlink and sandbox mapping after that.
     let input = Path::new(path);
+    let anchored = if input.is_absolute() {
+        input.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .unwrap_or_else(|_| std::path::PathBuf::new())
+            .join(input)
+    };
     let mut out = std::path::PathBuf::new();
-    for component in input.components() {
+    for component in anchored.components() {
         match component {
             std::path::Component::CurDir => {}
             std::path::Component::ParentDir => {
@@ -579,4 +625,125 @@ pub struct StreamEndpointIntegration {
     pub name: &'static str,
     pub owner: &'static str,
     pub wire_shape: Value,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    struct FakeModels {
+        has_provider_api_key: bool,
+        catalog: ModelCatalog,
+        saved: Mutex<Vec<ModelSelection>>,
+    }
+
+    impl FakeModels {
+        fn new(has_provider_api_key: bool, catalog: ModelCatalog) -> Self {
+            Self {
+                has_provider_api_key,
+                catalog,
+                saved: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl SessionModelPort for FakeModels {
+        async fn has_provider_api_key(&self) -> RemoteResult<bool> {
+            Ok(self.has_provider_api_key)
+        }
+
+        async fn model_catalog(&self) -> RemoteResult<ModelCatalog> {
+            Ok(self.catalog.clone())
+        }
+
+        async fn save_default_selection(&self, selection: ModelSelection) -> RemoteResult<()> {
+            self.saved.lock().unwrap().push(selection);
+            Ok(())
+        }
+    }
+
+    fn catalog_with_account_models(models: Vec<ModelCatalogModel>) -> ModelCatalog {
+        ModelCatalog {
+            default: ModelSelection {
+                provider: "deepseek".to_owned(),
+                model: "deepseek-chat".to_owned(),
+                reasoning_effort: None,
+            },
+            routable_providers: vec!["deepseek-account".to_owned()],
+            groups: vec![ModelProviderGroup {
+                id: "deepseek-account".to_owned(),
+                name: "DeepSeek account".to_owned(),
+                models,
+            }],
+            failures: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn initialize_default_model_saves_first_account_model_with_default_effort() {
+        let models = FakeModels::new(
+            false,
+            catalog_with_account_models(vec![ModelCatalogModel {
+                id: "account-model".to_owned(),
+                name: "Account model".to_owned(),
+                description: None,
+                reasoning: Some(ModelReasoning {
+                    efforts: Vec::new(),
+                    default_effort: Some("high".to_owned()),
+                }),
+                badge: None,
+            }]),
+        );
+
+        initialize_default_model_with_port(&models).await.unwrap();
+
+        assert_eq!(
+            models.saved.lock().unwrap().as_slice(),
+            &[ModelSelection {
+                provider: "deepseek-account".to_owned(),
+                model: "account-model".to_owned(),
+                reasoning_effort: Some("high".to_owned()),
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn initialize_default_model_preserves_default_when_provider_key_exists() {
+        let models = FakeModels::new(true, catalog_with_account_models(Vec::new()));
+
+        initialize_default_model_with_port(&models).await.unwrap();
+
+        assert!(models.saved.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn initialize_default_model_reports_missing_account_models() {
+        let models = FakeModels::new(false, catalog_with_account_models(Vec::new()));
+
+        let error = initialize_default_model_with_port(&models)
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.code, "session/provider-models-unavailable");
+        assert_eq!(
+            error.message,
+            "provider \"deepseek-account\" has no available models"
+        );
+        assert_eq!(
+            error.details,
+            serde_json::json!({ "provider": "deepseek-account" })
+        );
+        assert!(models.saved.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn normalize_host_path_anchors_relative_paths_like_typescript_resolve() {
+        let cwd = std::env::current_dir().unwrap();
+        assert_eq!(
+            normalize_host_path("child/../file.txt"),
+            cwd.join("file.txt").to_string_lossy().into_owned()
+        );
+    }
 }

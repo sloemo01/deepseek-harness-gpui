@@ -467,7 +467,7 @@ mod tests {
             surface_op: Some(json!("append")),
             source_event_seqs: None,
             ignorable: None,
-            time: Some(2_000),
+            time: None,
         }
     }
 
@@ -482,7 +482,10 @@ mod tests {
                 "turnOutline",
                 "sessionStats",
                 "timeline",
+                "tokenMeasurement",
                 "tokenUsage",
+                "contextPressure",
+                "contextBreakdown",
                 "sessionListMetadata"
             ]
         );
@@ -508,12 +511,14 @@ mod tests {
             "sessionStats",
             "timeline",
             "tokenUsage",
+            "contextPressure",
+            "contextBreakdown",
             "sessionListMetadata",
         ] {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
 
-        session
+        let committed = session
             .append(input(
                 "user/message",
                 json!({
@@ -547,7 +552,7 @@ mod tests {
         assert_eq!(hints.as_of_seq, 0);
         assert_eq!(
             hints.values["sessionListMetadata"]["lastPromptAt"],
-            json!(2_000)
+            json!(committed.time)
         );
     }
 
