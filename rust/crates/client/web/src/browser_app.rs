@@ -176,6 +176,8 @@ struct TranscriptMessage {
     role: String,
     text: String,
     time: u64,
+    usage: Option<(u64, u64, u64)>,
+    duration_ms: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -698,12 +700,35 @@ fn transcript_text(content: &Value) -> String {
 
 fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
     let mut messages = Vec::new();
-    for record in value
+    let records = value
         .get("records")
         .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
+        .cloned()
+        .unwrap_or_default();
+    let mut turn_times = std::collections::HashMap::<u64, (Option<u64>, Option<u64>)>::new();
+    for record in &records {
+        let Some(event) = record.get("event") else {
+            continue;
+        };
+        let kind = event
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let data = event.get("data").cloned().unwrap_or(Value::Null);
+        let turn = data.get("turn").and_then(Value::as_u64).unwrap_or(1);
+        let time = event
+            .get("time")
+            .and_then(Value::as_u64)
+            .unwrap_or_default();
+        let entry = turn_times.entry(turn).or_default();
+        if kind == "turn/start" {
+            entry.0 = Some(time);
+        }
+        if kind == "turn/end" {
+            entry.1 = Some(time);
+        }
+    }
+    for record in &records {
         let Some(event) = record.get("event") else {
             continue;
         };
@@ -726,13 +751,40 @@ fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
             "assistant/message" => "assistant",
             _ => continue,
         };
-        let text = transcript_text(data.get("content").unwrap_or(&Value::Null));
+        let message_data = if event_type == "assistant/message" {
+            data.get("message").unwrap_or(&data)
+        } else {
+            &data
+        };
+        let text = transcript_text(message_data.get("content").unwrap_or(&Value::Null));
         if text.trim().is_empty() {
             continue;
         }
         if messages.len() >= MAX_TRANSCRIPT_MESSAGES {
             messages.remove(0);
         }
+        let usage = data.get("usage").and_then(|usage| {
+            Some((
+                usage
+                    .get("inputTokens")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0),
+                usage
+                    .get("outputTokens")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0),
+                usage
+                    .get("totalTokens")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0),
+            ))
+        });
+        let turn = data.get("turn").and_then(Value::as_u64).unwrap_or(1);
+        let duration_ms = turn_times.get(&turn).and_then(|(start, end)| {
+            start
+                .zip(*end)
+                .map(|(start, end)| end.saturating_sub(start).max(1000))
+        });
         messages.push(TranscriptMessage {
             role: role.to_owned(),
             text,
@@ -740,6 +792,8 @@ fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
                 .get("time")
                 .and_then(Value::as_u64)
                 .unwrap_or_default(),
+            usage,
+            duration_ms,
         });
     }
     messages
@@ -1810,7 +1864,11 @@ fn BrowserApp() -> impl IntoView {
                               {if role == "user" {
                                 view! { <div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{message.text.clone()}</div></div> }.into_any()
                               } else {
-                                view! { <div class="tm-assistantText">{message.text.clone()}</div> }.into_any()
+                                view! { <div class="tm-assistantText">{message.text.clone()}</div>
+                                  {message.usage.map(|(input, output, total)| view! {
+                                    <div class="tm-turnStats">{format!("{} in · {} out · {} total · Completed in {}s", input, output, total, message.duration_ms.unwrap_or(1000).max(1000) / 1000)}</div>
+                                  })}
+                                }.into_any()
                               }}
                             </div>
                           }
@@ -1837,5 +1895,9 @@ fn BrowserApp() -> impl IntoView {
 #[wasm_bindgen(start)]
 pub fn start_browser_app() {
     console_error_panic_hook::set_once();
-    leptos::mount::mount_to_body(BrowserApp);
+    let root = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.get_element_by_id("root"))
+        .expect("web app: missing #root");
+    leptos::mount::mount_to(root.unchecked_into(), BrowserApp).forget();
 }
