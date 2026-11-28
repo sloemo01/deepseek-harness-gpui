@@ -1,0 +1,138 @@
+== rustfmt --check touched files ==
+== cargo check ==
+    Checking dsh-core-agent-loop v0.0.0 (/Users/devin/dsh3-lane-composer-cancellation-queue-steer/rust/crates/core/agent-loop)
+    Checking dsh-api-session-controller v0.0.0 (/Users/devin/dsh3-lane-composer-cancellation-queue-steer/rust/crates/api/session-controller)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.96s
+== core agent tests ==
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running unittests src/lib.rs (/tmp/dsh3-composer-cancellation-queue-steer-target/debug/deps/dsh_core_agent-002823d5030c38bc)
+
+running 48 tests
+test live::tests::agent_identity_is_session_identity ... ok
+test live::tests::assert_active_rejects_after_disposal_with_fiber_spelling ... ok
+test live::model_selection_tests::model_current_precedence_recorded_then_header_then_options ... ok
+test live::tests::append_event_commits_through_session_validation ... ok
+test live::tests::cancel_with_keep_inbox_preserves_pending_work ... ok
+test live::tests::invalid_persisted_splice_history_fails_composition_loudly ... ok
+test live::tests::options_roundtrip_and_validation ... ok
+test live::tests::registry_preserves_object_identity_across_lookups ... ok
+test live::tests::duplicate_message_id_is_rejected_without_committing ... ok
+test live::tests::registry_publishes_created_and_disposed_edges_in_order ... ok
+test live::tests::registry_rejects_id_collision_and_reattaches_after_disposal ... ok
+test live::tests::status_transitions_publish_to_observers ... ok
+test live::tests::subagent_origin_is_read_from_the_session_header ... ok
+test live::tests::request_header_config_folds_latest_recorded_header ... ok
+test live::tests::inject_records_durable_splice_and_notifies_without_waking ... ok
+test live::tests::synchronous_maintenance_is_rejected_while_a_driver_turn_is_active ... ok
+test live::tests::maintenance_claims_idle_and_releases_to_wake ... ok
+test live::tests::clear_cancels_next_step_before_next_turn ... ok
+test live::tests::public_replacement_splice_marks_removal_canceled_and_notifies_both_edges ... ok
+test live::tests::waking_input_after_abort_is_reclassified_to_next_turn ... ok
+test units::u031b::tests::adapter_defaulted_effort_is_omitted_while_explicit_effort_is_retained ... ok
+test units::u031b::tests::archive_admission_matches_oracle_rules ... ok
+test units::u031b::tests::bound_summary_ellipsizes_beyond_120_chars ... ok
+test live::tests::cold_activation_reconstructs_pending_inbox_from_the_log ... ok
+test live::tests::claim_takes_next_step_then_one_turn ... ok
+test units::u031b::tests::consumed_work_credits_a_claim_with_no_open_turn_to_no_turn ... ok
+test units::u031b::tests::consumed_work_ignores_a_claim_its_own_turn_emptied ... ok
+test live::tests::when_idle_resolves_after_activity ... ok
+test units::u031b::tests::consumed_work_ignores_turns_that_took_no_input ... ok
+test units::u031b::tests::consumed_work_omits_end_key_when_absent ... ok
+test units::u031b::tests::consumed_work_keeps_a_replacement_pending_rather_than_dropped ... ok
+test units::u031b::tests::consumed_work_reports_cancellation_after_the_last_accounting_turn ... ok
+test units::u031b::tests::consumed_work_reports_claimed_input_discarded_by_rejection ... ok
+test units::u031b::tests::consumed_work_reports_claimed_turn_stopped_before_any_step ... ok
+test units::u031b::tests::consumed_work_reports_claimed_turn_that_failed_before_any_step ... ok
+test units::u031b::tests::consumed_work_later_accounting_turn_absorbs_an_earlier_drop ... ok
+test units::u031b::tests::consumed_work_reports_nothing_for_a_log_that_consumed_no_work ... ok
+test units::u031b::tests::inbox_wire_state_uses_oracle_key_names ... ok
+test units::u031b::tests::consumed_work_reports_latest_turn_that_entered_a_step ... ok
+test units::u031b::tests::model_selection_precedence_and_clear_on_matching_header ... ok
+test units::u031b::tests::model_selection_wire_view_next_is_pending_then_last_used ... ok
+test units::u031b::tests::model_selection_state_serializes_nullable_fields_as_null ... ok
+test units::u031b::tests::registry_maintenance_and_archive_admission ... ok
+test units::u031b::tests::route_label_uses_bare_model_within_one_provider ... ok
+test units::u031b::tests::select_noop_only_for_equal_recorded_selection ... ok
+test units::u031b::tests::switch_notice_gate_matches_pre_step_rules ... ok
+test units::u031b::tests::switch_notice_matches_oracle_text_and_wire_shape ... ok
+test units::u031b::tests::switch_notice_same_provider_labels_bare_models ... ok
+
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== agent loop lifecycle tests ==
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running tests/lifecycle.rs (/tmp/dsh3-composer-cancellation-queue-steer-target/debug/deps/lifecycle-0b2c4309a937b804)
+
+running 7 tests
+test cancellation_commits_the_visible_prefix_and_balances_the_turn ... ok
+test max_tokens_omits_tool_calls_and_prunes_aligned_replay_metadata ... ok
+test provider_failure_and_rejected_settlement_keep_both_errors_and_abandon_the_stream ... ok
+test tool_result_enters_the_next_committed_model_request ... ok
+test max_tokens_stays_sticky_when_steering_continues_the_turn ... ok
+test disposal_stops_admission_and_drains_a_detached_tool_with_both_disposers_waiting ... ok
+test steering_claimed_after_a_completing_step_enters_the_same_turn ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== session controller lib tests ==
+   Compiling dsh-api-session-controller v0.0.0 (/Users/devin/dsh3-lane-composer-cancellation-queue-steer/rust/crates/api/session-controller)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.70s
+     Running unittests src/lib.rs (/tmp/dsh3-composer-cancellation-queue-steer-target/debug/deps/dsh_api_session_controller-a7ebee0e9f42398e)
+
+running 37 tests
+test units::u010b::archived_session_gate::tests::fork_parentage_does_not_inherit_archive ... ok
+test units::u010b::archived_session_gate::tests::walks_only_subagent_parentage_and_detects_missing_archived_parent ... ok
+test units::u010b::baseline::tests::preserves_visible_order_and_anchors_new_rows_before_following_known_rows ... ok
+test units::u010b::baseline::tests::removes_absent_rows_and_appends_unanchored_rows_in_baseline_order ... ok
+test units::u002::live::tests::resume_missing_session_is_not_found ... ok
+test units::u002::live::tests::absent_filesystem_preserves_requested_spelling_and_model_provider_is_live ... ok
+test units::u002::live::tests::duplicate_activation_maps_to_writer_held ... ok
+test units::u010b::continuation::tests::retry_admission_requires_empty_content ... ok
+test units::u010b::continuation::tests::offers_manual_continuation_only_after_admitted_input_attempt_and_continuable_error ... ok
+test units::u010b::facets::tests::counts_sources_facets_and_connections_to_zero ... ok
+test units::u010b::lineage::tests::keeps_input_order_and_nests_direct_subagent_children ... ok
+test units::u010b::continuation::tests::view_schema_is_nullable_nonnegative_integer ... ok
+test units::u010b::lineage::tests::orphan_subagent_degrades_to_root ... ok
+test units::u010b::file_references::tests::delegates_agent_query_and_cancellation_unchanged ... ok
+test units::u002::live::tests::controller_create_and_resolve_share_one_facade_object ... ok
+test units::u002::live::tests::invalid_inbox_history_fails_resume_loudly_without_attachment ... ok
+test units::u002::live::tests::create_agent_preserves_identity_header_events_and_blankness ... ok
+test units::u010b::media_references::tests::query_pairs_decode_and_versioned_location_preserves_order ... ok
+test units::u002::live::tests::turn_start_makes_agent_non_blank ... ok
+test units::u002::live::tests::cold_observation_projects_exact_agent_preset_and_resume_recovers_inbox ... ok
+test units::u002::live::tests::seeded_creation_preserves_inherited_cut_and_parent_lineage ... ok
+test units::u010b::notifier::tests::notify_now_flushes_synchronously ... ok
+test units::u010b::notifier::tests::collapses_dirty_marks_into_one_rebuild_then_notify ... ok
+test units::u010b::scope::tests::routes_same_generation_and_untagged_listeners_but_not_foreign_scopes ... ok
+test units::u010b::pages::tests::cuts_at_latest_turn_satisfying_both_minima ... ok
+test units::u010b::scope::tests::same_session_replacement_is_a_distinct_generation_and_disposal_removes_it ... ok
+test units::u010b::scope::tests::subjectless_root_dispatch_is_unfiltered_and_bail_uses_first_answer ... ok
+test units::u010b::session_resource::tests::conflicting_identity_members_fail_loudly ... ok
+test units::u010b::session_resource::tests::subagent_address_uses_child_session ... ok
+test units::u010b::notifier::tests::zero_listeners_stays_lazy_until_ensure_fresh ... ok
+test units::u010b::session_resource::tests::top_level_session_id_wins ... ok
+test units::u010b::snapshot::tests::attachment_wire_shape_is_tag_value_pair ... ok
+test units::u010b::wire_event::tests::accepts_surface_append_event ... ok
+test units::u010b::wire_event::tests::enforces_surface_metadata_and_event_local_payload_rules ... ok
+test units::u010b::wire_event::tests::rejects_unexpected_fields_and_invalid_envelopes ... ok
+test units::u010b::media_references::tests::rejects_malformed_missing_directory_and_head_has_null_body ... ok
+test units::u010b::media_references::tests::redirects_then_serves_versioned_file_with_protections ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== composer smoke tests ==
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running tests/composer_smoke.rs (/tmp/dsh3-composer-cancellation-queue-steer-target/debug/deps/composer_smoke-be3989e2a91dc350)
+
+running 8 tests
+test nvidia_nim_openai_completions_turn_smoke ... ignored, requires a real NVIDIA_NIM_API_KEY and network access
+test cancellation_queue_regressions::direct_wake_whose_message_is_removed_still_commits_an_empty_turn ... ok
+test cancellation_queue_regressions::user_cancel_during_a_fast_stream_aborts_before_later_chunks_settle ... ok
+test cancellation_queue_regressions::cancel_keep_inbox_parks_preexisting_queued_work_until_a_new_wake ... ok
+test cancellation_queue_regressions::steering_during_a_completing_step_enters_the_same_turn_before_its_next_request ... ok
+test cancellation_queue_regressions::queued_followups_run_one_per_turn_in_fifo_order ... ok
+test cancellation_queue_regressions::waking_prompt_after_cancel_replays_at_abort_convergence ... ok
+test fixture_tool_turn::canonical_tool_result_commits_and_enters_the_next_step ... ok
+
+test result: ok. 7 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

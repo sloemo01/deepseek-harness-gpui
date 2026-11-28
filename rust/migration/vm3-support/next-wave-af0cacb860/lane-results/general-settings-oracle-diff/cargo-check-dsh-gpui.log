@@ -1,0 +1,153 @@
+crates/experimental/timeline/src/units/u057b/panel.rs:10:36: warning: unused import: `AnnotationTarget`
+crates/experimental/timeline/src/units/u057b/task_actions.rs:4:34: warning: unused import: `App`
+crates/experimental/timeline/src/units/u057b/task_card.rs:4:34: warning: unused import: `App`
+crates/experimental/timeline/src/units/u057b/task_card.rs:11:53: warning: unused import: `format_timestamp`
+crates/experimental/timeline/src/units/u057b/task_tree.rs:6:34: warning: unused import: `App`
+crates/experimental/timeline/src/units/u057b/task_tree.rs:12:46: warning: unused import: `Task`
+crates/experimental/timeline/src/units/u057b/tree_transfer.rs:4:34: warning: unused import: `App`
+crates/experimental/timeline/src/units/u057b/tree_transfer.rs:9:48: warning: unused import: `TimelineView`
+crates/experimental/timeline/src/units/u057b/task_card.rs:222:13: warning: unused variable: `pending`: help: if this is intentional, prefix it with an underscore: `_pending`
+crates/experimental/timeline/src/units/u057b/task_card.rs:327:13: warning: unused variable: `change`: help: if this is intentional, prefix it with an underscore: `_change`
+crates/experimental/timeline/src/units/u057b/task_tree.rs:394:9: warning: unused variable: `task`: help: if this is intentional, prefix it with an underscore: `_task`
+warning: `dsh-experimental-timeline` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-experimental-timeline` to apply 11 suggestions)
+crates/util/text-search/src/units/u078a/mod.rs:137:5: warning: field `stripped` is never read
+warning: `dsh-util-text-search` (lib) generated 1 warning
+crates/client/ui-primitives/src/units/u129c/code_block.rs:8:50: warning: unused import: `FontWeight`
+crates/client/ui-primitives/src/units/u129c/code_block.rs:434:37: warning: unnecessary parentheses around function argument
+crates/client/ui-primitives/src/units/u129c/code_block.rs:454:41: warning: unnecessary parentheses around function argument
+crates/client/ui-primitives/src/units/u129c/code_block.rs:474:41: warning: unnecessary parentheses around function argument
+crates/client/ui-primitives/src/units/u130a/disclosure_row.rs:8:9: warning: unused import: `AnyElement`
+crates/client/ui-primitives/src/units/u130a/read_block.rs:244:13: warning: variable does not need to be mutable
+crates/client/ui-primitives/src/units/u129b/tooltip.rs:608:8: warning: method `withdraw` is never used
+crates/client/modules/src/units/u137c/manifest.rs:323:13: warning: unused variable: `other`: help: if this is intentional, prefix it with an underscore: `_other`
+crates/client/modules/src/units/u137c/system.rs:1124:40: warning: value assigned to `replaced_had_entries` is never read: this value is reassigned later and never used
+crates/client/modules/src/units/u137b/config_projection.rs:71:4: warning: function `part` is never used
+crates/client/modules/src/units/u137b/config_projection.rs:92:6: warning: enum `SchemaNodePart` is never used
+warning: `dsh-client-ui-primitives` (lib) generated 7 warnings (run `cargo fix --lib -p dsh-client-ui-primitives` to apply 6 suggestions)
+warning: `dsh-client-modules` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-client-modules` to apply 1 suggestion)
+crates/client/ui-user-questions/src/units/u123b/view.rs:873:5: warning: unused variable: `pending`: help: if this is intentional, prefix it with an underscore: `_pending`
+crates/api/terminal-controller/src/units/u004b/controller.rs:14:82: warning: unused import: `TerminalFrame`
+crates/api/terminal-controller/src/units/u004b/terminal.rs:849:13: warning: variable does not need to be mutable
+crates/api/terminal-controller/src/units/u004b/screen.rs:94:5: warning: field `origin` is never read
+crates/api/terminal-controller/src/units/u004b/terminal.rs:751:15: warning: field `0` is never read
+warning: `dsh-client-ui-user-questions` (lib) generated 1 warning (run `cargo fix --lib -p dsh-client-ui-user-questions` to apply 1 suggestion)
+warning: `dsh-api-terminal-controller` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-api-terminal-controller` to apply 2 suggestions)
+crates/client/ui-schedule/src/units/u148a/editor_timing.rs:8:37: warning: unused import: `LocalAtInput`
+crates/client/ui-schedule/src/units/u148a/rrule.rs:16:29: warning: unused import: `MIN_FOUR_DIGIT_YEAR_MS`
+crates/client/ui-schedule/src/units/u160b/pickers.rs:6:5: warning: unused import: `dsh_ui_prelude::metrics::radius`
+crates/client/ui-schedule/src/units/u160b/pickers.rs:11:34: warning: unused import: `TextCallback`
+crates/client/ui-schedule/src/units/u160b/task_tab.rs:3:5: warning: unused import: `std::rc::Rc`
+crates/client/ui-schedule/src/units/u160b/views.rs:9:5: warning: unused import: `std::collections::BTreeMap`
+crates/client/ui-schedule/src/units/u160b/views.rs:19:5: warning: unused import: `crate::units::u148a::copy::ScheduleCopy`
+crates/client/ui-schedule/src/units/u148a/rrule.rs:751:9: warning: unused variable: `weekday`: help: if this is intentional, prefix it with an underscore: `_weekday`
+crates/client/ui-schedule/src/units/u148a/cron.rs:80:8: warning: method `datetime` is never used
+crates/client/ui-schedule/src/units/u148a/rrule.rs:620:4: warning: function `basic` is never used
+crates/client/ui-schedule/src/units/u148a/rrule.rs:700:4: warning: function `jiff_weekday` is never used
+crates/client/ui-sidebar-right/src/units/u161b/session_views.rs:5:19: warning: unused import: `Weak`
+crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:9:19: warning: unused import: `Weak`
+crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:12:43: warning: unused import: `TabRecord`
+crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:19:5: warning: unused import: `SidebarRightTabOpenResourceOptions`
+crates/client/ui-sidebar-files/src/units/u162b/face.rs:440:13: warning: unused variable: `generation`: help: if this is intentional, prefix it with an underscore: `_generation`
+crates/client/ui-sidebar-files/src/units/u162b/face.rs:1316:35: warning: unused variable: `current`: help: if this is intentional, prefix it with an underscore: `_current`
+crates/client/ui-sidebar-files/src/units/u162b/face.rs:1441:17: warning: unused variable: `panes`: help: if this is intentional, prefix it with an underscore: `_panes`
+crates/client/ui-sidebar-files/src/units/u162c/search_tree.rs:50:9: warning: variable does not need to be mutable
+crates/client/ui-sidebar-files/src/units/u162b/face.rs:307:9: warning: unused boxed `Fn` trait object that must be used
+warning: `dsh-client-ui-schedule` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-client-ui-schedule` to apply 8 suggestions)
+warning: `dsh-client-ui-sidebar-right` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-right` to apply 4 suggestions)
+warning: `dsh-client-ui-sidebar-files` (lib) generated 5 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-files` to apply 4 suggestions)
+crates/client/ui-conversation/src/units/u117b/render.rs:11:22: warning: unused import: `Div`
+crates/client/ui-conversation/src/units/u117c/width.rs:301:5: warning: unused import: `StatefulInteractiveElement`
+crates/client/ui-conversation/src/units/u121b/hub.rs:9:33: warning: unused import: `HashSet`
+crates/client/ui-conversation/src/units/u119c/conversation_root.rs:139:21: warning: variable does not need to be mutable
+crates/client/ui-conversation/src/units/u121b/runtime.rs:372:13: warning: unused variable: `len`: help: if this is intentional, prefix it with an underscore: `_len`
+crates/client/ui-conversation/src/units/u118b/mod.rs:1160:5: warning: type `Dependency` is more private than the item `u118b::ConversationContextReader::dependencies`: field `u118b::ConversationContextReader::dependencies` is reachable at visibility `pub(crate)`
+crates/client/ui-conversation/src/units/u118b/mod.rs:1393:5: warning: field `target` is never read
+crates/client/ui-conversation/src/units/u119c/input_bar.rs:440:5: warning: field `subscription` is never read
+crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:122:19: warning: methods `replace_entries` and `entries` are never used
+crates/client/ui-conversation/src/units/u121b/assembly.rs:129:5: warning: field `scheduler` is never read
+crates/client/ui-conversation/src/units/u121b/runtime.rs:28:4: warning: function `byte_index_at_utf16` is never used
+crates/client/ui-conversation/src/units/u121b/runtime.rs:45:4: warning: function `replace_utf16_range` is never used
+crates/client/ui-plugin-manager/src/units/u151b/view.rs:1048:5: warning: unused variable: `in_more`: help: if this is intentional, prefix it with an underscore: `_in_more`
+crates/client/ui-workspace/src/units/u163c/rename.rs:9:5: warning: unused import: `ActiveTheme`
+crates/client/ui-workspace/src/units/u163c/toast.rs:11:34: warning: unused import: `App`
+crates/client/ui-workspace/src/units/u165b/view.rs:23:49: warning: unused import: `abbreviate_home_path`
+warning: `dsh-client-ui-conversation` (lib) generated 12 warnings (run `cargo fix --lib -p dsh-client-ui-conversation` to apply 5 suggestions)
+warning: `dsh-client-ui-plugin-manager` (lib) generated 1 warning (run `cargo fix --lib -p dsh-client-ui-plugin-manager` to apply 1 suggestion)
+warning: `dsh-client-ui-workspace` (lib) generated 3 warnings (run `cargo fix --lib -p dsh-client-ui-workspace` to apply 3 suggestions)
+crates/client/ui-chat/src/units/u115a/view.rs:26:49: warning: unused import: `TurnNavigationItem`
+crates/client/ui-chat/src/units/u115a/mod.rs:30:9: warning: ambiguous glob re-exports: the name `compaction_summary_text` in the value namespace is first re-exported here
+crates/client/ui-chat/src/units/u116b/chrome.rs:11:35: warning: unused import: `t`
+crates/client/ui-chat/src/units/u116c/chat_nodes.rs:8:52: warning: unused import: `ToolCallBlock`
+crates/client/ui-chat/src/units/u116c/turn_max_tokens.rs:3:34: warning: unused import: `AssistantStatus`
+crates/client/ui-chat/src/units/u116c/turn_tail.rs:10:25: warning: unused imports: `ChatLocationNodeIndex` and `ChatNodeStore`
+crates/client/ui-chat/src/units/u116c/mod.rs:25:9: warning: ambiguous glob re-exports: the name `fallback_state` in the value namespace is first re-exported here
+crates/client/ui-chat/src/units/u120d/tool.rs:11:5: warning: unused import: `ConversationLocation`
+crates/client/ui-chat/src/units/u120d/turn_process.rs:12:56: warning: unused imports: `LocationStatus`, `empty_assistant_block`, and `is_token_delta`
+crates/client/ui-chat/src/units/u115a/compaction_preview.rs:13:35: warning: unused import: `FluentBuilder`
+crates/client/ui-chat/src/units/u116b/context_injection.rs:11:35: warning: unused import: `FluentBuilder`
+crates/client/ui-chat/src/units/u116b/context_injection.rs:342:9: warning: variable does not need to be mutable
+crates/client/ui-chat/src/units/u120d/assistant.rs:165:29: warning: value assigned to `changed_index` is never read: this value is reassigned later and never used
+crates/client/ui-chat/src/units/u120d/assistant.rs:166:32: warning: value assigned to `previous_visible` is never read: this value is reassigned later and never used
+crates/client/ui-chat/src/units/u122b/viewport.rs:1166:13: warning: variable does not need to be mutable
+crates/client/ui-chat/src/browser.rs:103:8: warning: method `is_append_surface` is never used
+crates/client/ui-chat/src/units/u115a/compaction_preview.rs:304:8: warning: function `render_compaction_item` is never used
+crates/client/ui-chat/src/units/u115a/view.rs:1743:4: warning: function `gpui_transparent` is never used
+crates/client/ui-chat/src/units/u116c/token_format.rs:71:4: warning: function `rounded_percent_units` is never used
+crates/client/ui-chat/src/units/u116c/token_format.rs:93:4: warning: function `display_percent_units` is never used
+crates/client/ui-chat/src/units/u122b/fold_driver.rs:34:5: warning: field `closing` is never read
+crates/client/ui-chat/src/units/u122b/viewport.rs:168:8: warning: struct `Observation` is never constructed
+crates/client/ui-chat/src/units/u122b/viewport.rs:190:5: warning: field `settled_content` is never read
+crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:10:5: warning: unused import: `Selection`
+crates/client/ui-sidebar-documentpreview/src/units/u164b/office.rs:7:51: warning: unused import: `SharedString`
+crates/client/ui-sidebar-documentpreview/src/units/u164c/pdf.rs:17:38: warning: unused import: `PdfProbe`
+crates/client/ui-sidebar-documentpreview/src/units/u164c/pdf.rs:19:33: warning: unused import: `ZoomLabels`
+crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:49:9: warning: variable does not need to be mutable
+crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:1190:1: warning: type `BorderStyleSet` is more private than the item `border_info`: function `border_info` is reachable at visibility `pub`
+crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xls.rs:20:7: warning: constant `FAT_SECTOR` is never used
+crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xls.rs:21:7: warning: constant `DIFAT_SECTOR` is never used
+crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:401:5: warning: field `border_id` is never read
+warning: `dsh-client-ui-chat` (lib) generated 23 warnings (run `cargo fix --lib -p dsh-client-ui-chat` to apply 9 suggestions)
+warning: `dsh-client-ui-sidebar-documentpreview` (lib) generated 9 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-documentpreview` to apply 5 suggestions)
+crates/api/workspace-controller/src/units/u005a/model.rs:155:8: warning: method `invalidate` is never used
+crates/host/open-in-app/src/units/u007b/mod.rs:111:4: warning: function `argv` is never used
+warning: `dsh-api-workspace-controller` (lib) generated 1 warning
+warning: `dsh-host-open-in-app` (lib) generated 1 warning
+    Checking dsh-gpui v0.0.0 (/Users/devin/dsh3-lane-general-settings-oracle-diff/rust/apps/dsh-gpui)
+apps/dsh-gpui/src/main.rs:56:5: warning: unused imports: `ConversationAssembler`, `ConversationSnapshot`, and `Event`
+apps/dsh-gpui/src/main.rs:58:57: warning: unused import: `ConversationNode`
+apps/dsh-gpui/src/main.rs:73:5: warning: unused import: `copy as permission_copy`
+apps/dsh-gpui/src/main.rs:92:5: warning: unused import: `locales::copy as session_log_copy`
+apps/dsh-gpui/src/main.rs:124:5: warning: unused import: `dsh_client_ui_theme::units::u138a::locales::t as theme_copy`
+apps/dsh-gpui/src/main.rs:171:18: warning: unused import: `Appearance`
+apps/dsh-gpui/src/main.rs:7224:23: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/main.rs:7224:33: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/main.rs:7225:27: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/main.rs:7226:35: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/main.rs:7228:30: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/main.rs:7233:32: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/main.rs:7234:37: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/main.rs:7236:32: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/main.rs:7238:21: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/main.rs:7238:52: warning: unexpected `cfg` condition value: `cargo-clippy`
+apps/dsh-gpui/src/remote.rs:740:9: warning: variable does not need to be mutable
+apps/dsh-gpui/src/main.rs:6365:9: warning: unused variable: `window`: help: if this is intentional, prefix it with an underscore: `_window`
+apps/dsh-gpui/src/main.rs:993:5: warning: fields `feature_events`, `action_cards_busy`, and `sidebar_scroll` are never read
+apps/dsh-gpui/src/main.rs:2591:12: warning: associated items `apply_session_events`, `open_reference`, and `file_mentions` are never used
+apps/dsh-gpui/src/remote.rs:309:16: warning: struct `CommandRequest` is never constructed
+apps/dsh-gpui/src/remote.rs:317:16: warning: struct `Positional` is never constructed
+apps/dsh-gpui/src/remote.rs:545:5: warning: variant `Stopped` is never constructed
+apps/dsh-gpui/src/remote.rs:673:5: warning: field `failed` is never read
+apps/dsh-gpui/src/remote.rs:698:8: warning: method `websocket_url` is never used
+apps/dsh-gpui/src/resilience.rs:30:8: warning: struct `Entry` is never constructed
+apps/dsh-gpui/src/resilience.rs:38:12: warning: struct `EvictionStats` is never constructed
+apps/dsh-gpui/src/resilience.rs:46:12: warning: struct `BoundedResidentHistory` is never constructed
+apps/dsh-gpui/src/resilience.rs:54:12: warning: multiple associated items are never used
+apps/dsh-gpui/src/resilience.rs:124:8: warning: function `append_limited` is never used
+apps/dsh-gpui/src/terminal.rs:28:11: warning: constant `MAX_COLS` is never used
+apps/dsh-gpui/src/terminal.rs:30:11: warning: constant `MAX_ROWS` is never used
+apps/dsh-gpui/src/terminal.rs:356:12: warning: method `cursor` is never used
+apps/dsh-gpui/src/workspace_files.rs:167:12: warning: methods `workspace_relative` and `exists` are never used
+warning: `dsh-gpui` (bin "dsh-gpui") generated 34 warnings (run `cargo fix --bin "dsh-gpui" -p dsh-gpui` to apply 8 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.39s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 2`

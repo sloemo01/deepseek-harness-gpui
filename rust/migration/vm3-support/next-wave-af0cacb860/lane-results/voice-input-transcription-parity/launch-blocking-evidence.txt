@@ -1,0 +1,45 @@
+$ grep -R "VoiceInputRuntime\\|VoiceInputView" rust/crates rust/apps
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:25:/// executor; the settlement methods on [`VoiceInputRuntime`] remain the commit
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:76:pub struct VoiceInputRuntime {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:83:impl core::fmt::Debug for VoiceInputRuntime {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:86:            .debug_struct("VoiceInputRuntime")
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:93:impl VoiceInputRuntime {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:125:    /// the device and reports [`VoiceInputRuntime::settle_capture_start`].
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:472:        let mut runtime = VoiceInputRuntime::new(|| {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:508:        let mut runtime = VoiceInputRuntime::new(|| {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:546:        let mut runtime = VoiceInputRuntime::new(|| {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:569:        let mut runtime = VoiceInputRuntime::new(|| {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:589:        let mut runtime = VoiceInputRuntime::new(|| {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:607:        let mut runtime = VoiceInputRuntime::new(|| {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:627:        let mut runtime = VoiceInputRuntime::new(|| {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs:41:pub use gpui::{VoiceInputEvent, VoiceInputView};
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs:69:    RuntimeConversionOutcome, VoiceCaptureDevice, VoiceDraftActions, VoiceInputRuntime,
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:6://! [`crate::units::u077a::runtime::VoiceInputRuntime`] and rebuilds the model
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:61:pub struct VoiceInputView {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:68:impl VoiceInputView {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:115:impl EventEmitter<VoiceInputEvent> for VoiceInputView {}
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:119:    cx: &mut Context<VoiceInputView>,
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:173:    cx: &mut Context<VoiceInputView>,
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:245:    cx: &mut Context<VoiceInputView>,
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:282:fn capture_row(row: &CaptureRowPresentation, cx: &mut Context<VoiceInputView>) -> Stateful<Div> {
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:378:    cx: &mut Context<VoiceInputView>,
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:430:    cx: &mut Context<VoiceInputView>,
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:463:    cx: &mut Context<VoiceInputView>,
+rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:569:impl Render for VoiceInputView {
+
+Interpretation: all production references remain inside rust/crates/experimental/client-ui-voice-input; no host/composer/plugin-manager adapter mounts the native view or runtime.
+
+$ cat rust/crates/experimental/client-ui-voice-input/Cargo.toml
+[package]
+name = "dsh-experimental-client-ui-voice-input"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+dsh-prelude = { path = "../../prelude" }
+dsh-ui-prelude = { path = "../../ui-prelude" }
+serde = { workspace = true, features = ["derive"] }
+
+Interpretation: the crate has no platform audio dependency/backend (for example cpal/coreaudio); VoiceCaptureDevice is only a seam in runtime.rs lines 22-36.

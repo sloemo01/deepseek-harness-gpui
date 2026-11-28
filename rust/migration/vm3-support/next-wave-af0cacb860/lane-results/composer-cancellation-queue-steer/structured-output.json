@@ -1,0 +1,37 @@
+{
+  "summary": "Verified GAP-COMPOSER-001 against the TypeScript oracle and implemented focused Rust fixes in the assigned lane. Confirmed and fixed cancellation keep-inbox replay, empty-wake turn boundaries, same-turn steering, sticky max-tokens, cancellation propagation, wake-latch/disposal behavior, initial claim transcript ordering, queue splice cancellation outcome/notifications, and continuation maintenance admission. Committed locally as 128a120276faf3d4e1e8264b8c06ceae43bdeaee. Machine-readable report and validation log are in artifact_dir. No push or PR. No UI surface changed, so visual evidence is not applicable.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/composer-cancellation-queue-steer",
+  "status": "fixed-validated",
+  "defects_confirmed": [
+    "COMPOSER-CANCEL-KEEP-INBOX: cancel(keep_inbox=true) preserved queued work but the composer unconditionally rewoke and consumed it after abort.",
+    "COMPOSER-EMPTY-WAKE-BOUNDARY: removing a waking message before admission suppressed the oracle-required empty turn/start and turn/end.",
+    "COMPOSER-STEER-SAME-TURN: next-step steering could not enter the same turn because the driver lacked a step-input claim seam.",
+    "COMPOSER-MAXTOKENS-STICKY: max-tokens ended immediately and was not sticky across steering continuation.",
+    "COMPOSER-CANCEL-PROPAGATION-RACE: cancellation propagation through a spawned async bridge could lose cancellation during a fast finite stream.",
+    "AGENT-WAKE-LATCH-SEMANTICS: live-run wake latching and post-abort/disposal replay semantics diverged from oracle agent.ts.",
+    "TRANSCRIPT-INITIAL-CLAIM-ORDER: production durable inbox claim happened before turn/start instead of inside the turn after turn/start.",
+    "QUEUE-SPLICE-CANCELED-OUTCOME: queue edit/remove splices omitted outcome=canceled and replacement notifications omitted one edge.",
+    "CONTINUATION-MAINTENANCE-EXCLUSION: LiveAgentFacade::run_maintenance directly invoked the operation without Agent maintenance exclusion."
+  ],
+  "fixes_made": [
+    "rust/crates/api/session-controller/src/units/u002/composer.rs: production claims initial/next-step input through the driver seam, uses synchronous cancellation observation, removes the trailing unconditional rewake and empty-claim return, preserves oracle queue chaining, and handles the idle/driving race.",
+    "rust/crates/core/agent-loop/src/contracts.rs and driver.rs: added TurnSession::claim_step_input, same-turn steering continuation, initial in-turn claiming, and sticky max-tokens outcome tracking.",
+    "rust/crates/core/agent/src/live.rs: added cancellation observers, corrected wake latching and end_driver_turn replay reporting, corrected public splice canceled outcomes/notifications while keeping claims non-canceled, and added synchronous maintenance phase exclusion.",
+    "rust/crates/api/session-controller/src/units/u002/live.rs: empty continuation admission now executes inside Agent::run_maintenance_sync.",
+    "rust/crates/core/agent-loop/tests/lifecycle.rs and rust/crates/api/session-controller/tests/composer_smoke.rs: added focused regression coverage for cancellation, queue FIFO, steering, max-tokens, empty turns, transcript ordering, and fast-stream cancellation."
+  ],
+  "branch": "vm3rem3/composer-cancellation-queue-steer",
+  "commit": "128a120276faf3d4e1e8264b8c06ceae43bdeaee",
+  "validation": [
+    "rustfmt --edition 2024 --check on all 7 touched Rust files: pass",
+    "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh3-composer-cancellation-queue-steer-target cargo check -p dsh-core-agent -p dsh-core-agent-loop -p dsh-api-session-controller: pass",
+    "cargo test -p dsh-core-agent --lib: 48 passed, 0 failed",
+    "cargo test -p dsh-core-agent-loop --test lifecycle: 7 passed, 0 failed",
+    "cargo test -p dsh-api-session-controller --lib: 37 passed, 0 failed",
+    "cargo test -p dsh-api-session-controller --test composer_smoke: 7 passed, 0 failed, 1 ignored real-network smoke",
+    "git diff --check: pass; working tree clean after commit",
+    "validation evidence written to validation.log; oracle comparison and machine-readable details written to report.json",
+    "/tmp/dsh3-composer-cancellation-queue-steer-target deleted after validation as required"
+  ],
+  "blockers": []
+}

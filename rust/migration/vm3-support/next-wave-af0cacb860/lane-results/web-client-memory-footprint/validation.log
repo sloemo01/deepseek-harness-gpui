@@ -1,0 +1,49 @@
+# web-client-memory-footprint validation log
+
+Baseline commit: af0cacb8601f8c28673c0b7deee0ba4a57e9cebc
+Branch/worktree: vm3rem3/web-client-memory-footprint at /Users/devin/dsh3-lane-web-client-memory-footprint
+Commit: 00bcea55bca00157075b9ed38bf62b23de633985
+
+## Focused host test
+
+Command (run from /Users/devin/dsh3-lane-web-client-memory-footprint/rust):
+CARGO_TARGET_DIR=/tmp/dsh3-web-client-memory-footprint-target cargo test -p dsh-client-ui-core locale::tests --lib
+
+Output tail:
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.14s
+     Running unittests src/lib.rs (/tmp/dsh3-web-client-memory-footprint-target/debug/deps/dsh_client_ui_core-8c516b5ff7040009)
+
+running 5 tests
+test locale::tests::interpolation_does_not_rescan_substituted_text ... ok
+test locale::tests::lookup_falls_back_through_english_and_common ... ok
+test chat::locale::tests::substitutions_use_braced_names ... ok
+test chat::locale::tests::all_source_locales_expose_the_complete_key_set ... ok
+test locale::tests::generated_rows_are_sorted_and_unique_for_zero_heap_lookup ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 89 filtered out; finished in 0.02s
+
+The temporary target directory was deleted afterwards; `du -sh /tmp/dsh3-web-client-memory-footprint-target` now reports the path absent (`target_removed`).
+
+## Generated-row integrity
+
+Command: Python tuple lexer comparing /Users/devin/dsh-main-af0c/rust/crates/client/ui-core/src/locale/generated.rs to the branch file.
+
+Output:
+base_rows 25224 new_rows 25224 same_multiset True new_sorted True new_unique True
+
+## Static format/generator checks
+
+rustfmt --edition 2024 rust/crates/client/ui-core/src/locale/mod.rs --check: pass
+rustfmt --edition 2024 rust/crates/client/web/src/webclient/locale.rs --check: pass
+python3 -m py_compile rust/crates/ui-prelude/tools/gen_assets.py: pass
+
+## Browser artifact launch boundary
+
+Not run. Exact local evidence:
+- `rustup target list --installed`: only `aarch64-apple-darwin`; `wasm32-unknown-unknown` absent.
+- `which wasm-bindgen`: absent (`no-wasm-bindgen`).
+- Shared VM disk pressure was observed during focused host validation (df reached 139Mi free); the temporary cargo target was removed immediately. No broad wasm build was attempted.
+
+## Git patch check
+
+git show --check --format=short HEAD: exit 0, no whitespace errors.

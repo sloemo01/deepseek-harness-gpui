@@ -1,0 +1,186 @@
+## render_menu/render_shell_overlay references
+/Users/devin/dsh-main-af0c/rust/crates/client/ui-settings-account/src/units/u152b/account.rs:173:    pub fn render_notices(&self) -> AnyElement {
+/Users/devin/dsh-main-af0c/rust/crates/client/ui-settings-account/src/units/u152b/account.rs:185:    pub fn render_menu(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+/Users/devin/dsh-main-af0c/rust/crates/client/ui-settings-account/src/units/u152b/onboarding.rs:23:    pub fn overlay_blocks_shell(&self) -> bool {
+/Users/devin/dsh-main-af0c/rust/crates/client/ui-settings-account/src/units/u152b/onboarding.rs:56:    pub fn render_shell_overlay(
+## account shell sync references
+## account command handling
+  1813	    fn handle_account_command(&mut self, command: AccountCommand, cx: &mut Context<Self>) {
+  1814	        match command {
+  1815	            AccountCommand::RefreshAccount | AccountCommand::RefreshDetails => {
+  1816	                self.refresh_account_data(cx);
+  1817	            }
+  1818	            AccountCommand::Start { request } => {
+  1819	                self.account_requests.insert("account/startSignIn", request);
+  1820	                let bridge = self.host_bridge.clone();
+  1821	                let events = self.host_events.clone();
+  1822	                let client = self.account_client_metadata(cx);
+  1823	                self.host_bridge.runtime.spawn(async move {
+  1824	                    let result = async {
+  1825	                        let backend = bridge
+  1826	                            .backend
+  1827	                            .clone()
+  1828	                            .ok_or_else(|| "desktop backend is unavailable".to_owned())?;
+  1829	                        let origin = host_origin(&backend).await.map_err(|error| error.message)?;
+  1830	                        let args = vec![client, json!(origin), json!("desktop")];
+  1831	                        host_rpc(&backend, "account/startSignIn", args).await
+  1832	                    }
+  1833	                    .await;
+  1834	                    let _ = events.send(HostEvent {
+  1835	                        method: "account/startSignIn",
+  1836	                        result,
+  1837	                    });
+  1838	                });
+  1839	            }
+  1840	            AccountCommand::Cancel { request, attempt } => {
+  1841	                self.spawn_account_write(
+  1842	                    "account/cancelSignIn",
+  1843	                    request,
+  1844	                    vec![json!(attempt.as_str())],
+  1845	                );
+  1846	            }
+  1847	            AccountCommand::CheckRunning { request } => {
+  1848	                self.spawn_account_write("account/hasRunningAccountTasks", request, Vec::new());
+  1849	            }
+  1850	            AccountCommand::SignOut { request } => {
+  1851	                self.spawn_account_write(
+  1852	                    "account/signOut",
+  1853	                    request,
+  1854	                    vec![self.account_client_metadata(cx)],
+  1855	                );
+  1856	            }
+  1857	            AccountCommand::OpenSettings { account } => {
+  1858	                self.settings_state.open();
+  1859	                if account {
+  1860	                    self.settings_state.select("account".to_owned());
+  1861	                    self.refresh_account_data(cx);
+  1862	                }
+  1863	            }
+  1864	            AccountCommand::OpenExternal(url) | AccountCommand::OpenAuthorization { url, .. } => {
+  1865	                cx.open_url(&url);
+  1866	            }
+  1867	            AccountCommand::CopyAuthorization { attempt, url, .. } => {
+  1868	                cx.write_to_clipboard(ClipboardItem::new_string(url.to_string()));
+  1869	                self.account_ui.update(cx, |ui, cx| {
+  1870	                    ui.clipboard_result(&attempt, &url, true, cx);
+  1871	                });
+  1872	            }
+  1873	            AccountCommand::UseApiKey { .. } => {
+  1874	                self.settings_state.open();
+  1875	                self.settings_state.select("models".to_owned());
+  1876	            }
+  1877	            AccountCommand::SetLoginVisible(_) => {}
+  1878	            AccountCommand::AvatarFailed { .. }
+  1879	            | AccountCommand::Contact
+  1880	            | AccountCommand::SetModelOnboarding(_)
+  1881	            | AccountCommand::CompleteModelOnboarding
+  1882	            | AccountCommand::Onboarding(_)
+  1883	            | AccountCommand::OnboardingVisible(_)
+  1884	            | AccountCommand::OnboardingWindowActive(_)
+  1885	            | AccountCommand::OpenPlatform { .. }
+## oracle launcher
+    54	  // The plugin's start publishes `loginFailed` before it rejects, so the dialog owns the report.
+    55	  const beginSignIn = (): void => { setOpen(false); void start().catch(() => undefined) }
+    56	  return <div className={css.root} data-inset={signedIn && wide}>
+    57	    {signInNotice > 0 && <Toast key={signInNotice} text={t('modelSignInRequired')} onDone={() => { setSignInNotice(0) }} />}
+    58	    {expiryNotice && <Toast text={t('sessionExpired')} onDone={() => { setExpiryNotice(false) }} />}
+    59	    <Menu open={open} side="top" portal autoFocus className={css.anchor} listClassName={signedIn ? undefined : css.signedOutMenu}
+    60	      anchor={<button ref={trigger} type="button" className={css.trigger} data-collapsed={!wide} data-signed-out={!signedIn} aria-label={t('menu')}
+    61	        aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(value => !value) }}>
+    62	        {signedIn
+    63	          ? <span className={css.avatar} data-avatar-status={account.avatar?.status}>
+    64	            <AccountAvatar avatar={account.avatar} avatarFailed={avatarFailed} />
+    65	          </span>
+    66	          : <IconEllipsisOutlineMedium size={14} />}
+    67	        {wide && <span className={css.label}>{signedIn ? label : t('more')}</span>}
+    68	      </button>}
+    69	      items={[
+    70	        { id: 'settings', label: t('settings'), icon: <IconSettingsOutlineRegular size={14} />,
+    71	          ...(settingsShortcut === undefined ? {} : { shortcut: settingsShortcut }) },
+    72	        { id: 'contact', label: t('contactUs'), icon: <IconPaperPlaneOutlineRegular size={14} /> },
+    73	        ...(signedIn ? [{ id: 'signout', label: t('signOut'), icon: <LogoutIcon />, disabled: busy }]
+    74	          : [{ id: 'signin', label: t('signIn'), icon: <IconUserOutlineRegular size={14} /> }]),
+    75	      ]}
+    76	      onClose={() => { setOpen(false) }}
+    77	      onSelect={(id) => {
+    78	        if (id === 'settings') { setOpen(false); trigger.current?.focus(); openSettings() }
+    79	        else if (id === 'contact') { setOpen(false); contactUs() }
+    80	        else if (id === 'signin') beginSignIn()
+    81	        else void requestSignOut()
+    82	      }} />
+    83	    {account.loginVisible && !account.onboarding && <SignInDialog account={account} colorScheme={colorScheme}
+    84	      start={start} cancel={cancel} t={t}
+    85	      close={() => { showLogin(false) }} useApiKey={() => { showLogin(false); openOnboarding('deepseek-official') }} />}
+    86	    {signedIn && signOutImpact !== undefined && <SignOutDialog running={signOutImpact} signOut={signOut}
+    87	      close={() => { setSignOutImpact(undefined) }} t={t} />}
+    88	  </div>
+## oracle settings slot
+   230	  return (
+   231	    <>
+   232	      <div className={css.noticeRow} hidden={!wide}><div className={css.notice}>{renderSlot('settings.notice', { openSettings })}</div></div>
+   233	      <div className={clsx(css.triggerRow, !wide && css.railRow)}>
+   234	        {renderSlot('settings.launcher', {
+   235	          wide, settingsOpen: open, openSettings,
+   236	          ...(shortcut?.keys.length ? { settingsShortcut: { keys: shortcut.keys, aria: shortcut.aria } } : {}),
+   237	          openOnboarding: (id) => { close(); setRequestedOnboarding(id) },
+   238	        }, { fallback: <Tooltip disabled={open} label={t('trigger')} shortcutKeys={shortcut?.keys}>
+   239	          <button
+   240	            type="button"
+   241	            className={clsx(css.trigger, !wide && css.rail)}
+   242	            aria-label={t('trigger')}
+   243	            aria-keyshortcuts={shortcut?.aria}
+   244	            aria-haspopup="dialog"
+   245	            aria-expanded={open}
+   246	            onClick={() => { actions.open() }}
+   247	          >
+   248	            {renderSlot('settings.trigger', { wide })}
+   249	          </button>
+   250	        </Tooltip> })}
+## oracle section visibility
+   322	  ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.section', () => {
+   323	    let unregister: (() => void) | undefined
+   324	    const update = () => {
+   325	      if (snapshot.view?.status === 'credential-stored') {
+   326	        unregister ??= ctx.slots.register({
+   327	          name: 'settings.section', id: 'account', order: -10, label: () => t('nav'),
+   328	          locale: 'settings.account', inject: () => operations,
+   329	        }, AccountSection)
+   330	      } else {
+   331	        unregister?.()
+   332	        unregister = undefined
+   333	      }
+   334	    }
+   335	    listeners.add(update)
+   336	    update()
+   337	    return () => { listeners.delete(update); unregister?.() }
+   338	  }))
+## oracle auth theme
+     1	/** Platform authorization links that carry the active application palette into the login page. */
+     2	
+     3	/**
+     4	 * Add the resolved application palette to a Platform authorization link without
+     5	 * dropping any parameter the Host already put on it.
+     6	 * @param authorizeUrl - authorization URL of the current account attempt.
+     7	 * @param colorScheme - resolved scheme of the active application theme.
+     8	 * @returns the authorization URL carrying `theme=light` or `theme=dark`.
+     9	 */
+    10	export function authorizeUrlWithTheme(authorizeUrl: string, colorScheme: 'light' | 'dark'): string {
+    11	  const url = new URL(authorizeUrl)
+    12	  url.searchParams.set('theme', colorScheme)
+    13	  return url.href
+    14	}
+## rust account url derivation
+  1687	        let links = state.get("links").cloned().unwrap_or_else(|| json!({}));
+  1688	        let usage = links
+  1689	            .get("usageUrl")
+  1690	            .and_then(Value::as_str)
+  1691	            .unwrap_or_default()
+  1692	            .to_owned();
+  1693	        let top_up = links
+  1694	            .get("topUpUrl")
+  1695	            .and_then(Value::as_str)
+  1696	            .unwrap_or_default()
+  1697	            .to_owned();
+  1698	        let account_url = usage.strip_suffix("/usage").unwrap_or(&usage).to_owned();
+  1699	        let signed_in = state.get("status").and_then(Value::as_str) == Some("credential-stored");
+  1700	        let attempt = state.get("attempt").and_then(|attempt| {

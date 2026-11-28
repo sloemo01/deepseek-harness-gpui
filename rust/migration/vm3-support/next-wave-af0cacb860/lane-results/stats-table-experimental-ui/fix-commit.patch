@@ -1,0 +1,466 @@
+commit c36afcbae3fa79f4c4f679b6fd6cf723fd6502e6
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 02:14:56 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 02:14:56 2026 -0800
+
+    Fix experimental stats table oracle parity
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ .../client-ui-stats/src/units/u055a/mod.rs         | 113 +-----------------
+ .../client-ui-stats/src/units/u055a/view.rs        |  59 +++++-----
+ .../client-ui-stats/src/units/u055b/mod.rs         | 131 +--------------------
+ 3 files changed, 36 insertions(+), 267 deletions(-)
+
+diff --git a/rust/crates/experimental/client-ui-stats/src/units/u055a/mod.rs b/rust/crates/experimental/client-ui-stats/src/units/u055a/mod.rs
+index c44cf532..acf65b49 100644
+--- a/rust/crates/experimental/client-ui-stats/src/units/u055a/mod.rs
++++ b/rust/crates/experimental/client-ui-stats/src/units/u055a/mod.rs
+@@ -1,9 +1,8 @@
+ //! Native Rust/GPUI migration of `packages/experimental/client-ui-stats/src/client/StatsTable.tsx`.
+ //!
+ //! The module is split into a platform-neutral statistics/row behavior core and
+-//! a GPUI render adapter. The legacy aggregate helpers at the bottom predate the
+-//! deepen pass and are retained because the neighboring `u055b` unit imports
+-//! them while its own locale/table migration is independently owned.
++//! a GPUI render adapter. Its public surface is limited to behavior present in
++//! the TypeScript oracle.
+ 
+ pub mod format;
+ pub mod interactions;
+@@ -24,111 +23,3 @@ pub use rows::*;
+ pub use totals::*;
+ pub use tree::*;
+ pub use view::*;
+-
+-use dsh_prelude::serde::{Deserialize, Serialize};
+-use std::collections::BTreeMap as LegacyMap;
+-
+-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+-pub struct TokenTotals {
+-    pub input: u64,
+-    pub output: u64,
+-    pub cache_read: u64,
+-    pub cache_write: u64,
+-    pub reasoning: u64,
+-}
+-impl TokenTotals {
+-    pub fn add(&mut self, other: &Self) {
+-        self.input += other.input;
+-        self.output += other.output;
+-        self.cache_read += other.cache_read;
+-        self.cache_write += other.cache_write;
+-        self.reasoning += other.reasoning
+-    }
+-    pub fn total(&self) -> u64 {
+-        self.input + self.output + self.cache_read + self.cache_write + self.reasoning
+-    }
+-}
+-
+-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+-pub struct SessionStats {
+-    pub tokens: TokenTotals,
+-    pub cost: f64,
+-    pub turns: u64,
+-    pub tool_calls: u64,
+-    pub errors: u64,
+-    pub duration_ms: u64,
+-    pub models: LegacyMap<String, TokenTotals>,
+-}
+-
+-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+-pub enum StatsEvent {
+-    TurnEnd {
+-        duration_ms: u64,
+-    },
+-    ModelUse {
+-        model: String,
+-        tokens: TokenTotals,
+-        cost: f64,
+-    },
+-    ToolCall {
+-        is_error: bool,
+-    },
+-    SessionReset,
+-}
+-
+-/// Fold legacy session events in exact arrival order. This compatibility API is
+-/// not part of the StatsTable oracle but is preserved for the existing sibling
+-/// migration unit.
+-pub fn fold_stats(events: &[StatsEvent]) -> SessionStats {
+-    let mut stats = SessionStats::default();
+-    for event in events {
+-        match event {
+-            StatsEvent::TurnEnd { duration_ms } => {
+-                stats.turns += 1;
+-                stats.duration_ms += duration_ms
+-            }
+-            StatsEvent::ModelUse {
+-                model,
+-                tokens,
+-                cost,
+-            } => {
+-                stats.tokens.add(tokens);
+-                stats.cost += cost;
+-                stats.models.entry(model.clone()).or_default().add(tokens)
+-            }
+-            StatsEvent::ToolCall { is_error } => {
+-                stats.tool_calls += 1;
+-                if *is_error {
+-                    stats.errors += 1
+-                }
+-            }
+-            StatsEvent::SessionReset => stats = SessionStats::default(),
+-        }
+-    }
+-    stats
+-}
+-
+-/// Legacy compact integer token formatter retained for `u055b`.
+-pub fn format_tokens_legacy(value: u64) -> String {
+-    if value >= 1_000_000 {
+-        format!("{:.1}M", value as f64 / 1_000_000.0)
+-    } else if value >= 1_000 {
+-        format!("{:.1}K", value as f64 / 1_000.0)
+-    } else {
+-        value.to_string()
+-    }
+-}
+-
+-/// Compatibility alias used by the existing sibling table unit.
+-pub fn format_token_count(value: u64) -> String {
+-    format_tokens_legacy(value)
+-}
+-
+-pub fn format_cost(value: f64) -> String {
+-    format!("${value:.4}")
+-}
+-
+-pub fn format_duration(ms: u64) -> String {
+-    let seconds = ms / 1000;
+-    format!("{}:{:02}", seconds / 60, seconds % 60)
+-}
+diff --git a/rust/crates/experimental/client-ui-stats/src/units/u055a/view.rs b/rust/crates/experimental/client-ui-stats/src/units/u055a/view.rs
+index 7a7452f9..0fa7dd00 100644
+--- a/rust/crates/experimental/client-ui-stats/src/units/u055a/view.rs
++++ b/rust/crates/experimental/client-ui-stats/src/units/u055a/view.rs
+@@ -715,23 +715,19 @@ fn segmented_button(
+     action_control(body, id.to_owned(), action, cx)
+ }
+ 
+-fn header_cell(caption: String, title: String, column: usize, left: bool, cx: &App) -> AnyElement {
++fn header_cell(caption: String, title: String, column: usize, cx: &App) -> AnyElement {
+     let palette = cx.theme().palette;
+-    let mut cell = div()
++    div()
+         .flex_none()
+         .w(relative(column_width(column)))
+         .px(px(8.0))
+-        .py(px(7.0))
++        .py(px(4.0))
+         .overflow_hidden()
+-        .text_size(px(11.0))
+-        .font_weight(dsh_ui_prelude::gpui::FontWeight::SEMIBOLD)
++        .text_size(px(12.0))
++        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+         .text_color(palette.alias_label_secondary)
+-        .whitespace_nowrap()
+-        .child(SharedString::from(caption));
+-    if !left {
+-        cell = cell.text_right();
+-    }
+-    cell.id(SharedString::from(format!("stats-header-{column}")))
++        .child(SharedString::from(caption))
++        .id(SharedString::from(format!("stats-header-{column}")))
+         .tooltip(stats_tooltip(&title))
+         .into_any_element()
+ }
+@@ -949,6 +945,13 @@ fn apply_class_style(
+                 a: 0.08,
+             }),
+             "turnCell" => element
++                .px(px(8.0))
++                .py(px(6.0))
++                .border_t(px(0.5))
++                .border_b(px(0.5))
++                .border_color(palette.alias_border_l1)
++                .font_weight(dsh_ui_prelude::gpui::FontWeight::SEMIBOLD),
++            "turnMetric" => element
+                 .px(px(8.0))
+                 .py(px(6.0))
+                 .border_t(px(0.5))
+@@ -956,7 +959,7 @@ fn apply_class_style(
+                 .border_color(palette.alias_border_l1)
+                 .font_weight(dsh_ui_prelude::gpui::FontWeight::SEMIBOLD)
+                 .whitespace_nowrap(),
+-            "turnMetric" | "turnDid" | "promptCellTurn" => element
++            "turnDid" | "promptCellTurn" => element
+                 .px(px(8.0))
+                 .py(px(6.0))
+                 .border_t(px(0.5))
+@@ -1567,21 +1570,18 @@ impl Render for StatsRowsView {
+                 tr(&self.translator, "column.scope", &no_params),
+                 tr(&self.translator, "column.scope.title", &no_params),
+                 1,
+-                true,
+                 cx,
+             ),
+             header_cell(
+                 tr(&self.translator, "column.prompt", &no_params),
+                 tr(&self.translator, "column.prompt.title", &no_params),
+                 2,
+-                true,
+                 cx,
+             ),
+             header_cell(
+                 tr(&self.translator, "column.did", &no_params),
+                 tr(&self.translator, "column.did.title", &no_params),
+                 3,
+-                true,
+                 cx,
+             ),
+         ];
+@@ -1591,7 +1591,6 @@ impl Render for StatsRowsView {
+                 tr(&self.translator, &format!("column.{key}"), &no_params),
+                 tr(&self.translator, &format!("column.{key}.title"), &no_params),
+                 offset + 4,
+-                false,
+                 cx,
+             ));
+         }
+@@ -1599,7 +1598,6 @@ impl Render for StatsRowsView {
+             tr(&self.translator, "column.time", &no_params),
+             tr(&self.translator, "column.time.title", &no_params),
+             11,
+-            false,
+             cx,
+         ));
+         let header = div()
+@@ -1660,10 +1658,8 @@ impl Render for StatsRowsView {
+             table_body = table_body.child(
+                 div()
+                     .w_full()
+-                    .flex()
+-                    .items_center()
+-                    .justify_center()
+-                    .py(px(48.0))
++                    .mt(px(12.0))
++                    .py(px(24.0))
+                     .text_color(palette.alias_label_secondary)
+                     .child(SharedString::from(tr(
+                         &self.translator,
+@@ -1698,7 +1694,9 @@ impl Render for StatsRowsView {
+                         .w_full()
+                         .flex()
+                         .justify_center()
+-                        .py(px(4.0))
++                        .mt(px(12.0))
++                        .pt(px(2.0))
++                        .pb(px(10.0))
+                         .child(older),
+                 )
+                 .child(header)
+@@ -1748,7 +1746,7 @@ impl Render for StatsRowsView {
+             .gap(px(8.0))
+             .child(
+                 div()
+-                    .text_size(px(11.0))
++                    .text_size(px(12.0))
+                     .text_color(palette.alias_label_secondary)
+                     .child(SharedString::from(tr(
+                         &self.translator,
+@@ -1764,7 +1762,7 @@ impl Render for StatsRowsView {
+             ))
+             .child(
+                 div()
+-                    .text_size(px(11.0))
++                    .text_size(px(12.0))
+                     .text_color(palette.alias_label_secondary)
+                     .child(SharedString::from(tr(
+                         &self.translator,
+@@ -1780,7 +1778,7 @@ impl Render for StatsRowsView {
+             ))
+             .child(
+                 div()
+-                    .text_size(px(11.0))
++                    .text_size(px(12.0))
+                     .text_color(palette.alias_label_secondary)
+                     .child(SharedString::from(tr(
+                         &self.translator,
+@@ -1796,7 +1794,7 @@ impl Render for StatsRowsView {
+             ))
+             .child(
+                 div()
+-                    .text_size(px(11.0))
++                    .text_size(px(12.0))
+                     .text_color(palette.alias_label_secondary)
+                     .child(SharedString::from(tr(
+                         &self.translator,
+@@ -1829,16 +1827,15 @@ impl Render for StatsRowsView {
+             .flex()
+             .flex_none()
+             .items_center()
+-            .gap(px(12.0))
+-            .px(px(20.0))
++            .gap(px(8.0))
++            .mx(px(20.0))
+             .py(px(8.0))
+             .border_t(px(0.5))
+             .border_color(palette.alias_border_l1)
+-            .bg(palette.alias_bg_layer_1)
+             .child(
+                 div()
+                     .flex_1()
+-                    .text_size(px(11.0))
++                    .text_size(px(12.0))
+                     .text_color(palette.alias_label_secondary)
+                     .child(SharedString::from(summary)),
+             )
+@@ -1855,6 +1852,8 @@ impl Render for StatsRowsView {
+             .size_full()
+             .flex()
+             .flex_col()
++            .pb(px(160.0))
++            .overflow_hidden()
+             .bg(palette.alias_bg_base)
+             .text_color(palette.alias_label_primary)
+             .child(scroll)
+diff --git a/rust/crates/experimental/client-ui-stats/src/units/u055b/mod.rs b/rust/crates/experimental/client-ui-stats/src/units/u055b/mod.rs
+index f5e86262..90db1090 100644
+--- a/rust/crates/experimental/client-ui-stats/src/units/u055b/mod.rs
++++ b/rust/crates/experimental/client-ui-stats/src/units/u055b/mod.rs
+@@ -1,128 +1,7 @@
+-//! Statistics table rows, sorting, filtering, and native view state.
++//! Statistics table locale dictionaries.
++//!
++//! The oracle has no model-centric sortable table: its rows are chronological
++//! turns and steps, with tool-name filtering owned by `u055a`. This unit keeps
++//! only the verbatim localization migration assigned to it.
+ 
+ pub mod locales;
+-
+-use crate::units::u055a::{SessionStats, format_cost, format_duration, format_tokens};
+-use std::collections::BTreeMap;
+-
+-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+-pub enum StatsSortKey {
+-    Model,
+-    Input,
+-    Output,
+-    Cache,
+-    Total,
+-}
+-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+-pub enum SortDirection {
+-    Ascending,
+-    Descending,
+-}
+-#[derive(Clone, Debug, PartialEq, Eq)]
+-pub struct StatsRow {
+-    pub model: String,
+-    pub input: u64,
+-    pub output: u64,
+-    pub cache: u64,
+-    pub total: u64,
+-}
+-#[derive(Clone, Debug, PartialEq, Eq)]
+-pub struct StatsTableState {
+-    pub rows: Vec<StatsRow>,
+-    pub sort_key: StatsSortKey,
+-    pub direction: SortDirection,
+-    pub filter: String,
+-}
+-
+-pub fn rows_from_stats(stats: &SessionStats) -> Vec<StatsRow> {
+-    stats
+-        .models
+-        .iter()
+-        .map(|(model, t)| StatsRow {
+-            model: model.clone(),
+-            input: t.input,
+-            output: t.output,
+-            cache: t.cache_read + t.cache_write,
+-            total: t.total(),
+-        })
+-        .collect()
+-}
+-pub fn sort_rows(rows: &mut [StatsRow], key: StatsSortKey, direction: SortDirection) {
+-    rows.sort_by(|a, b| {
+-        let ordering = match key {
+-            StatsSortKey::Model => a.model.cmp(&b.model),
+-            StatsSortKey::Input => a.input.cmp(&b.input),
+-            StatsSortKey::Output => a.output.cmp(&b.output),
+-            StatsSortKey::Cache => a.cache.cmp(&b.cache),
+-            StatsSortKey::Total => a.total.cmp(&b.total),
+-        };
+-        if direction == SortDirection::Ascending {
+-            ordering
+-        } else {
+-            ordering.reverse()
+-        }
+-    })
+-}
+-pub fn filter_rows(rows: &[StatsRow], filter: &str) -> Vec<StatsRow> {
+-    let needle = filter.to_ascii_lowercase();
+-    rows.iter()
+-        .filter(|r| needle.is_empty() || r.model.to_ascii_lowercase().contains(&needle))
+-        .cloned()
+-        .collect()
+-}
+-pub fn table_state(
+-    stats: &SessionStats,
+-    key: StatsSortKey,
+-    direction: SortDirection,
+-    filter: &str,
+-) -> StatsTableState {
+-    let mut rows = filter_rows(&rows_from_stats(stats), filter);
+-    sort_rows(&mut rows, key, direction);
+-    StatsTableState {
+-        rows,
+-        sort_key: key,
+-        direction,
+-        filter: filter.into(),
+-    }
+-}
+-
+-#[derive(Clone, Debug, PartialEq, Eq)]
+-pub struct StatsCell {
+-    pub text: String,
+-    pub numeric: bool,
+-}
+-pub fn render_row(row: &StatsRow) -> [StatsCell; 5] {
+-    [
+-        StatsCell {
+-            text: row.model.clone(),
+-            numeric: false,
+-        },
+-        StatsCell {
+-            text: format_tokens(row.input),
+-            numeric: true,
+-        },
+-        StatsCell {
+-            text: format_tokens(row.output),
+-            numeric: true,
+-        },
+-        StatsCell {
+-            text: format_tokens(row.cache),
+-            numeric: true,
+-        },
+-        StatsCell {
+-            text: format_tokens(row.total),
+-            numeric: true,
+-        },
+-    ]
+-}
+-pub fn render_summary(stats: &SessionStats) -> BTreeMap<String, String> {
+-    [
+-        ("tokens".into(), format_tokens(stats.tokens.total())),
+-        ("cost".into(), format_cost(stats.cost)),
+-        ("turns".into(), stats.turns.to_string()),
+-        ("duration".into(), format_duration(stats.duration_ms)),
+-        ("toolCalls".into(), stats.tool_calls.to_string()),
+-    ]
+-    .into_iter()
+-    .collect()
+-}

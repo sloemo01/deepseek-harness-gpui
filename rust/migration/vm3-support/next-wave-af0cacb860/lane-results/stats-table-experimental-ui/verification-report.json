@@ -1,0 +1,151 @@
+{
+  "schema": "dsh-vm3-stats-table-experimental-ui-verification-v1",
+  "base_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "branch": "vm3rem3/stats-table-experimental-ui",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_worktree": "/Users/devin/dsh3-lane-stats-table-experimental-ui",
+  "oracle_files": {
+    "table": "packages/experimental/client-ui-stats/src/client/StatsTable.tsx",
+    "view": "packages/experimental/client-ui-stats/src/client/StatsView.tsx",
+    "format": "packages/experimental/client-ui-stats/src/client/stats-format.ts",
+    "stylesheet": "packages/experimental/client-ui-stats/src/client/stats.module.css",
+    "tests": "packages/experimental/client-ui-stats/tests/stats-view.client.spec.tsx"
+  },
+  "rust_files": {
+    "behavior": "rust/crates/experimental/client-ui-stats/src/units/u055a",
+    "locales": "rust/crates/experimental/client-ui-stats/src/units/u055b/locales.rs",
+    "typed_css_contract": "rust/crates/experimental/client-ui-stats/src/units/u055c/mod.rs",
+    "copied_stylesheet": "rust/crates/experimental/client-ui-stats/src/units/u055c/stats.module.css"
+  },
+  "verified_exact": [
+    {
+      "surface": "stylesheet asset",
+      "result": "byte-identical",
+      "sha256_oracle": "51eb03a73c1540a3b4594a3f38a3753c4bb2a1a9123994761b4f4cec92f5cfc7",
+      "sha256_rust": "51eb03a73c1540a3b4594a3f38a3753c4bb2a1a9123994761b4f4cec92f5cfc7"
+    },
+    {
+      "surface": "localization dictionaries",
+      "result": "exact",
+      "locales": [
+        "zh",
+        "en",
+        "ja",
+        "es",
+        "fr",
+        "de",
+        "ru",
+        "pt"
+      ],
+      "keys_per_locale": 177,
+      "mismatches": 0,
+      "method": "parsed TS locale initializer entries and Rust static locale tables; compared language fallback source strings key-by-key"
+    },
+    {
+      "surface": "filtering and row emission",
+      "result": "matches oracle",
+      "oracle_lines": "StatsTable.tsx:775-789,1701-1757",
+      "rust_lines": "u055a/logic.rs steps_of; u055a/rows.rs step loop",
+      "notes": "tool-name filtering, latest-5 slice, all mode, compaction/event emission in oracle order"
+    },
+    {
+      "surface": "sorting",
+      "result": "oracle has no model/column sorting API; Rust hand-invented model sorting was removed"
+    }
+  ],
+  "confirmed_defects_fixed": [
+    {
+      "id": "hand-invented-model-table",
+      "before": "u055a/mod.rs compatibility aggregate API and u055b/mod.rs StatsSortKey/StatsRow/sort/filter/render API",
+      "oracle_evidence": "StatsTable.tsx exports only COLUMNS plus chronological turn/step table behavior; no sorting model",
+      "fix": "deleted non-oracle compatibility and model table API; retained u055b locales"
+    },
+    {
+      "id": "header-typography-alignment",
+      "before": "u055a/view.rs header_cell used 11px, semibold, 7px vertical padding, nowrap, and right alignment for metric/time columns",
+      "oracle_evidence": "stats.module.css:61-84 uses padding 4px 8px, xxs-12, weight 500, normal wrapping, text-align:left for .th/.thLeft",
+      "fix": "12px medium, 4px vertical padding, left/default wrapping for every column"
+    },
+    {
+      "id": "turn-cell-and-metric-weight",
+      "before": "turnCell forced nowrap and turnMetric lacked semibold",
+      "oracle_evidence": "stats.module.css:104-114: turnCell white-space normal; turnMetric weight 600",
+      "fix": "removed turnCell nowrap; split turnMetric into semibold mapping"
+    },
+    {
+      "id": "empty-state-geometry",
+      "before": "48px vertical padding and centered content",
+      "oracle_evidence": "stats.module.css:31-34: padding 24px 0 with no centering; StatsView emits empty directly in scroll",
+      "fix": "24px vertical padding, first-child 12px top margin, no centering"
+    },
+    {
+      "id": "older-control-geometry",
+      "before": "uniform 4px vertical padding",
+      "oracle_evidence": "stats.module.css:149-154: flex centered, padding 2px 0 10px; scroll first child margin 12px",
+      "fix": "top margin 12px plus 2/10 padding"
+    },
+    {
+      "id": "toolbar-geometry",
+      "before": "12px gap, horizontal padding 20px, layer-1 background, 11px controls/summary",
+      "oracle_evidence": "stats.module.css:890-897: gap 8px, margin 8px 20px 0, font xxs-12, no explicit background",
+      "fix": "8px gap, horizontal margin 20px, removed explicit background, 12px labels/summary"
+    },
+    {
+      "id": "root-composer-clearance",
+      "before": "no composer bottom padding or overflow hidden",
+      "oracle_evidence": "stats.module.css:5-15: root overflow hidden and padding-bottom calc(var(--dsh-composer-height,152px)+8px)",
+      "fix": "160px bottom padding fallback and overflow hidden"
+    }
+  ],
+  "known_unfixed_limitations": [
+    {
+      "id": "sticky-header",
+      "severity": "visual behavior mismatch",
+      "oracle": "stats.module.css:61-84 position sticky/top 0",
+      "rust": "header remains inside scrollable rows in u055a/view.rs; GPUI restructuring needed",
+      "reason_not_fixed": "not isolated/high-confidence within this pass because a separate fixed header requires viewport/layout restructuring"
+    },
+    {
+      "id": "step-inset-rule",
+      "severity": "minor visual mismatch",
+      "oracle": "stats.module.css stepCell inset 2px rule",
+      "rust": "current border mapping does not reproduce inset-only rule distinctly",
+      "reason_not_fixed": "GPUI border model did not admit a direct mechanical one-sided inset equivalent in existing adapter"
+    }
+  ],
+  "launch_visual_evidence": {
+    "screenshot": "not captured",
+    "viewport": "not applicable",
+    "launch_blocking_evidence": "dsh-experimental-client-ui-stats is a library conversion crate with no independent launchable surface discovered in this lane; static oracle comparison plus focused crate compile/test is the smallest runnable check available",
+    "mismatch_notes": "all visual comparisons above are source-level because no standalone runtime viewport exists"
+  },
+  "validation": [
+    {
+      "command": "git diff --check",
+      "cwd": "/Users/devin/dsh3-lane-stats-table-experimental-ui",
+      "exit": 0,
+      "result": "pass"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh3-stats-table-experimental-ui-target cargo check -p dsh-experimental-client-ui-stats --manifest-path /Users/devin/dsh3-lane-stats-table-experimental-ui/rust/Cargo.toml",
+      "exit": 0,
+      "result": "pass in 3.73s after fixes; unrelated pre-existing warnings in dsh-experimental-timeline only"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh3-stats-table-experimental-ui-target cargo test -p dsh-experimental-client-ui-stats --lib --manifest-path /Users/devin/dsh3-lane-stats-table-experimental-ui/rust/Cargo.toml",
+      "exit": 101,
+      "result": "environmental failure: test-profile dependency rebuild exhausted shared VM disk (No space left on device) before crate tests linked; target directory deleted; no test assertion failure was reached"
+    },
+    {
+      "command": "diff oracle stats.module.css rust u055c/stats.module.css",
+      "exit": 0,
+      "result": "byte-identical"
+    },
+    {
+      "command": "locale table comparison",
+      "exit": 0,
+      "result": "8 locales x 177 keys; zero mismatches"
+    }
+  ],
+  "commit": "c36afcba"
+}

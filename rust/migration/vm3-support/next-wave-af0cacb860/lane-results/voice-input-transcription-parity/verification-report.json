@@ -1,0 +1,128 @@
+{
+  "lane": "voice-input-transcription-parity",
+  "base_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "fix_commit": "b94365aaca83e5a0e3bb034a9a29d121e868ceec",
+  "branch": "vm3rem3/voice-input-transcription-parity",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rust_worktree": "/Users/devin/dsh3-lane-voice-input-transcription-parity",
+  "viewport": "not applicable: no launchable native mount exists; see launch-blocking-evidence.txt",
+  "oracle_sources": {
+    "VoiceInput": "/Users/devin/repos/deepseek-harness/packages/experimental/client-ui-voice-input/src/client/VoiceInput.tsx",
+    "audio": "/Users/devin/repos/deepseek-harness/packages/experimental/client-ui-voice-input/src/client/audio.ts",
+    "mount": "/Users/devin/repos/deepseek-harness/packages/experimental/client-ui-voice-input/src/client/mount.ts:19,54-60",
+    "voice_css": "/Users/devin/repos/deepseek-harness/packages/experimental/client-ui-voice-input/src/client/VoiceInput.module.css:4-9",
+    "waveform": "/Users/devin/repos/deepseek-harness/packages/experimental/client-ui-voice-input/src/client/Waveform.tsx:20,29-31",
+    "modal_css": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Modal.module.css:33-47,69-76,102-120,123-151",
+    "button_css": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Button.module.css:2-25",
+    "modal_focus": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/useModalLayer.ts:44-107"
+  },
+  "rust_paths": {
+    "exports": "rust/crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs:11,17,33-35,54-57,60",
+    "gpui": "rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:65,78,184,197,218-230,252-257,298,399,428-454,493-548,573-586",
+    "runtime_seam": "rust/crates/experimental/client-ui-voice-input/src/units/u077a/runtime.rs:22-36,93-150"
+  },
+  "defects_confirmed": [
+    {
+      "id": "dead-capture-session",
+      "status": "fixed",
+      "evidence": "capture_session.rs was tracked but absent from mod.rs, so its transcription/cancellation tests never compiled or ran. Exposing it raised focused tests from 49 to 56."
+    },
+    {
+      "id": "dead-mount-transaction",
+      "status": "fixed",
+      "evidence": "mount.rs was tracked but absent from mod.rs; its oracle remote/UI mount, rollback, and disposal ordering tests were dead."
+    },
+    {
+      "id": "unexported-preparation-controller",
+      "status": "fixed",
+      "evidence": "VoicePreparationController existed but was not re-exported for composition despite preparation-page ownership."
+    },
+    {
+      "id": "capture-button-token-mismatch",
+      "status": "fixed",
+      "oracle": "VoiceInput.module.css:4-6 uses --dsw-specific-selector normal fill and --dsw-alias-interactive-bg-hover-solid hover",
+      "rust_before": "gpui round buttons had no normal fill and used alias_interactive_bg_hover",
+      "rust_after": "gpui.rs:184,197"
+    },
+    {
+      "id": "feedback-color-mismatch",
+      "status": "fixed",
+      "oracle": "VoiceInput.module.css:9 activityMessage always uses label secondary",
+      "rust_before": "error feedback was recolored alias_state_error_primary",
+      "rust_after": "gpui.rs:257"
+    },
+    {
+      "id": "capture-row-shrink-mismatch",
+      "status": "fixed",
+      "oracle": "VoiceInput.module.css:3,9 require min-width 0",
+      "rust_after": "gpui.rs:298 plus existing content min_w_0"
+    },
+    {
+      "id": "waveform-stroke-cap-mismatch",
+      "status": "fixed-approximation",
+      "oracle": "Waveform.tsx:31 uses round SVG line caps, whose stroke extends 1.5 user units beyond endpoints",
+      "rust_before": "rectangular zero-radius PaintQuad exactly spanning endpoints",
+      "rust_after": "gpui.rs:218-230 expands endpoints and uses rounded PaintQuad corners; GPUI has circular rather than nonuniformly scaled SVG caps"
+    },
+    {
+      "id": "setup-modal-metric-mismatch",
+      "status": "fixed",
+      "oracle": "Modal.module.css gap 20, width 380, bottom padding 24, header padding 22/24/12, 28px close; Button.module.css md buttons 36px/14px/radius-md",
+      "rust_before": "hand-rolled 16px gap/uniform 24 padding, no shadow, 32px/13px/radius-sm footer buttons, round 32px close",
+      "rust_after": "gpui.rs:399,428-454,493-548"
+    },
+    {
+      "id": "setup-focus-restore-missing",
+      "status": "fixed",
+      "oracle": "useModalLayer.ts:65,100-106 captures and restores prior focus",
+      "rust_before": "GPUI dialog focused entry control but never restored prior focus",
+      "rust_after": "gpui.rs:65,78,573-586"
+    }
+  ],
+  "verified_unchanged": [
+    "canonical PCM16 WAV/base64 conversion covered by audio tests",
+    "microphone enumeration reconciliation, unavailable labels, preview ownership covered by picker/microphone tests",
+    "preparation tone/progress/source behavior covered by preparation tests",
+    "speech usable phases, generation invalidation, cancellation/blur/hidden/Escape reducer behavior covered by controller/runtime tests",
+    "all 8 locale dictionaries exactly match the exported TypeScript oracle: 114 keys each, no missing/extra/mismatched entries (locale-verification.json)"
+  ],
+  "validation": [
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh3-voice-input-transcription-parity-target cargo test -p dsh-experimental-client-ui-voice-input --lib",
+      "cwd": "/Users/devin/dsh3-lane-voice-input-transcription-parity/rust",
+      "exit": 0,
+      "result": "56 passed; 0 failed",
+      "log": "fixed-cargo-test.log"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh3-voice-input-transcription-parity-target cargo check -p dsh-experimental-client-ui-voice-input",
+      "cwd": "/Users/devin/dsh3-lane-voice-input-transcription-parity/rust",
+      "exit": 0,
+      "log": "fixed-cargo-check.log"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs",
+      "exit": 0,
+      "log": "rustfmt-check.log"
+    },
+    {
+      "command": "static locale comparison against oracle-locales.json",
+      "exit": 0,
+      "result": "exact=true",
+      "log": "locale-verification.json"
+    }
+  ],
+  "visual_evidence": {
+    "type": "exact launch-blocking evidence rather than screenshot",
+    "path": "launch-blocking-evidence.txt",
+    "reason": "VoiceInputView/VoiceInputRuntime have no production references outside the voice crate, so no supported native surface can launch the voice UI for a screenshot; the crate manifest also has no platform audio backend dependency."
+  },
+  "residual_blockers": [
+    "No production host/composer/plugin-manager adapter mounts VoiceInputView or VoiceInputRuntime; all references are inside the experimental crate (launch-blocking-evidence.txt).",
+    "No platform microphone backend exists: Cargo.toml has no audio-device dependency and runtime.rs:22-36 defines only the VoiceCaptureDevice seam.",
+    "Remote transcription scheduling is still adapter-owned; GPUI emits semantic events but no production bridge calls SpeechRemoteTransport or settle_transcription.",
+    "Modal backdrop blur and exact document-level modal layer/shortcut ownership are not fully reproduced in the standalone GPUI adapter.",
+    "Rounded waveform caps are a close GPUI approximation; GPUI circular radii cannot exactly reproduce SVG round caps under preserveAspectRatio=\"none\" nonuniform scaling."
+  ],
+  "cargo_target_cleanup": "/tmp/dsh3-voice-input-transcription-parity-target removed after validation"
+}

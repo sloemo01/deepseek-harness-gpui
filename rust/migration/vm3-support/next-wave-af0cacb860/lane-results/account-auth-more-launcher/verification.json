@@ -1,0 +1,50 @@
+{
+  "lane": "account-auth-more-launcher",
+  "baseline": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "worktree": "/Users/devin/dsh3-lane-account-auth-more-launcher",
+  "checks": [
+    {
+      "id": "launcher_mounted",
+      "pass": true
+    },
+    {
+      "id": "shell_overlay_mounted",
+      "pass": true
+    },
+    {
+      "id": "settings_shell_accepts_launcher",
+      "pass": true
+    },
+    {
+      "id": "settings_open_synchronized",
+      "pass": true
+    },
+    {
+      "id": "login_start_shows_dialog",
+      "pass": true
+    },
+    {
+      "id": "authorization_theme_applied",
+      "pass": true
+    },
+    {
+      "id": "contact_command_opens_url",
+      "pass": true
+    },
+    {
+      "id": "account_section_hidden_signed_out",
+      "pass": true
+    },
+    {
+      "id": "account_info_url_origin_root",
+      "pass": true
+    }
+  ],
+  "files": {
+    "main": "/Users/devin/dsh3-lane-account-auth-more-launcher/rust/apps/dsh-gpui/src/main.rs",
+    "account": "/Users/devin/dsh3-lane-account-auth-more-launcher/rust/crates/client/ui-settings-account/src/units/u152b/mod.rs",
+    "settings": "/Users/devin/dsh3-lane-account-auth-more-launcher/rust/crates/client/ui-settings-general/src/units/u158a/mod.rs"
+  },
+  "validation_mode": "static cargo-independent checks; rustfmt parse succeeded",
+  "git_status_before_commit": " M rust/apps/dsh-gpui/src/main.rs\n M rust/crates/client/ui-settings-account/src/units/u152b/mod.rs\n M rust/crates/client/ui-settings-general/src/units/u158a/mod.rs\n"
+}

@@ -1,0 +1,15 @@
+{
+  "harness": "rust/tools/capture_gpui_visual_parity.sh",
+  "process": "dsh-gpui",
+  "binary": "/tmp/dsh3-visual-parity-evidence-target/debug/dsh-gpui",
+  "pid": 24744,
+  "viewport": { "width": 1440, "height": 900, "x": 80, "y": 170 },
+  "captures": [
+    { "surface": "hero", "path": "hero.png" },
+    { "surface": "settings-default", "path": "settings-default.png" },
+    { "surface": "settings-general", "path": "settings-general.png", "click": { "x": 436, "y": 354 } },
+    { "surface": "settings-models", "path": "settings-models.png", "click": { "x": 436, "y": 398 } },
+    { "surface": "transcript-composer-filled", "path": "transcript-composer-filled.png", "click": { "x": 456, "y": 680 } },
+    { "surface": "transcript-attempt", "path": "transcript-attempt.png", "click": { "x": 456, "y": 680 }, "note": "composer send attempt; backend availability determines whether this is a real transcript or blocking evidence" }
+  ]
+}

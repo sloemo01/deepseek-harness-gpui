@@ -1,0 +1,57 @@
+{
+  "baseline": "af0cacb860",
+  "workflow": "wfr-d30b590ebc1840acaf1c357a4f4d46df",
+  "complete": true,
+  "noPRs": true,
+  "branches": [
+    {
+      "lane": "visual-parity-evidence",
+      "status": "completed_with_exact_runtime_blockers_documented",
+      "branch": "vm3rem3/visual-parity-evidence",
+      "head": "f74f4d44d4e7c4e8dad8ed0743b06dea3f105369"
+    },
+    {
+      "lane": "composer-cancellation-queue-steer",
+      "status": "fixed-validated",
+      "branch": "vm3rem3/composer-cancellation-queue-steer",
+      "head": "128a120276faf3d4e1e8264b8c06ceae43bdeaee"
+    },
+    {
+      "lane": "web-client-memory-footprint",
+      "status": "completed_with_validation_limits",
+      "branch": "vm3rem3/web-client-memory-footprint",
+      "head": "00bcea55bca00157075b9ed38bf62b23de633985"
+    },
+    {
+      "lane": "session-projection-cache-boundedness",
+      "status": "fixed-local-commit",
+      "branch": "vm3rem3/session-projection-cache-boundedness",
+      "head": "ed8a633e36a0a9589d25e0bb42df43f61685db55"
+    },
+    {
+      "lane": "voice-input-transcription-parity",
+      "status": "completed-with-launch-blockers",
+      "branch": "vm3rem3/voice-input-transcription-parity",
+      "head": "b94365aaca83e5a0e3bb034a9a29d121e868ceec"
+    },
+    {
+      "lane": "stats-table-experimental-ui",
+      "status": "completed_with_environmental_test_blocker",
+      "branch": "vm3rem3/stats-table-experimental-ui",
+      "head": "c36afcbae3fa79f4c4f679b6fd6cf723fd6502e6"
+    },
+    {
+      "lane": "general-settings-oracle-diff",
+      "status": "partial-fix-committed-launch-blocked-by-shared-vm-disk",
+      "branch": "vm3rem3/general-settings-oracle-diff",
+      "head": "4b4b27e69359d9590f80e46ffb596b3ee55afbd7"
+    },
+    {
+      "lane": "account-auth-more-launcher",
+      "status": "fixes-committed-statically-validated-residual-parity-gaps",
+      "branch": "vm3rem3/account-auth-more-launcher",
+      "head": "ff4db4fad66b027650c3c5d972785f03339c963a"
+    }
+  ],
+  "visualEvidence": "lane-results/visual-parity-evidence/rust/ contains GPUI screenshots and capture-manifest.json; oracle/runtime blockers are recorded exactly."
+}

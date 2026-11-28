@@ -1,0 +1,123 @@
+{
+  "lane": "web-client-memory-footprint",
+  "status": "fixed-one-confirmed-heap-defect; residual oracle-inherited stream buffering documented",
+  "commit": "00bcea55bca00157075b9ed38bf62b23de633985",
+  "branch": "vm3rem3/web-client-memory-footprint",
+  "worktree": "/Users/devin/dsh3-lane-web-client-memory-footprint",
+  "baselines": {
+    "central_main": "/Users/devin/dsh-main-af0c",
+    "central_main_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+    "typescript_oracle": "/Users/devin/repos/deepseek-harness"
+  },
+  "confirmed_defects": [
+    {
+      "id": "WEB-UI-009-locale-catalog-index-duplication",
+      "severity": "high-confidence browser heap/memory churn",
+      "evidence": [
+        "/Users/devin/dsh-main-af0c/rust/crates/client/ui-core/src/locale/mod.rs:110-121 stored HashMap<(&str,&str,&str),&str> and collected all generated::MESSAGES for every MessageCatalog::new",
+        "/Users/devin/dsh-main-af0c/rust/crates/client/ui-core/src/locale/generated.rs contains 25,224 rows; baseline multiset equality was verified after reordering",
+        "/Users/devin/dsh-main-af0c/rust/crates/client/web/src/webclient/memory.rs:35-49 asserts retained_runtime_caches is zero even though locale catalog construction retained a hash index",
+        "/Users/devin/dsh-main-af0c/rust/crates/client/ui-chat/src/units/u115a/locale.rs:28-31 constructs a Catalog inside common_lookup",
+        "/Users/devin/dsh-main-af0c/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:61-64 constructs a Catalog inside compact_number_template",
+        "/Users/devin/dsh-main-af0c/rust/crates/client/ui-agent-preset/src/units/u154a/copy.rs:55-57 constructs a Catalog inside code_block"
+      ],
+      "oracle_comparison": "/Users/devin/repos/deepseek-harness/packages/client/locale/src/client/index.ts:414-425 registers dictionary objects by reference in nested maps; it does not flatten/copy every row into a per-consumer index.",
+      "static_bound": "25,224 rows x 32 bytes of wasm32 fat-pointer tuple payload is at least 807,168 bytes per catalog before hash-table control/capacity overhead; with the next power-of-two hash capacity the payload/control lower bound is about 1,081,344 wasm32 bytes per catalog. Construction also performed O(25,224) hashing per catalog.",
+      "fixed_by": "rust/crates/client/ui-core/src/locale/mod.rs now keeps only Locale in MessageCatalog and binary-searches sorted static rows; generated rows and generator are sorted by (namespace, language, key)."
+    }
+  ],
+  "asset_footprint": {
+    "dist_built": false,
+    "build_blockers": [
+      "wasm32-unknown-unknown target is not installed (rustup target list --installed: aarch64-apple-darwin only)",
+      "wasm-bindgen CLI is absent from PATH",
+      "shared VM disk pressure; cargo target dir was removed after focused host test"
+    ],
+    "static_inputs": {
+      "css": {
+        "files": [
+          "rust/crates/client/ui-leptos/src/primitives/foundation.css",
+          "rust/crates/client/ui-leptos/src/shell/shell.css"
+        ],
+        "bytes": [
+          4406,
+          2915
+        ],
+        "concatenated_bytes_before_final_newline": 7321,
+        "builder_evidence": "/Users/devin/dsh-main-af0c/rust/apps/web/src/bin/dsh-web-build.rs:190-204 concatenates exactly these two files; :322-330 writes one content-hashed css artifact"
+      },
+      "locale_generated_source_bytes": 2843070,
+      "locale_rows": 25224,
+      "locale_decoded_message_utf8_bytes": 966591,
+      "locale_decoded_key_utf8_bytes": 409992
+    },
+    "duplication_audit": {
+      "result": "no active dist duplication found by static inspection; wasm/glue originals are excluded before copying support files and index references one css plus one glue module",
+      "evidence": [
+        "/Users/devin/dsh-main-af0c/rust/apps/web/src/bin/dsh-web-build.rs:101-127 excludes un-hashed wasm, glue, and .d.ts originals",
+        "/Users/devin/dsh-main-af0c/rust/apps/web/src/bin/dsh-web-build.rs:221-225 emits one stylesheet link and one module script",
+        "/Users/devin/dsh-main-af0c/rust/apps/web/src/bin/dsh-web-build.rs:297-330 writes single content-hashed wasm, glue, and css artifacts"
+      ]
+    },
+    "release_size_note": "No wasm-specific opt-level/lto profile is configured in rust/Cargo.toml; this is an optimization opportunity, not claimed as a confirmed defect because no product byte budget or measured wasm artifact exists on this VM."
+  },
+  "client_state_audit": [
+    {
+      "surface": "browser shell composition/services/diagnostics",
+      "result": "bounded",
+      "evidence": "/Users/devin/dsh-main-af0c/rust/crates/client/web/src/webclient/composition.rs:21-24 declares MAX_BROWSER_PLUGINS=256, MAX_BROWSER_SERVICES=128, MAX_ACTIVATION_DIAGNOSTICS=512; registration/warn paths enforce them"
+    },
+    {
+      "surface": "browser shell localization/theme/accessibility",
+      "result": "fixed to match declared zero-runtime-cache contract",
+      "evidence": "/Users/devin/dsh-main-af0c/rust/crates/client/web/src/webclient/memory.rs:35-49"
+    },
+    {
+      "surface": "remote.mux downlink buffering",
+      "result": "unbounded but oracle-inherited; not changed in this isolated lane",
+      "evidence": [
+        "/Users/devin/dsh-main-af0c/rust/crates/client/web/src/webclient/transport/websocket.rs:73-77 uses mpsc::UnboundedSender",
+        "/Users/devin/dsh-main-af0c/rust/crates/client/web/src/webclient/transport/websocket.rs:217-229 creates mpsc::unbounded per logical stream",
+        "/Users/devin/dsh-main-af0c/rust/crates/client/web/src/webclient/transport/websocket.rs:415-417 unbounded_send each pushed socket frame",
+        "/Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/stream-client.ts:422-448 oracle StreamInbox likewise uses an unbounded Deque"
+      ],
+      "note": "A safe bound requires an explicit backpressure/failure policy across the stream contract, not a mechanical local substitution."
+    }
+  ],
+  "validation": [
+    {
+      "command": "python3 static parser comparing baseline and branch generated locale rows",
+      "result": "base_rows=25224 new_rows=25224 same_multiset=True new_sorted=True new_unique=True"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh3-web-client-memory-footprint-target cargo test -p dsh-client-ui-core locale::tests --lib",
+      "result": "5 passed; 0 failed; 89 filtered out; including generated_rows_are_sorted_and_unique_for_zero_heap_lookup"
+    },
+    {
+      "command": "rustfmt --edition 2024 rust/crates/client/ui-core/src/locale/mod.rs --check",
+      "result": "passed"
+    },
+    {
+      "command": "rustfmt --edition 2024 rust/crates/client/web/src/webclient/locale.rs --check",
+      "result": "passed"
+    },
+    {
+      "command": "python3 -m py_compile rust/crates/ui-prelude/tools/gen_assets.py",
+      "result": "passed"
+    },
+    {
+      "command": "rm -rf /tmp/dsh3-web-client-memory-footprint-target",
+      "result": "target_removed confirmed after validation"
+    },
+    {
+      "command": "git -C /Users/devin/dsh3-lane-web-client-memory-footprint show --check --format=short HEAD",
+      "result": "exit 0; no whitespace errors"
+    }
+  ],
+  "files_changed": [
+    "rust/crates/client/ui-core/src/locale/generated.rs",
+    "rust/crates/client/ui-core/src/locale/mod.rs",
+    "rust/crates/client/web/src/webclient/locale.rs",
+    "rust/crates/ui-prelude/tools/gen_assets.py"
+  ]
+}

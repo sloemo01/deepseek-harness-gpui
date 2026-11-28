@@ -1,0 +1,106 @@
+{
+  "baseline_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rust_checkout": "/Users/devin/dsh-main-af0c",
+  "viewport_evidence": "oracle screenshot 1440x900 copied from visual-parity-evidence lane",
+  "rows": [
+    {
+      "order": -20,
+      "id": "permission",
+      "oracle": "menu selector, host-backed permission default, full-access risk confirmation",
+      "baseline_rust": "static Workspace Write text; no menu, options, validation, confirmation, or mutation",
+      "status": "defect"
+    },
+    {
+      "order": 0,
+      "id": "language",
+      "oracle": "menu selector listing zh/en/ja/es/fr/de/ru/pt, persists locale.preference",
+      "baseline_rust": "button cycles locales; no menu and selection is not explicit",
+      "status": "defect"
+    },
+    {
+      "order": 10,
+      "id": "appearance",
+      "oracle": "three Light/Dark/System cubes, direct selection, persists ui-theme.preference",
+      "baseline_rust": "single button cycles preference; wrong control and no direct selection",
+      "status": "defect"
+    },
+    {
+      "order": 11,
+      "id": "font-size",
+      "oracle": "text font size stepper with disclosure to text/code/terminal family inputs and code/terminal steppers; validated ranges 10-22/10-16/10-20",
+      "baseline_rust": "row absent; persisted font settings never read or applied",
+      "status": "defect"
+    },
+    {
+      "order": 12,
+      "id": "transcript-view",
+      "oracle": "Work details menu plus independent collapse timing menu and conditional folded-replies menu",
+      "baseline_rust": "all three rows absent",
+      "status": "defect"
+    },
+    {
+      "order": 15,
+      "id": "developer-tools",
+      "oracle": "switch bound to ui-settings.enabled with busy/error behavior",
+      "baseline_rust": "switch-like local toggle; click does not persist through row control (only shell gesture path persists)",
+      "status": "defect"
+    },
+    {
+      "order": 16,
+      "id": "shortcuts",
+      "oracle": "Keyboard shortcuts row with Edit shortcuts button and shortcut tooltip",
+      "baseline_rust": "row absent",
+      "status": "defect"
+    },
+    {
+      "order": 17,
+      "id": "link-opening",
+      "oracle": "menu selector, hidden when browser pane unavailable, persists ui-chat.linkOpening",
+      "baseline_rust": "row absent",
+      "status": "defect"
+    },
+    {
+      "order": 20,
+      "id": "composer-enter",
+      "oracle": "menu selector Queue/Steer, persists ui-conversation.busyEnter",
+      "baseline_rust": "row absent",
+      "status": "defect"
+    },
+    {
+      "order": 30,
+      "id": "performance-usage",
+      "oracle": "menu selector Compact/Detailed, persists ui-chat.performanceUsage",
+      "baseline_rust": "row absent",
+      "status": "defect"
+    },
+    {
+      "order": 40,
+      "id": "action-cards",
+      "oracle": "switch bound to action-cards.enabled with error and details tooltip, hidden unless namespace served",
+      "baseline_rust": "row absent",
+      "status": "defect"
+    },
+    {
+      "order": 90,
+      "id": "session-log-deepseek",
+      "oracle": "switch bound to session-log-deepseek.enabled with shell toast",
+      "baseline_rust": "local switch only; click does not persist",
+      "status": "defect"
+    },
+    {
+      "order": 95,
+      "id": "desktop-update-channel",
+      "oracle": "desktop-only menu selector stable/nightly",
+      "baseline_rust": "not implemented in native shell",
+      "status": "defect"
+    },
+    {
+      "order": 100,
+      "id": "current-version",
+      "oracle": "current version text, omitted without build metadata",
+      "baseline_rust": "always renders package version 0.0.0 rather than DSH_CLIENT_VERSION semantics",
+      "status": "defect"
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "schema": "dsh.visual-parity-defects/v1",
+  "commit": "f74f4d44d4e7c4e8dad8ed0743b06dea3f105369",
+  "defects_confirmed": [
+    {
+      "id": "VP-001-right-panes-open-on-first-paint",
+      "severity": "visual-parity",
+      "evidence": [
+        "rust/hero.png",
+        "rust/settings-default.png"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh3-lane-visual-parity-evidence/rust/apps/dsh-gpui/src/main.rs:1352 files_open: true",
+        "/Users/devin/dsh3-lane-visual-parity-evidence/rust/crates/client/ui-sidebar-right/src/units/u161a/model.rs:111-115 Default expanded: true"
+      ],
+      "oracle_source": [
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-dockkit/src/engine/initial.ts:38-46 documents collapsed start; line 70 expanded: false",
+        "/Users/devin/dsh-main-af0c/rust/migration/fusion/ui-visual-audit.md:19-20 rightbar closed at 1440\u00d7900, columns 280/1160/0"
+      ],
+      "note": "Not fixed in this lane because production UI edits were explicitly out of scope; the lane fixed only capture-harness defects."
+    },
+    {
+      "id": "VP-002-settings-composition-order-and-default",
+      "severity": "visual-parity",
+      "evidence": [
+        "rust/settings-default.png",
+        "oracle/settings-general-1440x900.png"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh3-lane-visual-parity-evidence/rust/apps/dsh-gpui/src/main.rs:4892-4941 settings rows from static manifest"
+      ],
+      "oracle_source": [
+        "/Users/devin/dsh-main-af0c/rust/migration/fusion/ui-visual-audit.md:209-214"
+      ],
+      "note": "Rust opens Account and lacks Remote connection; oracle opens General with five specified rows."
+    },
+    {
+      "id": "VP-003-models-panel-not-mechanically-converted",
+      "severity": "visual-parity",
+      "evidence": [
+        "rust/settings-models.png",
+        "oracle/settings-models-1440x900.png",
+        "oracle/settings-models-edit-1440x900.png",
+        "oracle/settings-models-add-1440x900.png"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh3-lane-visual-parity-evidence/rust/apps/dsh-gpui/src/main.rs:5211-5383"
+      ],
+      "oracle_source": [
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/ModelsSection.tsx:505-565,570-665",
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/ModelsSection.module.css:52-61,237-246"
+      ],
+      "note": "Rust is a generic redacted data projection, not the oracle provider card/editor/add composition."
+    },
+    {
+      "id": "VP-004-onboarding-visual-path-absent",
+      "severity": "missing-surface",
+      "evidence": [
+        "oracle/onboarding-sign-in-1440x900.png",
+        "rust/hero.png"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh3-lane-visual-parity-evidence/rust/apps/dsh-gpui/src/main.rs:1877-1891 onboarding commands ignored",
+        "/Users/devin/dsh3-lane-visual-parity-evidence/rust/crates/client/ui-settings-account/src/units/u152c/onboarding.rs:1-80 state machinery exists"
+      ],
+      "oracle_source": [
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/OnboardingModal.tsx",
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.tsx"
+      ],
+      "note": "No Rust onboarding screenshot was fabricated; absence is the evidence."
+    },
+    {
+      "id": "VP-005-transcript-backend-unconnected",
+      "severity": "launch-blocking",
+      "evidence": [
+        "rust/transcript-composer-filled.png",
+        "rust/transcript-attempt.png"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh3-lane-visual-parity-evidence/rust/apps/dsh-gpui/src/launch.rs:151-169 sibling dsh host discovery"
+      ],
+      "note": "Composer input is real, but pressing Enter reaches \u201cHost session is not connected\u201d; no successful transcript parity can be claimed."
+    }
+  ],
+  "harness_defects_fixed": [
+    {
+      "id": "HP-001-coregraphics-ctypes-segfault",
+      "evidence": "First harness run exited 139 with Segmentation fault: 11 in click_global.",
+      "fix": "rust/tools/capture_gpui_visual_parity.sh now declares exact CGEventCreateMouseEvent/CGEventPost ctypes restype/argtypes.",
+      "validation": "Three subsequent harness runs completed and produced PNG captures."
+    },
+    {
+      "id": "HP-002-settings-capture-mislabeled-default-account-as-general",
+      "evidence": "First successful capture made settings-general.png byte-identical to hero/open-state evidence and showed Account rather than General.",
+      "fix": "Harness now captures settings-default separately and clicks General before settings-general.",
+      "validation": "Final rust/settings-default.png shows Account; final rust/settings-general.png shows General selected."
+    },
+    {
+      "id": "HP-003-composer-click-missed-input",
+      "evidence": "Initial transcript-attempt frames stayed on the hero placeholder.",
+      "fix": "Harness now clicks the visible composer input coordinate in the actual compressed layout and captures transcript-composer-filled before Enter.",
+      "validation": "Final transcript-composer-filled.png visibly contains \u201cReply with a short markdown sample\u201d; transcript-attempt.png shows Host session is not connected."
+    }
+  ]
+}

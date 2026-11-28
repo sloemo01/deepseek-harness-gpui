@@ -1,0 +1,272 @@
+{
+  "schema": "dsh.visual-parity-evidence/v1",
+  "generated_at": "2026-11-28T10:25:57Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/visual-parity-evidence",
+  "commits": {
+    "rust_baseline": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+    "rust_lane_head": "f74f4d44d4e7c4e8dad8ed0743b06dea3f105369",
+    "typescript_oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "capture_harness": {
+    "source": "/Users/devin/dsh3-lane-visual-parity-evidence/rust/tools/capture_gpui_visual_parity.sh",
+    "commit": "f74f4d44d4e7c4e8dad8ed0743b06dea3f105369",
+    "runtime_binary": "/tmp/dsh3-visual-parity-evidence-target/debug/dsh-gpui (temporary; target directory removed after capture)",
+    "capture_manifest": "rust/capture-manifest.json"
+  },
+  "launch_evidence": {
+    "oracle_web_blocked": "logs/oracle-web-launch-blocked.log",
+    "oracle_web_full_log": "logs/oracle-web-launch.log",
+    "rust_web_blocked": "logs/rust-web-launch-blocked.log",
+    "cargo_check": "logs/cargo-check-dsh-gpui.log",
+    "cargo_build": "logs/cargo-build-dsh-gpui.log",
+    "cargo_first_build_enospc": "logs/cargo-build-first-enospc.log"
+  },
+  "entries": [
+    {
+      "surface": "hero",
+      "oracle": null,
+      "oracle_evidence": [
+        "oracle source audit: /Users/devin/dsh-main-af0c/rust/migration/fusion/ui-visual-audit.md lines 17-40 (1440\u00d7900 live oracle measurements)",
+        "live oracle launch blocking log: logs/oracle-web-launch-blocked.log"
+      ],
+      "rust": {
+        "path": "rust/hero.png",
+        "sha256": "b972c1fab95d8bbfe78628f054605cfc84df8b91a05113269d668e0a70f1abef",
+        "bytes": 223290,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "viewport": {
+        "oracle_css_px": {
+          "width": 1440,
+          "height": 900
+        },
+        "rust_window_logical_px": {
+          "width": 1440,
+          "height": 900,
+          "screen_x": 80,
+          "screen_y": 170
+        }
+      },
+      "mismatch_notes": [
+        "Blocking: no live oracle hero screenshot could be produced because the TypeScript oracle exits before serving; see logs/oracle-web-launch.log.",
+        "Rust opens Terminal and Workspace files panes on first paint, compressing the hero center column instead of the oracle rightbar-closed 280/1160/0 frame.",
+        "Static causes confirmed at rust/apps/dsh-gpui/src/main.rs:1352 (files_open: true) and rust/crates/client/ui-sidebar-right/src/units/u161a/model.rs:114 (expanded: true), versus oracle packages/client/ui-dockkit/src/engine/initial.ts:70 (expanded: false).",
+        "Rust files pane exposes raw searchPlaceholder copy and a document preview error; the terminal pane reports \u201cNo shells available\u201d because the Host backend is absent.",
+        "Rust hero headline/composer are present, but the visible layout is compressed and therefore not visually same even where individual values were mechanically ported."
+      ]
+    },
+    {
+      "surface": "settings-default",
+      "oracle": {
+        "path": "oracle/settings-general-1440x900.png",
+        "sha256": "b77f06e25af13a8945a0a161543ba53d43032e485231cabec3976c68d6e82692",
+        "bytes": 166702,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "rust": {
+        "path": "rust/settings-default.png",
+        "sha256": "5db99147c1d5426b88d1022386b42ba170bb61b6f07ee79af1b1e3087d268042",
+        "bytes": 171435,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "viewport": {
+        "oracle_css_px": {
+          "width": 1440,
+          "height": 900
+        },
+        "rust_window_logical_px": {
+          "width": 1440,
+          "height": 900,
+          "screen_x": 80,
+          "screen_y": 170
+        }
+      },
+      "mismatch_notes": [
+        "Oracle opens Settings on General. Rust opens Account by default.",
+        "Oracle nav order is General, Models, Plugins, Agent presets, Remote connection. Rust shows Account, General, Models, Plugins, Agent presets and no Remote connection row.",
+        "Rust uses the oracle-like centered 824\u00d7800 modal shell, but composition/content differ before any nested panel is reached."
+      ]
+    },
+    {
+      "surface": "settings-general",
+      "oracle": {
+        "path": "oracle/settings-general-1440x900.png",
+        "sha256": "b77f06e25af13a8945a0a161543ba53d43032e485231cabec3976c68d6e82692",
+        "bytes": 166702,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "rust": {
+        "path": "rust/settings-general.png",
+        "sha256": "b37ddb82516c9f2cc84b26c1ed83325c6ecf1ea343fa3e2fc55ccd129290290a",
+        "bytes": 185006,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "viewport": {
+        "oracle_css_px": {
+          "width": 1440,
+          "height": 900
+        },
+        "rust_window_logical_px": {
+          "width": 1440,
+          "height": 900,
+          "screen_x": 80,
+          "screen_y": 170
+        }
+      },
+      "mismatch_notes": [
+        "Rust General was reached only after an extra harness click because Account is the default.",
+        "Rust reports \u201cFailed to load\u201d and most row labels collapse to ellipsis because settings/describe is unavailable without the Host backend.",
+        "Rust shows only a sparse subset of oracle rows and Current version 0.0.0; oracle shows the complete labeled general settings list and product version.",
+        "The modal dimensions/nav row sizing are recognizably mechanical conversions, but content density and state are not visually same."
+      ]
+    },
+    {
+      "surface": "settings-models",
+      "oracle": {
+        "path": "oracle/settings-models-1440x900.png",
+        "sha256": "3c90313a0c2318b14f5ced6d382a264acea0e8db8f9c0801d648fb8e61ece510",
+        "bytes": 98240,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "oracle_additional_states": [
+        {
+          "path": "oracle/settings-models-edit-1440x900.png",
+          "sha256": "263e1506c9c1972c0c045478fd6f4fcb1a11e4df0225a36460b91cb9725d3751",
+          "bytes": 139051,
+          "png_width": 1440,
+          "png_height": 900
+        },
+        {
+          "path": "oracle/settings-models-add-1440x900.png",
+          "sha256": "45ba6ccd13131fed786dc7a26d615b0d6f526a688eacdc6283efb71dbcb5069b",
+          "bytes": 160992,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "rust": {
+        "path": "rust/settings-models.png",
+        "sha256": "b5c0d1d6209c41ef8f9374a22c2e833c165ea8ca12b15c326b8681cdc785778e",
+        "bytes": 169463,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "viewport": {
+        "oracle_css_px": {
+          "width": 1440,
+          "height": 900
+        },
+        "rust_window_logical_px": {
+          "width": 1440,
+          "height": 900,
+          "screen_x": 80,
+          "screen_y": 170
+        }
+      },
+      "mismatch_notes": [
+        "Runtime state mismatch: Rust remains at \u201cLoading\u2026\u201d because the GPUI shell has no sibling dsh Host binary in the isolated build directory.",
+        "Implementation mismatch independent of loading: rust/apps/dsh-gpui/src/main.rs:5266-5383 renders generic provider cards with hard-coded English facts and model rows.",
+        "Oracle packages/client/ui-settings-models/src/client/ModelsSection.tsx:505-565 renders per-provider credential/status plus an Edit button/inline editor, and lines 570+ render the Add model provider form; oracle screenshots capture DeepSeek API + Edit and dashed Add model provider.",
+        "No Rust Edit or Add model provider control exists in the captured ready/loading surface."
+      ]
+    },
+    {
+      "surface": "transcript-composer-filled",
+      "oracle": null,
+      "oracle_evidence": [
+        "live oracle launch blocking log: logs/oracle-web-launch-blocked.log"
+      ],
+      "rust": {
+        "path": "rust/transcript-composer-filled.png",
+        "sha256": "6a18d712d082cde68e11f685ce309b87f7ce25950425023fa5a373e63356afab",
+        "bytes": 220017,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "viewport": {
+        "oracle_css_px": {
+          "width": 1440,
+          "height": 900
+        },
+        "rust_window_logical_px": {
+          "width": 1440,
+          "height": 900,
+          "screen_x": 80,
+          "screen_y": 170
+        }
+      },
+      "mismatch_notes": [
+        "This is a composer-input evidence frame, not a transcript oracle comparison: the prompt text is visibly entered in the real Rust composer.",
+        "The open terminal/files panes still compress the conversation column, so even the composition frame differs from the oracle."
+      ]
+    },
+    {
+      "surface": "transcript-attempt",
+      "oracle": null,
+      "oracle_evidence": [
+        "live oracle launch blocking log: logs/oracle-web-launch-blocked.log"
+      ],
+      "rust": {
+        "path": "rust/transcript-attempt.png",
+        "sha256": "556265a256593f7c6e8f47f29124a8af7333665af17f08cc37fbbdfb9d6fda5e",
+        "bytes": 218383,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "viewport": {
+        "oracle_css_px": {
+          "width": 1440,
+          "height": 900
+        },
+        "rust_window_logical_px": {
+          "width": 1440,
+          "height": 900,
+          "screen_x": 80,
+          "screen_y": 170
+        }
+      },
+      "mismatch_notes": [
+        "After Enter, Rust transitions out of the hero and shows \u201cHost session is not connected\u201d; this is exact transcript launch-blocking evidence, not a successful transcript.",
+        "The backend was absent because only dsh-gpui was built; rust target deletion and shared-VM disk pressure made a further dsh host build unsafe.",
+        "No oracle transcript screenshot exists in the checked-in fusion screenshot set despite audit references to C-* files; live oracle launch is blocked as logged."
+      ]
+    },
+    {
+      "surface": "onboarding",
+      "oracle": {
+        "path": "oracle/onboarding-sign-in-1440x900.png",
+        "sha256": "100252bf89e6f237123b72550bf8ddf06cae8e27f671e21ca3f6e459e71671e8",
+        "bytes": 96021,
+        "png_width": 1440,
+        "png_height": 900
+      },
+      "rust": null,
+      "rust_evidence": [
+        "rust/hero.png shows normal shell rather than onboarding",
+        "static source evidence in defects.json"
+      ],
+      "viewport": {
+        "oracle_css_px": {
+          "width": 1440,
+          "height": 900
+        },
+        "rust_window_logical_px": {
+          "width": 1440,
+          "height": 900,
+          "screen_x": 80,
+          "screen_y": 170
+        }
+      },
+      "mismatch_notes": [
+        "No Rust onboarding visual surface is implemented or reachable in dsh-gpui. Account onboarding commands are explicitly ignored at rust/apps/dsh-gpui/src/main.rs:1877-1891.",
+        "The Rust crate contains onboarding state/copy machinery but no GPUI render path, so using hero as an onboarding screenshot would invent parity rather than evidence it."
+      ]
+    }
+  ]
+}

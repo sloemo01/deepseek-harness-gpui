@@ -1,0 +1,69 @@
+{
+  "exact": true,
+  "locales": {
+    "zh": {
+      "oracle_keys": 114,
+      "rust_keys": 114,
+      "missing": [],
+      "extra": [],
+      "mismatched": [],
+      "exact": true
+    },
+    "en": {
+      "oracle_keys": 114,
+      "rust_keys": 114,
+      "missing": [],
+      "extra": [],
+      "mismatched": [],
+      "exact": true
+    },
+    "ja": {
+      "oracle_keys": 114,
+      "rust_keys": 114,
+      "missing": [],
+      "extra": [],
+      "mismatched": [],
+      "exact": true
+    },
+    "es": {
+      "oracle_keys": 114,
+      "rust_keys": 114,
+      "missing": [],
+      "extra": [],
+      "mismatched": [],
+      "exact": true
+    },
+    "fr": {
+      "oracle_keys": 114,
+      "rust_keys": 114,
+      "missing": [],
+      "extra": [],
+      "mismatched": [],
+      "exact": true
+    },
+    "de": {
+      "oracle_keys": 114,
+      "rust_keys": 114,
+      "missing": [],
+      "extra": [],
+      "mismatched": [],
+      "exact": true
+    },
+    "ru": {
+      "oracle_keys": 114,
+      "rust_keys": 114,
+      "missing": [],
+      "extra": [],
+      "mismatched": [],
+      "exact": true
+    },
+    "pt": {
+      "oracle_keys": 114,
+      "rust_keys": 114,
+      "missing": [],
+      "extra": [],
+      "mismatched": [],
+      "exact": true
+    }
+  }
+}

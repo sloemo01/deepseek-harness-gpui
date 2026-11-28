@@ -1,0 +1,58 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.30s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (/tmp/dsh3-voice-input-transcription-parity-target/debug/deps/dsh_experimental_client_ui_voice_input-4dd784e5518fcef4)
+
+running 49 tests
+test units::u077a::audio::tests::input_meter_matches_browser_curve ... ok
+test units::u077a::controller::preference_tests::preference_write_failure_stays_inline_until_next_write ... ok
+test units::u077a::audio::tests::waveform_shifts_newest_sample_at_right_and_throttles ... ok
+test units::u077a::controller::tests::setup_guidance_waits_for_checking_and_only_local_unprepared_installs ... ok
+test units::u077a::controller::tests::waking_is_usable_and_capture_pins_selection ... ok
+test units::u077a::controller::tests::window_visibility_rules_match_browser ... ok
+test units::u077a::controller::tests::cancellation_invalidates_late_transcription ... ok
+test units::u077a::audio::tests::recording_owns_canonical_truncation_and_empty_release ... ok
+test units::u077a::audio::tests::encodes_oracle_pcm_and_base64 ... ok
+test units::u077a::microphone::tests::hidden_identity_does_not_establish_disconnection ... ok
+test units::u077a::microphone::tests::localized_names_match_oracle_rules ... ok
+test units::u077a::locale::tests::interpolation_is_single_pass_and_preserves_unknown_placeholders ... ok
+test units::u077a::lifecycle::tests::mount_transaction_rolls_back_ui_failure_and_disposes_in_ui_then_remote_shape ... ok
+test units::u077a::controller::tests::finish_is_coalesced_and_byte_limit_precedes_remote ... ok
+test units::u077a::lifecycle::tests::recordings_follow_selection_and_plugin_disposal ... ok
+test units::u077a::microphone::tests::reconciles_default_physical_name_and_communications ... ok
+test units::u077a::microphone::tests::retains_only_missing_selected_device_in_position ... ok
+test units::u077a::picker::tests::selection_change_releases_preview_clears_error_and_reenumerates ... ok
+test units::u077a::picker::tests::hidden_preview_recovers_only_after_visible_refresh ... ok
+test units::u077a::picker::tests::stale_enumeration_cannot_erase_newer_hotplug_state ... ok
+test units::u077a::picker::tests::unmount_ignores_late_permission_and_interruption ... ok
+test units::u077a::preparation::tests::active_step_uses_its_started_time ... ok
+test units::u077a::preparation::tests::byte_progress_matches_oracle_copy ... ok
+test units::u077a::preparation::tests::decimal_gb_uses_javascript_number_formatting ... ok
+test units::u077a::preparation::tests::fixed_private_source_is_manual_and_multiple_sources_start_auto ... ok
+test units::u077a::readiness::tests::readiness_failure_preserves_catalog ... ok
+test units::u077a::preparation::tests::controller_keyed_interactions_survive_readiness_refreshes ... ok
+test units::u077a::runtime::tests::cancellation_invalidates_pending_permission_and_late_conversion ... ok
+test units::u077a::locale::tests::recognition_language_names_are_distinct_in_every_dictionary ... ok
+test units::u077a::preparation::tests::selection_serializes_camel_case ... ok
+test units::u077a::preparation::tests::download_failure_uses_structured_details ... ok
+test units::u077a::runtime::tests::conflict_preserves_text_and_explicit_insert_uses_fresh_span ... ok
+test units::u077a::runtime::tests::interruption_during_recording_releases_device_and_prevents_transcription ... ok
+test units::u077a::runtime::tests::late_settlement_cannot_dispose_a_replacement_capture ... ok
+test units::u077a::runtime::tests::presentation_integrates_live_waveform_amplitude_and_dialog_state ... ok
+test units::u077a::runtime::tests::startup_and_conversion_failures_are_local_feedback ... ok
+test units::u077a::style::tests::stylesheet_is_complete_and_preserves_cascade_order ... ok
+test units::u077a::microphone::tests::persistent_store_validates_shape_and_uses_oracle_key ... ok
+test units::u077a::types::tests::transcription_request_uses_remote_carrier_names ... ok
+test units::u077a::types::tests::catalog_uses_exact_camel_case_remote_wire_shape ... ok
+test units::u077a::view::tests::capture_row_uses_exact_controls_and_copy ... ok
+test units::u077a::view::tests::preferences_preserve_host_order_and_language_names ... ok
+test units::u077a::view::tests::trigger_uses_setup_copy_when_unavailable ... ok
+test units::u077a::locale::tests::every_dictionary_has_the_complete_zh_key_set ... ok
+test units::u077a::audio::tests::large_base64_is_standard ... ok
+test units::u077a::runtime::tests::deterministic_fake_device_transcribes_and_inserts_at_captured_span ... ok
+test units::u077a::readiness::tests::stream_driver_accepts_snapshots_and_reports_terminal_failure ... ok
+test units::u077a::remote::tests::commands_unwrap_remote_failures_but_transcribe_preserves_carrier ... ok
+test units::u077a::abort::tests::first_reason_wins_and_late_subscription_observes_cancellation ... ok
+
+test result: ok. 49 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

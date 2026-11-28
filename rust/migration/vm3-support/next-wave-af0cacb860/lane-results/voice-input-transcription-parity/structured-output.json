@@ -1,0 +1,43 @@
+{
+  "summary": "Verified PS-009 voice input transcription parity against the TypeScript oracle and fixed concrete isolated defects in the isolated Rust lane. Exposed dead capture-session/mount implementations and their tests, exported the preparation controller, corrected GPUI conversion fidelity for capture controls, feedback color, shrink behavior, waveform caps, setup modal metrics/elevation/buttons, and focus restoration. Focused validation passes 56/56 tests; localization is exact. The lane remains launch-blocked end-to-end because no production host/composer adapter or platform microphone backend exists.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/voice-input-transcription-parity",
+  "status": "completed-with-launch-blockers",
+  "defects_confirmed": [
+    "capture_session.rs and mount.rs were tracked but absent from rust/crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs, so transcription cancellation/session integration and oracle mount/rollback/disposal tests were dead code.",
+    "VoicePreparationController existed but was not re-exported for composition.",
+    "GPUI round capture buttons omitted the oracle normal --dsw-specific-selector fill and used the wrong hover token.",
+    "GPUI feedback/error activity text incorrectly used alias_state_error_primary although oracle .activityMessage always uses label-secondary.",
+    "GPUI capture row omitted min-width: 0 despite oracle CSS requiring shrinkable capture/activity content.",
+    "GPUI waveform painted rectangular endpoint-bound quads instead of round-capped SVG strokes extended by half the stroke width.",
+    "GPUI setup dialog hand-approximated shared Modal/Button metrics: wrong gap/padding, missing elevation shadow, wrong close-button shape/size, and wrong footer button height/font/radius.",
+    "GPUI setup dialog moved focus into the modal but did not restore the previously focused control when dismissed."
+  ],
+  "fixes_made": [
+    "rust/crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs:11,17,33-35,54-57 now compile and export capture_session and mount, including async mount transaction types; lifecycle no longer shadows the mount transaction re-export.",
+    "rust/crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs:60 now re-exports VoicePreparationController.",
+    "rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:184,197 use specific_selector and interactive-bg-hover-solid for round capture buttons.",
+    "rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:257 keeps activity/feedback text label-secondary.",
+    "rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:298 adds min_w_0 to the capture row.",
+    "rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:218-230 expands waveform bars by stroke-cap extent and paints rounded quads.",
+    "rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:399,428-454,493-548 align dialog/footer buttons, close button, padding, gap, shadow, overflow, and root padding with the oracle Modal/Button CSS.",
+    "rust/crates/experimental/client-ui-voice-input/src/units/u077a/gpui.rs:65,78,573-586 captures and restores prior focus around the setup dialog."
+  ],
+  "branch": "vm3rem3/voice-input-transcription-parity",
+  "commit": "b94365aa",
+  "validation": [
+    "Baseline before fixes: cargo test -p dsh-experimental-client-ui-voice-input --lib exited 0 with 49 passed (baseline-cargo-test.log/exitcode).",
+    "Final fixed lane: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh3-voice-input-transcription-parity-target cargo test -p dsh-experimental-client-ui-voice-input --lib exited 0 with 56 passed, 0 failed (fixed-cargo-test.log/exitcode).",
+    "Final fixed lane: CARGO_INCREMENTAL=0 cargo check -p dsh-experimental-client-ui-voice-input exited 0 (fixed-cargo-check.log/exitcode).",
+    "rustfmt --edition 2024 --check on both edited files exited 0 (rustfmt-check.log/exitcode).",
+    "Locale verification exact=true: all 8 dictionaries have 114/114 oracle keys with no missing, extra, or mismatched values (oracle-locales.json, locale-verification.json).",
+    "Machine-readable report and launch-blocking evidence written to verification-report.json, visual-parity-evidence.json, and launch-blocking-evidence.txt.",
+    "/tmp/dsh3-voice-input-transcription-parity-target was deleted after validation; confirmed absent."
+  ],
+  "blockers": [
+    "End-to-end native launch/screenshot remains impossible because grep evidence shows VoiceInputView/VoiceInputRuntime referenced only inside the experimental crate; no host/composer/plugin-manager production adapter mounts them.",
+    "No platform microphone backend exists: the crate manifest has no audio-device dependency and runtime.rs:22-36 defines only the VoiceCaptureDevice seam.",
+    "No production bridge schedules SpeechRemoteTransport transcription or calls VoiceInputRuntime::settle_transcription in response to GPUI semantic events.",
+    "Modal backdrop blur and full document-level modal/shortcut ownership remain unimplemented in the standalone GPUI adapter.",
+    "Waveform rounded caps are necessarily approximate because GPUI circular corner radii cannot exactly reproduce SVG round caps under preserveAspectRatio=\"none\" nonuniform scaling."
+  ]
+}

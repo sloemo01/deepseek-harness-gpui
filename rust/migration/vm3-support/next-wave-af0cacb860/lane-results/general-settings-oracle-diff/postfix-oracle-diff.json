@@ -1,0 +1,100 @@
+{
+  "lane": "general-settings-oracle-diff",
+  "baseline_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "branch": "vm3rem3/general-settings-oracle-diff",
+  "commit": "4b4b27e69359d9590f80e46ffb596b3ee55afbd7",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rust_worktree": "/Users/devin/dsh3-lane-general-settings-oracle-diff",
+  "viewport": "1440x900",
+  "oracle_screenshot": "oracle-settings-general-1440x900.png",
+  "implementation": {
+    "event_transport": "rust/apps/dsh-gpui/src/main.rs:687-813",
+    "native_row_construction": "rust/apps/dsh-gpui/src/main.rs:1471-1525",
+    "feature_event_application": "rust/apps/dsh-gpui/src/main.rs:1732-1811",
+    "namespace_projection": "rust/apps/dsh-gpui/src/main.rs:1843-1927",
+    "permission_projection": "rust/apps/dsh-gpui/src/main.rs:1929-1955",
+    "general_rows": "rust/apps/dsh-gpui/src/main.rs:5740-5989",
+    "font_group_host_sync": "rust/crates/client/ui-theme/src/units/u138b/rows.rs:257",
+    "shortcut_locale_export": "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:14"
+  },
+  "fixed_oracle_differences": [
+    {
+      "row": "permission",
+      "before": "static Workspace Write label, no catalog, menu, confirmation, persistence or unavailable state",
+      "after": "native PermissionPicker entity fed by permissionPresets/catalog and permission.defaultPreset snapshots; mutations persist through settings/mutate"
+    },
+    {
+      "row": "language",
+      "before": "button cycled locales rather than oracle menu",
+      "after": "mechanically converted LanguageRow/LocaleRuntime selector mounted and locale.preference persisted"
+    },
+    {
+      "row": "appearance",
+      "before": "button cycled light/dark/system",
+      "after": "mechanically converted AppearanceRow Light/Dark/System cubes mounted with ThemeRuntime persistence"
+    },
+    {
+      "row": "font settings",
+      "before": "absent",
+      "after": "mechanically converted FontSettingsGroup mounted; host ui-theme snapshots adopted and text/code font application synchronized"
+    },
+    {
+      "row": "developer tools",
+      "before": "local-only toggle never persisted from the row",
+      "after": "settings-backed switch writes ui-settings.enabled and tracks row-local save failure"
+    },
+    {
+      "row": "session log upload",
+      "before": "local-only switch never persisted and no toast",
+      "after": "native UploadPreference/UploadToast mounted; writes use settings/mutate completion and accepted host snapshots"
+    },
+    {
+      "row": "chat settings",
+      "before": "transcript/collapse/folded/link/performance rows absent",
+      "after": "rows rendered in oracle order and persisted to ui-chat fields; folded replies hidden in verbose mode"
+    },
+    {
+      "row": "busy Enter",
+      "before": "absent",
+      "after": "queue/steer selector rendered and persisted to ui-conversation.busyEnter"
+    },
+    {
+      "row": "action cards",
+      "before": "absent",
+      "after": "served-namespace row with switch, details disclosure, and row-local failure copy"
+    },
+    {
+      "row": "keyboard shortcuts",
+      "before": "absent",
+      "after": "native generated settings row presentation mounted with locale-owned copy"
+    },
+    {
+      "row": "current version",
+      "before": "always compile package version",
+      "after": "prefers DSH_CLIENT_VERSION when present, with cargo package version fallback"
+    }
+  ],
+  "residual_mismatches": [
+    "Transcript, link-opening, performance, and busy-Enter selectors use a shell dropdown implementation rather than the exact generated TranscriptViewRowView/EnterBehaviorRow entities; layout and persistence are present but this remains a hand-adapted control surface.",
+    "Keyboard shortcuts row is present but its click handler is a no-op because the shortcut reference/editor host integration is owned by another migration lane.",
+    "Desktop update channel remains absent because no desktop channel bridge integration is available in this shell lane.",
+    "Custom terminal font family/size are persisted but terminal rendering still uses fixed metrics; text/code font application is synchronized only for text and code families/sizes.",
+    "ThemeRuntime still lacks the TypeScript pendingWrites echo-regression guard."
+  ],
+  "validation": {
+    "rustfmt": "rustfmt --edition 2024 completed with exit 0 before commit",
+    "cargo_check": "CARGO_TARGET_DIR=/tmp/dsh3-general-settings-oracle-diff-target cargo check -p dsh-gpui --message-format short exited 0; log copied to cargo-check-dsh-gpui.log",
+    "focused_tests": "cargo test for ui-theme/locale/permission/session-log was attempted but gpui test compilation hit shared VM disk exhaustion; exact evidence in focused-tests-blocked.log",
+    "target_cleanup": "/tmp/dsh3-general-settings-oracle-diff-target removed after validation",
+    "cargo_build": "focused cargo build reached dsh-gpui codegen after typechecking but failed only at object output because shared VM disk was full; see cargo-build-launch-blocking.log"
+  },
+  "launch_evidence": {
+    "status": "launch-blocked-by-shared-vm-disk",
+    "viewport": "1440x900 requested evidence target; no Rust screenshot produced",
+    "oracle_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/general-settings-oracle-diff/oracle-settings-general-1440x900.png",
+    "command": "cd /Users/devin/dsh3-lane-general-settings-oracle-diff/rust && CARGO_TARGET_DIR=/tmp/dsh3-general-settings-oracle-diff-target cargo build -p dsh-gpui --message-format short",
+    "error": "error: could not write output to /tmp/dsh3-general-settings-oracle-diff-target/debug/deps/dsh_gpui-d2f6839266894b0a.ap03edur1u0dq5v71cgrtyorq.1po77um.rcgu.o: No space left on device",
+    "log": "cargo-build-launch-blocking.log",
+    "target_cleanup": "/tmp/dsh3-general-settings-oracle-diff-target removed; verified absent"
+  }
+}

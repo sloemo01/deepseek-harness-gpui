@@ -1,0 +1,40 @@
+{
+  "summary": "Verified several account/auth/More launcher parity defects against the TypeScript oracle and committed isolated Rust fixes in the assigned lane worktree. The account launcher and shell overlay are now mounted, settings-open state is synchronized, sign-in start publishes login visibility, authorization URLs receive the oracle theme parameter, Contact opens a prefilled safe contact URL, the signed-out account settings row is hidden, and account-info links use the URL origin root. Artifacts include static launch-blocking evidence, the committed patch, and machine-readable verification. Runtime/cargo validation was not possible because the shared VM has only about 703 MiB free after an earlier focused cargo attempt failed with no-space errors.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/account-auth-more-launcher",
+  "status": "fixes-committed-statically-validated-residual-parity-gaps",
+  "defects_confirmed": [
+    "Baseline never mounted AccountUi::render_menu; rust/crates/client/ui-settings-account/src/units/u152b/account.rs:185 defined it but no call site existed, while oracle packages/client/ui-settings-account/src/client/AccountMenu.tsx and SettingsRoot.tsx require a settings.launcher row.",
+    "Baseline never mounted AccountUi::render_shell_overlay; rust/crates/client/ui-settings-account/src/units/u152b/onboarding.rs:56 defined it but no application call site existed, making sign-in/onboarding overlays unreachable.",
+    "Baseline Pending::Start emitted Command::Start without publishing login_visible=true/login_failed=false, unlike oracle packages/client/ui-settings-account/src/client/index.ts start().",
+    "Baseline ignored the authorization dark flag and copied/opened the raw URL, unlike oracle authorize-url.ts theme mutation.",
+    "Baseline treated AccountCommand::Contact as a no-op, unlike oracle contact external-link construction.",
+    "Baseline kept the account settings row registered when signed out, unlike oracle conditional registration only for credential-stored.",
+    "Baseline derived the account-info URL by stripping /usage rather than using new URL(\"/\", usageUrl).href as in oracle AccountSection.tsx."
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs:4264 and 4277 construct and mount ui.render_menu as the launcher inside the settings trigger row.",
+    "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:116 and 191 accept an optional launcher and replace only the fallback trigger while preserving connection/update indicators.",
+    "rust/apps/dsh-gpui/src/main.rs:6472 mounts ui.render_shell_overlay at the root.",
+    "rust/apps/dsh-gpui/src/main.rs:2045,2051,2067,2106 synchronize settings open state into AccountUi.",
+    "rust/crates/client/ui-settings-account/src/units/u152b/mod.rs:529-531 make sign-in start show the login dialog and clear stale failure state.",
+    "rust/apps/dsh-gpui/src/main.rs:1880 and 1891 apply authorize_url_with_theme before opening/copying authorization URLs.",
+    "rust/apps/dsh-gpui/src/main.rs:1897 implements Contact through contact_url.",
+    "rust/apps/dsh-gpui/src/main.rs:4984 hides the account settings row when signed out.",
+    "rust/apps/dsh-gpui/src/main.rs:1703 derives the account URL as the usage URL origin root."
+  ],
+  "branch": "vm3rem3/account-auth-more-launcher",
+  "commit": "ff4db4fad66b027650c3c5d972785f03339c963a",
+  "validation": [
+    "rustfmt --edition 2024 completed successfully on the three modified Rust files, confirming parse/format validity.",
+    "git diff --check produced no whitespace errors before commit.",
+    "verification.json contains 9/9 passing cargo-independent static assertions for launcher/overlay mounting, shell synchronization, auth theme, contact, section visibility, and URL canonicalization.",
+    "fix.patch contains the committed diff; parity-report.json and launch-blocking-evidence.md contain oracle/Rust paths and mismatch notes.",
+    "/tmp/dsh3-account-auth-more-launcher-target is absent/deleted as required."
+  ],
+  "blockers": [
+    "Cargo/runtime validation and screenshots were not run: an earlier focused cargo attempt exhausted the shared VM disk with rustc LLVM \"No space left on device\" errors, and only about 703 MiB remained free; broad builds were prohibited.",
+    "account/watch streaming remains unintegrated in dsh-gpui; state refresh is still unary RPC based, so live sign-in progress may lag the oracle stream.",
+    "Contact URL generation now works but lacks exact screen dimensions/pixel ratio/native device_info because the command handler has no Window/screen access.",
+    "Account notification card-stack integration, exhaustive icon currentColor parity, and exhaustive localization comparison remain unresolved."
+  ]
+}

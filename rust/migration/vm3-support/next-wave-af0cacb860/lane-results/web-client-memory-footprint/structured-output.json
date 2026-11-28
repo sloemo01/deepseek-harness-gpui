@@ -1,0 +1,34 @@
+{
+  "summary": "Verified the Rust browser-client memory/asset footprint lane and fixed one confirmed high-impact browser heap defect: every MessageCatalog construction copied all 25,224 generated locale rows into a per-instance HashMap, contradicting the browser shell's zero-runtime-cache memory contract and causing roughly 0.8-1.1 MiB wasm32 heap plus O(25,224) hashing per catalog, with transient catalog construction in chat/context-meter/agent-preset paths. The fix sorts the generated locale rows by (namespace, language, key), updates the generator to preserve that order, removes the per-catalog HashMap, and binary-searches the immutable static rows. Static asset inspection found no active dist duplication: the builder emits one hashed wasm, one glue module, and one concatenated hashed CSS file while excluding un-hashed originals. Browser composition state is explicitly budgeted; remote.mux downlink buffering remains an oracle-inherited unbounded stream risk requiring a cross-contract backpressure policy rather than a local mechanical substitution. Artifacts are in the lane directory; work was committed locally only, with no push or PR.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/web-client-memory-footprint",
+  "status": "completed_with_validation_limits",
+  "defects_confirmed": [
+    "WEB-UI-009 locale catalog duplication: /Users/devin/dsh-main-af0c/rust/crates/client/ui-core/src/locale/mod.rs:110-121 collected all generated::MESSAGES into a per-catalog HashMap; generated.rs contains 25,224 rows. This contradicted /Users/devin/dsh-main-af0c/rust/crates/client/web/src/webclient/memory.rs:35-49, which declares retained_runtime_caches must remain zero.",
+    "Transient catalog construction amplified the defect at /Users/devin/dsh-main-af0c/rust/crates/client/ui-chat/src/units/u115a/locale.rs:28-31, /Users/devin/dsh-main-af0c/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:61-64, and /Users/devin/dsh-main-af0c/rust/crates/client/ui-agent-preset/src/units/u154a/copy.rs:55-57.",
+    "Oracle mismatch: /Users/devin/repos/deepseek-harness/packages/client/locale/src/client/index.ts:414-425 stores dictionary objects by reference in nested maps; it does not flatten/copy every row per consumer.",
+    "Residual oracle-inherited unbounded state risk: Rust remote.mux uses mpsc::unbounded at /Users/devin/dsh-main-af0c/rust/crates/client/web/src/webclient/transport/websocket.rs:73-77,217-229,415-417; the TypeScript oracle similarly uses an unbounded StreamInbox Deque at /Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/stream-client.ts:422-448. This was documented but not locally changed because bounding it requires an explicit stream backpressure/failure contract."
+  ],
+  "fixes_made": [
+    "rust/crates/client/ui-core/src/locale/mod.rs: MessageCatalog now retains only Locale; lookup_row binary-searches immutable sorted generated rows; tests enforce sorted unique rows, exact row lookup, and size_of::<MessageCatalog>() == size_of::<Locale>().",
+    "rust/crates/client/ui-core/src/locale/generated.rs: mechanically reordered all 25,224 tuple chunks by (namespace, language, key); baseline/branch row multisets verified identical with zero duplicates.",
+    "rust/crates/ui-prelude/tools/gen_assets.py: future generation sorts rows by (namespace, language, key), preserving the runtime binary-search invariant.",
+    "rust/crates/client/web/src/webclient/locale.rs: corrected the BrowserLocalizer memory-contract comment to state that the shared generated table is never copied."
+  ],
+  "branch": "vm3rem3/web-client-memory-footprint",
+  "commit": "00bcea55bca00157075b9ed38bf62b23de633985",
+  "validation": [
+    "CARGO_TARGET_DIR=/tmp/dsh3-web-client-memory-footprint-target cargo test -p dsh-client-ui-core locale::tests --lib: 5 passed, 0 failed, including generated_rows_are_sorted_and_unique_for_zero_heap_lookup.",
+    "Python generated-row comparison: base_rows=25224 new_rows=25224 same_multiset=True new_sorted=True new_unique=True.",
+    "rustfmt --edition 2024 rust/crates/client/ui-core/src/locale/mod.rs --check: pass.",
+    "rustfmt --edition 2024 rust/crates/client/web/src/webclient/locale.rs --check: pass.",
+    "python3 -m py_compile rust/crates/ui-prelude/tools/gen_assets.py: pass; generated __pycache__ residue removed.",
+    "git show --check --format=short HEAD: exit 0, no whitespace errors.",
+    "Static asset inventory: foundation.css 4,406 bytes + shell.css 2,915 bytes = 7,321 bytes before the builder's final newline; generated locale source 2,843,070 bytes; decoded locale message strings about 966,591 UTF-8 bytes and key strings 409,992 bytes.",
+    "Temporary cargo target /tmp/dsh3-web-client-memory-footprint-target was deleted and confirmed absent."
+  ],
+  "blockers": [
+    "Full wasm/browser heap measurement was not runnable on this VM: rustup target list --installed shows only aarch64-apple-darwin, wasm32-unknown-unknown is absent, and wasm-bindgen is not on PATH.",
+    "Shared VM disk pressure was observed during the focused host test (free space dropped to 139Mi before cleanup), so no broad wasm build was attempted; the temporary target dir was removed as required.",
+    "remote.mux downlink bounding remains unresolved because the TypeScript oracle has the same unbounded inbox behavior; a safe fix needs an orchestrator-approved protocol/backpressure failure policy rather than a divergent local behavior change."
+  ]
+}

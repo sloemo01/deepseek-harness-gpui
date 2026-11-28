@@ -1,0 +1,7 @@
+command: rustup target list --installed
+aarch64-apple-darwin
+
+command: wasm-bindgen --version
+bash: line 1: wasm-bindgen: command not found
+
+assessment: rust/apps/web/README.md requires wasm32-unknown-unknown and a matching wasm-bindgen CLI before dsh-web-build; neither is installed on this shared VM, so the Rust/WASM Web render path is blocked before a dist exists.

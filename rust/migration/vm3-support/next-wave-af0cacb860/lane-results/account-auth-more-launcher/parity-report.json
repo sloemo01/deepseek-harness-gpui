@@ -1,0 +1,82 @@
+{
+  "lane": "account-auth-more-launcher",
+  "status": "fixes-committed-with-residual-parity-gaps",
+  "baseline": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "branch": "vm3rem3/account-auth-more-launcher",
+  "commit": "ff4db4fad66b027650c3c5d972785f03339c963a",
+  "worktree": "/Users/devin/dsh3-lane-account-auth-more-launcher",
+  "oracle": {
+    "checkout": "/Users/devin/repos/deepseek-harness",
+    "paths": {
+      "launcher": "packages/client/ui-settings-account/src/client/AccountMenu.tsx",
+      "composition": "packages/client/ui-settings-account/src/client/index.ts",
+      "authorize_url": "packages/client/ui-settings-account/src/client/authorize-url.ts",
+      "account_section": "packages/client/ui-settings-account/src/client/AccountSection.tsx",
+      "settings_shell": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+      "menu_keyboard": "packages/client/ui-primitives/src/Menu.tsx",
+      "notifications": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx"
+    }
+  },
+  "rust_paths": {
+    "app_integration": "rust/apps/dsh-gpui/src/main.rs",
+    "account_ui": "rust/crates/client/ui-settings-account/src/units/u152b/mod.rs",
+    "account_render": "rust/crates/client/ui-settings-account/src/units/u152b/account.rs",
+    "overlay": "rust/crates/client/ui-settings-account/src/units/u152b/onboarding.rs",
+    "settings_shell": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+    "safe_links": "rust/crates/client/ui-settings-account/src/units/u152c/links.rs"
+  },
+  "launch_blocking_evidence": [
+    {
+      "defect": "account launcher never mounted",
+      "evidence": "baseline had pub fn render_menu in rust/crates/client/ui-settings-account/src/units/u152b/account.rs:185 but no call outside its definition; SettingsRoot.tsx oracle renders settings.launcher in trigger row"
+    },
+    {
+      "defect": "login shell overlay never mounted",
+      "evidence": "baseline had pub fn render_shell_overlay in rust/crates/client/ui-settings-account/src/units/u152b/onboarding.rs:56 but no call outside definition, so sign-in dialog/onboarding surface could never appear"
+    },
+    {
+      "defect": "sign-in start did not publish login visibility",
+      "evidence": "oracle index.ts start() publishes loginVisible:true and loginFailed:false before account.startSignIn; baseline Rust Pending::Start only emitted Command::Start"
+    },
+    {
+      "defect": "authorization URL theme ignored",
+      "evidence": "oracle authorize-url.ts sets theme=light|dark on authorization URL; baseline Rust main.rs ignored Command dark and opened/copied raw URL"
+    },
+    {
+      "defect": "contact action was a no-op",
+      "evidence": "oracle index.ts builds a contact URL and opens external; baseline Rust main.rs included AccountCommand::Contact in the no-op arm"
+    },
+    {
+      "defect": "account settings row remained visible signed out",
+      "evidence": "oracle index.ts registers account section only when credential-stored and unregisters otherwise; baseline Rust browser_settings_manifest_rows/static rows showed account regardless"
+    },
+    {
+      "defect": "account info external link incorrect",
+      "evidence": "oracle AccountSection.tsx uses new URL('/', state.links.usageUrl).href; baseline Rust stripped only literal /usage suffix"
+    }
+  ],
+  "fixes": [
+    "mounted AccountUi::render_menu as the settings.launcher replacement in the sidebar while preserving connection and update indicators",
+    "mounted AccountUi::render_shell_overlay at the application root",
+    "synchronized settings open/close state into AccountUi and retained refresh semantics",
+    "made Pending::Start set login_visible=true, clear login_failed, and emit SetLoginVisible(true)",
+    "applied authorize_url_with_theme before copying or opening authorization URLs using the command dark flag",
+    "implemented Contact using the existing safe contact_url helper and profile uid/version context",
+    "filtered the account settings row when signed out",
+    "derived the account info link as the usage URL origin root rather than stripping /usage"
+  ],
+  "validation": {
+    "rustfmt_parse": "PASS: rustfmt --edition 2024 completed on all three modified Rust files",
+    "diff_check": "PASS: git diff --check produced no output",
+    "static_assertions": "PASS: verification.json all 9 assertions true",
+    "cargo": "NOT RUN: earlier focused cargo attempt exhausted shared VM disk with rustc LLVM no-space errors; no broad build attempted",
+    "visual": "NOT RUN: no compiled app artifact available under disk constraint; launch-blocking evidence is static and exact"
+  },
+  "residual_parity_gaps": [
+    "account/watch streaming is still not integrated in dsh-gpui; account state refresh remains unary RPC based, so sign-in phase progress may lag the oracle stream",
+    "ContactContext currently lacks exact screen width/height/pixel-ratio and native device_info because the command handler has no Window/screen access",
+    "account notification card stack is not integrated into dsh-gpui despite the oracle ui-account-notifications surface",
+    "icon currentColor parity and localization dictionaries were not exhaustively validated",
+    "no screenshot/runtime visual validation was possible in this disk-constrained lane"
+  ]
+}

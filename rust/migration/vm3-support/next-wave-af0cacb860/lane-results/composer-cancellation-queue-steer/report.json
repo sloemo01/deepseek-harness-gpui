@@ -1,0 +1,188 @@
+{
+  "lane": "composer-cancellation-queue-steer",
+  "gap": "GAP-COMPOSER-001",
+  "status": "fixed-validated",
+  "branch": "vm3rem3/composer-cancellation-queue-steer",
+  "worktree": "/Users/devin/dsh3-lane-composer-cancellation-queue-steer",
+  "base_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "commit": "128a120276faf3d4e1e8264b8c06ceae43bdeaee",
+  "oracle": {
+    "root": "/Users/devin/repos/deepseek-harness",
+    "references": [
+      {
+        "path": "packages/core/agent-loop/src/inbox.ts",
+        "lines": "108+",
+        "behavior": "claim removes all next-step input, then one next-turn item for turn-boundary claims, with claimed notifications"
+      },
+      {
+        "path": "packages/core/agent-loop/src/agent.ts",
+        "lines": "168-199",
+        "behavior": "send/followup/steer/inject and cancel keepInbox semantics; first cancellation cause wins"
+      },
+      {
+        "path": "packages/core/agent-loop/src/agent.ts",
+        "lines": "201-254",
+        "behavior": "maintenance exclusion, wake latching, and no replay after disposal or when no pending inbox work remains"
+      },
+      {
+        "path": "packages/core/agent-loop/src/agent.ts",
+        "lines": "271-290",
+        "behavior": "driver convergence replays only a latched wake with pending input"
+      },
+      {
+        "path": "packages/core/agent-loop/src/agent.ts",
+        "lines": "286-321",
+        "behavior": "preStep claims inbox input inside the turn before step/start"
+      },
+      {
+        "path": "packages/core/agent-loop/src/agent.ts",
+        "lines": "322-428",
+        "behavior": "turn/start precedes durable claim; empty initial input still owns a turn boundary; max-tokens is sticky; next-step input continues the same turn"
+      },
+      {
+        "path": "packages/core/agent-loop/src/agent.ts",
+        "lines": "493-518",
+        "behavior": "interrupted assistant content preserves visible prefix and latest adapter usage; empty failed attempts use assistant/attempt"
+      },
+      {
+        "path": "packages/api/session-controller/src/commands.ts",
+        "lines": "326-337",
+        "behavior": "empty continuation admission runs inside agent.runMaintenance"
+      },
+      {
+        "path": "packages/core/agent-loop/tests/cancel.spec.ts",
+        "lines": "196-290",
+        "behavior": "keepInbox parks pre-existing queued work; post-cancel waking input replays at convergence; removed wake suppresses empty replay"
+      },
+      {
+        "path": "packages/core/agent-loop/tests/loop.spec.ts",
+        "lines": "1005-1065,1446-1496",
+        "behavior": "steering enters the same turn at the next step boundary; max-tokens remains sticky through continuation"
+      }
+    ]
+  },
+  "defects_confirmed": [
+    {
+      "id": "COMPOSER-CANCEL-KEEP-INBOX",
+      "defect": "Queued work preserved by cancel(keep_inbox=true) was consumed automatically after abort because the composer rewoke on any pending inbox work.",
+      "fix": "Removed the trailing unconditional composer rewake; replay now depends on the Agent wake latch."
+    },
+    {
+      "id": "COMPOSER-EMPTY-WAKE-BOUNDARY",
+      "defect": "A direct wake whose message was removed before admission returned before run_turn, so no empty turn/start and turn/end were committed.",
+      "fix": "Removed the empty-claim early return; the driver now opens and closes an empty turn."
+    },
+    {
+      "id": "COMPOSER-STEER-SAME-TURN",
+      "defect": "next-step steering could not enter a completing or tool-continuing turn because the Rust driver had no step-input claim seam.",
+      "fix": "Added TurnSession::claim_step_input and a production implementation; the driver claims next-step input at each step boundary."
+    },
+    {
+      "id": "COMPOSER-MAXTOKENS-STICKY",
+      "defect": "max-tokens terminated immediately and could be downgraded instead of remaining sticky across steering continuation.",
+      "fix": "The driver accumulates terminal step outcomes and preserves MaxTokens across continued steps."
+    },
+    {
+      "id": "COMPOSER-CANCEL-PROPAGATION-RACE",
+      "defect": "Cancellation reached AgentLoop only through a spawned async bridge, so a fast finite stream could complete before cancellation was propagated.",
+      "fix": "Added synchronous Agent cancel observers and wired composer installation to cancel the active driver immediately; removed the spawned bridge."
+    },
+    {
+      "id": "AGENT-WAKE-LATCH-SEMANTICS",
+      "defect": "Wakes during live unaborted runs were latched incorrectly and post-abort replay/disposal handling diverged from the oracle.",
+      "fix": "send now distinguishes maintenance, live running, and waking-after-abort exactly; end_driver_turn reports whether a latched wake replayed."
+    },
+    {
+      "id": "TRANSCRIPT-INITIAL-CLAIM-ORDER",
+      "defect": "The production composer claimed inbox input before run_turn, placing durable claim removal before turn/start instead of after it.",
+      "fix": "Production initial input is claimed through the step-input seam inside the driver after TurnStart is committed."
+    },
+    {
+      "id": "QUEUE-SPLICE-CANCELED-OUTCOME",
+      "defect": "Queue edit/remove splices lacked outcome=canceled and replacement notifications dropped either the removed or inserted edge.",
+      "fix": "Public splices now mark actual removals canceled, while claims use internal non-canceled splices; notifications include discarded removals and inserted replacements."
+    },
+    {
+      "id": "CONTINUATION-MAINTENANCE-EXCLUSION",
+      "defect": "LiveAgentFacade::run_maintenance simply invoked the operation, so empty continuation admission was not serialized through Agent maintenance.",
+      "fix": "Added Agent::run_maintenance_sync with the same phase claim/settle semantics and wired the facade through it."
+    }
+  ],
+  "additional_hardening": [
+    "A deferred watcher handles the narrow race where waking input arrives after the Agent becomes idle but before the composer clears its driving flag.",
+    "No separate usage-accounting defect was confirmed: interrupted nonempty assistant messages carry the latest usage, while empty interrupted/failed attempts use assistant/attempt, matching the oracle static comparison."
+  ],
+  "files_changed": [
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "key_lines": "555,1126,1151-1172,1200-1245",
+      "summary": "production step-input claiming, synchronous cancellation propagation, wake race watcher, oracle queue chaining, empty-turn admission"
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "key_lines": "204-218",
+      "summary": "continuation mutation now runs under Agent maintenance exclusion"
+    },
+    {
+      "path": "rust/crates/core/agent-loop/src/contracts.rs",
+      "key_lines": "440-450",
+      "summary": "TurnSession::claim_step_input seam"
+    },
+    {
+      "path": "rust/crates/core/agent-loop/src/driver.rs",
+      "key_lines": "77-146",
+      "summary": "initial and step-boundary input claiming, same-turn steering, sticky max-tokens"
+    },
+    {
+      "path": "rust/crates/core/agent/src/live.rs",
+      "key_lines": "631,657-739,868-889,943-982,989-1081,1109-1128",
+      "summary": "cancel observers, splice outcome/notifications, wake latch, synchronous maintenance, end-turn replay"
+    },
+    {
+      "path": "rust/crates/core/agent-loop/tests/lifecycle.rs",
+      "key_lines": "562-650",
+      "summary": "same-turn steering and sticky max-tokens regression coverage"
+    },
+    {
+      "path": "rust/crates/api/session-controller/tests/composer_smoke.rs",
+      "key_lines": "529-795",
+      "summary": "six focused cancellation/queue/steer/transcript regression tests"
+    }
+  ],
+  "validation": {
+    "log": "validation.log",
+    "working_directory": "/Users/devin/dsh3-lane-composer-cancellation-queue-steer/rust",
+    "commands": [
+      {
+        "command": "rustfmt --edition 2024 --check <7 touched files>",
+        "result": "pass"
+      },
+      {
+        "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh3-composer-cancellation-queue-steer-target cargo check -p dsh-core-agent -p dsh-core-agent-loop -p dsh-api-session-controller",
+        "result": "pass"
+      },
+      {
+        "command": "cargo test -p dsh-core-agent --lib",
+        "result": "48 passed, 0 failed"
+      },
+      {
+        "command": "cargo test -p dsh-core-agent-loop --test lifecycle",
+        "result": "7 passed, 0 failed"
+      },
+      {
+        "command": "cargo test -p dsh-api-session-controller --lib",
+        "result": "37 passed, 0 failed"
+      },
+      {
+        "command": "cargo test -p dsh-api-session-controller --test composer_smoke",
+        "result": "7 passed, 0 failed, 1 ignored real-network smoke"
+      }
+    ]
+  },
+  "visual_evidence": "not applicable: execution semantics lane; no UI surface changed",
+  "limitations": [
+    "No broad full-repo build or full test suite was run, per lane disk constraint.",
+    "The real NVIDIA network smoke remains ignored because no network credential was used.",
+    "The deferred idle-race watcher is covered indirectly by queue/cancellation tests; no separate deterministic regression test was added for that narrow scheduling race."
+  ]
+}

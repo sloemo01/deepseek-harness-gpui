@@ -1,0 +1,16 @@
+# stats-table-experimental-ui validation evidence
+
+$ git diff --check
+exit=0
+
+$ CARGO_TARGET_DIR=/tmp/dsh3-stats-table-experimental-ui-target cargo check -p dsh-experimental-client-ui-stats --manifest-path /Users/devin/dsh3-lane-stats-table-experimental-ui/rust/Cargo.toml
+exit=0; Finished dev profile in 3.73s after fixes. Warnings were pre-existing unused imports/variables in dsh-experimental-timeline, outside this lane.
+
+$ CARGO_TARGET_DIR=/tmp/dsh3-stats-table-experimental-ui-target cargo test -p dsh-experimental-client-ui-stats --lib --manifest-path /Users/devin/dsh3-lane-stats-table-experimental-ui/rust/Cargo.toml
+exit=101; environmental disk exhaustion during fresh test-profile dependency compilation/linking (naga/moxcms/strum_macros/dsh-core-session: No space left on device). No crate test assertion ran or failed. Target dir deleted afterward.
+
+$ cmp oracle packages/experimental/client-ui-stats/src/client/stats.module.css rust/crates/experimental/client-ui-stats/src/units/u055c/stats.module.css
+exit=0 byte-identical
+
+$ static locale comparison
+8 locales (zh/en/ja/es/fr/de/ru/pt), 177 keys each, zero mismatches

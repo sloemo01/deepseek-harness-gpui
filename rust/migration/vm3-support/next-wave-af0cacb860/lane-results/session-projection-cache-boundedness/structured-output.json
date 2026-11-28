@@ -1,0 +1,30 @@
+{
+  "summary": "Verified SP-003/SP-009 registration, publication, replay, eviction, duplicate-contract, and projection-cache dirty-state behavior against the TypeScript oracle. Confirmed three boundedness defects in the Rust lane worktree: attachment/token projection-cell leaks, loss of oracle-equivalent live-Session identity across duplicate attachments, and O(n^2) copied replay suffixes. Implemented isolated fixes, regression tests, and cache-disposal cardinality coverage. Central, oracle, and canonical checkouts were not edited; no push or PR was created.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/session-projection-cache-boundedness",
+  "status": "fixed-local-commit",
+  "defects_confirmed": [
+    "SP-BOUND-001: rust/crates/session/session-projection/src/integration.rs baseline lines 117-134,201-224 left facade-token-keyed projection cells and runtime facade slots alive after AttachedSession drop; repeated attach/drop cycles accumulated per-projection UnitCell state.",
+    "SP-BOUND-002: rust/crates/session/session-projection/src/integration.rs baseline lines 62-72,201-210 used a runtime-local monotonically increasing token instead of LiveSession::object_id(), so duplicate attachments of one live Session could duplicate the oracle WeakMap<Session, UnitCell> cell set.",
+    "SP-BOUND-003: rust/crates/session/session-projection/src/units/u038a/mod.rs baseline lines 1131-1161,1305-1310 advanced replay one event at a time while the compatibility ProjectionSessionView event_at materialized events_since(seq), producing O(n^2) copied event suffixes."
+  ],
+  "fixes_made": [
+    "rust/crates/session/session-projection/src/integration.rs lines 63-93,156-168,223-275: keyed LiveProjectionSession by LiveSession::object_id(), shared one facade/cell set for duplicate attachments of the same live session object, evicted cells on the final facade owner drop, and removed matching runtime session-table slots.",
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs lines 1025-1039,1146-1188,1416-1427: added test-only cardinality introspection, exposed the existing canonical drop_session ephemeron edge as a crate-internal bridge, and changed catch-up replay to read the exact contiguous missing suffix once while preserving ordering and missing-seq errors.",
+    "rust/crates/session/session-projection/src/units/u038a/tests.rs lines 11-77,668-682: instrumented MemorySession read paths and added regression proof that five-event catch-up performs one batched suffix read and zero per-event suffix reads.",
+    "rust/crates/session/session-projection/src/integration.rs lines 782-846: added tests for facade-drop eviction, duplicate-attachment sharing, retained-facade lifetime, and runtime-slot removal.",
+    "rust/crates/session/session-projection-cache/src/units/u031c/tests.rs lines 424-445: added regression coverage proving disposal evicts dirty bookkeeping and cancels its pending timer; the oracle-matching production behavior already existed.",
+    "Machine-readable lane evidence is in /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/session-projection-cache-boundedness/lane-result.json."
+  ],
+  "branch": "vm3rem3/session-projection-cache-boundedness",
+  "commit": "ed8a633e36a0a9589d25e0bb42df43f61685db55",
+  "validation": [
+    "PASS: cd /Users/devin/dsh3-lane-session-projection-cache-boundedness/rust && CARGO_TARGET_DIR=/tmp/dsh3-session-projection-cache-boundedness-target cargo check -p dsh-session-session-projection --tests; finished dev profile in 38.33s; no warnings in touched crates/files.",
+    "PASS: cd /Users/devin/dsh3-lane-session-projection-cache-boundedness/rust && CARGO_TARGET_DIR=/tmp/dsh3-session-projection-cache-boundedness-target cargo test -p dsh-session-session-projection-cache --lib; 13 passed, 0 failed.",
+    "PASS: temporary stripped u038a harness cargo test --lib; 27 passed, 0 failed, including catching_up_a_cell_reads_the_missing_suffix_once; harness removed.",
+    "PASS: cd /Users/devin/dsh3-lane-session-projection-cache-boundedness/rust && cargo fmt --check; no output.",
+    "PASS: git -C /Users/devin/dsh3-lane-session-projection-cache-boundedness diff --check; no output.",
+    "PASS: rm -rf /tmp/dsh3-session-projection-cache-boundedness-target /tmp/dsh3-projection-u038a-check plus existence checks; cleanup-ok and target-removed.",
+    "Oracle references verified read-only: packages/session/session-projection/src/index.ts lines 250-258 (WeakMap cell keys), 414-419 (stateVersion/summary incompatibility), 605-619 (checkpoint rows), 887-947 (publication); packages/session/session-projection-cache/src/index.ts lines 346-363 (dirty-state disposal)."
+  ],
+  "blockers": []
+}
