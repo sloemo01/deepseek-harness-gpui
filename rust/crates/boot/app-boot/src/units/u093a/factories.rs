@@ -687,6 +687,7 @@ impl NativeFactory for AgentRegistryFactory {
 
 struct SessionProjectionPlugin {
     service: Arc<dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService>,
+    runtime: Arc<SessionProjectionRuntime>,
 }
 
 #[async_trait]
@@ -697,6 +698,7 @@ impl Plugin for SessionProjectionPlugin {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide("sessionProjections", self.service.clone())?;
+        ctx.provide("sessionProjectionRuntime", self.runtime.clone())?;
         Ok(())
     }
 }
@@ -714,7 +716,8 @@ impl NativeFactory for SessionProjectionFactory {
             .register_ready_units()
             .map_err(dsh_prelude::anyhow::Error::msg)?;
         Ok(Arc::new(SessionProjectionPlugin {
-            service: Arc::new(TurnOutlineRegistrationAdapter::new(runtime).into_service()),
+            service: Arc::new(TurnOutlineRegistrationAdapter::new(runtime.clone()).into_service()),
+            runtime,
         }))
     }
 }
@@ -1178,6 +1181,7 @@ pub fn register_core_factories(registry: &mut Registry) {
         "@deepseek-ai/dsh-client-connection",
         Arc::new(ConnectionFactory),
     );
+    super::sandbox_factories::register_sandbox_factories(registry);
 }
 
 #[cfg(test)]
