@@ -77,7 +77,7 @@ pub struct AccountUi {
     wide: bool,
     settings_open: bool,
     menu_open: bool,
-    settings_shortcut: Option<SharedString>,
+    settings_shortcut: Option<Vec<String>>,
     pending: Option<(u64, Pending)>,
     serial: u64,
     failed: bool,
@@ -147,7 +147,7 @@ impl AccountUi {
         &mut self,
         locale: Locale,
         wide: bool,
-        shortcut: Option<SharedString>,
+        shortcut: Option<Vec<String>>,
         reduced_motion: bool,
         cx: &mut Context<Self>,
     ) {
