@@ -701,15 +701,11 @@ impl TypertGatewayDispatcher {
                 format!("lookup provider {key:?} does not match its strict definition"),
             ));
         }
-        let resolved = provider.resolve(decoded).await.map_err(|cause| {
-            if cause.code.starts_with("gateway/") || cause.code.starts_with("remote-access/") {
-                return cause;
-            }
-            field_error(
-                TypertGatewayErrorCode::LookupFailed,
-                format!("lookup provider {key:?} failed"),
-            )
-        })?;
+        // Rust lookup providers already return the canonical RemoteFailure
+        // shape. Typert rethrows provider Remote errors unchanged; only an
+        // unstructured implementation failure would be collapsed into
+        // lookup-failed, and this boundary has no such untyped error value.
+        let resolved = provider.resolve(decoded).await?;
         resolved.ok_or_else(|| {
             field_error(
                 TypertGatewayErrorCode::LookupNotFound,

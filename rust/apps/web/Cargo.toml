@@ -21,6 +21,7 @@ dsh-host-directory-picker-browse = { path = "../../crates/host/directory-picker-
 dsh-host-directory-picker-native = { path = "../../crates/host/directory-picker-native" }
 dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
+dsh-interaction-commands = { path = "../../crates/interaction/commands" }
 dsh-core = { path = "../../crates/core" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-core-session = { path = "../../crates/core/session" }
