@@ -6,8 +6,9 @@
 //! [`ApiSessionAgentController`], the business [`SessionCommandController`],
 //! and the [`CommandPortAdapter`] exposing that controller through the
 //! client-facing `u003` host port surface. The desktop Host and the web
-//! backend composition both instantiate this root; neither needs to know how
-//! the command plane is assembled.
+//! backend composition must share this root rather than instantiate parallel
+//! command planes; neither production path is integrated yet, and the current
+//! direct `BrowserBackend` constructors remain launch-blocking evidence.
 //!
 //! The `u002` command plane and the `u003` client/host plane currently carry
 //! two structurally identical wire vocabularies ported from the same oracle
