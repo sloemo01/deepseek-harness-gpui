@@ -184,19 +184,54 @@ impl AssetSource for DshAssets {
     }
 }
 
+/// Decode one embedded font into the sfnt bytes native text systems accept.
+///
+/// The oracle ships Montserrat as compressed WOFF2 for browser delivery. Keep
+/// those compressed bytes in the binary for package size, but expand them once
+/// at startup because CoreText, DirectWrite, and fontdb consume TTF/OTF fonts.
+fn font_for_text_system(path: &str, bytes: &'static [u8]) -> Result<Cow<'static, [u8]>> {
+    if !woff2_patched::decode::is_woff2(bytes) {
+        return Ok(Cow::Borrowed(bytes));
+    }
+    woff2_patched::convert_woff2_to_ttf(&mut &bytes[..])
+        .map(Cow::Owned)
+        .map_err(|error| anyhow::anyhow!("embedded brand font {path} is invalid: {error}"))
+}
+
+fn brand_fonts_for_text_system() -> Result<Vec<Cow<'static, [u8]>>> {
+    BRAND_FONTS
+        .iter()
+        .map(|(path, bytes)| font_for_text_system(path, bytes))
+        .collect()
+}
+
 /// Register Montserrat with the GPUI text system.
 pub fn register_brand_fonts(cx: &mut App) -> Result<()> {
-    cx.text_system().add_fonts(
-        BRAND_FONTS
-            .iter()
-            .map(|(_, bytes)| Cow::Borrowed(*bytes))
-            .collect(),
-    )
+    cx.text_system().add_fonts(brand_fonts_for_text_system()?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn brand_fonts_decode_to_sfnt_before_registration() {
+        let fonts = brand_fonts_for_text_system().unwrap();
+        assert_eq!(fonts.len(), 3);
+        for font in fonts {
+            let bytes = font.as_ref();
+            assert!(!bytes.starts_with(b"wOF2"));
+            assert!(
+                bytes.starts_with(&[0, 1, 0, 0])
+                    || bytes.starts_with(b"OTTO")
+                    || bytes.starts_with(b"ttcf"),
+                "unexpected font magic: {:02x?}",
+                &bytes[..4]
+            );
+            assert!(ttf_parser::Face::parse(bytes, 0).is_ok());
+        }
+        assert!(font_for_text_system("bad", b"wOF2not-a-font").is_err());
+    }
 
     #[test]
     fn serves_icons_and_replacements() {

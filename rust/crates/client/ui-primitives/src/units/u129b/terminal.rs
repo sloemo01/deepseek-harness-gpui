@@ -660,7 +660,7 @@ mod tests {
     fn status_precedence_and_run_state_match_source() {
         let labels = labels();
         assert_eq!(
-            status_text(Some(Some(2)), Some("SIGTERM"), &labels),
+            status_text(Some(Some(2.0)), Some("SIGTERM"), &labels),
             Some("Signal SIGTERM".into())
         );
         assert_eq!(
@@ -668,7 +668,7 @@ mod tests {
             Some("No exit code".into())
         );
         assert_eq!(
-            status_text(Some(Some(2)), None, &labels),
+            status_text(Some(Some(2.0)), None, &labels),
             Some("Exit code 2".into())
         );
         assert_eq!(status_text(Some(Some(0.0)), None, &labels), None);

@@ -400,7 +400,6 @@ pub async fn activate_with(
     for row in &rows {
         row.validate_ids(&mut ids)?;
     }
-    let row_ids = ids.clone();
     let mut runtime = Runtime::new();
     let provider = JsBridgeProvider::new(bridge.clone());
     let reader = ScopeReader(OnceLock::new());
@@ -430,16 +429,24 @@ pub async fn activate_with(
     let mut activations = Vec::new();
     let mut disabled_ids = HashSet::new();
     let mut warnings = Vec::new();
+    // Entries observed in the activation stream, and the subset whose
+    // disabled expression evaluated true. Required ids missing from the tree
+    // or disabled do not affect startup; only an enabled listed entry that
+    // failed to activate rejects boot.
+    let mut seen_ids: HashSet<String> = HashSet::new();
     loop {
         let mut progress = false;
         let mut waiting = Vec::new();
+        let mut inactive = Vec::new();
         for Pending { mut row, resolved } in pending {
+            seen_ids.insert(row.id.clone());
             let mut scope = base_scope.clone();
             scope.merge_context(context);
             match facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
                 Ok(true) => {
                     loader_service.mark_disabled(&row.id);
                     disabled_ids.insert(row.id.clone());
+                    inactive.push(Pending { row, resolved });
                     continue;
                 }
                 Ok(false) => {}
@@ -541,12 +548,13 @@ pub async fn activate_with(
             }
             break;
         }
+        waiting.extend(inactive);
         pending = waiting;
     }
 
     let failed = required_ids
         .iter()
-        .filter(|id| row_ids.contains(*id) && !disabled_ids.contains(*id) && !active.contains(id))
+        .filter(|id| seen_ids.contains(*id) && !disabled_ids.contains(*id) && !active.contains(id))
         .map(|id| {
             warnings
                 .iter()
@@ -627,6 +635,27 @@ mod tests {
         .await
         .unwrap();
         assert!(boot.active.is_empty());
+    }
+
+    #[tokio::test]
+    async fn required_children_of_disabled_groups_do_not_fail_startup() {
+        let boot = activate(
+            vec![json!({
+                "id":"group",
+                "name":"group",
+                "group":true,
+                "disabled":true,
+                "config":[{"id":"required-child", "name":"absent"}],
+            })],
+            &Registry::default(),
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["required-child".into()],
+        )
+        .await
+        .unwrap();
+        assert!(boot.active.is_empty());
+        boot.runtime.shutdown().await;
     }
 
     #[tokio::test]

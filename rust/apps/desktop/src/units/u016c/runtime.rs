@@ -250,7 +250,7 @@ mod tests {
             PathBuf::from("/primary")
         );
 
-        let inspect = |value| {
+        let inspect = |value: &str| {
             development_host_inspect_port(
                 true,
                 &HashMap::from([(

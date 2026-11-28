@@ -11,6 +11,7 @@ pub mod compatibility;
 mod composition;
 mod environment;
 mod factories;
+mod host_factories;
 pub mod inventory;
 mod persistence;
 mod presets;
@@ -24,6 +25,7 @@ pub use composition::{
 };
 pub use environment::{EnvironmentLayer, LaunchEnvironment, environment};
 pub use factories::{NativeAgentLoopService, register_core_factories};
+pub use host_factories::register_host_factories;
 pub use inventory::{
     BootDiffResolution, BootDiffRow, CompositionInventoryRow, CompositionResolution,
     EXPLICIT_LEGACY_ADMISSIONS, LegacyAdmission, boot_diff, inventory_composition,
@@ -74,7 +76,8 @@ pub use startup::{
 };
 
 pub use dsh_vendor_loader::units::u101b::{
-    ActivationKind, Booted, LegacyModule, LegacyResolver, NativeFactory, Registry, StartupError,
+    ActivationKind, ActivationRecord, Booted, LegacyModule, LegacyResolver, NativeFactory,
+    Registry, StartupError,
 };
 
 use dsh_cordis::{
@@ -90,6 +93,7 @@ pub fn register_builtin_factories(registry: &mut Registry) {
     register_preset_declarations(registry);
     register_persistence_backends(registry);
     register_core_factories(registry);
+    register_host_factories(registry);
     dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
     dsh_bundle_web_app::units::u099c::register_web_startup(registry);
@@ -153,6 +157,7 @@ pub async fn boot_with(
     register_presets(&mut registry, preset_mounter)?;
     register_persistence_backends(&mut registry);
     register_core_factories(&mut registry);
+    register_host_factories(&mut registry);
     dsh_bundle_acp_app::units::u103a::register_acp_startup(&mut registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(&mut registry);
     dsh_bundle_web_app::units::u099c::register_web_startup(&mut registry);
@@ -169,4 +174,71 @@ pub async fn boot_with(
         &activation_providers,
     )
     .await
+}
+
+#[cfg(test)]
+mod boot_tests {
+    use super::*;
+    use dsh_cordis::js_bridge::DisabledJsBridge;
+    use dsh_host_product_telemetry_otel::units::u006b as product;
+    use dsh_telemetry_otel::units::u040c as otel;
+    use dsh_vendor_include::units::u102a::compose;
+
+    #[tokio::test]
+    async fn boot_with_registers_composed_product_host_factories() {
+        let temp = tempfile::tempdir().unwrap();
+        let rows = vec![
+            json!({"id":"otel", "name":"@deepseek-ai/dsh-otel"}),
+            json!({
+                "id":"desktop-product-telemetry",
+                "name":"@deepseek-ai/dsh-host-product-telemetry-otel",
+                "config":{
+                    "serviceName":"deepseek-harness-desktop",
+                    "serviceVersion":"test"
+                }
+            }),
+        ];
+        let tree = compose(rows, Vec::new(), |_, message| {
+            panic!("unexpected composition warning: {message}")
+        })
+        .unwrap();
+        let profile = Composition {
+            name: "web".into(),
+            directory: temp.path().to_owned(),
+            tree,
+            layers: Vec::new(),
+            warnings: Vec::new(),
+            skipped_bundles: Vec::new(),
+        };
+        let environment = environment(
+            temp.path(),
+            temp.path(),
+            std::iter::empty::<(String, String)>(),
+            |_| {},
+        )
+        .unwrap();
+
+        let booted = boot_with(
+            profile,
+            &Registry::default(),
+            Arc::new(DisabledJsBridge::default()),
+            &environment,
+            temp.path(),
+            temp.path(),
+            &[],
+            &[],
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(booted.active, ["otel", "desktop-product-telemetry"]);
+        assert!(booted.runtime.get::<otel::OTel>("otel").is_some());
+        assert!(
+            booted
+                .runtime
+                .get::<product::ProductTelemetry>("productTelemetry")
+                .is_some()
+        );
+        booted.runtime.shutdown().await;
+    }
 }
