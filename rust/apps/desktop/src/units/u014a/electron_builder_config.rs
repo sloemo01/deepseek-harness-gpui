@@ -41,7 +41,7 @@ fn dictionary(name: &str, value: Option<&Value>, key: &str) -> Result<Map<String
         return Err(format!("{name}: expected text dictionary"));
     };
     for (key, text) in object {
-        if text.as_str().is_none_or(str::is_empty) {
+        if text.as_str().is_none_or(|text| text.trim().is_empty()) {
             return Err(format!("{name}: {key} must be nonempty text"));
         }
         if text
@@ -60,33 +60,37 @@ fn dictionary(name: &str, value: Option<&Value>, key: &str) -> Result<Map<String
 fn placeholders(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut found = Vec::new();
-    for index in 0..chars.len() {
+    let mut index = 0usize;
+    while index < chars.len() {
         if chars[index] == '%' {
-            let mut end = index + 1;
-            if end < chars.len() {
-                end += 1;
-            }
+            let end = (index + 2).min(chars.len());
             found.push(chars[index..end].iter().collect::<String>());
-        } else if chars[index] == '/'
+            index = end;
+            continue;
+        }
+        if chars[index] == '/'
             && (index == 0
                 || !(chars[index - 1].is_ascii_alphanumeric() || chars[index - 1] == '/'))
+            && index + 1 < chars.len()
+            && chars[index + 1].is_ascii_uppercase()
         {
             let mut end = index + 1;
             while end < chars.len() && (chars[end].is_ascii_uppercase() || chars[end] == '_') {
                 end += 1;
             }
-            if end > index + 1 {
-                if end < chars.len() && chars[end] == '=' {
+            if end < chars.len() && chars[end] == '=' {
+                end += 1;
+                while end < chars.len()
+                    && (chars[end].is_ascii_alphanumeric() || matches!(chars[end], '-' | '_'))
+                {
                     end += 1;
-                    while end < chars.len()
-                        && (chars[end].is_ascii_alphanumeric() || matches!(chars[end], '-' | '_'))
-                    {
-                        end += 1;
-                    }
                 }
-                found.push(chars[index..end].iter().collect::<String>());
             }
+            found.push(chars[index..end].iter().collect::<String>());
+            index = end;
+            continue;
         }
+        index += 1;
     }
     found.join(",")
 }
@@ -536,6 +540,23 @@ mod tests {
     #[test]
     fn nsis_escaping_matches_installer_contract() {
         assert_eq!(escape_nsis("a$\"b\nc"), "a$$$\\\"b$\\nc");
+    }
+
+    #[test]
+    fn whitespace_only_installer_text_is_rejected() {
+        let value = json!({ "INSTALLER_INSTALL": "   " });
+        let error = dictionary("en_US.json", Some(&value), "strings").unwrap_err();
+        assert_eq!(error, "en_US.json: INSTALLER_INSTALL must be nonempty text");
+    }
+
+    #[test]
+    fn placeholder_scanning_is_non_overlapping_and_command_aware() {
+        assert_eq!(placeholders("%d%%"), "%d,%%");
+        assert_eq!(
+            placeholders("x %s /S /LANG=en_US path/ab"),
+            "%s,/S,/LANG=en_US"
+        );
+        assert_eq!(placeholders("/lower /S"), "/S");
     }
 
     #[test]

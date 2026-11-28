@@ -4,9 +4,9 @@ use super::common::Result;
 use dsh_prelude::{
     anyhow::bail,
     serde::{Deserialize, Serialize},
-    serde_json::Value,
+    serde_json::{Map, Value},
 };
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{fs, path::Path};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(crate = "dsh_prelude::serde")]
@@ -14,8 +14,8 @@ pub struct InstallerLocale {
     pub id: String,
     #[serde(rename = "nsisLanguage")]
     pub nsis_language: String,
-    pub strings: BTreeMap<String, String>,
-    pub uninstaller: BTreeMap<String, String>,
+    pub strings: Map<String, Value>,
+    pub uninstaller: Map<String, Value>,
 }
 
 fn valid_language_filename(name: &str) -> bool {
@@ -27,11 +27,11 @@ fn valid_language_filename(name: &str) -> bool {
         && name.ends_with(".json")
 }
 
-fn dictionary(name: &str, value: Option<&Value>) -> Result<BTreeMap<String, String>> {
+fn dictionary(name: &str, value: Option<&Value>) -> Result<Map<String, Value>> {
     let Some(object) = value.and_then(Value::as_object) else {
         bail!("{name}: expected text dictionary");
     };
-    let mut result = BTreeMap::new();
+    let mut result = Map::new();
     for (key, value) in object {
         let Some(text) = value.as_str() else {
             bail!("{name}: {key} must be nonempty text");
@@ -42,13 +42,15 @@ fn dictionary(name: &str, value: Option<&Value>) -> Result<BTreeMap<String, Stri
         if text.contains('\u{200b}') || text.contains('\u{feff}') {
             bail!("{name}: {key} contains an invisible locale character");
         }
-        result.insert(key.clone(), text.to_owned());
+        result.insert(key.clone(), Value::String(text.to_owned()));
     }
     Ok(result)
 }
 
-fn sorted_keys(map: &BTreeMap<String, String>) -> String {
-    map.keys().cloned().collect::<Vec<_>>().join(",")
+fn sorted_keys(map: &Map<String, Value>) -> String {
+    let mut keys = map.keys().cloned().collect::<Vec<_>>();
+    keys.sort();
+    keys.join(",")
 }
 
 fn placeholders(value: &str) -> String {
@@ -174,7 +176,9 @@ pub fn read_installer_locales(directory: impl AsRef<Path>) -> Result<Vec<Install
                 bail!("{}: {field} keys differ from English", locale.id);
             }
             for (key, text) in expected {
-                if placeholders(text) != placeholders(&actual[key]) {
+                if placeholders(text.as_str().unwrap_or_default())
+                    != placeholders(actual.get(key).and_then(Value::as_str).unwrap_or_default())
+                {
                     bail!(
                         "{}: {key} changes format placeholders or commands",
                         locale.id
@@ -206,7 +210,7 @@ pub fn render_installer_strings(locales: &[InstallerLocale]) -> String {
             output.push_str(&format!(
                 "LangString {key} ${{LANG_{}}} \"{}\"\n",
                 locale.nsis_language,
-                nsis_escape(text)
+                nsis_escape(text.as_str().unwrap_or_default())
             ));
         }
         output.push_str("!endif\n");
@@ -220,11 +224,13 @@ mod tests {
 
     #[test]
     fn escaping() {
+        let mut strings = Map::new();
+        strings.insert("INSTALLER_TEST".into(), Value::String("a$\"b\nc".into()));
         let locale = InstallerLocale {
             id: "en_US".into(),
             nsis_language: "ENGLISH".into(),
-            strings: BTreeMap::from([("INSTALLER_TEST".into(), "a$\"b\nc".into())]),
-            uninstaller: BTreeMap::new(),
+            strings,
+            uninstaller: Map::new(),
         };
         assert!(render_installer_strings(&[locale]).contains("a$$$\\\"b$\\nc"));
     }
