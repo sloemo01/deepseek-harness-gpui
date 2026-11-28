@@ -1,7 +1,11 @@
 pub mod u053a;
 pub mod u053b;
+#[cfg(feature = "ui")]
 pub mod u053c;
 pub mod u057a;
+#[cfg(feature = "ui")]
 pub mod u057b;
+#[cfg(feature = "ui")]
 pub mod u057c;
+#[cfg(feature = "ui")]
 pub mod u074b;

@@ -465,6 +465,19 @@ impl HostProcess {
     }
 }
 
+impl Drop for HostProcess {
+    /// The child is moved into its exit monitor, so tokio's `kill_on_drop`
+    /// cannot see shell-side abandonment. Dropping the owner without `stop`
+    /// therefore sends the same hard kill through the monitor instead of
+    /// leaving an unowned process tree resident.
+    fn drop(&mut self) {
+        if self.exit.borrow().is_none() {
+            self.shared.platform_session.send_replace(None);
+            let _ = self.shared.signals.send(KillSignal::Kill);
+        }
+    }
+}
+
 impl Shared {
     fn fail(&self, error: HostFailure) {
         self.platform_session.send_replace(None);
@@ -1125,5 +1138,62 @@ mod tests {
         stopping.await.unwrap().unwrap();
         drop(release);
         assert!(controller.host().is_none());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn dropping_host_process_kills_unstopped_child() {
+        let unique = format!(
+            "dsh-host-drop-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let pid_path = std::env::temp_dir().join(unique);
+        let script = format!("echo $$ > {}; exec sleep 30", pid_path.display());
+        let process = HostProcess::spawn(
+            &HostLaunch {
+                program: PathBuf::from("/bin/sh"),
+                args: vec![OsString::from("-c"), OsString::from(script)],
+                env: Vec::new(),
+                cwd: None,
+            },
+            Generation::FIRST,
+            None,
+        )
+        .expect("spawn child");
+        let pid = {
+            let deadline = std::time::Instant::now() + Duration::from_secs(2);
+            loop {
+                if let Ok(text) = std::fs::read_to_string(&pid_path)
+                    && let Ok(pid) = text.trim().parse::<i32>()
+                {
+                    break pid;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "child pid was not written"
+                );
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        drop(process);
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        loop {
+            // SAFETY: signal 0 only probes whether this user's child process still exists.
+            let alive = unsafe { libc::kill(pid, 0) } == 0;
+            if !alive {
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                // SAFETY: best-effort test cleanup of exactly the spawned process group.
+                unsafe { libc::kill(-pid, libc::SIGKILL) };
+                panic!("dropped HostProcess left child process {pid} alive");
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let _ = std::fs::remove_file(pid_path);
     }
 }

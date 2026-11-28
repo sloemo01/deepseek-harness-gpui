@@ -359,7 +359,7 @@ impl SessionManager {
 
     /// Stop catalog activity and dispose every resident Session.
     pub async fn dispose(self: &Arc<Self>) {
-        let sessions = {
+        let (sessions, projection_subscriptions) = {
             let mut state = self.lock();
             state.disposed = true;
             state.list_mutations = None;
@@ -369,13 +369,24 @@ impl SessionManager {
                 token.cancel();
             }
             state.projection_cancel.clear();
+            state.projection_loads.clear();
             state.addresses.clear();
-            state
+            state.projection_stores.clear();
+            let sessions = state
                 .sessions
                 .drain()
                 .map(|(_, session)| session)
-                .collect::<Vec<_>>()
+                .collect::<Vec<_>>();
+            let subscriptions = state
+                .projection_subscriptions
+                .drain()
+                .map(|(_, subscription)| subscription)
+                .collect::<Vec<_>>();
+            (sessions, subscriptions)
         };
+        for unsubscribe in projection_subscriptions {
+            unsubscribe();
+        }
         futures::future::join_all(
             sessions
                 .into_iter()
@@ -392,21 +403,26 @@ impl SessionManager {
         let store = ProjectionValueStore::new();
         let weak = Arc::downgrade(self);
         let watched = session_id.clone();
-        let projections = store.clone();
         let subscription = store.subscribe_any(Arc::new(move || {
             let Some(manager) = weak.upgrade() else {
                 return;
             };
-            let blank_false = projections
-                .values()
-                .get("sessionListMetadata")
-                .and_then(|metadata| metadata.get("blank"))
-                .and_then(Value::as_bool)
-                == Some(false);
-            if blank_false {
-                if let Some(session) = manager.lock().sessions.get(&watched).cloned() {
-                    session.handle_blank(false);
-                }
+            let (store, session) = {
+                let state = manager.lock();
+                (
+                    state.projection_stores.get(&watched).cloned(),
+                    state.sessions.get(&watched).cloned(),
+                )
+            };
+            let blank_false = store.as_ref().and_then(|store| {
+                store
+                    .values()
+                    .get("sessionListMetadata")
+                    .and_then(|metadata| metadata.get("blank"))
+                    .and_then(Value::as_bool)
+            }) == Some(false);
+            if blank_false && let Some(session) = session {
+                session.handle_blank(false);
             }
             manager.mark_dirty();
         }));
@@ -831,7 +847,9 @@ impl SessionManager {
             .unwrap_or(true);
         if !durable_subagent && catalog_empty {
             state.projection_stores.remove(session_id);
-            state.projection_subscriptions.remove(session_id);
+            if let Some(unsubscribe) = state.projection_subscriptions.remove(session_id) {
+                unsubscribe();
+            }
         }
         let retained = retained_ids(&state);
         if !retained.contains(session_id) {
