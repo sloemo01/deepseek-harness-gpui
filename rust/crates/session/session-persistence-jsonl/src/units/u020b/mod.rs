@@ -3393,6 +3393,56 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn historical_v0_v1_and_v2_generations_migrate_on_write_and_keep_source_immutable() {
+        for version in 0..=2 {
+            let root = tempdir(&format!("historical-v{version}"));
+            let service =
+                JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();
+            let id = SessionId::from(format!("legacy-v{version}"));
+            let dir = session_dir(&root, None, &id).expect("session dir");
+            std::fs::create_dir_all(&dir).expect("create session dir");
+            let source =
+                dir.join(generation_log_filename(version, JsonlCompression::None).unwrap());
+            let seeded = if version == 2 {
+                ",\"isSeeded\":false"
+            } else {
+                ""
+            };
+            std::fs::write(
+                &source,
+                format!(
+                    "{{\"type\":\"session\",\"version\":{version},\"id\":\"{}\",\"createdAt\":1{seeded},\"delegationDepth\":0}}\n{{\"type\":\"feedback/record\",\"seq\":0,\"time\":2,\"data\":{{\"text\":\"legacy\"}}}}\n",
+                    id.as_str()
+                ),
+            )
+            .unwrap();
+            let before = fs::read(&source).unwrap();
+
+            let writer = service.open(&id, SessionAccess::Write).await.unwrap();
+            let read = writer.read(0, None).await.unwrap();
+            assert!(
+                read.events
+                    .iter()
+                    .any(|event| event.kind == "feedback/record"),
+                "v{version} body survives migration: {:?}",
+                read.events
+            );
+            writer.close().await.unwrap();
+
+            assert_eq!(
+                fs::read(&source).unwrap(),
+                before,
+                "v{version} source is immutable"
+            );
+            assert!(
+                dir.join(generation_log_filename(4, JsonlCompression::None).unwrap())
+                    .exists(),
+                "v{version} migration publishes the current generation"
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn future_generation_still_refuses_fail_closed() {
         let root = tempdir("future-refusal");
         let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();

@@ -12,8 +12,14 @@ use crate::generation::JsonlPhysicalIdentity;
 use crate::units::u020c::cancellation::CancellationToken;
 use crate::units::u020c::sha256::sha256_hex;
 use crate::units::u020c::zstd::{create_zstd_frame_decoder, scan_zstd_frames};
+use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{MAX_SAFE_INTEGER, SessionId};
+use dsh_llm_llm::units::u085a::{AssistantStreamRecord, BlockAssembler, expand_assistant_stream};
 use dsh_session_session_format::SessionFormatRecovery;
+use dsh_session_session_format_catalog::units::u030c::{
+    SessionFormatArtifact as InstalledSessionFormatArtifact,
+    validate_installed_current_session_artifact,
+};
 use dsh_session_session_persistence::{
     SessionLocation, SessionPersistenceError, assert_stored_id, validate_stored_events,
 };
@@ -263,6 +269,135 @@ pub fn decode_current_generation(
     finish_current_generation_scan(scanner)
 }
 
+/// Replay the installed current Session log exactly as the detached oracle verifier does.
+fn validate_installed_session_log(
+    generation: &crate::codec::SessionLogScan,
+) -> Result<(), MigrationVerificationError> {
+    let header = serde_json::to_value(&generation.meta).map_err(|error| {
+        MigrationVerificationError::new(format!(
+            "current session header is not lossless JSON: {error}"
+        ))
+    })?;
+    let events = generation
+        .events
+        .iter()
+        .map(serde_json::to_value)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| {
+            MigrationVerificationError::new(format!(
+                "current session event is not lossless JSON: {error}"
+            ))
+        })?;
+    validate_installed_current_session_artifact(&InstalledSessionFormatArtifact {
+        header,
+        inherited_event_count: generation.inherited_event_count.get(),
+        events,
+    })
+    .map_err(|error| MigrationVerificationError::new(error.to_string()))
+}
+
+fn optional_json_member_matches(
+    object: &serde_json::Map<String, serde_json::Value>,
+    key: &str,
+    actual: Option<serde_json::Value>,
+) -> bool {
+    match (object.get(key), actual) {
+        (None, None) => true,
+        (Some(expected), Some(actual)) => expected == &actual,
+        _ => false,
+    }
+}
+
+/// Fully replay embedded streams only inside isolated current-generation verification.
+fn assert_current_assistant_streams(
+    events: &[EventEnvelope],
+) -> Result<(), MigrationVerificationError> {
+    for (index, event) in events.iter().enumerate() {
+        if event.kind != "assistant/message" && event.kind != "assistant/attempt" {
+            continue;
+        }
+        let invalid_stream = || {
+            MigrationVerificationError::new(format!(
+                "seed {} at index {index} has an invalid embedded stream",
+                event.kind
+            ))
+        };
+        let stream_value = event
+            .data
+            .get("stream")
+            .filter(|stream| stream.is_array())
+            .cloned()
+            .ok_or_else(invalid_stream)?;
+        let records: Vec<AssistantStreamRecord> =
+            serde_json::from_value(stream_value).map_err(|_| invalid_stream())?;
+        let timed = expand_assistant_stream(&records).map_err(|_| invalid_stream())?;
+        let mut assembler = BlockAssembler::new();
+        for member in &timed {
+            assembler.push(&member.chunk);
+        }
+        if event.kind == "assistant/attempt" || timed.is_empty() {
+            continue;
+        }
+
+        let data = event.data.as_object().ok_or_else(|| {
+            MigrationVerificationError::new("assistant/message data must be an object")
+        })?;
+        let message = data
+            .get("message")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| {
+                MigrationVerificationError::new(format!(
+                    "seed assistant/message at index {index} lacks a message"
+                ))
+            })?;
+        let interrupted = data.get("interrupted") == Some(&serde_json::Value::Bool(true));
+        let content = if interrupted {
+            assembler.interrupted_blocks()
+        } else {
+            assembler
+                .try_blocks()
+                .map_err(|error| MigrationVerificationError::new(error))?
+        };
+        let actual_content = serde_json::to_value(content).map_err(|error| {
+            MigrationVerificationError::new(format!(
+                "assembled assistant stream content is not lossless JSON: {error}"
+            ))
+        })?;
+        if message.get("content") != Some(&actual_content) {
+            return Err(MigrationVerificationError::new(format!(
+                "seed assistant/message at index {index} content disagrees with its embedded stream"
+            )));
+        }
+
+        let actual_usage = assembler
+            .usage()
+            .and_then(|usage| serde_json::to_value(usage).ok());
+        if !optional_json_member_matches(data, "usage", actual_usage) {
+            return Err(MigrationVerificationError::new(format!(
+                "seed assistant/message at index {index} usage disagrees with its embedded stream"
+            )));
+        }
+
+        let source = message
+            .get("source")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| {
+                MigrationVerificationError::new(format!(
+                    "seed assistant/message at index {index} lacks a source"
+                ))
+            })?;
+        let actual_replay_state = assembler
+            .replay_state()
+            .and_then(|replay| serde_json::to_value(replay).ok());
+        if !optional_json_member_matches(source, "replayState", actual_replay_state) {
+            return Err(MigrationVerificationError::new(format!(
+                "seed assistant/message at index {index} replay state disagrees with its embedded stream"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Read and validate one complete current generation for an isolated verifier.
 pub fn verify_current_generation(
     path: impl AsRef<Path>,
@@ -324,11 +459,8 @@ pub fn verify_current_generation(
         )));
     }
 
-    // The TypeScript verifier additionally replays validateSessionLog with the
-    // current message projections and validates embedded assistant streams.
-    // Those projection APIs are not yet present in the native workspace; the
-    // checks above already enforce the complete physical/logical JSONL shape,
-    // fail-closed event vocabulary, id, and exact event count.
+    validate_installed_session_log(&generation)?;
+    assert_current_assistant_streams(&generation.events)?;
     Ok(JsonlVerifiedGeneration {
         identity: after.into(),
         bytes: bytes.len() as u64,
@@ -532,6 +664,136 @@ mod tests {
                 .unwrap();
         assert_eq!(prefixed.digest, verified.digest);
         let _ = std::fs::remove_file(path);
+    }
+
+    #[tokio::test]
+    async fn rejects_a_current_generation_that_fails_installed_log_validation() {
+        let path = temp_path("invalid-projection");
+        let header = SessionHeader::new(SessionId::from("s-invalid-projection"), 1);
+        let mut bytes = encode_header_line(&header, None).unwrap().into_bytes();
+        bytes.push(b'\n');
+        let user_message = EventEnvelope {
+            kind: "user/message".into(),
+            seq: SessionSeq::try_from(0).unwrap(),
+            time: 1,
+            data: json!({
+                "id": "m1",
+                "role": "user",
+                "content": [],
+                "source": {"kind": "user"}
+            }),
+            ignorable: None,
+            surface_op: Some(json!("append")),
+            source_event_seqs: None,
+        };
+        let invalid_offload = EventEnvelope {
+            kind: "image/offload".into(),
+            seq: SessionSeq::try_from(1).unwrap(),
+            time: 2,
+            data: json!({"targets": [{"seq": 0, "imageIndexes": [0]}]}),
+            ignorable: None,
+            surface_op: None,
+            source_event_seqs: None,
+        };
+        for event in [user_message, invalid_offload] {
+            bytes.extend_from_slice(encode_event_line(&event).unwrap().as_bytes());
+            bytes.push(b'\n');
+        }
+        std::fs::write(&path, &bytes).unwrap();
+
+        let error = verify_current_generation(
+            &path,
+            JsonlCompression::None,
+            "s-invalid-projection",
+            2,
+            None,
+        )
+        .unwrap_err();
+        assert!(
+            error.message().contains("image index 0 does not exist"),
+            "oracle verifier rejects the invalid projection, got: {error}"
+        );
+        let _ = std::fs::remove_file(path);
+    }
+
+    fn assistant_message(seq: u64, content: serde_json::Value) -> EventEnvelope {
+        EventEnvelope {
+            kind: "assistant/message".into(),
+            seq: SessionSeq::try_from(seq).unwrap(),
+            time: 3,
+            data: json!({
+                "turn": 1,
+                "step": 1,
+                "stream": [{
+                    "type": "chunk",
+                    "time": 3,
+                    "chunk": {"type": "finish", "reason": {"kind": "stop"}}
+                }],
+                "message": {
+                    "id": "assistant-1",
+                    "role": "assistant",
+                    "content": content,
+                    "source": {"kind": "model", "provider": "test", "model": "test"}
+                }
+            }),
+            ignorable: None,
+            surface_op: Some(json!("append")),
+            source_event_seqs: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn accepts_and_rejects_assistant_streams_by_exact_oracle_consistency() {
+        let valid_path = temp_path("assistant-valid");
+        let header = SessionHeader::new(SessionId::from("s-assistant-valid"), 1);
+        let mut bytes = encode_header_line(&header, None).unwrap().into_bytes();
+        bytes.push(b'\n');
+        bytes.extend_from_slice(
+            encode_event_line(&assistant_message(0, json!([])))
+                .unwrap()
+                .as_bytes(),
+        );
+        bytes.push(b'\n');
+        std::fs::write(&valid_path, &bytes).unwrap();
+        verify_current_generation(
+            &valid_path,
+            JsonlCompression::None,
+            "s-assistant-valid",
+            1,
+            None,
+        )
+        .unwrap();
+        let _ = std::fs::remove_file(&valid_path);
+
+        let invalid_path = temp_path("assistant-mismatch");
+        let header = SessionHeader::new(SessionId::from("s-assistant-mismatch"), 1);
+        let mut bytes = encode_header_line(&header, None).unwrap().into_bytes();
+        bytes.push(b'\n');
+        bytes.extend_from_slice(
+            encode_event_line(&assistant_message(
+                0,
+                json!([{"type":"text","text":"fabricated"}]),
+            ))
+            .unwrap()
+            .as_bytes(),
+        );
+        bytes.push(b'\n');
+        std::fs::write(&invalid_path, &bytes).unwrap();
+        let error = verify_current_generation(
+            &invalid_path,
+            JsonlCompression::None,
+            "s-assistant-mismatch",
+            1,
+            None,
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .message()
+                .contains("content disagrees with its embedded stream"),
+            "oracle verifier compares message content with the embedded stream, got: {error}"
+        );
+        let _ = std::fs::remove_file(invalid_path);
     }
 
     #[tokio::test]
