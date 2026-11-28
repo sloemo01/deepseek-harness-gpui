@@ -26,7 +26,6 @@ pub mod slots;
 pub mod static_shell;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod units;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod webclient;
 
 #[cfg(not(target_arch = "wasm32"))]

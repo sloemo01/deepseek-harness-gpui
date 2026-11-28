@@ -12,11 +12,10 @@ use dsh_bundle_web_app::units::u099c::{
 };
 use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_host::{
-    HostOptions, HostState,
+    HostOptions, HostState, TlsConfig,
     fence::TrustFence,
     resolve_bind_address, serve_until,
     shutdown::{Exit, PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
-    tls::TlsFiles,
 };
 use std::{io, path::PathBuf, process::ExitCode, sync::Arc};
 use tokio::sync::oneshot;
@@ -90,9 +89,9 @@ fn web_listen(startup: Option<WebStartup>) -> anyhow::Result<WebListen> {
         trusted_hosts = startup.trusted_hosts;
         public_url = startup.public_url;
         if let Some(tls) = startup.tls {
-            options.tls = Some(TlsFiles {
-                cert_file: PathBuf::from(tls.cert_file),
-                key_file: PathBuf::from(tls.key_file),
+            options.tls = Some(TlsConfig {
+                cert_file: tls.cert_file,
+                key_file: tls.key_file,
             });
         }
         let mut port = options.bind.port();
@@ -119,6 +118,7 @@ fn web_listen(startup: Option<WebStartup>) -> anyhow::Result<WebListen> {
     // A zoned non-loopback bind no URL can express requires --public-url;
     // plain HTTP off loopback warns. packages/bundle/web-app/src/index.ts.
     let exposure_warning = validate_web_mount(&app, &facts).map_err(anyhow::Error::msg)?;
+    options.trusted_hosts = trusted_hosts.clone();
     Ok(WebListen {
         fence: TrustFence::for_listener(&host_text, tls, trusted_hosts),
         options,
@@ -262,8 +262,8 @@ mod tests {
         });
         let listen = web_listen(startup(values)).unwrap();
         let tls = listen.options.tls.expect("tls material is wired");
-        assert_eq!(tls.cert_file, PathBuf::from("server-chain.pem"));
-        assert_eq!(tls.key_file, PathBuf::from("server-key.pem"));
+        assert_eq!(tls.cert_file, "server-chain.pem");
+        assert_eq!(tls.key_file, "server-key.pem");
         assert_eq!(listen.fence.protocol, "https:");
     }
 
@@ -343,7 +343,6 @@ mod tests {
         assert!(web_listen(startup(values)).is_err());
     }
 }
-
 fn init_tracing() {
     tracing_subscriber::fmt()
         .with_writer(io::stderr)

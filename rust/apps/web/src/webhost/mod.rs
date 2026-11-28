@@ -10,6 +10,7 @@ pub mod assets;
 pub mod remote_mux;
 pub mod security;
 pub mod unary_api;
+pub mod upload_api;
 
 use std::future::Future;
 use std::io;
@@ -20,14 +21,16 @@ use axum::{Json, Router, extract::State, routing::get};
 use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
 use dsh_api_gateway::units::u001::stream_server::RemoteStreamMuxServerOptions;
 use dsh_bundle_web_app::units::u099c::{WebAppConfig, WebServerFacts, validate_web_mount};
-use dsh_client_connection::units::u139a::assert_trusted_authority;
-use dsh_host::Lifecycle;
+use dsh_client_connection_trust::assert_trusted_authority;
+use dsh_client_file_upload::units::u167a::{FILE_UPLOAD_PATH, FileUploadIntake};
+use dsh_host::{Lifecycle, TlsListener, load_tls_server_config};
 use dsh_host_authentication_token::units::u010c::{
     CapturedResponse, Config as AuthenticationConfig, CredentialProviderFacade, ProcessOwner,
     ResponseHeaderValue,
 };
 use dsh_host_webserver::units::u007c::{
-    READY_MARKUP, RegistrationGuard, WebCompression, WebServer, WebServerConfig,
+    READY_MARKUP, RegistrationGuard, TlsConfig as WebTlsConfig, WebCompression, WebServer,
+    WebServerConfig,
 };
 use serde_json::{Value, json};
 
@@ -55,7 +58,7 @@ use assets::AssetService;
 pub struct WebHostConfig {
     pub bind: SocketAddr,
     pub dist_index: Option<String>,
-    pub secure_cookies: bool,
+    pub tls: Option<WebTlsConfig>,
     pub trusted_hosts: Vec<String>,
     pub cookie_max_age_days: u64,
     pub websocket: RemoteStreamMuxServerOptions,
@@ -67,7 +70,7 @@ impl Default for WebHostConfig {
         Self {
             bind: SocketAddr::from(([127, 0, 0, 1], 3080)),
             dist_index: None,
-            secure_cookies: false,
+            tls: None,
             trusted_hosts: Vec::new(),
             cookie_max_age_days: 30,
             websocket: RemoteStreamMuxServerOptions {
@@ -99,7 +102,7 @@ impl WebHostConfig {
         WebServerConfig {
             host: self.host_text(),
             port: self.bind.port(),
-            tls: None,
+            tls: self.tls.clone(),
             compression: WebCompression::None,
             compression_level: 1,
             compression_threshold_bytes: 1024,
@@ -117,7 +120,7 @@ impl WebHostConfig {
         }
         let facts = WebServerFacts {
             host: self.host_text(),
-            protocol: if self.secure_cookies {
+            protocol: if self.tls.is_some() {
                 "https:"
             } else {
                 "http:"
@@ -167,6 +170,7 @@ pub struct WebHostState {
     webserver: Arc<WebServer>,
     admission: Option<Arc<AdmissionController>>,
     gateway: Option<Arc<TypertGatewayRuntime>>,
+    file_uploads: Option<Arc<dyn FileUploadIntake>>,
     assets: Option<Arc<AssetService>>,
     _static_seat: tokio::sync::Mutex<Option<RegistrationGuard>>,
     _boot_config_seat: Option<RegistrationGuard>,
@@ -177,7 +181,7 @@ impl WebHostState {
     /// Construct the isolated shell used to prove the router composition seam
     /// before product routes are installed.
     pub fn isolated(config: WebHostConfig) -> Result<Arc<Self>, WebHostError> {
-        Self::compose(config, None, None).map(|(state, _)| state)
+        Self::compose(config, None, None, None).map(|(state, _)| state)
     }
 
     /// Construct the browser host around its canonical Gateway runtime and
@@ -190,7 +194,7 @@ impl WebHostState {
         credentials: &dyn CredentialProviderFacade,
     ) -> Result<Arc<Self>, WebHostError> {
         let admission = AdmissionController::create(&config, process_owner, credentials).await?;
-        Self::compose(config, Some(gateway), Some(admission)).map(|(state, _)| state)
+        Self::compose(config, Some(gateway), Some(admission), None).map(|(state, _)| state)
     }
 
     /// Construct with an existing admission owner; integration tests use this
@@ -201,13 +205,26 @@ impl WebHostState {
         gateway: Option<Arc<TypertGatewayRuntime>>,
         admission: Option<Arc<AdmissionController>>,
     ) -> Result<Arc<Self>, WebHostError> {
-        Self::compose(config, gateway, admission).map(|(state, _)| state)
+        Self::compose(config, gateway, admission, None).map(|(state, _)| state)
+    }
+
+    /// Construct with the canonical upload intake seat installed. The upload
+    /// service owner supplies the implementation; the web host owns only its
+    /// authenticated exact transport route.
+    pub fn with_admission_and_uploads(
+        config: WebHostConfig,
+        gateway: Option<Arc<TypertGatewayRuntime>>,
+        admission: Option<Arc<AdmissionController>>,
+        file_uploads: Option<Arc<dyn FileUploadIntake>>,
+    ) -> Result<Arc<Self>, WebHostError> {
+        Self::compose(config, gateway, admission, file_uploads).map(|(state, _)| state)
     }
 
     fn compose(
         config: WebHostConfig,
         gateway: Option<Arc<TypertGatewayRuntime>>,
         admission: Option<Arc<AdmissionController>>,
+        file_uploads: Option<Arc<dyn FileUploadIntake>>,
     ) -> Result<(Arc<Self>, Option<Arc<AssetService>>), WebHostError> {
         config.validate()?;
         let webserver = WebServer::new(config.webserver_config())?;
@@ -235,6 +252,7 @@ impl WebHostState {
             webserver,
             admission,
             gateway,
+            file_uploads,
             assets: assets.clone(),
             _static_seat: tokio::sync::Mutex::new(static_seat),
             _boot_config_seat: boot_config_seat,
@@ -267,6 +285,10 @@ impl WebHostState {
         self.gateway.as_ref()
     }
 
+    pub(crate) fn file_uploads(&self) -> Option<&Arc<dyn FileUploadIntake>> {
+        self.file_uploads.as_ref()
+    }
+
     pub(crate) fn assets(&self) -> Option<&Arc<AssetService>> {
         self.assets.as_ref()
     }
@@ -286,6 +308,9 @@ pub fn router(state: Arc<WebHostState>) -> Router {
     let mut router = Router::new().route("/health", get(health));
     if state.admission().is_some() {
         router = router.route("/connect", get(admission::handle_connect));
+    }
+    if state.admission().is_some() && state.file_uploads().is_some() {
+        router = router.route(FILE_UPLOAD_PATH, axum::routing::any(upload_api::handle));
     }
     if state.admission().is_some() && state.gateway().is_some() {
         router = router
@@ -330,6 +355,19 @@ pub async fn serve_until(
             "web host has already been started",
         ));
     }
+    let tls_config = match state.config.tls.as_ref().map(|tls| {
+        load_tls_server_config(&dsh_host::TlsConfig {
+            cert_file: tls.cert_file.clone(),
+            key_file: tls.key_file.clone(),
+        })
+    }) {
+        Some(Ok(config)) => Some(config),
+        Some(Err(error)) => {
+            state.lifecycle.mark_stopped();
+            return Err(error);
+        }
+        None => None,
+    };
     let mut shutdown = Box::pin(shutdown);
     let listener = tokio::select! {
         biased;
@@ -357,15 +395,23 @@ pub async fn serve_until(
     tracing::info!(bind = %address, "dsh web host ready");
     let stopping = state.clone();
     let stopping_admission = state.admission().cloned();
-    let result = axum::serve(listener, router(state.clone()))
-        .with_graceful_shutdown(async move {
-            shutdown.await;
-            stopping.lifecycle.mark_stopping();
-            if let Some(admission) = stopping_admission {
-                admission.shutdown().await;
-            }
-        })
-        .await;
+    let shutdown = async move {
+        shutdown.await;
+        stopping.lifecycle.mark_stopping();
+        if let Some(admission) = stopping_admission {
+            admission.shutdown().await;
+        }
+    };
+    let app = router(state.clone());
+    let result = if let Some(tls_config) = tls_config {
+        axum::serve(TlsListener::new(listener, tls_config), app)
+            .with_graceful_shutdown(shutdown)
+            .await
+    } else {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(shutdown)
+            .await
+    };
     if let Some(admission) = state.admission() {
         admission.shutdown().await;
     }
@@ -448,6 +494,19 @@ mod tests {
         let _ = shutdown_tx.send(());
         server.await.unwrap().unwrap();
         assert_eq!(state.lifecycle().phase(), dsh_host::Phase::Stopped);
+    }
+
+    #[tokio::test]
+    async fn tls_material_failure_is_fatal_before_web_readiness() {
+        let mut config = WebHostConfig::ephemeral();
+        config.tls = Some(WebTlsConfig {
+            cert_file: "/definitely/missing/dsh-web-cert.pem".to_owned(),
+            key_file: "/definitely/missing/dsh-web-key.pem".to_owned(),
+        });
+        let state = WebHostState::isolated(config).unwrap();
+        let error = serve_until(state.clone(), async {}).await.unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert_eq!(state.lifecycle().ready().await, Err(dsh_host::NeverReady));
     }
 
     #[test]
