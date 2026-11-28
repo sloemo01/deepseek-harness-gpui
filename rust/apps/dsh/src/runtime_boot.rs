@@ -478,6 +478,16 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             .iter()
             .map(|warning| format!("{}: {}", warning.id, warning.message)),
     );
+    // Composition-stage diagnostics go to stderr like the skipped-bundle
+    // report. Every escape is an exact remaining native-parity gap: the entry
+    // runs through the legacy JavaScript bridge because no native Rust factory
+    // is registered for its module.
+    for escape in &booted.legacy_escapes {
+        eprintln!(
+            "dsh: plugin {} ({}) has no native implementation; running legacy module {}",
+            escape.id, escape.name, escape.specifier
+        );
+    }
     Ok(RuntimeBoot {
         booted,
         warnings,

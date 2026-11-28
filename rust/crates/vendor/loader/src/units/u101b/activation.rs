@@ -90,10 +90,23 @@ impl std::fmt::Display for StartupError {
 
 impl std::error::Error for StartupError {}
 
+/// One entry that activated through the legacy JavaScript compatibility
+/// bridge because no native Rust factory is registered for its module.
+/// Startup reports these escapes exactly: they are the precise remaining
+/// native-parity gaps of the booted tree, in activation order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LegacyEscape {
+    pub id: String,
+    pub name: String,
+    pub specifier: String,
+}
+
 pub struct Booted {
     pub runtime: Runtime,
     pub active: Vec<String>,
     pub warnings: Vec<Diagnostic>,
+    /// Entries running through the legacy bridge, in activation order.
+    pub legacy_escapes: Vec<LegacyEscape>,
 }
 
 struct ScopeReader(OnceLock<Context>);
@@ -290,15 +303,24 @@ pub async fn activate_with(
     let mut pending: Vec<Pending> = rows.into_iter().map(Into::into).collect();
     let mut active = Vec::new();
     let mut warnings = Vec::new();
+    let mut legacy_escapes = Vec::new();
+    // Entries observed in the activation stream, and the subset whose disabled
+    // expression evaluated true. The oracle startup audit is explicit: required
+    // ids missing from the tree or disabled do not affect startup; only an
+    // enabled listed entry that failed to activate rejects boot.
+    let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut disabled_ids: HashSet<String> = HashSet::new();
     loop {
         let mut progress = false;
         let mut waiting = Vec::new();
         let mut inactive = Vec::new();
         for Pending { mut row, resolved } in pending {
+            seen_ids.insert(row.id.clone());
             let mut scope = base_scope.clone();
             scope.merge_context(context);
             match facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
                 Ok(true) => {
+                    disabled_ids.insert(row.id.clone());
                     inactive.push(Pending { row, resolved });
                     continue;
                 }
@@ -330,6 +352,7 @@ pub async fn activate_with(
                 });
                 continue;
             }
+            let mut escape = None;
             let result = match resolved {
                 Resolved::Group => {
                     waiting.extend(
@@ -356,6 +379,11 @@ pub async fn activate_with(
                     }
                 }
                 Resolved::Legacy(module, _) => {
+                    escape = Some(LegacyEscape {
+                        id: row.id.clone(),
+                        name: row.name.clone(),
+                        specifier: module.specifier.clone(),
+                    });
                     let mut spec = JsPluginSpec::new(&row.id, module.specifier)
                         .with_config(row.config.clone())
                         .with_inject(row.inject.clone());
@@ -369,6 +397,9 @@ pub async fn activate_with(
                 Ok(()) => {
                     progress = true;
                     active.push(row.id);
+                    if let Some(escape) = escape {
+                        legacy_escapes.push(escape);
+                    }
                 }
                 Err(error) => warnings.push(row.diagnostic(format!("{error:#}"))),
             }
@@ -396,7 +427,9 @@ pub async fn activate_with(
 
     let failed = required_ids
         .iter()
-        .filter(|id| !active.contains(id))
+        .filter(|id| {
+            seen_ids.contains(*id) && !disabled_ids.contains(*id) && !active.contains(id)
+        })
         .map(|id| {
             warnings
                 .iter()
@@ -417,6 +450,7 @@ pub async fn activate_with(
         runtime,
         active,
         warnings,
+        legacy_escapes,
     })
 }
 
@@ -470,6 +504,260 @@ mod tests {
         .unwrap();
         assert_eq!(boot.active, ["provide", "use"]);
         assert_eq!(boot.warnings[0].id, "optional");
+        boot.runtime.shutdown().await;
+    }
+
+    struct AdmitAll;
+
+    impl LegacyResolver for AdmitAll {
+        fn resolve(&self, _id: &str, name: &str) -> Result<Option<LegacyModule>> {
+            Ok(Some(LegacyModule {
+                specifier: name.to_owned(),
+                base_url: None,
+            }))
+        }
+    }
+
+    /// Bridge double that activates every legacy module without side effects.
+    struct LegacyBridge;
+
+    #[async_trait]
+    impl dsh_cordis::js_bridge::JsBridge for LegacyBridge {
+        fn backend_name(&self) -> &'static str {
+            "legacy-test"
+        }
+
+        async fn eval_expression(
+            &self,
+            _: &str,
+            _: &EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::EvalValue, dsh_cordis::js_bridge::JsBridgeError> {
+            Ok(dsh_cordis::js_bridge::EvalValue::Value(json!(true)))
+        }
+
+        async fn inspect_plugin(
+            &self,
+            specifier: &str,
+            _: Option<&str>,
+        ) -> Result<dsh_cordis::js_bridge::JsPluginMetadata, dsh_cordis::js_bridge::JsBridgeError>
+        {
+            Ok(dsh_cordis::js_bridge::JsPluginMetadata {
+                specifier: specifier.to_owned(),
+                resolved_name: specifier.to_owned(),
+                declared_inject: Vec::new(),
+                has_default_export: false,
+            })
+        }
+
+        async fn activate_plugin(
+            &self,
+            spec: &dsh_cordis::js_bridge::JsPluginSpec,
+            _: &EvalScope,
+        ) -> Result<dsh_cordis::js_bridge::JsActivation, dsh_cordis::js_bridge::JsBridgeError> {
+            Ok(dsh_cordis::js_bridge::JsActivation {
+                activation_id: spec.id.clone(),
+                resolved_name: spec.specifier.clone(),
+                declared_inject: Vec::new(),
+                provided_services: Default::default(),
+                effect_count: 0,
+                logs: Vec::new(),
+            })
+        }
+
+        async fn dispose_plugin(
+            &self,
+            _: &str,
+        ) -> Result<dsh_cordis::js_bridge::JsDisposeReport, dsh_cordis::js_bridge::JsBridgeError>
+        {
+            Ok(dsh_cordis::js_bridge::JsDisposeReport::default())
+        }
+
+        async fn shutdown(&self) -> Result<(), dsh_cordis::js_bridge::JsBridgeError> {
+            Ok(())
+        }
+    }
+
+    fn legacy_registry() -> Registry {
+        let mut registry = Registry::default();
+        registry.set_legacy_resolver(Arc::new(AdmitAll));
+        registry
+    }
+
+    #[tokio::test]
+    async fn legacy_activations_are_reported_in_order() {
+        let registry = legacy_registry();
+        let boot = activate(
+            vec![
+                json!({"id":"first", "name":"@deepseek-ai/dsh-one"}),
+                json!({"id":"second", "name":"@deepseek-ai/dsh-two"}),
+            ],
+            &registry,
+            Arc::new(LegacyBridge),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            boot.legacy_escapes,
+            [
+                LegacyEscape {
+                    id: "first".into(),
+                    name: "@deepseek-ai/dsh-one".into(),
+                    specifier: "@deepseek-ai/dsh-one".into(),
+                },
+                LegacyEscape {
+                    id: "second".into(),
+                    name: "@deepseek-ai/dsh-two".into(),
+                    specifier: "@deepseek-ai/dsh-two".into(),
+                },
+            ]
+        );
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn native_entries_are_not_legacy_escapes() {
+        let mut registry = legacy_registry();
+        registry.register("provide", Arc::new(Factory)).unwrap();
+        let boot = activate(
+            vec![json!({"id":"native", "name":"provide"})],
+            &registry,
+            Arc::new(LegacyBridge),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert!(boot.legacy_escapes.is_empty());
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn absent_required_ids_do_not_fail_startup() {
+        let mut registry = Registry::default();
+        registry.register("provide", Arc::new(Factory)).unwrap();
+        let boot = activate(
+            vec![json!({"id":"provide", "name":"provide"})],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["provide".into(), "webserver".into()],
+        )
+        .await
+        .unwrap();
+        assert_eq!(boot.active, ["provide"]);
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn disabled_required_entries_do_not_fail_startup() {
+        let registry = legacy_registry();
+        let boot = activate(
+            vec![json!({"id":"webserver", "name":"@deepseek-ai/dsh-web", "disabled":true})],
+            &registry,
+            Arc::new(LegacyBridge),
+            EvalScope::default(),
+            &["webserver".into()],
+        )
+        .await
+        .unwrap();
+        assert!(boot.active.is_empty());
+        assert!(boot.legacy_escapes.is_empty());
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn enabled_required_entries_still_fail_startup() {
+        let registry = legacy_registry();
+        let error = activate(
+            vec![json!({"id":"webserver", "name":"@deepseek-ai/dsh-web", "inject":["missing-service"]})],
+            &registry,
+            Arc::new(LegacyBridge),
+            EvalScope::default(),
+            &["webserver".into()],
+        )
+        .await;
+        let error = match error {
+            Err(error) => error,
+            Ok(_) => panic!("enabled required entry that never activates must reject boot"),
+        };
+        assert!(error.to_string().contains("webserver"));
+    }
+
+    #[tokio::test]
+    async fn failed_legacy_mount_is_no_escape() {
+        struct RejectingBridge;
+
+        #[async_trait]
+        impl dsh_cordis::js_bridge::JsBridge for RejectingBridge {
+            fn backend_name(&self) -> &'static str {
+                "rejecting-test"
+            }
+
+            async fn eval_expression(
+                &self,
+                _: &str,
+                _: &EvalScope,
+            ) -> Result<dsh_cordis::js_bridge::EvalValue, dsh_cordis::js_bridge::JsBridgeError>
+            {
+                Ok(dsh_cordis::js_bridge::EvalValue::Value(json!(true)))
+            }
+
+            async fn inspect_plugin(
+                &self,
+                specifier: &str,
+                _: Option<&str>,
+            ) -> Result<dsh_cordis::js_bridge::JsPluginMetadata, dsh_cordis::js_bridge::JsBridgeError>
+            {
+                Ok(dsh_cordis::js_bridge::JsPluginMetadata {
+                    specifier: specifier.to_owned(),
+                    resolved_name: specifier.to_owned(),
+                    declared_inject: Vec::new(),
+                    has_default_export: false,
+                })
+            }
+
+            async fn activate_plugin(
+                &self,
+                _: &dsh_cordis::js_bridge::JsPluginSpec,
+                _: &EvalScope,
+            ) -> Result<dsh_cordis::js_bridge::JsActivation, dsh_cordis::js_bridge::JsBridgeError>
+            {
+                Err(dsh_cordis::js_bridge::JsBridgeError::PluginApply {
+                    plugin_id: "x".into(),
+                    specifier: "x".into(),
+                    message: "boom".into(),
+                    stack: None,
+                })
+            }
+
+            async fn dispose_plugin(
+                &self,
+                _: &str,
+            ) -> Result<dsh_cordis::js_bridge::JsDisposeReport, dsh_cordis::js_bridge::JsBridgeError>
+            {
+                Ok(dsh_cordis::js_bridge::JsDisposeReport::default())
+            }
+
+            async fn shutdown(&self) -> Result<(), dsh_cordis::js_bridge::JsBridgeError> {
+                Ok(())
+            }
+        }
+
+        let registry = legacy_registry();
+        let boot = activate(
+            vec![json!({"id":"legacy", "name":"@deepseek-ai/dsh-one"})],
+            &registry,
+            Arc::new(RejectingBridge),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert!(boot.active.is_empty());
+        assert!(boot.legacy_escapes.is_empty());
+        assert_eq!(boot.warnings[0].id, "legacy");
         boot.runtime.shutdown().await;
     }
 }
