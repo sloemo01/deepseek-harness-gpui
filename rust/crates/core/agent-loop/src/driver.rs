@@ -589,43 +589,116 @@ impl Driver<'_> {
             .execute_batch(calls, self.signal)
             .await
             .map_err(|failure| work(position, WorkStage::ToolExecution, failure))?;
-        if let Some(failure) = batch.scheduler_failure {
-            if batch.events_committed {
-                let settled = batch
-                    .outcomes
-                    .iter()
-                    .map(|outcome| outcome.call_id.clone())
-                    .collect::<HashSet<_>>();
-                let missing = calls
-                    .iter()
-                    .filter(|call| !settled.contains(&call.id))
-                    .cloned()
-                    .collect::<Vec<_>>();
-                let recovery = self.recover_tools(position, &missing, None).await;
-                return combine(
-                    Err(work(position, WorkStage::ToolExecution, failure)),
-                    recovery,
+        let session = self.services.session.as_ref();
+        let mut settled = HashSet::new();
+        let mut interrupted = Vec::new();
+        let mut interrupted_without_cancellation = false;
+        let mut concluded = batch.concluded;
+        for BatchToolOutcome { call_id, outcome } in batch.outcomes {
+            let Some(call) = calls.iter().find(|call| call.id == call_id) else {
+                return Err(work(
+                    position,
+                    WorkStage::ToolExecution,
+                    Failure::new(
+                        "TOOL_BATCH_UNKNOWN_CALL",
+                        "the batch executor returned an outcome for an unknown tool call",
+                    ),
+                ));
+            };
+            let mut call_seq = None;
+            if !batch.events_committed {
+                call_seq = Some(
+                    commit(
+                        session,
+                        TurnEvent::ToolCall {
+                            position,
+                            call: call.clone(),
+                        },
+                    )
+                    .await?,
                 );
+            }
+            match outcome {
+                ToolOutcome::Success {
+                    output,
+                    concludes_turn,
+                } => {
+                    concluded |= concludes_turn;
+                    settled.insert(call_id.clone());
+                    if !batch.events_committed {
+                        commit(
+                            session,
+                            TurnEvent::ToolResult {
+                                position,
+                                call_id: call_id.clone(),
+                                call_seq,
+                                result: ToolResult::Output(output),
+                            },
+                        )
+                        .await?;
+                    }
+                }
+                ToolOutcome::Failed(error) => {
+                    settled.insert(call_id.clone());
+                    if !batch.events_committed {
+                        commit(
+                            session,
+                            TurnEvent::ToolResult {
+                                position,
+                                call_id: call_id.clone(),
+                                call_seq,
+                                result: ToolResult::Error(error),
+                            },
+                        )
+                        .await?;
+                    }
+                }
+                ToolOutcome::Interrupted => {
+                    interrupted.push((call.clone(), call_seq));
+                    interrupted_without_cancellation |= self.signal.cause().is_none();
+                }
+            }
+        }
+
+        let missing = calls
+            .iter()
+            .filter(|call| {
+                !settled.contains(&call.id)
+                    && !interrupted
+                        .iter()
+                        .any(|(interrupted_call, _)| interrupted_call.id == call.id)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        if !interrupted.is_empty() || self.signal.cause().is_some() {
+            for (call, call_seq) in interrupted {
+                self.recover_tools(position, &[call], call_seq).await?;
+            }
+            for call in missing {
+                self.recover_tools(position, &[call], None).await?;
+            }
+            if interrupted_without_cancellation {
+                return Err(work(
+                    position,
+                    WorkStage::ToolExecution,
+                    unknown_tool_outcome(),
+                ));
+            }
+            return Ok(StepOutcome::Complete);
+        }
+
+        if let Some(failure) = batch.scheduler_failure {
+            for call in missing {
+                self.recover_tools(position, &[call], None).await?;
             }
             return Err(work(position, WorkStage::ToolExecution, failure));
         }
-        let mut settled = HashSet::new();
-        let mut concluded = batch.concluded;
-        for BatchToolOutcome { call_id, outcome } in batch.outcomes {
-            settled.insert(call_id);
-            if let ToolOutcome::Success { concludes_turn, .. } = outcome {
-                concluded |= concludes_turn;
+        if settled.len() != calls.len() {
+            for call in missing {
+                self.recover_tools(position, &[call], None).await?;
             }
         }
-        if settled.len() != calls.len() {
-            let missing = calls
-                .iter()
-                .filter(|call| !settled.contains(&call.id))
-                .cloned()
-                .collect::<Vec<_>>();
-            self.recover_tools(position, &missing, None).await?;
-        }
-        Ok(if self.signal.cause().is_some() || concluded {
+        Ok(if concluded {
             StepOutcome::Complete
         } else {
             StepOutcome::Continue

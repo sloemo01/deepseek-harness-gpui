@@ -459,21 +459,25 @@ impl AssistantFrameHub {
 
 fn retry_policy_key(policy: &ResolvedRetryPolicy) -> String {
     match policy.mode {
-        RetryMode::Normal => json!({
-            "mode":"normal",
-            "maxRetries":policy.max_retries,
-            "initialDelayMs":policy.initial_delay_ms,
-            "maxDelayMs":policy.max_delay_ms,
-            "jitterRatio":policy.jitter_ratio,
-            "retryableCodes":policy.retryable_codes,
-        })
-        .to_string(),
-        RetryMode::Always => json!({
-            "mode":"always",
-            "initialDelayMs":policy.initial_delay_ms,
-            "maxDelayMs":policy.max_delay_ms,
-            "jitterRatio":policy.jitter_ratio,
-        })
+        RetryMode::Normal => {
+            let mut codes = policy.retryable_codes.clone();
+            codes.sort();
+            json!([
+                "normal",
+                policy.max_retries,
+                codes,
+                policy.initial_delay_ms,
+                policy.max_delay_ms,
+                policy.jitter_ratio,
+            ])
+            .to_string()
+        }
+        RetryMode::Always => json!([
+            "always",
+            policy.initial_delay_ms,
+            policy.max_delay_ms,
+            policy.jitter_ratio,
+        ])
         .to_string(),
     }
 }
@@ -520,6 +524,11 @@ fn scan_retry_state(agent: &Agent, provider: &str, policy_key: &str) -> RetrySca
         retry_id: None,
     };
     for event in agent.events() {
+        if event.kind == "step/start" || event.kind == "turn/end" {
+            scan.retry = 0;
+            scan.retry_id = None;
+            continue;
+        }
         if event.kind != "llm/retry" {
             continue;
         }
@@ -2120,7 +2129,7 @@ pub struct AgentTurnComposer {
     driver: Arc<AgentLoop>,
     session: Arc<LiveAgentTurnSession>,
     hooks: Arc<AgentHookDispatcher>,
-    retry_registration: HookRegistration,
+    _retry_registration: HookRegistration,
     driving: AtomicBool,
     last_error: Mutex<Option<String>>,
 }
@@ -2161,7 +2170,7 @@ impl AgentTurnComposer {
             driver,
             session,
             hooks,
-            retry_registration,
+            _retry_registration: retry_registration,
             driving: AtomicBool::new(false),
             last_error: Mutex::new(None),
         });
