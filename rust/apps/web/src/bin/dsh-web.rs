@@ -256,7 +256,14 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .map(|(_, query)| query)
         .ok_or_else(|| "authentication runtime did not produce a launch token".to_owned())?;
     let admission = AdmissionController::from_runtime(&config, authentication);
-    let (dispatcher, _backend) = dsh_app_web::backend::compose_dispatcher().await?;
+    let (dispatcher, _backend) = dsh_app_web::backend::compose_dispatcher_for_host(
+        &config.bind.ip().to_string(),
+        config
+            .trusted_hosts
+            .iter()
+            .any(|entry| dsh_client_connection::units::u139a::trust::is_remote_authority(entry)),
+    )
+    .await?;
     let gateway = Arc::new(TypertGatewayRuntime::new(
         dispatcher,
         RemoteEventBroker::new(None),
