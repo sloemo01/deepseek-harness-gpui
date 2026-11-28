@@ -60,6 +60,82 @@ use dsh_spill_spill_local::units::u038b::{Config as SpillConfig, LocalSpillStore
 use dsh_util_launch_environment::process_launch_environment_snapshot;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
+/// Browser-only client rows whose oracle Host entry is exactly an empty
+/// `apply(): void {}` with no imports, runtime exports, injected services, or
+/// top-level effects. Their browser contribution is discovered from the
+/// package's `dsh.client` declaration, so activating the Node half through the
+/// compatibility worker only pins module memory without adding behavior.
+const BROWSER_ONLY_HOST_NOOP_ROWS: &[&str] = &[
+    "@deepseek-ai/dsh-client-ui-action-cards",
+    "@deepseek-ai/dsh-client-ui-agent-preset",
+    "@deepseek-ai/dsh-client-ui-agent-team",
+    "@deepseek-ai/dsh-client-ui-approval",
+    "@deepseek-ai/dsh-client-ui-attachment",
+    "@deepseek-ai/dsh-client-ui-brand-official",
+    "@deepseek-ai/dsh-client-ui-commands",
+    "@deepseek-ai/dsh-client-ui-creation-recommendations",
+    "@deepseek-ai/dsh-client-ui-entry-customization",
+    "@deepseek-ai/dsh-client-ui-file-actions",
+    "@deepseek-ai/dsh-client-ui-file-drag",
+    "@deepseek-ai/dsh-client-ui-goal",
+    "@deepseek-ai/dsh-client-ui-input-trigger",
+    "@deepseek-ai/dsh-client-ui-jobs",
+    "@deepseek-ai/dsh-client-ui-layout",
+    "@deepseek-ai/dsh-client-ui-message-feedback",
+    "@deepseek-ai/dsh-client-ui-model-selection",
+    "@deepseek-ai/dsh-client-ui-open-in-app",
+    "@deepseek-ai/dsh-client-ui-permission-presets",
+    "@deepseek-ai/dsh-client-ui-plan",
+    "@deepseek-ai/dsh-client-ui-plugin-recommendations",
+    "@deepseek-ai/dsh-client-ui-reference",
+    "@deepseek-ai/dsh-client-ui-renderer",
+    "@deepseek-ai/dsh-client-ui-schedule",
+    "@deepseek-ai/dsh-client-ui-secret-mask",
+    "@deepseek-ai/dsh-client-ui-session",
+    "@deepseek-ai/dsh-client-ui-session-panel",
+    "@deepseek-ai/dsh-client-ui-settings-agent-loop",
+    "@deepseek-ai/dsh-client-ui-settings-session-log",
+    "@deepseek-ai/dsh-client-ui-settings-shell",
+    "@deepseek-ai/dsh-client-ui-settings-subagent",
+    "@deepseek-ai/dsh-client-ui-settings-web-search",
+    "@deepseek-ai/dsh-client-ui-shortcuts",
+    "@deepseek-ai/dsh-client-ui-sidebar",
+    "@deepseek-ai/dsh-client-ui-sidebar-browser",
+    "@deepseek-ai/dsh-client-ui-sidebar-files",
+    "@deepseek-ai/dsh-client-ui-sidebar-right",
+    "@deepseek-ai/dsh-client-ui-sidebar-terminal",
+    "@deepseek-ai/dsh-client-ui-skill",
+    "@deepseek-ai/dsh-client-ui-subagent",
+    "@deepseek-ai/dsh-client-ui-tool",
+    "@deepseek-ai/dsh-client-ui-user-questions",
+    "@deepseek-ai/dsh-client-ui-workflow-run",
+];
+
+struct BrowserOnlyHostNoopFactory;
+
+impl NativeFactory for BrowserOnlyHostNoopFactory {
+    fn required_services(&self) -> &[String] {
+        &[]
+    }
+
+    fn create(&self, _config: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(BrowserOnlyHostNoopPlugin))
+    }
+}
+
+struct BrowserOnlyHostNoopPlugin;
+
+#[async_trait]
+impl Plugin for BrowserOnlyHostNoopPlugin {
+    fn name(&self) -> &'static str {
+        "browser-only-client-module"
+    }
+
+    async fn apply(&self, _ctx: &Context) -> Result<()> {
+        Ok(())
+    }
+}
+
 struct CredentialsLocalFactory;
 
 impl NativeFactory for CredentialsLocalFactory {
@@ -1191,6 +1267,9 @@ pub fn register_core_factories(registry: &mut Registry) {
         "@deepseek-ai/dsh-client-connection",
         Arc::new(ConnectionFactory),
     );
+    for name in BROWSER_ONLY_HOST_NOOP_ROWS {
+        registry.register_default(*name, Arc::new(BrowserOnlyHostNoopFactory));
+    }
     super::sandbox_factories::register_sandbox_factories(registry);
 }
 
@@ -1303,7 +1382,42 @@ mod core_chain_tests {
     use super::*;
     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
     use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;
-    use dsh_vendor_loader::units::u101b::{LoaderService, activate};
+    use dsh_vendor_loader::units::u101b::{ActivationKind, LoaderService, activate};
+
+    #[dsh_prelude::tokio::test]
+    async fn browser_only_host_noop_rows_activate_without_js_bridge() {
+        let mut registry = Registry::default();
+        register_core_factories(&mut registry);
+        let entries = BROWSER_ONLY_HOST_NOOP_ROWS
+            .iter()
+            .enumerate()
+            .map(|(index, name)| {
+                serde_json::json!({
+                    "id": format!("browser-only-{index}"),
+                    "name": name,
+                })
+            })
+            .collect::<Vec<_>>();
+        let required = (0..BROWSER_ONLY_HOST_NOOP_ROWS.len())
+            .map(|index| format!("browser-only-{index}"))
+            .collect::<Vec<_>>();
+        let boot = activate(
+            entries,
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &required,
+        )
+        .await
+        .expect("browser-only host no-op rows boot natively");
+        assert_eq!(boot.active.len(), BROWSER_ONLY_HOST_NOOP_ROWS.len());
+        assert!(
+            boot.activations
+                .iter()
+                .all(|activation| activation.kind == ActivationKind::Native)
+        );
+        boot.runtime.shutdown().await;
+    }
 
     #[dsh_prelude::tokio::test]
     async fn core_service_chain_activates_with_oracle_inject_order() {
