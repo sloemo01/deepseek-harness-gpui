@@ -1172,24 +1172,31 @@ impl Plugin for RegistryPlugin {
         if let Some(plane) = ctx.get::<EventPlane>(EVENT_PLANE_SERVICE_KEY) {
             self.0.attach_event_plane(plane.clone());
             let selected = plane.event::<AgentPresetSelectedNotice>("agent-preset/selected");
-            let forward = plane.event::<SessionEventNotice>("session/event");
-            forward.on(ctx, false, move |notice: &SessionEventNotice| {
-                if notice.event_type != SELECTED_EVENT {
-                    return Ok(());
-                }
-                let Some(agent_preset) = notice
-                    .data
-                    .get("agentPreset")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
-                else {
-                    return Ok(());
-                };
-                selected.emit(&AgentPresetSelectedNotice {
-                    session_id: notice.session_id.clone(),
-                    agent_preset,
-                })
-            })?;
+            let forward = plane.event::<dsh_core_session::units::u023a::SessionEventPublication>(
+                "session/event",
+            );
+            forward.on(
+                ctx,
+                false,
+                move |publication: &dsh_core_session::units::u023a::SessionEventPublication| {
+                    if publication.event.kind != SELECTED_EVENT {
+                        return Ok(());
+                    }
+                    let Some(agent_preset) = publication
+                        .event
+                        .data
+                        .get("agentPreset")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                    else {
+                        return Ok(());
+                    };
+                    selected.emit(&AgentPresetSelectedNotice {
+                        session_id: publication.session.id().to_string(),
+                        agent_preset,
+                    })
+                },
+            )?;
         }
         Ok(())
     }
