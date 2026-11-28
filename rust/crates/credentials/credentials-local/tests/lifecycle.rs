@@ -7,8 +7,8 @@
 use dsh_credentials_credentials::units::u007a::{
     CredentialProvider, CredentialRecord, credential_key, credential_ref,
 };
-use dsh_prelude::futures::future::BoxFuture;
 use dsh_credentials_credentials_local::units::u005b::{Config, LocalCredentialProvider};
+use dsh_prelude::futures::future::BoxFuture;
 
 fn temp_dir() -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -121,8 +121,7 @@ async fn record_rotate_and_revoke_under_the_trait() {
     // A fresh boot observes the rotation: it is durable, not cached.
     drop(provider);
     let reopened = boot(&dir).await;
-    let Some(CredentialRecord::Grant { payload }) =
-        reopened.read_record(&key).await.unwrap()
+    let Some(CredentialRecord::Grant { payload }) = reopened.read_record(&key).await.unwrap()
     else {
         panic!("record persists across reopen");
     };
@@ -152,7 +151,10 @@ async fn modify_decides_against_externally_rotated_state() {
     let provider = boot(&dir).await;
     let key = credential_key("llm-pi-ai", "race").unwrap();
     provider
-        .modify_record(&key, &mut move |_current| -> BoxFuture<'_, Option<CredentialRecord>> {
+        .modify_record(&key, &mut move |_current| -> BoxFuture<
+            '_,
+            Option<CredentialRecord>,
+        > {
             Box::pin(async move {
                 Some(CredentialRecord::Grant {
                     payload: serde_json::json!({"refresh":"rt1"}),
@@ -169,7 +171,10 @@ async fn modify_decides_against_externally_rotated_state() {
     std::fs::write(dir.join(".credentials.yaml"), rotated).unwrap();
 
     let observed = provider
-        .modify_record(&key, &mut move |current| -> BoxFuture<'_, Option<CredentialRecord>> {
+        .modify_record(&key, &mut move |current| -> BoxFuture<
+            '_,
+            Option<CredentialRecord>,
+        > {
             Box::pin(async move {
                 let Some(CredentialRecord::Grant { payload }) = current else {
                     panic!("record must still be present");
@@ -191,7 +196,10 @@ async fn empty_record_keys_are_refused_before_persisting() {
     let provider = boot(&dir).await;
     let key = credential_key("llm-pi-ai", "validate").unwrap();
     let failure = provider
-        .modify_record(&key, &mut move |_current| -> BoxFuture<'_, Option<CredentialRecord>> {
+        .modify_record(&key, &mut move |_current| -> BoxFuture<
+            '_,
+            Option<CredentialRecord>,
+        > {
             Box::pin(async move {
                 Some(CredentialRecord::ApiKey {
                     key: Some(String::new()),
@@ -212,7 +220,10 @@ async fn record_events_publish_after_commit() {
     let mut events = provider.subscribe();
     let key = credential_key("llm-pi-ai", "events").unwrap();
     provider
-        .modify_record(&key, &mut move |_current| -> BoxFuture<'_, Option<CredentialRecord>> {
+        .modify_record(&key, &mut move |_current| -> BoxFuture<
+            '_,
+            Option<CredentialRecord>,
+        > {
             Box::pin(async move {
                 Some(CredentialRecord::ApiKey {
                     key: Some("sk-abcdef".into()),
@@ -257,7 +268,10 @@ async fn stale_lock_from_a_dead_holder_is_taken_over() {
         Ok(Err(error)) => panic!("stale lock must be taken over, not error: {error}"),
         Err(_) => panic!("stale lock must be taken over, not time out"),
     }
-    assert!(!lock.exists(), "the takeover removes the dead holder's lock");
+    assert!(
+        !lock.exists(),
+        "the takeover removes the dead holder's lock"
+    );
     assert_eq!(
         provider.resolve(&reference).await.unwrap().unwrap().value,
         "sk-after-stale"
