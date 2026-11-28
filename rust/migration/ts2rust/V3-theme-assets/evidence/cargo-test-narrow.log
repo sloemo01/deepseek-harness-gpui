@@ -1,0 +1,488 @@
+    Blocking waiting for file lock on build directory
+   Compiling libc v0.2.191
+   Compiling pin-project-lite v0.2.18
+   Compiling memchr v2.8.3
+   Compiling futures-core v0.3.34
+   Compiling typeid v1.0.3
+   Compiling erased-serde v0.4.11
+   Compiling serde_fmt v1.1.0
+   Compiling value-bag-serde1 v1.14.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling value-bag v1.14.1
+   Compiling log v0.4.35
+   Compiling futures-io v0.3.34
+   Compiling errno v0.3.15
+   Compiling num-traits v0.2.19
+   Compiling smallvec v1.16.6
+   Compiling core-foundation-sys v0.8.7
+   Compiling slab v0.4.12
+   Compiling once_cell v1.21.4
+   Compiling arrayvec v0.7.8
+   Compiling stable_deref_trait v1.2.1
+   Compiling parking v2.2.1
+   Compiling signal-hook-registry v1.4.8
+   Compiling scopeguard v1.2.0
+   Compiling simd-adler32 v0.3.10
+   Compiling futures-sink v0.3.34
+   Compiling bytes v1.12.2
+   Compiling adler2 v2.0.1
+   Compiling zerofrom v0.1.8
+   Compiling thiserror v2.0.21
+   Compiling parking_lot_core v0.9.12
+   Compiling lock_api v0.4.14
+   Compiling core-foundation v0.10.0
+   Compiling concurrent-queue v2.5.0
+   Compiling atomic-waker v1.1.2
+   Compiling parking_lot v0.12.5
+   Compiling yoke v0.8.4
+   Compiling futures-channel v0.3.34
+   Compiling futures-lite v2.6.1
+   Compiling crc32fast v1.5.6
+   Compiling miniz_oxide v0.9.1
+   Compiling event-listener v5.4.2
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.5
+   Compiling either v1.19.0
+   Compiling futures-task v0.3.34
+   Compiling tokio v1.54.1
+   Compiling futures-util v0.3.34
+   Compiling zerovec v0.11.9
+   Compiling event-listener-strategy v0.5.4
+   Compiling flate2 v1.1.11
+   Compiling rustix v1.1.6
+   Compiling bytemuck v1.25.2
+   Compiling serde v1.0.229
+   Compiling polling v3.11.0
+   Compiling crossbeam-epoch v0.9.21
+   Compiling tracing-core v0.1.36
+   Compiling async-task v4.7.1
+   Compiling tracing v0.1.44
+   Compiling crossbeam-deque v0.8.8
+   Compiling async-io v2.6.0
+   Compiling tinystr v0.8.5
+   Compiling async-channel v2.5.0
+   Compiling piper v0.2.5
+   Compiling objc2-encode v4.1.0
+   Compiling writeable v0.6.4
+   Compiling zeroize v1.9.2
+   Compiling utf_types v1.0.0
+   Compiling litemap v0.8.3
+   Compiling utf8_iter v1.1.0
+   Compiling icu_locale_core v2.4.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling objc2 v0.6.5
+   Compiling blocking v1.7.0
+   Compiling rayon-core v1.13.0
+   Compiling zerotrie v0.2.5
+   Compiling async-lock v3.5.0
+   Compiling potential_utf v0.1.6
+   Compiling http v1.5.0
+   Compiling foreign-types-shared v0.3.1
+   Compiling foreign-types v0.5.0
+   Compiling equator v0.4.2
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling num-integer v0.1.47
+   Compiling core-foundation v0.9.4
+   Compiling getrandom v0.2.17
+   Compiling aho-corasick v1.1.5
+   Compiling untrusted v0.9.0
+   Compiling regex-syntax v0.8.12
+   Compiling bitflags v1.3.2
+   Compiling ring v0.17.14
+   Compiling regex-automata v0.4.19
+   Compiling thiserror v1.0.69
+   Compiling num-bigint v0.4.8
+   Compiling http-body v1.1.0
+   Compiling aligned-vec v0.6.4
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling rayon v1.12.0
+   Compiling objc2-core-foundation v0.3.2
+   Compiling async-signal v0.2.14
+   Compiling async-executor v1.14.1
+   Compiling half v2.7.1
+   Compiling tokio-util v0.7.20
+   Compiling futures-executor v0.3.34
+   Compiling getrandom v0.4.3
+   Compiling miniz_oxide v0.8.9
+   Compiling serde_json v1.0.154
+   Compiling euclid v0.22.14
+   Compiling malloc_buf v0.0.6
+   Compiling block v0.1.6
+   Compiling try-lock v0.2.5
+   Compiling fnv v1.0.7
+   Compiling simdutf8 v0.1.5
+   Compiling h2 v0.4.21
+   Compiling encoding_rs v0.8.44
+   Compiling want v0.3.2
+   Compiling objc v0.2.7
+   Compiling pin-project v1.2.0
+   Compiling futures v0.3.34
+   Compiling async-process v2.5.0
+   Compiling objc2-foundation v0.3.2
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling v_frame v0.3.9
+   Compiling generic-array v0.14.7
+   Compiling num-rational v0.4.2
+   Compiling rustls-webpki v0.103.17
+   Compiling httparse v1.10.1
+   Compiling block2 v0.6.2
+   Compiling itertools v0.14.0
+   Compiling core-graphics-types v0.2.0
+   Compiling fdeflate v0.3.7
+   Compiling as-slice v0.2.1
+   Compiling security-framework-sys v2.17.0
+   Compiling cpufeatures v0.3.1
+   Compiling bstr v1.14.0
+   Compiling core_maths v0.1.1
+   Compiling tower-service v0.3.3
+   Compiling compression-core v0.4.34
+   Compiling percent-encoding v2.3.2
+   Compiling subtle v2.6.1
+   Compiling ryu v1.0.23
+   Compiling deflate64 v0.1.12
+   Compiling float-cmp v0.9.0
+   Compiling strict-num v0.1.1
+   Compiling compression-codecs v0.4.49
+   Compiling rustls v0.23.46
+   Compiling form_urlencoded v1.2.3
+   Compiling globset v0.4.22
+   Compiling profiling v1.0.18
+   Compiling ttf-parser v0.25.1
+   Compiling sha2 v0.11.2
+   Compiling security-framework v3.7.0
+   Compiling aligned v0.4.3
+   Compiling objc2-metal v0.3.2
+   Compiling hyper v1.13.0
+   Compiling idna_adapter v1.2.2
+   Compiling slotmap v1.1.1
+   Compiling lyon_geom v1.0.20
+   Compiling no_std_io2 v0.9.4
+   Compiling nom v8.0.0
+   Compiling y4m v0.8.0
+   Compiling quick-error v2.0.1
+   Compiling event-listener v2.5.3
+   Compiling arrayref v0.3.9
+   Compiling leak v0.1.2
+   Compiling base64 v0.22.1
+   Compiling leaky-cow v0.1.1
+   Compiling av1-grain v0.2.5
+   Compiling av-scenechange v0.14.1
+   Compiling tiny-skia-path v0.11.4
+   Compiling async-channel v1.9.0
+   Compiling ref-cast v1.0.27
+   Compiling bitstream-io v4.10.0
+   Compiling objc2-quartz-core v0.3.2
+   Compiling lyon_path v1.0.19
+   Compiling idna v1.1.0
+   Compiling hyper-util v0.1.21
+   Compiling nix v0.31.4
+   Compiling rustls-native-certs v0.8.5
+   Compiling rust-embed-utils v8.14.0
+   Compiling tokio-rustls v0.26.6
+   Compiling system-configuration-sys v0.6.0
+   Compiling async-compression v0.4.54
+   Compiling rustix v0.38.44
+   Compiling core-graphics v0.24.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling maybe-rayon v0.1.1
+   Compiling async-global-executor v2.4.1
+   Compiling core-graphics-types v0.1.3
+   Compiling codespan-reporting v0.12.0
+   Compiling async-fs v2.2.0
+   Compiling async-net v2.0.0
+   Compiling rgb v0.8.53
+   Compiling kurbo v0.11.3
+   Compiling iana-time-zone v0.1.65
+   Compiling kv-log-macro v1.0.7
+   Compiling cgl v0.3.2
+   Compiling dirs-sys v0.3.7
+   Compiling memmap2 v0.9.12
+   Compiling sync_wrapper v1.0.2
+   Compiling dyn-clone v1.0.20
+   Compiling zune-core v0.5.3
+   Compiling unicode-properties v0.1.5
+   Compiling waker-fn v1.2.0
+   Compiling tower-layer v0.3.3
+   Compiling home v0.5.12
+   Compiling weezl v0.1.12
+   Compiling unicode-bidi-mirroring v0.4.0
+   Compiling unicode-script v0.5.9
+   Compiling option-ext v0.2.0
+   Compiling new_debug_unreachable v1.0.6
+   Compiling pin-utils v0.1.1
+   Compiling unicode-ccc v0.4.0
+   Compiling fastrand v1.9.0
+   Compiling sha1_smol v1.0.1
+   Compiling imgref v1.12.3
+   Compiling uuid v1.29.3
+   Compiling loop9 v0.1.5
+   Compiling dtor v0.0.6
+   Compiling futures-lite v1.13.0
+   Compiling rustybuzz v0.20.1
+   Compiling async-std v1.13.2
+   Compiling rav1e v0.8.1
+   Compiling dirs-sys v0.4.1
+   Compiling tower v0.5.3
+   Compiling which v6.0.3
+   Compiling zune-jpeg v0.5.15
+   Compiling schemars v1.2.3
+   Compiling svgtypes v0.15.3
+   Compiling fontdb v0.23.0
+   Compiling dirs v4.0.0
+   Compiling io-surface v0.16.1
+   Compiling chrono v0.4.45
+   Compiling smol v2.0.2
+   Compiling naga v25.0.1
+   Compiling metal v0.29.0
+   Compiling digest v0.10.7
+   Compiling async_zip v0.0.17
+   Compiling hyper-rustls v0.27.10
+   Compiling system-configuration v0.6.1
+   Compiling rust-embed v8.14.0
+   Compiling command-fds v0.3.3
+   Compiling url v2.5.9
+   Compiling psm v0.1.32
+   Compiling pathfinder_simd v0.5.7
+   Compiling objc2-app-kit v0.3.2
+   Compiling mime_guess v2.0.5
+   Compiling nix v0.29.0
+   Compiling serde_json_lenient v0.2.4
+   Compiling filetime v0.2.30
+   Compiling serde_urlencoded v0.7.1
+   Compiling png v0.17.16
+   Compiling core-graphics2 v0.4.1
+   Compiling tempfile v3.27.0
+   Compiling http-body-util v0.1.5
+   Compiling regex v1.13.2
+   Compiling tokio-socks v0.5.3
+   Compiling rustls-pemfile v2.2.0
+   Compiling hashlink v0.10.0
+   Compiling zune-inflate v0.2.54
+   Compiling avif-serialize v0.8.9
+   Compiling simplecss v0.2.2
+   Compiling cpufeatures v0.2.17
+   Compiling xattr v0.2.3
+   Compiling unicode-vo v0.1.0
+   Compiling roxmltree v0.20.0
+   Compiling float_next_after v1.0.0
+   Compiling ipnet v2.12.2
+   Compiling mint v0.5.9
+   Compiling raw-window-handle v0.6.2
+   Compiling color_quant v1.1.0
+   Compiling xmlwriter v0.1.0
+   Compiling dunce v1.0.5
+   Compiling data-url v0.3.2
+   Compiling bit_field v0.10.4
+   Compiling take-until v0.2.0
+   Compiling arraydeque v0.5.1
+   Compiling unicode-bidi v0.3.18
+   Compiling imagesize v0.13.0
+   Compiling fax v0.2.7
+   Compiling byteorder-lite v0.1.0
+   Compiling pico-args v0.5.0
+   Compiling pxfm v0.1.30
+   Compiling lebe v0.5.3
+   Compiling exr v1.74.3
+   Compiling moxcms v0.8.1
+   Compiling usvg v0.45.1
+   Compiling image-webp v0.2.4
+   Compiling tiff v0.11.3
+   Compiling yaml-rust2 v0.10.4
+   Compiling gpui_util v0.2.2
+   Compiling gif v0.14.2
+   Compiling ctor v0.4.3
+   Compiling blade-graphics v0.7.1
+   Compiling zed-reqwest v0.12.15-zed
+   Compiling lyon_tessellation v1.0.23
+   Compiling zed-async-tar v0.5.0-zed
+   Compiling sha2 v0.10.9
+   Compiling ravif v0.13.0
+   Compiling core-video v0.4.3
+   Compiling tiny-skia v0.11.4
+   Compiling pathfinder_geometry v0.5.1
+   Compiling stacker v0.1.25
+   Compiling dirs v5.0.1
+   Compiling core-text v21.0.0
+   Compiling lyon_algorithms v1.0.22
+   Compiling png v0.18.1
+   Compiling cocoa-foundation v0.2.0
+   Compiling qoi v0.4.1
+   Compiling crossbeam-queue v0.3.14
+   Compiling static_assertions v1.1.0
+   Compiling lazy_static v1.5.1
+   Compiling byteorder v1.5.0
+   Compiling grid v0.18.0
+   Compiling pollster v0.2.5
+   Compiling float-ord v0.3.2
+   Compiling svg_fmt v0.4.5
+   Compiling atomic v0.5.3
+   Compiling etagere v0.2.15
+   Compiling postage v0.5.0
+   Compiling zed-font-kit v0.14.1-zed
+   Compiling taffy v0.9.0
+   Compiling gpui_refineable v0.2.2
+   Compiling cocoa v0.26.0
+   Compiling strum v0.27.2
+   Compiling image v0.25.10
+   Compiling lyon v1.0.19
+   Compiling stacksafe v0.1.4
+   Compiling resvg v0.45.1
+   Compiling gpui_media v0.2.2
+   Compiling gpui_http_client v0.2.2
+   Compiling blade-util v0.3.0
+   Compiling dsh-prelude v0.0.0 (/Users/devin/repos/dsh-vm5-visual3-worktrees/V3-theme-assets/rust/crates/prelude)
+   Compiling pulldown-cmark v0.13.6
+   Compiling gpui_sum_tree v0.2.2
+   Compiling gpui_semantic_version v0.2.2
+   Compiling num_cpus v1.17.0
+   Compiling seahash v4.1.0
+   Compiling inventory v0.3.25
+   Compiling dsh-client-ui-core v0.0.0 (/Users/devin/repos/dsh-vm5-visual3-worktrees/V3-theme-assets/rust/crates/client/ui-core)
+   Compiling gpui v0.2.2
+   Compiling phf_shared v0.14.0
+   Compiling strum v0.28.0
+   Compiling phf v0.14.0
+   Compiling bon v3.10.3
+   Compiling rapidhash v4.5.1
+   Compiling katex-rs v0.3.0
+   Compiling dsh-ui-prelude v0.0.0 (/Users/devin/repos/dsh-vm5-visual3-worktrees/V3-theme-assets/rust/crates/ui-prelude)
+   Compiling katex-native v0.1.1
+   Compiling dsh-util-code-language v0.0.0 (/Users/devin/repos/dsh-vm5-visual3-worktrees/V3-theme-assets/rust/crates/util/code-language)
+   Compiling dsh-client-ui-primitives v0.0.0 (/Users/devin/repos/dsh-vm5-visual3-worktrees/V3-theme-assets/rust/crates/client/ui-primitives)
+warning: unused import: `FontWeight`
+ --> crates/client/ui-primitives/src/units/u129c/code_block.rs:8:50
+  |
+8 |         AnyElement, App, ClipboardItem, Context, FontWeight, HighlightStyle, Hsla, Render,
+  |                                                  ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:434:37
+    |
+434 |                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+    |                                     ^                                       ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+434 -                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+434 +                     .line_height(px(19.0 + typography.code_font_size - 11.0));
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:454:41
+    |
+454 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+454 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+454 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:474:41
+    |
+474 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+474 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+474 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unused import: `AnyElement`
+ --> crates/client/ui-primitives/src/units/u130a/disclosure_row.rs:8:9
+  |
+8 |         AnyElement, Context, FontWeight, IntoElement, KeyDownEvent, Render, SharedString, Window,
+  |         ^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-primitives/src/units/u130a/read_block.rs:244:13
+    |
+244 |         let mut push_rows = |slice: &[ReadBlockLine], rows: &mut Vec<AnyElement>| {
+    |             ----^^^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `withdraw` is never used
+   --> crates/client/ui-primitives/src/units/u129b/tooltip.rs:608:8
+    |
+487 | impl TooltipView {
+    | ---------------- method in this implementation
+...
+608 |     fn withdraw(&mut self, cx: &mut Context<Self>) {
+    |        ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling dsh-client-ui-slots v0.0.0 (/Users/devin/repos/dsh-vm5-visual3-worktrees/V3-theme-assets/rust/crates/client/ui-slots)
+   Compiling dsh-client-store v0.0.0 (/Users/devin/repos/dsh-vm5-visual3-worktrees/V3-theme-assets/rust/crates/client/store)
+warning: `dsh-client-ui-primitives` (lib) generated 7 warnings (run `cargo fix --lib -p dsh-client-ui-primitives` to apply 6 suggestions)
+   Compiling dsh-client-ui-settings-general v0.0.0 (/Users/devin/repos/dsh-vm5-visual3-worktrees/V3-theme-assets/rust/crates/client/ui-settings-general)
+    Finished `test` profile [unoptimized] target(s) in 1m 26s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (/Users/devin/repos/dsh-vm5-shared-target/debug/deps/dsh_client_ui_settings_general-f89706e2dbb83a83)
+
+running 29 tests
+test units::u158a::stores::tests::blank_hero_activation_includes_the_preretention_window ... ok
+test units::u158a::stores::tests::onboarding_registry_projects_order_and_stable_equal_order_ties ... ok
+test units::u158a::tests::document_and_channel_stores_guard_concurrent_actions ... ok
+test units::u158a::stores::tests::appearing_step_closes_an_open_settings_panel ... ok
+test units::u158a::stores::tests::automatic_completion_transfers_to_the_next_registered_step_once ... ok
+test units::u158a::tests::shell_state_resolves_fallback_section_and_onboarding ... ok
+test units::u158a::stores::tests::inactive_blank_hero_resets_completion_but_explicit_request_still_mounts ... ok
+test units::u158a::tests::all_eight_locales_cover_all_65_keys ... ok
+test units::u158b::desktop_channel_source::tests::cleanup_errors_do_not_raise_configuration_toast ... ok
+test units::u158a::types::tests::welcome_notice_version_is_optional_and_camel_case ... ok
+test units::u158a::types::tests::update_presentation_uses_the_public_semantic_wire_names ... ok
+test units::u158a::types::tests::channel_result_keeps_failure_local_to_one_action ... ok
+test units::u158b::desktop_channel_source::tests::failed_ipc_produces_save_notice_and_clears_pending ... ok
+test units::u158b::desktop_channel_source::tests::unchanged_current_selection_is_not_a_write ... ok
+test units::u158b::desktop_update_source::tests::busy_phases_block_open_and_action_failure_is_visible ... ok
+test units::u158b::desktop_update_source::tests::download_start_is_the_only_push_that_completes_opening ... ok
+test units::u158b::host_release::tests::injections_yield_exact_boot_release_fields ... ok
+test units::u158b::host_release::tests::transition_prefers_commit_only_when_versions_match ... ok
+test units::u158b::views::tests::copy_classification_matches_oracle_priority ... ok
+test units::u158b::views::tests::interpolates_oracle_templates_without_residual_names ... ok
+test units::u158c::locales::tests::number_text_uses_javascript_percent_spelling ... ok
+test units::u158c::locales::tests::owned_keys_exist_in_every_locale_and_substitute ... ok
+test units::u158c::shell_contract::tests::projections_are_order_sorted ... ok
+test units::u158b::desktop_channel_file::tests::invalid_explicit_channel_suspends_selection ... ok
+test units::u158c::shell_store::tests::missing_active_entry_falls_back_to_first_row ... ok
+test units::u158c::shell_store::tests::actions_match_the_declared_store_contract ... ok
+test units::u158c::settings_document_store::tests::open_collapses_unavailable_and_records_only_diagnostic_error ... ok
+test units::u158c::settings_document_store::tests::load_derives_ready_and_unavailable_states ... ok
+test units::u158b::desktop_channel_file::tests::save_preserves_unknown_fields_and_selects_channel ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/Users/devin/repos/dsh-vm5-shared-target/debug/deps/dsh_ui_prelude-7fc9f5cf7bc471ac)
+
+running 14 tests
+test locale::tests::plural_suffix_matches_client_callers ... ok
+test navigation::tests::tree_keys_use_the_visible_order_and_toggle_groups ... ok
+test navigation::tests::keyboard_activation_dispatches_archive_and_picker_intents ... ok
+test navigation::tests::refresh_keeps_identity_or_returns_focus_to_a_visible_ancestor ... ok
+test scroll::tests::adapter_preserves_neutral_anchor_math ... ok
+test theme::tests::darwin_palettes_expose_glass_tokens ... ok
+test theme::tests::secondary_size_follows_css_ladder ... ok
+test icons::tests::every_glyph_has_both_weights ... ok
+test markdown::tests::presents_gfm_blocks_and_inlines_without_raw_html ... ok
+test markdown::tests::late_reference_definitions_and_replaced_streams_refresh_prior_blocks ... ok
+test markdown::tests::streamed_fence_and_ambiguous_tail_match_full_parse_on_every_chunk ... ok
+test assets::tests::serves_icons_and_replacements ... ok
+test locale::tests::looks_up_and_falls_back ... ok
+test locale::tests::uses_oracle_copy_for_composer_and_code_chrome ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
