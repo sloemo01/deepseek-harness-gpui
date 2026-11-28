@@ -1,0 +1,904 @@
+{
+  "lane": "parity-settings-more-integrated-refresh",
+  "integrated_head": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_root": "/Users/devin/repos/deepseek-harness-gpui",
+  "generated_by": "static source inventory; no compilation or git mutation",
+  "counts": {
+    "matrix_rows": 138,
+    "behavior_rows": 120,
+    "copy_namespace_rows": 18,
+    "defects": 25,
+    "blocker_defects": 2,
+    "critical_defects": 7,
+    "major_defects": 15,
+    "minor_defects": 1,
+    "ownership_entries": 78,
+    "placeholder_ownership_entries": 45,
+    "oracle_copy_keys_total": 912,
+    "rust_matched_copy_keys_total": 847
+  },
+  "evidence_epoch_policy": "rust_integrated_head evidence is the checkout at 57a22bc1c9; rust_pre_integration_evidence identifies placeholders/legacy facade units and is never treated as implementation proof.",
+  "defects": [
+    {
+      "id": "D-001",
+      "severity": "blocker",
+      "status": "open",
+      "title": "Production dsh-gpui does not compose Settings or More feature crates",
+      "evidence": [
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16",
+        "rust:rust/apps/dsh-gpui/src/main.rs:23-33",
+        "oracle:packages/client/ui-settings-general/src/client/index.ts:210-283",
+        "oracle:packages/client/ui-sidebar/src/client/SidebarRoot.tsx:119-137"
+      ],
+      "expected": "The executable exposes the complete settings modal, general rows, sections, plugin manager, sidebar More menu and persistence/services.",
+      "actual": "The executable dependency list contains only prelude/gpui/host/tokio and its action list contains no settings/more actions; migration units are libraries not product surfaces.",
+      "affected_rows": [
+        "SH-001",
+        "SH-002",
+        "SH-003",
+        "SH-004",
+        "SH-005",
+        "SH-006",
+        "SH-007",
+        "SH-008",
+        "SH-009",
+        "SH-010",
+        "SH-011",
+        "SH-012",
+        "SH-013",
+        "SH-014",
+        "SH-015",
+        "SH-016",
+        "SH-017",
+        "SH-018",
+        "SH-019",
+        "SH-020",
+        "GEN-001",
+        "GEN-002",
+        "GEN-003",
+        "GEN-004",
+        "GEN-005",
+        "GEN-006",
+        "GEN-007",
+        "GEN-008",
+        "GEN-009",
+        "GEN-010",
+        "GEN-011",
+        "GEN-012",
+        "GEN-013",
+        "GEN-014",
+        "GEN-015",
+        "GEN-016",
+        "GEN-017",
+        "GEN-018",
+        "GEN-019",
+        "GEN-020",
+        "ACCT-001",
+        "ACCT-002",
+        "ACCT-003",
+        "ACCT-004",
+        "ACCT-005",
+        "ACCT-006",
+        "ACCT-007",
+        "ACCT-008",
+        "ACCT-009",
+        "MOD-001",
+        "MOD-002",
+        "MOD-003",
+        "MOD-004",
+        "MOD-005",
+        "MOD-006",
+        "MOD-007",
+        "MOD-008",
+        "MOD-009",
+        "MOD-010",
+        "MOD-011",
+        "MOD-012",
+        "MOD-013",
+        "MOD-014",
+        "MOD-015",
+        "MOD-016",
+        "MOD-017",
+        "MOD-018",
+        "AP-001",
+        "AP-002",
+        "AP-003",
+        "AP-004",
+        "AP-005",
+        "AP-006",
+        "AP-007",
+        "AP-008",
+        "AP-009",
+        "PLG-001",
+        "PLG-002",
+        "PLG-003",
+        "PLG-004",
+        "PLG-005",
+        "PLG-006",
+        "PLG-007",
+        "PLG-008",
+        "PLG-009",
+        "PLG-010",
+        "PLG-011",
+        "PLG-012",
+        "PLG-013",
+        "PLG-014",
+        "PLG-015",
+        "PLG-016",
+        "PLG-017",
+        "PLG-018",
+        "PLG-019",
+        "PLG-020",
+        "BIP-001",
+        "BIP-002",
+        "BIP-003",
+        "BIP-004",
+        "BIP-005",
+        "REM-001",
+        "REM-002",
+        "REM-003",
+        "REM-004",
+        "REM-005",
+        "REM-006",
+        "MOR-001",
+        "MOR-002",
+        "MOR-003",
+        "MOR-004",
+        "MOR-005",
+        "MOR-006",
+        "MOR-007",
+        "MOR-008",
+        "MOR-009",
+        "X-001",
+        "X-002",
+        "X-003",
+        "COPY-001",
+        "COPY-002",
+        "COPY-003",
+        "COPY-004",
+        "COPY-005",
+        "COPY-006",
+        "COPY-007",
+        "COPY-008",
+        "COPY-009",
+        "COPY-010",
+        "COPY-011",
+        "COPY-012",
+        "COPY-013",
+        "COPY-014",
+        "COPY-015",
+        "COPY-016",
+        "COPY-017",
+        "COPY-018"
+      ],
+      "validation_oracle": "Run oracle settings-chrome/settings-appearance/models-settings e2e and equivalent assembled GPUI interaction tests."
+    },
+    {
+      "id": "D-GEN-001",
+      "severity": "critical",
+      "status": "open",
+      "title": "General section conversion hardcodes rows instead of preserving the feature-item slot contract",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/GeneralSection.tsx:14-18",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:431-450"
+      ],
+      "expected": "General renders ordered settings.general.item contributions only.",
+      "actual": "Rust accepts feature_items but then hardcodes developer tools, desktop channel and version inside the section renderer, diverging from registration ownership/order.",
+      "affected_rows": [
+        "GEN-001"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/section-view.client.spec.tsx"
+    },
+    {
+      "id": "D-GEN-002",
+      "severity": "critical",
+      "status": "open",
+      "title": "Developer tools row invokes nonexistent locale key",
+      "evidence": [
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:489",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/locales.rs:5-70",
+        "oracle:packages/client/ui-settings-general/src/client/locales.ts:55-57"
+      ],
+      "expected": "Use developerTools.title and localized description/error.",
+      "actual": "copy(locale, \"developerTools.label\") cannot resolve and copy() expect() panics if rendered.",
+      "affected_rows": [
+        "GEN-015"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/components.client.spec.tsx"
+    },
+    {
+      "id": "D-GEN-003",
+      "severity": "critical",
+      "status": "open",
+      "title": "Desktop channel row invokes nonexistent camelCase locale keys and omits oracle copy/states",
+      "evidence": [
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:518-566",
+        "oracle:packages/client/ui-settings-general/src/client/locales.ts:5-24"
+      ],
+      "expected": "desktop.channel.title/description/stable/nightly/unavailable/error/result copy and full state matrix.",
+      "actual": "desktopChannel.stable/nightly/label are absent from KEYS, causing panic; title/description/unavailable states are not rendered.",
+      "affected_rows": [
+        "GEN-016",
+        "GEN-017"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/desktop-channel.client.spec.ts"
+    },
+    {
+      "id": "D-GEN-005",
+      "severity": "major",
+      "status": "open",
+      "title": "Host release prompt uses wrong body key and omits service/page version details",
+      "evidence": [
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:635-672",
+        "oracle:packages/client/ui-settings-general/src/client/HostReleasePrompt.tsx",
+        "oracle:packages/client/ui-settings-general/src/client/locales.ts:63-69"
+      ],
+      "expected": "hostRelease.description plus service/page/unknown version detail rows.",
+      "actual": "hostRelease.body is nonexistent and no detail rows are rendered.",
+      "affected_rows": [
+        "SH-015"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/apply.client.spec.ts"
+    },
+    {
+      "id": "D-GEN-006",
+      "severity": "minor",
+      "status": "open",
+      "title": "Current version row uses nonexistent version.label instead of general.currentVersion interpolation",
+      "evidence": [
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:587-593",
+        "oracle:packages/client/ui-settings-general/src/client/locales.ts:54"
+      ],
+      "expected": "Current version: {version}.",
+      "actual": "copy() panics on version.label.",
+      "affected_rows": [
+        "GEN-018"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/components.client.spec.tsx"
+    },
+    {
+      "id": "D-REM-001",
+      "severity": "critical",
+      "status": "open",
+      "title": "Remote connection integrated unit remains placeholder",
+      "evidence": [
+        "rust:rust/crates/client/remote-connection/src/units/u134c/mod.rs:1-3",
+        "oracle:packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+        "oracle:packages/client/remote-connection/src/client/index.ts"
+      ],
+      "expected": "Complete remote connection settings, pairing QR/requests, warnings, statuses, errors and localized copy.",
+      "actual": "u134c contains only a placeholder comment; u134b is also placeholder.",
+      "affected_rows": [
+        "REM-001",
+        "REM-002",
+        "REM-003",
+        "REM-004",
+        "REM-005",
+        "REM-006"
+      ],
+      "validation_oracle": "packages/client/remote-connection/tests/apply.client.spec.ts"
+    },
+    {
+      "id": "D-PLG-001",
+      "severity": "blocker",
+      "status": "open",
+      "title": "Plugin manager units do not form an assembled production Plugins page",
+      "evidence": [
+        "rust:rust/crates/client/ui-plugin-manager/src/units/u153b/README.md:131-140",
+        "rust:rust/crates/client/ui-plugin-manager/src/units/u153c/README.md:1-8",
+        "rust:rust/crates/client/ui-plugin-manager/src/units/u153a/README.md:49-57"
+      ],
+      "expected": "Complete assembled Plugins/More routes and renderer, host adapters, forms, artwork, accessibility and pixel/keyboard behavior.",
+      "actual": "Migration READMEs identify external assembly, renderer and validation gaps even before the missing production composition.",
+      "affected_rows": [
+        "PLG-020"
+      ],
+      "validation_oracle": "packages/client/ui-plugin-manager/tests/components.client.spec.tsx"
+    },
+    {
+      "id": "D-MOR-001",
+      "severity": "major",
+      "status": "open",
+      "title": "Sidebar panel pins are in-memory in the Rust unit",
+      "evidence": [
+        "rust:rust/crates/client/ui-sidebar/src/units/u168a/mod.rs:54-77",
+        "oracle:packages/client/ui-sidebar/src/client/panel-pins.ts"
+      ],
+      "expected": "Panel pin state persists according to the oracle owning store.",
+      "actual": "Rust PanelPins is a BTreeSet in memory with no persistence adapter evidence.",
+      "affected_rows": [
+        "MOR-004"
+      ],
+      "validation_oracle": "packages/client/ui-sidebar/tests/panel-pins.client.spec.ts"
+    },
+    {
+      "id": "D-MOD-001",
+      "severity": "critical",
+      "status": "open",
+      "title": "Provider deletion confirmation flow lacks exact GPUI evidence",
+      "evidence": [
+        "oracle:packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+        "rust:rust/crates/client/ui-settings-models/src/units/u155c/editor.rs"
+      ],
+      "expected": "Modal confirmation names provider and uses correct credential-retained/credential-deleting copy and pending state.",
+      "actual": "Host delete/write machinery exists, but exact modal confirmation rendering and copy wiring were not found in the integrated unit scan.",
+      "affected_rows": [
+        "MOD-005"
+      ],
+      "validation_oracle": "apps/web/tests/models-settings.e2e.ts"
+    },
+    {
+      "id": "D-COPY-settings-remoteConnection",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: settings.remoteConnection",
+      "evidence": [
+        "oracle:packages/client/remote-connection/src/client/locales.ts:5",
+        "rust:rust/crates/client/remote-connection/src/units/u134c/mod.rs:1",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "45 copy keys in namespace settings.remoteConnection, each localized in zh/en/ja/es/fr/de/ru/pt with oracle interpolation and fallback behavior.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "COPY-006"
+      ],
+      "validation_oracle": "static key-set comparison in generate_inventory.py plus package locale tests"
+    },
+    {
+      "id": "D-COPY-shortcuts",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: shortcuts",
+      "evidence": [
+        "oracle:packages/client/ui-shortcuts/src/client/locales.ts:37",
+        "rust:rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs:1",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "56 copy keys in namespace shortcuts, each localized in zh/en/ja/es/fr/de/ru/pt with oracle interpolation and fallback behavior.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "COPY-015"
+      ],
+      "validation_oracle": "static key-set comparison in generate_inventory.py plus package locale tests"
+    },
+    {
+      "id": "D-GEN-004",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: Channel result notices",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/DesktopChannelRow.tsx:67",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/stores.rs:218",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "Applied/configuration/save/uncertain/format/permission/apply outcomes produce localized toast/notice with View details and dismissal by sequence.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "GEN-017"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/desktop-channel.client.spec.ts"
+    },
+    {
+      "id": "D-SH-002",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: Trigger tooltip, shortcut and aria state",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/SettingsRoot.tsx:243",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:67",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "Tooltip uses localized label, optional shortcut keys, aria-label/aria-keyshortcuts/aria-haspopup=dialog/aria-expanded.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-002"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/settings-root.client.spec.tsx"
+    },
+    {
+      "id": "D-SH-003",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: settings.launcher replacement",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/SettingsRoot.tsx:234",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:92",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "A single launcher contribution can replace the built-in trigger and receives wide/settingsOpen/openSettings/shortcut/openOnboarding.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-003"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/shell.client.spec.ts"
+    },
+    {
+      "id": "D-SH-004",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: settings.notice row",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/SettingsRoot.tsx:232",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:92",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "A single notice contribution renders above the trigger only in wide mode and receives openSettings.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-004"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/shell.client.spec.ts"
+    },
+    {
+      "id": "D-SH-006",
+      "severity": "critical",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: Close paths",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/SettingsRoot.tsx:20",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:329",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "Close button with hidden localized label, mask click, document Escape/modal-layer behavior, and settings shortcut close handling.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-006"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/settings-root.client.spec.tsx"
+    },
+    {
+      "id": "D-SH-008",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: Navigation row rendering",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/SettingsRoot.tsx:88",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:1",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "Each row is a button with active styling, aria-current, focus scroll-into-view, icon seat/fallback and localized label.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-008"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/settings-root.client.spec.tsx"
+    },
+    {
+      "id": "D-SH-010",
+      "severity": "critical",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: Built-in section ids and order",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/index.ts:260",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/stores.rs:49",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "account -10, General 0, Models 10, Plugins link 15, Agent presets 20, Remote connection 25; extension sections can join the same ordered list.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-010"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/apply.client.spec.ts"
+    },
+    {
+      "id": "D-SH-011",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: Section factory and plug-in settings reuse",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/SettingsSectionView.tsx:1",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/stores.rs:49",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "settings.section.view renders the selected section; Plugins detail pages can embed the same factory for registered settings sections.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-011"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/section-view.client.spec.tsx"
+    },
+    {
+      "id": "D-SH-014",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: Desktop update indicator",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.tsx:4",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/stores.rs:147",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "Update phases available/checking/download percent/verifying/installing/ready/error, version detail, configuration errors, retry/install action, and hidden interactions with connection state.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-014"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/desktop-update.client.spec.tsx"
+    },
+    {
+      "id": "D-SH-017",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: settings.open shortcut",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/index.ts:215",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:144",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "Comma with primary on desktop, primary+alt on web; works in page/editable/terminal regions, settings modal closes, other modals block.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-017"
+      ],
+      "validation_oracle": "apps/web/tests/settings-chrome.e2e.ts"
+    },
+    {
+      "id": "D-SH-018",
+      "severity": "major",
+      "status": "open",
+      "title": "Matrix-referenced parity gap: Dialog accessibility and focus",
+      "evidence": [
+        "oracle:packages/client/ui-settings-general/src/client/SettingsRoot.tsx:75",
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:78",
+        "rust:rust/apps/dsh-gpui/Cargo.toml:12-16; rust:rust/apps/dsh-gpui/src/main.rs:23-33"
+      ],
+      "expected": "role=dialog aria-modal aria-labelledby, autofocus active nav or title, inert background, focus containment/restoration, keyboard activation.",
+      "actual": "Static integrated-head evidence is absent, partial, misleading, or unreachable; see the linked matrix rows for the exact conversion state.",
+      "affected_rows": [
+        "SH-018"
+      ],
+      "validation_oracle": "packages/client/ui-settings-general/tests/settings-root.client.spec.tsx"
+    },
+    {
+      "id": "D-COPY-settings-remoteConnection",
+      "severity": "major",
+      "status": "open",
+      "title": "Missing localized key data for settings.remoteConnection",
+      "evidence": [
+        "rust:rust/crates/client/remote-connection/src/units/u134c/mod.rs:1",
+        "oracle:packages/client/remote-connection/src/client/locales.ts:1"
+      ],
+      "expected": "45 keys represented.",
+      "actual": "0 represented; missing keys listed.",
+      "missing_keys": [
+        "pairing.title",
+        "pairing.description",
+        "pairing.permission",
+        "pairing.code",
+        "pairing.sourceIp",
+        "pairing.sourceIpUnknown",
+        "pairing.approve",
+        "pairing.deny",
+        "pairing.retry",
+        "pairing.loading",
+        "pairing.readFailed",
+        "pairing.approved",
+        "pairing.denied",
+        "pairing.unavailable",
+        "pairing.failed",
+        "title",
+        "qrTitle",
+        "addressTitle",
+        "addressDescription",
+        "copyLink",
+        "linkWarningTitle",
+        "linkWarning",
+        "linkCopied",
+        "copyFailed",
+        "generate",
+        "regenerate",
+        "cancel",
+        "retry",
+        "qr",
+        "warningTitle",
+        "warning",
+        "httpWarning",
+        "expires",
+        "used",
+        "expired",
+        "replaced",
+        "loading",
+        "creating",
+        "cancelling",
+        "unreachable-host",
+        "untrusted-host",
+        "loadFailed",
+        "createFailed",
+        "cancelFailed",
+        "statusFailed"
+      ],
+      "affected_rows": [
+        "COPY-006"
+      ],
+      "validation_oracle": "static key-set comparison plus package locale tests"
+    },
+    {
+      "id": "D-COPY-shortcuts",
+      "severity": "major",
+      "status": "open",
+      "title": "Missing localized key data for shortcuts",
+      "evidence": [
+        "rust:rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs:1",
+        "oracle:packages/client/ui-shortcuts/src/client/locales.ts:1"
+      ],
+      "expected": "56 keys represented.",
+      "actual": "36 represented; missing keys listed.",
+      "missing_keys": [
+        "web-help",
+        "macos-web-help",
+        "windows-web-help",
+        "unsupported-browser",
+        "reset-saved",
+        "close-confirmation",
+        "reset-failed",
+        "read",
+        "invalid",
+        "future",
+        "web-document",
+        "desktop-document",
+        "web-reload",
+        "desktop-reload",
+        "using-defaults",
+        "using-accepted",
+        "native-failed",
+        "global-hint",
+        "clear-search",
+        "open"
+      ],
+      "affected_rows": [
+        "COPY-015"
+      ],
+      "validation_oracle": "static key-set comparison plus package locale tests"
+    }
+  ],
+  "copy_summary": [
+    {
+      "namespace": "settings",
+      "oracle_keys": 65,
+      "rust_matched_oracle_keys": 65,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-settings-general/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-settings-general/src/units/u158a/locales.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.models",
+      "oracle_keys": 173,
+      "rust_matched_oracle_keys": 173,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-settings-models/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.agentPreset",
+      "oracle_keys": 47,
+      "rust_matched_oracle_keys": 47,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-agent-preset/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-agent-preset/src/units/u154b/locales_data.rs:1"
+      ]
+    },
+    {
+      "namespace": "pluginManager",
+      "oracle_keys": 297,
+      "rust_matched_oracle_keys": 297,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-plugin-manager/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-plugin-manager/src/units/u159a/keys.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.account",
+      "oracle_keys": 54,
+      "rust_matched_oracle_keys": 54,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-settings-account/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-settings-account/src/units/u152c/locales.rs:1",
+        "rust:rust/crates/client/ui-settings-account/src/units/u152b/copy.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.remoteConnection",
+      "oracle_keys": 45,
+      "rust_matched_oracle_keys": 0,
+      "missing_keys": [
+        "pairing.title",
+        "pairing.description",
+        "pairing.permission",
+        "pairing.code",
+        "pairing.sourceIp",
+        "pairing.sourceIpUnknown",
+        "pairing.approve",
+        "pairing.deny",
+        "pairing.retry",
+        "pairing.loading",
+        "pairing.readFailed",
+        "pairing.approved",
+        "pairing.denied",
+        "pairing.unavailable",
+        "pairing.failed",
+        "title",
+        "qrTitle",
+        "addressTitle",
+        "addressDescription",
+        "copyLink",
+        "linkWarningTitle",
+        "linkWarning",
+        "linkCopied",
+        "copyFailed",
+        "generate",
+        "regenerate",
+        "cancel",
+        "retry",
+        "qr",
+        "warningTitle",
+        "warning",
+        "httpWarning",
+        "expires",
+        "used",
+        "expired",
+        "replaced",
+        "loading",
+        "creating",
+        "cancelling",
+        "unreachable-host",
+        "untrusted-host",
+        "loadFailed",
+        "createFailed",
+        "cancelFailed",
+        "statusFailed"
+      ],
+      "oracle_evidence": "oracle:packages/client/remote-connection/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/remote-connection/src/units/u134c/mod.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.shell",
+      "oracle_keys": 14,
+      "rust_matched_oracle_keys": 14,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-settings-shell/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-settings-shell/src/units/u159b/locales.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.subagent",
+      "oracle_keys": 35,
+      "rust_matched_oracle_keys": 35,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-settings-subagent/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-settings-subagent/src/units/u159b/locales.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.agentLoop",
+      "oracle_keys": 12,
+      "rust_matched_oracle_keys": 12,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-settings-agent-loop/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-settings-agent-loop/src/units/u153c/locales.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.webSearch",
+      "oracle_keys": 44,
+      "rust_matched_oracle_keys": 44,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-settings-web-search/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-settings-web-search/src/units/u160c/locales.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.sessionLog",
+      "oracle_keys": 4,
+      "rust_matched_oracle_keys": 4,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-settings-session-log/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-settings-session-log/src/units/u152c/locales.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.theme",
+      "oracle_keys": 25,
+      "rust_matched_oracle_keys": 25,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-theme/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-theme/src/units/u138a/locales.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.locale",
+      "oracle_keys": 1,
+      "rust_matched_oracle_keys": 1,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/locale/src/locales/settings.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/locale/src/units/u145a/dictionaries.rs:1"
+      ]
+    },
+    {
+      "namespace": "settings.permission",
+      "oracle_keys": 12,
+      "rust_matched_oracle_keys": 12,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-permission-presets/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-permission-presets/src/units/u147b/copy.rs:1"
+      ]
+    },
+    {
+      "namespace": "shortcuts",
+      "oracle_keys": 56,
+      "rust_matched_oracle_keys": 36,
+      "missing_keys": [
+        "web-help",
+        "macos-web-help",
+        "windows-web-help",
+        "unsupported-browser",
+        "reset-saved",
+        "close-confirmation",
+        "reset-failed",
+        "read",
+        "invalid",
+        "future",
+        "web-document",
+        "desktop-document",
+        "web-reload",
+        "desktop-reload",
+        "using-defaults",
+        "using-accepted",
+        "native-failed",
+        "global-hint",
+        "clear-search",
+        "open"
+      ],
+      "oracle_evidence": "oracle:packages/client/ui-shortcuts/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs:1"
+      ]
+    },
+    {
+      "namespace": "actionCards",
+      "oracle_keys": 11,
+      "rust_matched_oracle_keys": 11,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-action-cards/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-action-cards/src/units/u142a/copy.rs:1"
+      ]
+    },
+    {
+      "namespace": "sidebar",
+      "oracle_keys": 10,
+      "rust_matched_oracle_keys": 10,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-sidebar/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-sidebar/src/units/u168a/locales.rs:1"
+      ]
+    },
+    {
+      "namespace": "entryCustomization",
+      "oracle_keys": 7,
+      "rust_matched_oracle_keys": 7,
+      "missing_keys": [],
+      "oracle_evidence": "oracle:packages/client/ui-entry-customization/src/client/locales.ts:1",
+      "rust_evidence": [
+        "rust:rust/crates/client/ui-entry-customization/src/units/u139c/copy.rs:1"
+      ]
+    }
+  ]
+}

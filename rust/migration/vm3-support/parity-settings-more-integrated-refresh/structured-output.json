@@ -1,0 +1,15 @@
+{
+  "lane": "parity-settings-more-integrated-refresh",
+  "status": "complete-with-gaps",
+  "summary": "Refreshed the Settings/More + General parity inventory against integrated head 57a22bc1c9747bb065bf72aa8a7435697f503641. Produced a 138-row matrix (120 behavior/infrastructure rows plus 18 localized-copy namespace rows), a 25-entry defect register, and a 78-entry ownership map. Validated machine readability by parsing the CSV/JSON outputs. The inventory is static source analysis only: no broad compilation, no test execution, and no runtime pixel/accessibility validation. Exact eight-locale message values were key-count compared but not wholesale value-diffed.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-integrated-refresh/parity-matrix.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-integrated-refresh/parity-defects.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-integrated-refresh/ownership-map.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-integrated-refresh/conversion-quality-notes.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-integrated-refresh/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-integrated-refresh/generate_inventory.py",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/parity-settings-more-integrated-refresh/structured-output.json"
+  ],
+  "critical_findings": "Blocker: production rust/apps/dsh-gpui does not compose any Settings/More feature crates (Cargo.toml:12-16 only prelude/gpui/host/tokio; main.rs:23-33 has no Settings/More actions), so even substantial migration units are library evidence rather than product parity. Critical concrete conversion defects: ui-settings-general u158a invokes nonexistent locale keys developerTools.label, desktopChannel.*, version.label and hostRelease.body through a panicking expect; it also hardcodes rows that the oracle delegates to settings.general.item. Remote-connection u134c remains a three-line placeholder and u134b is also placeholder. Plugin-manager u153a/u153b/u153c are substantial but their own READMEs document unresolved assembly/rendering/adapter gaps. Copy key scan: 912 oracle keys in scoped namespaces, 847 represented in Rust data; remoteConnection lacks 45/45 and shortcuts lacks 20/56. Ownership scan: 78 entries, 45 explicit integrated-head placeholder/scaffold entries. Evidence epochs are separated in every matrix row; pre-integration residue is never counted as implementation proof."
+}

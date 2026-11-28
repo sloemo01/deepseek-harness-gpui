@@ -1,0 +1,2043 @@
+{
+  "integrated_head": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "scope": "Settings/More/General and directly contributing feature packages",
+  "entries": [
+    {
+      "unit": "u115a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "part": 3,
+      "oracle_loc": 1780,
+      "unit_total_loc": 1780,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u115b",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115b",
+      "part": 3,
+      "oracle_loc": 1632,
+      "unit_total_loc": 1632,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/chat/text-interaction.ts",
+        "packages/client/ui-chat/src/client/chat/text-selection.ts",
+        "packages/client/ui-chat/src/client/chat/use-chat-navigation.ts",
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts",
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts",
+        "packages/client/ui-chat/src/client/contract/snapshot.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u115c",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115c",
+      "part": 3,
+      "oracle_loc": 1087,
+      "unit_total_loc": 1087,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/conversation-nodes/command.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/event-projection.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/message.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts",
+        "packages/client/ui-chat/src/client/model/tool-call-tree.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u116a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u116a",
+      "part": 4,
+      "oracle_loc": 358,
+      "unit_total_loc": 358,
+      "oracle_files": [
+        "packages/client/ui-chat/src/chat-settings.ts",
+        "packages/client/ui-chat/src/client/index.ts",
+        "packages/client/ui-chat/src/client/presentation-policy.ts",
+        "packages/client/ui-chat/src/client/transcript-view.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u116b",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u116b",
+      "part": 4,
+      "oracle_loc": 1947,
+      "unit_total_loc": 1947,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css",
+        "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatGroupSeat.module.css",
+        "packages/client/ui-chat/src/client/chat/CompactionItem.tsx",
+        "packages/client/ui-chat/src/client/chat/ContextBody.module.css",
+        "packages/client/ui-chat/src/client/chat/ContextInjectionRow.module.css",
+        "packages/client/ui-chat/src/client/chat/ContextInjectionRow.tsx",
+        "packages/client/ui-chat/src/client/chat/MessageIconActions.module.css",
+        "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.module.css",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+        "packages/client/ui-chat/src/client/chat/compaction-preview.ts",
+        "packages/client/ui-chat/src/client/chat/message-chrome.ts",
+        "packages/client/ui-chat/src/client/chat/register-node-renderers.ts",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u116c",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u116c",
+      "part": 4,
+      "oracle_loc": 1957,
+      "unit_total_loc": 1957,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/chat/token-format.ts",
+        "packages/client/ui-chat/src/client/chat/turn-rail-items.ts",
+        "packages/client/ui-chat/src/client/chat/turn-trigger.ts",
+        "packages/client/ui-chat/src/client/chat/use-process-scroll.ts",
+        "packages/client/ui-chat/src/client/contract/chat-nodes.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/common.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/compaction.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/group-tree-segments.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/inbox.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/request-prompt.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/retry.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-error.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-max-tokens.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-navigation.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-process-presentation.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-tail.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u116d",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u116d",
+      "part": 4,
+      "oracle_loc": 223,
+      "unit_total_loc": 223,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/model/steering-history.ts",
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.module.css",
+        "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u117a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "part": 4,
+      "oracle_loc": 1481,
+      "unit_total_loc": 1481,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/contract/draft-editor.ts",
+        "packages/client/ui-conversation/src/client/contract/groups.ts",
+        "packages/client/ui-conversation/src/client/contract/request-inspection.ts",
+        "packages/client/ui-conversation/src/client/conversation/group-store.ts",
+        "packages/client/ui-conversation/src/client/conversation/historical-images.ts",
+        "packages/client/ui-conversation/src/client/conversation/user-text-document.ts",
+        "packages/client/ui-conversation/src/client/draft.ts",
+        "packages/client/ui-conversation/src/client/input/machine.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u117b",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117b",
+      "part": 4,
+      "oracle_loc": 1354,
+      "unit_total_loc": 1354,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/input/editor/QuoteNode.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/chip-node.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/command-chip-node.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/projection.ts",
+        "packages/client/ui-conversation/src/client/input/editor/text-ref.ts",
+        "packages/client/ui-conversation/src/client/input/editor/view-binding.ts",
+        "packages/client/ui-conversation/src/client/queue/QueueDock.module.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u117c",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117c",
+      "part": 4,
+      "oracle_loc": 1631,
+      "unit_total_loc": 1631,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/skeleton/ContextMeter.module.css",
+        "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css",
+        "packages/client/ui-conversation/src/client/skeleton/TodoPanel.module.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u118a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u118a",
+      "part": 1,
+      "oracle_loc": 3255,
+      "unit_total_loc": 3255,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/locales.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u118b",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u118b",
+      "part": 1,
+      "oracle_loc": 1171,
+      "unit_total_loc": 1171,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/conversation/assembler.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u119a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u119a",
+      "part": 2,
+      "oracle_loc": 1456,
+      "unit_total_loc": 1456,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/contract/slots.ts",
+        "packages/client/ui-conversation/src/client/service.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u119b",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u119b",
+      "part": 2,
+      "oracle_loc": 1635,
+      "unit_total_loc": 1635,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/conversation/location-index.ts",
+        "packages/client/ui-conversation/src/client/input/facade.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u119c",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u119c",
+      "part": 2,
+      "oracle_loc": 1335,
+      "unit_total_loc": 1335,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u120a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u120a",
+      "part": 2,
+      "oracle_loc": 372,
+      "unit_total_loc": 372,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/apply.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u120b",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u120b",
+      "part": 2,
+      "oracle_loc": 1846,
+      "unit_total_loc": 1846,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+        "packages/client/ui-chat/src/client/chat/ContextBody.tsx",
+        "packages/client/ui-chat/src/client/chat/MessageItem.module.css",
+        "packages/client/ui-chat/src/client/chat/MessageItem.tsx"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u120c",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u120c",
+      "part": 2,
+      "oracle_loc": 1078,
+      "unit_total_loc": 1078,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/chat/flow-motion.ts",
+        "packages/client/ui-chat/src/client/contract/slots.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u120d",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u120d",
+      "part": 2,
+      "oracle_loc": 1129,
+      "unit_total_loc": 1129,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/conversation-nodes/assistant.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-process.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u121a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u121a",
+      "part": 3,
+      "oracle_loc": 1681,
+      "unit_total_loc": 1681,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/apply.ts",
+        "packages/client/ui-conversation/src/client/contract/conversation.ts",
+        "packages/client/ui-conversation/src/client/contract/input.ts",
+        "packages/client/ui-conversation/src/client/contract/records.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u121b",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u121b",
+      "part": 3,
+      "oracle_loc": 1748,
+      "unit_total_loc": 1748,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/conversation/assembly.ts",
+        "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts",
+        "packages/client/ui-conversation/src/client/input/hub.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u121c",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u121c",
+      "part": 3,
+      "oracle_loc": 879,
+      "unit_total_loc": 879,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u122a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u122a",
+      "part": 1,
+      "oracle_loc": 1719,
+      "unit_total_loc": 1719,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/locale.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u122b",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u122b",
+      "part": 1,
+      "oracle_loc": 1130,
+      "unit_total_loc": 1130,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/chat/use-chat-viewport.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u122c",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u122c",
+      "part": 1,
+      "oracle_loc": 1246,
+      "unit_total_loc": 1246,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/conversation-nodes/chat-snapshot-builder.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u125a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u125a",
+      "part": 5,
+      "oracle_loc": 1689,
+      "unit_total_loc": 1689,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/context-occupancy.ts",
+        "packages/client/ui-conversation/src/client/contract/composer-blocks.ts",
+        "packages/client/ui-conversation/src/client/contract/composer-submission.ts",
+        "packages/client/ui-conversation/src/client/contract/context-producer.ts",
+        "packages/client/ui-conversation/src/client/contract/snapshot.ts",
+        "packages/client/ui-conversation/src/client/contract/system-prompt.ts",
+        "packages/client/ui-conversation/src/client/contract/text-interaction.ts",
+        "packages/client/ui-conversation/src/client/contract/user-text.ts",
+        "packages/client/ui-conversation/src/client/contract/views.ts",
+        "packages/client/ui-conversation/src/client/conversation/definition-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/event-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/group-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/interaction-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/user-text-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/view-registry.ts",
+        "packages/client/ui-conversation/src/client/image-labels.ts",
+        "packages/client/ui-conversation/src/client/index.ts",
+        "packages/client/ui-conversation/src/client/input/blocks.ts",
+        "packages/client/ui-conversation/src/client/input/decorations.ts",
+        "packages/client/ui-conversation/src/client/input/file-intake.ts",
+        "packages/client/ui-conversation/src/client/input/prompt.ts",
+        "packages/client/ui-conversation/src/client/input/submission-analytics.ts",
+        "packages/client/ui-conversation/src/client/input/submission-policy.ts",
+        "packages/client/ui-conversation/src/client/stop-sequence.ts",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts",
+        "packages/client/ui-conversation/src/client/stores.ts",
+        "packages/client/ui-conversation/src/client/view-pins.ts",
+        "packages/client/ui-conversation/src/client/view-selection.ts",
+        "packages/client/ui-conversation/src/css-modules.d.ts",
+        "packages/client/ui-conversation/src/index.ts",
+        "packages/client/ui-conversation/src/submission-settings.ts",
+        "packages/client/ui-conversation/src/types.ts",
+        "packages/client/ui-conversation/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u125b",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-conversation",
+      "crate": "dsh-client-ui-conversation",
+      "target": "rust/crates/client/ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u125b",
+      "part": 5,
+      "oracle_loc": 1199,
+      "unit_total_loc": 1199,
+      "oracle_files": [
+        "packages/client/ui-conversation/src/client/input/editor/CommandChip.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/DecoratorPortals.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/DraftEditor.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/ReferenceChip.module.css",
+        "packages/client/ui-conversation/src/client/input/editor/ReferenceChip.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/command-chip-selection.ts",
+        "packages/client/ui-conversation/src/client/input/editor/composer-editor.module.css",
+        "packages/client/ui-conversation/src/client/input/editor/reference-activation.ts",
+        "packages/client/ui-conversation/src/client/input/editor/span-map.ts",
+        "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.module.css",
+        "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationHeader.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationPanel.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/DefaultConversationViews.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/TodoPanel.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts",
+        "packages/client/ui-conversation/src/client/skeleton/safari.ts",
+        "packages/client/ui-conversation/src/client/user-text/UserText.module.css",
+        "packages/client/ui-conversation/src/client/user-text/UserText.tsx",
+        "packages/client/ui-conversation/src/client/user-text/session-reference-rule.ts",
+        "packages/client/ui-conversation/src/client/user-text/whitespace-rules.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u126a",
+      "domain": [
+        "architecture-ui-conversation"
+      ],
+      "oracle_package": "packages/client/ui-chat",
+      "crate": "dsh-client-ui-chat",
+      "target": "rust/crates/client/ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u126a",
+      "part": 5,
+      "oracle_loc": 1825,
+      "unit_total_loc": 1825,
+      "oracle_files": [
+        "packages/client/ui-chat/src/client/chat/ApprovalCommand.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatAside.tsx",
+        "packages/client/ui-chat/src/client/chat/CommandNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/CommandStatusRow.module.css",
+        "packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx",
+        "packages/client/ui-chat/src/client/chat/CompactionCommandCard.tsx",
+        "packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx",
+        "packages/client/ui-chat/src/client/chat/QuotaNoticeHost.tsx",
+        "packages/client/ui-chat/src/client/chat/ReasoningContent.tsx",
+        "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+        "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx",
+        "packages/client/ui-chat/src/client/chat/StatsPills.module.css",
+        "packages/client/ui-chat/src/client/chat/SystemPromptRow.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnTailNodeView.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnTriggerNodeView.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnTriggerNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/UserContent.tsx",
+        "packages/client/ui-chat/src/client/chat/accessibility.module.css",
+        "packages/client/ui-chat/src/client/chat/render-entry.ts",
+        "packages/client/ui-chat/src/client/chat/searchable-hidden.ts",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts",
+        "packages/client/ui-chat/src/client/chat/step-process.ts",
+        "packages/client/ui-chat/src/client/chat/turn-assistant.ts",
+        "packages/client/ui-chat/src/client/chat/use-calendar-day.ts",
+        "packages/client/ui-chat/src/client/chat/use-disclosure.ts",
+        "packages/client/ui-chat/src/client/chat/use-turn-data.ts",
+        "packages/client/ui-chat/src/client/contract/assistant-content.ts",
+        "packages/client/ui-chat/src/client/contract/chat-visibility.ts",
+        "packages/client/ui-chat/src/client/contract/group-tree.ts",
+        "packages/client/ui-chat/src/client/contract/process-groups.ts",
+        "packages/client/ui-chat/src/client/contract/store.ts",
+        "packages/client/ui-chat/src/client/contract/turn-metrics.ts",
+        "packages/client/ui-chat/src/client/contract/turn-process.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/fallback.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/inherited-history.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/register.ts",
+        "packages/client/ui-chat/src/client/fence/FenceLayers.tsx",
+        "packages/client/ui-chat/src/client/fence/register.ts",
+        "packages/client/ui-chat/src/client/file-path.ts",
+        "packages/client/ui-chat/src/client/markdown-labels.ts",
+        "packages/client/ui-chat/src/client/model/conversation-context.ts",
+        "packages/client/ui-chat/src/client/performance-usage.ts",
+        "packages/client/ui-chat/src/client/reasoning-text.ts",
+        "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx",
+        "packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx",
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx",
+        "packages/client/ui-chat/src/client/stores.ts",
+        "packages/client/ui-chat/src/css-modules.d.ts",
+        "packages/client/ui-chat/src/index.ts",
+        "packages/client/ui-chat/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u134a",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/remote-connection",
+      "crate": "dsh-client-remote-connection",
+      "target": "rust/crates/client/remote-connection",
+      "target_scope": "rust/crates/client/remote-connection/src/units/u134a",
+      "part": null,
+      "oracle_loc": 1424,
+      "unit_total_loc": 1424,
+      "oracle_files": [
+        "packages/client/remote-connection/src/anonymous-assets.ts",
+        "packages/client/remote-connection/src/base64.ts",
+        "packages/client/remote-connection/src/css-modules.d.ts",
+        "packages/client/remote-connection/src/host-route.ts",
+        "packages/client/remote-connection/src/index.ts",
+        "packages/client/remote-connection/src/login-locales.ts",
+        "packages/client/remote-connection/src/login-page.ts",
+        "packages/client/remote-connection/src/login-tickets.ts",
+        "packages/client/remote-connection/src/pairing-requests.ts",
+        "packages/client/remote-connection/src/pairing-routes.ts",
+        "packages/client/remote-connection/src/pairing-types.ts",
+        "packages/client/remote-connection/src/remote-auth.ts",
+        "packages/client/remote-connection/src/types.ts",
+        "packages/client/remote-connection/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u134b",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/remote-connection",
+      "crate": "dsh-client-remote-connection",
+      "target": "rust/crates/client/remote-connection",
+      "target_scope": "rust/crates/client/remote-connection/src/units/u134b",
+      "part": null,
+      "oracle_loc": 600,
+      "unit_total_loc": 600,
+      "oracle_files": [
+        "packages/client/remote-connection/src/anonymous/element.ts",
+        "packages/client/remote-connection/src/anonymous/index.ts",
+        "packages/client/remote-connection/src/anonymous/locales.ts",
+        "packages/client/remote-connection/src/anonymous/pairing.ts",
+        "packages/client/remote-connection/src/anonymous/styles.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u134c",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/remote-connection",
+      "crate": "dsh-client-remote-connection",
+      "target": "rust/crates/client/remote-connection",
+      "target_scope": "rust/crates/client/remote-connection/src/units/u134c",
+      "part": null,
+      "oracle_loc": 1712,
+      "unit_total_loc": 1836,
+      "oracle_files": [
+        "packages/client/remote-connection/src/client/LoginLinkToast.tsx",
+        "packages/client/remote-connection/src/client/PairingRequests.module.css",
+        "packages/client/remote-connection/src/client/PairingRequests.tsx",
+        "packages/client/remote-connection/src/client/RemoteConnectionSection.module.css",
+        "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+        "packages/client/remote-connection/src/client/RemoteConnectionSettings.tsx",
+        "packages/client/remote-connection/src/client/index.ts",
+        "packages/client/remote-connection/src/client/locales.ts",
+        "packages/client/remote-connection/src/client/login-link-controller.ts",
+        "packages/client/remote-connection/src/client/pairing-approval.ts",
+        "packages/client/remote-connection/src/client/pairing-locales.ts",
+        "packages/client/remote-connection/src/client/pairing-resource.ts",
+        "packages/client/remote-connection/src/client/remote-connection-controller.ts",
+        "packages/client/remote-connection/src/client/slots.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u138a",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/ui-theme",
+      "crate": "dsh-client-ui-theme",
+      "target": "rust/crates/client/ui-theme",
+      "target_scope": "rust/crates/client/ui-theme/src/units/u138a",
+      "part": null,
+      "oracle_loc": 332,
+      "unit_total_loc": 1111,
+      "oracle_files": [
+        "packages/client/ui-theme/src/boot-theme.ts",
+        "packages/client/ui-theme/src/css-modules.d.ts",
+        "packages/client/ui-theme/src/index.ts",
+        "packages/client/ui-theme/src/theme-settings.ts",
+        "packages/client/ui-theme/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u138b",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/ui-theme",
+      "crate": "dsh-client-ui-theme",
+      "target": "rust/crates/client/ui-theme",
+      "target_scope": "rust/crates/client/ui-theme/src/units/u138b",
+      "part": null,
+      "oracle_loc": 1607,
+      "unit_total_loc": 1607,
+      "oracle_files": [
+        "packages/client/ui-theme/src/client/AppearanceRow.module.css",
+        "packages/client/ui-theme/src/client/AppearanceRow.tsx",
+        "packages/client/ui-theme/src/client/FontFamilyRow.module.css",
+        "packages/client/ui-theme/src/client/FontFamilyRow.tsx",
+        "packages/client/ui-theme/src/client/FontSettingsGroup.module.css",
+        "packages/client/ui-theme/src/client/FontSettingsGroup.tsx",
+        "packages/client/ui-theme/src/client/FontSizeRow.module.css",
+        "packages/client/ui-theme/src/client/FontSizeRow.tsx",
+        "packages/client/ui-theme/src/client/icon-sprite.ts",
+        "packages/client/ui-theme/src/client/index.ts",
+        "packages/client/ui-theme/src/client/locales.ts",
+        "packages/client/ui-theme/src/client/settings-store.ts",
+        "packages/client/ui-theme/src/client/styles.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u138c",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/ui-theme",
+      "crate": "dsh-client-ui-theme",
+      "target": "rust/crates/client/ui-theme",
+      "target_scope": "rust/crates/client/ui-theme/src/units/u138c",
+      "part": null,
+      "oracle_loc": 1055,
+      "unit_total_loc": 1055,
+      "oracle_files": [
+        "packages/client/ui-theme/src/styles/base.css",
+        "packages/client/ui-theme/src/styles/brand-font.css",
+        "packages/client/ui-theme/src/styles/corner-shape.css",
+        "packages/client/ui-theme/src/styles/design-platform.css",
+        "packages/client/ui-theme/src/styles/focus.css",
+        "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "packages/client/ui-theme/src/styles/onboarding.css",
+        "packages/client/ui-theme/src/styles/scrollbar.css",
+        "packages/client/ui-theme/src/styles/shiki.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u139c",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/ui-entry-customization",
+      "crate": "dsh-client-ui-entry-customization",
+      "target": "rust/crates/client/ui-entry-customization",
+      "target_scope": "rust/crates/client/ui-entry-customization/src/units/u139c",
+      "part": null,
+      "oracle_loc": 266,
+      "unit_total_loc": 1244,
+      "oracle_files": [
+        "packages/client/ui-entry-customization/src/client/EntryMenu.module.css",
+        "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx",
+        "packages/client/ui-entry-customization/src/client/index.ts",
+        "packages/client/ui-entry-customization/src/client/locales.ts",
+        "packages/client/ui-entry-customization/src/css-modules.d.ts",
+        "packages/client/ui-entry-customization/src/index.ts",
+        "packages/client/ui-entry-customization/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u142a",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/ui-action-cards",
+      "crate": "dsh-client-ui-action-cards",
+      "target": "rust/crates/client/ui-action-cards",
+      "target_scope": "rust/crates/client/ui-action-cards/src/units/u142a",
+      "part": null,
+      "oracle_loc": 542,
+      "unit_total_loc": 542,
+      "oracle_files": [
+        "packages/client/ui-action-cards/src/client/Card.module.css",
+        "packages/client/ui-action-cards/src/client/Card.tsx",
+        "packages/client/ui-action-cards/src/client/SettingsRow.module.css",
+        "packages/client/ui-action-cards/src/client/SettingsRow.tsx",
+        "packages/client/ui-action-cards/src/client/index.ts",
+        "packages/client/ui-action-cards/src/client/locales.ts",
+        "packages/client/ui-action-cards/src/client/mount.ts",
+        "packages/client/ui-action-cards/src/client/registry.ts",
+        "packages/client/ui-action-cards/src/css-modules.d.ts",
+        "packages/client/ui-action-cards/src/index.ts",
+        "packages/client/ui-action-cards/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u142c",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/ui-shortcuts",
+      "crate": "dsh-client-ui-shortcuts",
+      "target": "rust/crates/client/ui-shortcuts",
+      "target_scope": "rust/crates/client/ui-shortcuts/src/units/u142c",
+      "part": null,
+      "oracle_loc": 1125,
+      "unit_total_loc": 1125,
+      "oracle_files": [
+        "packages/client/ui-shortcuts/src/client/Editor.tsx",
+        "packages/client/ui-shortcuts/src/client/Icons.tsx",
+        "packages/client/ui-shortcuts/src/client/Reference.module.css",
+        "packages/client/ui-shortcuts/src/client/Reference.tsx",
+        "packages/client/ui-shortcuts/src/client/feedback.ts",
+        "packages/client/ui-shortcuts/src/client/fixed.ts",
+        "packages/client/ui-shortcuts/src/client/index.ts",
+        "packages/client/ui-shortcuts/src/client/locales.ts",
+        "packages/client/ui-shortcuts/src/client/store.ts",
+        "packages/client/ui-shortcuts/src/css-modules.d.ts",
+        "packages/client/ui-shortcuts/src/index.ts",
+        "packages/client/ui-shortcuts/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u145a",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/locale",
+      "crate": "dsh-client-locale",
+      "target": "rust/crates/client/locale",
+      "target_scope": "rust/crates/client/locale/src/units/u145a",
+      "part": null,
+      "oracle_loc": 1344,
+      "unit_total_loc": 1344,
+      "oracle_files": [
+        "packages/client/locale/src/client/LanguageRow.module.css",
+        "packages/client/locale/src/client/LanguageRow.tsx",
+        "packages/client/locale/src/client/bootstrap.ts",
+        "packages/client/locale/src/client/index.ts",
+        "packages/client/locale/src/client/settings-store.ts",
+        "packages/client/locale/src/css-modules.d.ts",
+        "packages/client/locale/src/index.ts",
+        "packages/client/locale/src/locale-settings.ts",
+        "packages/client/locale/src/locales/de.ts",
+        "packages/client/locale/src/locales/en.ts",
+        "packages/client/locale/src/locales/es.ts",
+        "packages/client/locale/src/locales/fr.ts",
+        "packages/client/locale/src/locales/index.ts",
+        "packages/client/locale/src/locales/ja.ts",
+        "packages/client/locale/src/locales/pt.ts",
+        "packages/client/locale/src/locales/ru.ts",
+        "packages/client/locale/src/locales/settings.ts",
+        "packages/client/locale/src/locales/zh.ts",
+        "packages/client/locale/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u147b",
+      "domain": [
+        "architecture-ui-foundation"
+      ],
+      "oracle_package": "packages/client/ui-permission-presets",
+      "crate": "dsh-client-ui-permission-presets",
+      "target": "rust/crates/client/ui-permission-presets",
+      "target_scope": "rust/crates/client/ui-permission-presets/src/units/u147b",
+      "part": null,
+      "oracle_loc": 1449,
+      "unit_total_loc": 1449,
+      "oracle_files": [
+        "packages/client/ui-permission-presets/src/client/PermissionRow.module.css",
+        "packages/client/ui-permission-presets/src/client/PermissionRow.tsx",
+        "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css",
+        "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx",
+        "packages/client/ui-permission-presets/src/client/catalog.ts",
+        "packages/client/ui-permission-presets/src/client/index.ts",
+        "packages/client/ui-permission-presets/src/client/locales.ts",
+        "packages/client/ui-permission-presets/src/client/presentation.ts",
+        "packages/client/ui-permission-presets/src/client/settings-store.ts",
+        "packages/client/ui-permission-presets/src/css-modules.d.ts",
+        "packages/client/ui-permission-presets/src/index.ts",
+        "packages/client/ui-permission-presets/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u148a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u148a",
+      "part": 1,
+      "oracle_loc": 441,
+      "unit_total_loc": 441,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/client/TaskDetail.tsx"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u148b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u148b",
+      "part": 1,
+      "oracle_loc": 1596,
+      "unit_total_loc": 1596,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/client/TaskManagerPage.module.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u148c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u148c",
+      "part": 1,
+      "oracle_loc": 1036,
+      "unit_total_loc": 1036,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/client/frequency-locales.ts",
+        "packages/client/ui-schedule/src/client/schedule-format.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u148d",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u148d",
+      "part": 1,
+      "oracle_loc": 1306,
+      "unit_total_loc": 1306,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/client/task-manager-locales.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u149a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u149a",
+      "part": 2,
+      "oracle_loc": 1982,
+      "unit_total_loc": 1982,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/client/ClockPicker.tsx",
+        "packages/client/ui-schedule/src/client/DatePicker.tsx",
+        "packages/client/ui-schedule/src/client/DeliveryHistory.tsx",
+        "packages/client/ui-schedule/src/client/ScheduleCatalogAction.module.css",
+        "packages/client/ui-schedule/src/client/ScheduleCatalogAction.tsx",
+        "packages/client/ui-schedule/src/client/TaskEditorFields.tsx",
+        "packages/client/ui-schedule/src/client/TaskManagerPage.tsx",
+        "packages/client/ui-schedule/src/client/TaskMenu.module.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u149b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u149b",
+      "part": 2,
+      "oracle_loc": 1835,
+      "unit_total_loc": 1835,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/client/TaskMenu.tsx",
+        "packages/client/ui-schedule/src/client/catalog-source.ts",
+        "packages/client/ui-schedule/src/client/editor-timing.ts",
+        "packages/client/ui-schedule/src/client/index.ts",
+        "packages/client/ui-schedule/src/client/locales.ts",
+        "packages/client/ui-schedule/src/client/recommendation-locales.ts",
+        "packages/client/ui-schedule/src/client/schedule-create-card.ts",
+        "packages/client/ui-schedule/src/client/schedule-turn.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u149c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u149c",
+      "part": 2,
+      "oracle_loc": 552,
+      "unit_total_loc": 552,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/client/task-cron.ts",
+        "packages/client/ui-schedule/src/client/task-tab-bindings.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u150a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-models",
+      "crate": "dsh-client-ui-settings-models",
+      "target": "rust/crates/client/ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u150a",
+      "part": 1,
+      "oracle_loc": 1487,
+      "unit_total_loc": 1487,
+      "oracle_files": [
+        "packages/client/ui-settings-models/src/client/ModelListEditor.tsx",
+        "packages/client/ui-settings-models/src/client/ModelsSection.module.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u150b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-models",
+      "crate": "dsh-client-ui-settings-models",
+      "target": "rust/crates/client/ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u150b",
+      "part": 1,
+      "oracle_loc": 1448,
+      "unit_total_loc": 1448,
+      "oracle_files": [
+        "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+        "packages/client/ui-settings-models/src/client/ProviderEditor.tsx"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u150c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-models",
+      "crate": "dsh-client-ui-settings-models",
+      "target": "rust/crates/client/ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u150c",
+      "part": 1,
+      "oracle_loc": 1420,
+      "unit_total_loc": 1420,
+      "oracle_files": [
+        "packages/client/ui-settings-models/src/client/locales.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u151a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "crate": "dsh-client-ui-plugin-manager",
+      "target": "rust/crates/client/ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u151a",
+      "part": 2,
+      "oracle_loc": 2325,
+      "unit_total_loc": 2325,
+      "oracle_files": [
+        "packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u151b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "crate": "dsh-client-ui-plugin-manager",
+      "target": "rust/crates/client/ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u151b",
+      "part": 2,
+      "oracle_loc": 1967,
+      "unit_total_loc": 1967,
+      "oracle_files": [
+        "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u152a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-account",
+      "crate": "dsh-client-ui-settings-account",
+      "target": "rust/crates/client/ui-settings-account",
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152a",
+      "part": null,
+      "oracle_loc": 124,
+      "unit_total_loc": 124,
+      "oracle_files": [
+        "packages/client/ui-settings-account/src/contact-config.ts",
+        "packages/client/ui-settings-account/src/css-modules.d.ts",
+        "packages/client/ui-settings-account/src/index.ts",
+        "packages/client/ui-settings-account/src/onboarding-settings.ts",
+        "packages/client/ui-settings-account/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u152b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-account",
+      "crate": "dsh-client-ui-settings-account",
+      "target": "rust/crates/client/ui-settings-account",
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152b",
+      "part": null,
+      "oracle_loc": 1961,
+      "unit_total_loc": 1961,
+      "oracle_files": [
+        "packages/client/ui-settings-account/src/client/AccountAvatar.module.css",
+        "packages/client/ui-settings-account/src/client/AccountAvatar.tsx",
+        "packages/client/ui-settings-account/src/client/AccountMenu.module.css",
+        "packages/client/ui-settings-account/src/client/AccountMenu.tsx",
+        "packages/client/ui-settings-account/src/client/AccountNotices.module.css",
+        "packages/client/ui-settings-account/src/client/AccountNotices.tsx",
+        "packages/client/ui-settings-account/src/client/AccountOnboarding.tsx",
+        "packages/client/ui-settings-account/src/client/AccountPlatformHost.tsx",
+        "packages/client/ui-settings-account/src/client/AccountQuotaNotice.tsx",
+        "packages/client/ui-settings-account/src/client/AccountSection.module.css",
+        "packages/client/ui-settings-account/src/client/AccountSection.tsx",
+        "packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css",
+        "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+        "packages/client/ui-settings-account/src/client/DesktopOnboardingEntry.tsx",
+        "packages/client/ui-settings-account/src/client/LogoutIcon.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingConfirmation.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingIllustration.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingSurface.module.css",
+        "packages/client/ui-settings-account/src/client/OnboardingSurface.tsx",
+        "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+        "packages/client/ui-settings-account/src/client/PlatformOverlay.module.css",
+        "packages/client/ui-settings-account/src/client/PlatformOverlay.tsx",
+        "packages/client/ui-settings-account/src/client/SignInDialog.module.css",
+        "packages/client/ui-settings-account/src/client/SignInDialog.tsx",
+        "packages/client/ui-settings-account/src/client/SignOutDialog.tsx"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u152c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-account",
+      "crate": "dsh-client-ui-settings-account",
+      "target": "rust/crates/client/ui-settings-account",
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152c",
+      "part": null,
+      "oracle_loc": 1739,
+      "unit_total_loc": 1974,
+      "oracle_files": [
+        "packages/client/ui-settings-account/src/client/account-avatar.ts",
+        "packages/client/ui-settings-account/src/client/account-refresh.ts",
+        "packages/client/ui-settings-account/src/client/account-ui.ts",
+        "packages/client/ui-settings-account/src/client/authorize-url.ts",
+        "packages/client/ui-settings-account/src/client/browser-login.ts",
+        "packages/client/ui-settings-account/src/client/client-metadata.ts",
+        "packages/client/ui-settings-account/src/client/contact-url.ts",
+        "packages/client/ui-settings-account/src/client/formatBalance.ts",
+        "packages/client/ui-settings-account/src/client/index.ts",
+        "packages/client/ui-settings-account/src/client/locales.ts",
+        "packages/client/ui-settings-account/src/client/locales/onboarding.ts",
+        "packages/client/ui-settings-account/src/client/onboarding-balance.ts",
+        "packages/client/ui-settings-account/src/client/onboarding-contract.ts",
+        "packages/client/ui-settings-account/src/client/onboarding-credentials.ts",
+        "packages/client/ui-settings-account/src/client/onboarding-state.ts",
+        "packages/client/ui-settings-account/src/client/overlay-inert.ts",
+        "packages/client/ui-settings-account/src/client/platform-pages.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u152c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-session-log",
+      "crate": "dsh-client-ui-settings-session-log",
+      "target": "rust/crates/client/ui-settings-session-log",
+      "target_scope": "rust/crates/client/ui-settings-session-log/src/units/u152c",
+      "part": null,
+      "oracle_loc": 235,
+      "unit_total_loc": 1974,
+      "oracle_files": [
+        "packages/client/ui-settings-session-log/src/client/UploadRow.module.css",
+        "packages/client/ui-settings-session-log/src/client/UploadRow.tsx",
+        "packages/client/ui-settings-session-log/src/client/index.ts",
+        "packages/client/ui-settings-session-log/src/client/locales.ts",
+        "packages/client/ui-settings-session-log/src/client/upload-preference.ts",
+        "packages/client/ui-settings-session-log/src/css-modules.d.ts",
+        "packages/client/ui-settings-session-log/src/index.ts",
+        "packages/client/ui-settings-session-log/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u153a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "crate": "dsh-client-ui-plugin-manager",
+      "target": "rust/crates/client/ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u153a",
+      "part": 3,
+      "oracle_loc": 833,
+      "unit_total_loc": 833,
+      "oracle_files": [
+        "packages/client/ui-plugin-manager/src/client/BundleDetailSection.tsx",
+        "packages/client/ui-plugin-manager/src/client/ClientSyncNotice.tsx",
+        "packages/client/ui-plugin-manager/src/client/PluginRefreshToast.tsx",
+        "packages/client/ui-plugin-manager/src/client/PluginsPanelIcon.tsx",
+        "packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx",
+        "packages/client/ui-plugin-manager/src/client/config-ledger.ts",
+        "packages/client/ui-plugin-manager/src/client/detail-store.ts",
+        "packages/client/ui-plugin-manager/src/client/header-scroll.ts",
+        "packages/client/ui-plugin-manager/src/client/index.ts",
+        "packages/client/ui-plugin-manager/src/css-modules.d.ts",
+        "packages/client/ui-plugin-manager/src/index.ts",
+        "packages/client/ui-plugin-manager/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u153b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "crate": "dsh-client-ui-plugin-manager",
+      "target": "rust/crates/client/ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u153b",
+      "part": 3,
+      "oracle_loc": 1817,
+      "unit_total_loc": 1817,
+      "oracle_files": [
+        "packages/client/ui-plugin-manager/src/client/manager-store.ts",
+        "packages/client/ui-plugin-manager/src/client/navigation-store.ts",
+        "packages/client/ui-plugin-manager/src/client/presentation.ts",
+        "packages/client/ui-plugin-manager/src/client/sanitize-install-input.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u153c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "crate": "dsh-client-ui-plugin-manager",
+      "target": "rust/crates/client/ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u153c",
+      "part": 3,
+      "oracle_loc": 708,
+      "unit_total_loc": 1480,
+      "oracle_files": [
+        "packages/client/ui-plugin-manager/src/client/slot-contract.ts",
+        "packages/client/ui-plugin-manager/src/client/tab-ledger.ts",
+        "packages/client/ui-plugin-manager/src/client/versions.tsx"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u153c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-agent-loop",
+      "crate": "dsh-client-ui-settings-agent-loop",
+      "target": "rust/crates/client/ui-settings-agent-loop",
+      "target_scope": "rust/crates/client/ui-settings-agent-loop/src/units/u153c",
+      "part": null,
+      "oracle_loc": 317,
+      "unit_total_loc": 1480,
+      "oracle_files": [
+        "packages/client/ui-settings-agent-loop/src/client/AgentLoopCard.tsx",
+        "packages/client/ui-settings-agent-loop/src/client/agent-loop-card-controller.ts",
+        "packages/client/ui-settings-agent-loop/src/client/index.ts",
+        "packages/client/ui-settings-agent-loop/src/client/locales.ts",
+        "packages/client/ui-settings-agent-loop/src/css-modules.d.ts",
+        "packages/client/ui-settings-agent-loop/src/index.ts",
+        "packages/client/ui-settings-agent-loop/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u154a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-agent-preset",
+      "crate": "dsh-client-ui-agent-preset",
+      "target": "rust/crates/client/ui-agent-preset",
+      "target_scope": "rust/crates/client/ui-agent-preset/src/units/u154a",
+      "part": null,
+      "oracle_loc": 1473,
+      "unit_total_loc": 1473,
+      "oracle_files": [
+        "packages/client/ui-agent-preset/src/client/AgentPresetLabel.module.css",
+        "packages/client/ui-agent-preset/src/client/AgentPresetLabel.tsx",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSection.module.css",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+        "packages/client/ui-agent-preset/src/client/CreatePluginMenuItem.module.css",
+        "packages/client/ui-agent-preset/src/client/CreatePluginMenuItem.tsx",
+        "packages/client/ui-agent-preset/src/client/PresetGuideDialog.module.css",
+        "packages/client/ui-agent-preset/src/client/PresetGuideDialog.tsx",
+        "packages/client/ui-agent-preset/src/client/analytics.ts",
+        "packages/client/ui-agent-preset/src/css-modules.d.ts",
+        "packages/client/ui-agent-preset/src/index.ts",
+        "packages/client/ui-agent-preset/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u154b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-agent-preset",
+      "crate": "dsh-client-ui-agent-preset",
+      "target": "rust/crates/client/ui-agent-preset",
+      "target_scope": "rust/crates/client/ui-agent-preset/src/units/u154b",
+      "part": null,
+      "oracle_loc": 1799,
+      "unit_total_loc": 1799,
+      "oracle_files": [
+        "packages/client/ui-agent-preset/src/client/guide-locales.ts",
+        "packages/client/ui-agent-preset/src/client/index.ts",
+        "packages/client/ui-agent-preset/src/client/locales.ts",
+        "packages/client/ui-agent-preset/src/client/seat-store.ts",
+        "packages/client/ui-agent-preset/src/client/section-store.ts",
+        "packages/client/ui-agent-preset/src/client/settings-store.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u155a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings",
+      "crate": "dsh-client-ui-settings",
+      "target": "rust/crates/client/ui-settings",
+      "target_scope": "rust/crates/client/ui-settings/src/units/u155a",
+      "part": null,
+      "oracle_loc": 1103,
+      "unit_total_loc": 1151,
+      "oracle_files": [
+        "packages/client/ui-settings/src/client/config-form-types.ts",
+        "packages/client/ui-settings/src/client/config-form.ts",
+        "packages/client/ui-settings/src/client/contract/slots.ts",
+        "packages/client/ui-settings/src/client/developer-tools.ts",
+        "packages/client/ui-settings/src/client/index.ts",
+        "packages/client/ui-settings/src/client/schema.ts",
+        "packages/client/ui-settings/src/client/settings-mirror.ts",
+        "packages/client/ui-settings/src/css-modules.d.ts",
+        "packages/client/ui-settings/src/developer-tools-settings.ts",
+        "packages/client/ui-settings/src/index.ts",
+        "packages/client/ui-settings/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u155a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-models",
+      "crate": "dsh-client-ui-settings-models",
+      "target": "rust/crates/client/ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u155a",
+      "part": 2,
+      "oracle_loc": 48,
+      "unit_total_loc": 1151,
+      "oracle_files": [
+        "packages/client/ui-settings-models/src/css-modules.d.ts",
+        "packages/client/ui-settings-models/src/index.ts",
+        "packages/client/ui-settings-models/src/onboarding-copy.ts",
+        "packages/client/ui-settings-models/src/types.ts",
+        "packages/client/ui-settings-models/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u155b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-models",
+      "crate": "dsh-client-ui-settings-models",
+      "target": "rust/crates/client/ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u155b",
+      "part": 2,
+      "oracle_loc": 1950,
+      "unit_total_loc": 1950,
+      "oracle_files": [
+        "packages/client/ui-settings-models/src/client/ApiKeyInput.tsx",
+        "packages/client/ui-settings-models/src/client/CustomProviderCard.tsx",
+        "packages/client/ui-settings-models/src/client/DeepSeekModelsEditor.tsx",
+        "packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.module.css",
+        "packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.tsx",
+        "packages/client/ui-settings-models/src/client/EditorFooter.tsx",
+        "packages/client/ui-settings-models/src/client/ModelInputTypes.tsx",
+        "packages/client/ui-settings-models/src/client/ModelReasoningEfforts.tsx",
+        "packages/client/ui-settings-models/src/client/ModelRow.tsx",
+        "packages/client/ui-settings-models/src/client/OnboardingModal.module.css",
+        "packages/client/ui-settings-models/src/client/OnboardingModal.tsx",
+        "packages/client/ui-settings-models/src/client/RetryPolicyEditor.tsx",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.module.css"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u155c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-models",
+      "crate": "dsh-client-ui-settings-models",
+      "target": "rust/crates/client/ui-settings-models",
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u155c",
+      "part": 2,
+      "oracle_loc": 1204,
+      "unit_total_loc": 1204,
+      "oracle_files": [
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx",
+        "packages/client/ui-settings-models/src/client/apiKey.ts",
+        "packages/client/ui-settings-models/src/client/index.ts",
+        "packages/client/ui-settings-models/src/client/operations.ts",
+        "packages/client/ui-settings-models/src/client/protocol-label.ts",
+        "packages/client/ui-settings-models/src/client/protocol-rules.ts",
+        "packages/client/ui-settings-models/src/client/schema-operations.ts",
+        "packages/client/ui-settings-models/src/client/slot-contract.ts",
+        "packages/client/ui-settings-models/src/client/store.ts",
+        "packages/client/ui-settings-models/src/client/useModelRows.ts",
+        "packages/client/ui-settings-models/src/client/welcome-store.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u158a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-general",
+      "crate": "dsh-client-ui-settings-general",
+      "target": "rust/crates/client/ui-settings-general",
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158a",
+      "part": null,
+      "oracle_loc": 107,
+      "unit_total_loc": 1411,
+      "oracle_files": [
+        "packages/client/ui-settings-general/src/css-modules.d.ts",
+        "packages/client/ui-settings-general/src/index.ts",
+        "packages/client/ui-settings-general/src/types.ts",
+        "packages/client/ui-settings-general/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u158b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-general",
+      "crate": "dsh-client-ui-settings-general",
+      "target": "rust/crates/client/ui-settings-general",
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158b",
+      "part": null,
+      "oracle_loc": 1775,
+      "unit_total_loc": 1775,
+      "oracle_files": [
+        "packages/client/ui-settings-general/src/client/CurrentVersionRow.module.css",
+        "packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx",
+        "packages/client/ui-settings-general/src/client/DesktopChannelRow.module.css",
+        "packages/client/ui-settings-general/src/client/DesktopChannelRow.tsx",
+        "packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.module.css",
+        "packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.tsx",
+        "packages/client/ui-settings-general/src/client/DeveloperToolsRow.module.css",
+        "packages/client/ui-settings-general/src/client/DeveloperToolsRow.tsx",
+        "packages/client/ui-settings-general/src/client/GeneralSection.module.css",
+        "packages/client/ui-settings-general/src/client/GeneralSection.tsx",
+        "packages/client/ui-settings-general/src/client/HostReleasePrompt.module.css",
+        "packages/client/ui-settings-general/src/client/HostReleasePrompt.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsDocumentAction.module.css",
+        "packages/client/ui-settings-general/src/client/SettingsDocumentAction.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+        "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsSectionView.tsx",
+        "packages/client/ui-settings-general/src/client/chrome.module.css",
+        "packages/client/ui-settings-general/src/client/chrome.tsx",
+        "packages/client/ui-settings-general/src/client/desktop-channel-source.ts",
+        "packages/client/ui-settings-general/src/client/desktop-update-source.ts",
+        "packages/client/ui-settings-general/src/client/index.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u158c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-general",
+      "crate": "dsh-client-ui-settings-general",
+      "target": "rust/crates/client/ui-settings-general",
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158c",
+      "part": null,
+      "oracle_loc": 763,
+      "unit_total_loc": 763,
+      "oracle_files": [
+        "packages/client/ui-settings-general/src/client/locales.ts",
+        "packages/client/ui-settings-general/src/client/settings-document-store.ts",
+        "packages/client/ui-settings-general/src/client/shell-contract.ts",
+        "packages/client/ui-settings-general/src/client/shell-store.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u159a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "crate": "dsh-client-ui-plugin-manager",
+      "target": "rust/crates/client/ui-plugin-manager",
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u159a",
+      "part": 1,
+      "oracle_loc": 2417,
+      "unit_total_loc": 2417,
+      "oracle_files": [
+        "packages/client/ui-plugin-manager/src/client/locales.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u159b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-shell",
+      "crate": "dsh-client-ui-settings-shell",
+      "target": "rust/crates/client/ui-settings-shell",
+      "target_scope": "rust/crates/client/ui-settings-shell/src/units/u159b",
+      "part": null,
+      "oracle_loc": 355,
+      "unit_total_loc": 1738,
+      "oracle_files": [
+        "packages/client/ui-settings-shell/src/client/ShellCard.tsx",
+        "packages/client/ui-settings-shell/src/client/index.ts",
+        "packages/client/ui-settings-shell/src/client/locales.ts",
+        "packages/client/ui-settings-shell/src/client/shell-card-controller.ts",
+        "packages/client/ui-settings-shell/src/css-modules.d.ts",
+        "packages/client/ui-settings-shell/src/index.ts",
+        "packages/client/ui-settings-shell/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u159b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-subagent",
+      "crate": "dsh-client-ui-settings-subagent",
+      "target": "rust/crates/client/ui-settings-subagent",
+      "target_scope": "rust/crates/client/ui-settings-subagent/src/units/u159b",
+      "part": null,
+      "oracle_loc": 1383,
+      "unit_total_loc": 1738,
+      "oracle_files": [
+        "packages/client/ui-settings-subagent/src/client/SubagentCard.module.css",
+        "packages/client/ui-settings-subagent/src/client/SubagentCard.tsx",
+        "packages/client/ui-settings-subagent/src/client/SubagentLimitsFields.module.css",
+        "packages/client/ui-settings-subagent/src/client/SubagentLimitsFields.tsx",
+        "packages/client/ui-settings-subagent/src/client/SubagentModelSelectionFields.module.css",
+        "packages/client/ui-settings-subagent/src/client/SubagentModelSelectionFields.tsx",
+        "packages/client/ui-settings-subagent/src/client/index.ts",
+        "packages/client/ui-settings-subagent/src/client/locales.ts",
+        "packages/client/ui-settings-subagent/src/client/subagent-card-controller.ts",
+        "packages/client/ui-settings-subagent/src/client/subagent-limits-card-controller.ts",
+        "packages/client/ui-settings-subagent/src/client/subagent-model-selection-card-controller.ts",
+        "packages/client/ui-settings-subagent/src/css-modules.d.ts",
+        "packages/client/ui-settings-subagent/src/index.ts",
+        "packages/client/ui-settings-subagent/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u160a",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u160a",
+      "part": 3,
+      "oracle_loc": 16,
+      "unit_total_loc": 16,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/css-modules.d.ts",
+        "packages/client/ui-schedule/src/index.ts",
+        "packages/client/ui-schedule/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u160b",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u160b",
+      "part": 3,
+      "oracle_loc": 1990,
+      "unit_total_loc": 1990,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/client/CalendarIcon.tsx",
+        "packages/client/ui-schedule/src/client/CatalogFeedback.tsx",
+        "packages/client/ui-schedule/src/client/ClockPicker.module.css",
+        "packages/client/ui-schedule/src/client/DatePicker.module.css",
+        "packages/client/ui-schedule/src/client/DeleteToast.tsx",
+        "packages/client/ui-schedule/src/client/NewSessionLimit.tsx",
+        "packages/client/ui-schedule/src/client/PickerPopover.module.css",
+        "packages/client/ui-schedule/src/client/PickerPopover.tsx",
+        "packages/client/ui-schedule/src/client/RecommendationArtwork.tsx",
+        "packages/client/ui-schedule/src/client/RuleSelectRow.tsx",
+        "packages/client/ui-schedule/src/client/ScheduleCreateCard.module.css",
+        "packages/client/ui-schedule/src/client/ScheduleCreateCard.tsx",
+        "packages/client/ui-schedule/src/client/ScheduleEmptyIllustration.tsx",
+        "packages/client/ui-schedule/src/client/ScheduleRecommendations.tsx",
+        "packages/client/ui-schedule/src/client/ScheduleTaskTab.tsx",
+        "packages/client/ui-schedule/src/client/ScheduleTaskTabTitle.tsx",
+        "packages/client/ui-schedule/src/client/ScheduleTurnCard.module.css",
+        "packages/client/ui-schedule/src/client/ScheduleTurnCard.tsx",
+        "packages/client/ui-schedule/src/client/SessionScheduleHover.tsx",
+        "packages/client/ui-schedule/src/client/SessionScheduleMark.module.css",
+        "packages/client/ui-schedule/src/client/SessionScheduleMark.tsx",
+        "packages/client/ui-schedule/src/client/TaskManagerIcon.tsx",
+        "packages/client/ui-schedule/src/client/TaskRuleControls.tsx",
+        "packages/client/ui-schedule/src/client/clear-ended.ts",
+        "packages/client/ui-schedule/src/client/definition.ts",
+        "packages/client/ui-schedule/src/client/editor-store.ts",
+        "packages/client/ui-schedule/src/client/recent-time-zones.ts",
+        "packages/client/ui-schedule/src/client/relative-clock.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u160c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-schedule",
+      "crate": "dsh-client-ui-schedule",
+      "target": "rust/crates/client/ui-schedule",
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u160c",
+      "part": 3,
+      "oracle_loc": 224,
+      "unit_total_loc": 1843,
+      "oracle_files": [
+        "packages/client/ui-schedule/src/client/session-link.ts",
+        "packages/client/ui-schedule/src/client/session-schedule-state.ts",
+        "packages/client/ui-schedule/src/client/task-record.ts",
+        "packages/client/ui-schedule/src/client/task-tab-target.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u160c",
+      "domain": [
+        "architecture-ui-settings"
+      ],
+      "oracle_package": "packages/client/ui-settings-web-search",
+      "crate": "dsh-client-ui-settings-web-search",
+      "target": "rust/crates/client/ui-settings-web-search",
+      "target_scope": "rust/crates/client/ui-settings-web-search/src/units/u160c",
+      "part": null,
+      "oracle_loc": 1619,
+      "unit_total_loc": 1843,
+      "oracle_files": [
+        "packages/client/ui-settings-web-search/src/client/WebSearchCard.module.css",
+        "packages/client/ui-settings-web-search/src/client/WebSearchCard.tsx",
+        "packages/client/ui-settings-web-search/src/client/index.ts",
+        "packages/client/ui-settings-web-search/src/client/locales.ts",
+        "packages/client/ui-settings-web-search/src/client/web-search-card-controller.ts",
+        "packages/client/ui-settings-web-search/src/css-modules.d.ts",
+        "packages/client/ui-settings-web-search/src/index.ts",
+        "packages/client/ui-settings-web-search/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u168a",
+      "domain": [
+        "architecture-ui-workspace"
+      ],
+      "oracle_package": "packages/client/ui-sidebar",
+      "crate": "dsh-client-ui-sidebar",
+      "target": "rust/crates/client/ui-sidebar",
+      "target_scope": "rust/crates/client/ui-sidebar/src/units/u168a",
+      "part": null,
+      "oracle_loc": 13,
+      "unit_total_loc": 290,
+      "oracle_files": [
+        "packages/client/ui-sidebar/src/css-modules.d.ts",
+        "packages/client/ui-sidebar/src/index.ts",
+        "packages/client/ui-sidebar/tsdown.config.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": false,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u168b",
+      "domain": [
+        "architecture-ui-workspace"
+      ],
+      "oracle_package": "packages/client/ui-sidebar",
+      "crate": "dsh-client-ui-sidebar",
+      "target": "rust/crates/client/ui-sidebar",
+      "target_scope": "rust/crates/client/ui-sidebar/src/units/u168b",
+      "part": null,
+      "oracle_loc": 1917,
+      "unit_total_loc": 1917,
+      "oracle_files": [
+        "packages/client/ui-sidebar/src/client/HeaderLeadingControls.module.css",
+        "packages/client/ui-sidebar/src/client/HeaderLeadingControls.tsx",
+        "packages/client/ui-sidebar/src/client/PanelIcon.tsx",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+        "packages/client/ui-sidebar/src/client/index.ts",
+        "packages/client/ui-sidebar/src/client/locales.ts",
+        "packages/client/ui-sidebar/src/client/panel-pins.ts",
+        "packages/client/ui-sidebar/src/client/scroll-handoff.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    },
+    {
+      "unit": "u168c",
+      "domain": [
+        "architecture-ui-workspace"
+      ],
+      "oracle_package": "packages/client/ui-sidebar",
+      "crate": "dsh-client-ui-sidebar",
+      "target": "rust/crates/client/ui-sidebar",
+      "target_scope": "rust/crates/client/ui-sidebar/src/units/u168c",
+      "part": null,
+      "oracle_loc": 282,
+      "unit_total_loc": 1338,
+      "oracle_files": [
+        "packages/client/ui-sidebar/src/client/contract/slots.ts"
+      ],
+      "integrated_head_path_exists": true,
+      "mod_rs_placeholder_at_integrated_head": true,
+      "evidence_epoch": "integrated-head 57a22bc1c9747bb065bf72aa8a7435697f503641"
+    }
+  ],
+  "notes": [
+    "target_scope is migration ownership, not proof of runtime composition.",
+    "mod_rs_placeholder_at_integrated_head marks explicit placeholder bodies or tiny placeholder scaffold at the integrated checkout.",
+    "u158a unit ownership is shared with unrelated packages in the packed migration manifest; inspect oracle_files for exact ownership."
+  ]
+}
