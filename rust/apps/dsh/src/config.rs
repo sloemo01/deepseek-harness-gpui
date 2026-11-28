@@ -73,7 +73,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<Command> 
         "profile \"desktop\" is managed exclusively by the native desktop application"
     );
     anyhow::ensure!(
-        profile == "web",
+        matches!(profile.as_str(), "web" | "headless"),
         "profile {profile:?} is not supported by the Rust Host yet"
     );
     Ok(Command::Serve {
@@ -127,13 +127,7 @@ mod tests {
 
     #[test]
     fn invalid_invocations_do_not_produce_boot_options() {
-        for input in [
-            &["--profile"][..],
-            &["--patch"],
-            &["--profile", "headless"],
-            &["desktop"],
-            &[],
-        ] {
+        for input in [&["--profile"][..], &["--patch"], &["desktop"], &[]] {
             assert!(args(input).is_err(), "{input:?}");
         }
         assert!(matches!(args(&["--help"]).unwrap(), Command::Help));
