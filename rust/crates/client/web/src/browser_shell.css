@@ -5782,6 +5782,333 @@ body {
 .dsh-riskActions .dsh-riskConfirm { min-width: 136px; border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-label-inverse); }
 .dsh-riskActions .dsh-riskConfirm:disabled { opacity: 0.45; cursor: default; }
 
+
+
+/* packages/client/ui-session-panel/src/client/SessionPanel.module.css and generic row chrome
+   (mechanically ported for the Rust browser session surface). */
+.cr-body,
+.sp-panel {
+  --panel-clear: 40px;
+  --panel-edge: 8px;
+  --panel-min-width: 300px;
+}
+
+.sp-asideSlot {
+  position: sticky;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 9;
+  height: 0;
+  margin-inline-end: calc(-1 * var(--dsh-chat-end-inset, 0px));
+  transition: margin-inline-end var(--dsh-chat-end-reserve-transition, 0s);
+  pointer-events: none;
+  --dsh-chat-aside-gutter: calc(
+    var(--dsh-chat-end-inset, 0px)
+    + max(0px, (100% - var(--dsh-chat-end-inset, 0px) - var(--dsh-chat-content-width, 100%)) / 2)
+  );
+}
+
+.sp-panel {
+  position: absolute;
+  top: 12px;
+  right: var(--panel-edge);
+  box-sizing: border-box;
+  width: clamp(
+    var(--panel-min-width),
+    calc(var(--dsh-chat-aside-gutter, 0px) - var(--panel-clear) - var(--panel-edge)),
+    360px
+  );
+  max-height: calc(var(--dsh-conversation-viewport-height, 100dvh) - var(--dsh-composer-height, 152px) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 6px calc(8px - 2px - var(--dsh-scrollbar-width, 0px)) 6px 8px;
+  border: 0;
+  border-right: 2px solid transparent;
+  border-radius: var(--dsw-radius-lg);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-elevation-panel);
+  pointer-events: auto;
+}
+
+.sp-panel[data-session-panel='overlay'] {
+  width: min(280px, calc(100% - 2 * var(--panel-edge)));
+  box-shadow: var(--dsw-elevation-prominent);
+}
+
+.sp-section {
+  position: relative;
+  padding: 4px 0 6px;
+}
+
+.sp-sectionHead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 0 6px;
+}
+
+.sp-sectionTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxs-12);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-sectionBody {
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-panel :where([data-session-panel-row]) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: var(--dsw-radius-sm);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xs-13);
+}
+
+.sp-panel :where([data-session-panel-row] > [data-row-part='body']) {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 28px;
+}
+
+.sp-panel :where([data-session-panel-row] [data-row-part='icon']) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+.sp-panel :where([data-session-panel-row] [data-row-part='icon']) svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sp-panel :where([data-session-panel-row] [data-row-part='content']) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.sp-rowName {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-rowParent {
+  flex: 1 1 0;
+  min-width: 5em;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
+}
+
+.sp-rowParent::before {
+  padding: 0 4px;
+  content: '·' / '';
+}
+
+.sp-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.sp-toggle[aria-expanded='true'] {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.sp-toggle[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+@media (hover: hover) {
+  .sp-toggle[aria-disabled='true']:hover {
+    background: transparent;
+  }
+
+  .sp-toggle:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .sp-toggle[aria-expanded='true']:hover {
+    background: var(--dsw-alias-interactive-bg-active);
+  }
+}
+
+.sp-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sp-toggleName {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* packages/client/ui-stats-pills/src/client/StatsPills.module.css (Rust browser keys). */
+.st-anchor {
+  flex: 0 0 auto;
+  font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 1px);
+  line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
+}
+
+.st-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 22px;
+  padding: 1px 8px;
+  border-radius: var(--dsw-radius-sm);
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.st-pill svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.st-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.st-sep {
+  color: var(--dsw-alias-separator-primary);
+  margin: 0 6px;
+}
+
+/* Minimal state-driven trajectory presentation using the typed transcript rows. */
+.tj-root {
+  display: flex;
+  flex: 1 0 auto;
+  min-height: auto;
+  flex-direction: column;
+  padding: 16px calc(var(--dsh-composer-side-clearance) + 16px);
+  box-sizing: border-box;
+}
+
+.tj-column {
+  width: 100%;
+  max-width: var(--dsh-chat-content-width);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tj-cell {
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  background: color-mix(in srgb, var(--dsw-alias-bg-base) 84%, transparent);
+  overflow: hidden;
+}
+
+.tj-cellHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 10px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+}
+
+.tj-index {
+  font-variant-numeric: tabular-nums;
+}
+
+.tj-kind {
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.tj-text {
+  margin: 0;
+  padding: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.tj-empty {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.cr-chatEmpty {
+  flex: 1 0 auto;
+  min-height: 1px;
+}
+
 /* packages/client/ui-chat/src/client/chat/ChatView.module.css (message column keys mechanically prefixed tm-). */
 .tm-column {
   position: relative;

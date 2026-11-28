@@ -59,6 +59,16 @@
       "de": "Angehalten",
       "ru": "Остановлено",
       "pt": "Parado"
+    },
+    "stats.counts": {
+      "zh": "{turns} 轮 {steps} 步",
+      "en": "{turns} turns {steps} steps",
+      "ja": "{turns}ターン {steps}ステップ",
+      "es": "{turns} turnos, {steps} pasos",
+      "fr": "{turns} tours, {steps} étapes",
+      "de": "{turns} Runden, {steps} Schritte",
+      "ru": "Ходов: {turns}, шагов: {steps}",
+      "pt": "{turns} turnos, {steps} etapas"
     }
   },
   "common": {
@@ -285,6 +295,26 @@
       "de": "Generierung stoppen",
       "ru": "Остановить генерацию",
       "pt": "Parar geração"
+    },
+    "session.hierarchy": {
+      "zh": "会话层级",
+      "en": "Session hierarchy",
+      "ja": "セッション階層",
+      "es": "Jerarquía de sesiones",
+      "fr": "Hiérarchie des sessions",
+      "de": "Sitzungshierarchie",
+      "ru": "Иерархия сеансов",
+      "pt": "Hierarquia de sessão"
+    },
+    "view.chat": {
+      "zh": "对话",
+      "en": "Chat",
+      "ja": "チャット",
+      "es": "Chat",
+      "fr": "Discussion",
+      "de": "Chat",
+      "ru": "Чат",
+      "pt": "Chat"
     }
   },
   "settings.agentPreset": {
@@ -3769,6 +3799,130 @@
       "de": "Nicht verfügbar",
       "ru": "Недоступно",
       "pt": "Indisponível"
+    }
+  },
+  "trajectory": {
+    "view.trajectory": {
+      "zh": "轨迹",
+      "en": "Trajectory",
+      "ja": "軌跡",
+      "es": "Trayectoria",
+      "fr": "Trajectoire",
+      "de": "Ausführungsverlauf",
+      "ru": "Траектория",
+      "pt": "Trajetória"
+    },
+    "empty": {
+      "zh": "暂无可显示的轨迹",
+      "en": "No trajectory entries yet",
+      "ja": "表示する軌跡はまだありません",
+      "es": "Aún no hay entradas de trayectoria",
+      "fr": "Aucune entrée de trajectoire pour le moment",
+      "de": "Noch keine Verlaufseinträge",
+      "ru": "Пока нет записей траектории",
+      "pt": "Ainda não há entradas de trajetória"
+    },
+    "kind.user": {
+      "zh": "用户",
+      "en": "User",
+      "ja": "ユーザー",
+      "es": "Usuario",
+      "fr": "Utilisateur",
+      "de": "Benutzer",
+      "ru": "Пользователь",
+      "pt": "Usuário"
+    },
+    "kind.assistant": {
+      "zh": "助手",
+      "en": "Assistant",
+      "ja": "アシスタント",
+      "es": "Asistente",
+      "fr": "Assistant",
+      "de": "Assistent",
+      "ru": "Ассистент",
+      "pt": "Assistente"
+    },
+    "kind.tool": {
+      "zh": "工具",
+      "en": "Tool",
+      "ja": "ツール",
+      "es": "Herramienta",
+      "fr": "Outil",
+      "de": "Werkzeug",
+      "ru": "Инструмент",
+      "pt": "Ferramenta"
+    }
+  },
+  "sessionPanel": {
+    "panel.name": {
+      "zh": "会话面板",
+      "en": "Session panel",
+      "ja": "セッションパネル",
+      "es": "Panel de la sesión",
+      "fr": "Panneau de session",
+      "de": "Sitzungsbereich",
+      "ru": "Панель сеанса",
+      "pt": "Painel da sessão"
+    },
+    "toggle.show": {
+      "zh": "显示会话面板",
+      "en": "Show session panel",
+      "ja": "セッションパネルを表示",
+      "es": "Mostrar el panel de la sesión",
+      "fr": "Afficher le panneau de session",
+      "de": "Sitzungsbereich anzeigen",
+      "ru": "Показать панель сеанса",
+      "pt": "Mostrar painel da sessão"
+    },
+    "toggle.hide": {
+      "zh": "隐藏会话面板",
+      "en": "Hide session panel",
+      "ja": "セッションパネルを非表示",
+      "es": "Ocultar el panel de la sesión",
+      "fr": "Masquer le panneau de session",
+      "de": "Sitzungsbereich ausblenden",
+      "ru": "Скрыть панель сеанса",
+      "pt": "Ocultar painel da sessão"
+    },
+    "toggle.unavailable": {
+      "zh": "切换到「对话」视图后可显示会话面板",
+      "en": "Switch to the Chat view to show the session panel",
+      "ja": "「チャット」ビューに切り替えるとセッションパネルを表示できます",
+      "es": "Cambia a la vista Chat para mostrar el panel de la sesión",
+      "fr": "Passez à la vue Discussion pour afficher le panneau de session",
+      "de": "Wechseln Sie zur Ansicht „Chat“, um den Sitzungsbereich anzuzeigen",
+      "ru": "Переключитесь на вид «Чат», чтобы показать панель сеанса",
+      "pt": "Mude para a visualização Chat para mostrar o painel da sessão"
+    },
+    "section.environment": {
+      "zh": "环境",
+      "en": "Environment",
+      "ja": "環境",
+      "es": "Entorno",
+      "fr": "Environnement",
+      "de": "Umgebung",
+      "ru": "Среда",
+      "pt": "Ambiente"
+    },
+    "project.label": {
+      "zh": "工作目录",
+      "en": "Working folder",
+      "ja": "作業フォルダー",
+      "es": "Carpeta de trabajo",
+      "fr": "Dossier de travail",
+      "de": "Arbeitsordner",
+      "ru": "Рабочая папка",
+      "pt": "Pasta de trabalho"
+    },
+    "project.actions": {
+      "zh": "工作目录操作",
+      "en": "Working folder actions",
+      "ja": "作業フォルダーの操作",
+      "es": "Acciones de la carpeta de trabajo",
+      "fr": "Actions sur le dossier de travail",
+      "de": "Aktionen für den Arbeitsordner",
+      "ru": "Действия с рабочей папкой",
+      "pt": "Ações da pasta de trabalho"
     }
   }
 }
