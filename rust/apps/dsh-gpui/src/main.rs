@@ -12,7 +12,7 @@ mod terminal;
 mod workspace_files;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
@@ -84,11 +84,11 @@ use dsh_client_ui_chat::units::u115a::stats_pills::{
     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
     activity_pill_model, apply_stats_pill_gesture, decode_session_stats, decode_token_usage,
-    derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, render_stats_pills,
-    session_stats_projection, token_usage_projection, usage_pill_model,
+    derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, session_stats_projection,
+    stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
 };
 use dsh_client_ui_chat::units::u115a::transcript::{
-    CompactionRowBinding, Row, SystemPromptInteraction, TurnTailInteraction,
+    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
     browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
     render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
 };
@@ -101,11 +101,11 @@ use dsh_client_ui_chat::units::u120a::{
     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
 };
 use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_running_status};
-use dsh_client_ui_conversation::units::u117a::InputSubmitMode;
 use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+use dsh_client_ui_conversation::units::u117a::{InputPhase, InputSubmitMode};
 use dsh_client_ui_conversation::units::u117b::view_binding::{
     ComposerSubmitGesture, resolve_submit_mode,
 };
@@ -114,7 +114,10 @@ use dsh_client_ui_conversation::units::u117c::{
     ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
     render_workspace_chip,
 };
-use dsh_client_ui_conversation::units::u121b::hub::decode_inbox_projection;
+use dsh_client_ui_conversation::units::u119c::{
+    InputBar, InputBarEvent, InputBarFacts, InputBarProps, InputBarSlot, InputBarVariant,
+};
+use dsh_client_ui_conversation::units::u121b::hub::{HubQueuedMessage, decode_inbox_projection};
 use dsh_client_ui_conversation::units::u121c::{
     CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
 };
@@ -124,6 +127,7 @@ use dsh_client_ui_entry_customization::units::u139c::{
     self as entry_customization, Entry as SidebarMenuEntry, EntryFocusHandles, EntryIconRequest,
     EntryMenuFocusHandles, Region as EntryRegion,
 };
+use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_trigger};
 use dsh_client_ui_open_in_app::units::u169a::{
     applications::app_label_key,
     locales::message as open_in_app_message,
@@ -155,7 +159,7 @@ use dsh_client_ui_settings_account::units::u152c::links::{
 use dsh_client_ui_settings_account::units::u152c::locales::copy as account_copy;
 use dsh_client_ui_settings_general::units::u158a::types::{
     BridgeReply, DesktopChannelBridge, DesktopChannelState, DesktopUpdateBridge,
-    DesktopUpdatePresentation, Unsubscribe,
+    DesktopUpdatePhase, DesktopUpdatePresentation, Unsubscribe,
 };
 use dsh_client_ui_settings_general::units::u158a::{
     self as settings_shell, ConnectionIndicatorState, DesktopUpdateView, SettingsDocumentState,
@@ -225,6 +229,9 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
     terminal_copy, terminal_cursor_colors, terminal_row_styled_text, terminal_row_window,
     terminal_status, terminal_visible_rows,
 };
+use dsh_client_ui_skill::units::u154c::row::{
+    ResultBlock as SkillResultBlock, SkillCall, SkillRow, ToolError as SkillToolError,
+};
 use dsh_client_ui_theme::units::u138a::{FontRole, ThemeRuntime, ThemeSettings, ThemeSnapshot};
 use dsh_client_ui_theme::units::u138b::{
     AppearanceRow as ThemeAppearanceRow, FontSettingsGroup,
@@ -262,11 +269,11 @@ use dsh_ui_prelude::components::{
 };
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    self, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity, ExternalPaths,
-    FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent, ListAlignment,
-    ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollHandle,
-    SharedString, Subscription, Task, Timer, Window, actions, anchored, deferred, div,
-    linear_color_stop, linear_gradient, point, prelude::*, px, relative,
+    self, AnyElement, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity,
+    ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent,
+    ListAlignment, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ScrollHandle, SharedString, Styled, Subscription, Task, Timer, Window, actions, anchored,
+    deferred, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
 use dsh_ui_prelude::layout::{self, SidebarPresentation};
 use dsh_ui_prelude::locale::ns;
@@ -526,7 +533,9 @@ enum NativeTurnEndReason {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CompletedTurnEvidence {
+    turn: u64,
     seq: u64,
+    start_seq: Option<u64>,
     start_time_ms: Option<i64>,
     end_time_ms: i64,
     reason: Option<NativeTurnEndReason>,
@@ -552,6 +561,7 @@ fn completed_turn_evidence(entries: &[api::SessionEventLikeEntry]) -> Vec<Comple
 
     #[derive(Default)]
     struct OpenTurn {
+        start_seq: Option<u64>,
         start_time_ms: Option<i64>,
         end: Option<CompletedTurnEvidence>,
     }
@@ -571,11 +581,14 @@ fn completed_turn_evidence(entries: &[api::SessionEventLikeEntry]) -> Vec<Comple
         });
         match event.event_type.as_str() {
             "turn/start" if evidence.start_time_ms.is_none() => {
+                evidence.start_seq = Some(event.seq.max(0) as u64);
                 evidence.start_time_ms = Some(event.time);
             }
             "turn/end" if evidence.end.is_none() => {
                 evidence.end = Some(CompletedTurnEvidence {
+                    turn,
                     seq: event.seq.max(0) as u64,
+                    start_seq: evidence.start_seq,
                     start_time_ms: evidence.start_time_ms,
                     end_time_ms: event.time,
                     reason: native_turn_end_reason(&event.data),
@@ -616,7 +629,70 @@ fn project_turn_tail_rows(entries: &[api::SessionEventLikeEntry]) -> Vec<Row> {
     rows
 }
 
-fn completed_turn_rows(turns: &[CompletedTurnEvidence], locale: Locale) -> Vec<Row> {
+fn skill_error_from_metadata(metadata: Option<&str>) -> Option<SkillToolError> {
+    let value = serde_json::from_str::<Value>(metadata?).ok()?;
+    let error = value.get("error")?.as_object()?;
+    Some(SkillToolError {
+        name: error.get("name")?.as_str()?.to_owned(),
+        code: error.get("code")?.as_str()?.to_owned(),
+    })
+}
+
+/// Rebuild the exact keyed skill payload retained by the flat transcript row.
+fn skill_call_from_tool_row(row: &Row) -> Option<SkillCall> {
+    let Row::Tool {
+        call_id,
+        name,
+        phase,
+        args_raw,
+        result_content,
+        is_error,
+        metadata,
+        ..
+    } = row
+    else {
+        return None;
+    };
+    if name != "skill" {
+        return None;
+    }
+    let args_raw = (!args_raw.is_empty()).then(|| args_raw.clone());
+    match phase.as_str() {
+        "preparing" => Some(SkillCall::Preparing),
+        "result" => {
+            let content = result_content
+                .iter()
+                .map(|part| {
+                    if part.get("type").and_then(Value::as_str) == Some("text") {
+                        if let Some(text) = part.get("text").and_then(Value::as_str) {
+                            return SkillResultBlock::Text(text.to_owned());
+                        }
+                    }
+                    SkillResultBlock::StructuredJson(
+                        serde_json::to_string_pretty(part).unwrap_or_else(|_| "null".into()),
+                    )
+                })
+                .collect();
+            Some(SkillCall::Settled {
+                call_id: call_id.clone(),
+                args_raw,
+                is_error: *is_error,
+                error: skill_error_from_metadata(metadata.as_deref()),
+                content,
+            })
+        }
+        _ => Some(SkillCall::Started {
+            call_id: call_id.clone(),
+            args_raw,
+        }),
+    }
+}
+
+fn completed_turn_rows(
+    turns: &[CompletedTurnEvidence],
+    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+    locale: Locale,
+) -> Vec<Row> {
     turns
         .iter()
         .filter_map(|turn| {
@@ -642,13 +718,31 @@ fn completed_turn_rows(turns: &[CompletedTurnEvidence], locale: Locale) -> Vec<R
             } else {
                 chat_t(locale, "message.turnProcess.took")
             };
+            let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
             Some(Row::TurnStatus {
                 seq: turn.seq,
                 label,
                 duration,
+                message_count: facts.map(|facts| facts.message_count),
+                tool_call_count: facts.map(|facts| facts.tool_call_count),
+                subagent_count: facts.map(|facts| facts.subagent_count),
             })
         })
         .collect()
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeCommandInputDescriptor {
+    hint: String,
+    #[serde(default)]
+    attachments: bool,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeCommandDescriptor {
+    name: String,
+    description: String,
+    input: Option<NativeCommandInputDescriptor>,
 }
 
 #[derive(Default)]
@@ -2975,13 +3069,15 @@ struct HarnessShell {
     right_tab_drag: Option<RightTabDrag>,
     right_strip_scrolls: HashMap<String, ScrollHandle>,
     last_viewport: f32,
-    composer: Entity<ComposerInput>,
+    composer: Entity<InputBar>,
     composer_placeholder_mode: ComposerPlaceholderMode,
     composer_submitting: bool,
     composer_submit_gate: Rc<Cell<bool>>,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
+    command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
+    command_catalog_loading: BTreeSet<String>,
     context_meter: ContextMeterState,
     context_meter_dispatch: ContextMeterDispatch,
     running_clock_active: Cell<bool>,
@@ -3042,6 +3138,8 @@ struct HarnessShell {
     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
     system_prompt_open_rows: RefCell<BTreeSet<String>>,
+    process_open_rows: RefCell<VecDeque<String>>,
+    skill_rows: BTreeMap<String, Entity<SkillRow>>,
     sidebar_scroll: ScrollHandle,
     _central_effects: CentralWorkflowEffects,
     central_engine: CentralConversationEngine,
@@ -3320,28 +3418,66 @@ impl HarnessShell {
             cx.notify();
         });
         let composer_submit_gate = Rc::new(Cell::new(true));
-        let composer_submit_gate_input = composer_submit_gate.clone();
-        let composer = cx.new(move |cx| {
-            let mut input = ComposerInput::new(
-                Draft::new(""),
-                cx.t(ns::CONVERSATION, "placeholder.hero"),
+        let initial_placeholder = cx.t(ns::CONVERSATION, "placeholder.hero");
+        let composer = cx.new(|cx| {
+            InputBar::new(
+                InputBarProps {
+                    facts: InputBarFacts {
+                        live_input: true,
+                        live_keyboard: true,
+                        live_actions: true,
+                        owner_placeholder: Some(initial_placeholder.clone()),
+                        uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+                        column_width: 1_000.0,
+                        ..InputBarFacts::default()
+                    },
+                    variant: InputBarVariant::Hero,
+                    language: cx.global::<Catalog>().locale().code().into(),
+                    render_slot: None,
+                },
+                window,
                 cx,
-            );
-            // The oracle's editable gate is lock/machine-phase state, not draft
-            // emptiness: empty Enter reaches the input machine, whose own rules
-            // make it a no-op, and attachment-capable embeddings may submit an
-            // otherwise empty draft. This direct shell owns empty rejection in
-            // submit_composer and supplies the live machine-freeze gate here.
-            let submit_gate = composer_submit_gate_input.clone();
-            input.set_can_submit(move |_| submit_gate.get());
-            input
+            )
         });
-        let composer_focus = composer.read(cx).focus_handle(cx);
+        let composer_focus = composer.read(cx).editor().read(cx).focus_handle(cx);
         window.focus(&composer_focus);
-        let composer_events = cx.subscribe(&composer, |this, _input, event, cx| {
-            if let ComposerInputEvent::Submit { modified } = event {
-                this.submit_composer(*modified, cx);
+        let composer_events = cx.subscribe(&composer, |this, _input, event, cx| match event {
+            InputBarEvent::DraftChanged(_) => cx.notify(),
+            InputBarEvent::Submit { draft, mode, .. } => {
+                let trimmed = draft.trim();
+                let command = trimmed
+                    .strip_prefix('/')
+                    .and_then(|line| line.split_whitespace().next())
+                    .and_then(|name| {
+                        let session_id = this.runtime.read(cx).active_session_id.clone()?;
+                        this.command_catalog
+                            .get(session_id.as_str())
+                            .and_then(|commands| {
+                                commands.iter().find(|command| command.name == name)
+                            })
+                            .cloned()
+                    });
+                if let Some(command) = command {
+                    let bare = trimmed == format!("/{}", command.name);
+                    if bare || command.input.is_some() {
+                        this.execute_command_line(trimmed.to_owned(), true, cx);
+                        return;
+                    }
+                }
+                this.submit_composer_admission(draft.clone(), *mode, cx);
             }
+            InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+            InputBarEvent::UploadsHeld(text) => {
+                let text = text.to_string();
+                this.runtime.update(cx, |runtime, cx| {
+                    runtime.error = Some(text);
+                    cx.notify();
+                });
+            }
+            InputBarEvent::Stop => this.stop_composer(cx),
+            InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+            InputBarEvent::ToggleCommandMenu => this.toggle_composer_command_menu(cx),
+            InputBarEvent::RequestWorkspace => {}
         });
         let workspace_view_store = WorkspaceViewStore::new();
         let workspace_snapshot = BrowserSnapshot {
@@ -4233,6 +4369,8 @@ impl HarnessShell {
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
+            command_catalog: BTreeMap::new(),
+            command_catalog_loading: BTreeSet::new(),
             context_meter: ContextMeterState::default(),
             context_meter_dispatch,
             running_clock_active: Cell::new(false),
@@ -4293,6 +4431,8 @@ impl HarnessShell {
             compaction_interactions: RefCell::new(BTreeMap::new()),
             compaction_cancellations: RefCell::new(BTreeMap::new()),
             system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+            process_open_rows: RefCell::new(VecDeque::new()),
+            skill_rows: BTreeMap::new(),
             sidebar_scroll: ScrollHandle::new(),
             _central_effects: central_effects,
             central_engine,
@@ -6901,7 +7041,7 @@ impl HarnessShell {
         if self.terminal_focus.contains_focused(window, cx) {
             return ShortcutRegion::Terminal;
         }
-        let composer_focus = self.composer.read(cx).focus_handle(cx);
+        let composer_focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
         if composer_focus.contains_focused(window, cx)
             || self.operation_focus.contains_focused(window, cx)
         {
@@ -7919,15 +8059,17 @@ impl HarnessShell {
                             .filter_map(|path| format_mention(path, ReferenceKind::File, true))
                             .collect();
                         if !mentions.is_empty() {
-                            this.composer.update(cx, |input, cx| {
-                                let mut draft = input.draft().text().to_owned();
-                                for mention in mentions {
-                                    if !draft.is_empty() && !draft.ends_with([' ', '\n']) {
-                                        draft.push(' ');
+                            this.composer.update(cx, |bar, cx| {
+                                bar.editor().update(cx, |input, cx| {
+                                    let mut draft = input.draft().text().to_owned();
+                                    for mention in mentions {
+                                        if !draft.is_empty() && !draft.ends_with([' ', '\n']) {
+                                            draft.push(' ');
+                                        }
+                                        draft.push_str(&mention);
                                     }
-                                    draft.push_str(&mention);
-                                }
-                                input.set_draft(Draft::new(draft.as_str()), cx);
+                                    input.set_draft(Draft::new(draft.as_str()), cx);
+                                });
                             });
                         }
                         this.refresh_workspace(cx);
@@ -8078,7 +8220,7 @@ impl HarnessShell {
         self.usage_open_turns.clear();
         self.copied_turn = None;
         let previous_draft = if draft_prompt.is_some() {
-            Some(self.composer.read(cx).draft().text().to_owned())
+            Some(self.composer_draft_text(cx))
         } else {
             None
         };
@@ -8116,9 +8258,10 @@ impl HarnessShell {
     ) {
         if clear_previous_draft {
             self.composer_placeholder_mode = ComposerPlaceholderMode::Hero;
-            self.composer.update(cx, |input, cx| {
-                input.set_draft(Draft::new(""), cx);
-                input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.hero"), cx);
+            self.composer.update(cx, |bar, cx| {
+                bar.editor().update(cx, |input, cx| {
+                    input.set_draft(Draft::new(""), cx);
+                });
             });
         }
         let (sessions, workspaces, active_session, terminals) = {
@@ -8188,8 +8331,10 @@ impl HarnessShell {
                             draft.push('\n');
                         }
                         draft.push_str(&prompt);
-                        let _ = composer_entity.update(cx, |input, cx| {
-                            input.set_draft(Draft::new(&draft), cx);
+                        let _ = composer_entity.update(cx, |bar, cx| {
+                            bar.editor().update(cx, |input, cx| {
+                                input.set_draft(Draft::new(&draft), cx);
+                            });
                         });
                     }
                 }
@@ -9139,7 +9284,7 @@ impl HarnessShell {
 
     fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
         self.reset_session(cx);
-        let focus = self.composer.read(cx).focus_handle(cx);
+        let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
         window.focus(&focus);
         cx.notify();
     }
@@ -9210,11 +9355,309 @@ impl HarnessShell {
         .detach();
     }
 
-    fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
-        if self.composer_submitting {
+    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
             return;
         }
-        let draft_text = self.composer.read(cx).draft().text().to_owned();
+        self.command_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<Vec<NativeCommandDescriptor>>(
+                    "commands/list",
+                    json!({ "agentId": session_id }),
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.command_catalog_loading.remove(&key);
+                match result {
+                    Ok(commands) => {
+                        this.command_catalog.insert(key, commands);
+                    }
+                    Err(error) => {
+                        this.command_catalog.insert(key, Vec::new());
+                        this.runtime.update(cx, |runtime, cx| {
+                            runtime.error = Some(error.to_string());
+                            cx.notify();
+                        });
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn replace_composer_span(
+        &mut self,
+        start: usize,
+        end: usize,
+        replacement: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let mut draft = self.composer_draft_text(cx);
+        if start > end
+            || end > draft.len()
+            || !draft.is_char_boundary(start)
+            || !draft.is_char_boundary(end)
+        {
+            return;
+        }
+        draft.replace_range(start..end, replacement);
+        self.composer.update(cx, |bar, cx| {
+            bar.editor().update(cx, |input, cx| {
+                input.set_draft(Draft::new(&draft), cx);
+            });
+        });
+    }
+
+    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        if clear_draft {
+            self.composer.update(cx, |bar, cx| {
+                bar.editor().update(cx, |input, cx| {
+                    input.set_draft(Draft::new(""), cx);
+                });
+            });
+        }
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            if let Err(error) = session.command(line).await {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(error.to_string());
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn pick_command_candidate(
+        &mut self,
+        command: NativeCommandDescriptor,
+        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        cx: &mut Context<Self>,
+    ) {
+        if command.input.is_some() {
+            self.replace_composer_span(
+                hit.span.start,
+                hit.span.end,
+                &format!("/{} ", command.name),
+                cx,
+            );
+        } else {
+            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+            self.execute_command_line(format!("/{}", command.name), false, cx);
+        }
+    }
+
+    fn command_menu_overlay(
+        &self,
+        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        commands: Vec<NativeCommandDescriptor>,
+        loading: bool,
+        shell: Entity<Self>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let locale = cx.global::<Catalog>().locale();
+        let query = hit.query.to_lowercase();
+        let mut rows: Vec<(NativeCommandDescriptor, String, String, Option<String>)> = commands
+            .into_iter()
+            .filter(|command| {
+                hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
+                    || command.input.is_none()
+            })
+            .map(|command| {
+                let localized = matches!(
+                    command.name.as_str(),
+                    "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+                );
+                let label = if localized {
+                    cx.t("command", &format!("label.{}", command.name))
+                        .to_string()
+                } else {
+                    command.name.clone()
+                };
+                let description = if localized {
+                    cx.t("command", &format!("description.{}", command.name))
+                        .to_string()
+                } else {
+                    command.description.clone()
+                };
+                let section = if hit.query.is_empty() {
+                    Some(
+                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+                            cx.t("command", "section.add").to_string()
+                        } else {
+                            cx.t("command", "section.commands").to_string()
+                        },
+                    )
+                } else {
+                    None
+                };
+                (command, label, description, section)
+            })
+            .filter(|(command, label, description, _)| {
+                query.is_empty()
+                    || command.name.to_lowercase().contains(&query)
+                    || label.to_lowercase().contains(&query)
+                    || description.to_lowercase().contains(&query)
+            })
+            .collect();
+        rows.sort_by_key(|(command, _, _, _)| {
+            if hit.query.is_empty() {
+                match command.name.as_str() {
+                    "file" => 0,
+                    "goal" => 1,
+                    "plan" => 2,
+                    "feedback" => 3,
+                    "compact" => 10,
+                    "permission" => 11,
+                    "model" => 12,
+                    "export" => 13,
+                    _ => 20,
+                }
+            } else {
+                0
+            }
+        });
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .overflow_hidden()
+            .max_h(px(400.0));
+        let mut last_section: Option<String> = None;
+        if loading && rows.is_empty() {
+            for width in [0.32_f32, 0.48] {
+                list = list.child(
+                    div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
+                        div()
+                            .h(px(18.0))
+                            .w(relative(width))
+                            .rounded(px(radius::XS))
+                            .bg(p.alias_bg_skeleton),
+                    ),
+                );
+            }
+        }
+        for (command, label, description, section) in rows {
+            if section.is_some() && section != last_section {
+                let first = last_section.is_none();
+                last_section = section.clone();
+                list = list.child(
+                    div()
+                        .flex_none()
+                        .min_h(px(23.0))
+                        .px(px(8.0))
+                        .pt(px(5.0))
+                        .pb(px(2.0))
+                        .when(!first, |row| row.mt(px(3.0)))
+                        .text_size(px(11.0))
+                        .line_height(px(16.0))
+                        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+                        .text_color(p.alias_label_tertiary)
+                        .child(section.unwrap_or_default()),
+                );
+            }
+            let row_command = command.clone();
+            let row_hit = hit.clone();
+            let row_shell = shell.clone();
+            let name = command.name.clone();
+            let alias = (!label.eq_ignore_ascii_case(&name)).then_some(name);
+            list = list.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "slash-command-{}",
+                        command.name
+                    )))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .w_full()
+                    .min_h(px(34.0))
+                    .px(px(8.0))
+                    .py(px(6.0))
+                    .rounded(px(radius::MD))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_label_primary)
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        cx.stop_propagation();
+                        let _ = row_shell.update(cx, |this, cx| {
+                            this.pick_command_candidate(row_command.clone(), row_hit.clone(), cx);
+                        });
+                    })
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(relative(0.4))
+                            .truncate()
+                            .whitespace_nowrap()
+                            .child(label),
+                    )
+                    .when_some(alias, |row, alias| {
+                        row.child(
+                            div()
+                                .flex_none()
+                                .max_w(relative(0.2))
+                                .truncate()
+                                .text_size(px(12.0))
+                                .line_height(px(18.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child(alias),
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_right()
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(description),
+                    ),
+            );
+        }
+        div()
+            .absolute()
+            .bottom_full()
+            .left_0()
+            .right_0()
+            .mb(px(4.0))
+            .p(px(4.0))
+            .rounded(px(radius::LG))
+            .bg(p.specific_menu)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .child(list)
+            .into_any_element()
+    }
+
+    fn composer_draft_text(&self, cx: &App) -> String {
+        self.composer
+            .read(cx)
+            .editor()
+            .read(cx)
+            .draft()
+            .text()
+            .to_owned()
+    }
+
+    fn steer_composer_queue(&mut self, cx: &mut Context<Self>) {
         let (running, subagent, session, queued) = match self.runtime.read(cx).session.as_ref() {
             Some(session) => {
                 let snapshot = session.snapshot();
@@ -9233,47 +9676,52 @@ impl HarnessShell {
             None => (false, None, None, Vec::new()),
         };
         let steering_available = composer_steering_available(subagent.as_ref());
-        // Empty-draft accelerated Enter is a queue gesture before it is a
-        // submission gesture. The oracle draws it only from authoritative
-        // next-turn rows; pending next-step steering rows are not flushable.
-        if accelerated
-            && draft_text.trim().is_empty()
-            && running
-            && steering_available
-            && !queued.is_empty()
-        {
-            let Some(session) = session else { return };
-            let runtime_entity = self.runtime.clone();
-            let steer_failed_text = cx.t(ns::CONVERSATION, "queue.steerFailed").to_string();
-            cx.spawn(async move |_, cx| {
-                for item in queued {
-                    match session
-                        .update_queue(api::MessageId::from(item.id), api::QueueAction::Steer)
-                        .await
-                    {
-                        Ok(_) => continue,
-                        Err(error)
-                            if error.code == "session/steer-unavailable"
-                                || error.code == "session/queue-item-not-found" =>
-                        {
-                            return;
-                        }
-                        Err(_) => {
-                            let _ = runtime_entity.update(cx, |runtime, cx| {
-                                runtime.error = Some(steer_failed_text.clone());
-                                cx.notify();
-                            });
-                            return;
-                        }
-                    }
-                }
-            })
-            .detach();
+        if !running || !steering_available || queued.is_empty() {
             return;
         }
-        let Some(body) = composer_submission_body(&draft_text) else {
-            return;
+        let Some(session) = session else { return };
+        let runtime_entity = self.runtime.clone();
+        let steer_failed_text = cx.t(ns::CONVERSATION, "queue.steerFailed").to_string();
+        cx.spawn(async move |_, cx| {
+            for item in queued {
+                match session
+                    .update_queue(api::MessageId::from(item.id), api::QueueAction::Steer)
+                    .await
+                {
+                    Ok(_) => continue,
+                    Err(error)
+                        if error.code == "session/steer-unavailable"
+                            || error.code == "session/queue-item-not-found" =>
+                    {
+                        return;
+                    }
+                    Err(_) => {
+                        let _ = runtime_entity.update(cx, |runtime, cx| {
+                            runtime.error = Some(steer_failed_text.clone());
+                            cx.notify();
+                        });
+                        return;
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+        let draft_text = self.composer_draft_text(cx);
+        let (running, subagent) = match self.runtime.read(cx).session.as_ref() {
+            Some(session) => {
+                let snapshot = session.snapshot();
+                (snapshot.running, snapshot.subagent)
+            }
+            None => (false, None),
         };
+        let steering_available = composer_steering_available(subagent.as_ref());
+        if accelerated && draft_text.trim().is_empty() {
+            self.steer_composer_queue(cx);
+            return;
+        }
         let preferred = busy_enter_preference(self.setting("ui-conversation", "busyEnter"));
         let gesture = if accelerated {
             ComposerSubmitGesture::Accelerated
@@ -9281,6 +9729,21 @@ impl HarnessShell {
             ComposerSubmitGesture::Enter
         };
         let input_mode = resolve_submit_mode(preferred, running, gesture, steering_available);
+        self.submit_composer_admission(draft_text, input_mode, cx);
+    }
+
+    fn submit_composer_admission(
+        &mut self,
+        draft_text: String,
+        input_mode: InputSubmitMode,
+        cx: &mut Context<Self>,
+    ) {
+        if self.composer_submitting {
+            return;
+        }
+        let Some(body) = composer_submission_body(&draft_text) else {
+            return;
+        };
         let prompt_mode = composer_prompt_mode(input_mode);
         let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
         let on_accept: api::session::AcceptCallback = Arc::new(move || {
@@ -9350,17 +9813,67 @@ impl HarnessShell {
             let _ = this.update(cx, |this, cx| {
                 this.composer_submitting = false;
                 this.composer_submit_gate.set(true);
-                if admitted && this.composer.read(cx).draft().text() == draft_text {
+                if admitted && this.composer_draft_text(cx) == draft_text {
                     this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
-                    composer.update(cx, |input, cx| {
-                        input.set_draft(Draft::new(""), cx);
-                        input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
+                    composer.update(cx, |bar, cx| {
+                        bar.editor().update(cx, |input, cx| {
+                            input.set_draft(Draft::new(""), cx);
+                        });
                     });
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            if let Err(error) = session.cancel().await {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(error.to_string());
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+        // Exact retry is owned by the input object model's empty submission path.
+        // Until that shell is installed the native bar does not advertise retry
+        // (`retry_available` remains false), so this event is unreachable.
+    }
+
+    fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+        let draft = self.composer_draft_text(cx);
+        if detect_trigger(
+            &draft,
+            draft.len(),
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
+        )
+        .is_some()
+        {
+            cx.notify();
+            return;
+        }
+        let mut next = draft;
+        if !next.is_empty() && !next.ends_with([' ', '\n']) {
+            next.push(' ');
+        }
+        next.push('/');
+        self.composer.update(cx, |bar, cx| {
+            bar.editor().update(cx, |input, cx| {
+                input.set_draft(Draft::new(&next), cx);
+            });
+        });
+        cx.notify();
     }
 
     fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
@@ -10499,6 +11012,22 @@ impl HarnessShell {
         list
     }
 
+    fn footer_connection_indicator(
+        &self,
+        cx: &App,
+    ) -> Option<dsh_client_ui_primitives::units::u131a::render::ConnectionIndicatorLabels> {
+        let locale = cx.global::<Catalog>().locale();
+        Some(
+            dsh_client_ui_primitives::units::u131a::render::ConnectionIndicatorLabels {
+                disconnected: settings_shell::copy(locale, "connection.error"),
+                connecting: settings_shell::copy(locale, "connection.connecting"),
+                recovered: settings_shell::copy(locale, "connection.connected"),
+                reconnect_action: settings_shell::copy(locale, "connection.reconnect"),
+                restart_action: settings_shell::copy(locale, "connection.restart"),
+            },
+        )
+    }
+
     fn settings_trigger(&self, wide: bool, cx: &App) -> Div {
         // Backend/session reachability is not the same fact as a settings
         // read failure. Once the typed Host client is installed the shell is
@@ -10642,14 +11171,64 @@ impl HarnessShell {
                         ),
                 )
                 .child(self.account_ui.read(cx).render_notices())
-                .child(
-                    div().flex().flex_none().items_center().gap(px(4.0)).child(
+                .child({
+                    let connected = self.runtime.read(cx).session_client.is_some();
+                    let indicator = if connected {
+                        None
+                    } else {
+                        self.connection_indicator
+                    };
+                    let installing = self
+                        .settings_desktop_update
+                        .presentation
+                        .as_ref()
+                        .is_some_and(|state| state.phase == DesktopUpdatePhase::Installing);
+                    let locale = cx.global::<Catalog>().locale();
+                    let mut footer = div().flex().flex_none().items_center().gap(px(4.0)).child(
                         div().flex().flex_1().min_w_0().child(
                             self.account_ui
                                 .update(cx, |ui, cx| ui.render_menu(window, cx)),
                         ),
-                    ),
-                )
+                    );
+                    if !installing {
+                        if let Some(state) = indicator {
+                            use dsh_client_ui_primitives::units::u131a::behavior::ConnectionIndicatorState as PrimitiveConnectionState;
+                            let primitive_state = match state {
+                                ConnectionIndicatorState::Connecting => PrimitiveConnectionState::Connecting,
+                                ConnectionIndicatorState::Disconnected => PrimitiveConnectionState::Disconnected,
+                                ConnectionIndicatorState::Recovered => PrimitiveConnectionState::Recovered,
+                            };
+                            let dispatch = self.settings_dispatch.clone();
+                            let reconnect: dsh_client_ui_primitives::units::u131a::render::UiAction =
+                                Rc::new(move |window, cx| {
+                                    dispatch(settings_shell::Gesture::Reconnect, window, cx);
+                                });
+                            if let Some(labels) = self.footer_connection_indicator(cx) {
+                                footer = footer.child(
+                                    dsh_client_ui_primitives::units::u131a::render::connection_indicator(
+                                        primitive_state,
+                                        &labels,
+                                        false,
+                                        reconnect,
+                                        cx,
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                    let desktop_hidden = indicator.is_some() && !installing;
+                    if let Some(update) = desktop_shell::views::render_desktop_update_indicator(
+                        true,
+                        desktop_hidden,
+                        &self.settings_desktop_update,
+                        locale,
+                        &self.settings_dispatch,
+                        cx,
+                    ) {
+                        footer = footer.child(update);
+                    }
+                    footer
+                })
         } else {
             div()
                 .flex()
@@ -13902,176 +14481,234 @@ impl HarnessShell {
         hero: bool,
         column: f32,
         transcript: &BrowserTranscriptSnapshot,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let popover_viewport = PopoverViewport::new(
-            f32::from(window.viewport_size().width),
-            f32::from(window.viewport_size().height),
-        );
-        let theme = cx.theme();
-        let p = theme.palette;
-        let token = theme.typography.composer();
-        let family = theme.typography.text_family.clone();
-        let shadow = theme.elevation_soft(p.alias_border_l2);
-        let empty = self.composer.read(cx).draft().text().is_empty();
-        let input = div()
-            .id("composer-input-surface")
-            .debug_selector(|| "composer-input-surface".into())
-            .relative()
-            .min_h(px(if hero {
-                cm::INPUT_MIN_HERO
-            } else {
-                cm::INPUT_MIN_DOCKED
-            }))
-            .max_h(px(cm::TEXT_MAX_HEIGHT))
-            .mr(px(cm::SCROLL_MARGIN_RIGHT))
-            .pt(px(cm::INPUT_PADDING.0))
-            .pr(px(cm::INPUT_PADDING.1))
-            .pl(px(cm::INPUT_PADDING.3))
-            .font_family(family)
-            .text_color(p.alias_label_primary)
-            .child(self.composer.clone());
-        let round = |id: &'static str, glyph: &'static str, bg, fg| {
-            div()
-                .id(id)
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(px(cm::ROUND_BUTTON))
-                .rounded(px(radius::PILL))
-                .cursor_pointer()
-                .bg(bg)
-                .child(icon(glyph).size(16.0).color(fg))
-        };
-        let send = round(
-            "composer-send",
-            "send-outline",
-            p.alias_button_info_fill,
-            p.alias_label_on_color,
-        )
-        .when(empty, |b| b.opacity(0.4).cursor_default())
-        .on_click(cx.listener(|this, _, window, cx| this.send(&SendMessage, window, cx)));
         let performance_mode = self
             .setting("ui-chat", "performanceUsage")
             .and_then(Value::as_str)
             .and_then(PerformanceUsageMode::parse)
             .unwrap_or_default();
         if self.composer_stats_mode != performance_mode {
-            // Compact replaces dialog pills with static readings. As in the
-            // oracle's component replacement, that transition discards open
-            // dialog state instead of restoring a stale dialog on the way back.
             self.composer_stats_mode = performance_mode;
             self.composer_stats_open = ComposerStatsOpen::default();
         }
-        let card = div()
-            .id("composer-card")
-            .debug_selector(|| "composer-card".into())
-            .flex()
-            .flex_col()
-            .gap(px(cm::CARD_GAP))
-            .w_full()
-            .max_w(px(cm::card_max_width(column)))
-            .pt(px(cm::CARD_PADDING_TOP))
-            .rounded(px(cm::CARD_RADIUS))
-            .bg(p.specific_input_major)
-            .shadow(shadow)
-            .text_size(px(token.size))
-            .line_height(px(token.line_height))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, _, window, cx| {
-                    let focus = this.composer.read(cx).focus_handle(cx);
-                    window.focus(&focus);
-                    cx.notify();
-                }),
-            )
-            .child(input)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(cm::ROW_GAP))
-                    .pt(px(cm::ROW_PADDING.0))
-                    .px(px(cm::ROW_PADDING.1))
-                    .pb(px(cm::ROW_PADDING.2))
-                    .child(round(
-                        "composer-add",
-                        "plus-outline",
-                        p.specific_selector,
-                        p.alias_label_primary,
-                    ))
-                    .child(send),
-            );
-        let (projections, session_connected) = {
-            let runtime = self.runtime.read(cx);
-            (runtime.composer_projections, runtime.session.is_some())
-        };
         let locale = cx.global::<Catalog>().locale();
+        let language = locale.code();
+        self.ensure_command_catalog(cx);
+        let draft = self.composer_draft_text(cx);
+        let (
+            projections,
+            session_present,
+            running,
+            subagent,
+            removed,
+            open_state,
+            pending_submissions,
+            queue_len,
+            pending_human_input,
+            retryable_failure,
+            plan_active,
+            has_goal,
+        ) = {
+            let runtime = self.runtime.read(cx);
+            let session_facts = runtime.session.as_ref().map(|session| {
+                let snapshot = session.snapshot();
+                let inbox = session
+                    .projections
+                    .get("inbox")
+                    .map(|inbox| decode_inbox_projection(&inbox));
+                let plan_active = session
+                    .projections
+                    .get("plan")
+                    .and_then(|plan| {
+                        let active = plan.get("active").and_then(Value::as_bool)?;
+                        let pending = plan
+                            .get("pending")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        Some(if pending { !active } else { active })
+                    })
+                    .unwrap_or(false);
+                (
+                    snapshot.running,
+                    snapshot.subagent,
+                    snapshot.removed,
+                    Some(snapshot.open_state),
+                    !snapshot.pending_submissions.is_empty(),
+                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+                    inbox.as_ref().is_some_and(|inbox| {
+                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+                    }),
+                    session
+                        .projections
+                        .get("conversationContinuation")
+                        .is_some(),
+                    plan_active,
+                    session
+                        .projections
+                        .get("goal")
+                        .is_some_and(|goal| !goal.is_null()),
+                )
+            });
+            match session_facts {
+                Some((
+                    running,
+                    subagent,
+                    removed,
+                    open_state,
+                    submission_pending,
+                    queue_len,
+                    pending_human_input,
+                    retryable_failure,
+                    plan_active,
+                    has_goal,
+                )) => (
+                    runtime.composer_projections,
+                    true,
+                    running,
+                    subagent,
+                    removed,
+                    open_state,
+                    submission_pending,
+                    queue_len,
+                    pending_human_input,
+                    retryable_failure,
+                    plan_active,
+                    has_goal,
+                ),
+                None => (
+                    runtime.composer_projections,
+                    false,
+                    false,
+                    None,
+                    false,
+                    None,
+                    false,
+                    0,
+                    false,
+                    false,
+                    false,
+                    false,
+                ),
+            }
+        };
+        let continuable_subagent = subagent
+            .as_ref()
+            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
         let stats: WindowStats = projections
             .session_stats
             .map(Into::into)
             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
-        let mode = performance_mode;
-        let activity = activity_pill_model(stats, mode, locale);
-        let usage = usage_pill_model(projections.token_usage.as_ref(), mode, locale);
-        let stat_entries = if !hero && session_connected {
-            render_stats_pills(
-                activity.as_ref(),
-                usage.as_ref(),
-                self.composer_stats_open,
-                &self.composer_stats_dispatch,
-                popover_viewport,
-                cx,
-            )
-        } else {
-            Vec::new()
+        let activity = (!hero && session_present)
+            .then(|| activity_pill_model(stats, performance_mode, locale))
+            .flatten();
+        let usage = (!hero && session_present)
+            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+            .flatten();
+        let placeholder_key = match self.composer_placeholder_mode {
+            ComposerPlaceholderMode::Hero => "placeholder.hero",
+            ComposerPlaceholderMode::Session => "placeholder.default",
         };
-        let meter = render_context_meter(
-            &self.context_meter,
-            locale.code(),
-            &self.context_meter_dispatch,
-            popover_viewport,
-            cx,
+        let facts = InputBarFacts {
+            live_input: session_present,
+            live_keyboard: session_present,
+            live_actions: session_present,
+            draft: draft.clone(),
+            draft_rev: 0,
+            attachment_count: 0,
+            queue_len,
+            phase: if self.composer_submitting {
+                InputPhase::Sending
+            } else {
+                InputPhase::Plain
+            },
+            claim: None,
+            inert: !session_present,
+            blocked: false,
+            removed,
+            running,
+            retryable_failure,
+            retry_available: false,
+            pending_human_input,
+            history_open: open_state == Some(api::OpenState::Open),
+            submission_pending: pending_submissions,
+            subagent: subagent.is_some(),
+            continuable_subagent,
+            plan_active,
+            has_goal,
+            command_menu_open: false,
+            enter_claimed: false,
+            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+            workspace_trigger_available: false,
+            workspace_picker_open: self.workspace_picker_open,
+            prompt_denied: false,
+            cancel_denied: false,
+            upload_denied: true,
+            file_intake_available: false,
+            uploads_pending: false,
+            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+            notice: None,
+            toast: None,
+            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+            session_present,
+            column_width: column,
+            user_width: None,
+            activity_expanded: false,
+            context_pressure: projections.context_pressure,
+            context_breakdown: projections.context_breakdown,
+        };
+        let trigger_hit = detect_trigger(
+            &draft,
+            draft.len(),
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
         );
-        let mut dock = div()
-            .id("composer-dock")
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(12.0))
-            .max_w_full()
-            .pt(px(4.0));
-        if !hero {
-            dock = dock.min_h(px(22.0));
-        }
-        for entry in stat_entries {
-            dock = dock.child(entry);
-        }
-        if let Some(meter) = meter {
-            dock = dock.child(meter);
-        }
-        let mut root = div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .w_full()
-            .child(
-                div()
-                    .flex()
-                    .justify_center()
-                    .w_full()
-                    .px(px(cm::SIDE_CLEARANCE))
-                    .pb(px(if hero { 0.0 } else { cm::DOCK_BOTTOM }))
-                    .child(card),
-            )
-            .child(dock);
-        if !hero {
-            root = root.pb(px(4.0));
-        }
-        root
+        let command_menu = trigger_hit
+            .filter(|hit| {
+                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+            })
+            .and_then(|hit| {
+                let session_id = self.runtime.read(cx).active_session_id.clone()?;
+                let key = session_id.as_str();
+                let loading = self.command_catalog_loading.contains(key);
+                let commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+                if !loading && commands.is_empty() {
+                    return None;
+                }
+                Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+            });
+        let command_menu = Rc::new(RefCell::new(command_menu));
+        let stats_renderer = stats_pills_dock_slot_renderer(
+            activity,
+            usage,
+            self.composer_stats_open,
+            self.composer_stats_dispatch.clone(),
+        );
+        self.composer.update(cx, |bar, cx| {
+            bar.update(
+                InputBarProps {
+                    facts,
+                    variant: if hero {
+                        InputBarVariant::Hero
+                    } else {
+                        InputBarVariant::Docked
+                    },
+                    language: language.into(),
+                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+                        if slot == InputBarSlot::Overlay && !locked {
+                            if let Some(menu) = command_menu.borrow_mut().take() {
+                                return Some(menu);
+                            }
+                        }
+                        stats_renderer(slot, locked, viewport, cx)
+                    })),
+                },
+                cx,
+            );
+        });
+        self.composer.clone()
     }
 
     fn terminal_header_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -14214,16 +14851,7 @@ impl HarnessShell {
             selected_session_blank,
             !snapshot.rows.is_empty(),
         );
-        if self.composer_placeholder_mode != desired_placeholder_mode {
-            self.composer_placeholder_mode = desired_placeholder_mode;
-            let key = match desired_placeholder_mode {
-                ComposerPlaceholderMode::Hero => "placeholder.hero",
-                ComposerPlaceholderMode::Session => "placeholder.default",
-            };
-            self.composer.update(cx, |input, cx| {
-                input.set_placeholder(cx.t(ns::CONVERSATION, key), cx)
-            });
-        }
+        self.composer_placeholder_mode = desired_placeholder_mode;
         let agent_preset_session = self.sync_agent_preset_current_session(cx);
         let seat_state = Self::agent_preset_seat_view_state(
             &self.agent_preset_seat_controller.store().snapshot(),
@@ -14433,10 +15061,17 @@ impl HarnessShell {
                 .into_any_element()
         } else {
             let width = conv::chat_content_width(column);
-            let mut terminal_rows = completed_turn_rows(&turn_statuses, chat_locale);
+            let mut terminal_rows =
+                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+            let mut turn_ranges = Vec::new();
             for row in &mut terminal_rows {
                 if let Row::TurnStatus { seq, .. } = row {
                     *seq *= 1024;
+                }
+            }
+            for turn in &turn_statuses {
+                if let Some(start) = turn.start_seq {
+                    turn_ranges.push((start.saturating_mul(1024), turn.seq.saturating_mul(1024)));
                 }
             }
             let browser_rows = browser_rows_tail_within(
@@ -14449,6 +15084,29 @@ impl HarnessShell {
             let mut base_rows = browser_rows;
             base_rows.extend(terminal_rows);
             base_rows.sort_by_key(Row::seq);
+            if !turn_ranges.is_empty() {
+                let session_prefix = compaction_session
+                    .as_ref()
+                    .map(|session| session.as_str().to_owned())
+                    .unwrap_or_else(|| "offline".to_owned());
+                let open_rows = self.process_open_rows.borrow();
+                base_rows.retain(|row| {
+                    let process = matches!(
+                        row,
+                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+                    );
+                    if !process {
+                        return true;
+                    }
+                    let seq = row.seq();
+                    turn_ranges.iter().all(|(start, end)| {
+                        if seq < *start || seq >= *end {
+                            return true;
+                        }
+                        open_rows.contains(&format!("{session_prefix}:turn:{end}"))
+                    })
+                });
+            }
             let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
             if live_open_state == Some(api::OpenState::Loading)
                 || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
@@ -14473,6 +15131,44 @@ impl HarnessShell {
                 self.transcript_limits.max_items,
                 self.transcript_limits.max_bytes,
             );
+            let transcript_session_key_for_skills = compaction_session
+                .as_ref()
+                .map(|session| session.as_str().to_owned())
+                .unwrap_or_else(|| "offline".to_owned());
+            let mut active_skill_keys = BTreeSet::new();
+            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+            for row in &transcript_rows {
+                let mut item = None;
+                if let Row::Tool {
+                    call_id,
+                    name,
+                    depth,
+                    ..
+                } = row
+                {
+                    if name == "skill" {
+                        if let Some(call) = skill_call_from_tool_row(row) {
+                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+                            active_skill_keys.insert(key.clone());
+                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+                            {
+                                let _ = existing.update(cx, |skill_row, cx| {
+                                    skill_row.update(&call, None, cx);
+                                });
+                                existing
+                            } else {
+                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+                                self.skill_rows.insert(key, entity.clone());
+                                entity
+                            };
+                            item = Some((entity, *depth));
+                        }
+                    }
+                }
+                skill_row_entities.push(item);
+            }
+            self.skill_rows
+                .retain(|key, _| active_skill_keys.contains(key));
             let compaction_available = session_connected && compaction_session.is_some();
             if let Some(session) = compaction_session.as_ref() {
                 let prefix = format!("{}:", session.as_str());
@@ -14605,6 +15301,7 @@ impl HarnessShell {
             let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
                 let turn_tail_interaction;
                 let system_prompt_interaction;
+                let process_interaction;
                 let row = if index < chat_row_count {
                     if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
                         let key = format!("{transcript_session_key}:{seq}");
@@ -14634,6 +15331,40 @@ impl HarnessShell {
                         system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
                     } else {
                         system_prompt_interaction = None;
+                    }
+                    let process_key = match &transcript_rows[index] {
+                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+                        _ => None,
+                    };
+                    if let Some(identity) = process_key {
+                        let key = format!("{transcript_session_key}:{identity}");
+                        let open = shell_entity
+                            .read(cx)
+                            .process_open_rows
+                            .borrow()
+                            .contains(&key);
+                        let entity = shell_entity.clone();
+                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+                            let _ = entity.update(cx, |this, cx| {
+                                let mut rows = this.process_open_rows.borrow_mut();
+                                if let Some(index) = rows.iter().position(|row| row == &key) {
+                                    rows.remove(index);
+                                } else {
+                                    rows.push_back(key.clone());
+                                }
+                                while rows.len() > 128 {
+                                    rows.pop_front();
+                                }
+                                drop(rows);
+                                cx.notify();
+                            });
+                        })
+                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+                    } else {
+                        process_interaction = None;
                     }
                     if let Row::TurnTail {
                         data,
@@ -14730,13 +15461,23 @@ impl HarnessShell {
                     } else {
                         turn_tail_interaction = None;
                     }
-                    render_row_with_interactions(
-                        &transcript_rows[index],
-                        compaction_bindings[index].as_ref(),
-                        turn_tail_interaction.as_ref(),
-                        system_prompt_interaction.as_ref(),
-                        cx,
-                    )
+                    if let Some((skill_entity, depth)) =
+                        skill_row_entities.get(index).cloned().flatten()
+                    {
+                        div()
+                            .pl(px((depth as f32) * 16.0))
+                            .child(skill_entity)
+                            .into_any_element()
+                    } else {
+                        render_row_with_interactions(
+                            &transcript_rows[index],
+                            compaction_bindings[index].as_ref(),
+                            turn_tail_interaction.as_ref(),
+                            system_prompt_interaction.as_ref(),
+                            process_interaction.as_ref(),
+                            cx,
+                        )
+                    }
                 } else if index - chat_row_count < workflow_row_count {
                     div()
                         .flex()
@@ -15984,11 +16725,13 @@ mod tests {
             this.runtime.update(cx, |runtime, _| {
                 runtime.active_session_id = Some(api::SessionId::new("test-session"));
             });
-            this.composer.update(cx, |input, cx| {
-                input.set_draft(
-                    Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
-                    cx,
-                );
+            this.composer.update(cx, |bar, cx| {
+                bar.editor().update(cx, |input, cx| {
+                    input.set_draft(
+                        Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
+                        cx,
+                    );
+                });
             });
             this.right_sidebar.update(cx, |view, _| {
                 if !view.controller.is_expanded() {

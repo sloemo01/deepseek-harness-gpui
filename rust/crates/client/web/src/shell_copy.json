@@ -3924,5 +3924,167 @@
       "ru": "Действия с рабочей папкой",
       "pt": "Ações da pasta de trabalho"
     }
+  },
+  "plan": {
+    "chip.label": {
+      "en": "Plan",
+      "zh": "计划",
+      "ja": "計画",
+      "es": "Planificar",
+      "fr": "Planifier",
+      "de": "Planen",
+      "ru": "План",
+      "pt": "Plano"
+    },
+    "preview.title": {
+      "en": "Plan",
+      "zh": "计划",
+      "ja": "計画",
+      "es": "Planificar",
+      "fr": "Planifier",
+      "de": "Planen",
+      "ru": "План",
+      "pt": "Plano"
+    },
+    "preview.document": {
+      "en": "Plan · Markdown",
+      "zh": "计划 · Markdown",
+      "ja": "計画 · Markdown",
+      "es": "Plano · Markdown",
+      "fr": "Plan · Markdown",
+      "de": "Plan · Markdown",
+      "ru": "План · Markdown",
+      "pt": "Plano · Markdown"
+    },
+    "preview.action": {
+      "en": "Open",
+      "zh": "打开",
+      "ja": "開く",
+      "es": "Abrir",
+      "fr": "Ouvrir",
+      "de": "Öffnen",
+      "ru": "Открыть",
+      "pt": "Abrir"
+    },
+    "preview.open": {
+      "en": "Open plan in sidebar",
+      "zh": "在侧边栏打开计划",
+      "ja": "サイドバーで計画を開く",
+      "es": "Plan abierto en la barra lateral",
+      "fr": "Plan ouvert dans la barre latérale",
+      "de": "Plan in der Seitenleiste öffnen",
+      "ru": "Открытая планировка в боковой панели",
+      "pt": "Abrir plano na barra lateral"
+    },
+    "preview.full": {
+      "en": "View full plan",
+      "zh": "查看全文",
+      "ja": "計画全体を表示",
+      "es": "Ver plano completo",
+      "fr": "Voir le forfait complet",
+      "de": "Vollständigen Plan anzeigen",
+      "ru": "Посмотреть полный план",
+      "pt": "Ver plano completo"
+    },
+    "preview.openNamed": {
+      "en": "Open plan: {title}",
+      "zh": "打开计划：{title}",
+      "ja": "計画を開く: {title}",
+      "es": "Plan abierto: {title}",
+      "fr": "Plan ouvert : {title}",
+      "de": "Offener Grundriss: {title}",
+      "ru": "Открытая планировка: {title}",
+      "pt": "Plano aberto: {title}"
+    },
+    "preview.loading": {
+      "en": "Loading plan…",
+      "zh": "正在读取计划…",
+      "ja": "計画を読み込み中…",
+      "es": "Cargando plan…",
+      "fr": "Plan de chargement…",
+      "de": "Ladeplan…",
+      "ru": "План загрузки…",
+      "pt": "Carregando plano…"
+    },
+    "preview.failed": {
+      "en": "Could not load plan",
+      "zh": "无法读取计划",
+      "ja": "計画を読み込めませんでした",
+      "es": "No se pudo cargar el plan",
+      "fr": "Impossible de charger le plan",
+      "de": "Plan konnte nicht geladen werden",
+      "ru": "Не удалось загрузить план",
+      "pt": "Não foi possível carregar o plano"
+    },
+    "preview.invalidAddress": {
+      "en": "Invalid plan address",
+      "zh": "计划地址无效",
+      "ja": "計画のアドレスが無効です",
+      "es": "Dirección del plan no válida",
+      "fr": "Adresse du forfait invalide",
+      "de": "Ungültige Planadresse",
+      "ru": "Неверный адрес плана",
+      "pt": "Endereço do plano inválido"
+    },
+    "preview.notFound": {
+      "en": "This plan was not found",
+      "zh": "未找到这份计划",
+      "ja": "この計画は見つかりませんでした",
+      "es": "Este plan no fue encontrado.",
+      "fr": "Ce plan n'a pas été trouvé",
+      "de": "Dieser Plan wurde nicht gefunden",
+      "ru": "Этот план не найден",
+      "pt": "Este plano não foi encontrado"
+    },
+    "preview.unavailable": {
+      "en": "Plan preview is unavailable",
+      "zh": "计划预览不可用",
+      "ja": "計画のプレビューを利用できません",
+      "es": "La vista previa del plan no está disponible",
+      "fr": "L'aperçu du plan n'est pas disponible",
+      "de": "Die Planvorschau ist nicht verfügbar",
+      "ru": "Предварительный просмотр плана недоступен.",
+      "pt": "A visualização do plano não está disponível"
+    },
+    "preview.expired": {
+      "en": "This temporary plan preview has expired. Reopen it from the pending review card.",
+      "zh": "临时计划预览已失效，请从仍在等待审批的卡片重新打开。",
+      "ja": "この一時的な計画プレビューは期限切れです。保留中のレビューカードから再度開いてください。",
+      "es": "Esta vista previa del plan temporal ha caducado. Vuelva a abrirlo desde la tarjeta de revisión pendiente.",
+      "fr": "Cet aperçu du plan temporaire a expiré. Rouvrez-le à partir de la carte de révision en attente.",
+      "de": "Diese temporäre Planvorschau ist abgelaufen. Öffnen Sie es erneut über die ausstehende Überprüfungskarte.",
+      "ru": "Срок действия этой временной предварительной версии плана истек. Откройте его снова из карточки ожидающего рассмотрения.",
+      "pt": "Esta visualização temporária do plano expirou. Reabra-o no cartão de revisão pendente."
+    },
+    "chip.on.aria": {
+      "en": "Plan mode on, press to turn off",
+      "zh": "计划模式已开启，按下关闭",
+      "ja": "計画モードはオンです。押すとオフになります",
+      "es": "Modo plan activado, presione para apagar",
+      "fr": "Mode Plan activé, appuyez pour désactiver",
+      "de": "Planmodus ein, zum Ausschalten drücken",
+      "ru": "Режим планирования включен. Нажмите, чтобы выключить.",
+      "pt": "Modo de planejamento ativado, pressione para desligar"
+    },
+    "chip.on.title": {
+      "en": "Plan mode on — click to turn off (/plan off)",
+      "zh": "计划模式已开启 — 点击关闭（/plan off）",
+      "ja": "計画モードはオンです — クリックでオフ (/plan off)",
+      "es": "Modo de planificación activado: haga clic para desactivar (/plan off)",
+      "fr": "Mode Plan activé — cliquez pour désactiver (/plan off)",
+      "de": "Planmodus ein – zum Ausschalten klicken (/plan off)",
+      "ru": "Режим планирования включен — нажмите, чтобы выключить (/plan off)",
+      "pt": "Modo de planejamento ativado – clique para desligar (/plan off)"
+    },
+    "chip.exitFailed": {
+      "en": "Failed to exit plan mode",
+      "zh": "退出计划模式失败",
+      "ja": "計画モードを終了できませんでした",
+      "es": "No se pudo salir del modo de plan",
+      "fr": "Échec de la sortie du mode Plan",
+      "de": "Der Planmodus konnte nicht beendet werden",
+      "ru": "Не удалось выйти из режима планирования.",
+      "pt": "Falha ao sair do modo de plano"
+    }
   }
 }

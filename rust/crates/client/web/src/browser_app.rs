@@ -111,9 +111,43 @@ fn gauge_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.4041 13.096C2.49514 12.187 1.87614 11.0288 1.62537 9.76798C1.37459 8.50716 1.50331 7.20028 1.99525 6.01261C2.48719 4.82494 3.32025 3.80981 4.3891 3.09557C5.45795 2.38134 6.71458 2.00008 8.0001 2C9.28563 2.00008 10.5423 2.38134 11.6111 3.09557C12.68 3.80981 13.513 4.82494 14.005 6.01261C14.4969 7.20028 14.6256 8.50716 14.3748 9.76798C14.1241 11.0288 13.5051 12.187 12.5961 13.096" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 8.49994L11.6114 4.88855" stroke="currentColor"></path><path d="M8 9.75C8.69036 9.75 9.25 9.19036 9.25 8.5C9.25 7.80964 8.69036 7.25 8 7.25C7.30964 7.25 6.75 7.80964 6.75 8.5C6.75 9.19036 7.30964 9.75 8 9.75Z" fill="currentColor"></path></svg> }
 }
 
+/// Exact oracle `ellipsis-outline` artwork (packages/client/ui-primitives/src/icons/artwork.ts):
+/// fill-only geometry, weight-independent, circles of radius 1 at x = 3/8/13.
 fn more_icon(size: u32) -> impl IntoView {
-    view! { <svg width=size height=size viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.2"></circle><circle cx="8" cy="8" r="1.2"></circle><circle cx="13" cy="8" r="1.2"></circle></svg> }
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 9C3.55228 9 4 8.55228 4 8C4 7.44772 3.55228 7 3 7C2.44772 7 2 7.44772 2 8C2 8.55228 2.44772 9 3 9Z" fill="currentColor"></path><path d="M8 9C8.55228 9 9 8.55228 9 8C9 7.44772 8.55228 7 8 7C7.44772 7 7 7.44772 7 8C7 8.55228 7.44772 9 8 9Z" fill="currentColor"></path><path d="M13 9C13.5523 9 14 8.55228 14 8C14 7.44772 13.5523 7 13 7C12.4477 7 12 7.44772 12 8C12 8.55228 12.4477 9 13 9Z" fill="currentColor"></path></svg> }
 }
+
+/// Exact oracle `paper-plane-outline` regular artwork (ui-primitives icons/artwork.ts),
+/// used by the account menu's Contact us row in AccountMenu.tsx.
+fn paper_plane_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 .5 15 15" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4.74024 9.11029L1.82882 7.79865C1.75022 7.76323 1.75026 7.65161 1.82889 7.61626L12.9665 2.60943C13.0354 2.57846 13.1125 2.63213 13.1073 2.70749L12.3914 13.1388C12.3864 13.2117 12.3073 13.2548 12.2433 13.2194L6.12677 9.83657" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8.44336 11.0825L6.2832 13.2843C6.22048 13.3482 6.11182 13.3038 6.11182 13.2143V9.86772C6.11182 9.84165 6.122 9.8166 6.1402 9.79793L12.972 2.78748" stroke="currentColor"></path></svg> }
+}
+
+/// Exact oracle `user-outline` regular artwork (ui-primitives icons/artwork.ts),
+/// used by the account menu's Sign in row in AccountMenu.tsx.
+fn user_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><circle vector-effect="non-scaling-stroke" cx="8" cy="4.5" r="2.75" stroke="currentColor"></circle><path vector-effect="non-scaling-stroke" d="M1.5 14C1.5 10.75 4.75 9.5 8 9.5C11.25 9.5 14.5 10.75 14.5 14" stroke="currentColor"></path></svg> }
+}
+/// Exact FileTypeIcon document artwork shared with the native u146b port; coordinates
+/// are the primitive SVG data (packages/client/ui-primitives FileTypeIcon, 28px box).
+const PLAN_FILE_BODY: &str = "M8.48924 28H19.5108C21.6479 28 22.7165 28 23.5594 27.6509C24.6833 27.1853 25.5762 26.2924 26.0417 25.1685C26.3909 24.3256 26.3909 23.257 26.3909 21.1199V8.79443C26.3909 8.32877 26.3909 8.09593 26.3471 7.87507C26.2887 7.58058 26.173 7.30042 26.0067 7.05048C25.882 6.86303 25.7177 6.69799 25.3893 6.36792L20.0611 1.01354C19.7304 0.681235 19.5651 0.515081 19.3769 0.38885C19.126 0.220541 18.8443 0.103463 18.5481 0.0443412C18.3259 0 18.0915 0 17.6226 0H8.48924C6.35209 0 5.28351 0 4.4406 0.349145C3.31672 0.814671 2.4238 1.70759 1.95828 2.83147C1.60913 3.67438 1.60913 4.74296 1.60913 6.88011V21.1199C1.60913 23.257 1.60913 24.3256 1.95828 25.1685C2.4238 26.2924 3.31672 27.1853 4.4406 27.6509C5.28351 28 6.35209 28 8.48924 28Z";
+const PLAN_FILE_FOLD: &str = "M26.3909 7.37445L19.0525 0V3.77445C19.0525 4.89271 19.0525 5.45184 19.2352 5.89289C19.4788 6.48096 19.946 6.94818 20.5341 7.19176C20.9751 7.37445 21.5342 7.37445 22.6525 7.37445H26.3909Z";
+
+/// Oracle PlanTitle tab glyph: FileTypeIcon kind="other" — neutral-bluish-300 body,
+/// neutral-400 fold, no mark.
+fn plan_file_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d=PLAN_FILE_BODY fill="var(--dsw-static-neutral-bluish-300)"></path><path d=PLAN_FILE_FOLD fill="var(--dsw-static-neutral-400)"></path></svg> }
+}
+
+const PLAN_MARKDOWN_MARK: &str = "M8.7588 19.5V14.6H9.8998L11.9298 17.932H11.3278L13.3018 14.6H14.4428L14.4568 19.5H13.1828L13.1688 16.539H13.3858L11.9088 19.017H11.2928L9.7738 16.539H10.0398V19.5H8.7588ZM15.4375 19.5V14.6H17.7545C18.2958 14.6 18.7718 14.7003 19.1825 14.901C19.5932 15.1017 19.9128 15.384 20.1415 15.748C20.3748 16.112 20.4915 16.546 20.4915 17.05C20.4915 17.5493 20.3748 17.9833 20.1415 18.352C19.9128 18.716 19.5932 18.9983 19.1825 19.199C18.7718 19.3997 18.2958 19.5 17.7545 19.5H15.4375ZM16.8235 18.394H17.6985C17.9785 18.394 18.2212 18.3427 18.4265 18.24C18.6365 18.1327 18.7998 17.9787 18.9165 17.778C19.0332 17.5727 19.0915 17.33 19.0915 17.05C19.0915 16.7653 19.0332 16.5227 18.9165 16.322C18.7998 16.1213 18.6365 15.9697 18.4265 15.867C18.2212 15.7597 17.9785 15.706 17.6985 15.706H16.8235V18.394Z";
+
+/// Oracle transcript plan-card glyph: FileTypeIcon kind="markdown" — deepseek-500 body,
+/// white 70% fold, white mark scaled 1.22 about the (14, 16) origin exactly as the
+/// primitive SVG transform composes it (matrix(1.22,0,0,1.22,-3.08,-3.52)).
+fn markdown_file_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d=PLAN_FILE_BODY fill="var(--dsw-static-deepseek-500)"></path><path d=PLAN_FILE_FOLD fill="var(--dsw-static-neutral-00)" fill-opacity="0.7"></path><g transform="matrix(1.22,0,0,1.22,-3.08,-3.52)"><path d=PLAN_MARKDOWN_MARK fill="var(--dsw-static-neutral-00)"></path></g></svg> }
+}
+
 fn pin_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M9.96976 1.70572L13.1554 3.93629L10.9019 8.12317L11.5158 11.605L10.7192 12.7427L2.52767 7.00693L3.3243 5.86922L6.80612 5.25528L9.96976 1.70572Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"></path><path d="M6.05285 9.47511C6.27284 9.16094 6.70586 9.08458 7.02003 9.30457C7.3342 9.52455 7.41055 9.95757 7.19057 10.2717L3.98587 14.4708L3.21223 13.9291L6.05285 9.47511Z" fill="currentColor"></path></svg> }
 }
@@ -194,8 +228,59 @@ fn guide_more_icon() -> impl IntoView {
 fn chevron_left_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M10 12 6 8l4-4"/></svg> }
 }
+/// Exact oracle `think-outline` regular artwork (ui-primitives icons/artwork.ts).
+fn think_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox=".75 .75 14.5 14.5" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M10.2854 5.71481C12.9673 8.39663 14.1182 11.5938 12.8562 12.8559C11.5942 14.1179 8.39706 12.9669 5.71518 10.2851C3.03333 7.60323 1.88236 4.40608 3.14441 3.14403C4.40644 1.882 7.6036 3.03297 10.2854 5.71481Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M10.2854 10.2851C7.6036 12.9669 4.40644 14.1179 3.14441 12.8559C1.88236 11.5938 3.03333 8.39663 5.71518 5.71481C8.39706 3.03297 11.5942 1.882 12.8562 3.14403C14.1182 4.40608 12.9673 7.60323 10.2854 10.2851Z" stroke="currentColor"></path><path d="M8.86291 8.0002C8.86291 8.47549 8.47762 8.86087 8.00224 8.86087C7.52694 8.86087 7.1416 8.47549 7.1416 8.0002C7.1416 7.52485 7.52694 7.13953 8.00224 7.13953C8.47762 7.13953 8.86291 7.52485 8.86291 8.0002Z" fill="currentColor"></path></svg> }
+}
+
+/// Exact oracle `chevron-down-outline` artwork.
+fn chevron_down_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6" stroke="currentColor"></path></svg> }
+}
+
+/// Exact oracle `chevron-up-outline` artwork.
+fn chevron_up_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M12 10L8.70711 6.70711C8.31658 6.31658 7.68342 6.31658 7.29289 6.70711L4 10" stroke="currentColor"></path></svg> }
+}
+
+/// Exact oracle `sparkle` artwork — the generic (`others`) tool-row glyph.
+fn sparkle_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M5.875 3C5.875 6.33333 7.54167 8 10.875 8C7.54167 8 5.875 9.66667 5.875 13C5.875 9.66667 4.20833 8 0.875 8C4.20833 8 5.875 6.33333 5.875 3Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.375 1.55823C12.375 3.39156 13.2917 4.30823 15.125 4.30823C13.2917 4.30823 12.375 5.22489 12.375 7.05823C12.375 5.22489 11.4583 4.30823 9.625 4.30823C11.4583 4.30823 12.375 3.39156 12.375 1.55823Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.375 10.4418C12.375 11.7751 13.0417 12.4418 14.375 12.4418C13.0417 12.4418 12.375 13.1084 12.375 14.4418C12.375 13.1084 11.7083 12.4418 10.375 12.4418C11.7083 12.4418 12.375 11.7751 12.375 10.4418Z" stroke="currentColor"></path></svg> }
+}
+
+/// Exact oracle `skill-outline` artwork.
+fn skill_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="-.25 -.25 17 17" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4.57788 5.77124H10.7029" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.57788 8.89819H7.91879" stroke="currentColor"></path><path d="M12.1404 1.19446C12.9442 1.19446 13.6404 1.81999 13.6404 2.64465V8.89856H12.6404V2.64465C12.6404 2.42015 12.4411 2.19446 12.1404 2.19446H3.14038C2.83968 2.19446 2.64038 2.42015 2.64038 2.64465V13.0929C2.64082 13.3172 2.84001 13.5421 3.14038 13.5421H8.88159V14.5421H3.14038C2.33675 14.5421 1.6408 13.9172 1.64038 13.0929V2.64465C1.64038 1.81999 2.33651 1.19446 3.14038 1.19446H12.1404Z" fill="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.0051 15.1056C12.0051 13.6395 10.8166 12.451 9.35059 12.451C10.8166 12.451 12.0051 11.2626 12.0051 9.79651C12.0051 11.2626 13.1936 12.451 14.6597 12.451C13.1936 12.451 12.0051 13.6395 12.0051 15.1056Z" stroke="currentColor"></path></svg> }
+}
+
+/// Exact oracle `search-outline` artwork (search tool-row variant glyph).
+fn search_variant_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6.58727 11.8586C9.55061 11.8586 11.9529 9.45637 11.9529 6.49304C11.9529 3.5297 9.55061 1.12744 6.58727 1.12744C3.62394 1.12744 1.22168 3.5297 1.22168 6.49304C1.22168 9.45637 3.62394 11.8586 6.58727 11.8586Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M10.2991 10.3933L14.7783 14.8725" stroke="currentColor"></path></svg> }
+}
+
+/// Exact oracle `browse-outline` artwork (read tool-row variant glyph).
+fn browse_variant_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4.9375 5.90295H11.0625" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.9375 9.02991H8.27841" stroke="currentColor"></path><path d="M12.5 1.32617C13.3039 1.32617 14 1.95171 14 2.77637V13.2246C13.9996 14.0489 13.3036 14.6738 12.5 14.6738H3.5C2.69637 14.6738 2.00042 14.0489 2 13.2246V2.77637C2 1.95171 2.69613 1.32617 3.5 1.32617H12.5ZM3.5 2.32617C3.1993 2.32617 3 2.55186 3 2.77637V13.2246C3.00044 13.4489 3.19963 13.6738 3.5 13.6738H12.5C12.8004 13.6738 12.9996 13.4489 13 13.2246V2.77637C13 2.55186 12.8007 2.32617 12.5 2.32617H12.5Z" fill="currentColor"></path></svg> }
+}
+
+/// Exact oracle `api-outline` artwork (bash tool-row variant glyph).
+fn api_variant_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2 3L7 8L2 13" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M9 13H14" stroke="currentColor"></path></svg> }
+}
+
+/// Exact oracle `edit-outline` artwork (write/edit tool-row variant glyph).
+fn edit_variant_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8.85596 2.19971H4.19971C3.09514 2.19971 2.19971 3.09514 2.19971 4.19971V11.8003C2.19971 12.9049 3.09514 13.8003 4.19971 13.8003H11.8003C12.9049 13.8003 13.8003 12.9049 13.8003 11.8003V7.89893" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M7.7849 8.23878L13.888 2.13574" stroke="currentColor"></path></svg> }
+}
+
+/// Exact oracle `code-outline` artwork (code tool-row variant glyph).
+fn code_variant_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6.27612 1.5L4.52612 14.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M11.4739 1.5L9.72388 14.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.39868 5.5H14.0681" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M1.93188 10.5H13.6013" stroke="currentColor"></path></svg> }
+}
+
+/// Exact oracle `chevron-right-outline` artwork (ui-primitives icons/artwork.ts).
 fn chevron_right_icon(size: u32) -> impl IntoView {
-    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="m6 12 4-4-4-4"/></svg> }
+    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6 12L9.29289 8.70711C9.68342 8.31658 9.68342 7.68342 9.29289 7.29289L6 4" stroke="currentColor"></path></svg> }
 }
 fn refresh_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M13.5 8A5.5 5.5 0 1 1 8 2.5c1.8 0 3.4.8 4.4 2.2"/><path vector-effect="non-scaling-stroke" d="M12.7 1.8v3h-3"/></svg> }
@@ -547,14 +632,52 @@ struct SidebarBrowserState {
     history_index: usize,
 }
 
+/// Unified typed right-dock tab surfaces. Oracle ui-sidebar-right registers each
+/// surface as a keyed contribution to `sidebar.right.pane.tab`; the browser shell
+/// keeps the same closed surface set as a typed enum rather than loose strings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum RightDockTabKind {
+    #[default]
+    Guide,
+    Files,
+    Terminal,
+    Browser,
+    Plan,
+}
+
+impl RightDockTabKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            RightDockTabKind::Guide => "guide",
+            RightDockTabKind::Files => "files",
+            RightDockTabKind::Terminal => "terminal",
+            RightDockTabKind::Browser => "browser",
+            RightDockTabKind::Plan => "plan",
+        }
+    }
+}
+
+/// Read-only plan document opened in the right dock. Oracle PlanPreview resolves
+/// the submitted plan through the `plan` resource or the temporary review params;
+/// the browser shell carries the already projected markdown on the tab itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SidebarPlanState {
+    /// Stable seam identity: `call:<callId>` for logged plans, `review:<key>` for
+    /// temporary review documents (oracle PlanReviewOpen identity rule).
+    identity: String,
+    title: String,
+    markdown: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct RightSidebarTab {
     id: String,
-    kind: String,
+    kind: RightDockTabKind,
     title: String,
     files: Option<SidebarFilesState>,
     terminal: Option<SidebarTerminalState>,
     browser: Option<SidebarBrowserState>,
+    plan: Option<SidebarPlanState>,
 }
 
 const MAX_SIDEBAR_TABS: usize = 16;
@@ -722,6 +845,10 @@ struct ShellState {
     rightbar_fullscreen: RwSignal<bool>,
     rightbar_split: RwSignal<bool>,
     rightbar_tabs: RwSignal<Vec<RightSidebarTab>>,
+    plan_previews_opened: RwSignal<Vec<String>>,
+    process_rows_open: RwSignal<Vec<String>>,
+    collapsed_turns: RwSignal<Vec<u64>>,
+    expanded_turns: RwSignal<Vec<u64>>,
     rightbar_active: RwSignal<Option<String>>,
     rightbar_more_open: RwSignal<bool>,
     layout: RwSignal<ShellLayout>,
@@ -2024,16 +2151,6 @@ fn current_session_running(state: ShellState) -> bool {
         .iter()
         .any(|row| row.id == session_id && row.running)
 }
-
-fn tool_phase_label(phase: &BrowserToolPhase) -> &'static str {
-    match phase {
-        BrowserToolPhase::Preparing => "Preparing",
-        BrowserToolPhase::Running => "Running",
-        BrowserToolPhase::Completed => "Completed",
-        BrowserToolPhase::Failed => "Failed",
-    }
-}
-
 fn clear_session_transcript(state: ShellState) {
     state.session_stats_baseline.set(None);
     state.session_model_baseline.set(None);
@@ -3549,8 +3666,9 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
             </div></div>
           </div></div>
         </div><span class="sb-scrollFade" aria-hidden="true"></span></div>
-        <div class="sb-footArea"><div class="sb-footerActions"></div><div class="sb-settingsArea"><div class="st-triggerRow acct-menuRoot" data-menu-root><button type="button" class="sb-panelRow acct-trigger" data-signed-out="true" aria-label=move || settings_copy(&locale.get(), "settings.account", "menu") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("account")).to_string() on:click=move |_| open_menu(state, "account")><span class="sb-panelGlyph acct-triggerGlyph">{more_icon(14)}</span><span class="sb-panelTitle sb-wide acct-triggerLabel">{move || settings_copy(&locale.get(), "settings.account", "more")}</span></button>
-              <Show when=move || state.active_menu.get() == Some("account")><div class="dsh-workspace-menu acct-signedOutMenu" data-menu="account" role="menu" on:keydown=menu_keydown>
+        <div class="sb-footArea"><div class="sb-footerActions"></div><div class="sb-settingsArea"><div class="st-triggerRow acct-menuRoot" data-menu-root><button type="button" class="sb-panelRow acct-trigger" data-signed-out="true" data-menu-anchor-for="account" aria-label=move || settings_copy(&locale.get(), "settings.account", "menu") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("account")).to_string() on:click=move |_| open_menu(state, "account")><span class="sb-panelGlyph acct-triggerGlyph">{more_icon(14)}</span><span class="sb-panelTitle sb-wide acct-triggerLabel">{move || settings_copy(&locale.get(), "settings.account", "more")}</span></button>
+              {move || (!collapsed.get()).then(|| view! { <SettingsConnectionIndicator state=state/> })}
+              <Show when=move || state.active_menu.get() == Some("account")><Portal><div class="dsh-workspace-menu acct-signedOutMenu" data-menu="account" role="menu" on:keydown=menu_keydown>
                 <button type="button" role="menuitem" on:click=move |_| {
                   state.active_menu.set(None);
                   state.settings_open.set(true);
@@ -3559,12 +3677,12 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
                 <button type="button" role="menuitem" on:click=move |_| {
                   state.active_menu.set(None);
                   if let Some(window) = web_sys::window() { let _ = window.open_with_url("https://www.deepseek.com/"); }
-                }><span class="acct-menuIcon">{guide_more_icon()}</span><span>{move || settings_copy(&locale.get(), "settings.account", "contactUs")}</span></button>
+                }><span class="acct-menuIcon">{paper_plane_icon(14)}</span><span>{move || settings_copy(&locale.get(), "settings.account", "contactUs")}</span></button>
                 <button type="button" role="menuitem" on:click=move |_| {
                   state.active_menu.set(None);
                   state.notice.set(Some(settings_copy(&state.locale.get_untracked(), "settings.account", "signedOut")));
-                }><span class="acct-menuIcon">{question_icon(14)}</span><span>{move || settings_copy(&locale.get(), "settings.account", "signIn")}</span></button>
-              </div></Show>
+                }><span class="acct-menuIcon">{user_icon(14)}</span><span>{move || settings_copy(&locale.get(), "settings.account", "signIn")}</span></button>
+              </div></Portal></Show>
             </div></div></div>
       </div>
     }
@@ -3601,14 +3719,28 @@ fn position_open_menu(menu: &str) {
         .ok()
         .and_then(|value| value.as_f64())
         .unwrap_or(rect.bottom() + height + 24.0);
-    let left = (rect.right() - width)
-        .min((viewport_width - width - 12.0).max(12.0))
-        .max(12.0);
+    // Oracle Menu defaults: align 'start' pins the list's left edge to the anchor's
+    // left edge; side 'bottom' opens below with the 4px trigger->list gap, flipping
+    // above only when the viewport cannot fit it. The account launcher pins
+    // side='top' in AccountMenu.tsx, so its list always opens above the anchor.
+    let account = menu == "account";
+    let left = if account {
+        rect.left()
+            .min((viewport_width - width - 12.0).max(12.0))
+            .max(12.0)
+    } else {
+        (rect.right() - width)
+            .min((viewport_width - width - 12.0).max(12.0))
+            .max(12.0)
+    };
     let mut top = rect.bottom() + 4.0;
-    if top + height + 12.0 > viewport_height && rect.top() - height - 4.0 >= 12.0 {
+    if account {
+        top = rect.top() - height - 4.0;
+    } else if top + height + 12.0 > viewport_height && rect.top() - height - 4.0 >= 12.0 {
         top = rect.top() - height - 4.0;
     }
     let style = menu_element.style();
+    let _ = style.set_property("position", "fixed");
     let _ = style.set_property("left", &format!("{}px", left));
     let _ = style.set_property("top", &format!("{}px", top.max(12.0)));
 }
@@ -3725,7 +3857,7 @@ fn install_menu_lifecycle(state: ShellState) {
             .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
             .and_then(|element| {
                 element
-                    .closest("[data-menu-root],[data-modal-root]")
+                    .closest("[data-menu-root],[data-modal-root],[data-menu]")
                     .ok()
                     .flatten()
             })
@@ -3789,28 +3921,388 @@ fn spawn_permission_select(state: ShellState, preset: String) {
     }
 }
 
-fn tool_call_view(call: BrowserToolRow) -> AnyView {
-    let sub_calls = call.sub_calls.clone();
-    let has_result = !call.result_text.is_empty() || call.error.is_some();
+/// Oracle ToolRowVariant classification (ui-tool tool-call-model.ts TOOL_VARIANTS).
+fn classify_tool_variant(name: &str) -> &'static str {
+    match name {
+        "bash" | "pwsh" => "bash",
+        "read"
+        | "read_image"
+        | "web_fetch"
+        | "cordis_package_inspect"
+        | "cordis_runtime_inspect" => "read",
+        "web_search" | "grep" | "glob" => "search",
+        "write" => "write",
+        "edit" | "apply_patch" => "edit",
+        "run_code" | "cua_run_code" => "code",
+        _ => "others",
+    }
+}
+
+/// Oracle VARIANT_TITLE_KEYS: the generic row title per variant.
+fn variant_title_key(variant: &str) -> &'static str {
+    match variant {
+        "search" => "conversation:tool.title.search",
+        "read" => "conversation:tool.title.read",
+        "bash" => "conversation:tool.title.bash",
+        "write" => "conversation:tool.title.write",
+        "edit" => "conversation:tool.title.edit",
+        "code" => "conversation:tool.title.code",
+        _ => "conversation:tool.title.generic",
+    }
+}
+
+fn variant_icon(variant: &str, size: u32) -> AnyView {
+    match variant {
+        "search" => search_variant_icon(size).into_any(),
+        "read" => browse_variant_icon(size).into_any(),
+        "bash" => api_variant_icon(size).into_any(),
+        "write" | "edit" => edit_variant_icon(size).into_any(),
+        "code" => code_variant_icon(size).into_any(),
+        _ => sparkle_icon(size).into_any(),
+    }
+}
+
+fn first_line(text: &str) -> &str {
+    match text.find('\n') {
+        Some(index) => &text[..index],
+        None => text,
+    }
+}
+
+/// Oracle deriveSummary: key preference per variant, falling back to the first
+/// non-empty string argument value and then the raw first line.
+fn derive_tool_summary(variant: &str, args_raw: &str) -> String {
+    let keys: &[&str] = match variant {
+        "bash" => &["description", "command"],
+        "read" => &["path", "file_path", "url"],
+        "search" => &["query", "pattern", "url"],
+        "write" | "edit" => &["path", "file_path"],
+        "code" => &["description"],
+        _ => &[],
+    };
+    let Ok(parsed) = serde_json::from_str::<Value>(args_raw) else {
+        return first_line(args_raw).to_owned();
+    };
+    let Some(args) = parsed.as_object() else {
+        return first_line(args_raw).to_owned();
+    };
+    if variant == "search" {
+        if let Some(queries) = args.get("queries").and_then(Value::as_array) {
+            let parts: Vec<&str> = queries
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|query| !query.is_empty())
+                .map(first_line)
+                .collect();
+            if !parts.is_empty() {
+                return parts.join(", ");
+            }
+        }
+    }
+    for key in keys {
+        if let Some(value) = args
+            .get(*key)
+            .and_then(Value::as_str)
+            .filter(|v| !v.is_empty())
+        {
+            return first_line(value).to_owned();
+        }
+    }
+    for value in args.values() {
+        if let Some(text) = value.as_str().filter(|v| !v.is_empty()) {
+            return first_line(text).to_owned();
+        }
+    }
+    first_line(args_raw).to_owned()
+}
+
+/// Oracle resultText: flatten text content blocks verbatim; empty failure content
+/// falls back to the structured error line. The browser projection already flattens
+/// result content into `result_text`, so the wire row carries the oracle value.
+fn tool_row_state(call: &BrowserToolRow) -> &'static str {
+    match call.phase {
+        BrowserToolPhase::Preparing => "preparing",
+        BrowserToolPhase::Running => "running",
+        BrowserToolPhase::Completed => {
+            if call.error.is_some() {
+                "error"
+            } else {
+                "ok"
+            }
+        }
+        BrowserToolPhase::Failed => {
+            if call
+                .error
+                .as_deref()
+                .is_some_and(|error| error.contains("interrupted"))
+            {
+                "stopped"
+            } else {
+                "error"
+            }
+        }
+    }
+}
+
+fn process_row_toggle(state: ShellState, key: String) {
+    state.process_rows_open.update(|open| {
+        if let Some(index) = open.iter().position(|candidate| candidate == &key) {
+            open.remove(index);
+        } else if open.len() < 256 {
+            open.push(key);
+        }
+    });
+}
+
+fn process_row_keydown(state: ShellState, key: String, event: web_sys::KeyboardEvent) {
+    if event.key() != "Enter" && event.key() != " " {
+        return;
+    }
+    event.prevent_default();
+    process_row_toggle(state, key);
+}
+
+/// Oracle DisclosureRow leading slot: the open row shows the up chevron; the
+/// collapsed row shows the state icon at rest and the down chevron on hover.
+fn disclosure_leading(open: bool, icon: AnyView) -> AnyView {
+    if open {
+        return view! { <span class="dsc-leadingGlyph">{chevron_up_icon(14)}</span> }.into_any();
+    }
     view! {
-        <details class="tp-toolCall" data-call-id=call.call_id.clone() data-phase=call.phase.as_str()>
-            <summary class="tp-toolSummary">
-                <span class="tp-toolState" data-phase=call.phase.as_str()>{tool_phase_label(&call.phase)}</span>
-                <span class="tp-toolName">{call.name.clone()}</span>
-            </summary>
-            {(!call.arguments.is_empty()).then(|| view! { <pre class="tp-toolArguments">{call.arguments.clone()}</pre> })}
-            {has_result.then(|| view! {
-                <div class="tp-toolResult" data-error=call.error.is_some().then_some("true")>
-                    {call.error.clone().map(|error| view! { <div class="tp-toolError" role="alert">{error}</div> })}
-                    {(!call.result_text.is_empty()).then(|| view! { <pre>{call.result_text.clone()}</pre> })}
-                </div>
-            })}
-            {(!sub_calls.is_empty()).then(|| view! {
-                <div class="tp-subcalls">{sub_calls.into_iter().map(tool_call_view).collect_view()}</div>
-            })}
-        </details>
+        <span class="dsc-iconIdle">{icon}</span>
+        <span class="dsc-chevronHover">{chevron_down_icon(14)}</span>
     }
     .into_any()
+}
+
+/// Shared oracle DisclosureRow chrome: 24px tertiary row, icon/title/dot/summary,
+/// row click and Enter/Space toggle the lazily mounted body.
+fn process_disclosure_row(
+    state: ShellState,
+    key: String,
+    icon: impl Fn() -> AnyView + Clone + Send + Sync + 'static,
+    title: String,
+    summary: String,
+    summary_class: &'static str,
+    data_attrs: Vec<(&'static str, String)>,
+    expandable: bool,
+    body: impl Fn() -> AnyView + Clone + Send + Sync + 'static,
+) -> AnyView {
+    let open_key = key.clone();
+    let aria_key = key.clone();
+    let leading_key = key.clone();
+    let body_key = key.clone();
+    let click_key = key.clone();
+    let keyboard_key = key.clone();
+    view! {
+        <div class="dsc-root"
+            data-open=move || state.process_rows_open.get().iter().any(|candidate| candidate == &open_key)
+            attr:data-tool=data_attrs.iter().find(|(name, _)| *name == "data-tool").map(|(_, value)| value.clone())
+            attr:data-state=data_attrs.iter().find(|(name, _)| *name == "data-state").map(|(_, value)| value.clone())
+        >
+            <div class="dsc-header" data-disclosure-header>
+                <div
+                    class="dsc-row"
+                    data-disclosure-row
+                    data-expandable=expandable.then_some("")
+                    role=move || expandable.then_some("button")
+                    tabindex=move || expandable.then_some("0")
+                    aria-expanded=move || expandable.then(|| state.process_rows_open.get().iter().any(|candidate| candidate == &aria_key).to_string())
+                    on:click=move |_| {
+                        if expandable {
+                            process_row_toggle(state, click_key.clone());
+                        }
+                    }
+                    on:keydown=move |event| {
+                        if expandable {
+                            process_row_keydown(state, keyboard_key.clone(), event);
+                        }
+                    }
+                >
+                    <span class="dsc-leading">
+                        {move || {
+                            let open = state.process_rows_open.get().iter().any(|candidate| candidate == &leading_key);
+                            disclosure_leading(open, icon())
+                        }}
+                    </span>
+                    <span class="dsc-title">{title}</span>
+                    {(!summary.is_empty()).then(|| view! {
+                        <>
+                            <span class="dsc-sep" aria-hidden="true"></span>
+                            <span class=summary_class>{summary.clone()}</span>
+                        </>
+                    })}
+                </div>
+            </div>
+            {move || state.process_rows_open.get().iter().any(|candidate| candidate == &body_key).then(|| body())}
+        </div>
+    }
+    .into_any()
+}
+
+/// Oracle formatToolBody for the generic row: pretty-printed JSON arguments, the
+/// raw string for unparseable input.
+fn format_tool_body(args_raw: &str) -> String {
+    match serde_json::from_str::<Value>(args_raw) {
+        Ok(value) => serde_json::to_string_pretty(&value).unwrap_or_else(|_| args_raw.to_owned()),
+        Err(_) => args_raw.to_owned(),
+    }
+}
+
+/// Oracle GenericToolCard generic slice: variant icon, localized title, args-derived
+/// one-line summary, error rows replace it with the first output line, and the
+/// expanded body carries IN/OUT sections in one card.
+fn generic_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) -> AnyView {
+    if call.name == "skill" {
+        return skill_tool_row_view(state, call, locale);
+    }
+    let variant = classify_tool_variant(&call.name);
+    let row_state = tool_row_state(&call);
+    let title = copy_value(locale, variant_title_key(variant));
+    let mut summary = if variant == "others" {
+        // Oracle: generic rows retain the wire tool name; arguments append their summary.
+        let derived = derive_tool_summary(variant, &call.arguments);
+        if derived.is_empty() {
+            call.name.clone()
+        } else {
+            format!("{} · {derived}", call.name)
+        }
+    } else {
+        derive_tool_summary(variant, &call.arguments)
+    };
+    let output = if call.result_text.is_empty() {
+        call.error.clone()
+    } else {
+        Some(call.result_text.clone())
+    };
+    if row_state == "error" {
+        if let Some(text) = output.as_ref().filter(|text| !text.is_empty()) {
+            summary = first_line(text).to_owned();
+        }
+    } else if row_state == "stopped" {
+        summary = copy_value(locale, "conversation:row.stopped");
+    }
+    let input = (!call.arguments.is_empty()).then(|| format_tool_body(&call.arguments));
+    let expandable = row_state != "preparing" && (input.is_some() || output.is_some());
+    let summary_class = if row_state == "error" {
+        "dsc-summary dsc-errorSummary"
+    } else if row_state == "stopped" {
+        "dsc-summary dsc-stoppedSummary"
+    } else {
+        "dsc-summary"
+    };
+    let input_label = copy_value(locale, "conversation:row.input");
+    let output_label = copy_value(locale, "conversation:row.output");
+    let error_tone = row_state == "error";
+    let build_body = move || {
+        view! {
+        <div class="dsc-bodyWrap">
+            {(input.is_some() || output.is_some()).then(|| view! {
+                <div class="tro-ioCard">
+                    {input.clone().map(|text| view! {
+                        <div class="tro-ioSection">
+                            <span class="tro-ioLabel">{input_label.clone()}</span>
+                            <span class="tro-ioText">{text}</span>
+                        </div>
+                    })}
+                    {(input.is_some() && output.is_some()).then(|| view! { <span class="tro-ioDivider" aria-hidden="true"></span> })}
+                    {output.clone().map(|text| view! {
+                        <div class="tro-ioSection">
+                            <span class="tro-ioLabel">{output_label.clone()}</span>
+                            <span class="tro-ioText" data-error=error_tone.then_some("")>{text}</span>
+                        </div>
+                    })}
+                </div>
+            })}
+        </div>
+    }
+    .into_any()
+    };
+    process_disclosure_row(
+        state,
+        format!("tool:{}", call.key),
+        move || variant_icon(variant, 14),
+        title,
+        summary,
+        summary_class,
+        vec![
+            ("data-tool", call.name.clone()),
+            ("data-state", row_state.to_owned()),
+        ],
+        expandable,
+        build_body,
+    )
+}
+
+/// Oracle SkillRow (ui-skill SkillRow.tsx): title Skill, args-derived skill-name
+/// summary, collapsed by default, Instructions body with the flattened output.
+fn skill_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) -> AnyView {
+    let row_state = tool_row_state(&call);
+    let parsed = serde_json::from_str::<Value>(&call.arguments).ok();
+    let name = parsed
+        .as_ref()
+        .and_then(|args| args.get("name"))
+        .and_then(Value::as_str)
+        .filter(|name| !name.is_empty())
+        .map(first_line)
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            if call.arguments.is_empty() {
+                call.call_id.clone()
+            } else {
+                first_line(&call.arguments).to_owned()
+            }
+        });
+    let output = if call.result_text.is_empty() {
+        call.error.clone()
+    } else {
+        Some(call.result_text.clone())
+    };
+    let summary = if row_state == "stopped" {
+        copy_value(locale, "skill:row.stopped")
+    } else if row_state == "error" {
+        output
+            .as_ref()
+            .map(|text| first_line(text).to_owned())
+            .unwrap_or_else(|| name.clone())
+    } else {
+        name.clone()
+    };
+    let expandable = output.is_some();
+    let summary_class = if row_state == "error" {
+        "dsc-summary dsc-errorSummary"
+    } else if row_state == "stopped" {
+        "dsc-summary dsc-stoppedSummary"
+    } else {
+        "dsc-summary"
+    };
+    let instructions = copy_value(locale, "skill:row.instructions");
+    let error_tone = row_state == "error";
+    let build_body = move || {
+        view! {
+        <div class="dsc-bodyWrap">
+            <section class="skl-instructionsCard" aria-label=instructions.clone()>
+                <div class="skl-instructionsHeader">{instructions.clone()}</div>
+                <pre class="skl-instructions" data-error=error_tone.then_some("")>{output.clone().unwrap_or_default()}</pre>
+            </section>
+        </div>
+    }
+    .into_any()
+    };
+    process_disclosure_row(
+        state,
+        format!("tool:{}", call.key),
+        || skill_icon(14).into_any(),
+        copy_value(locale, "skill:row.title"),
+        summary,
+        summary_class,
+        vec![
+            ("data-tool", "skill".to_owned()),
+            ("data-state", row_state.to_owned()),
+        ],
+        expandable,
+        build_body,
+    )
 }
 
 #[component]
@@ -3929,6 +4421,26 @@ fn reveal_question_call(state: ShellState, call_id: &str) {
     });
 }
 
+/// Oracle PlanCards projection input: a submitted plan is a completed exit_plan_mode
+/// invocation whose arguments carry the plan markdown (ui-plan plan.ts SubmittedPlan).
+fn submitted_plan_of(row: &BrowserToolRow, locale: &str) -> Option<(String, String, String)> {
+    if row.name != "exit_plan_mode" || row.phase != BrowserToolPhase::Completed {
+        return None;
+    }
+    let arguments = serde_json::from_str::<Value>(&row.arguments).ok()?;
+    let markdown = arguments.get("plan").and_then(Value::as_str)?.to_owned();
+    if markdown.is_empty() {
+        return None;
+    }
+    let first_line = markdown_plain_text(&markdown, "first-line");
+    let title = if first_line.is_empty() {
+        copy_value(locale, "plan:preview.title")
+    } else {
+        first_line
+    };
+    Some((row.call_id.clone(), title, markdown))
+}
+
 fn question_call_hidden(state: ShellState, call_id: &str) -> bool {
     state.pending_interactions.get().iter().any(|row| {
         matches!(row, BrowserPendingInteraction::Question(question) if question.call_id.as_deref() == Some(call_id) && question.hidden)
@@ -3941,6 +4453,7 @@ fn BrowserChatRowView(
     row: BrowserChatRow,
     locale: Locale,
     detailed_usage: bool,
+    #[prop(default = Vec::new())] turn_plans: Vec<(String, String, String)>,
 ) -> impl IntoView {
     match row {
         BrowserChatRow::User(row) => view! {
@@ -3953,20 +4466,38 @@ fn BrowserChatRowView(
             view! {
                 <div class="tm-assistantRow" data-key=row.key data-turn=row.turn.to_string() data-step=row.step.to_string()>
                     {(!reasoning.is_empty()).then(|| {
-                        let summary = reasoning
+                        // Oracle ReasoningRow: collapsed-by-default Think disclosure; the
+                        // summary is the first line with `**` markers stripped, the
+                        // expanded body renders the complete reasoning as Markdown.
+                        let text = reasoning.clone();
+                        let summary = text
                             .lines()
                             .next()
                             .filter(|line| !line.trim().is_empty())
-                            .map(|line| line.replace("**", ""))
-                            .unwrap_or_else(|| chat_t(locale, "message.think"));
+                            .unwrap_or("")
+                            .replace("**", "");
+                        let key = format!("think:{}", row.key);
+                        let title = chat_t(locale, "message.think");
+                        let build_body = move || view! {
+                            <div class="dsc-bodyWrap"><div class="thk-body"><Markdown source=text.clone()/></div></div>
+                        }.into_any();
+                        let disclosure = process_disclosure_row(
+                            state,
+                            key,
+                            || think_icon(14).into_any(),
+                            title,
+                            summary,
+                            "dsc-summary thk-summary",
+                            vec![("data-variant", "think".to_owned()), ("data-state", "ok".to_owned())],
+                            true,
+                            build_body,
+                        );
+                        let think_turn = row.turn;
                         view! {
-                            <details class="tm-reasoning" data-variant="think" data-state="ok">
-                                <summary><span class="tm-reasoningSummary">{summary}</span></summary>
-                                <div class="tm-reasoningBody">{reasoning}</div>
-                            </details>
+                            <div hidden=move || state.collapsed_turns.get().contains(&think_turn)>{disclosure}</div>
                         }
                     })}
-                    <div class="tm-assistantText">{row.text}</div>
+                    <div class="tm-assistantText"><Markdown source=row.text.clone()/></div>
                     {interrupted.then(|| view! { <span class="tm-stopped">{chat_t(locale, "message.stopped")}</span> })}
                     {usage.and_then(|usage| detailed_usage.then(|| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> }))}
                 </div>
@@ -3974,9 +4505,15 @@ fn BrowserChatRowView(
         }
         BrowserChatRow::Tool(row) => {
             let question_call = (row.name == "ask_user_question").then(|| row.call_id.clone());
+            let tool_row = generic_tool_row_view(state, row.clone(), &locale.code());
+            let tool_turn_key = row.turn;
             view! {
-                <div class="tp-row" data-key=row.key.clone()>
-                    {tool_call_view(row.clone())}
+                <div
+                    class="tp-row"
+                    data-key=row.key.clone()
+                    hidden=move || state.collapsed_turns.get().contains(&tool_turn_key)
+                >
+                    {tool_row}
                     {question_call.and_then(|call_id| {
                         let hidden = question_call_hidden(state, &call_id);
                         hidden.then(|| {
@@ -3994,18 +4531,89 @@ fn BrowserChatRowView(
         BrowserChatRow::Turn(row) => {
             let (label, parts) = browser_turn_status_content(&row, locale);
             let plain = format!("{}{}", label, parts.iter().map(|part| part.text.as_str()).collect::<String>());
+            // Oracle TurnProcessNodeView: full-width tertiary disclosure header with a
+            // horizontal rule beneath and a collapse chevron; clicking or pressing
+            // Enter/Space toggles every process row owned by the turn. Completed turns
+            // are collapsed by default (seeded in the render loop).
+            let turn_key = row.turn;
             view! {
-                <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string() role="status">
-                    <button type="button" class="tproc-button" aria-expanded="false" aria-label=plain.clone()>
+                <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string()
+                    data-open=move || !state.collapsed_turns.get().contains(&turn_key)>
+                    <button
+                        type="button"
+                        class="tproc-button"
+                        data-turn-process
+                        data-turn-process-messages=row.message_count.to_string()
+                        data-turn-process-tool-calls=row.tool_call_count.to_string()
+                        data-turn-process-subagents=row.subagent_count.to_string()
+                        aria-expanded=move || (!state.collapsed_turns.get().contains(&turn_key)).to_string()
+                        aria-label=plain.clone()
+                        on:click=move |_| {
+                            let collapsed_now = state.collapsed_turns.get().contains(&turn_key);
+                            if collapsed_now {
+                                state.collapsed_turns.update(|collapsed| {
+                                    if let Some(index) = collapsed.iter().position(|key| *key == turn_key) {
+                                        collapsed.remove(index);
+                                    }
+                                });
+                                state.expanded_turns.update(|expanded| {
+                                    if !expanded.contains(&turn_key) && expanded.len() < 256 {
+                                        expanded.push(turn_key);
+                                    }
+                                });
+                            } else {
+                                state.expanded_turns.update(|expanded| {
+                                    if let Some(index) = expanded.iter().position(|key| *key == turn_key) {
+                                        expanded.remove(index);
+                                    }
+                                });
+                                state.collapsed_turns.update(|collapsed| {
+                                    if !collapsed.contains(&turn_key) && collapsed.len() < 256 {
+                                        collapsed.push(turn_key);
+                                    }
+                                });
+                            }
+                        }
+                    >
                         <span class="tproc-label">{label}</span>
                         {parts.into_iter().map(|part| if part.numeric {
                             view! { <span class="tproc-number">{part.text}</span> }.into_any()
                         } else {
                             view! { <span>{part.text}</span> }.into_any()
                         }).collect_view()}
+                        <span class="tproc-chevron">{chevron_down_icon(14)}</span>
                     </button>
-                    <span class="tproc-counts">{format!("{} tool calls", row.tool_call_count)}</span>
+
                 </div>
+                // Oracle PlanCards (ui-plan PlanCard.tsx): completed turns surface their
+                // submitted plans in invocation order at the turn tail; each keyboard-
+                // accessible card opens the exact plan through the right-Sidebar seam.
+                {(!turn_plans.is_empty()).then(|| {
+                    let locale_code = state.locale.get();
+                    view! {
+                        <div class="plc-cards" data-plan-artifacts>
+                            {turn_plans.into_iter().map(|(call_id, title, markdown)| {
+                                let aria = copy_value(&locale_code, "plan:preview.openNamed").replace("{title}", &title);
+                                let open = {
+                                    let call_id = call_id.clone();
+                                    let title = title.clone();
+                                    let markdown = markdown.clone();
+                                    move |_| open_plan_preview(state, format!("call:{call_id}"), title.clone(), markdown.clone())
+                                };
+                                view! {
+                                    <button type="button" class="plc-card" data-plan-card=call_id aria-label=aria on:click=open>
+                                        <span class="plc-cardIcon">{markdown_file_icon(20)}</span>
+                                        <span class="plc-cardDetails">
+                                            <span class="plc-cardTitle">{title}</span>
+                                            <span class="plc-cardDescription">{copy_value(&locale_code, "plan:preview.document")}</span>
+                                        </span>
+                                        <span class="plc-cardOpen">{copy_value(&locale_code, "plan:preview.action")}</span>
+                                    </button>
+                                }
+                            }).collect_view()}
+                        </div>
+                    }
+                })}
             }.into_any()
         }
         BrowserChatRow::Surface(row) => match row.kind.as_str() {
@@ -4817,12 +5425,53 @@ fn BrowserPlanReviewCard(
     let busy_event_id = event_id.clone();
     let busy_now =
         move || lookup_question(busy_state, &busy_event_id).is_some_and(|row| row.busy.is_some());
+    // Oracle PlanReviewOpen identity rule: logged plans key on their invocation, a
+    // pending review without one keys on the request. Each identity opens in the
+    // right Sidebar exactly once automatically; the link reopens it on demand.
+    let preview_identity = match &review.call_id {
+        Some(call_id) => format!("call:{call_id}"),
+        None => format!("review:{}", question.key),
+    };
+    let preview_title = if title.is_empty() {
+        copy_value(&state.locale.get_untracked(), "plan:preview.title")
+    } else {
+        title.clone()
+    };
+    let preview_markdown = review.plan.clone();
+    Effect::new({
+        let identity = preview_identity.clone();
+        let title = preview_title.clone();
+        let markdown = preview_markdown.clone();
+        move |_| {
+            if state
+                .plan_previews_opened
+                .get()
+                .iter()
+                .any(|opened| opened == &identity)
+            {
+                return;
+            }
+            state.plan_previews_opened.update(|opened| {
+                if opened.len() < 64 {
+                    opened.push(identity.clone());
+                }
+            });
+            open_plan_preview(state, identity.clone(), title.clone(), markdown.clone());
+        }
+    });
+    let open_preview = {
+        let identity = preview_identity.clone();
+        let title = preview_title.clone();
+        let markdown = preview_markdown.clone();
+        move |_| open_plan_preview(state, identity.clone(), title.clone(), markdown.clone())
+    };
     view! {
       <div class="prv-frame" data-plan-review=review.call_id.clone()>
         <div class="prv-card">
           <div class="prv-head">
             <span class="prv-icon" aria-hidden="true">{list_icon(16)}</span>
             <div class="prv-titleBlock"><span class="prv-header">{move || copy_value(&locale.get(), "question:plan.header")}</span><span class="prv-title">{if title.is_empty() { review.question.clone() } else { title.clone() }}</span></div>
+            <div class="prv-previewActions"><button type="button" class="prv-reviewLink" title=move || copy_value(&locale.get(), "plan:preview.open") aria-label=move || copy_value(&locale.get(), "plan:preview.open") on:click=open_preview>{move || copy_value(&locale.get(), "plan:preview.full")}{chevron_right_icon(14)}</button></div>
           </div>
           <div class="prv-body"><Markdown source=review.plan.clone()/></div>
           <p class="prv-summary">{summary}</p>
@@ -5191,11 +5840,12 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
 fn guide_sidebar_tab(locale: &str) -> RightSidebarTab {
     RightSidebarTab {
         id: format!("guide-{}", Uuid::new_v4()),
-        kind: "guide".to_owned(),
+        kind: RightDockTabKind::Guide,
         title: copy_value(locale, "sidebarRight:tab.guide.title"),
         files: None,
         terminal: None,
         browser: None,
+        plan: None,
     }
 }
 
@@ -5218,7 +5868,7 @@ fn add_or_focus_guide(state: ShellState) {
         .rightbar_tabs
         .get_untracked()
         .into_iter()
-        .find(|tab| tab.kind == "guide")
+        .find(|tab| tab.kind == RightDockTabKind::Guide)
     {
         state.rightbar_active.set(Some(existing.id));
         return;
@@ -5251,7 +5901,7 @@ fn close_rightbar_tab(state: ShellState, tab_id: String) {
         let sole_guide = tabs.len() == 1
             && tabs
                 .first()
-                .is_some_and(|tab| tab.id == tab_id && tab.kind == "guide");
+                .is_some_and(|tab| tab.id == tab_id && tab.kind == RightDockTabKind::Guide);
         if !sole_guide {
             tabs.retain(|tab| tab.id != tab_id);
         }
@@ -5679,51 +6329,52 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
     }
 }
 
-fn open_sidebar_kind(state: ShellState, kind: &'static str) {
+fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
     expand_rightbar(state);
-    if kind == "files" {
+    if kind == RightDockTabKind::Files {
         if let Some(existing) = state
             .rightbar_tabs
             .get_untracked()
             .into_iter()
-            .find(|tab| tab.kind == "files")
+            .find(|tab| tab.kind == RightDockTabKind::Files)
         {
             state.rightbar_active.set(Some(existing.id));
             return;
         }
     }
     let locale = state.locale.get_untracked();
-    let id = format!("{kind}-{}", Uuid::new_v4());
+    let id = format!("{}-{}", kind.as_str(), Uuid::new_v4());
     let title = match kind {
-        "files" => copy_value(&locale, "sidebarFiles:type.label"),
-        "terminal" => copy_value(&locale, "sidebarTerminal:title"),
-        "browser" => copy_value(&locale, "sidebarBrowser:type.label"),
+        RightDockTabKind::Files => copy_value(&locale, "sidebarFiles:type.label"),
+        RightDockTabKind::Terminal => copy_value(&locale, "sidebarTerminal:title"),
+        RightDockTabKind::Browser => copy_value(&locale, "sidebarBrowser:type.label"),
         _ => copy_value(&locale, "sidebarRight:tab.guide.title"),
     };
     let tab = RightSidebarTab {
         id: id.clone(),
-        kind: kind.to_owned(),
+        kind,
         title,
-        files: (kind == "files").then(|| SidebarFilesState {
+        files: (kind == RightDockTabKind::Files).then(|| SidebarFilesState {
             status: "loading".to_owned(),
             ..SidebarFilesState::default()
         }),
-        terminal: (kind == "terminal").then(|| SidebarTerminalState {
+        terminal: (kind == RightDockTabKind::Terminal).then(|| SidebarTerminalState {
             status: "loading".to_owned(),
             title: copy_value(&locale, "sidebarTerminal:title"),
             ..SidebarTerminalState::default()
         }),
-        browser: (kind == "browser").then(|| SidebarBrowserState {
+        browser: (kind == RightDockTabKind::Browser).then(|| SidebarBrowserState {
             status: "start".to_owned(),
             sandboxed: true,
             ..SidebarBrowserState::default()
         }),
+        plan: None,
     };
     let active = state.rightbar_active.get_untracked();
     state.rightbar_tabs.update(|tabs| {
         let replacement = active.as_ref().and_then(|active_id| {
             tabs.iter()
-                .position(|tab| tab.id == *active_id && tab.kind == "guide")
+                .position(|tab| tab.id == *active_id && tab.kind == RightDockTabKind::Guide)
         });
         if let Some(index) = replacement {
             tabs[index] = tab.clone();
@@ -5733,10 +6384,59 @@ fn open_sidebar_kind(state: ShellState, kind: &'static str) {
     });
     state.rightbar_active.set(Some(id.clone()));
     match kind {
-        "files" => wasm_bindgen_futures::spawn_local(load_sidebar_files(state, id, String::new())),
-        "terminal" => wasm_bindgen_futures::spawn_local(create_sidebar_terminal(state, id)),
+        RightDockTabKind::Files => {
+            wasm_bindgen_futures::spawn_local(load_sidebar_files(state, id, String::new()))
+        }
+        RightDockTabKind::Terminal => {
+            wasm_bindgen_futures::spawn_local(create_sidebar_terminal(state, id))
+        }
         _ => {}
     }
+}
+
+/// Oracle `openPlan`/`openReview` seam (ui-plan PlanCard.tsx): open or focus the exact
+/// plan document as a tab in this session's right Sidebar. The active guide tab is
+/// replaced in place, matching the shell's other surface opens; the tab set stays
+/// bounded by MAX_SIDEBAR_TABS.
+fn open_plan_preview(state: ShellState, identity: String, title: String, markdown: String) {
+    expand_rightbar(state);
+    if let Some(existing) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| {
+        tab.kind == RightDockTabKind::Plan
+            && tab
+                .plan
+                .as_ref()
+                .is_some_and(|plan| plan.identity == identity)
+    }) {
+        state.rightbar_active.set(Some(existing.id));
+        return;
+    }
+    let id = format!("plan-{}", Uuid::new_v4());
+    let tab = RightSidebarTab {
+        id: id.clone(),
+        kind: RightDockTabKind::Plan,
+        title: title.clone(),
+        files: None,
+        terminal: None,
+        browser: None,
+        plan: Some(SidebarPlanState {
+            identity,
+            title,
+            markdown,
+        }),
+    };
+    let active = state.rightbar_active.get_untracked();
+    state.rightbar_tabs.update(|tabs| {
+        let replacement = active.as_ref().and_then(|active_id| {
+            tabs.iter()
+                .position(|tab| tab.id == *active_id && tab.kind == RightDockTabKind::Guide)
+        });
+        if let Some(index) = replacement {
+            tabs[index] = tab.clone();
+        } else if tabs.len() < MAX_SIDEBAR_TABS {
+            tabs.push(tab.clone());
+        }
+    });
+    state.rightbar_active.set(Some(id));
 }
 
 fn strip_terminal_ansi(input: &str) -> String {
@@ -6088,15 +6788,15 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
     view! {
       <div class="rs-guide" data-sidebar-right-guide>
         <span class="rs-guideHero" aria-hidden="true">{compass_icon(56, "rs-compass")}</span>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" on:click=move |_| open_sidebar_kind(state, "files")>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
           <span class="rs-guideEntryIcon">{guide_files_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarFiles:guide.description")}</span></span>
         </button></div>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="terminal" on:click=move |_| open_sidebar_kind(state, "terminal")>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="terminal" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)>
           <span class="rs-guideEntryIcon">{guide_terminal_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
         </button></div>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, "browser")>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Browser)>
           <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
         </button></div>
@@ -6105,9 +6805,9 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
         </button>
         <Show when=move || state.rightbar_more_open.get()><div class="rs-guideMoreMenu" role="menu">
-          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, "files"); }><span>{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span></button>
-          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, "terminal"); }><span>{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span></button>
-          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, "browser"); }><span>{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, RightDockTabKind::Files); }><span>{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, RightDockTabKind::Terminal); }><span>{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, RightDockTabKind::Browser); }><span>{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span></button>
         </div></Show>
         </div>
       </div>
@@ -6454,16 +7154,38 @@ fn RightbarBrowser(state: ShellState, tab_id: String) -> impl IntoView {
     }
 }
 
+/// Oracle PlanPreview (ui-plan PlanPreview.tsx): a read-only Markdown document surface.
+/// The frame carries `data-plan-preview` with the plan identity and the aria label is
+/// the document title; message states use the `preview.*` copy of the plan namespace.
+#[component]
+fn RightbarPlan(state: ShellState, tab: RightSidebarTab) -> impl IntoView {
+    let locale = state.locale;
+    let Some(plan) = tab.plan.clone() else {
+        return view! { <div class="rs-planMessage" role="status">{move || copy_value(&locale.get(), "plan:preview.unavailable")}</div> }
+            .into_any();
+    };
+    if plan.markdown.is_empty() {
+        return view! { <div class="rs-planMessage" role="status">{move || copy_value(&locale.get(), "plan:preview.notFound")}</div> }
+            .into_any();
+    }
+    view! {
+      <section class="rs-planPreview" data-plan-preview=plan.identity.clone() aria-label=plan.title.clone()>
+        <div class="rs-planDocument"><Markdown source=plan.markdown.clone()/></div>
+      </section>
+    }
+    .into_any()
+}
+
 #[component]
 fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoView {
     let locale = state.locale;
     let focus_id = tab.id.clone();
     let close_id = tab.id.clone();
     let active_id = tab.id.clone();
-    let sole_guide = tab.kind == "guide";
+    let sole_guide = tab.kind == RightDockTabKind::Guide;
     view! {
       <div class=move || if state.rightbar_active.get().as_deref() == Some(active_id.as_str()) { "rs-tab rs-tabActive" } else { "rs-tab" } data-sidebar-right-tab=tab.id.clone() on:click=move |_| state.rightbar_active.set(Some(focus_id.clone()))>
-        <div class="rs-tabTitle"><span class="rs-tabIcon">{if tab.kind == "guide" { compass_icon(15, "rs-tabCompass").into_any() } else if tab.kind == "files" { folder_icon(15).into_any() } else if tab.kind == "terminal" { guide_terminal_artwork(15).into_any() } else { guide_browser_artwork(15).into_any() }}</span><span>{tab.title.clone()}</span></div>
+        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => guide_terminal_artwork(15).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any() }}</span><span>{tab.title.clone()}</span></div>
         <button type="button" class=move || if sole_guide && state.rightbar_tabs.get().len() == 1 { "rs-tabClose rs-tabCloseHidden" } else { "rs-tabClose" } disabled=move || sole_guide && state.rightbar_tabs.get().len() == 1 aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |event| {
           event.stop_propagation();
           close_rightbar_tab(state, close_id.clone());
@@ -6504,12 +7226,12 @@ fn RightSidebar(state: ShellState) -> impl IntoView {
                 let Some(tab) = tabs.iter().find(|tab| Some(&tab.id) == active.as_ref()).or_else(|| tabs.first()).cloned() else {
                   return view! { <p class="rs-emptyPane">{copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p> }.into_any();
                 };
-                match tab.kind.as_str() {
-                  "guide" => view! { <RightbarGuide state=state/> }.into_any(),
-                  "files" => view! { <RightbarFiles state=state tab_id=tab.id.clone()/> }.into_any(),
-                  "terminal" => view! { <RightbarTerminal state=state tab_id=tab.id.clone()/> }.into_any(),
-                  "browser" => view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any(),
-                  _ => view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any(),
+                match tab.kind {
+                  RightDockTabKind::Guide => view! { <RightbarGuide state=state/> }.into_any(),
+                  RightDockTabKind::Files => view! { <RightbarFiles state=state tab_id=tab.id.clone()/> }.into_any(),
+                  RightDockTabKind::Terminal => view! { <RightbarTerminal state=state tab_id=tab.id.clone()/> }.into_any(),
+                  RightDockTabKind::Browser => view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any(),
+                  RightDockTabKind::Plan => view! { <RightbarPlan state=state tab=tab.clone()/> }.into_any(),
                 }
               }}
             </div>
@@ -6983,6 +7705,10 @@ fn BrowserApp() -> impl IntoView {
         rightbar_fullscreen: RwSignal::new(false),
         rightbar_split: RwSignal::new(false),
         rightbar_tabs: RwSignal::new(Vec::new()),
+        plan_previews_opened: RwSignal::new(Vec::new()),
+        process_rows_open: RwSignal::new(Vec::new()),
+        collapsed_turns: RwSignal::new(Vec::new()),
+        expanded_turns: RwSignal::new(Vec::new()),
         rightbar_active: RwSignal::new(None),
         rightbar_more_open: RwSignal::new(false),
         layout,
@@ -7262,8 +7988,47 @@ fn BrowserApp() -> impl IntoView {
                                 let durable_rows = state.browser_transcript.get().rows;
                                 let live_rows = live_browser_rows(&state.transcript_rows.get());
                                 let detailed_usage = state.performance_usage.get() == "detailed";
+                                let mut turn_plans: std::collections::HashMap<u64, Vec<(String, String, String)>> = std::collections::HashMap::new();
+                                for row in durable_rows.iter().chain(live_rows.iter()) {
+                                    if let BrowserChatRow::Tool(tool) = row {
+                                        if let Some(plan) = submitted_plan_of(tool, &locale.code()) {
+                                            turn_plans.entry(tool.turn).or_default().push(plan);
+                                        }
+                                    }
+                                }
+                                // Oracle: completed turns render collapsed by default; the
+                                // signal only ever receives user-driven additions/removals.
+                                // Seed collapse state outside the reactive derivation: read
+                                // untracked, and write only when a genuinely new ended turn
+                                // appears, so no notification fires on steady-state renders.
+                                let expanded = state.expanded_turns.get_untracked();
+                                let existing = state.collapsed_turns.get_untracked();
+                                let mut missing: Vec<u64> = Vec::new();
+                                for row in durable_rows.iter().chain(live_rows.iter()) {
+                                    if let BrowserChatRow::Turn(turn) = row {
+                                        if !existing.contains(&turn.turn)
+                                            && !expanded.contains(&turn.turn)
+                                            && !missing.contains(&turn.turn)
+                                        {
+                                            missing.push(turn.turn);
+                                        }
+                                    }
+                                }
+                                if !missing.is_empty() {
+                                    state.collapsed_turns.update(|collapsed| {
+                                        for key in missing.iter().copied() {
+                                            if !collapsed.contains(&key) && collapsed.len() < 256 {
+                                                collapsed.push(key);
+                                            }
+                                        }
+                                    });
+                                }
                                 durable_rows.into_iter().chain(live_rows).map(|row| {
-                                  view! { <BrowserChatRowView state=state row=row locale=locale detailed_usage=detailed_usage/> }
+                                  let plans = match &row {
+                                    BrowserChatRow::Turn(turn) => turn_plans.get(&turn.turn).cloned().unwrap_or_default(),
+                                    _ => Vec::new(),
+                                  };
+                                  view! { <BrowserChatRowView state=state row=row locale=locale detailed_usage=detailed_usage turn_plans=plans/> }
                                 }).collect_view()
                               }}
                               {move || {
