@@ -1,10 +1,12 @@
 //! Production adapters between the approval capability and the native Agent,
 //! Session, and tool-execution lanes.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
-use dsh_core::ids::ToolCallId;
-use dsh_core_agent::{Agent, UserMessage as AgentUserMessage};
+use dsh_cordis::js_bridge::{JsApprovalHandler, JsApprovalRequest};
+use dsh_core::ids::{SessionId, ToolCallId};
+use dsh_core_agent::{Agent, LiveAgentRegistry, UserMessage as AgentUserMessage};
 use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
 use dsh_core_tools::units::u022b::{ApprovalService as ToolApprovalService, HarnessError};
 use dsh_prelude::serde_json::Value;
@@ -106,6 +108,83 @@ fn service_error(error: super::service::ApprovalRequestError) -> HarnessError {
         code: None,
         name: Some("Error".into()),
         reason: None,
+    }
+}
+
+/// Native owner for approval questions raised inside the isolated JavaScript
+/// worker. The worker can carry only wire data, so this adapter resolves the
+/// live native Agent by identity, restores a native cancellation signal, and
+/// then re-enters the canonical [`ApprovalService`] unchanged.
+pub struct JsApprovalBridgeHandler {
+    approval: Arc<ApprovalService>,
+    agents: LiveAgentRegistry,
+    cancellations: Arc<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
+}
+
+impl JsApprovalBridgeHandler {
+    pub fn new(approval: Arc<ApprovalService>, agents: LiveAgentRegistry) -> Self {
+        Self {
+            approval,
+            agents,
+            cancellations: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+}
+
+impl JsApprovalHandler for JsApprovalBridgeHandler {
+    fn request(
+        &self,
+        request: JsApprovalRequest,
+    ) -> futures::future::BoxFuture<'static, Result<String, String>> {
+        let approval = self.approval.clone();
+        let agent = self.agents.get(&SessionId::from(request.agent_id.clone()));
+        let cancellations = self.cancellations.clone();
+        Box::pin(async move {
+            let Some(agent) = agent else {
+                return Ok("unavailable".to_owned());
+            };
+            let token = tokio_util::sync::CancellationToken::new();
+            cancellations
+                .lock()
+                .expect("js approval cancellations poisoned")
+                .insert(request.request_id.clone(), token.clone());
+            let mut service_request =
+                ServiceApprovalRequest::new(agent as Arc<dyn ApprovalAgent>, request.tool_name)
+                    .with_signal(token);
+            if let Some(call_id) = request.call_id {
+                service_request = service_request.with_call_id(ToolCallId::from(call_id));
+            }
+            if let Some(reason) = request.reason {
+                service_request = service_request.with_reason(reason);
+            }
+            if let Some(display_reason) = request
+                .display_reason
+                .and_then(|value| serde_json::from_value::<DisplayReason>(value).ok())
+            {
+                service_request = service_request.with_display_reason(display_reason);
+            }
+            let outcome = approval
+                .request(service_request)
+                .await
+                .map(|outcome| outcome.as_str().to_owned())
+                .unwrap_or_else(|_| "unavailable".to_owned());
+            cancellations
+                .lock()
+                .expect("js approval cancellations poisoned")
+                .remove(&request.request_id);
+            Ok(outcome)
+        })
+    }
+
+    fn cancel(&self, request_id: &str) {
+        if let Some(token) = self
+            .cancellations
+            .lock()
+            .expect("js approval cancellations poisoned")
+            .get(request_id)
+        {
+            token.cancel();
+        }
     }
 }
 
