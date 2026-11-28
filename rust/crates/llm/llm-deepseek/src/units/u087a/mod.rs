@@ -1408,7 +1408,7 @@ impl LlmAdapter for DeepSeekAdapter {
                     format!("DeepSeek request failed with HTTP {status}: {text}"),
                     code,
                 )
-                .status(status.as_u16()),
+                .status(f64::from(status.as_u16())),
                 &on_request_error,
             )
             .await);

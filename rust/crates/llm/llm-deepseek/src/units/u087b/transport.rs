@@ -102,7 +102,7 @@ pub fn provider_error(
     };
     let mut failure = LlmError::new(message, code);
     if let Some(status) = status {
-        failure = failure.status(status);
+        failure = failure.status(f64::from(status));
     }
     let id = ["request-id", "x-request-id", "x-deepseek-request-id"]
         .iter()
