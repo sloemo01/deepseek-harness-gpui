@@ -174,10 +174,12 @@ use dsh_client_ui_settings_general::units::u158b::{
 };
 use dsh_client_ui_settings_models::units::u155b::{
     CredentialOnboardingHost, DeepSeekOnboardingDialog, ModelsCopy, ModelsReply,
-    OfficialCredentialTarget, OnboardingComplete, WelcomeNotice, WelcomeNoticeHost, WelcomeStatus,
+    OfficialCredentialTarget, OnboardingComplete,
 };
 use dsh_client_ui_settings_models::units::u155c::{
-    self as models_join, ModelsSettingsStore, ModelsStatus,
+    self as models_join, ModelsSettingsStore, ModelsStatus, WELCOME_NOTICE_ACK_FIELD,
+    WELCOME_NOTICE_SETTINGS_NAMESPACE, WELCOME_NOTICE_VERSION, WelcomeNotice, WelcomeNoticeStore,
+    WelcomeOverlay, WelcomeScopeSnapshot, WelcomeSettingsScope,
 };
 use dsh_client_ui_settings_session_log::units::u152c::locales::copy as session_log_copy;
 use dsh_client_ui_shortcuts::units::u142c::{
@@ -1277,6 +1279,12 @@ struct HostEvent {
     result: Result<Value, String>,
 }
 
+#[derive(Debug)]
+struct SettingsDescribeFailure {
+    message: String,
+    transport: bool,
+}
+
 /// Authorized account-notification Remote facade. It reuses the authenticated
 /// Host bridge and keeps server-authored rosters inside the same small account
 /// detail budget before they enter the lifecycle or render store.
@@ -2137,10 +2145,17 @@ async fn host_rpc_args_typed(
             HostRpcError::transport(format!("transport failure for {method}: {error}"))
         })?;
     if !response.status().is_success() {
-        return Err(HostRpcError::transport(format!(
-            "transport failure for {method}: HTTP {}",
-            response.status()
-        )));
+        // Receiving any HTTP response proves the Host connection exists. Endpoint
+        // absence or gateway failure is a bounded surface error, not a dropped
+        // backend connection.
+        return Err(HostRpcError {
+            code: "gateway/http".into(),
+            message: format!(
+                "Host endpoint {method} failed with HTTP {}",
+                response.status()
+            ),
+            details: json!({ "status": response.status().as_u16() }),
+        });
     }
     let envelope: Value = response.json().await.map_err(|error| {
         HostRpcError::transport(format!("invalid response for {method}: {error}"))
@@ -2276,7 +2291,6 @@ struct FileOperationState {
 enum SettingsOnboardingMount {
     Welcome {
         entity: Entity<WelcomeNotice>,
-        _subscription: Subscription,
     },
     DeepSeek {
         entity: Entity<DeepSeekOnboardingDialog>,
@@ -2304,59 +2318,168 @@ impl Render for AccountSignInChoice {
     }
 }
 
-struct NativeWelcomeNoticeHost {
-    bridge: HostBridge,
-    events: mpsc::Sender<HostEvent>,
-    expected_revision: Arc<AtomicU64>,
+type WelcomeListener = Arc<dyn Fn() + Send + Sync>;
+
+#[derive(Default)]
+struct NativeWelcomeScopeInner {
+    snapshot: Option<WelcomeScopeSnapshot>,
+    revision: Option<u64>,
+    listeners: BTreeMap<u64, WelcomeListener>,
+    next_listener: u64,
 }
 
-impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
-    fn load(&self) {
-        self.bridge
-            .spawn_rpc_named("settings/describe", json!({}), self.events.clone());
+/// Thread-safe native owner of the oracle `configForms.get("ui-settings-general")`
+/// scope. It revision-fences writes, folds successful namespace views into its
+/// held snapshot, and awaits a recovery describe before settling a refusal.
+#[derive(Clone)]
+struct NativeWelcomeSettingsScope {
+    bridge: HostBridge,
+    events: mpsc::Sender<HostEvent>,
+    inner: Arc<std::sync::Mutex<NativeWelcomeScopeInner>>,
+}
+
+impl NativeWelcomeSettingsScope {
+    fn new(bridge: HostBridge, events: mpsc::Sender<HostEvent>) -> Arc<Self> {
+        let scope = Arc::new(Self {
+            bridge,
+            events,
+            inner: Arc::new(std::sync::Mutex::new(NativeWelcomeScopeInner {
+                snapshot: Some(WelcomeScopeSnapshot::Loading),
+                ..NativeWelcomeScopeInner::default()
+            })),
+        });
+        scope.refresh();
+        scope
     }
 
-    fn acknowledge(&self, namespace: &str, path: &str, version: &str) -> ModelsReply<bool> {
-        let bridge = self.bridge.clone();
-        let events = self.events.clone();
-        let namespace = namespace.to_owned();
-        let path = path.to_owned();
-        let version = version.to_owned();
-        let expected_revision = match self.expected_revision.load(Ordering::Acquire) {
-            u64::MAX => None,
-            revision => Some(revision),
+    async fn rpc(
+        bridge: &HostBridge,
+        method: &'static str,
+        args: Value,
+    ) -> Result<Value, HostRpcError> {
+        let Some(backend) = bridge.backend.clone() else {
+            return Err(HostRpcError::transport("desktop backend is unavailable"));
         };
-        Box::pin(async move {
-            let segments = path
-                .split('.')
-                .filter(|segment| !segment.is_empty())
-                .collect::<Vec<_>>();
-            let ops = json!([{ "op": "set", "path": segments, "value": version }]);
-            let result = bridge
-                .rpc_local_object(
-                    "settings/mutate",
-                    settings_mutate_args(&namespace, ops, expected_revision),
-                )
-                .await;
-            let Ok(value) = result else {
-                return false;
-            };
-            let persisted = value
-                .get("value")
-                .and_then(|section| section.get(&path))
-                .and_then(Value::as_str)
-                == Some(version.as_str());
-            if persisted {
-                // Keep the shell's bounded readback mirror at the same commit
-                // point as the direct acknowledgement write. The welcome host
-                // cannot wait for a later describe poll before closing.
-                let _ = events.send(HostEvent {
+        bridge
+            .runtime
+            .spawn(async move { host_rpc_named_typed(&backend, method, args).await })
+            .await
+            .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
+    }
+
+    fn publish(&self, snapshot: WelcomeScopeSnapshot, revision: Option<u64>) {
+        let listeners = {
+            let mut inner = self.inner.lock().unwrap();
+            inner.snapshot = Some(snapshot);
+            inner.revision = revision;
+            inner.listeners.values().cloned().collect::<Vec<_>>()
+        };
+        for listener in listeners {
+            listener();
+        }
+    }
+
+    fn apply_describe(&self, result: Result<Value, HostRpcError>) {
+        let row = result.ok().and_then(|describe| {
+            if !HarnessShell::wire_json_allowed(&describe) {
+                return None;
+            }
+            describe
+                .get("namespaces")
+                .and_then(Value::as_array)
+                .and_then(|namespaces| {
+                    namespaces.iter().find(|row| {
+                        row.get("ns").and_then(Value::as_str)
+                            == Some(WELCOME_NOTICE_SETTINGS_NAMESPACE)
+                    })
+                })
+                .cloned()
+        });
+        if let Some(row) = row {
+            let value = row.get("value").cloned().unwrap_or_else(|| json!({}));
+            let revision = row.get("revision").and_then(Value::as_u64);
+            self.publish(WelcomeScopeSnapshot::Ready(Some(value)), revision);
+        } else {
+            self.publish(WelcomeScopeSnapshot::Unavailable, None);
+        }
+    }
+
+    fn refresh(&self) {
+        if self.bridge.backend.is_none() {
+            self.publish(WelcomeScopeSnapshot::Unavailable, None);
+            return;
+        }
+        let scope = self.clone();
+        self.bridge.runtime.spawn(async move {
+            let result = Self::rpc(&scope.bridge, "settings/describe", json!({})).await;
+            scope.apply_describe(result);
+        });
+    }
+}
+
+#[async_trait]
+impl WelcomeSettingsScope for NativeWelcomeSettingsScope {
+    fn snapshot(&self) -> WelcomeScopeSnapshot {
+        self.inner
+            .lock()
+            .unwrap()
+            .snapshot
+            .clone()
+            .unwrap_or(WelcomeScopeSnapshot::Loading)
+    }
+
+    fn subscribe(&self, listener: Arc<dyn Fn() + Send + Sync>) -> models_join::Subscription {
+        let mut inner = self.inner.lock().unwrap();
+        let id = inner.next_listener;
+        inner.next_listener = inner.next_listener.saturating_add(1);
+        inner.listeners.insert(id, listener);
+        let inner = self.inner.clone();
+        models_join::Subscription::new(move || {
+            if let Ok(mut inner) = inner.lock() {
+                inner.listeners.remove(&id);
+            }
+        })
+    }
+
+    async fn set(&self, field: &str, value: &str) -> anyhow::Result<()> {
+        let revision = self.inner.lock().unwrap().revision;
+        let ops = json!([{ "op": "set", "path": [field], "value": value }]);
+        let args = settings_mutate_args(WELCOME_NOTICE_SETTINGS_NAMESPACE, ops, revision);
+        let result = Self::rpc(&self.bridge, "settings/mutate", args).await;
+        let result_view = result.ok();
+        let accepted = result_view.as_ref().and_then(|view| {
+            if !HarnessShell::wire_json_allowed(view)
+                || view.get("ns").and_then(Value::as_str) != Some(WELCOME_NOTICE_SETTINGS_NAMESPACE)
+            {
+                return None;
+            }
+            let section = view.get("value").cloned().unwrap_or_else(|| json!({}));
+            let revision = view.get("revision").and_then(Value::as_u64);
+            Some((section, revision))
+        });
+        if let Some((section, revision)) = accepted {
+            if let Some(view) = result_view {
+                let _ = self.events.send(HostEvent {
                     method: "settings/mutate",
-                    result: Ok(value.clone()),
+                    result: Ok(view),
                 });
             }
-            persisted
-        })
+            self.publish(WelcomeScopeSnapshot::Ready(Some(section)), revision);
+            return Ok(());
+        }
+
+        // A conflict is expected concurrent-write state. Even for transport or
+        // malformed-result failures, settle only after the same recovery read so
+        // the notice never claims acknowledgement from an unobserved write.
+        let recovery = Self::rpc(&self.bridge, "settings/describe", json!({})).await;
+        if let Ok(describe) = &recovery {
+            let _ = self.events.send(HostEvent {
+                method: "settings/describe",
+                result: Ok(describe.clone()),
+            });
+        }
+        self.apply_describe(recovery);
+        Ok(())
     }
 }
 
@@ -2384,7 +2507,10 @@ impl CredentialOnboardingHost for NativeCredentialOnboardingHost {
         let bridge = self.bridge.clone();
         Box::pin(async move {
             bridge
-                .rpc_local("credentials/set", vec![json!(reference), json!(value)])
+                .rpc_local_object(
+                    "credentials/set",
+                    json!({ "ref": reference, "value": value }),
+                )
                 .await
                 .map(|_| ())
                 .map_err(|error| error.message)
@@ -2395,7 +2521,7 @@ impl CredentialOnboardingHost for NativeCredentialOnboardingHost {
         let bridge = self.bridge.clone();
         Box::pin(async move {
             bridge
-                .rpc_local("credentials/unset", vec![json!(reference)])
+                .rpc_local_object("credentials/unset", json!({ "ref": reference }))
                 .await
                 .map(|_| ())
                 .map_err(|error| error.message)
@@ -4039,7 +4165,10 @@ impl HarnessShell {
             let result = bridge
                 .rpc_local_object("settings/describe", json!({}))
                 .await
-                .map_err(|error| HarnessShell::bounded_text(&error.message, 4 * 1024));
+                .map_err(|error| SettingsDescribeFailure {
+                    transport: error.code == "transport/unavailable",
+                    message: HarnessShell::bounded_text(&error.message, 4 * 1024),
+                });
             let _ = entity.update(cx, |this, cx| {
                 if generation == this.settings_describe_generation {
                     this.finish_settings_describe(result, cx);
@@ -4055,7 +4184,11 @@ impl HarnessShell {
         .detach();
     }
 
-    fn finish_settings_describe(&mut self, result: Result<Value, String>, cx: &mut Context<Self>) {
+    fn finish_settings_describe(
+        &mut self,
+        result: Result<Value, SettingsDescribeFailure>,
+        cx: &mut Context<Self>,
+    ) {
         self.settings_loading = false;
         match result {
             Ok(value) => {
@@ -4070,16 +4203,19 @@ impl HarnessShell {
                     }
                 }
             }
-            Err(error) => {
-                // A settings service failure is surface-local. Connectivity is
-                // derived from the installed backend/session client, so a
-                // missing or refusing settings service cannot repaint a Ready
-                // backend as globally disconnected.
-                self.settings_error = Some(error.clone());
+            Err(failure) => {
+                // A business refusal from settings is panel state, not proof that the
+                // otherwise Ready backend connection dropped. Only transport failures
+                // own the global disconnected indicator.
+                self.connection_indicator = failure
+                    .transport
+                    .then_some(ConnectionIndicatorState::Disconnected);
+                self.settings_error = Some(failure.message.clone());
                 if !self.settings_descriptor_ready {
-                    self.permission_descriptor_error = Some(error.clone());
+                    self.permission_descriptor_error = Some(failure.message.clone());
                 }
-                self.settings_document.apply_describe(None, Some(error));
+                self.settings_document
+                    .apply_describe(None, Some(failure.message));
             }
         }
     }
@@ -4138,7 +4274,7 @@ impl HarnessShell {
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
             let result = bridge
-                .rpc_local("permissionPresets/catalog", Vec::new())
+                .rpc_local_object("permissionPresets/catalog", json!({}))
                 .await
                 .map_err(|error| {
                     HarnessShell::bounded_text(
@@ -4377,7 +4513,13 @@ impl HarnessShell {
             return;
         }
         match event.method {
-            "settings/describe" => self.finish_settings_describe(event.result, cx),
+            "settings/describe" => self.finish_settings_describe(
+                event.result.map_err(|message| SettingsDescribeFailure {
+                    message,
+                    transport: false,
+                }),
+                cx,
+            ),
             "settings/mutate" => match event.result {
                 Ok(value) => {
                     self.settings_error = None;
@@ -5493,19 +5635,38 @@ impl HarnessShell {
     ) -> Option<SettingsOnboardingMount> {
         match id {
             "welcome-notice" => {
-                let host = Rc::new(NativeWelcomeNoticeHost {
-                    bridge: self.host_bridge.clone(),
-                    events: self.host_events.clone(),
-                    expected_revision: self.welcome_settings_revision.clone(),
+                let controller = WelcomeNoticeStore::new(NativeWelcomeSettingsScope::new(
+                    self.host_bridge.clone(),
+                    self.host_events.clone(),
+                ));
+                let platform = Platform::current();
+                let fullscreen = window.is_fullscreen();
+                let shell = cx.weak_entity();
+                let entity = cx.new(|cx| {
+                    WelcomeNotice::new(
+                        controller,
+                        WelcomeOverlay {
+                            frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+                                platform, fullscreen,
+                            )),
+                            frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+                                platform, fullscreen,
+                            )),
+                            reduce_motion: false,
+                        },
+                        move |_, cx| {
+                            let _ = shell.update(cx, |this, cx| {
+                                this.complete_settings_onboarding("welcome-notice", cx);
+                            });
+                        },
+                        |error| {
+                            eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+                        },
+                        window,
+                        cx,
+                    )
                 });
-                let entity = cx.new(|cx| WelcomeNotice::new(host, cx));
-                let subscription = cx.subscribe(&entity, |this, _, _: &OnboardingComplete, cx| {
-                    this.complete_settings_onboarding("welcome-notice", cx);
-                });
-                Some(SettingsOnboardingMount::Welcome {
-                    entity,
-                    _subscription: subscription,
-                })
+                Some(SettingsOnboardingMount::Welcome { entity })
             }
             "deepseek-official" => {
                 let host = Rc::new(NativeCredentialOnboardingHost {
@@ -5554,19 +5715,6 @@ impl HarnessShell {
         self.account_ui.update(cx, |ui, cx| {
             ui.set_model_onboarding(active, cx);
         });
-    }
-
-    fn welcome_onboarding_snapshot(&self) -> (WelcomeStatus, Option<&str>) {
-        if self.settings_loading {
-            return (WelcomeStatus::Loading, None);
-        }
-        if self.settings_error.is_some() {
-            return (WelcomeStatus::Error, None);
-        }
-        let acknowledged = self
-            .setting("ui-settings-general", "welcomeNoticeVersion")
-            .and_then(Value::as_str);
-        (WelcomeStatus::Ready, acknowledged)
     }
 
     fn deepseek_onboarding_snapshot(
@@ -5683,16 +5831,6 @@ impl HarnessShell {
                 .map(SettingsOnboardingMount::id),
         ) {
             (Some((id, _explicit)), Some(mounted)) if mounted == id => {
-                let welcome_entity = match self.onboarding_mount.as_ref() {
-                    Some(SettingsOnboardingMount::Welcome { entity, .. }) => Some(entity.clone()),
-                    _ => None,
-                };
-                if let Some(entity) = welcome_entity {
-                    let (status, acknowledged) = self.welcome_onboarding_snapshot();
-                    entity.update(cx, |notice, cx| {
-                        notice.update_snapshot(status, acknowledged, window, cx);
-                    });
-                }
                 let deepseek_entity = match self.onboarding_mount.as_ref() {
                     Some(SettingsOnboardingMount::DeepSeek { entity, .. }) => Some(entity.clone()),
                     _ => None,
@@ -5741,14 +5879,14 @@ impl HarnessShell {
         match section {
             "account" => self.refresh_account_data(cx),
             "models" => self.ensure_models_loaded(cx),
-            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc(
+            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
                 "agentPresets/list",
-                Vec::new(),
+                json!({}),
                 self.host_events.clone(),
             ),
-            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc(
+            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc_named(
                 "pluginManager/listBundles",
-                Vec::new(),
+                json!({}),
                 self.host_events.clone(),
             ),
             _ => {}
@@ -5767,7 +5905,12 @@ impl HarnessShell {
         self.host_bridge.runtime.spawn(async move {
             // Product analytics is deliberately fire-and-forget: transport failure
             // must never interrupt or backfill behind the user action.
-            let _ = host_rpc(&backend, "productAnalytics/report", vec![event]).await;
+            let _ = host_rpc_named(
+                &backend,
+                "productAnalytics/report",
+                json!({ "event": event }),
+            )
+            .await;
         });
     }
 
@@ -6116,9 +6259,9 @@ impl HarnessShell {
             }
             G::OpenSettingsDocument => {
                 if self.settings_document.begin_open() {
-                    self.host_bridge.spawn_rpc(
+                    self.host_bridge.spawn_rpc_named(
                         "settings/openSettingsDocument",
-                        Vec::new(),
+                        json!({}),
                         self.host_events.clone(),
                     );
                 }
@@ -13801,6 +13944,23 @@ mod permission_settings_tests {
                 "ns": "permission",
                 "ops": [{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }],
                 "expectedRevision": 17,
+            })
+        );
+    }
+
+    #[test]
+    fn welcome_acknowledgement_write_uses_exact_settings_wire_object() {
+        let args = settings_mutate_args(
+            WELCOME_NOTICE_SETTINGS_NAMESPACE,
+            json!([{ "op": "set", "path": [WELCOME_NOTICE_ACK_FIELD], "value": WELCOME_NOTICE_VERSION }]),
+            Some(23),
+        );
+        assert_eq!(
+            args,
+            json!({
+                "ns": "ui-settings-general",
+                "ops": [{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }],
+                "expectedRevision": 23,
             })
         );
     }

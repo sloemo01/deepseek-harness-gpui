@@ -48,7 +48,36 @@ struct NativeHost {
 
 impl NativeHost {
     async fn rpc(&self, method: &'static str, args: Vec<Value>) -> Result<Value, HostRpcError> {
-        self.bridge.rpc_local(method, args).await
+        self.bridge
+            .rpc_local_object(method, positional_remote_args(method, args))
+            .await
+    }
+}
+
+/// Project this module's oracle-shaped positional calls onto the generated
+/// Typert named-argument objects. Unknown non-empty calls remain arrays so an
+/// unmapped endpoint fails at the gateway instead of being guessed.
+fn positional_remote_args(method: &str, args: Vec<Value>) -> Value {
+    if args.is_empty() {
+        return json!({});
+    }
+    match method {
+        "settings/mutate" if args.len() == 2 || args.len() == 3 => {
+            let mut wire = json!({ "ns": args[0], "ops": args[1] });
+            if let Some(revision) = args.get(2) {
+                wire["expectedRevision"] = revision.clone();
+            }
+            wire
+        }
+        "credentials/describe" if args.len() == 1 => json!({ "refs": args[0] }),
+        "credentials/set" if args.len() == 2 => {
+            json!({ "ref": args[0], "value": args[1] })
+        }
+        "credentials/unset" if args.len() == 1 => json!({ "ref": args[0] }),
+        "llm/discoverModels" if args.len() == 2 => {
+            json!({ "ns": args[0], "request": args[1] })
+        }
+        _ => Value::Array(args),
     }
 }
 
@@ -2926,6 +2955,36 @@ impl Render for NativeModelsSection {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn positional_settings_and_credentials_calls_use_exact_wire_objects() {
+        assert_eq!(
+            positional_remote_args(
+                "settings/mutate",
+                vec![
+                    json!("ui-settings-general"),
+                    json!([{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }]),
+                    json!(7),
+                ],
+            ),
+            json!({
+                "ns": "ui-settings-general",
+                "ops": [{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }],
+                "expectedRevision": 7,
+            })
+        );
+        assert_eq!(
+            positional_remote_args(
+                "credentials/set",
+                vec![json!("DEEPSEEK_API_KEY"), json!("sk")]
+            ),
+            json!({ "ref": "DEEPSEEK_API_KEY", "value": "sk" })
+        );
+        assert_eq!(
+            positional_remote_args("settings/describe", Vec::new()),
+            json!({})
+        );
+    }
 
     #[test]
     fn path_ops_emit_nested_changes_and_unsets() {
