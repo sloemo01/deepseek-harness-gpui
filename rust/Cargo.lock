@@ -2005,6 +2005,7 @@ dependencies = [
  "dsh-core-tools",
  "dsh-fs-fs",
  "dsh-llm-llm",
+ "dsh-llm-llm-retry",
  "dsh-llm-token-meter",
  "dsh-prelude",
  "dsh-preset-agent-preset-registry",
@@ -2444,12 +2445,23 @@ dependencies = [
 name = "dsh-bundle-headless"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "dsh-api-session-controller",
  "dsh-boot-cmdline",
  "dsh-cordis",
+ "dsh-core",
+ "dsh-core-agent",
+ "dsh-core-agent-default-model",
+ "dsh-core-agent-loop",
+ "dsh-core-session",
+ "dsh-core-system-prompt",
+ "dsh-core-tools",
  "dsh-prelude",
+ "dsh-session-session-persistence",
  "dsh-vendor-loader",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -5166,6 +5178,8 @@ dependencies = [
 name = "dsh-llm-llm-retry"
 version = "0.0.0"
 dependencies = [
+ "dsh-core-agent",
+ "dsh-core-agent-loop",
  "dsh-llm-llm",
  "dsh-prelude",
  "rand 0.9.5",
