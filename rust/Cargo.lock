@@ -1854,10 +1854,13 @@ dependencies = [
  "dsh-bundle-web-app",
  "dsh-cordis",
  "dsh-core",
+ "dsh-core-agent-default-model",
  "dsh-host",
  "dsh-host-webserver",
+ "dsh-llm-llm",
  "dsh-prelude",
  "dsh-vendor-include",
+ "dsh-vendor-loader",
  "futures",
  "serde_json",
  "tempfile",
@@ -2165,6 +2168,7 @@ dependencies = [
  "dsh-client-file-upload",
  "dsh-client-web",
  "dsh-core",
+ "dsh-core-agent-default-model",
  "dsh-core-session",
  "dsh-core-tools",
  "dsh-credentials-credentials",
@@ -2173,6 +2177,7 @@ dependencies = [
  "dsh-host-authentication-token",
  "dsh-host-frontend-static",
  "dsh-host-webserver",
+ "dsh-llm-llm",
  "dsh-prelude",
  "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",
@@ -2239,6 +2244,7 @@ dependencies = [
 name = "dsh-boot-app-boot"
 version = "0.0.0"
 dependencies = [
+ "dsh-account-deepseek-auth",
  "dsh-bundle-acp-app",
  "dsh-bundle-base",
  "dsh-bundle-headless",
@@ -2249,6 +2255,7 @@ dependencies = [
  "dsh-client-modules",
  "dsh-cordis",
  "dsh-core-agent",
+ "dsh-core-agent-default-model",
  "dsh-core-agent-loop",
  "dsh-core-session",
  "dsh-core-system-prompt",
@@ -2257,6 +2264,10 @@ dependencies = [
  "dsh-host-webserver",
  "dsh-interaction-user-approval",
  "dsh-llm-llm",
+ "dsh-llm-llm-deepseek",
+ "dsh-llm-llm-deepseek-account",
+ "dsh-llm-llm-deepseek-api-key",
+ "dsh-llm-llm-pi-ai",
  "dsh-prelude",
  "dsh-preset-agent-preset",
  "dsh-preset-agent-preset-registry",
@@ -2270,6 +2281,7 @@ dependencies = [
  "dsh-session-session-turn-outline",
  "dsh-spill-spill",
  "dsh-spill-spill-local",
+ "dsh-util-launch-environment",
  "dsh-vendor-include",
  "dsh-vendor-loader",
  "regex",
@@ -5082,6 +5094,7 @@ dependencies = [
 name = "dsh-llm-llm-pi-ai"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
  "async-stream",
  "async-trait",
  "base64 0.22.1",
@@ -5101,6 +5114,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "tracing",
 ]
 
 [[package]]
