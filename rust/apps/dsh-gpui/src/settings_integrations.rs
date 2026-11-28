@@ -1,6 +1,6 @@
 //! Host Remote adapters for settings-owned feature controllers.
 //!
-//! These adapters preserve generated positional arguments and Remote error
+//! These adapters preserve generated named-argument objects and Remote error
 //! codes/details. Secret values are never represented here; credential writes
 //! and redacted account/model metadata use the owning endpoints directly.
 
@@ -51,7 +51,7 @@ fn decode<T: DeserializeOwned>(value: Value, method: &str) -> Result<T, RemoteEr
     })
 }
 
-/// `remote.agentPresets` over the authenticated positional Host transport.
+/// `remote.agentPresets` over the authenticated named-argument Host transport.
 #[derive(Clone)]
 pub(crate) struct NativeAgentPresetsRemote {
     bridge: HostBridge,
@@ -538,14 +538,14 @@ fn enforce_remote_json_budget(value: &Value, method: &str) -> AnyhowResult<()> {
 async fn models_rpc<T: DeserializeOwned>(
     bridge: &HostBridge,
     method: &'static str,
-    args: Vec<Value>,
+    args: Value,
 ) -> RemoteAnswer<T> {
     let Some(backend) = bridge.backend.clone() else {
         return Err(anyhow!("desktop backend is unavailable"));
     };
     let task = bridge
         .runtime
-        .spawn(async move { crate::host_rpc_typed(&backend, method, args).await });
+        .spawn(async move { crate::host_rpc_named_typed(&backend, method, args).await });
     let value = task
         .await
         .map_err(|error| anyhow!("Host task failed: {error}"))?;
@@ -578,11 +578,11 @@ impl NativeModelsHost {
 #[async_trait::async_trait]
 impl ModelsReadHost for NativeModelsHost {
     async fn list_providers(&self) -> RemoteAnswer<Vec<RegisteredProvider>> {
-        models_rpc(&self.bridge, "llm/listProviders", Vec::new()).await
+        models_rpc(&self.bridge, "llm/listProviders", json!({})).await
     }
 
     async fn list_configurable_providers(&self) -> RemoteAnswer<Vec<ConfigurableProvider>> {
-        models_rpc(&self.bridge, "llm/listConfigurableProviders", Vec::new()).await
+        models_rpc(&self.bridge, "llm/listConfigurableProviders", json!({})).await
     }
 
     async fn ensure_settings(&self) -> AnyhowResult<()> {
@@ -590,7 +590,7 @@ impl ModelsReadHost for NativeModelsHost {
             return Err(anyhow!("desktop backend is unavailable"));
         };
         let task = self.bridge.runtime.spawn(async move {
-            crate::host_rpc_typed(&backend, "settings/describe", Vec::new()).await
+            crate::host_rpc_named_typed(&backend, "settings/describe", json!({})).await
         });
         let result = task
             .await
@@ -619,11 +619,11 @@ impl ModelsReadHost for NativeModelsHost {
     }
 
     async fn account_catalog_available(&self) -> RemoteAnswer<bool> {
-        let value: Value =
-            match models_rpc(&self.bridge, "session/modelCatalog", Vec::new()).await? {
-                Ok(value) => value,
-                Err(error) => return Ok(Err(error)),
-            };
+        let value: Value = match models_rpc(&self.bridge, "session/modelCatalog", json!({})).await?
+        {
+            Ok(value) => value,
+            Err(error) => return Ok(Err(error)),
+        };
         Ok(Ok(value
             .get("groups")
             .and_then(Value::as_array)
@@ -642,7 +642,12 @@ impl ModelsReadHost for NativeModelsHost {
         &self,
         refs: &[String],
     ) -> RemoteAnswer<HashMap<String, CredentialInfo>> {
-        models_rpc(&self.bridge, "credentials/describe", vec![json!(refs)]).await
+        models_rpc(
+            &self.bridge,
+            "credentials/describe",
+            json!({ "refs": refs }),
+        )
+        .await
     }
 }
 
@@ -652,13 +657,18 @@ impl ModelsWriteHost for NativeModelsHost {
         models_rpc(
             &self.bridge,
             "credentials/set",
-            vec![json!(reference), json!(literal)],
+            json!({ "ref": reference, "value": literal }),
         )
         .await
     }
 
     async fn unset_credential(&self, reference: &str) -> RemoteAnswer<()> {
-        models_rpc(&self.bridge, "credentials/unset", vec![json!(reference)]).await
+        models_rpc(
+            &self.bridge,
+            "credentials/unset",
+            json!({ "ref": reference }),
+        )
+        .await
     }
 
     async fn mutate(
@@ -667,11 +677,12 @@ impl ModelsWriteHost for NativeModelsHost {
         ops: &[SettingsPathOp],
         expected_revision: Option<u64>,
     ) -> RemoteAnswer<SettingsNamespaceView> {
-        let mut args = vec![json!(ns), json!(ops)];
-        if let Some(revision) = expected_revision {
-            args.push(json!(revision));
-        }
-        models_rpc(&self.bridge, "settings/mutate", args).await
+        models_rpc(
+            &self.bridge,
+            "settings/mutate",
+            crate::settings_mutate_args(ns, json!(ops), expected_revision),
+        )
+        .await
     }
 
     async fn discover_models(
@@ -682,7 +693,7 @@ impl ModelsWriteHost for NativeModelsHost {
         models_rpc(
             &self.bridge,
             "llm/discoverModels",
-            vec![json!(ns), json!(request)],
+            json!({ "settingsNs": ns, "request": request }),
         )
         .await
     }
