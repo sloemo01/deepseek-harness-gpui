@@ -1,0 +1,32 @@
+<div id="root"></div>
+<script type="text/jsx">
+const rows = [
+  { surface: "Terminal root", oracle: "flex column; height 100%; padding-top 8px; font-size 13px", rust: "main.rs terminal body: flex column, flex_1, min_h_0, pt(8), text_size(13)", status: "matched" },
+  { surface: "Screen", oracle: "flex 1; overflow hidden; padding 8px; background --dsw-alias-bg-base", rust: "p(8), bg(alias_bg_base); xterm styled rows and ANSI colors", status: "matched" },
+  { surface: "Status strip", oracle: "flex wrap; gap 8px; padding 5px 12px; background bg-l2; primary text", rust: "flex_wrap, gap(8), px(12), py(5), bg(alias_bg_layer_2), primary text", status: "matched" },
+  { surface: "Error strip", oracle: "padding 10px 12px; primary text on bg-l2; not red", rust: "px(12), py(10), bg(alias_bg_layer_2), primary text", status: "matched" },
+  { surface: "Guide hero", oracle: "CompassGlyph 56px, exact two SVG paths, --dsw-specific-guide-hero", rust: "same SVG path bytes rendered inline at 56px with specific_guide_hero", status: "matched" },
+  { surface: "Guide card", oracle: "width 380/max 100%; min-height 56; padding 14px 20px; gap 14; border 0.5 l3; radius xl", rust: "w(380), max_w_full, min_h(56), px(20), py(14), gap(14), border(0.5) l3, rounded 12", status: "matched" },
+  { surface: "Terminal artwork", oracle: "PluginArtworkTerminal paths stroke #679EFE, strokeWidth 3.5", rust: "inline SVG bytes in main.rs, same path data, stroke width 3.5 and #679EFE", status: "matched" },
+  { surface: "Shell menu", oracle: "lazy loading; error+retry; shellEmpty only inside menu", rust: "loading/error+retry/empty rows now menu-local; menu is inline rather than portal-positioned", status: "partial" },
+  { surface: "Backend lifecycle", oracle: "host composes desktop profile then publishes Ready; failures carry fatal diagnostics", rust: "GPUI waits for Ready before first RPC; missing host/startup error is explicit; composition itself is external dsh child", status: "partial/blocker" },
+];
+function Report() {
+  return <PageLayout title="VIS-GPUI-002 oracle/Rust terminal comparison" subtitle="Static contract comparison generated after code changes. This is not a runtime screenshot; dynamic app capture remains blocked by backend availability in this lane.">
+    <StatsRow>
+      <StatCard label="Exact geometry mappings"><StatCardValue>7</StatCardValue></StatCard>
+      <StatCard label="Runtime screenshots"><StatCardValue>0</StatCardValue></StatCard>
+      <StatCard label="Focused tests"><StatCardValue>7/7</StatCardValue></StatCard>
+    </StatsRow>
+    <Card>
+      <Text size={13}>The required hardened ts2rust bundle command failed before producing IR because visual-parity-assignments.json is a top-level list while ts2rust_bundle.py only accepts dictionary lane schemas. Oracle files were therefore used directly as contracts; no oracle or tool file was edited.</Text>
+    </Card>
+    <Table>
+      <TableHeader><TableRow><TableHead>Surface</TableHead><TableHead>TypeScript/React oracle</TableHead><TableHead>Rust/GPUI implementation</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+      <TableBody>{rows.map((r) => <TableRow key={r.surface}><TableCell>{r.surface}</TableCell><TableCell>{r.oracle}</TableCell><TableCell>{r.rust}</TableCell><TableCell>{r.status}</TableCell></TableRow>)}</TableBody>
+    </Table>
+    <Footnote>Sources: packages/client/ui-sidebar-terminal terminal.module.css, TerminalGuide.module.css, TerminalGuide.tsx, plugin-artwork.tsx; Rust apps/dsh-gpui/src/main.rs and crates/client/ui-sidebar-terminal units/u168c.</Footnote>
+  </PageLayout>;
+}
+render(<Report />);
+</script>

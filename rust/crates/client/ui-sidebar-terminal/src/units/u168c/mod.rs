@@ -15,7 +15,8 @@ pub use model::{
     LaunchShell, SandboxMode, ShellMenuItem, ShellMenuState, TERMINAL_ID, TERMINAL_KIND,
     TYPED_INPUT_WINDOW_MS, TerminalIssue, TerminalLaunchShells, TerminalPhase,
     TerminalProcessState, TerminalScrollFollow, TerminalStatus, TerminalViewState, fit_grid,
-    is_typed_input, rename_commit, shell_menu_items, status_locale_key, terminal_status,
+    is_typed_input, rename_commit, shell_menu_items, status_locale_key, terminal_row_window,
+    terminal_status,
 };
 pub use theme::{
     TerminalTheme, XTERM_ANSI_COLORS, color_channels, color_index, cursor_colors, luminance,
