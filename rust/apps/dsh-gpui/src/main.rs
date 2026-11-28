@@ -4591,6 +4591,14 @@ impl HarnessShell {
         });
     }
 
+    fn publish_local_setting(&mut self, ns: &str, key: &str, value: Value) {
+        if let Some(namespace) = self.settings_values.get_mut(ns)
+            && let Some(values) = namespace.get_mut("value").and_then(Value::as_object_mut)
+        {
+            values.insert(key.to_owned(), value);
+        }
+    }
+
     fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
         self.persist_settings_ops(
             ns,
@@ -10296,8 +10304,7 @@ impl HarnessShell {
                         .id(SharedString::from(format!("{id}-option-{value}")))
                         .flex()
                         .items_center()
-                        .justify_between()
-                        .gap(px(16.0))
+                        .gap(px(6.0))
                         .h(px(34.0))
                         .px(px(8.0))
                         .rounded(px(radius::MD))
@@ -10308,15 +10315,17 @@ impl HarnessShell {
                         .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.preference_menu_open = None;
-                            this.persist_setting(ns, key, json!(write_value.clone()));
+                            let value = json!(write_value.clone());
+                            this.publish_local_setting(ns, key, value.clone());
+                            this.persist_setting(ns, key, value);
                             cx.notify();
                         }))
-                        .child(label)
-                        .child(div().w(px(16.0)).when(is_selected, |check| {
+                        .child(div().flex_1().min_w_0().child(label))
+                        .child(div().w(px(14.0)).when(is_selected, |check| {
                             check.child(
                                 icon("check-outline")
-                                    .size(16.0)
-                                    .color(p.alias_label_secondary),
+                                    .size(14.0)
+                                    .color(p.alias_label_primary),
                             )
                         })),
                 );

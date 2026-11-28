@@ -216,23 +216,42 @@ impl TranscriptViewRowView {
                         .id(SharedString::from(format!(
                             "transcript-preference-option-{id}"
                         )))
-                        .px(px(10.0))
-                        .py(px(6.0))
-                        .rounded(px(8.0))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .h(px(34.0))
+                        .px(px(8.0))
+                        .rounded(px(radius::MD))
                         .cursor_pointer()
-                        .text_color(if is_selected {
-                            p.alias_label_primary
-                        } else {
-                            p.alias_label_secondary
-                        })
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_primary)
                         .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .child(option.label)
+                        .child(div().flex_1().min_w_0().child(option.label))
+                        .child(div().w(px(14.0)).when(is_selected, |check| {
+                            check.child(
+                                icon("check-outline")
+                                    .size(14.0)
+                                    .color(p.alias_label_primary),
+                            )
+                        }))
                         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                             this.open = None;
                             cx.notify();
                             if let Some(selection) =
                                 TranscriptViewRowView::selection(preference, id)
                             {
+                                // Oracle policies publish the local choice before queueing the
+                                // Host write; accepted settings reconcile the same value later.
+                                match selection {
+                                    TranscriptPreferenceSelection::Mode(mode) => this.mode = mode,
+                                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+                                        this.collapse_timing = timing
+                                    }
+                                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+                                        this.folded_replies = replies
+                                    }
+                                }
                                 (on_select)(selection, window, cx);
                             }
                         })),
@@ -251,8 +270,8 @@ impl TranscriptViewRowView {
                 .p(px(4.0))
                 .flex()
                 .flex_col()
-                .min_w(px(180.0))
-                .rounded(px(radius::MD))
+                .min_w(px(144.0))
+                .rounded(px(radius::LG))
                 .bg(p.menu_surface_fill)
                 .shadow(cx.theme().elevation_soft(p.alias_border_l3))
                 .child(items)

@@ -163,8 +163,7 @@ impl Render for EnterBehaviorRow {
                                         )))
                                         .flex()
                                         .items_center()
-                                        .justify_between()
-                                        .gap(px(16.0))
+                                        .gap(px(6.0))
                                         .h(px(34.0))
                                         .px(px(8.0))
                                         .rounded(px(radius::MD))
@@ -176,12 +175,12 @@ impl Render for EnterBehaviorRow {
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.choose(behavior, cx)
                                         }))
-                                        .child(label)
-                                        .child(div().w(px(16.0)).when(selected, |check| {
+                                        .child(div().flex_1().min_w_0().child(label))
+                                        .child(div().w(px(14.0)).when(selected, |check| {
                                             check.child(
                                                 icon("check-outline")
-                                                    .size(16.0)
-                                                    .color(palette.alias_label_secondary),
+                                                    .size(14.0)
+                                                    .color(palette.alias_label_primary),
                                             )
                                         }))
                                 }),
