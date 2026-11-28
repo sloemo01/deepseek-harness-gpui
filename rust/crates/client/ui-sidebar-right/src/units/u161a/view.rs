@@ -285,7 +285,18 @@ impl SidebarRightView {
                     .child(sidebar_copy(cx, "dock.emptyPane", &[])),
             );
         } else if let Some(render) = self.render_body {
-            body = body.child(render(&pane, cx));
+            let content = render(&pane, cx);
+            if content.is_empty() {
+                body = body.child(
+                    div()
+                        .p(px(12.0))
+                        .text_size(px(13.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+                );
+            } else {
+                body = body.child(content);
+            }
         } else {
             body = body.child(
                 div()
