@@ -716,6 +716,538 @@ pub fn question_reply_values(pairs: &QuestionReplyPairs, id: &str) -> Vec<String
     values
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UserQuestionState {
+    #[default]
+    Open,
+    Continued,
+}
+
+impl UserQuestionState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Continued => "continued",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PendingUserQuestion {
+    pub call_id: String,
+    pub questions: Vec<QuestionItem>,
+    pub state: UserQuestionState,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SettledUserQuestion {
+    pub call_id: String,
+    pub answers: Vec<(String, Vec<String>, Option<String>)>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UserQuestionProjectionView {
+    pub active: Vec<PendingUserQuestion>,
+    pub settled: Vec<SettledUserQuestion>,
+}
+
+/// Pure projection fold state. `timed` is the schema generation recorded by
+/// the latest request header; calls made under the legacy blocking schema are
+/// intentionally invisible to this view.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UserQuestionFold {
+    pub timed: bool,
+    pub questions: UserQuestionProjectionView,
+}
+
+pub const ASK_USER_QUESTION_TOOL: &str = "ask_user_question";
+pub const TIMED_WAIT_PARAMETER: &str = "timeout";
+pub const TOOL_OUTCOME_UNKNOWN: &str = "TOOL_OUTCOME_UNKNOWN";
+
+/// Whether one logged tool schema is the timed ask_user_question schema.
+pub fn is_timed_ask_user_question_schema(tool: &Value) -> bool {
+    tool.get("name").and_then(Value::as_str) == Some(ASK_USER_QUESTION_TOOL)
+        && tool
+            .get("parameters")
+            .and_then(|parameters| parameters.get("properties"))
+            .and_then(Value::as_object)
+            .is_some_and(|properties| properties.contains_key(TIMED_WAIT_PARAMETER))
+}
+
+fn parse_tool_question_items(value: &Value) -> Option<Vec<QuestionItem>> {
+    let items = value.as_array()?;
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let record = object(item)?;
+        let id = record.get("id").and_then(Value::as_str)?.to_owned();
+        let question = record.get("question").and_then(Value::as_str)?.to_owned();
+        if id.is_empty() || question.is_empty() {
+            return None;
+        }
+        let options = record
+            .get("options")
+            .and_then(Value::as_array)
+            .map(|options| {
+                options
+                    .iter()
+                    .filter_map(|option| {
+                        let record = object(option)?;
+                        Some(QuestionOption {
+                            label: record.get("label").and_then(Value::as_str)?.to_owned(),
+                            description: record
+                                .get("description")
+                                .and_then(Value::as_str)
+                                .map(str::to_owned),
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        out.push(QuestionItem {
+            id,
+            question,
+            detail: None,
+            header: record
+                .get("header")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            options,
+            multi_select: record
+                .get("multi_select")
+                .or_else(|| record.get("multiSelect"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            intent: None,
+        });
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// Read the question batch out of logged `ask_user_question` arguments.
+/// Malformed model arguments never reached the tool and produce no card.
+pub fn user_questions_of_arguments(arguments_text: &str) -> Option<Vec<QuestionItem>> {
+    let parsed = serde_json::from_str::<Value>(arguments_text).ok()?;
+    parse_tool_question_items(parsed.get("questions").unwrap_or(&Value::Null))
+}
+
+fn first_text(content: &Value) -> Option<&str> {
+    content.as_array()?.iter().find_map(|block| {
+        (block.get("type").and_then(Value::as_str) == Some("text"))
+            .then(|| block.get("text").and_then(Value::as_str))
+            .flatten()
+    })
+}
+
+fn parsed_text_json(content: &Value) -> Option<Value> {
+    serde_json::from_str::<Value>(first_text(content)?).ok()
+}
+
+fn is_pending_question_result(content: &Value) -> bool {
+    parsed_text_json(content).and_then(|value| value.get("pending").and_then(Value::as_bool))
+        == Some(true)
+}
+
+fn answer_batch_of_content(content: &Value) -> Option<Vec<(String, Vec<String>, Option<String>)>> {
+    let parsed = parsed_text_json(content)?;
+    let answers = parsed.get("answers")?.as_array()?;
+    let mut out = Vec::with_capacity(answers.len());
+    for answer in answers {
+        let record = object(answer)?;
+        let id = record.get("id").and_then(Value::as_str)?.to_owned();
+        let selected = record
+            .get("selected")?
+            .as_array()?
+            .iter()
+            .map(Value::as_str)
+            .collect::<Option<Vec<_>>>()?
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let custom = record
+            .get("custom")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        out.push((id, selected, custom));
+    }
+    Some(out)
+}
+
+fn settle_user_question(
+    view: &UserQuestionProjectionView,
+    call_id: &str,
+    answers: Vec<(String, Vec<String>, Option<String>)>,
+) -> UserQuestionProjectionView {
+    if !view.active.iter().any(|row| row.call_id == call_id) {
+        return view.clone();
+    }
+    UserQuestionProjectionView {
+        active: view
+            .active
+            .iter()
+            .filter(|row| row.call_id != call_id)
+            .cloned()
+            .collect(),
+        settled: view
+            .settled
+            .iter()
+            .cloned()
+            .chain(std::iter::once(SettledUserQuestion {
+                call_id: call_id.to_owned(),
+                answers,
+            }))
+            .collect(),
+    }
+}
+
+fn result_call_id(data: &Value) -> Option<&str> {
+    let message = data.get("message").unwrap_or(data);
+    message
+        .get("toolCallId")
+        .and_then(Value::as_str)
+        .or_else(|| {
+            message
+                .get("source")
+                .and_then(|source| source.get("callId"))
+                .and_then(Value::as_str)
+        })
+        .or_else(|| data.get("callId").and_then(Value::as_str))
+}
+
+/// Apply one Session event exactly as the Host `userQuestions` projection.
+/// Answer batches settle, failures drop, pending results and crash-repair
+/// unknown outcomes move a call to `continued`, and a late user reply settles
+/// only when admitted into the durable log.
+pub fn apply_user_question_event(
+    fold: &UserQuestionFold,
+    event_type: &str,
+    data: &Value,
+) -> UserQuestionFold {
+    let view = &fold.questions;
+    match event_type {
+        "request/header" => {
+            let timed = data
+                .get("header")
+                .and_then(|header| header.get("tools"))
+                .and_then(Value::as_array)
+                .is_some_and(|tools| tools.iter().any(is_timed_ask_user_question_schema));
+            if timed == fold.timed {
+                fold.clone()
+            } else {
+                UserQuestionFold {
+                    timed,
+                    questions: view.clone(),
+                }
+            }
+        }
+        "tool/call" => {
+            if !fold.timed
+                || data.get("name").and_then(Value::as_str) != Some(ASK_USER_QUESTION_TOOL)
+            {
+                return fold.clone();
+            }
+            let Some(call_id) = data.get("callId").and_then(Value::as_str) else {
+                return fold.clone();
+            };
+            let Some(questions) = data
+                .get("arguments")
+                .and_then(Value::as_str)
+                .and_then(user_questions_of_arguments)
+            else {
+                return fold.clone();
+            };
+            let mut active = view
+                .active
+                .iter()
+                .filter(|row| row.call_id != call_id)
+                .cloned()
+                .collect::<Vec<_>>();
+            active.push(PendingUserQuestion {
+                call_id: call_id.to_owned(),
+                questions,
+                state: UserQuestionState::Open,
+            });
+            UserQuestionFold {
+                timed: fold.timed,
+                questions: UserQuestionProjectionView {
+                    active,
+                    settled: view.settled.clone(),
+                },
+            }
+        }
+        "tool/result" => {
+            let Some(call_id) = result_call_id(data) else {
+                return fold.clone();
+            };
+            if !view.active.iter().any(|row| row.call_id == call_id) {
+                return fold.clone();
+            }
+            let message = data.get("message").unwrap_or(data);
+            let content = message.get("content").unwrap_or(&Value::Null);
+            let error_code = data
+                .get("error")
+                .and_then(|error| error.get("code"))
+                .and_then(Value::as_str);
+            if is_pending_question_result(content) || error_code == Some(TOOL_OUTCOME_UNKNOWN) {
+                return UserQuestionFold {
+                    timed: fold.timed,
+                    questions: UserQuestionProjectionView {
+                        active: view
+                            .active
+                            .iter()
+                            .map(|row| {
+                                if row.call_id == call_id {
+                                    PendingUserQuestion {
+                                        state: UserQuestionState::Continued,
+                                        ..row.clone()
+                                    }
+                                } else {
+                                    row.clone()
+                                }
+                            })
+                            .collect(),
+                        settled: view.settled.clone(),
+                    },
+                };
+            }
+            let answers = if data.get("error").is_none()
+                && message.get("isError").and_then(Value::as_bool) != Some(true)
+            {
+                answer_batch_of_content(content)
+            } else {
+                None
+            };
+            let questions = match answers {
+                Some(answers) => settle_user_question(view, call_id, answers),
+                None => UserQuestionProjectionView {
+                    active: view
+                        .active
+                        .iter()
+                        .filter(|row| row.call_id != call_id)
+                        .cloned()
+                        .collect(),
+                    settled: view.settled.clone(),
+                },
+            };
+            UserQuestionFold {
+                timed: fold.timed,
+                questions,
+            }
+        }
+        "tool/ptc-dispatch" => {
+            if data.get("name").and_then(Value::as_str) != Some(ASK_USER_QUESTION_TOOL)
+                || data.get("isError").and_then(Value::as_bool) == Some(true)
+                || !is_pending_question_result(data.get("content").unwrap_or(&Value::Null))
+            {
+                return fold.clone();
+            }
+            let Some(call_id) = data.get("subCallId").and_then(Value::as_str) else {
+                return fold.clone();
+            };
+            let arguments = data.get("arguments").cloned().unwrap_or(Value::Null);
+            let arguments_text = if arguments.is_string() {
+                arguments.as_str().unwrap_or_default().to_owned()
+            } else {
+                arguments.to_string()
+            };
+            let Some(questions) = user_questions_of_arguments(&arguments_text) else {
+                return fold.clone();
+            };
+            let mut active = view
+                .active
+                .iter()
+                .filter(|row| row.call_id != call_id)
+                .cloned()
+                .collect::<Vec<_>>();
+            active.push(PendingUserQuestion {
+                call_id: call_id.to_owned(),
+                questions,
+                state: UserQuestionState::Continued,
+            });
+            UserQuestionFold {
+                timed: fold.timed,
+                questions: UserQuestionProjectionView {
+                    active,
+                    settled: view.settled.clone(),
+                },
+            }
+        }
+        "user/message" => {
+            let Some(source) = data.get("source") else {
+                return fold.clone();
+            };
+            if source.get("kind").and_then(Value::as_str) != Some("user-question-reply") {
+                return fold.clone();
+            }
+            let Some(call_id) = source.get("callId").and_then(Value::as_str) else {
+                return fold.clone();
+            };
+            let answers = answer_batch_of_content(data.get("content").unwrap_or(&Value::Null))
+                .unwrap_or_default();
+            let questions = settle_user_question(view, call_id, answers);
+            if questions == *view {
+                fold.clone()
+            } else {
+                UserQuestionFold {
+                    timed: fold.timed,
+                    questions,
+                }
+            }
+        }
+        _ => fold.clone(),
+    }
+}
+
+/// Fold durable Session wire events into answerable and settled timed questions.
+pub fn fold_user_question_events(events: &[(String, Value)]) -> UserQuestionProjectionView {
+    events
+        .iter()
+        .fold(UserQuestionFold::default(), |fold, (kind, data)| {
+            apply_user_question_event(&fold, kind, data)
+        })
+        .questions
+}
+
+/// Parse the wire view published by the Host `userQuestions` projection.
+/// Invalid or incomplete entries are dropped rather than partially trusted.
+pub fn parse_user_questions_view(value: &Value) -> Option<UserQuestionProjectionView> {
+    let record = object(value)?;
+    let mut active = Vec::new();
+    for row in record.get("active")?.as_array()? {
+        let row_record = object(row)?;
+        let call_id = row_record.get("callId").and_then(Value::as_str)?.to_owned();
+        if call_id.is_empty()
+            || active
+                .iter()
+                .any(|existing: &PendingUserQuestion| existing.call_id == call_id)
+        {
+            continue;
+        }
+        let questions = parse_question_items(row_record.get("questions").unwrap_or(&Value::Null))?;
+        if questions.is_empty() {
+            continue;
+        }
+        let state = match row_record.get("state").and_then(Value::as_str) {
+            Some("continued") => UserQuestionState::Continued,
+            Some("open") => UserQuestionState::Open,
+            _ => continue,
+        };
+        active.push(PendingUserQuestion {
+            call_id,
+            questions,
+            state,
+        });
+    }
+    let mut settled = Vec::new();
+    if let Some(rows) = record.get("settled").and_then(Value::as_array) {
+        for row in rows {
+            let Some(row_record) = object(row) else {
+                continue;
+            };
+            let Some(call_id) = row_record.get("callId").and_then(Value::as_str) else {
+                continue;
+            };
+            let answers = row_record
+                .get("answers")
+                .and_then(Value::as_array)
+                .map(|answers| {
+                    answers
+                        .iter()
+                        .filter_map(|answer| {
+                            let record = object(answer)?;
+                            let id = record.get("id").and_then(Value::as_str)?.to_owned();
+                            let selected = record
+                                .get("selected")
+                                .and_then(Value::as_array)?
+                                .iter()
+                                .filter_map(Value::as_str)
+                                .map(str::to_owned)
+                                .collect();
+                            let custom = record
+                                .get("custom")
+                                .and_then(Value::as_str)
+                                .map(str::to_owned);
+                            Some((id, selected, custom))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            settled.push(SettledUserQuestion {
+                call_id: call_id.to_owned(),
+                answers,
+            });
+        }
+    }
+    Some(UserQuestionProjectionView { active, settled })
+}
+
+/// Fold wire events on top of a projection snapshot baseline. Reapplying
+/// events already represented by the baseline is idempotent for this fold.
+pub fn fold_user_question_events_with_baseline(
+    baseline: &UserQuestionProjectionView,
+    events: &[(String, Value)],
+) -> UserQuestionProjectionView {
+    let initial = UserQuestionFold {
+        timed: !baseline.active.is_empty() || !baseline.settled.is_empty(),
+        questions: baseline.clone(),
+    };
+    events
+        .iter()
+        .fold(initial, |fold, (kind, data)| {
+            apply_user_question_event(&fold, kind, data)
+        })
+        .questions
+}
+
+/// Pure `PendingQuestion.attachWaterfall` countdown transition. The first
+/// remaining-duration frame becomes a Client-clock deadline; a pristine focus
+/// freeze preserves that duration instead of starting the clock.
+pub fn question_attach_deadline(
+    deadline_ms: i64,
+    focused: bool,
+    now_ms: i64,
+) -> (Option<i64>, Option<i64>) {
+    if focused {
+        (None, Some((deadline_ms - now_ms).max(0)))
+    } else {
+        (Some(deadline_ms), None)
+    }
+}
+
+/// Pure focus transition: a pristine countdown freezes and retains its remaining duration.
+pub fn question_hold_focus_countdown(
+    deadline_ms: Option<i64>,
+    now_ms: i64,
+) -> (Option<i64>, Option<i64>) {
+    (None, deadline_ms.map(|deadline| (deadline - now_ms).max(0)))
+}
+
+/// Pure blur transition: only a timed request that had a frozen duration resumes.
+pub fn question_release_focus_countdown(
+    timed: bool,
+    remaining_ms: Option<i64>,
+    now_ms: i64,
+) -> (Option<i64>, Option<i64>) {
+    if timed {
+        (
+            remaining_ms.map(|remaining| now_ms.saturating_add(remaining)),
+            None,
+        )
+    } else {
+        (None, None)
+    }
+}
+
+/// Pure first-edit transition: preserve the remaining duration once, then keep
+/// the request answerable without a foreground deadline.
+pub fn question_engage_countdown(
+    deadline_ms: Option<i64>,
+    remaining_ms: Option<i64>,
+    now_ms: i64,
+) -> (Option<i64>, Option<i64>) {
+    let remaining = remaining_ms.or_else(|| deadline_ms.map(|deadline| (deadline - now_ms).max(0)));
+    (None, remaining)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -857,5 +1389,83 @@ mod tests {
         assert!(!question_custom_enter_continues("Enter", true, false, 13));
         assert!(!question_custom_enter_continues("Enter", false, true, 13));
         assert!(!question_custom_enter_continues("Enter", false, false, 229));
+    }
+    #[test]
+    fn user_question_projection_matches_host_fold() {
+        let mut events = vec![
+            (
+                "request/header".to_owned(),
+                json!({"header":{"tools":[{"name":"ask_user_question","parameters":{"properties":{"timeout":{}}}}]}}),
+            ),
+            (
+                "tool/call".to_owned(),
+                json!({"name":"ask_user_question","callId":"call-1","arguments":"{\"questions\":[{\"id\":\"q\",\"question\":\"Pick\",\"multi_select\":true,\"options\":[{\"label\":\"A\"}]}]}"}),
+            ),
+        ];
+        let open = fold_user_question_events(&events);
+        assert_eq!(open.active.len(), 1);
+        assert_eq!(open.active[0].state, UserQuestionState::Open);
+        assert!(open.active[0].questions[0].multi_select);
+        events.push((
+            "tool/result".to_owned(),
+            json!({"message":{"toolCallId":"call-1","isError":false,"content":[{"type":"text","text":"{\"pending\":true,\"callId\":\"call-1\"}"}]}}),
+        ));
+        let continued = fold_user_question_events(&events);
+        assert_eq!(continued.active[0].state, UserQuestionState::Continued);
+        events.push((
+            "user/message".to_owned(),
+            json!({"source":{"kind":"user-question-reply","callId":"call-1"},"content":[{"type":"text","text":"{\"answers\":[{\"id\":\"q\",\"selected\":[\"A\"]}]}"}]}),
+        ));
+        let settled = fold_user_question_events(&events);
+        assert!(settled.active.is_empty());
+        assert_eq!(settled.settled.len(), 1);
+        assert_eq!(settled.settled[0].answers[0].1, vec!["A".to_owned()]);
+    }
+
+    #[test]
+    fn legacy_question_schema_is_not_projected() {
+        let events = vec![
+            (
+                "request/header".to_owned(),
+                json!({"header":{"tools":[{"name":"ask_user_question","parameters":{"properties":{"questions":{}}}}]}}),
+            ),
+            (
+                "tool/call".to_owned(),
+                json!({"name":"ask_user_question","callId":"legacy","arguments":"{\"questions\":[{\"id\":\"q\",\"question\":\"Pick\"}]}"}),
+            ),
+        ];
+        assert!(fold_user_question_events(&events).active.is_empty());
+    }
+
+    #[test]
+    fn countdown_attach_focus_and_edit_transitions_match_pending_question() {
+        assert_eq!(
+            question_attach_deadline(10_000, false, 1_000),
+            (Some(10_000), None)
+        );
+        assert_eq!(
+            question_attach_deadline(10_000, true, 1_000),
+            (None, Some(9_000))
+        );
+        assert_eq!(
+            question_hold_focus_countdown(Some(10_000), 2_000),
+            (None, Some(8_000))
+        );
+        assert_eq!(
+            question_release_focus_countdown(true, Some(8_000), 3_000),
+            (Some(11_000), None)
+        );
+        assert_eq!(
+            question_release_focus_countdown(false, Some(8_000), 3_000),
+            (None, None)
+        );
+        assert_eq!(
+            question_engage_countdown(Some(10_000), None, 4_000),
+            (None, Some(6_000))
+        );
+        assert_eq!(
+            question_engage_countdown(Some(10_000), Some(5_000), 4_000),
+            (None, Some(5_000))
+        );
     }
 }
