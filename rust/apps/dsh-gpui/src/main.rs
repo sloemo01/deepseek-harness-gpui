@@ -99,6 +99,7 @@ use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_runnin
 use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
+use dsh_client_ui_conversation::units::u117a::input_machine::InputSubmitMode;
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
 use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
@@ -625,13 +626,19 @@ impl ChatRuntime {
         self.pending_central_events.take()
     }
 
-    fn send_text(&mut self, text: String) {
+    fn send_text(&mut self, text: String, preferred_busy_enter: InputSubmitMode) {
         let Some(session) = self.session.clone() else {
             self.error = Some("Host session is not connected".into());
             return;
         };
+        let running = session.snapshot().running;
+        let mode = if running && preferred_busy_enter == InputSubmitMode::Steer {
+            PromptMode::Steer
+        } else {
+            PromptMode::Queue
+        };
         session.begin_submission(BeginSubmissionInput {
-            mode: PromptMode::Queue,
+            mode,
             text,
             attachments: Vec::new(),
             on_accept: None,
@@ -1703,11 +1710,11 @@ fn parse_permission_catalog(value: Value) -> Result<permission_domain::Catalog, 
     Ok(catalog)
 }
 
-fn permission_mutation_args(mutation: &PermissionMutation) -> Vec<Value> {
+fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
     let ops = json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]);
-    let mut args = vec![json!("permission"), ops];
+    let mut args = json!({ "ns": "permission", "ops": ops });
     if let Some(revision) = mutation.settings_revision {
-        args.push(json!(revision));
+        args["expectedRevision"] = json!(revision);
     }
     args
 }
@@ -2195,7 +2202,7 @@ struct NativeWelcomeNoticeHost {
 impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
     fn load(&self) {
         self.bridge
-            .spawn_rpc("settings/describe", Vec::new(), self.events.clone());
+            .spawn_rpc_named("settings/describe", json!({}), self.events.clone());
     }
 
     fn acknowledge(&self, namespace: &str, path: &str, version: &str) -> ModelsReply<bool> {
@@ -2210,7 +2217,7 @@ impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
                 .collect::<Vec<_>>();
             let ops = json!([{ "op": "set", "path": segments, "value": version }]);
             let result = bridge
-                .rpc_local("settings/mutate", vec![json!(namespace), ops])
+                .rpc_local_object("settings/mutate", json!({ "ns": namespace, "ops": ops }))
                 .await;
             let Ok(value) = result else {
                 return false;
@@ -3801,7 +3808,7 @@ impl HarnessShell {
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
             let result = bridge
-                .rpc_local("settings/describe", Vec::new())
+                .rpc_local_object("settings/describe", json!({}))
                 .await
                 .map_err(|error| HarnessShell::bounded_text(&error.message, 4 * 1024));
             let _ = entity.update(cx, |this, cx| {
@@ -3980,7 +3987,7 @@ impl HarnessShell {
         let args = permission_mutation_args(&mutation);
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
-            let result = bridge.rpc_local("settings/mutate", args).await;
+            let result = bridge.rpc_local_object("settings/mutate", args).await;
             let _ = entity.update(cx, |this, cx| {
                 this.permission_picker.update(cx, |picker, cx| {
                     picker.settle(&mutation, cx);
@@ -4568,6 +4575,16 @@ impl HarnessShell {
         }
     }
 
+    fn busy_enter_mode(&self) -> InputSubmitMode {
+        match self
+            .setting("ui-conversation", "busyEnter")
+            .and_then(Value::as_str)
+        {
+            Some("steer") => InputSubmitMode::Steer,
+            _ => InputSubmitMode::Queue,
+        }
+    }
+
     fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
         self.persist_settings_ops(
             ns,
@@ -4584,12 +4601,12 @@ impl HarnessShell {
             .get(ns)
             .and_then(|namespace| namespace.get("revision"))
             .and_then(Value::as_u64);
-        let mut args = vec![json!(ns), Value::Array(ops)];
+        let mut args = json!({ "ns": ns, "ops": Value::Array(ops) });
         if let Some(revision) = revision {
-            args.push(json!(revision));
+            args["expectedRevision"] = json!(revision);
         }
         self.host_bridge
-            .spawn_rpc("settings/mutate", args, self.host_events.clone());
+            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
     }
 
     fn start_account_stream(&mut self, cx: &mut Context<Self>) {
@@ -5252,12 +5269,12 @@ impl HarnessShell {
                     .get("ui-settings-account")
                     .and_then(|row| row.get("revision"))
                     .and_then(Value::as_u64);
-                let mut args = vec![json!("ui-settings-account"), patch];
+                let mut args = json!({ "ns": "ui-settings-account", "patch": patch });
                 if let Some(revision) = revision {
-                    args.push(json!(revision));
+                    args["expectedRevision"] = json!(revision);
                 }
                 self.host_bridge
-                    .spawn_rpc("settings/update", args, self.host_events.clone());
+                    .spawn_rpc_named("settings/update", args, self.host_events.clone());
                 self.request_settings_describe(cx);
             }
             AccountCommand::CompleteModelOnboarding => {
@@ -8308,8 +8325,10 @@ impl HarnessShell {
         if body.is_empty() {
             return;
         }
-        self.runtime
-            .update(cx, |runtime, _| runtime.send_text(body));
+        let preferred_busy_enter = self.busy_enter_mode();
+        self.runtime.update(cx, |runtime, _| {
+            runtime.send_text(body, preferred_busy_enter)
+        });
         cx.notify();
     }
 
