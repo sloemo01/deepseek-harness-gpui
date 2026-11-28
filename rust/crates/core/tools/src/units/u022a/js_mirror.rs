@@ -14,10 +14,18 @@
 
 use std::sync::{Arc, Mutex};
 
-use dsh_cordis::js_bridge::{JsBridge, JsToolCapture, JsToolExecFacts, JsToolMirror};
+use dsh_cordis::js_bridge::{
+    JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+};
 use dsh_prelude::{
     serde_json::{self, Value},
     tokio,
+};
+
+use dsh_prelude::async_trait;
+use dsh_session_working_directory::units::u030c::{
+    AgentFacade, HostFsFacade, LiveWorkingDirectoryAgent, WorkingDirectoryConfig,
+    WorkingDirectoryService,
 };
 
 use super::{ToolRegistration, ToolRegistry};
@@ -35,19 +43,75 @@ use crate::units::u022b::{HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutput
 pub struct ToolRegistryMirror {
     registry: ToolRegistry,
     registrations: Mutex<Vec<ToolRegistration>>,
+    working_directory: Arc<WorkingDirectoryService>,
 }
 
 impl ToolRegistryMirror {
     pub fn new(registry: ToolRegistry) -> Arc<Self> {
+        let launch_directory = std::env::current_dir()
+            .expect("launch directory must resolve for the working-directory service")
+            .to_string_lossy()
+            .into_owned();
+        let service_directory = launch_directory.clone();
+        let working_directory = WorkingDirectoryService::new(
+            Arc::new(HostFsFacade),
+            WorkingDirectoryConfig {
+                default_directory: Some(service_directory),
+            },
+            move || launch_directory,
+            None,
+        )
+        .expect("absolute launch directory constructs the working-directory service");
         Arc::new(Self {
             registry,
             registrations: Mutex::new(Vec::new()),
+            working_directory,
         })
     }
 
     /// Number of live mirrored registrations, exposed for interop diagnostics.
     pub fn mirrored_count(&self) -> usize {
         self.registrations.lock().expect("mirror poisoned").len()
+    }
+}
+
+struct MirrorToolInvocationHost {
+    working_directory: Arc<WorkingDirectoryService>,
+    agent: Arc<dyn AgentFacade>,
+}
+
+#[async_trait]
+impl JsToolInvocationHost for MirrorToolInvocationHost {
+    async fn invoke_service(
+        &self,
+        service: &str,
+        method: &str,
+        args: Value,
+    ) -> Result<Value, String> {
+        if service != "workingDirectory" {
+            return Err(format!("unsupported native service projection {service}"));
+        }
+        match method {
+            "ensure" => self
+                .working_directory
+                .ensure(self.agent.clone(), None)
+                .await
+                .map(Value::String)
+                .map_err(|error| error.message),
+            "set" => {
+                let Some(path) = args.get("path").and_then(Value::as_str) else {
+                    return Err("workingDirectory.set requires a string path".to_owned());
+                };
+                self.working_directory
+                    .set(self.agent.clone(), path, None)
+                    .await
+                    .map(Value::String)
+                    .map_err(|error| error.message)
+            }
+            _ => Err(format!(
+                "unsupported workingDirectory method projection {method}"
+            )),
+        }
     }
 }
 
@@ -64,9 +128,11 @@ impl JsToolMirror for ToolRegistryMirror {
         let callback_id = capture.callback_id.clone();
         let execute_bridge = bridge.clone();
         let execute_callback = callback_id.clone();
+        let mirror_working_directory = self.working_directory.clone();
         let execute = move |args: Value, exec: crate::units::u022b::ToolRunContext| {
             let bridge = execute_bridge.clone();
             let callback_id = execute_callback.clone();
+            let mirror_working_directory = mirror_working_directory.clone();
             Box::pin(async move {
                 if exec.signal().aborted() {
                     return Err(HarnessError::abort(
@@ -75,14 +141,24 @@ impl JsToolMirror for ToolRegistryMirror {
                     ));
                 }
                 let invocation_id = uuid::Uuid::new_v4().to_string();
+                let mut invocation_host: Option<Arc<dyn JsToolInvocationHost>> = None;
                 let (agent, session_id, cwd) = if let Some(agent) = exec.agent.as_ref() {
                     let session = agent.session();
                     let header = session.header();
                     let session_id = header.id.as_str().to_owned();
+                    let facade_agent = LiveWorkingDirectoryAgent::new(agent.clone()).into_facade();
+                    let facade_session = facade_agent.session();
+                    let projected_cwd = mirror_working_directory.get(&facade_session);
+                    invocation_host = Some(Arc::new(MirrorToolInvocationHost {
+                        working_directory: mirror_working_directory.clone(),
+                        agent: facade_agent,
+                    }));
                     (
                         Some(serde_json::json!({
                             "id": agent.id().as_str(),
                             "session": {
+                                "id": session_id,
+                                "workingDirectory": projected_cwd,
                                 "header": {
                                     "id": session_id,
                                     "cwd": header.cwd,
@@ -90,13 +166,22 @@ impl JsToolMirror for ToolRegistryMirror {
                             }
                         })),
                         Some(session_id),
-                        header.cwd,
+                        Some(projected_cwd),
                     )
                 } else {
                     (None, None, None)
                 };
                 let facts = JsToolExecFacts {
                     call_id: Some(exec.call_id.clone()),
+                    root_call_id: Some(exec.root_call_id.clone()),
+                    name: Some(exec.name.clone()),
+                    schema: exec
+                        .schema
+                        .as_ref()
+                        .map(|schema| serde_json::to_value(schema).unwrap_or(Value::Null)),
+                    arguments: Some(args.clone()),
+                    parent: exec.parent,
+                    token: Some(exec.token),
                     agent,
                     session_id,
                     cwd,
@@ -111,7 +196,8 @@ impl JsToolMirror for ToolRegistryMirror {
                     }),
                 );
                 let signal = exec.signal();
-                let invoke = bridge.invoke_tool(&callback_id, &invocation_id, args, facts);
+                let invoke =
+                    bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
                 tokio::select! {
                     outcome = invoke => {
                         let outcome = outcome.map_err(|error| execute_error(error.to_string()));
@@ -258,12 +344,8 @@ mod tests {
             ctx.provide("systemPrompt", Arc::new(0_u8))?;
             // Composition fixture: the oracle composition mounts
             // `@deepseek-ai/dsh-working-directory` as a legacy plugin whose
-            // construction requires the native `sessionProjections` service
-            // surface, which the JS->Rust invocation direction does not yet
-            // project. The fs tool bodies under test only consult
-            // `workingDirectory` when `exec.agent` is present; the agent-less
-            // executions validated here never touch it, so the presence
-            // marker cannot influence any observed behavior.
+            // Composition presence marker; the execution-time behavior is
+            // projected by the bridge and backed by the native mirror host.
             ctx.provide("workingDirectory", Arc::new(0_u8))?;
             Ok(())
         }
@@ -364,6 +446,135 @@ export function apply(ctx) {
         let _ = fs_cleanup(&dir);
     }
 
+    fn live_agent(cwd: &std::path::Path, id: &str) -> Arc<dsh_core_agent::Agent> {
+        let mut header =
+            dsh_core::session_header::SessionHeader::new(dsh_core::ids::SessionId::from(id), 0);
+        header.cwd = Some(cwd.to_string_lossy().into_owned());
+        let session = dsh_core_session::units::u023a::LiveSession::new(header, Vec::new())
+            .expect("live session");
+        dsh_core_agent::Agent::compose(
+            session,
+            dsh_core_agent::units::u031b::AgentOptions::default(),
+        )
+        .expect("live agent")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn mirrored_tool_receives_oracle_exec_and_working_directory_surface() {
+        let dir = temp_dir("exec-surface");
+        let work = temp_dir("exec-workdir");
+        std::fs::write(
+            dir.join("surface-tool.mjs"),
+            r#"
+import nodeFs from 'node:fs/promises';
+import nodePath from 'node:path';
+export const name = 'surface-tool';
+export const inject = ['tools', 'workingDirectory'];
+export function apply(ctx) {
+  ctx.tools.register({
+    name: 'surface_write',
+    description: 'Write-like tool proving the oracle execution surface.',
+    parameters: {
+      type: 'object',
+      properties: { filePath: { type: 'string' }, content: { type: 'string' } },
+      required: ['filePath', 'content'],
+    },
+    async execute(args, exec) {
+      const ensured = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
+      const target = nodePath.resolve(ensured, args.filePath);
+      await nodeFs.writeFile(target, args.content, 'utf8');
+      return {
+        ensured,
+        target,
+        projected: ctx.workingDirectory.get(exec.agent.session),
+        shape: {
+          callId: exec.callId,
+          rootCallId: exec.rootCallId,
+          name: exec.name,
+          arguments: exec.arguments,
+          hasToken: typeof exec.token === 'symbol',
+          parentUndefined: exec.parent === undefined,
+          abortSignal: exec.signal instanceof AbortSignal,
+          deferContext: typeof exec.deferContext === 'function',
+          concludeTurn: typeof exec.concludeTurn === 'function',
+          sessionRequestHeader: typeof exec.agent.session.requestHeader === 'function',
+        },
+      };
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        let spec = JsPluginSpec::new("surface-tool", "./surface-tool.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+
+        let definition = registry
+            .get("surface_write", None)
+            .expect("mirrored surface tool");
+        let agent = live_agent(&work, "surface-agent");
+        let mut input = crate::units::u022b::ToolExecutionInput::root(
+            "surface-call",
+            "surface_write",
+            json!({ "filePath": "out.txt", "content": "ok" }),
+            crate::units::u022b::ToolSignal::new(),
+        );
+        input.agent = Some(agent);
+        let token = crate::units::u022b::contracts::create_execution_token();
+        let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+        let value = (definition.execute)(json!({ "filePath": "out.txt", "content": "ok" }), exec)
+            .await
+            .expect("surface execution succeeds");
+        assert_eq!(
+            value["ensured"],
+            json!(work.to_string_lossy().into_owned()),
+            "oracle ensure validates the recorded spelling rather than rewriting it"
+        );
+        assert_eq!(value["projected"], value["ensured"]);
+        assert_eq!(value["shape"]["callId"], json!("surface-call"));
+        assert_eq!(value["shape"]["rootCallId"], json!("surface-call"));
+        assert_eq!(value["shape"]["name"], json!("surface_write"));
+        assert_eq!(
+            value["shape"]["arguments"],
+            json!({ "filePath": "out.txt", "content": "ok" })
+        );
+        for key in [
+            "hasToken",
+            "parentUndefined",
+            "abortSignal",
+            "deferContext",
+            "concludeTurn",
+            "sessionRequestHeader",
+        ] {
+            assert_eq!(value["shape"][key], json!(true), "{key}");
+        }
+
+        assert_eq!(
+            std::fs::read_to_string(work.join("out.txt")).expect("write path outcome"),
+            "ok"
+        );
+        runtime.shutdown().await;
+        let _ = fs_cleanup(&dir);
+        let _ = fs_cleanup(&work);
+    }
+
     fn fs_cleanup(dir: &PathBuf) -> std::io::Result<()> {
         std::fs::remove_dir_all(dir)
     }
@@ -442,6 +653,8 @@ export function apply(ctx) {
             }),
             crate::units::u022b::ToolSignal::new(),
         );
+        let mut input = input;
+        input.agent = Some(live_agent(&work, "oracle-write-agent"));
         let token = crate::units::u022b::contracts::create_execution_token();
         let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
         let value = (write.execute)(

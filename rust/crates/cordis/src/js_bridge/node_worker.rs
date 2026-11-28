@@ -12,7 +12,8 @@
 
 use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsBridge, JsBridgeError, JsDisposeReport, JsLogLevel,
-    JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvokeOutcome,
+    JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvocationHost,
+    JsToolInvokeOutcome,
 };
 use dsh_prelude::{
     async_trait,
@@ -83,6 +84,7 @@ pub struct NodeJsBridge {
     config: NodeJsBridgeConfig,
     worker: Mutex<Option<WorkerProcess>>,
     next_id: AtomicU64,
+    invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
 }
 
 impl Default for NodeJsBridge {
@@ -97,6 +99,7 @@ impl NodeJsBridge {
             config,
             worker: Mutex::new(None),
             next_id: AtomicU64::new(1),
+            invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -134,6 +137,9 @@ impl NodeJsBridge {
 
         let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
         let reader_pending = pending.clone();
+        let stdin = Arc::new(Mutex::new(stdin));
+        let reader_stdin = stdin.clone();
+        let reader_hosts = self.invocation_hosts.clone();
         let reader = tokio::spawn(async move {
             let mut lines = BufReader::new(stdout);
             let mut line = String::new();
@@ -154,6 +160,14 @@ impl NodeJsBridge {
                         let Ok(frame) = serde_json::from_str::<Value>(trimmed) else {
                             continue;
                         };
+                        if frame.get("hostInvoke").is_some() {
+                            let hosts = reader_hosts.clone();
+                            let stdin = reader_stdin.clone();
+                            tokio::spawn(async move {
+                                answer_host_invoke(frame, hosts, stdin).await;
+                            });
+                            continue;
+                        }
                         if frame.get("notify").is_some() {
                             // Asynchronous worker-originated event emission
                             // (`ctx.emit` inside plugin code). The native
@@ -176,7 +190,7 @@ impl NodeJsBridge {
 
         Ok(WorkerProcess {
             child,
-            stdin: Arc::new(Mutex::new(stdin)),
+            stdin,
             pending,
             reader,
         })
@@ -580,11 +594,18 @@ impl JsBridge for NodeJsBridge {
         invocation_id: &str,
         args: Value,
         facts: JsToolExecFacts,
+        host: Option<Arc<dyn JsToolInvocationHost>>,
     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
         // Tool bodies legitimately outrun the control-plane timeout; size the
         // budget from the captured timeoutMs facet where available, bounded
         // well above the oracle default tool budget.
         let timeout = Duration::from_secs(300);
+        if let Some(host) = host {
+            self.invocation_hosts
+                .lock()
+                .await
+                .insert(invocation_id.to_owned(), host);
+        }
         let response = self
             .call_worker_with_timeout(
                 "invoke",
@@ -597,7 +618,9 @@ impl JsBridge for NodeJsBridge {
                 }),
                 timeout,
             )
-            .await?;
+            .await;
+        self.invocation_hosts.lock().await.remove(invocation_id);
+        let response = response?;
 
         if !response.ok {
             let err = response.error.unwrap_or(WorkerError {
@@ -689,6 +712,61 @@ impl JsBridge for NodeJsBridge {
     }
 }
 
+async fn answer_host_invoke(
+    frame: Value,
+    hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+    stdin: Arc<Mutex<ChildStdin>>,
+) {
+    let invoke = frame.get("hostInvoke").cloned().unwrap_or(Value::Null);
+    let request_id = invoke.get("requestId").and_then(Value::as_u64);
+    let invocation_id = invoke
+        .get("invocationId")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let service = invoke
+        .get("service")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+    let method = invoke
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+    let args = invoke.get("args").cloned().unwrap_or(Value::Null);
+    let outcome = match (request_id, invocation_id) {
+        (Some(_), Some(invocation_id)) => {
+            let host = hosts.lock().await.get(&invocation_id).cloned();
+            match host {
+                Some(host) => host.invoke_service(&service, &method, args).await,
+                None => Err(format!(
+                    "tool invocation host unavailable for {invocation_id}"
+                )),
+            }
+        }
+        _ => Err("malformed host invocation frame".to_owned()),
+    };
+    let Some(request_id) = request_id else {
+        return;
+    };
+    let response = match outcome {
+        Ok(result) => {
+            json!({ "hostResult": { "requestId": request_id, "ok": true, "result": result } })
+        }
+        Err(error) => {
+            json!({ "hostResult": { "requestId": request_id, "ok": false, "error": error } })
+        }
+    };
+    let Ok(mut line) = serde_json::to_string(&response) else {
+        return;
+    };
+    line.push('\n');
+    let mut stdin = stdin.lock().await;
+    if stdin.write_all(line.as_bytes()).await.is_ok() {
+        let _ = stdin.flush().await;
+    }
+}
+
 fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeError {
     let err = error.unwrap_or(WorkerError {
         kind: "import".to_owned(),
@@ -729,6 +807,7 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
 const WORKER_SCRIPT: &str = r#"
 import { createInterface } from 'node:readline';
 import { createRequire } from 'node:module';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -852,6 +931,42 @@ const toolCallbacks = new Map();
 const promptCallbacks = new Map();
 let nextCallbackId = 1;
 let currentActivation = null;
+const invocationContext = new AsyncLocalStorage();
+const pendingHostInvocations = new Map();
+let nextHostInvocationId = 1;
+
+function hostInvoke(service, method, args) {
+  const store = invocationContext.getStore();
+  if (!store?.invocationId) {
+    return Promise.reject(new Error(`cannot invoke native ${service}.${method} outside a mirrored tool execution`));
+  }
+  const requestId = nextHostInvocationId++;
+  return new Promise((resolve, reject) => {
+    pendingHostInvocations.set(requestId, { resolve, reject });
+    try {
+      writeRaw(JSON.stringify({
+        hostInvoke: {
+          requestId,
+          invocationId: store.invocationId,
+          service,
+          method,
+          args: sanitizeJson(args),
+        },
+      }) + '\n');
+    } catch (error) {
+      pendingHostInvocations.delete(requestId);
+      reject(error);
+    }
+  });
+}
+
+function settleHostInvocation(frame) {
+  const pending = pendingHostInvocations.get(frame.requestId);
+  if (!pending) return;
+  pendingHostInvocations.delete(frame.requestId);
+  if (frame.ok) pending.resolve(frame.result);
+  else pending.reject(new Error(typeof frame.error === 'string' ? frame.error : 'native service invocation failed'));
+}
 
 function makeToolsProjection() {
   const registrations = new Map();
@@ -955,6 +1070,31 @@ function makeSystemPromptProjection() {
   };
 }
 
+function makeWorkingDirectoryProjection(scope) {
+  const defaultDirectory = scope?.cwd ?? process.cwd();
+  return {
+    __bridgeProjection: 'workingDirectory',
+    defaultDirectory,
+    get(session) {
+      return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+    },
+    async ensure(agent, signal) {
+      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+      if (agent === undefined || agent === null) {
+        throw new TypeError('workingDirectory.ensure requires an agent');
+      }
+      return await hostInvoke('workingDirectory', 'ensure', { agent });
+    },
+    async set(agent, path, signal) {
+      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+      if (agent === undefined || agent === null) {
+        throw new TypeError('workingDirectory.set requires an agent');
+      }
+      return await hostInvoke('workingDirectory', 'set', { agent, path });
+    },
+  };
+}
+
 function installBridgeProjections(scope, scopeServices) {
   const names = scope?.serviceNames ?? [];
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
@@ -964,6 +1104,10 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
     serviceRegistry.systemPrompt = makeSystemPromptProjection();
     serviceOwners.set('systemPrompt', 'bridge-projection');
+  }
+  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+    serviceOwners.set('workingDirectory', 'bridge-projection');
   }
 }
 
@@ -1448,7 +1592,25 @@ async function handleInvoke(params) {
   const deferredContexts = [];
   let concludesTurn = false;
   const facts = exec ?? {};
+  const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
+  const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
+  const agentFacts = facts.agent ?? undefined;
+  let agent = agentFacts;
+  if (agentFacts && typeof agentFacts === 'object') {
+    const sessionFacts = agentFacts.session && typeof agentFacts.session === 'object' ? agentFacts.session : {};
+    const session = Object.assign({}, sessionFacts, {
+      requestHeader() {
+        return sessionFacts.requestHeader ?? null;
+      },
+    });
+    agent = Object.assign({}, agentFacts, { session });
+  }
   const execShim = Object.assign({}, facts, {
+    rootCallId: facts.rootCallId ?? facts.callId,
+    arguments: args,
+    agent,
+    token,
+    parent,
     signal: controller.signal,
     deferContext(context) {
       deferredContexts.push(sanitizeJson(context));
@@ -1457,18 +1619,23 @@ async function handleInvoke(params) {
       concludesTurn = true;
     },
   });
-  try {
-    const result = await definition.execute(args, execShim);
-    return {
-      value: sanitizeJson(result),
-      deferredContexts,
-      concludesTurn,
-    };
-  } finally {
-    if (invocationId) {
-      activeInvocations.delete(invocationId);
+  delete execShim.sessionId;
+  delete execShim.cwd;
+  const invokeBody = async () => {
+    try {
+      const result = await definition.execute(args, execShim);
+      return {
+        value: sanitizeJson(result),
+        deferredContexts,
+        concludesTurn,
+      };
+    } finally {
+      if (invocationId) {
+        activeInvocations.delete(invocationId);
+      }
     }
-  }
+  };
+  return await invocationContext.run({ invocationId, exec: execShim }, invokeBody);
 }
 
 async function handleAbortInvoke(params) {
@@ -1506,6 +1673,10 @@ rl.on('line', async (line) => {
     req = JSON.parse(line);
   } catch (error) {
     writeRaw(JSON.stringify({ id: 0, ok: false, error: { kind: 'protocol', message: String(error) } }) + '\n');
+    return;
+  }
+  if (req.hostResult) {
+    settleHostInvocation(req.hostResult);
     return;
   }
   const { id, method, params } = req;

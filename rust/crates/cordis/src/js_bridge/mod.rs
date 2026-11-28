@@ -20,6 +20,25 @@ use dsh_prelude::{
     serde_json::{Map, Value},
     thiserror,
 };
+
+/// Host operations exposed to one in-flight JavaScript tool execution.
+///
+/// Implementations live on the native side of the mirror and own the live
+/// Agent/Session objects that cannot cross the JSON transport. Method names
+/// are oracle service methods (`workingDirectory.ensure`, for example); the
+/// worker invokes them only while the owning tool execution is active.
+#[async_trait]
+pub trait JsToolInvocationHost: Send + Sync {
+    /// Invoke one oracle service method. Arguments and results are lossless
+    /// JSON values; object identity facts needed by the implementation are
+    /// resolved from the invocation captured on the native side.
+    async fn invoke_service(
+        &self,
+        service: &str,
+        method: &str,
+        args: Value,
+    ) -> Result<Value, String>;
+}
 use std::{borrow::Cow, collections::BTreeMap, path::PathBuf, sync::Arc};
 
 /// Current protocol version of the JS compatibility bridge facade.
@@ -367,6 +386,18 @@ pub struct JsToolExecFacts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub call_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root_call_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
@@ -458,8 +489,9 @@ pub trait JsBridge: Send + Sync {
         invocation_id: &str,
         args: Value,
         facts: JsToolExecFacts,
+        host: Option<Arc<dyn JsToolInvocationHost>>,
     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
-        let _ = (callback_id, invocation_id, args, facts);
+        let _ = (callback_id, invocation_id, args, facts, host);
         Err(JsBridgeError::BridgeUnavailable {
             operation: "invoke_tool",
             reason: format!(
