@@ -113,7 +113,7 @@ mod tests {
     use super::*;
     use crate::units::u090b::surface::analyze_node;
     use dsh_llm_llm::units::u085a::{
-        FileAttachmentRef, ImageAttachmentRef, Message, MessageSource,
+        AttachmentId, FileAttachmentRef, ImageAttachmentRef, ImageMediaType, Message, MessageSource,
     };
 
     fn message(content: Vec<ContentBlock>) -> Message {
@@ -128,21 +128,21 @@ mod tests {
     fn replaces_file_and_image_structural_prices() {
         let image = ContentBlock::Image {
             attachment: ImageAttachmentRef {
-                attachment_id: "sha256:abcdefgh".into(),
+                attachment_id: AttachmentId::new("sha256:abcdefgh").unwrap(),
                 width: 10,
                 height: 10,
                 bytes: 10,
-                media_type: "image/png".into(),
+                media_type: ImageMediaType::Png,
                 name: None,
+                original_dimensions: None,
             },
             offloaded: None,
         };
         let file = ContentBlock::File {
             attachment: FileAttachmentRef {
-                attachment_id: "sha256:abcdefgh".into(),
+                attachment_id: AttachmentId::new("sha256:abcdefgh").unwrap(),
                 bytes: 10,
                 name: "a.txt".into(),
-                media_type: None,
             },
         };
         let node = analyze_node(0, Some(&message(vec![image, file])));
@@ -164,12 +164,13 @@ mod tests {
         let pricing = |_images: &[MeterImageBlock]| Vec::new();
         let image = ContentBlock::Image {
             attachment: ImageAttachmentRef {
-                attachment_id: "sha256:abcdefgh".into(),
+                attachment_id: AttachmentId::new("sha256:abcdefgh").unwrap(),
                 width: 10,
                 height: 10,
                 bytes: 10,
-                media_type: "image/png".into(),
+                media_type: ImageMediaType::Png,
                 name: None,
+                original_dimensions: None,
             },
             offloaded: None,
         };
