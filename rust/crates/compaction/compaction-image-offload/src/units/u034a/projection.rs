@@ -250,8 +250,7 @@ mod tests {
     use super::*;
     use dsh_llm_llm::units::u085a::{
         ContentBlock, ImageAttachmentRef, MessageSource, ToolResultMessageInput,
-        create_tool_result_message,
-        create_user_message,
+        create_tool_result_message, create_user_message,
     };
     use serde_json::json;
 

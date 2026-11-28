@@ -1003,8 +1003,7 @@ fn failure_message_from_content(content: &[ContentBlock]) -> String {
     let text = content
         .iter()
         .map(|block| match block {
-            ContentBlock::Text {
-        extra: _,  text } => text.clone(),
+            ContentBlock::Text { extra: _, text } => text.clone(),
             ContentBlock::Reasoning { .. } => "[reasoning content]".to_owned(),
             ContentBlock::Image { .. } => "[image content]".to_owned(),
             ContentBlock::File { .. } => "[file content]".to_owned(),

@@ -406,10 +406,14 @@ impl LlmAdapter for ReplayAdapter {
             description: configured_model.and_then(|model| model.description.clone()),
             input_modalities: configured_model.and_then(|model| model.input_modalities.clone()),
             badge: configured_model.and_then(|model| model.badge.clone()),
-            context: configured_model
-                .and_then(|model| model.context_window)
-                .map(|context_window| LlmModelContext { context_window: context_window as f64 }),
-            default_max_tokens: configured_model.and_then(|model| model.default_max_tokens).map(|v| v as f64),
+            context: configured_model.and_then(|model| model.context_window).map(
+                |context_window| LlmModelContext {
+                    context_window: context_window as f64,
+                },
+            ),
+            default_max_tokens: configured_model
+                .and_then(|model| model.default_max_tokens)
+                .map(|v| v as f64),
             reasoning: configured_model
                 .and_then(|model| model.reasoning_efforts.clone())
                 .map(|efforts| LlmModelReasoningInfo {
@@ -424,8 +428,12 @@ impl LlmAdapter for ReplayAdapter {
                     default_effort: configured_model
                         .and_then(|model| model.default_reasoning_effort.clone()),
                 }),
-            system_prompt_update: configured_model
-                .and_then(|model| model.system_prompt_update.as_ref().map(|_| dsh_llm_llm::units::u085a::SystemPromptUpdate::InHistory)),
+            system_prompt_update: configured_model.and_then(|model| {
+                model
+                    .system_prompt_update
+                    .as_ref()
+                    .map(|_| dsh_llm_llm::units::u085a::SystemPromptUpdate::InHistory)
+            }),
             tool_update: configured_model.and_then(|model| model.tool_update),
         })
     }

@@ -36,7 +36,7 @@ pub fn tool_timeout_result(timeout_ms: f64) -> ToolExecutionResult {
     );
     ToolExecutionResult::failure(
         vec![ContentBlock::Text {
-        extra: Default::default(), 
+            extra: Default::default(),
             text: format!("Error: {message}"),
         }],
         ToolFailure {

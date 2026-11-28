@@ -316,7 +316,7 @@ impl PiStreamTranslator {
             "text_end" => chunks.push(StreamChunk::BlockEnd {
                 index,
                 block: ContentBlock::Text {
-        extra: Default::default(), 
+                    extra: Default::default(),
                     text: event
                         .get("content")
                         .and_then(Value::as_str)
@@ -339,7 +339,7 @@ impl PiStreamTranslator {
             "thinking_end" => chunks.push(StreamChunk::BlockEnd {
                 index,
                 block: ContentBlock::Reasoning {
-        extra: Default::default(), 
+                    extra: Default::default(),
                     text: event
                         .get("content")
                         .and_then(Value::as_str)
@@ -382,7 +382,11 @@ impl PiStreamTranslator {
                 });
             }
             "toolcall_delta" => {
-                let (id, name) = self.tool_ids.get(&(index as usize)).cloned().unwrap_or_default();
+                let (id, name) = self
+                    .tool_ids
+                    .get(&(index as usize))
+                    .cloned()
+                    .unwrap_or_default();
                 chunks.push(StreamChunk::ToolCallDelta {
                     index,
                     id,
@@ -406,7 +410,7 @@ impl PiStreamTranslator {
                     chunks.push(StreamChunk::BlockEnd {
                         index,
                         block: ContentBlock::ToolCall {
-        extra: Default::default(), 
+                            extra: Default::default(),
                             id: tool
                                 .get("id")
                                 .and_then(Value::as_str)

@@ -91,7 +91,7 @@ impl DeepSeekImageRequestPricing {
             .iter()
             .filter_map(|block| match block {
                 ContentBlock::Image {
-        extra: _, 
+                    extra: _,
                     attachment,
                     offloaded,
                 } => {

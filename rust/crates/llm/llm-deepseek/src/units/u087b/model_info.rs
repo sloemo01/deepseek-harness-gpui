@@ -108,7 +108,12 @@ pub fn model_info(
             },
             default_effort: Some(default_effort.into()),
         }),
-        system_prompt_update: configured.and_then(|entry| entry.system_prompt_update.as_ref().map(|_| SystemPromptUpdate::InHistory)),
+        system_prompt_update: configured.and_then(|entry| {
+            entry
+                .system_prompt_update
+                .as_ref()
+                .map(|_| SystemPromptUpdate::InHistory)
+        }),
         tool_update: configured.and_then(|entry| entry.tool_update),
     }
 }

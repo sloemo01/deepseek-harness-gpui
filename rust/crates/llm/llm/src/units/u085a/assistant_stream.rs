@@ -407,7 +407,9 @@ fn has_non_whitespace(text: &str) -> bool {
 fn block_is_visible(block: &ContentBlock) -> bool {
     match block {
         ContentBlock::ToolCall { .. } => false,
-        ContentBlock::Text { text, .. } | ContentBlock::Reasoning { text, .. } => has_non_whitespace(text),
+        ContentBlock::Text { text, .. } | ContentBlock::Reasoning { text, .. } => {
+            has_non_whitespace(text)
+        }
         _ => true,
     }
 }

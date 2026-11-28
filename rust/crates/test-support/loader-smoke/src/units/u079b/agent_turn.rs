@@ -232,7 +232,7 @@ pub async fn run_fixture_turn(
 
     let message = create_user_message(
         vec![ContentBlock::Text {
-        extra: Default::default(), 
+            extra: Default::default(),
             text: options.task.clone(),
         }],
         MessageSource::user(),

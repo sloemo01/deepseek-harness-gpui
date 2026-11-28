@@ -58,11 +58,11 @@ impl CloneWithOffloaded for ContentBlock {
     fn clone_with_offloaded(&self) -> Self {
         match self {
             ContentBlock::Image {
-        extra: _, 
+                extra: _,
                 attachment,
                 offloaded: _,
             } => ContentBlock::Image {
-        extra: Default::default(), 
+                extra: Default::default(),
                 attachment: attachment.clone(),
                 offloaded: Some(true),
             },

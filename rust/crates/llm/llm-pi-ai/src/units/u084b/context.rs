@@ -9,9 +9,9 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use dsh_llm_llm::units::u085a::{
-    ContentBlock, GenerateOptions, ImageBudgetRepresentation, LlmError, LlmImageRequestBudget,
-    Message, RequestImageAttachment, RequestMessage, ToolCallId, content_has_image,
-    ExtractTextOptions, extract_text_content, offloaded_image_text, project_offloaded_images,
+    ContentBlock, ExtractTextOptions, GenerateOptions, ImageBudgetRepresentation, LlmError,
+    LlmImageRequestBudget, Message, RequestImageAttachment, RequestMessage, ToolCallId,
+    content_has_image, extract_text_content, offloaded_image_text, project_offloaded_images,
     request_image_budget_failure, request_image_handle_text, unique_request_image_refs,
 };
 
@@ -25,8 +25,7 @@ fn text_block_values(content: &[ContentBlock]) -> Vec<Value> {
     content
         .iter()
         .filter_map(|block| match block {
-            ContentBlock::Text {
-        extra: _,  text } if !text.is_empty() => {
+            ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                 Some(json!({"type":"text","text":text}))
             }
             _ => None,
@@ -121,12 +120,11 @@ fn user_content(
     let mut content = Vec::new();
     for block in blocks {
         match block {
-            ContentBlock::Text {
-        extra: _,  text } if !text.is_empty() => {
+            ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                 content.push(json!({"type":"text","text":text}));
             }
             ContentBlock::Image {
-        extra: _, 
+                extra: _,
                 attachment,
                 offloaded,
             } if *offloaded != Some(true) => {
@@ -252,7 +250,9 @@ pub fn append_developer(
         match block {
             ContentBlock::Text { .. } => {}
             ContentBlock::ToolAddition {
-        extra: _,  tool_name } => {
+                extra: _,
+                tool_name,
+            } => {
                 let tool = options
                     .tools
                     .as_ref()
@@ -266,9 +266,9 @@ pub fn append_developer(
                 tools_added.push(pi_tool(tool));
             }
             ContentBlock::ToolRemoval {
-        extra: _,  tool_name } => {
-                tools_removed.push(json!({"name":tool_name}))
-            }
+                extra: _,
+                tool_name,
+            } => tools_removed.push(json!({"name":tool_name})),
             other => {
                 let kind = match other {
                     ContentBlock::Reasoning { .. } => "reasoning",

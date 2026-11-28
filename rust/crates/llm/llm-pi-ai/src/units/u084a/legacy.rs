@@ -142,7 +142,10 @@ pub fn translate_usage(value: &Value) -> Option<TokenUsage> {
     Some(TokenUsage {
         input_tokens: input.saturating_sub(cache_read.unwrap_or(0)) as f64,
         output_tokens: output as f64,
-        total_tokens: object.get("total_tokens").and_then(Value::as_u64).map(|v| v as f64),
+        total_tokens: object
+            .get("total_tokens")
+            .and_then(Value::as_u64)
+            .map(|v| v as f64),
         cache_read_tokens: cache_read.map(|v| v as f64),
         cache_write_tokens: None,
         reasoning_tokens: reasoning.map(|v| v as f64),

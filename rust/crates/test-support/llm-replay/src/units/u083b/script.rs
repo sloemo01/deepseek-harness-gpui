@@ -49,7 +49,11 @@ pub fn derive_replay_script(events: &[EventEnvelope]) -> ReplayResult<Vec<Replay
                         ))
                     })?;
                 let mut chunks = Vec::new();
-                for (index, block) in blocks.into_iter().enumerate().map(|(index, block)| (index as f64, block)) {
+                for (index, block) in blocks
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, block)| (index as f64, block))
+                {
                     chunks.push(StreamChunk::BlockStart {
                         index,
                         block_type: block.block_type().to_owned(),

@@ -17,7 +17,6 @@ use super::types::*;
 // canonical u085b data plane and re-exported here only for legacy consumer paths.
 pub use crate::units::u085b::types::{GenerateOptions, LlmCallConfig, call_config_equals};
 
-
 /// Native streaming contract implemented by provider adapters.
 #[async_trait]
 pub trait LlmAdapter: Send + Sync {

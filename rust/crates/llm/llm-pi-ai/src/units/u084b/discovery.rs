@@ -193,8 +193,14 @@ pub fn read_gemini_listing(body: &Value) -> Result<Vec<LlmDiscoveredModel>, LlmE
                     .unwrap_or(&id)
                     .to_owned(),
             ),
-            context_window: entry.get("inputTokenLimit").and_then(positive_integer).map(|v| v as f64),
-            max_tokens: entry.get("outputTokenLimit").and_then(positive_integer).map(|v| v as f64),
+            context_window: entry
+                .get("inputTokenLimit")
+                .and_then(positive_integer)
+                .map(|v| v as f64),
+            max_tokens: entry
+                .get("outputTokenLimit")
+                .and_then(positive_integer)
+                .map(|v| v as f64),
             input_modalities: None,
         });
     }
