@@ -13,8 +13,11 @@ use serde_json::Value;
 
 use crate::browser::{
     AttachmentRow, BrowserAssistantBlock, BrowserAssistantRow, BrowserSurfaceRow, BrowserToolCall,
-    BrowserToolRow, BrowserTranscriptRow, BrowserTranscriptSnapshot,
+    BrowserToolRow, BrowserTranscriptRow, BrowserTranscriptSnapshot, BrowserTurnEndReason,
 };
+use crate::units::u115a::format::format_run_duration;
+use crate::units::u115a::l10n::t;
+use dsh_ui_prelude::Locale;
 
 /// Renderer-independent browser view node lowered by the WASM host.
 #[derive(Clone, Debug, PartialEq)]
@@ -275,45 +278,6 @@ pub fn assistant_component(row: &BrowserAssistantRow) -> BrowserViewNode {
             })
             .collect::<Vec<_>>(),
     )));
-    let mut metadata = serde_json::Map::new();
-    metadata.insert("status".into(), Value::String(row.status.clone()));
-    metadata.insert("turn".into(), row.turn.into());
-    metadata.insert("step".into(), row.step.into());
-    if let Some(usage) = &row.usage {
-        metadata.insert("usage".into(), usage.clone());
-    }
-    if let Some(provider) = &row.provider_metadata {
-        metadata.insert(
-            "provider".into(),
-            serde_json::json!({"provider": provider.provider, "model": provider.model}),
-        );
-    }
-    if let Some(config) = &row.request_config {
-        metadata.insert("requestConfig".into(), config.clone());
-    }
-    if let Some(timing) = &row.timing {
-        metadata.insert(
-            "timing".into(),
-            serde_json::json!({
-                "stepStartTime": timing.step_start_time,
-                "firstTokenTime": timing.first_token_time,
-                "completedTime": timing.completed_time,
-            }),
-        );
-    }
-    metadata.insert("interrupted".into(), row.interrupted.into());
-    body.push(
-        BrowserViewNode::element("details")
-            .attr("class", "dsh-chat-assistant-metadata")
-            .child(
-                BrowserViewNode::element("summary")
-                    .child(BrowserViewNode::text("Assistant metadata")),
-            )
-            .child(
-                BrowserViewNode::element("pre")
-                    .child(BrowserViewNode::text(json_text(&Value::Object(metadata)))),
-            ),
-    );
     BrowserViewNode::element("article")
         .key(row.key.clone())
         .attr(
@@ -322,6 +286,10 @@ pub fn assistant_component(row: &BrowserAssistantRow) -> BrowserViewNode {
                 "dsh-chat-row dsh-chat-assistant dsh-chat-status-{}",
                 row.status
             ),
+        )
+        .attr(
+            "style",
+            "min-width:0;color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size,14px);line-height:calc(24px + var(--dsh-content-font-delta,0px));",
         )
         .attr("data-turn", row.turn.to_string())
         .attr("data-step", row.step.to_string())
@@ -462,6 +430,28 @@ fn surface_title(row: &BrowserSurfaceRow) -> &'static str {
 
 /// Render user/turn/context/command/compaction/retry/error/unknown rows.
 pub fn surface_component(row: &BrowserSurfaceRow) -> BrowserViewNode {
+    if row.kind == "user" || row.kind == "steering" {
+        return BrowserViewNode::element("article")
+            .key(row.key.clone())
+            .attr(
+                "class",
+                format!("dsh-chat-row dsh-chat-surface dsh-chat-surface-{}", row.kind),
+            )
+            .attr(
+                "style",
+                "display:flex;flex-direction:column;align-items:flex-end;gap:6px;",
+            )
+            .child(attachment_list(&row.attachments))
+            .child(
+                BrowserViewNode::element("div")
+                    .attr("class", "dsh-chat-user-bubble")
+                    .attr(
+                        "style",
+                        "max-width:min(82%,525px);background:var(--dsw-specific-bubble);border-radius:var(--dsw-radius-xl);padding:10px 16px;font-size:var(--dsh-content-font-size,14px);line-height:calc(22px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-primary);white-space:pre-wrap;word-break:break-word;",
+                    )
+                    .children(content_text(&row.content)),
+            );
+    }
     let mut children = vec![
         BrowserViewNode::element("header")
             .attr("class", "dsh-chat-surface-heading")
@@ -520,6 +510,10 @@ pub fn transcript_component(
         .attr("data-revision", snapshot.revision.to_string())
         .attr("role", "log")
         .attr("aria-live", if snapshot.running { "polite" } else { "off" })
+        .attr(
+            "style",
+            "display:flex;flex-direction:column;gap:16px;width:100%;max-width:var(--dsh-chat-content-width,760px);margin:0 auto;",
+        )
         .children(snapshot.rows.iter().map(|row| {
             if let Some(renderer) = slots.advanced_row_card
                 && let Some(card) = renderer(row)
@@ -532,6 +526,54 @@ pub fn transcript_component(
                 BrowserTranscriptRow::Surface(row) => surface_component(row),
             }
         }))
+        .children(snapshot.turn_facts.iter().filter_map(|fact| {
+            let reason = fact.end_reason?;
+            let label = if matches!(
+                reason,
+                BrowserTurnEndReason::Aborted | BrowserTurnEndReason::Interrupted
+            ) {
+                t("en", "message.stopped", &[])
+            } else if reason == BrowserTurnEndReason::Error {
+                t("en", "message.turnProcess.failed", &[])
+            } else if let (Some(start), Some(end)) = (fact.start_time, fact.end_time) {
+                let duration: String = format_run_duration((end - start).max(1000.0) as i64, Locale::detect())
+                    .into_iter()
+                    .map(|part| part.text)
+                    .collect();
+                format!("{}{duration}", t("en", "message.turnProcess.took", &[]))
+            } else {
+                t("en", "message.turnProcess.worked", &[])
+            };
+            Some(
+                BrowserViewNode::element("footer")
+                    .attr("class", "dsh-chat-turn-process")
+                    .attr("data-turn", fact.turn.to_string())
+                    .attr(
+                        "style",
+                        "display:flex;align-items:center;box-sizing:border-box;width:100%;height:calc(33px + var(--dsh-content-font-delta,0px));padding-bottom:8px;border-bottom:0.5px solid var(--dsw-alias-border-l2);font-size:var(--dsh-content-font-size,14px);line-height:calc(24px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-tertiary);",
+                    )
+                    .child(BrowserViewNode::text(label)),
+            )
+        }))
+        .child(if snapshot.running {
+            let start = snapshot
+                .turn_facts
+                .iter()
+                .rev()
+                .find(|fact| fact.end_time.is_none())
+                .and_then(|fact| fact.start_time)
+                .unwrap_or_default() as i64;
+            BrowserViewNode::element("div")
+                .attr("class", "dsh-chat-running-status")
+                .attr("data-start-time", start.to_string())
+                .attr(
+                    "style",
+                    "position:relative;display:flex;align-items:center;gap:6px;height:28px;margin-top:4px;padding-top:4px;border-top:0.5px solid var(--dsw-alias-border-l1);font-size:12px;line-height:calc(22px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-deep-diving);",
+                )
+                .child(BrowserViewNode::text(t("en", "chat.deepDiving", &[])))
+        } else {
+            BrowserViewNode::Empty
+        })
 }
 
 /// Render SSR/static HTML for smoke tests and non-hydrated browser loading.
