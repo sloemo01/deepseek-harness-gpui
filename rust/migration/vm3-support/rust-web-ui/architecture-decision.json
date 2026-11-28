@@ -1,0 +1,248 @@
+{
+  "schema": "dsh-vm3-rust-web-ui-architecture-decision-v1",
+  "baseline": {
+    "rewrite_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+    "commit": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "integration_note": "Primary integrated head after all 29 support branches and vm4 50 lanes; generated JSX sample is pre-integration evidence only."
+  },
+  "decision": {
+    "framework": "Leptos",
+    "rendering": "client-side rendered WASM first; optional Axum SSR/hydration spike only after CSR parity",
+    "host": "Axum in rust/apps/web",
+    "stream_transport": "WebSocket /api/remote.mux using the existing Typert Remote mux protocol",
+    "typescript_runtime": "none: no Electron, React, TypeScript compiler/runtime, tsdown, Vite, or handwritten JavaScript; generated wasm-bindgen glue is the only JavaScript payload",
+    "server_functions": "not used for product backend operations; existing Typert Remote methods remain the API"
+  },
+  "frameworks": [
+    {
+      "name": "Leptos",
+      "version_evidence": "Current public documentation; no version pinned by this artifact",
+      "decision": "selected",
+      "scores": {
+        "component_reactivity": 5,
+        "maturity": 4,
+        "wasm_browser_fit": 5,
+        "ssr_hydration": 5,
+        "streaming_async": 4,
+        "ecosystem_risk": 4,
+        "shared_rust_logic": 5,
+        "react_jsx_ir_migration_fit": 5,
+        "operational_complexity": 4
+      },
+      "evidence": [
+        "https://leptos.dev/ verified: fine-grained reactive signals update targeted DOM; components use view!; server functions and full-stack Rust are supported.",
+        "https://book.leptos.dev/ssr/ verified: official Axum and Actix integrations; Leptos team defaults to Axum for new projects.",
+        "The view! macro is structurally close to JSX trees preserved by rust/tools/ts2rust-extract.mjs jsxRoots."
+      ],
+      "strengths": [
+        "DOM-first Rust/WASM UI",
+        "fine-grained signals map naturally to observable client models and streaming revisions",
+        "official Axum integration if SSR or a hybrid shell is later justified",
+        "JSX-like view! macro gives a mechanical target for TS2RUST JSX IR",
+        "no React/TypeScript runtime"
+      ],
+      "weaknesses": [
+        "still requires generated wasm-bindgen JavaScript glue",
+        "SSR/hydration adds complexity that this authenticated local app does not initially need",
+        "server functions must not be used as a parallel backend protocol"
+      ],
+      "fit": "Best fit for a browser product that shares Rust domain logic but deliberately keeps the existing Typert Remote API."
+    },
+    {
+      "name": "Dioxus",
+      "version_evidence": "Public guide currently identifies stable 0.7.0",
+      "decision": "rejected-credible-alternative",
+      "scores": {
+        "component_reactivity": 4,
+        "maturity": 4,
+        "wasm_browser_fit": 4,
+        "ssr_hydration": 4,
+        "streaming_async": 4,
+        "ecosystem_risk": 3,
+        "shared_rust_logic": 5,
+        "react_jsx_ir_migration_fit": 5,
+        "operational_complexity": 3
+      },
+      "evidence": [
+        "https://dioxuslabs.com/ verified: one codebase for fullstack web, desktop, and mobile; server functions and live hotreload are advertised.",
+        "https://dioxuslabs.com/learn/0.7/ verified: RSX, signals, async/futures, suspense, fullstack SSR, websockets, streams/SSE, HTML streaming are documented topics."
+      ],
+      "strengths": [
+        "RSX is very close to React/JSX",
+        "signals and async are first-class",
+        "cross-platform abstractions are attractive in isolation"
+      ],
+      "weaknesses": [
+        "cross-platform renderer/tooling overlaps and competes with the required GPUI desktop product rather than complementing it",
+        "dx/fullstack abstraction adds operational surface beyond the needed browser DOM client",
+        "mobile/desktop abstractions are unnecessary weight for this product requirement"
+      ],
+      "fit": "Credible, but less aligned because GPUI remains the desktop product and the browser needs a DOM-focused adapter only."
+    },
+    {
+      "name": "Yew",
+      "version_evidence": "Public documentation currently identifies 0.23",
+      "decision": "rejected-credible-alternative",
+      "scores": {
+        "component_reactivity": 3,
+        "maturity": 4,
+        "wasm_browser_fit": 4,
+        "ssr_hydration": 3,
+        "streaming_async": 3,
+        "ecosystem_risk": 3,
+        "shared_rust_logic": 5,
+        "react_jsx_ir_migration_fit": 4,
+        "operational_complexity": 4
+      },
+      "evidence": [
+        "https://yew.rs/ verified: component-based framework; html! macro is familiar to React users; SSR is advertised.",
+        "https://yew.rs/docs/advanced-topics/server-side-rendering verified: default CSR downloads a WASM bundle; ServerRenderer renders a String; Web APIs are unavailable during server rendering and must be isolated in effects; Suspense is part of the SSR data story."
+      ],
+      "strengths": [
+        "html! macro is JSX-like",
+        "mature browser/WASM framework",
+        "function components are understandable to React developers"
+      ],
+      "weaknesses": [
+        "virtual-DOM/hook model is a less direct match for fine-grained streaming revisions",
+        "SSR data fetching/hydration is comparatively easy to get wrong for an app dominated by live streams",
+        "smaller current ecosystem momentum than Leptos/Dioxus for new full-stack Rust work"
+      ],
+      "fit": "Viable for CSR, but weaker for high-frequency streaming updates and incremental snapshot identity."
+    },
+    {
+      "name": "egui + eframe",
+      "version_evidence": "Repository evidence only; no version pinned",
+      "decision": "rejected-unsuitable-for-dom-product",
+      "scores": {
+        "component_reactivity": 2,
+        "maturity": 4,
+        "wasm_browser_fit": 2,
+        "ssr_hydration": 1,
+        "streaming_async": 2,
+        "ecosystem_risk": 4,
+        "shared_rust_logic": 4,
+        "react_jsx_ir_migration_fit": 1,
+        "operational_complexity": 3
+      },
+      "evidence": [
+        "https://github.com/emilk/egui verified: immediate-mode GUI in Rust that runs on web and native."
+      ],
+      "strengths": [
+        "Rust-native immediate-mode API",
+        "active project",
+        "can run in WASM"
+      ],
+      "weaknesses": [
+        "not a DOM/browser document framework, so browser accessibility, text selection, SEO-independent semantic HTML, CSS parity, drag-drop and browser integration would be reimplemented manually",
+        "no meaningful JSX/IR mapping",
+        "overlaps GPUI rather than complementing it"
+      ],
+      "fit": "Not a serious fit for this React-derived document UI despite being a serious Rust GUI toolkit."
+    }
+  ],
+  "local_evidence": [
+    {
+      "path": "rust/apps/web/Cargo.toml",
+      "lines": "2",
+      "fact": "dsh-app-web already exists as the browser host crate name; apps/web/u017b now contains boot/error compatibility constants and gate semantics, but no browser host assembly."
+    },
+    {
+      "path": "rust/crates/client/web/Cargo.toml and src/units/u143c/mount.rs",
+      "lines": "Cargo.toml:2; mount.rs:3-10",
+      "fact": "dsh-client-web already exists, but the integrated u143c unit is GPUI native boot/fallback behavior rather than a browser WASM implementation."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "1-120",
+      "fact": "the native GPUI shell already renders sidebar, composer, transcript placeholders and key actions; it must remain the desktop product."
+    },
+    {
+      "path": "rust/crates/host/src/lib.rs",
+      "lines": "95-159",
+      "fact": "an Axum host already has /health, /api/{*endpoint}, lifecycle readiness, graceful shutdown and wildcard-bind rejection."
+    },
+    {
+      "path": "rust/crates/api/gateway/src/lib.rs",
+      "lines": "1-39",
+      "fact": "Gateway root modules expose carrier-independent unary envelopes, stream frames, events, access/admission seams and TypertGateway facade."
+    },
+    {
+      "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs and README.md",
+      "lines": "README.md:7-14,41-46",
+      "fact": "migration unit u001 implements exact stream/reconnect/event behavior and documents bounded uplinks, ordered downlinks, heartbeat, cancellation, compression and multipart parity limits."
+    },
+    {
+      "path": "rust/crates/host/webserver/src/units/u007c/server.rs",
+      "lines": "82-125,186-237,363-374",
+      "fact": "integrated webserver now has admission policies, exact/prefix resources, upgrade registration, compression config and wildcard-host validation."
+    },
+    {
+      "path": "rust/crates/host/frontend-static/src/units/u009b/static_server.rs",
+      "lines": "83-112,129-197",
+      "fact": "integrated static serving now implements path classification, traversal rejection, GET/HEAD order, MIME, weak SHA-1 ETag and 304 behavior."
+    },
+    {
+      "path": "rust/crates/host/authentication-token/src/units/u010c/browser_auth.rs",
+      "lines": "24-34,39-58,95-110",
+      "fact": "integrated authentication-token now implements process launch tokens, HMAC-SHA256 signed authority-scoped cookies and constant-time verification."
+    },
+    {
+      "path": "rust/crates/client/connection/src/units/u139a/recovery.rs",
+      "lines": "1-120",
+      "fact": "an effect-driven connection recovery state machine exists and is conceptually wasm-suitable, although the current crate manifest remains host/GPUI-coupled."
+    },
+    {
+      "path": "rust/crates/ui-prelude/Cargo.toml",
+      "lines": "10-13",
+      "fact": "dsh-ui-prelude depends on gpui even though several modules are conceptually neutral, so it cannot be a wasm-safe neutral core as currently shaped."
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a",
+      "lines": "model.rs, projection.rs, process.rs, scroll.rs versus view.rs/markdown_view.rs/transcript.rs",
+      "fact": "integrated chat has substantial neutral extraction seeds, but GPUI rendering remains colocated in the same crate graph."
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u117a",
+      "lines": "assembler.rs,draft.rs,input_machine.rs,user_text_document.rs",
+      "fact": "integrated conversation has substantial pure event-fold/draft/input-machine extraction seeds, but crate dependencies still pull dsh-ui-prelude."
+    },
+    {
+      "path": "rust/migration/manifest-50.json and rust/migration/lanes.json",
+      "lines": "b24,b28,b30,b42,b45,b46; ui-settings-workspace/u154a",
+      "fact": "integrated plugin/preset/model ownership is now concrete: LLM core b24/u085a-u085c, host plugin manager b28/u094a-u094c, preset/plugin market host b30, model selection b42/u142b, plugin manager/market b45-b46, plus integrated agent-preset UI u154a/u154b; these remain host-owned/backend or later extraction sources, not direct WASM dependencies."
+    },
+    {
+      "path": "rust/migration/vm3-support/rust-web-ui/evidence/ts2rust-jsx-sample/skeleton-index.json",
+      "fact": "pre-integration sample extraction of 8 representative files produced 16 JSX roots, 4 interfaces, 5 aliases and 22 functions; it is pipeline evidence, not current implementation evidence."
+    }
+  ],
+  "decision_rationale": [
+    "Leptos is the only shortlisted option combining a DOM-first browser model, fine-grained signals, JSX-like view syntax, and an officially documented Axum integration.",
+    "Dioxus is credible but its cross-platform abstraction overlaps the standing GPUI desktop requirement and adds tooling/operational surface without improving the browser-only adaptation problem.",
+    "Yew is viable but its virtual-DOM/hooks update model is a weaker fit for high-frequency immutable streaming snapshots than Leptos signals.",
+    "egui is a serious Rust GUI toolkit but not a DOM web application framework and would force manual reimplementation of browser semantics.",
+    "CSR is sufficient because the product is an authenticated local/application console rather than an SEO document site. SSR can remain a later performance enhancement, not a correctness dependency."
+  ],
+  "non_goals": [
+    "embedding the legacy React client",
+    "running TypeScript or Vite in the product",
+    "using Leptos server functions as a second controller API",
+    "replacing or deprecating the GPUI desktop application",
+    "supporting JavaScript plugin UI realms in the first Rust web product"
+  ],
+  "upstream_verification": {
+    "method": "HTTP GET with browser user-agent from this workspace during artifact preparation",
+    "status": "all cited upstream URLs returned HTTP 200",
+    "urls": [
+      "https://leptos.dev/",
+      "https://book.leptos.dev/ssr/",
+      "https://dioxuslabs.com/",
+      "https://dioxuslabs.com/learn/0.7/",
+      "https://yew.rs/",
+      "https://yew.rs/docs/advanced-topics/server-side-rendering",
+      "https://github.com/emilk/egui"
+    ]
+  }
+}

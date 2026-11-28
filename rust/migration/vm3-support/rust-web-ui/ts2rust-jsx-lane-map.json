@@ -1,0 +1,321 @@
+{
+  "schema": "dsh-vm3-ts2rust-jsx-lane-map-v1",
+  "sample_evidence": "evidence/ts2rust-jsx-sample/ (pre-integration pipeline evidence)",
+  "pipeline_absence": "No rust/migration/pipeline-* or rust/migration/vm3-support/pipeline-* directories exist at integrated head 57a22bc1c9; the generated evidence sample predates integration and is only a pipeline-shape oracle.",
+  "source_counts": [
+    {
+      "package": "packages/client/web",
+      "ts": 12,
+      "tsx": 0,
+      "module_css": 1,
+      "css": 1,
+      "assets": 0,
+      "lane": "b42/u143c",
+      "use": "boot/boot-page/mount semantics; no JSX IR",
+      "vm4_migration_units": "b42/u143c"
+    },
+    {
+      "package": "packages/client/ui-layout",
+      "ts": 8,
+      "tsx": 2,
+      "module_css": 1,
+      "css": 0,
+      "assets": 0,
+      "lane": "b43/u147a",
+      "use": "first shell adapter; AppFrame JSX roots in sample",
+      "vm4_migration_units": "b43/u147a"
+    },
+    {
+      "package": "packages/client/ui-theme",
+      "ts": 9,
+      "tsx": 4,
+      "module_css": 4,
+      "css": 9,
+      "assets": 3,
+      "lane": "b41/u138a-u138c",
+      "use": "theme settings and asset/CSS extraction",
+      "vm4_migration_units": "b41/u138a-u138c"
+    },
+    {
+      "package": "packages/client/ui-primitives",
+      "ts": 43,
+      "tsx": 68,
+      "module_css": 49,
+      "css": 0,
+      "assets": 0,
+      "lane": "b38/u129a-u130a; b39/u130b-u133b; b40/u133c; b43/u146c",
+      "use": "largest JSX primitive conversion source",
+      "vm4_migration_units": "b38/u129a-u130a; b39/u130b-u133b; b40/u133c; b43/u146c"
+    },
+    {
+      "package": "packages/client/ui-conversation",
+      "ts": 64,
+      "tsx": 23,
+      "module_css": 10,
+      "css": 0,
+      "assets": 0,
+      "lane": "b34/u117a-u117c; b35/u118a-u119c; b36/u121a-u121c; b37/u125a-u125b",
+      "use": "composer/conversation JSX plus neutral input machines",
+      "vm4_migration_units": "b34/u117a-u117c; b35/u118a-u119c; b36/u121a-u121c; b37/u125a-u125b"
+    },
+    {
+      "package": "packages/client/ui-chat",
+      "ts": 73,
+      "tsx": 35,
+      "module_css": 18,
+      "css": 0,
+      "assets": 1,
+      "lane": "b34/u115a-u116d; b35/u120a-u120d; b36/u122a-u122c; b37/u126a",
+      "use": "transcript/chat cards/markdown and streaming scroll",
+      "vm4_migration_units": "b34/u115a-u116d; b35/u120a-u120d; b36/u122a-u122c; b37/u126a"
+    },
+    {
+      "package": "packages/client/ui-workspace",
+      "ts": 16,
+      "tsx": 11,
+      "module_css": 3,
+      "css": 0,
+      "assets": 0,
+      "lane": "b48/u163a-u163c; b49/u165a-u165c",
+      "use": "workspace/session navigation",
+      "vm4_migration_units": "b48/u163a-u163c; b49/u165a-u165c"
+    },
+    {
+      "package": "packages/client/ui-sidebar",
+      "ts": 7,
+      "tsx": 3,
+      "module_css": 2,
+      "css": 0,
+      "assets": 0,
+      "lane": "b50/u168b-u168c",
+      "use": "sidebar frame/pins",
+      "vm4_migration_units": "b50/u168b-u168c"
+    },
+    {
+      "package": "packages/client/ui-sidebar-files",
+      "ts": 13,
+      "tsx": 7,
+      "module_css": 2,
+      "css": 0,
+      "assets": 0,
+      "lane": "b48/u162a-u162c",
+      "use": "file tree/search",
+      "vm4_migration_units": "b48/u162a-u162c"
+    },
+    {
+      "package": "packages/client/ui-settings-general",
+      "ts": 10,
+      "tsx": 10,
+      "module_css": 9,
+      "css": 0,
+      "assets": 0,
+      "lane": "b46/u158a; b47/u158b-u158c",
+      "use": "later settings lane",
+      "vm4_migration_units": "b46/u158a; b47/u158b-u158c"
+    },
+    {
+      "package": "packages/client/ui-settings-models",
+      "ts": 15,
+      "tsx": 14,
+      "module_css": 4,
+      "css": 0,
+      "assets": 0,
+      "lane": "b45/u150a-u150c",
+      "use": "later settings lane",
+      "vm4_migration_units": "b45/u150a-u150c"
+    },
+    {
+      "package": "packages/client/ui-model-selection",
+      "ts": 12,
+      "tsx": 3,
+      "module_css": 1,
+      "css": 0,
+      "assets": 0,
+      "lane": "b42/u142b",
+      "vm4_migration_units": "b42/u142b",
+      "use": "model picker/status UI; browser consumes host-owned model/preset state through client faces"
+    },
+    {
+      "package": "packages/client/ui-agent-preset",
+      "ts": 15,
+      "tsx": 8,
+      "module_css": 5,
+      "css": 0,
+      "assets": 0,
+      "lane": "integrated u154a/u154b (excluded-completed in manifest-50)",
+      "vm4_migration_units": "integrated u154a/u154b; original lane ui-settings-workspace/u154a",
+      "use": "agent preset selection/editor UI; later browser lane after core conversation"
+    },
+    {
+      "package": "packages/client/ui-plugin-manager",
+      "ts": 21,
+      "tsx": 10,
+      "module_css": 1,
+      "css": 0,
+      "assets": 0,
+      "lane": "b45/u151a; b46/u151b,u153a",
+      "vm4_migration_units": "b45/u151a; b46/u151b,u153a",
+      "use": "plugin management UI; first Rust web version must not execute JS script-realm plugin UI"
+    },
+    {
+      "package": "packages/client/ui-plugin-market",
+      "ts": 11,
+      "tsx": 4,
+      "module_css": 1,
+      "css": 0,
+      "assets": 0,
+      "lane": "b46/u157a-u157c",
+      "vm4_migration_units": "b46/u157a-u157c",
+      "use": "plugin market UI; metadata browsing can be browser lane, dynamic UI execution deferred"
+    }
+  ],
+  "mappings": [
+    {
+      "implementation_lane": "UL-02",
+      "jsx_ir_sources": [
+        "packages/client/ui-layout/src/client/AppFrame.tsx",
+        "packages/client/ui-layout/src/client/DocumentTitle.tsx",
+        "packages/client/ui-layout/src/client/columns.ts"
+      ],
+      "target": "rust/crates/client/ui-leptos/src/shell/",
+      "method": "translate element tree, data attributes, pointer handlers and conditional slot expressions into Leptos view!; move pure column solve to ui-core",
+      "source_package": "packages/client/ui-layout",
+      "vm4_migration_units": [
+        "b43/u147a"
+      ],
+      "ownership_note": "VM4 units are behavioral evidence/ownership inputs only; Leptos target remains the proposed integration-owned ui-leptos scope."
+    },
+    {
+      "implementation_lane": "UL-01",
+      "jsx_ir_sources": [
+        "packages/client/ui-primitives/src/**/*.tsx",
+        "packages/client/ui-primitives/src/**/*.module.css"
+      ],
+      "target": "rust/crates/client/ui-leptos/src/primitives/",
+      "method": "convert in dependency order: icons/text/input/button/menu/modal/tooltip first, markdown/code/document blocks second; CSS modules become static Rust-generated class names plus extracted CSS",
+      "source_package": "packages/client/ui-primitives",
+      "vm4_migration_units": [
+        "b38/u129a-u130a",
+        "b39/u130b-u133b",
+        "b40/u133c",
+        "b43/u146c"
+      ],
+      "ownership_note": "VM4 units are behavioral evidence/ownership inputs only; Leptos target remains the proposed integration-owned ui-leptos scope."
+    },
+    {
+      "implementation_lane": "CV-01",
+      "jsx_ir_sources": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "ChatFlow.tsx",
+        "MessageItem.tsx",
+        "AssistantMarkdown.tsx",
+        "Turn*.tsx",
+        "packages/client/ui-chat/src/client/chat/use-*.ts"
+      ],
+      "target": "rust/crates/client/ui-leptos/src/conversation/",
+      "method": "use JSX roots for structure but implement hooks as ui-core state machines plus Leptos signals/effects; do not transliterate React hook identities",
+      "source_package": "packages/client/ui-chat",
+      "vm4_migration_units": [
+        "b34/u115a-u116d",
+        "b35/u120a-u120d",
+        "b36/u122a-u122c",
+        "b37/u126a"
+      ],
+      "ownership_note": "VM4 units are behavioral evidence/ownership inputs only; Leptos target remains the proposed integration-owned ui-leptos scope."
+    },
+    {
+      "implementation_lane": "CV-02",
+      "jsx_ir_sources": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/*.tsx",
+        "packages/client/ui-conversation/src/client/input/machine.ts",
+        "packages/client/ui-conversation/src/client/draft.ts"
+      ],
+      "target": "rust/crates/client/ui-leptos/src/composer/",
+      "method": "keep machine/draft semantics from TS IR; translate chip/quote/editor render trees only after the neutral document model exists",
+      "source_package": "packages/client/ui-conversation",
+      "vm4_migration_units": [
+        "b34/u117a-u117c",
+        "b35/u118a-u119c",
+        "b36/u121a-u121c",
+        "b37/u125a-u125b"
+      ],
+      "ownership_note": "VM4 units are behavioral evidence/ownership inputs only; Leptos target remains the proposed integration-owned ui-leptos scope."
+    },
+    {
+      "implementation_lane": "CV-03",
+      "jsx_ir_sources": [
+        "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+        "rows/WorkspaceBrowser.tsx",
+        "rows/WorkspaceDialogs.tsx",
+        "session-actions/*.tsx"
+      ],
+      "target": "rust/crates/client/ui-leptos/src/workspace/",
+      "method": "convert row/tree render structure after workspace client models stream correctly; actions invoke Remote methods rather than local duplicates",
+      "source_package": "packages/client/ui-workspace",
+      "vm4_migration_units": [
+        "b48/u163a-u163c",
+        "b49/u165a-u165c"
+      ],
+      "ownership_note": "VM4 units are behavioral evidence/ownership inputs only; Leptos target remains the proposed integration-owned ui-leptos scope."
+    },
+    {
+      "implementation_lane": "later-sidebar-files",
+      "jsx_ir_sources": [
+        "packages/client/ui-sidebar/src/client/*.tsx",
+        "packages/client/ui-sidebar-files/src/client/*.tsx"
+      ],
+      "target": "rust/crates/client/ui-leptos/src/sidebar/",
+      "method": "convert after workspace navigation; preserve tree expansion/search state in ui-core or owning store, not component-local duplication",
+      "source_package": "packages/client/ui-sidebar + packages/client/ui-sidebar-files",
+      "vm4_migration_units": [
+        "b50/u168b-u168c",
+        "b48/u162a-u162c"
+      ],
+      "ownership_note": "VM4 units are behavioral evidence/ownership inputs only; Leptos target remains the proposed integration-owned ui-leptos scope."
+    },
+    {
+      "implementation_lane": "later-settings",
+      "jsx_ir_sources": [
+        "packages/client/ui-settings-*/src/client/**/*.tsx"
+      ],
+      "target": "rust/crates/client/ui-leptos/src/settings/",
+      "method": "convert form primitives once, then generated settings rows; postpone until conversation/workspace e2e is stable",
+      "source_package": "packages/client/ui-settings-*",
+      "vm4_migration_units": [
+        "b45/u150a-u150c",
+        "b46/u158a",
+        "b47/u158b-u158c"
+      ],
+      "ownership_note": "VM4 units are behavioral evidence/ownership inputs only; Leptos target remains the proposed integration-owned ui-leptos scope."
+    },
+    {
+      "implementation_lane": "later-plugin-preset-model",
+      "jsx_ir_sources": [
+        "packages/client/ui-model-selection/src/**/*.tsx",
+        "packages/client/ui-agent-preset/src/**/*.tsx",
+        "packages/client/ui-plugin-manager/src/**/*.tsx",
+        "packages/client/ui-plugin-market/src/**/*.tsx"
+      ],
+      "target": "rust/crates/client/ui-leptos/src/plugins/ and src/models/",
+      "method": "convert metadata/management/preset/model selection structure only after core settings lanes; host owns plugin loading, preset registry and LLM providers. Do not execute TypeScript script-realm plugin UI in the browser; statically compile official Rust surfaces or defer a separate WASM component extension decision.",
+      "source_package": "packages/client/ui-model-selection + ui-agent-preset + ui-plugin-manager + ui-plugin-market",
+      "vm4_migration_units": [
+        "b42/u142b",
+        "integrated u154a/u154b",
+        "b45/u151a",
+        "b46/u151b,u153a,u157a-u157c"
+      ],
+      "ownership_note": "VM4/integrated units are behavioral evidence/ownership inputs only; Leptos target remains the proposed integration-owned ui-leptos scope."
+    }
+  ],
+  "conversion_rules": [
+    "components.generated.jsxmap is the render-tree oracle, not source to paste into Rust.",
+    "Every JSX root gets a checklist entry naming its Leptos component or an explicit adapter-only omission.",
+    "React hooks are not translated one-to-one: subscriptions become Leptos signals/resources around ui-core snapshots; DOM measurement effects stay in platform adapter code.",
+    "className/module CSS identities are preserved through a generated static class map; inline style calculations become typed view-model values where possible.",
+    "Spread props and expression children must be manually resolved from the IR because they carry behavior, not static markup.",
+    "No JSX runtime, React shim or TypeScript-generated component is shipped."
+  ],
+  "baseline_commit": "57a22bc1c9747bb065bf72aa8a7435697f503641"
+}

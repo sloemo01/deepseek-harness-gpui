@@ -1,0 +1,735 @@
+// GENERATED UI MIGRATION MAP — exact JSX/component structure for GPUI porting.
+
+// source: packages/client/ui-layout/src/client/AppFrame.tsx
+{
+  "type": "element",
+  "tag": "div",
+  "props": {
+    "className": "{css.centerCol}",
+    "...{ inert: props.inert ? '' : undefined }": "spread"
+  },
+  "children": [
+    {
+      "type": "expression",
+      "text": "props.children"
+    }
+  ]
+}
+
+// source: packages/client/ui-layout/src/client/AppFrame.tsx
+{
+  "type": "element",
+  "tag": "div",
+  "props": {
+    "className": "{css.mainPanel}",
+    "data-global-panel": "{panelId !== null || undefined}"
+  },
+  "children": [
+    {
+      "type": "expression",
+      "text": "renderSlot('main', {}, { entryKey: panelId ?? 'conversation' })"
+    }
+  ]
+}
+
+// source: packages/client/ui-layout/src/client/AppFrame.tsx
+{
+  "type": "element",
+  "tag": "div",
+  "props": {
+    "className": "{css.rightbarCol}",
+    "data-rightbar-col": "true",
+    "...{ inert: props.inert ? '' : undefined }": "spread"
+  },
+  "children": [
+    {
+      "type": "expression",
+      "text": "props.children"
+    }
+  ]
+}
+
+// source: packages/client/ui-layout/src/client/AppFrame.tsx
+{
+  "type": "element",
+  "tag": "div",
+  "props": {
+    "className": "{css.handle}",
+    "style": "{{ left: props.left }}",
+    "data-side": "{props.side}",
+    "data-dragging": "{dragging || undefined}",
+    "onPointerDown": "{onPointerDown}",
+    "onPointerMove": "{onPointerMove}",
+    "onPointerUp": "{onPointerUp}",
+    "onPointerCancel": "{onPointerCancel}",
+    "onLostPointerCapture": "{onPointerCancel}"
+  },
+  "children": []
+}
+
+// source: packages/client/ui-layout/src/client/AppFrame.tsx
+{
+  "type": "element",
+  "tag": "MainPanel",
+  "props": {
+    "usePanelInfo": "{usePanelInfo}",
+    "renderSlot": "{renderSlot}"
+  },
+  "children": []
+}
+
+// source: packages/client/ui-layout/src/client/AppFrame.tsx
+{
+  "type": "element",
+  "tag": "div",
+  "props": {
+    "ref": "{frameRef}",
+    "className": "{css.frame}",
+    "style": "{{\n        ...(windowsTitlebar\n          ? { '--dsh-windows-sidebar-width': `${cols.sidebar}px` } : {}),\n        gridTemplateColumns:\n          `${cols.sidebar}px minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`,\n      }}",
+    "data-sidebar-collapsed": "{sidebarCollapsed || undefined}",
+    "data-sidebar-drawer": "{drawer || undefined}",
+    "data-sidebar-instant": "{drawer && sidebarCollapsed && sidebarTransition.instant || undefined}",
+    "data-rightbar-collapsed": "{cols.rightbar === 0 || undefined}",
+    "data-rightbar-fullscreen": "{layoutInfo.rightbarFullscreen || undefined}",
+    "data-rightbar-instant": "{layoutInfo.rightbarInstant || undefined}",
+    "data-dragging": "{dragging || undefined}",
+    "data-animating": "{animateTracks || undefined}"
+  },
+  "children": [
+    {
+      "type": "element",
+      "tag": "DocumentTitle",
+      "props": {
+        "productTitle": "{productTitle}",
+        "useSessions": "{useSessions}",
+        "usePanelInfo": "{usePanelInfo}"
+      },
+      "children": []
+    },
+    {
+      "type": "expression",
+      "text": "drawer && <div className={css.drawerMask} data-sidebar-mask aria-hidden=\"true\"\n        onClick={drawerOpen ? () => { actions.toggleSidebar() } : undefined} />"
+    },
+    {
+      "type": "element",
+      "tag": "div",
+      "props": {
+        "className": "{css.sidebarCol}",
+        "style": "{drawer ? { width: sidebarWidth } : undefined}",
+        "...{ inert: drawer && sidebarCollapsed ? '' : undefined }": "spread"
+      },
+      "children": [
+        {
+          "type": "expression",
+          "text": "sidebar"
+        }
+      ]
+    },
+    {
+      "type": "fragment",
+      "children": [
+        {
+          "type": "element",
+          "tag": "CenterColumn",
+          "props": {
+            "inert": "{drawerOpen}"
+          },
+          "children": [
+            {
+              "type": "expression",
+              "text": "main"
+            }
+          ]
+        },
+        {
+          "type": "element",
+          "tag": "RightbarColumn",
+          "props": {
+            "inert": "{drawerOpen}"
+          },
+          "children": [
+            {
+              "type": "expression",
+              "text": "renderSlot('rightbar', { width: normal.rightbar, viewportWidth: viewport, canShow: normal.rightbar > 0 })"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "element",
+      "tag": "div",
+      "props": {
+        "className": "{css.bottomRow}",
+        "data-shell-bottom": "true",
+        "...{ inert: drawerOpen ? '' : undefined }": "spread"
+      },
+      "children": [
+        {
+          "type": "expression",
+          "text": "renderSlot('shell.bottom', {})"
+        }
+      ]
+    },
+    {
+      "type": "element",
+      "tag": "div",
+      "props": {
+        "className": "{css.overlayLayer}",
+        "data-shell-overlay": "true"
+      },
+      "children": [
+        {
+          "type": "expression",
+          "text": "overlays"
+        }
+      ]
+    },
+    {
+      "type": "expression",
+      "text": "leadingMounted && (\n        <div className={css.leadingSeat} data-shell-leading {...{ inert: drawerOpen ? '' : undefined }}>\n          {leading}\n        </div>\n      )"
+    },
+    {
+      "type": "expression",
+      "text": ""
+    },
+    {
+      "type": "expression",
+      "text": "!drawer && !centeredSidebar && !sidebarCollapsed && <DragHandle side=\"sidebar\" left={cols.sidebar} onStart={onSidebarStart} onDrag={onSidebarDrag} onEnd={onDragEnd} />"
+    },
+    {
+      "type": "expression",
+      "text": "layoutInfo.rightbarShown && !layoutInfo.rightbarFullscreen && normal.rightbar > 0 && (\n        <DragHandle side=\"rightbar\" left={viewport - normal.rightbar} onStart={onRightbarStart} onDrag={onRightbarDrag} onEnd={onDragEnd} />\n      )"
+    }
+  ]
+}
+
+// source: packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx
+{
+  "type": "element",
+  "tag": "ConversationMainPanel",
+  "props": {
+    "...props": "spread"
+  },
+  "children": []
+}
+
+// source: packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+{
+  "type": "element",
+  "tag": "div",
+  "props": {
+    "className": "{clsx(css.root, variant === 'hero' && css.hero)}"
+  },
+  "children": [
+    {
+      "type": "expression",
+      "text": "toast !== null && (\n        <Toast\n          key={toast.seq}\n          text={toast.text}\n          icon={<IconWarningOutlineRegular />}\n          anchor={cardRef.current}\n          onDone={dismissToast}\n        />\n      )"
+    },
+    {
+      "type": "expression",
+      "text": "notice?.level === 'info' && (\n        <div className={css.notice} role=\"status\">\n          {notice.text}\n        </div>\n      )"
+    },
+    {
+      "type": "expression",
+      "text": ""
+    },
+    {
+      "type": "element",
+      "tag": "div",
+      "props": {
+        "ref": "{cardRef}",
+        "tabIndex": "{-1}",
+        "className": "{clsx(css.card, workspaceTrigger && css.cardWorkspaceTrigger)}",
+        "data-composer-card": "true",
+        "onClick": "{workspaceTrigger ? onRequestWorkspace : undefined}",
+        "onPointerDown": "{workspaceTrigger ? (e) => { e.stopPropagation() } : undefined}",
+        "onMouseDown": "{onCardMouseDown}"
+      },
+      "children": [
+        {
+          "type": "expression",
+          "text": "sessionId !== undefined && (\n          <div className={css.overlayAnchor} data-composer-overlay>{renderSlot('conversation.input.overlay', {})}</div>\n        )"
+        },
+        {
+          "type": "expression",
+          "text": "accessory !== undefined && <div className={css.accessory}>{accessory}</div>"
+        },
+        {
+          "type": "expression",
+          "text": "renderSlot('conversation.input.attachments', {\n          attachments,\n          canAcceptDrop,\n          onAddFiles: intakeFiles,\n          onRemoveAttachment: (id) => { removeAttachment?.(id) },\n          uploads,\n          onRetryFile: (id) => { retryFileUpload?.(id) },\n          uploadFailureText: reason => attachmentErrorText(t, reason, imageLimits),\n          dropLimits: imageLimits === undefined ? undefined : {\n            count: imageLimits.maxImagesPerMessage,\n            size: imageSizeText(imageLimits.maxImageBytes),\n          },\n        })"
+        },
+        {
+          "type": "expression",
+          "text": ""
+        },
+        {
+          "type": "element",
+          "tag": "DraftEditor",
+          "props": {
+            "classNames": "{css}",
+            "editor": "{editor}",
+            "scrollRef": "{scrollRef}",
+            "editable": "{editable}",
+            "editorDisabled": "{editorDisabled}",
+            "phase": "{input?.phase ?? 'inert'}",
+            "placeholderText": "{placeholderText}",
+            "placeholderSessionId": "{editable && !canSteerQueue ? sessionId : undefined}",
+            "renderSlotChain": "{renderSlotChain}",
+            "ariaLabel": "{workspaceTrigger ? t('hero.chooseWorkspace') : placeholderText}",
+            "workspaceTrigger": "{workspaceTrigger}",
+            "workspacePickerOpen": "{workspacePickerOpen}",
+            "onWorkspaceKeyDown": "{onWorkspaceKeyDown}",
+            "hint": "{hint}",
+            "showPlaceholder": "{draft === '' && attachments.length === 0 && !claimActive}"
+          },
+          "children": []
+        },
+        {
+          "type": "element",
+          "tag": "div",
+          "props": {
+            "ref": "{rowRef}",
+            "className": "{css.row}"
+          },
+          "children": [
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "className": "{css.tools}",
+                "hidden": "{activity}"
+              },
+              "children": [
+                {
+                  "type": "element",
+                  "tag": "Tooltip",
+                  "props": {
+                    "label": "{t('input.commands')}",
+                    "side": "\"top\"",
+                    "delayMs": "{500}",
+                    "portal": "true"
+                  },
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "type": "\"button\"",
+                        "className": "{css.add}",
+                        "aria-label": "{t('input.commands')}",
+                        "aria-haspopup": "\"listbox\"",
+                        "aria-expanded": "{commandMenuOpen}",
+                        "disabled": "{locked || toggleCommandMenu === undefined}",
+                        "onMouseDown": "{keepFocus}",
+                        "onClick": "{onToggleCommandMenu}"
+                      },
+                      "children": [
+                        {
+                          "type": "element",
+                          "tag": "IconPlusOutlineMedium",
+                          "props": {
+                            "size": "{14}"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "input",
+                  "props": {
+                    "ref": "{fileInputRef}",
+                    "type": "\"file\"",
+                    "multiple": "true",
+                    "disabled": "{!canAcceptDrop || subagent !== null}",
+                    "hidden": "true",
+                    "onChange": "{onPickFiles}"
+                  },
+                  "children": []
+                },
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "className": "{css.modes}"
+                  },
+                  "children": [
+                    {
+                      "type": "expression",
+                      "text": "sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })"
+                    },
+                    {
+                      "type": "expression",
+                      "text": "sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })"
+                    }
+                  ]
+                },
+                {
+                  "type": "expression",
+                  "text": "input === undefined || sessionId === undefined\n              ? null\n              : renderSlot('conversation.input.left', {})"
+                }
+              ]
+            },
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "className": "{clsx(css.trailing, activity && css.trailingActive)}"
+              },
+              "children": [
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "className": "{css.standardControls}",
+                    "hidden": "{activity}"
+                  },
+                  "children": [
+                    {
+                      "type": "expression",
+                      "text": "input === undefined || sessionId === undefined\n                ? null\n                : renderSlot('conversation.input.right', {})"
+                    },
+                    {
+                      "type": "expression",
+                      "text": "sessionId === undefined ? null : renderSlot('conversation.input.model', { locked: modelSeatLocked })"
+                    }
+                  ]
+                },
+                {
+                  "type": "expression",
+                  "text": "input === undefined || sessionId === undefined ? null : <div className={activity ? css.activityExpanded : css.activity}>\n              {renderSlot('conversation.input.activity', { locked, onActiveChange: setActivity })}\n            </div>"
+                },
+                {
+                  "type": "expression",
+                  "text": "interruptible && !cancelDenied && (\n              <Tooltip label={t('input.stop')} shortcutKeys={stopKeys} side=\"top\" delayMs={500} disabled={stopAction === undefined} portal>\n                <button\n                  type=\"button\"\n                  className={css.primary}\n                  aria-label={t('input.stop')}\n                  disabled={stopAction === undefined}\n                  onMouseDown={keepFocus}\n                  onClick={stopAction}\n                >\n                  <svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden>\n                    <rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\" />\n                  </svg>\n                </button>\n              </Tooltip>\n            )"
+                },
+                {
+                  "type": "expression",
+                  "text": "(primaryStops ? cancelDenied : promptDenied) ? null : (\n              <Tooltip label={primaryStops ? t('input.stop') : primaryLabel} shortcutKeys={primaryStops ? stopKeys : undefined} side=\"top\" delayMs={500} disabled={primaryDisabled} portal>\n                <button\n                  type=\"button\"\n                  className={css.primary}\n                  aria-label={primaryLabel}\n                  aria-busy={sending}\n                  data-sending={sending ? '' : undefined}\n                  disabled={primaryDisabled}\n                  onMouseDown={keepFocus}\n                  onClick={onPrimary}\n                >\n                  {primaryStops ? (\n                    <svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden>\n                      <rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\" />\n                    </svg>\n                  ) : sending ? (\n                    <svg className={css.sendingSpinner} viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden>\n                      <circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"none\" stroke=\"currentColor\" strokeOpacity=\"0.35\" strokeWidth=\"2\" />\n                      <path d=\"M8 2a6 6 0 0 1 6 6\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"2\" strokeLinecap=\"round\" />\n                    </svg>\n                  ) : primaryRetries ? (\n                    <IconTriangleRightFillRegular size={16} className={css.continueIcon} />\n                  ) : (\n                    <svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden>\n                      <path d=\"M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z\" fill=\"currentColor\" />\n                    </svg>\n                  )}\n                </button>\n              </Tooltip>\n            )"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "element",
+      "tag": "div",
+      "props": {
+        "className": "{css.dock}",
+        "data-composer-dock": "true"
+      },
+      "children": [
+        {
+          "type": "expression",
+          "text": "variant === 'composer' && input !== undefined && sessionId !== undefined\n          ? renderSlot('conversation.composer.dock', {})\n          : null"
+        },
+        {
+          "type": "expression",
+          "text": "activity ? null : <ContextMeter useProjection={useProjection} t={t} />"
+        }
+      ]
+    }
+  ]
+}
+
+// source: packages/client/ui-chat/src/client/chat/ChatView.tsx
+{
+  "type": "element",
+  "tag": "FenceCodeBlock",
+  "props": {
+    "lang": "{fence.lang}",
+    "code": "{fence.code}",
+    "streaming": "{fence.streaming}",
+    "labels": "{codeLabels}",
+    "diff": "{false}"
+  },
+  "children": []
+}
+
+// source: packages/client/ui-chat/src/client/chat/ChatView.tsx
+{
+  "type": "element",
+  "tag": "div",
+  "props": {
+    "className": "{css.frame}"
+  },
+  "children": [
+    {
+      "type": "expression",
+      "text": "scroll.initialized && (\n        <TurnNavigator\n          items={railItems}\n          activeTurn={scroll.activeTurn}\n          busyTurn={scroll.busyTurn}\n          onNavigate={scroll.navigateToTurn}\n          t={t}\n        />\n      )"
+    },
+    {
+      "type": "element",
+      "tag": "ChatAside",
+      "props": {
+        "renderSlot": "{renderSlot}"
+      },
+      "children": []
+    },
+    {
+      "type": "element",
+      "tag": "div",
+      "props": {
+        "className": "{css.root}",
+        "data-chat-following-tail": "{scroll.followingTail ? '' : undefined}"
+      },
+      "children": [
+        {
+          "type": "element",
+          "tag": "div",
+          "props": {
+            "ref": "{scroll.listRef}",
+            "className": "{css.scroll}"
+          },
+          "children": [
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "ref": "{scroll.columnRef}",
+                "className": "{css.column}",
+                "data-chat-flow": "\"\"",
+                "data-chat-motion": "{deferCompletedTurns && scroll.initialized\n              && (running || motionTail || pendingInputs.length > 0) ? '' : undefined}"
+              },
+              "children": [
+                {
+                  "type": "expression",
+                  "text": "openState === 'loading' && <div className={css.hint}>{t('chat.loadingHistory')}</div>"
+                },
+                {
+                  "type": "expression",
+                  "text": "openState === 'error' && openError !== null && (\n              <div className={css.openError}>\n                {t('chat.loadError', { message: openError.message, code: openError.code })}\n              </div>\n            )"
+                },
+                {
+                  "type": "expression",
+                  "text": "(hasMore || historyWasPartial) && (\n              <div className={css.older} ref={scroll.historyEdgeRef} data-chat-history={historyLoadStatus}>\n                <button type=\"button\" disabled={!hasMore}\n                  onClick={scroll.loadEarlier}>\n                  {([\n                    ['more', t('chat.loadOlder')],\n                    ['loading', t('chat.loadingOlder')],\n                    ['processing', t('chat.processingOlder')],\n                    ['error', t('chat.retryOlder')],\n                    ['start', t('chat.historyStart')],\n                  ] as const).map(([state, label]) => {\n                    const current = !hasMore ? 'start' : loadingOlder ? 'loading'\n                      : historyLoadStatus === 'error' ? 'error'\n                        : scroll.historyInputHeld ? 'more'\n                          : scroll.historyProcessing ? 'processing' : 'more'\n                    return <span key={state} aria-hidden={state !== current}\n                      className={state === current ? undefined : css.historyHidden}>{label}</span>\n                  })}\n                </button>\n              </div>\n            )"
+                },
+                {
+                  "type": "element",
+                  "tag": "MarkdownDelegateProvider",
+                  "props": {
+                    "getTriggerProps": "{getMarkdownTriggerProps}",
+                    "openFile": "{requestOpenFile}",
+                    "openExternalLink": "{openExternalLink}",
+                    "fileImages": "{fileImages}",
+                    "renderCode": "{renderCode}"
+                  },
+                  "children": [
+                    {
+                      "type": "expression",
+                      "text": "renderSlot('conversation.chat.flow', {\n                entries, pendingInputs, lastInputTurn, deferCollapse,\n                cwd, openFile: requestOpenFile, inspectCall, forkAt, loadImage,\n              }, { hookContext: flowContext })"
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "ref": "{interactionSurfaceRef}",
+                    "className": "{css.textInteraction}",
+                    "data-text-interaction-surface": "\"\"",
+                    "aria-hidden": "{textInteraction.active === null}"
+                  },
+                  "children": [
+                    {
+                      "type": "expression",
+                      "text": "textInteraction.active !== null && renderSlot('conversation.chat.text-interaction', {\n                trigger: textInteraction.active.trigger, readText: textInteraction.readText,\n                dismiss: textInteraction.dismiss, clearSelection: textInteraction.clearSelection,\n              }, { entryKey: textInteraction.active.id })"
+                    }
+                  ]
+                },
+                {
+                  "type": "expression",
+                  "text": ""
+                }
+              ]
+            },
+            {
+              "type": "expression",
+              "text": ""
+            },
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "className": "{css.turnSpacer}",
+                "data-chat-turn-spacer": "true",
+                "aria-hidden": "\"true\""
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "expression",
+      "text": "!scroll.followingTail && (\n        <div className={css.toBottomSlot}>\n          <button\n            type=\"button\"\n            className={css.toBottom}\n            aria-label={t('chat.toBottom')}\n            onClick={scroll.returnToBottom}\n          >\n            <IconChevronDownOutlineRegular size={16} />\n          </button>\n        </div>\n      )"
+    },
+    {
+      "type": "expression",
+      "text": "fileOpenError !== null && (\n        <FileOpenErrorDialog\n          message={fileOpenError.message}\n          busy={fileOpenBusy}\n          onClose={closeFileOpenError}\n          onRetry={() => { requestOpenFile(fileOpenError.path) }}\n          t={t}\n        />\n      )"
+    }
+  ]
+}
+
+// source: packages/client/ui-chat/src/client/chat/ChatView.tsx
+{
+  "type": "element",
+  "tag": "Modal",
+  "props": {
+    "open": "true",
+    "onClose": "{onClose}",
+    "closeLabel": "{t('close')}",
+    "title": "{t('fileOpen.title')}",
+    "description": "{message}",
+    "footer": "{(\n        <>\n          <Button variant=\"outline\" className={css.modalAction} onClick={onClose}>{t('cancel')}</Button>\n          <Button variant=\"primary\" className={css.modalAction} disabled={busy} onClick={onRetry}>{t('retry')}</Button>\n        </>\n      )}"
+  },
+  "children": []
+}
+
+// source: packages/client/ui-workspace/src/client/WorkspacePicker.tsx
+{
+  "type": "element",
+  "tag": "IconPlusOutlineRegular",
+  "props": {
+    "size": "{16}"
+  },
+  "children": []
+}
+
+// source: packages/client/ui-workspace/src/client/WorkspacePicker.tsx
+{
+  "type": "element",
+  "tag": "span",
+  "props": {
+    "className": "{css.disambiguated}",
+    "title": "{path}"
+  },
+  "children": [
+    {
+      "type": "element",
+      "tag": "span",
+      "props": {
+        "className": "{css.title}"
+      },
+      "children": [
+        {
+          "type": "expression",
+          "text": "title"
+        }
+      ]
+    },
+    {
+      "type": "expression",
+      "text": "' '"
+    },
+    {
+      "type": "element",
+      "tag": "span",
+      "props": {
+        "className": "{css.pathSuffix}"
+      },
+      "children": [
+        {
+          "type": "expression",
+          "text": "suffix"
+        }
+      ]
+    }
+  ]
+}
+
+// source: packages/client/ui-workspace/src/client/WorkspacePicker.tsx
+{
+  "type": "element",
+  "tag": "IconFolderCloseRegular",
+  "props": {
+    "size": "{16}"
+  },
+  "children": []
+}
+
+// source: packages/client/ui-workspace/src/client/WorkspacePicker.tsx
+{
+  "type": "fragment",
+  "children": [
+    {
+      "type": "element",
+      "tag": "Menu",
+      "props": {
+        "open": "{open && !addIsTheOnlyEntry && !menuIsEmpty}",
+        "anchor": "{null}",
+        "items": "{items}",
+        "...pinAdd ? { footer: addEntries } : {}": "spread",
+        "search": "{showSearch ? {\n          label: t('picker.search'),\n          value: query,\n          onChange: setQuery,\n          emptyMessage: t('picker.noResults'),\n          skipAutoFocusOnTouch: true,\n        } : undefined}",
+        "maxVisibleRows": "{pinAdd ? VISIBLE_WORKSPACE_ROWS : undefined}",
+        "selectedId": "{selectedId}",
+        "onSelect": "{handleSelect}",
+        "onClose": "{onClose}",
+        "side": "{side}",
+        "portal": "true",
+        "anchorRef": "{anchorRef ?? absentAnchor}"
+      },
+      "children": []
+    },
+    {
+      "type": "expression",
+      "text": "open && !addIsTheOnlyEntry && !menuIsEmpty && workspaceSnapshot.phase === 'pending' && <div className={css.menuStatus} role=\"status\">{t('picker.loading')}</div>"
+    },
+    {
+      "type": "expression",
+      "text": "renderDirectoryFlow(flowOwner)"
+    },
+    {
+      "type": "element",
+      "tag": "Modal",
+      "props": {
+        "open": "{errorOpen}",
+        "onClose": "{closeModal}",
+        "closeLabel": "{t('close')}",
+        "title": "{t('folderError.title')}",
+        "footer": "{(\n          <>\n            <Button variant=\"outline\" className={css.modalAction} onClick={closeModal}>{t('cancel')}</Button>\n            {/* Retrying needs an occupant to serve the flow; without one the\n              * button would open a flow nobody can answer or cancel. */}\n            <Button variant=\"primary\" className={css.modalAction} disabled={!flowAvailable} onClick={openDirectoryFlow}>{t('folderError.retry')}</Button>\n          </>\n        )}"
+      },
+      "children": [
+        {
+          "type": "element",
+          "tag": "div",
+          "props": {
+            "className": "{css.modalError}",
+            "role": "\"alert\""
+          },
+          "children": [
+            {
+              "type": "expression",
+              "text": "modalError"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+// source: packages/client/ui-workspace/src/client/WorkspacePicker.tsx
+{
+  "type": "element",
+  "tag": "WorkspacePickFlow",
+  "props": {
+    "t": "{t}",
+    "open": "{open}",
+    "anchorRef": "{anchorRef}",
+    "useWorkspaces": "{useWorkspaces}",
+    "createWorkspace": "{createWorkspace}",
+    "useDirectoryFlow": "{useDirectoryFlow}",
+    "renderDirectoryFlow": "{renderDirectoryFlow}",
+    "selectedId": "{selectedId}",
+    "onPick": "{onPick}",
+    "onClose": "{onClose}"
+  },
+  "children": []
+}

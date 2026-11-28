@@ -1,0 +1,585 @@
+{
+  "schema": "dsh-vm3-rust-web-ui-implementation-lanes-v1",
+  "baseline_commit": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "ownership_rule": "Targets named webhost/, webclient/, ui-core/ and ui-leptos/ are proposed integration-owned scopes disjoint from existing src/units/uNNN directories. The migration controller must record the allocation before production edits; this artifact made no production edits.",
+  "lanes": [
+    {
+      "id": "web-host-transport",
+      "purpose": "Axum/static/auth/API stream host",
+      "target_roots": [
+        "rust/apps/web/src/webhost/"
+      ],
+      "tasks": [
+        "WH-01",
+        "WH-02",
+        "WH-03",
+        "WH-04",
+        "WH-05",
+        "WH-06"
+      ]
+    },
+    {
+      "id": "web-client-transport",
+      "purpose": "WASM boot and browser carriers",
+      "target_roots": [
+        "rust/crates/client/web/src/webclient/"
+      ],
+      "tasks": [
+        "WC-01",
+        "WC-02",
+        "WC-03",
+        "WC-04"
+      ]
+    },
+    {
+      "id": "web-ui-core-extraction",
+      "purpose": "shared platform-neutral UI/domain state consumed by GPUI and Leptos",
+      "target_roots": [
+        "rust/crates/client/ui-core/src/"
+      ],
+      "tasks": [
+        "UC-01",
+        "UC-02",
+        "UC-03",
+        "UC-04"
+      ]
+    },
+    {
+      "id": "web-leptos-foundation",
+      "purpose": "browser presentation adapters",
+      "target_roots": [
+        "rust/crates/client/ui-leptos/src/"
+      ],
+      "tasks": [
+        "UL-01",
+        "UL-02",
+        "UL-03"
+      ]
+    },
+    {
+      "id": "web-conversation-workspace",
+      "purpose": "first useful browser product surface",
+      "target_roots": [
+        "rust/crates/client/ui-leptos/src/conversation/",
+        "rust/crates/client/ui-leptos/src/composer/",
+        "rust/crates/client/ui-leptos/src/workspace/",
+        "rust/crates/client/web/src/webclient/app.rs"
+      ],
+      "tasks": [
+        "CV-01",
+        "CV-02",
+        "CV-03"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "WH-01",
+      "lane": "web-host-transport",
+      "title": "Create the Axum web host assembly shell",
+      "target": "rust/apps/web/src/webhost/",
+      "depends_on": [],
+      "consumes": [
+        "dsh-host",
+        "dsh-bundle-web-app",
+        "dsh-host-webserver/u007c"
+      ],
+      "work": "Add server module tree, configuration type, tracing, startup/shutdown wiring and Router composition seam. Compose integrated webserver route/admission machinery; keep generated migration unit u017b untouched.",
+      "gates": [
+        "cargo fmt --all -- --check",
+        "cargo check --locked -p dsh-app-web --all-targets",
+        "router boots with no routes beyond /health in an isolated test"
+      ],
+      "target_directories": [
+        "rust/apps/web/src/webhost/"
+      ]
+    },
+    {
+      "id": "WH-02",
+      "lane": "web-host-transport",
+      "title": "Serve immutable Rust/WASM static assets",
+      "target": "rust/apps/web/src/webhost/assets.rs",
+      "depends_on": [
+        "WH-01",
+        "WC-01"
+      ],
+      "consumes": [
+        "dsh-host-frontend-static/u009b",
+        "tower-http"
+      ],
+      "work": "Adapt hashed WASM, wasm-bindgen glue, CSS, fonts, images and icons to the integrated static owner. Preserve traversal rejection, malformed escape rejection, GET/HEAD behavior and ETag semantics; add .wasm MIME and immutable hash-addressed asset policy.",
+      "gates": [
+        "asset fixture verifies MIME/ETag/304/403/404/405",
+        "no filesystem path outside asset root is readable",
+        "index never caches stale boot manifest"
+      ],
+      "target_directories": [
+        "rust/apps/web/src/webhost/"
+      ]
+    },
+    {
+      "id": "WH-03",
+      "lane": "web-host-transport",
+      "title": "Implement browser admission, launch-token exchange and cookie verification",
+      "target": "rust/apps/web/src/webhost/admission.rs",
+      "depends_on": [
+        "WH-01"
+      ],
+      "consumes": [
+        "dsh-host-authentication-token/u010c",
+        "dsh-host-webserver/u007c",
+        "dsh-credentials"
+      ],
+      "work": "Compose the integrated HMAC-signed authority-scoped cookie implementation, launch-token redirect, cookie retention behavior, Origin validation and API peer lifetimes. Do not duplicate cryptographic or cookie serialization logic.",
+      "gates": [
+        "valid/invalid/expired cookie matrix",
+        "wrong-origin WebSocket upgrade denied",
+        "query token is removed by redirect and never written to logs",
+        "cookie header remains bounded after repeated authority sign-ins"
+      ],
+      "target_directories": [
+        "rust/apps/web/src/webhost/"
+      ]
+    },
+    {
+      "id": "WH-04",
+      "lane": "web-host-transport",
+      "title": "Bridge unary HTTP RPC to the canonical TypertGateway dispatch",
+      "target": "rust/apps/web/src/webhost/unary_api.rs",
+      "depends_on": [
+        "WH-01",
+        "WH-03"
+      ],
+      "consumes": [
+        "dsh-api-gateway root/units::u001",
+        "dsh-host"
+      ],
+      "work": "Reconcile dsh-host rpc.rs, Gateway root contracts and u001/TypertGateway dispatch into one canonical unary path. Preserve envelope, rpcId echo, exact failure shape, 300 MiB body cap, attachment framing and cancellation.",
+      "gates": [
+        "oracle transcript fixture compares unary request/response exactly",
+        "method/endpoint mismatch and malformed envelope fixtures match",
+        "oversize body returns 413 and closes as specified"
+      ],
+      "target_directories": [
+        "rust/apps/web/src/webhost/"
+      ]
+    },
+    {
+      "id": "WH-05",
+      "lane": "web-host-transport",
+      "title": "Mount /api/remote.mux as an Axum WebSocket upgrade",
+      "target": "rust/apps/web/src/webhost/remote_mux.rs",
+      "depends_on": [
+        "WH-03",
+        "WH-04"
+      ],
+      "consumes": [
+        "dsh-api-gateway::units::u001::stream_server",
+        "tokio-tungstenite or replacement carrier"
+      ],
+      "work": "Adapt Axum upgrades into the canonical mux server, pin admitted Peer identity at upgrade, enforce heartbeats, ordered writer, bounded inbox/outbox, close codes, cancellation and backpressure. Resolve permessage-deflate explicitly rather than silently assuming tokio-tungstenite support.",
+      "gates": [
+        "duplicate stream id closes 1008",
+        "binary frame closes 1003",
+        "peer disposal closes 1001 peer left",
+        "slow consumer cannot grow memory beyond configured backlog",
+        "cancel isolates one logical stream"
+      ],
+      "target_directories": [
+        "rust/apps/web/src/webhost/"
+      ]
+    },
+    {
+      "id": "WH-06",
+      "lane": "web-host-transport",
+      "title": "Add browser security headers and CSP",
+      "target": "rust/apps/web/src/webhost/security.rs",
+      "depends_on": [
+        "WH-02"
+      ],
+      "consumes": [
+        "tower-http"
+      ],
+      "work": "Emit per-response CSP, frame-ancestors none or equivalent, nosniff, referrer-policy, permissions-policy and cross-origin isolation only if required by WASM threading. Prefer external generated loader or nonce/hash; document any temporary style exception.",
+      "gates": [
+        "CSP blocks inline script in browser test",
+        "WASM eval policy is no broader than required",
+        "asset and API responses carry consistent headers"
+      ],
+      "target_directories": [
+        "rust/apps/web/src/webhost/"
+      ]
+    },
+    {
+      "id": "WC-01",
+      "lane": "web-client-transport",
+      "title": "Create the wasm32 Leptos client entry and build manifest",
+      "target": "rust/crates/client/web/src/webclient/boot.rs",
+      "depends_on": [],
+      "consumes": [
+        "leptos",
+        "wasm-bindgen",
+        "web-sys"
+      ],
+      "work": "Add wasm entry, panic hook, boot-config parsing, root mount and asset manifest contract. Product build uses cargo plus wasm-bindgen artifacts; no handwritten JS, Vite, React or TypeScript.",
+      "gates": [
+        "cargo check --locked -p dsh-client-web --target wasm32-unknown-unknown",
+        "wasm-bindgen smoke artifact loads in a browser fixture",
+        "payload inventory contains only generated JS glue"
+      ],
+      "target_directories": [
+        "rust/crates/client/web/src/webclient/"
+      ]
+    },
+    {
+      "id": "WC-02",
+      "lane": "web-client-transport",
+      "title": "Implement browser unary fetch transport",
+      "target": "rust/crates/client/web/src/webclient/transport/fetch.rs",
+      "depends_on": [
+        "WC-01"
+      ],
+      "consumes": [
+        "dsh-client-connection/u139a UnaryCall",
+        "web-sys"
+      ],
+      "work": "Implement the transport-neutral unary carrier interface with Fetch, AbortSignal correlation, content-type validation and multipart/bytes decoding without changing protocol code.",
+      "gates": [
+        "rpcId mismatch rejects",
+        "abort rejects without consuming response",
+        "multipart byte replacement fixture passes in wasm test"
+      ],
+      "target_directories": [
+        "rust/crates/client/web/src/webclient/transport/"
+      ]
+    },
+    {
+      "id": "WC-03",
+      "lane": "web-client-transport",
+      "title": "Implement browser WebSocket mux carrier",
+      "target": "rust/crates/client/web/src/webclient/transport/websocket.rs",
+      "depends_on": [
+        "WC-01"
+      ],
+      "consumes": [
+        "dsh-client-connection/u139a Mux",
+        "dsh-api-gateway client stream modules"
+      ],
+      "work": "Adapt web-sys WebSocket events and send/close operations to the existing Mux carrier traits. Preserve text-only frames, logical IDs, open/item/end/cancel ordering and carrier-loss classification.",
+      "gates": [
+        "wasm socket fixture round-trips logical streams",
+        "socket close fails active streams exactly once",
+        "uplink queue ordering fixture passes"
+      ],
+      "target_directories": [
+        "rust/crates/client/web/src/webclient/transport/"
+      ]
+    },
+    {
+      "id": "WC-04",
+      "lane": "web-client-transport",
+      "title": "Drive connection generations and reconnect recovery in WASM",
+      "target": "rust/crates/client/web/src/webclient/transport/recovery_driver.rs",
+      "depends_on": [
+        "WC-02",
+        "WC-03"
+      ],
+      "consumes": [
+        "dsh-client-connection/u139a/recovery.rs behind wasm-safe boundary"
+      ],
+      "work": "Supply WASM clock, jitter, online/offline events, aborts, generation readiness deadlines and quiescent replacement semantics around the pure effect-driven recovery controller. Do not import the Tokio/GPUI-coupled crate graph as currently shaped.",
+      "gates": [
+        "backoff/jitter schedule fixture matches oracle timing bounds",
+        "offline suppresses retries and online restarts cleanly",
+        "generation replacement waits for quiescence"
+      ],
+      "target_directories": [
+        "rust/crates/client/web/src/webclient/transport/"
+      ]
+    },
+    {
+      "id": "UC-01",
+      "lane": "web-ui-core-extraction",
+      "title": "Create dsh-client-ui-core as a wasm-safe neutral crate",
+      "target": "rust/crates/client/ui-core/src/",
+      "depends_on": [],
+      "consumes": [
+        "dsh-prelude only after dependency audit"
+      ],
+      "work": "Create proposed new crate for layout math, theme/locale types, view-model identity and UI-neutral utilities. It must not depend on gpui, leptos, web-sys, tokio or browser host services.",
+      "gates": [
+        "cargo check for host target and wasm32 target",
+        "cargo tree -p dsh-client-ui-core contains no gpui/leptos/web-sys/tokio",
+        "existing GPUI check remains green after re-exports"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-core/src/"
+      ]
+    },
+    {
+      "id": "UC-02",
+      "lane": "web-ui-core-extraction",
+      "title": "Move layout, theme token and locale-neutral primitives into ui-core",
+      "target": "rust/crates/client/ui-core/src/{layout,theme,locale}/",
+      "depends_on": [
+        "UC-01"
+      ],
+      "consumes": [
+        "dsh-ui-prelude layout/locale/theme logic",
+        "dsh-client-locale",
+        "dsh-client-ui-theme"
+      ],
+      "work": "Extract compute_columns, SidebarPresentation, token types, catalog lookup and asset identity. Leave GPUI font/pixel rendering in dsh-ui-prelude and CSS/browser formatting in the Leptos adapter.",
+      "gates": [
+        "existing layout unit tests pass unchanged",
+        "dsh-gpui compile check passes",
+        "wasm32 check passes"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-core/src/layout/",
+        "rust/crates/client/ui-core/src/theme/",
+        "rust/crates/client/ui-core/src/locale/"
+      ]
+    },
+    {
+      "id": "UC-03",
+      "lane": "web-ui-core-extraction",
+      "title": "Move composer draft, submit machine and input policy into ui-core",
+      "target": "rust/crates/client/ui-core/src/composer/",
+      "depends_on": [
+        "UC-01"
+      ],
+      "consumes": [
+        "dsh-client-ui-conversation SubmitMachine/draft contracts",
+        "dsh-ui-prelude Draft"
+      ],
+      "work": "Unify semantic draft snapshots, caret/selection/undo rules, command claim/submission state machine, attachment IDs and validation into one neutral implementation consumed by GPUI and Leptos adapters.",
+      "gates": [
+        "oracle SubmitMachine transition fixtures pass",
+        "UTF-8/UTF-16 caret mapping tests pass",
+        "no DOM/GPUI imports in ui-core"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-core/src/composer/"
+      ]
+    },
+    {
+      "id": "UC-04",
+      "lane": "web-ui-core-extraction",
+      "title": "Move conversation, chat-row, scroll-follow and shortcut view models into ui-core",
+      "target": "rust/crates/client/ui-core/src/{conversation,chat,scroll,shortcuts}/",
+      "depends_on": [
+        "UC-01"
+      ],
+      "consumes": [
+        "dsh-client-ui-conversation/u117a",
+        "dsh-client-ui-chat/u115a model/projection/process/scroll",
+        "dsh-ui-prelude scroll algorithm",
+        "dsh-client-shortcuts",
+        "dsh-client-ui-workspace/u163a tree/navigation"
+      ],
+      "work": "Separate deterministic event folds, row/process projections, bottom-follow intent, virtualization planning, workspace navigation/tree state and command/keybinding data from GPUI rendering. GPUI adapters re-render the same models; Leptos adapters consume them without duplication.",
+      "gates": [
+        "snapshot fixture produces identical rows in both adapters",
+        "scroll prepend/follow fixtures pass",
+        "shortcut conflict/claim tests pass"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-core/src/conversation/",
+        "rust/crates/client/ui-core/src/chat/",
+        "rust/crates/client/ui-core/src/scroll/",
+        "rust/crates/client/ui-core/src/shortcuts/"
+      ]
+    },
+    {
+      "id": "UL-01",
+      "lane": "web-leptos-foundation",
+      "title": "Create dsh-client-ui-leptos primitive adapter crate",
+      "target": "rust/crates/client/ui-leptos/src/",
+      "depends_on": [
+        "UC-01"
+      ],
+      "consumes": [
+        "leptos",
+        "dsh-client-ui-core",
+        "dsh-client-ui-theme asset data"
+      ],
+      "work": "Create proposed browser-only crate for buttons, menus, modal/top-layer focus, tooltip, input, icons, markdown DOM rendering and CSS variables. No business state or host transport enters this crate.",
+      "gates": [
+        "wasm32 check",
+        "component fixture screenshots for light/dark",
+        "accessibility roles/focus restoration fixture",
+        "no gpui dependency in cargo tree"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-leptos/src/"
+      ]
+    },
+    {
+      "id": "UL-02",
+      "lane": "web-leptos-foundation",
+      "title": "Implement Leptos AppFrame and shell slot composition",
+      "target": "rust/crates/client/ui-leptos/src/shell/",
+      "depends_on": [
+        "UC-02",
+        "UL-01"
+      ],
+      "consumes": [
+        "dsh-client-ui-core layout",
+        "dsh-client-ui-layout behavior contract"
+      ],
+      "work": "Translate AppFrame JSX IR into Leptos components: grid tracks, drag handles with pointer capture/rAF, auto-collapse/drawer behavior, inert columns, document title and root-level panel selection.",
+      "gates": [
+        "JSX IR checklist covers all 16 sample roots before widening",
+        "pointer/resize browser fixture passes",
+        "narrow/wide screenshot fixture matches oracle geometry"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-leptos/src/shell/"
+      ]
+    },
+    {
+      "id": "UL-03",
+      "lane": "web-leptos-foundation",
+      "title": "Implement browser theme, locale, keyboard and clipboard adapters",
+      "target": "rust/crates/client/ui-leptos/src/platform/",
+      "depends_on": [
+        "UC-02",
+        "UL-01"
+      ],
+      "consumes": [
+        "dsh-client-ui-core",
+        "web-sys"
+      ],
+      "work": "Bind system color scheme, font/CSS variable installation, locale catalogs, physical-key shortcuts with browser-reserved-key rules, clipboard permission behavior, focus modality and beforeunload/document-title shell behavior.",
+      "gates": [
+        "dark/light and locale switch fixtures",
+        "cmd/ctrl shortcut matrix",
+        "IME composition does not double-submit",
+        "clipboard denial is visible and nonfatal"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-leptos/src/platform/"
+      ]
+    },
+    {
+      "id": "CV-01",
+      "lane": "web-conversation-workspace",
+      "title": "Implement streaming transcript Leptos adapter",
+      "target": "rust/crates/client/ui-leptos/src/conversation/",
+      "depends_on": [
+        "UC-04",
+        "UL-02",
+        "WC-04"
+      ],
+      "consumes": [
+        "dsh-client-ui-core conversation/chat models",
+        "dsh-api-session-controller client face"
+      ],
+      "work": "Render user/assistant/reasoning/process/notice/error rows, incremental markdown, grouped process activity, virtualized scroll and bottom-follow restoration from the shared view models.",
+      "gates": [
+        "keyless recorded-session transcript fixture",
+        "streaming append/prepend preserves scroll anchor",
+        "cancel mid-turn fixture",
+        "10k-row virtualization memory/frame budget"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-leptos/src/conversation/"
+      ]
+    },
+    {
+      "id": "CV-02",
+      "lane": "web-conversation-workspace",
+      "title": "Implement browser composer, attachments and drag-drop",
+      "target": "rust/crates/client/ui-leptos/src/composer/",
+      "depends_on": [
+        "UC-03",
+        "UL-03",
+        "CV-01"
+      ],
+      "consumes": [
+        "dsh-client-ui-core composer",
+        "dsh-client-file-upload client contract",
+        "dsh-client-ui-attachment contracts"
+      ],
+      "work": "Implement contenteditable or controlled text input, chips/quotes/references, command claim UI, Enter behavior, IME, paste/drop/file picker, attachment upload progress and cancellation.",
+      "gates": [
+        "SubmitMachine transition fixtures through browser events",
+        "paste/drop/picker matrix",
+        "attachment cancel/retry fixture",
+        "no raw file path trust in browser"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-leptos/src/composer/"
+      ]
+    },
+    {
+      "id": "CV-03",
+      "lane": "web-conversation-workspace",
+      "title": "Implement workspace/session navigation and complete first end-to-end browser turn",
+      "target": "rust/crates/client/ui-leptos/src/workspace/ plus rust/crates/client/web/src/webclient/app.rs",
+      "depends_on": [
+        "CV-01",
+        "WH-05"
+      ],
+      "consumes": [
+        "dsh-api-workspace-controller client face",
+        "dsh-api-session-controller client face",
+        "dsh-client-ui-workspace behavior contracts"
+      ],
+      "work": "Render workspace picker, session list, archive/pin/rename actions and shell routing, then wire launch \u2192 auth \u2192 workspace \u2192 session \u2192 streamed answer \u2192 cancel/reconnect in one browser fixture.",
+      "gates": [
+        "browser e2e against fixture backend passes",
+        "GPUI desktop fixture still passes unchanged",
+        "wire transcript matches oracle ordering",
+        "reconnect resumes without duplicate rows"
+      ],
+      "target_directories": [
+        "rust/crates/client/ui-leptos/src/workspace/",
+        "rust/crates/client/web/src/webclient/"
+      ]
+    }
+  ],
+  "global_validation_gates": [
+    "cargo check --locked -p dsh-app-web --all-targets",
+    "cargo check --locked -p dsh-client-web --target wasm32-unknown-unknown",
+    "cargo check --locked -p dsh-gpui --all-targets after every ui-core extraction",
+    "cargo tree must show zero gpui dependencies in dsh-client-web and zero leptos/web-sys dependencies in dsh-gpui",
+    "keyless recorded-session browser replay plus existing GPUI/native fixture replay",
+    "browser security test for CSP, origin, cookie and traversal behavior",
+    "payload audit: no electron, react, react-dom, typescript, vite, tsdown, or handwritten .js in the shipped web artifact; only generated wasm-bindgen glue"
+  ],
+  "integration_note": "Updated for integrated head 57a22bc1c9: host webserver/static/authentication, gateway protocol, connection recovery and many UI units now exist. First implementation is composition/extraction, not wholesale reimplementation.",
+  "deferred_lanes": [
+    {
+      "id": "ssr-hydration",
+      "reason": "CSR parity first; authenticated console has no SEO requirement"
+    },
+    {
+      "id": "plugin-preset-model-adapters",
+      "vm4_units": [
+        "b42/u142b",
+        "integrated u154a/u154b",
+        "b45/u151a",
+        "b46/u151b,u153a,u157a-u157c"
+      ],
+      "reason": "host owns plugin loading, preset registry and LLM providers; browser adapters follow first conversation slice"
+    },
+    {
+      "id": "settings-jobs-workflows-sidebars",
+      "reason": "expand after workspace/conversation end-to-end fixture"
+    },
+    {
+      "id": "dynamic-plugin-ui",
+      "reason": "TypeScript script realm is forbidden; requires separate WASM component extension decision"
+    },
+    {
+      "id": "multipart-byte-bearing-remote-values",
+      "reason": "Gateway README documents current serde_json::Value facade limitation"
+    },
+    {
+      "id": "permessage-deflate",
+      "reason": "tokio-tungstenite 0.27 lacks support; must be explicit carrier/deployment decision"
+    }
+  ]
+}

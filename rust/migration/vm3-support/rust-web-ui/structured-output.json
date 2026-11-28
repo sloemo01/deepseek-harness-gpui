@@ -1,0 +1,26 @@
+{
+  "lane": "rust-web-ui",
+  "status": "complete-with-gaps",
+  "summary": "Implementation-ready architecture artifact updated for integrated head 57a22bc1c9. Recommends Leptos+WASM CSR on an Axum host, preserving the GPUI desktop product and reusing Typert Remote unary /api plus WebSocket /api/remote.mux. Defines webhost/webclient composition, proposed ui-core/ui-leptos crates, platform-neutral boundaries, streaming/auth/security contract, 20 first tasks, VM4/TS2RUST JSX lane mapping, plugin/preset/model boundaries, and risks. No production files were edited.",
+  "artifacts": [
+    "README.md",
+    "architecture-decision.json",
+    "crate-decomposition.json",
+    "crate-decomposition.md",
+    "evidence/ts2rust-jsx-sample/README.md",
+    "evidence/ts2rust-jsx-sample/components.generated.jsxmap",
+    "evidence/ts2rust-jsx-sample/functions.generated.rs",
+    "evidence/ts2rust-jsx-sample/skeleton-index.json",
+    "evidence/ts2rust-jsx-sample/ts2rust-ir.json",
+    "evidence/ts2rust-jsx-sample/types.generated.rs",
+    "implementation-lanes.json",
+    "implementation-lanes.md",
+    "platform-neutral-boundaries.md",
+    "risk-register.md",
+    "streaming-api-contract.md",
+    "structured-output.json",
+    "ts2rust-jsx-lane-map.csv",
+    "ts2rust-jsx-lane-map.json"
+  ],
+  "critical_findings": "Leptos is the best fit; Dioxus/Yew are credible but weaker, and egui is not a DOM web app framework. Integrated host webserver/static/authentication and gateway protocol units now exist and should be composed, while canonical unary/mux ownership and cancellation/compression behavior still require validation. Browser/client UI crates are heavily GPUI-coupled through dsh-ui-prelude, so a wasm-safe ui-core extraction/feature boundary is mandatory. packages/client/web u143c is GPUI boot compatibility, not a browser implementation. Dynamic TypeScript plugin UI cannot ship in v1; plugin/preset/model behavior remains host-owned or later extraction work. No pipeline-* artifacts exist, so the included JSX sample is explicitly pre-integration evidence. Browser shipment permits generated wasm-bindgen glue only, not a TypeScript/React runtime."
+}

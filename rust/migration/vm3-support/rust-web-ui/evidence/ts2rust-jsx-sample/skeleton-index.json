@@ -1,0 +1,84 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v1",
+  "sources": [
+    {
+      "path": "packages/client/ui-layout/src/client/AppFrame.tsx",
+      "lines": 344,
+      "bytes": 16473
+    },
+    {
+      "path": "packages/client/ui-layout/src/client/columns.ts",
+      "lines": 65,
+      "bytes": 2953
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+      "lines": 229,
+      "bytes": 8867
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/draft.ts",
+      "lines": 128,
+      "bytes": 5335
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx",
+      "lines": 14,
+      "bytes": 582
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "lines": 607,
+      "bytes": 31808
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "lines": 357,
+      "bytes": 17077
+    },
+    {
+      "path": "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+      "lines": 314,
+      "bytes": 13496
+    }
+  ],
+  "interfaces": [
+    "AppFrameInjected",
+    "Columns",
+    "SubmitSnapshot",
+    "WorkspacePickFlowProps"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "AppFrameProps",
+    "ConversationRootProps",
+    "InputBarProps",
+    "PendingInput",
+    "PickerSurfaceProps"
+  ],
+  "functions": [
+    "CenterColumn",
+    "MainPanel",
+    "RightbarColumn",
+    "DragHandle",
+    "AppFrame",
+    "clampWidth",
+    "computeColumns",
+    "unreachable",
+    "argsAfter",
+    "resolveDraftInput",
+    "parseStoredDraft",
+    "snapshotDraft",
+    "copyReference",
+    "ConversationRoot",
+    "openFailureMessage",
+    "observedInputs",
+    "ChatView",
+    "FileOpenErrorDialog",
+    "WorkspacePickFlow",
+    "surfaceFlow",
+    "WorkspacePicker",
+    "WorkspacePickerFactory"
+  ],
+  "jsxRoots": 16
+}

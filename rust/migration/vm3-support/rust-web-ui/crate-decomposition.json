@@ -1,0 +1,217 @@
+{
+  "schema": "dsh-vm3-rust-web-ui-crate-decomposition-v1",
+  "crates": [
+    {
+      "path": "rust/apps/web",
+      "name": "dsh-app-web",
+      "kind": "host application",
+      "status": "existing crate with u017b boot/error compatibility unit; no browser host assembly yet; expand through integration-owned src/webhost scope",
+      "depends_on": [
+        "dsh-host",
+        "dsh-api-gateway",
+        "dsh-api-remotes",
+        "dsh-bundle-web-app",
+        "dsh-host-webserver",
+        "dsh-host-frontend-static",
+        "dsh-host-authentication-token",
+        "dsh-credentials",
+        "controller host crates"
+      ],
+      "modules": {
+        "webhost/server.rs": "options, startup, graceful shutdown and Router assembly",
+        "webhost/assets.rs": "compose dsh-host-frontend-static u009b behavior for compiled WASM/CSS/font/image assets, hash-addressed cache policy and .wasm MIME adaptation",
+        "webhost/admission.rs": "compose integrated dsh-host-authentication-token HMAC launch-token/cookie behavior plus authority/Origin/peer lifetime admission bridge",
+        "webhost/unary_api.rs": "/api/{*endpoint} unary bridge into canonical TypertGateway dispatch",
+        "webhost/remote_mux.rs": "/api/remote.mux WebSocket upgrade bridge",
+        "webhost/security.rs": "CSP and browser security headers",
+        "webhost/boot_document.rs": "Rust-generated index/boot JSON; no handwritten JS"
+      },
+      "must_not": [
+        "duplicate controller/business logic",
+        "read session persistence directly except through owning services",
+        "embed React/Vite/TypeScript output",
+        "use Leptos server functions as a separate API"
+      ]
+    },
+    {
+      "path": "rust/crates/client/web",
+      "name": "dsh-client-web",
+      "kind": "wasm browser application composition root",
+      "status": "existing crate with u143c GPUI boot/fallback compatibility unit; no browser WASM composition root yet; expand through integration-owned src/webclient scope",
+      "depends_on": [
+        "leptos",
+        "wasm-bindgen",
+        "web-sys",
+        "dsh-client-ui-leptos",
+        "dsh-client-ui-core",
+        "dsh-client-connection",
+        "dsh-api-session-controller client face",
+        "dsh-api-workspace-controller client face"
+      ],
+      "modules": {
+        "webclient/boot.rs": "wasm start, boot config, panic hook, root mount",
+        "webclient/app.rs": "feature composition and routing shell",
+        "webclient/transport/fetch.rs": "unary RPC Fetch carrier",
+        "webclient/transport/websocket.rs": "WebSocket mux carrier",
+        "webclient/transport/recovery_driver.rs": "WASM clock, jitter, online/offline events, readiness deadline and effect executor around the pure u139a recovery.rs state machine behind a wasm-safe boundary",
+        "webclient/platform.rs": "browser-only services such as storage, clipboard and visibility"
+      },
+      "must_not": [
+        "implement backend business operations locally",
+        "import gpui",
+        "embed or interpret TypeScript plugin modules",
+        "bypass generated/validated Remote method types with ad hoc endpoints"
+      ]
+    },
+    {
+      "path": "rust/crates/client/ui-core",
+      "name": "dsh-client-ui-core",
+      "kind": "proposed platform-neutral UI model crate",
+      "status": "new crate required; does not exist at the integrated baseline",
+      "depends_on": [
+        "serde/serde_json and narrow utility crates only after audit"
+      ],
+      "modules": {
+        "layout": "column solve and shell presentation intent",
+        "theme": "token/preference/asset identity, not rendering",
+        "locale": "catalog/types/fallback, not DOM/font rendering",
+        "composer": "draft, caret, submit machine, attachment semantic model",
+        "conversation": "event folds and target-neutral nodes",
+        "chat": "row and process projections",
+        "scroll": "follow/anchor/virtualization intent over abstract units",
+        "shortcuts": "commands, keymaps and conflict policy"
+      },
+      "must_not": [
+        "depend on gpui, leptos, web-sys, tokio, or platform window types"
+      ]
+    },
+    {
+      "path": "rust/crates/client/ui-leptos",
+      "name": "dsh-client-ui-leptos",
+      "kind": "proposed browser presentation adapter crate",
+      "status": "new crate required; does not exist at the integrated baseline",
+      "depends_on": [
+        "leptos",
+        "web-sys",
+        "dsh-client-ui-core"
+      ],
+      "modules": {
+        "primitives": "DOM controls and overlay/focus primitives",
+        "markdown": "safe DOM rendering of neutral markdown nodes",
+        "shell": "AppFrame/sidebar/rightbar composition",
+        "conversation": "transcript rows and streaming views",
+        "composer": "browser editor, paste/drop and attachment UI",
+        "workspace": "workspace/session browser views",
+        "platform": "keyboard, clipboard, CSS variables, document title"
+      },
+      "must_not": [
+        "own business rules or wire protocols",
+        "read host persistence directly",
+        "depend on gpui"
+      ]
+    },
+    {
+      "path": "rust/crates/ui-prelude",
+      "name": "dsh-ui-prelude",
+      "kind": "existing GPUI-facing prelude/adapter",
+      "status": "retain for desktop; progressively narrow to GPUI rendering after ui-core extraction",
+      "depends_on": [
+        "gpui",
+        "dsh-client-ui-core after extraction"
+      ],
+      "must_not": [
+        "be imported by browser crates",
+        "remain the owner of reusable pure state merely because GPUI arrived first"
+      ]
+    }
+  ],
+  "consumed_existing_crates": {
+    "protocol_transport": [
+      "dsh-client-connection",
+      "dsh-api-gateway",
+      "dsh-api-remotes",
+      "dsh-host",
+      "dsh-host-webserver",
+      "dsh-host-authentication-token",
+      "dsh-host-authentication-desktop",
+      "dsh-host-frontend-static"
+    ],
+    "host_business": [
+      "dsh-core-session",
+      "dsh-core-agent-loop",
+      "dsh-api-session-controller",
+      "dsh-api-workspace-controller",
+      "dsh-api-settings-controller",
+      "dsh-api-job-controller",
+      "dsh-api-terminal-controller",
+      "dsh-api-workspace-files",
+      "dsh-attachment",
+      "dsh-attachment-local",
+      "dsh-bundle-web-app"
+    ],
+    "client_models": [
+      "dsh-api-session-controller client face",
+      "dsh-api-workspace-controller client face",
+      "dsh-client-store",
+      "dsh-client-locale",
+      "dsh-client-shortcuts",
+      "dsh-client-resources",
+      "dsh-client-file-upload"
+    ],
+    "ui_behavior_sources": [
+      "dsh-client-ui-layout",
+      "dsh-client-ui-conversation",
+      "dsh-client-ui-chat",
+      "dsh-client-ui-theme",
+      "dsh-client-ui-primitives",
+      "dsh-client-ui-workspace",
+      "dsh-client-ui-attachment",
+      "dsh-client-ui-sidebar",
+      "dsh-client-ui-sidebar-files",
+      "settings feature crates as later lanes"
+    ]
+  },
+  "feature_boundaries": [
+    "dsh-api-* crates expose host and client faces behind explicit features; wasm builds never enable host/persistence features.",
+    "dsh-client-web owns only composition and browser carriers. Feature-neutral state stays in ui-core or the owning client model crate.",
+    "dsh-client-ui-leptos is replaceable presentation machinery. It may be deleted/reimplemented without changing protocol, session or domain behavior.",
+    "dsh-ui-prelude remains the GPUI-side counterpart, preserving the native desktop product while sharing ui-core models."
+  ],
+  "baseline_commit": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "plugin_preset_model_boundary": {
+    "host_side": [
+      "dsh-llm-llm and provider crates",
+      "dsh-preset-agent-preset-registry",
+      "dsh-boot-plugin-manager",
+      "dsh-boot-plugin-market"
+    ],
+    "client_behavior_sources": [
+      "dsh-client-ui-agent-preset",
+      "dsh-client-ui-model-selection",
+      "dsh-client-ui-plugin-manager",
+      "dsh-client-ui-plugin-market"
+    ],
+    "browser_rule": "dsh-client-web consumes typed Remote client faces and immutable UI models only; it never links LLM providers, preset registries, plugin loaders, market indexes or persistence implementations.",
+    "dynamic_plugin_ui": "not in v1: no TypeScript/JavaScript script realm; statically compile official Rust UI surfaces or defer a separate WASM component extension decision",
+    "vm4_units": {
+      "model_selection": "b42/u142b",
+      "plugin_manager": [
+        "b45/u151a",
+        "b46/u151b",
+        "b46/u153a"
+      ],
+      "plugin_market": [
+        "b46/u157a-u157c"
+      ],
+      "host_plugin_manager": [
+        "b28/u094a-u094c"
+      ],
+      "host_plugin_market": "b30/u099b",
+      "llm_core": [
+        "b24/u085a-u085c"
+      ],
+      "preset_host": "b30/u102a,u103b",
+      "agent_preset_ui": "integrated u154a/u154b"
+    }
+  }
+}
