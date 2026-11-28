@@ -542,6 +542,31 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                         },
                     });
                 }
+                "system-prompt" => {
+                    let body = surface_content_text(row)
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let update = row
+                        .data
+                        .as_ref()
+                        .and_then(|data| data.get("update"))
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(false);
+                    let title = if update {
+                        t(lang, "message.systemPromptUpdate", &[])
+                    } else {
+                        t(lang, "message.systemPrompt", &[])
+                    };
+                    out(Row::Notice {
+                        seq,
+                        text: if body.is_empty() {
+                            title
+                        } else {
+                            format!("{title} {body}")
+                        },
+                    });
+                }
                 "compaction" => out(Row::Compaction {
                     seq,
                     summary_event_seq: row
@@ -1913,8 +1938,8 @@ mod tests {
         let snapshot = BrowserTranscriptSnapshot {
             rows: vec![
                 BrowserTranscriptRow::Surface(BrowserSurfaceRow {
-                    key: "unknown:system/message:1".into(),
-                    kind: "system/message".into(),
+                    key: "unknown:extension/message:1".into(),
+                    kind: "extension/message".into(),
                     seq: 1.0,
                     time: 10.0,
                     message_id: None,
@@ -1958,7 +1983,7 @@ mod tests {
         assert!(
             rows.iter().any(|row| matches!(
                 row,
-                Row::Notice { text, .. } if text == "Unknown surface event: system/message"
+                Row::Notice { text, .. } if text == "Unknown surface event: extension/message"
             )),
             "unknown append surface must use the localized type-only oracle row: {rows:?}"
         );
@@ -1986,6 +2011,47 @@ mod tests {
             .join("\n");
         assert!(!visible.contains("secretShape"));
         assert!(!visible.contains("\"code\":\"llm\""));
+    }
+
+    #[test]
+    fn typed_system_prompt_surface_is_localized_content_not_unknown_or_json() {
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: vec![BrowserTranscriptRow::Surface(BrowserSurfaceRow {
+                key: "system-prompt:1".into(),
+                kind: "system-prompt".into(),
+                seq: 1.0,
+                time: 10.0,
+                message_id: None,
+                content: vec![json!({"type":"text","text":"typed system body"})],
+                attachments: Vec::new(),
+                source: None,
+                data: Some(json!({"update":false})),
+                unknown_append_surface: false,
+            })],
+            running: false,
+            revision: 1,
+            diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
+        };
+        let rows = browser_rows(&snapshot, "en");
+        assert!(
+            rows.iter().any(|row| matches!(
+                row,
+                Row::Notice { text, .. } if text == "System prompt typed system body"
+            )),
+            "system prompt must use localized typed content: {rows:?}"
+        );
+        let visible = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Notice { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(!visible.contains("Unknown surface event"));
+        assert!(!visible.contains("\"update\""));
+        assert!(!visible.contains("system/message"));
     }
 
     fn browser_user_row(seq: f64, text: &str) -> BrowserTranscriptRow {

@@ -1317,6 +1317,7 @@ impl BrowserTranscriptAssembler {
 
     fn surface_rows(&self) -> Vec<BrowserTranscriptRow> {
         let mut rows = Vec::new();
+        let mut has_nonempty_system_prompt = false;
         for node in self.base.nodes() {
             match node {
                 ConversationNode::Assistant { .. } | ConversationNode::Tool { .. } => {
@@ -1530,6 +1531,31 @@ impl BrowserTranscriptAssembler {
                     {
                         continue;
                     }
+                    if kind == "system/message" {
+                        // The oracle system-message Definition claims every
+                        // system/message before the fallback. A nonempty append
+                        // is therefore a typed system-prompt card; empty appends
+                        // are claimed but hidden. Never expose the raw payload.
+                        let text = system_prompt_text(data);
+                        if text.is_empty() {
+                            continue;
+                        }
+                        let update = has_nonempty_system_prompt;
+                        has_nonempty_system_prompt = true;
+                        rows.push(BrowserTranscriptRow::Surface(BrowserSurfaceRow {
+                            key: format!("system-prompt:{seq}"),
+                            kind: "system-prompt".into(),
+                            seq: *seq as f64 / SEQ_SCALE,
+                            time: *time as f64,
+                            message_id: None,
+                            content: vec![serde_json::json!({"type":"text","text":text})],
+                            attachments: Vec::new(),
+                            source: None,
+                            data: Some(serde_json::json!({"update": update})),
+                            unknown_append_surface: false,
+                        }));
+                        continue;
+                    }
                     rows.push(BrowserTranscriptRow::Surface(BrowserSurfaceRow {
                         key: format!("unknown:{kind}:{seq}"),
                         kind: kind.clone(),
@@ -1661,6 +1687,25 @@ impl BrowserTranscriptAssembler {
             turn_facts: self.turn_facts.values().copied().collect(),
         }
     }
+}
+
+/// Oracle `extractTextContent(..., { separator: "\n\n", trim: true })` for a
+/// durable system message. Non-text blocks are not stringified into the prompt card.
+fn system_prompt_text(data: &Value) -> String {
+    data.get("message")
+        .and_then(|message| message.get("content"))
+        .and_then(Value::as_array)
+        .map(|blocks| {
+            blocks
+                .iter()
+                .filter(|block| block.get("type").and_then(Value::as_str) == Some("text"))
+                .filter_map(|block| block.get("text").and_then(Value::as_str))
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n\n")
+        })
+        .unwrap_or_default()
 }
 
 fn surface_tool_call(
@@ -2072,19 +2117,93 @@ mod tests {
     }
 
     #[test]
-    fn unclaimed_durable_append_surface_is_the_only_unknown_fallback_row() {
+    fn durable_append_system_message_is_a_typed_system_prompt_row() {
         let mut assembler = BrowserTranscriptAssembler::new();
         assembler.apply(append(
             "system/message",
+            2.0,
+            json!({"turn":1,"step":1,"message":{"content":[{"type":"text","text":" first system "},{"type":"text","text":"second paragraph"}]}}),
+        ));
+        assembler.apply(append(
+            "system/message",
+            5.0,
+            json!({"turn":2,"step":1,"message":{"content":[{"type":"text","text":"updated system"}]}}),
+        ));
+        let snapshot = assembler.snapshot();
+        assert!(
+            !snapshot.rows.iter().any(|row| matches!(
+                row,
+                BrowserTranscriptRow::Surface(row)
+                    if row.kind == "system/message" && row.unknown_append_surface
+            )),
+            "known system messages must not use the unknown fallback: {:?}",
+            snapshot.rows
+        );
+        let systems = snapshot
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                BrowserTranscriptRow::Surface(row) if row.kind == "system-prompt" => Some(row),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(systems.len(), 2, "{:?}", snapshot.rows);
+        assert!(!systems[0].unknown_append_surface);
+        assert_eq!(
+            systems[0].content,
+            vec![json!({"type":"text","text":"first system\n\nsecond paragraph"})]
+        );
+        assert_eq!(systems[0].data.as_ref().unwrap()["update"], false);
+        assert_eq!(systems[1].data.as_ref().unwrap()["update"], true);
+    }
+
+    #[test]
+    fn empty_or_non_append_system_message_never_renders_unknown_or_raw_json() {
+        let mut assembler = BrowserTranscriptAssembler::new();
+        assembler.apply(append(
+            "system/message",
+            2.0,
+            json!({"turn":1,"step":1,"message":{"content":[]},"custom":"hidden"}),
+        ));
+        let mut replacement = BrowserEvent::durable(
+            "system/message",
+            3.0,
+            30.0,
+            json!({"turn":1,"step":1,"message":{"content":[{"type":"text","text":"replacement"}]},"custom":"hidden"}),
+        );
+        replacement.surface_op = Some(json!({"op":"replace","startSeq":2,"endSeq":2}));
+        assembler.apply(replacement);
+        let snapshot = assembler.snapshot();
+        assert!(
+            !snapshot.rows.iter().any(|row| matches!(
+                row,
+                BrowserTranscriptRow::Surface(row) if row.kind.starts_with("system")
+            )),
+            "empty/replacement system rows have no visible transcript card: {:?}",
+            snapshot.rows
+        );
+    }
+
+    #[test]
+    fn unclaimed_durable_append_surface_is_the_only_unknown_fallback_row() {
+        let mut assembler = BrowserTranscriptAssembler::new();
+        assembler.apply(append(
+            "extension/message",
             4.0,
             json!({"custom":{"shape":true}}),
         ));
+        // Simulate a future merge-extended surface type. The current durable
+        // surface union cannot append it, so the assembler proof is inserted by
+        // the owning seam rather than by the event fixture itself.
+        assembler
+            .append_surface_positions
+            .insert((scaled_seq(4.0), "extension/message".into()));
         let snapshot = assembler.snapshot();
         let row = snapshot
             .rows
             .iter()
             .find_map(|row| match row {
-                BrowserTranscriptRow::Surface(row) if row.kind == "system/message" => Some(row),
+                BrowserTranscriptRow::Surface(row) if row.kind == "extension/message" => Some(row),
                 _ => None,
             })
             .expect("unclaimed append-surface fallback");
