@@ -487,13 +487,31 @@ mod tests {
         );
     }
 
+    fn run_on_large_stack<T: Send>(operation: impl FnOnce() -> T + Send) -> T {
+        std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .name("dsh-tools-schema-test-value".into())
+                .stack_size(32 * 1024 * 1024)
+                .spawn_scoped(scope, operation)
+                .expect("schema test value thread must spawn")
+                .join()
+                .expect("schema test value thread must not panic")
+        })
+    }
+
     #[test]
     fn compiles_oracle_depth_unions_without_caller_stack_recursion() {
         let depth = 5_000;
-        let mut spec = json!({ "type": "string" });
-        for _ in 0..depth {
-            spec = json!({ "oneOf": [spec, { "type": "null" }] });
-        }
+        // serde_json::Value construction and drop are recursive for this extreme
+        // fixture. Keep those fixture-owned operations off the small test-runner
+        // stack while still invoking the compiler itself on the caller thread.
+        let spec = run_on_large_stack(|| {
+            let mut spec = json!({ "type": "string" });
+            for _ in 0..depth {
+                spec = json!({ "oneOf": [spec, { "type": "null" }] });
+            }
+            spec
+        });
 
         let compiled = value_schema_spec_to_json_schema(&spec).unwrap();
         let mut cursor = &compiled;
@@ -504,5 +522,6 @@ mod tests {
         }
         assert_eq!(layers, depth);
         assert_eq!(cursor, &json!({ "type": "string" }));
+        run_on_large_stack(move || drop((spec, compiled)));
     }
 }
