@@ -1,0 +1,40 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "intersection-erasure",
+      "typescript": "Omit<ConversationViewActionsOwnerProps, 'onDismiss'> & Pick<ConversationSessionHeaderSlotProps, 'renderSlot'> & { readonly label: string; readonly current: boolean }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "ViewsMoreMenuProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ label, current, entries, onOpen, onPinnedChange, renderSlot }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "ViewsMoreMenu"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ label }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "ViewTabLabel"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ readonly label: string }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "ViewTabLabel"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  sessionId, hideChrome, useSessions, useConversationViews, useStore,\n  renderSlot, renderFactorySlot, open, useContextMenu, selectView, setPinned, t, useEntryPins, useEntryActions,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "ConversationSessionHeader"
+    }
+  ]
+}
