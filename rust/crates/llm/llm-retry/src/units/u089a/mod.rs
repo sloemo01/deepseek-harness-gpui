@@ -10,8 +10,8 @@ use dsh_llm_llm::units::u085b::retry_policy::ResolvedRetryPolicy;
 pub fn local_delay(config: &ResolvedRetryPolicy, retry: u32, random: impl FnOnce() -> f64) -> u64 {
     let backoff = config.backoff();
     let exponent = retry.saturating_sub(1).min(1024);
-    let exponential = ((backoff.initial_delay_ms as u128)
-        .saturating_mul(1u128 << exponent.min(63)) as f64)
+    let exponential = ((backoff.initial_delay_ms as u128).saturating_mul(1u128 << exponent.min(63))
+        as f64)
         .min(backoff.max_delay_ms);
     let jitter = 1.0 - backoff.jitter_ratio + 2.0 * backoff.jitter_ratio * random();
     (exponential * jitter).min(backoff.max_delay_ms).round() as u64
@@ -117,12 +117,12 @@ pub fn retry_decision(
             return RetryDecision::NoRetry;
         }
     }
-    let delay_ms = if matches!(policy, ResolvedRetryPolicy::Always { .. }) && provider_delay.is_some()
-    {
-        provider_delay.unwrap().ceil().min(max_delay_ms) as u64
-    } else {
-        local_delay(policy, retry, random)
-    };
+    let delay_ms =
+        if matches!(policy, ResolvedRetryPolicy::Always { .. }) && provider_delay.is_some() {
+            provider_delay.unwrap().ceil().min(max_delay_ms) as u64
+        } else {
+            local_delay(policy, retry, random)
+        };
     RetryDecision::Retry {
         delay_ms,
         provider_delay_ms: provider_delay,

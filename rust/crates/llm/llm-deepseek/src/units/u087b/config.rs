@@ -8,9 +8,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use dsh_llm_llm::units::u085a::{
-    ModelModality, ToolUpdate,
-};
+use dsh_llm_llm::units::u085a::{ModelModality, ToolUpdate};
 
 use super::listing_config::MAX_TIMER_DELAY_MS;
 use super::request_pricing::{
