@@ -17,7 +17,8 @@ use async_stream::stream;
 use async_trait::async_trait;
 use dsh_api_gateway::units::u001::error::RemoteFailure;
 use dsh_api_gateway::units::u001::gateway::{
-    GatewayInvocation, RegisteredRemoteMethod, RemoteMethodHandler, TypertGatewayDispatcher,
+    GatewayInvocation, LookupProvider, RegisteredRemoteMethod, RemoteMethodHandler,
+    TypertGatewayDispatcher,
 };
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_api_gateway::units::u001::types::{
@@ -86,6 +87,11 @@ use dsh_host_directory_picker_browse::units::u005c::{
 };
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
+};
+use dsh_interaction_commands::units::u007c::{
+    CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+    CommandRegistration as InteractionCommandRegistration, CommandResult, CommandRuntime,
+    ScopeKey as CommandScopeKey,
 };
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
@@ -578,6 +584,36 @@ fn register_unary(
         descriptor: descriptor(namespace, method, parameters, false),
         resources: Vec::new(),
         handler: Arc::new(UnaryHandler { function }),
+    });
+}
+
+fn register_commands_list(dispatcher: &mut TypertGatewayDispatcher, backend: Arc<BrowserBackend>) {
+    dispatcher
+        .providers
+        .register_lookup(Arc::new(CommandsAgentLookupProvider {
+            backend: backend.clone(),
+        }));
+    let mut descriptor = descriptor("commands", "list", vec![], false);
+    descriptor.parameters = vec![InvocationParameterDescriptor {
+        name: "agent".to_owned(),
+        wire: "agentId".to_owned(),
+        source: InvocationParameterSource::Lookup,
+        lookup: Some("agent".to_owned()),
+        codec: TypertCodec::SrcJson,
+        accepts_undefined: false,
+    }];
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor,
+        resources: Vec::new(),
+        handler: Arc::new(UnaryHandler {
+            function: Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let agent_id = decode(&args, 0, "commands/list agentId")?;
+                    backend.commands_list(agent_id).await
+                })
+            }),
+        }),
     });
 }
 
@@ -1853,6 +1889,151 @@ async fn activate_legacy_tooling(
     })
 }
 
+/// Catalog registrations are list-composed in this migration lane. Execution is
+/// deliberately loud rather than silently successful if a future caller reaches
+/// a handler before the owning command plugin lane binds its real behavior.
+struct CatalogCommandHandler;
+
+#[async_trait]
+impl CommandHandler for CatalogCommandHandler {
+    async fn invoke(
+        &self,
+        invocation: dsh_interaction_commands::units::u007c::CommandInvocation,
+    ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+        Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            format!(
+                "command execution for \"{}\" is not composed in the Rust host",
+                invocation.command_id.as_str()
+            ),
+        )))
+    }
+}
+
+fn catalog_definition(
+    definition_id: &'static str,
+    name: &str,
+    description: &str,
+    input: Option<CommandInputDescriptor>,
+    record_input: Option<bool>,
+) -> CommandDefinition {
+    CommandDefinition {
+        definition_id: Some(CommandDefinitionId::new(definition_id)),
+        name: name.to_owned(),
+        description: description.to_owned(),
+        input,
+        record_input,
+        handler: Arc::new(CatalogCommandHandler),
+    }
+}
+
+fn command_input(hint: &str, attachments: bool) -> CommandInputDescriptor {
+    CommandInputDescriptor {
+        hint: hint.to_owned(),
+        attachments: attachments.then_some(true),
+    }
+}
+
+struct CommandsAgentLookupProvider {
+    backend: Arc<BrowserBackend>,
+}
+
+impl std::fmt::Debug for CommandsAgentLookupProvider {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("CommandsAgentLookupProvider")
+    }
+}
+
+#[async_trait]
+impl LookupProvider for CommandsAgentLookupProvider {
+    fn key(&self) -> &str {
+        "agent"
+    }
+
+    fn wire(&self) -> &str {
+        "agentId"
+    }
+
+    fn wire_type_symbol(&self) -> Option<&str> {
+        None
+    }
+
+    async fn resolve(&self, identity: Value) -> Result<Option<Value>, RemoteFailure> {
+        let Some(agent_id) = identity.as_str() else {
+            return Ok(None);
+        };
+        self.backend.resolve_command_agent(agent_id).await?;
+        Ok(Some(identity))
+    }
+}
+
+/// Register the oracle web composition's first-party slash-command catalog.
+///
+/// The interaction-command runtime is the authoritative descriptor owner: it
+/// validates metadata, applies scoped shadowing, and emits the exact serializer
+/// shape. The execution handlers remain separately owned migration lanes; this
+/// composition does not use that incompleteness as a reason to keep the Host
+/// unary discovery endpoint absent.
+fn register_oracle_command_catalog(
+    runtime: &Arc<CommandRuntime>,
+) -> Result<Vec<InteractionCommandRegistration>, String> {
+    let definitions = [
+        catalog_definition(
+            "@deepseek-ai/dsh-command-compact",
+            "compact",
+            "Compact older conversation history",
+            None,
+            None,
+        ),
+        catalog_definition(
+            "@deepseek-ai/dsh-session-log-export",
+            "export",
+            "Download this Session log as a ZIP archive",
+            None,
+            None,
+        ),
+        catalog_definition(
+            "@deepseek-ai/dsh-command-feedback",
+            "feedback",
+            "Record feedback about this session",
+            Some(command_input("<text>", false)),
+            Some(false),
+        ),
+        catalog_definition(
+            "@deepseek-ai/dsh-command-goal",
+            "goal",
+            "Set or view the goal for a long-running task",
+            Some(command_input(
+                "[<objective>|clear|edit <objective>|pause|resume]",
+                true,
+            )),
+            None,
+        ),
+        catalog_definition(
+            "@deepseek-ai/dsh-permission-presets",
+            "permission",
+            "Switch the permission preset (sandbox mode + approval policy)",
+            Some(command_input("<preset>", false)),
+            None,
+        ),
+        catalog_definition(
+            "@deepseek-ai/dsh-plan-mode",
+            "plan",
+            "Enter or leave plan mode",
+            Some(command_input("[off|message]", true)),
+            None,
+        ),
+    ];
+    definitions
+        .into_iter()
+        .map(|definition| {
+            runtime
+                .register(definition, None)
+                .map_err(|error| error.to_string())
+        })
+        .collect()
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -1874,6 +2055,8 @@ pub struct BrowserBackend {
     session_create_lock: AsyncMutex<()>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     agent_host: LiveAgentHost,
+    command_runtime: Arc<CommandRuntime>,
+    _command_registrations: Vec<InteractionCommandRegistration>,
     host_event_broker: Arc<SyncMutex<Option<RemoteEventBroker>>>,
     default_model: AgentModelSelection,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
@@ -2124,6 +2307,8 @@ impl BrowserBackend {
         let _ = shared.host.set(composition.host.clone());
         let agent_host = composition.host.clone();
         let command_port = composition.command_port.clone();
+        let command_runtime = Arc::new(CommandRuntime::new());
+        let command_registrations = register_oracle_command_catalog(&command_runtime)?;
         let backend = Arc::new(Self {
             workspace,
             persistence,
@@ -2145,6 +2330,8 @@ impl BrowserBackend {
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
             agent_host,
+            command_runtime,
+            _command_registrations: command_registrations,
             host_event_broker: Arc::new(SyncMutex::new(None)),
             default_model,
             session_event_objects: SyncMutex::new(HashMap::new()),
@@ -2207,6 +2394,28 @@ impl BrowserBackend {
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
         self.command_serving.lock().expect("poisoned").clone()
+    }
+
+    async fn resolve_command_agent(&self, agent_id: &str) -> Result<(), RemoteFailure> {
+        CommandAgentResolver::resolve_agent(&self.agent_host, agent_id)
+            .await
+            .map(|_| ())
+            .map_err(|error| failure_with_details(&error.code, error.message, error.details))
+    }
+
+    /// Resolve the oracle `commands.list(agent)` lookup and serialize the
+    /// receiving Agent's effective catalog. The lookup shares the Session
+    /// command plane's resume policy rather than treating cold ordinary
+    /// Sessions as absent.
+    async fn commands_list(&self, agent_id: String) -> Result<Value, RemoteFailure> {
+        self.resolve_command_agent(&agent_id).await?;
+        let id = CoreSessionId::from(agent_id.as_str());
+        let scope = self
+            .agent_host
+            .live_registry()
+            .get(&id)
+            .map(|agent| CommandScopeKey::new(agent.scope_key().id().to_string()));
+        encode(self.command_runtime.list(scope.as_ref()))
     }
 
     /// Stable runtime token for one session id. Tokens are never reused across
@@ -4167,6 +4376,8 @@ pub fn compose_dispatcher_with_backend_and_llm(
         })
     });
 
+    register_commands_list(&mut dispatcher, backend.clone());
+
     register_unary(&mut dispatcher, "session", "list", vec!["_request"], {
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
@@ -5225,6 +5436,85 @@ mod tests {
             peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
             signal: None,
         }
+    }
+
+    fn commands_request(args: Value) -> InvokeRemoteRequest {
+        InvokeRemoteRequest {
+            namespace: "commands".into(),
+            method: "list".into(),
+            args: args.as_object().expect("object args").clone(),
+            uplink_window: None,
+            peer: PeerScope::owner(),
+            signal: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn commands_dispatcher_lists_oracle_catalog_for_resolved_session() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let dispatcher = compose_dispatcher_with_backend(backend);
+
+        let listed = dispatcher
+            .invoke(commands_request(json!({ "agentId": session_id })))
+            .await
+            .expect("commands/list dispatches");
+        assert_eq!(
+            listed,
+            json!([
+                {
+                    "definitionId": "@deepseek-ai/dsh-command-compact",
+                    "name": "compact",
+                    "description": "Compact older conversation history"
+                },
+                {
+                    "definitionId": "@deepseek-ai/dsh-session-log-export",
+                    "name": "export",
+                    "description": "Download this Session log as a ZIP archive"
+                },
+                {
+                    "definitionId": "@deepseek-ai/dsh-command-feedback",
+                    "name": "feedback",
+                    "description": "Record feedback about this session",
+                    "input": { "hint": "<text>" }
+                },
+                {
+                    "definitionId": "@deepseek-ai/dsh-command-goal",
+                    "name": "goal",
+                    "description": "Set or view the goal for a long-running task",
+                    "input": {
+                        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+                        "attachments": true
+                    }
+                },
+                {
+                    "definitionId": "@deepseek-ai/dsh-permission-presets",
+                    "name": "permission",
+                    "description": "Switch the permission preset (sandbox mode + approval policy)",
+                    "input": { "hint": "<preset>" }
+                },
+                {
+                    "definitionId": "@deepseek-ai/dsh-plan-mode",
+                    "name": "plan",
+                    "description": "Enter or leave plan mode",
+                    "input": { "hint": "[off|message]", "attachments": true }
+                }
+            ])
+        );
+
+        let missing = dispatcher
+            .invoke(commands_request(json!({})))
+            .await
+            .expect_err("missing lookup identity is invalid at the gateway boundary");
+        assert_eq!(missing.code, "gateway/arguments-invalid");
+        let unknown = dispatcher
+            .invoke(commands_request(
+                json!({ "agentId": "commands-list-missing-session" }),
+            ))
+            .await
+            .expect_err("unknown Agent lookup propagates the oracle Session failure");
+        assert_eq!(unknown.code, "session/not-found");
+
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]

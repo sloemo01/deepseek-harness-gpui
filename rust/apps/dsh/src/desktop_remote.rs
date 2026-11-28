@@ -706,6 +706,7 @@ pub async fn install_desktop_remote(
     }
 
     const ENDPOINTS: &[&str] = &[
+        "commands/list",
         "workspace/initializeDefault",
         "workspace/create",
         "workspace/rename",
@@ -847,6 +848,58 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn desktop_remote_commands_list_resolves_through_host_unary() {
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+            .await
+            .expect("desktop remote composition installs");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        let created = unary(
+            state.clone(),
+            "session/create",
+            json!({
+                "request": {
+                    "cwd": root.path().display().to_string()
+                }
+            }),
+        )
+        .await;
+        assert_eq!(
+            created["result"]["ok"], true,
+            "session/create failed: {created}"
+        );
+        let session_id = created["result"]["value"]["sessionId"]
+            .as_str()
+            .expect("session id")
+            .to_owned();
+
+        let listed = unary(state, "commands/list", json!({ "agentId": session_id })).await;
+        assert_eq!(
+            listed["result"]["ok"], true,
+            "commands/list failed through the Host unary carrier: {listed}"
+        );
+        let names = listed["result"]["value"]
+            .as_array()
+            .expect("commands/list value is an array")
+            .iter()
+            .map(|command| command["name"].as_str().expect("command name"))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            vec![
+                "compact",
+                "export",
+                "feedback",
+                "goal",
+                "permission",
+                "plan"
+            ]
+        );
     }
 
     #[tokio::test]
