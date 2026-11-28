@@ -178,6 +178,7 @@ struct TranscriptMessage {
     role: String,
     text: String,
     reasoning: Option<String>,
+    interrupted: bool,
     time: u64,
     usage: Option<(u64, u64, u64)>,
     duration_ms: Option<u64>,
@@ -870,6 +871,10 @@ fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
             role: role.to_owned(),
             text,
             reasoning,
+            interrupted: data
+                .get("interrupted")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             time: event
                 .get("time")
                 .and_then(Value::as_u64)
@@ -949,6 +954,7 @@ fn transcript_with_live(records: &[Value], live_text: &str) -> Vec<TranscriptMes
             role: "assistant".to_owned(),
             text: live_text.to_owned(),
             reasoning: None,
+            interrupted: false,
             time: browser_now_ms().max(0) as u64,
             usage: None,
             duration_ms: None,
@@ -1940,6 +1946,7 @@ fn BrowserApp() -> impl IntoView {
                                 </details>
                               })}
                               <div class="tm-assistantText">{message.text.clone()}</div>
+                              {message.interrupted.then(|| view! { <span class="tm-stopped">{copy_value(&state.locale.get(), "chat:message.stopped")}</span> })}
                               {move || {
                                 (state.performance_usage.get() == "detailed")
                                   .then(|| message.usage.map(|(input, output, total)| view! {
