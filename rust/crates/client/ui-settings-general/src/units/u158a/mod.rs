@@ -527,17 +527,18 @@ pub fn render_settings_modal(
         .child(nav_title)
         .child(header);
 
-    let nav_column = div()
-        .flex_none()
-        .w(px(NAV_RAIL_WIDTH))
-        .h_full()
-        .child(components::scroll_area(
-            "settings-nav-scroll",
-            nav_scroll,
-            Elevation::L2,
-            nav_list,
-            cx,
-        ));
+    let nav_column =
+        div()
+            .flex_none()
+            .w(px(NAV_RAIL_WIDTH))
+            .h_full()
+            .child(components::scroll_area(
+                "settings-nav-scroll",
+                nav_scroll,
+                Elevation::L2,
+                nav_list,
+                cx,
+            ));
 
     let options = div()
         .flex()
