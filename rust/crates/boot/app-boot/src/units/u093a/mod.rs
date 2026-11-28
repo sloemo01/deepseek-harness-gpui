@@ -276,6 +276,16 @@ mod boot_tests {
         approval: bool,
         sandbox_config: Value,
     ) -> Booted {
+        boot_shell_chain_sandbox_jobs_inner(workspace, mode, approval, sandbox_config, false).await
+    }
+
+    async fn boot_shell_chain_sandbox_jobs_inner(
+        workspace: &Path,
+        mode: &str,
+        approval: bool,
+        sandbox_config: Value,
+        include_jobs: bool,
+    ) -> Booted {
         let mut rows = vec![
             json!({"id":"session-projection", "name":"@deepseek-ai/dsh-session-projection"}),
             json!({"id":"system-prompt", "name":"@deepseek-ai/dsh-system-prompt"}),
@@ -296,8 +306,14 @@ mod boot_tests {
                 "name":"@deepseek-ai/dsh-bash-sandbox",
                 "config":{"timeoutMs":10000}
             }),
-            json!({"id":"tool-bash", "name":"@deepseek-ai/dsh-tool-bash"}),
         ];
+        if include_jobs {
+            rows.push(json!({"id":"jobs", "name":"@deepseek-ai/dsh-jobs-local"}));
+        }
+        rows.push(json!({"id":"tool-bash", "name":"@deepseek-ai/dsh-tool-bash"}));
+        if include_jobs {
+            rows.push(json!({"id":"tool-jobs", "name":"@deepseek-ai/dsh-tool-jobs"}));
+        }
         if approval {
             rows.push(json!({
                 "id":"user-approval",
@@ -370,6 +386,158 @@ mod boot_tests {
                 dsh_core_tools::units::u022b::ToolSignal::new(),
             ))
             .await
+    }
+
+    #[tokio::test]
+    async fn composed_bash_background_job_produces_and_collects_output() {
+        let temp = tempfile::tempdir().unwrap();
+        let booted = boot_shell_chain_sandbox_jobs_inner(
+            temp.path(),
+            "workspace-write",
+            false,
+            json!({}),
+            true,
+        )
+        .await;
+        assert!(
+            booted.active.iter().any(|id| id == "tool-bash"),
+            "tool-bash inactive; active={:?} activations={:?} warnings={:?}",
+            booted.active,
+            booted.activations,
+            booted.warnings
+        );
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let result = tools
+            .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                "background-call",
+                "bash",
+                json!({
+                    "description":"Start observable background command",
+                    "command":"printf background-output",
+                    "timeoutMs":5000,
+                    "run_in_background":true
+                }),
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            ))
+            .await;
+        assert!(
+            !result.is_error,
+            "tool execution failed: {:?}",
+            result.error
+        );
+        let value = result.value.expect("background value");
+        assert_eq!(
+            value.get("kind").and_then(Value::as_str),
+            Some("background")
+        );
+        let job_id = value
+            .get("jobId")
+            .and_then(Value::as_str)
+            .expect("background job id")
+            .to_owned();
+        let jobs = booted
+            .runtime
+            .get::<jobs_factories::JobsService>("jobs")
+            .expect("jobs service");
+        let id = dsh_jobs_jobs_local::units::u039c::JobId::new(job_id);
+        let settled = jobs
+            .registry()
+            .wait(&id, 2000.0, None)
+            .await
+            .expect("background job settles");
+        assert_eq!(
+            settled.status,
+            dsh_jobs_jobs_local::units::u039c::JobStatus::Completed
+        );
+        let read = jobs.registry().read(&id, None).expect("read job output");
+        assert_eq!(
+            read.chunks
+                .iter()
+                .map(|chunk| chunk.text.as_str())
+                .collect::<String>(),
+            "background-output"
+        );
+        booted.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn composed_bash_promotes_timed_out_foreground_and_preserves_output() {
+        let temp = tempfile::tempdir().unwrap();
+        let booted = boot_shell_chain_sandbox_jobs_inner(
+            temp.path(),
+            "danger-full-access",
+            false,
+            json!({}),
+            true,
+        )
+        .await;
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let result = tools
+            .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                "promotion-call",
+                "bash",
+                json!({
+                    "description":"Promote long-running foreground command",
+                    "command":"printf early; sleep 2; printf late",
+                    "timeoutMs":800
+                }),
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            ))
+            .await;
+        assert!(
+            !result.is_error,
+            "tool execution failed: {:?}",
+            result.error
+        );
+        let value = result.value.expect("promoted value");
+        assert_eq!(value.get("kind").and_then(Value::as_str), Some("promoted"));
+        assert!(
+            value
+                .get("output")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .contains("early"),
+            "promoted output should include pre-promotion output: {value}"
+        );
+        let job_id = value
+            .get("jobId")
+            .and_then(Value::as_str)
+            .expect("promoted job id")
+            .to_owned();
+        let jobs = booted
+            .runtime
+            .get::<jobs_factories::JobsService>("jobs")
+            .expect("jobs service");
+        let id = dsh_jobs_jobs_local::units::u039c::JobId::new(job_id);
+        let settled = jobs
+            .registry()
+            .wait(&id, 4000.0, None)
+            .await
+            .expect("promoted job settles");
+        assert_eq!(
+            settled.status,
+            dsh_jobs_jobs_local::units::u039c::JobStatus::Completed
+        );
+        let read = jobs
+            .registry()
+            .read(&id, None)
+            .expect("read remaining output");
+        assert!(
+            read.chunks
+                .iter()
+                .map(|chunk| chunk.text.as_str())
+                .collect::<String>()
+                .contains("late"),
+            "post-promotion output should be collected: {:?}",
+            read.chunks
+        );
+        booted.runtime.shutdown().await;
     }
 
     #[tokio::test]
