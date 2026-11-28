@@ -623,7 +623,6 @@ impl ToolExecutionResult {
             content: vec![ContentBlock::Text {
                 extra: Default::default(),
                 text: format!("Error: {message}"),
-                extra: Default::default(),
             }],
             meta: None,
             additional_contexts: Vec::new(),
