@@ -19,7 +19,14 @@ dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-core-agent-loop = { path = "../../core/agent-loop" }
 dsh-api-session-controller = { path = "../../api/session-controller" }
 dsh-session-session-persistence = { path = "../../session/session-persistence" }
+dsh-interaction-user-approval = { path = "../../interaction/user-approval" }
+dsh-interaction-permission-presets = { path = "../../interaction/permission-presets" }
+dsh-sandbox-sandbox-policy = { path = "../../sandbox/sandbox-policy" }
 async-trait = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
+dsh-session-session-projection = { path = "../../session/session-projection" }

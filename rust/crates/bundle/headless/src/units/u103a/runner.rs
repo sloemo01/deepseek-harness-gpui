@@ -102,6 +102,16 @@ pub fn validate_config(config: &HeadlessConfig) -> Result<(), String> {
     {
         return Err("headless-runner: sessionId must not be blank".to_owned());
     }
+    // The oracle's schemastery Config union rejects any other value at plugin
+    // config validation, before the tree mounts.
+    if let Some(policy) = &config.approval_policy
+        && !crate::units::u103a::APPROVAL_POLICIES.contains(&policy.as_str())
+    {
+        return Err(format!(
+            "headless-runner: approvalPolicy must be one of {}",
+            crate::units::u103a::APPROVAL_POLICIES.join(", ")
+        ));
+    }
     Ok(())
 }
 
@@ -293,7 +303,15 @@ use dsh_core_agent::units::u031b::AgentOptions;
 use dsh_core_agent::{LiveAgentRegistry, UserMessage};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_agent_loop::{Cancellation, Failure, ModelAdapter, ModelRoute, PreparedModel};
-use dsh_core_session::units::u023a::SessionStore;
+use dsh_core_session::units::u023a::{LiveSession, SessionEventInput, SessionStore};
+use dsh_interaction_permission_presets::units::u006b::service::PermissionPresetService;
+use dsh_interaction_permission_presets::units::u006b::session::{
+    PermissionSession, SessionEventView,
+};
+use dsh_interaction_user_approval::units::u009c::{
+    ApprovalService, LiveApprovalSession, parse_approval_policy, set_approval_policy,
+};
+use dsh_sandbox_sandbox_policy::units::u106c::service::SandboxPolicyService;
 use dsh_core_system_prompt::units::u042a::SystemPrompt;
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_prelude::anyhow::{Result, anyhow};
@@ -463,6 +481,71 @@ struct RunServices {
     tools: Arc<ToolRegistry>,
     system_prompt: Arc<SystemPrompt>,
     exit: Arc<AppExit>,
+    approval: Option<Arc<ApprovalService>>,
+    permission_presets: Option<Arc<PermissionPresetService>>,
+    sandbox_policy: Option<Arc<SandboxPolicyService>>,
+    tree_work: Option<Arc<HeadlessTreeWorkService>>,
+}
+
+/// Consumer seam of the optional `subagents` service for exactly one oracle
+/// operation: `subagents.waitForTreeWork(agent)` joins progressing subagent
+/// tree work below this exact root agent and reports whether any work was
+/// observed, in which case the caller must recheck root quiescence instead of
+/// settling. The oracle reads the service with `ctx.get('subagents')` and
+/// tolerates its absence, so this seam is optional in the composition. The
+/// migration's subagent manager keys tree membership on exact live object
+/// identity inside its own boundary types, so the integration adapter that
+/// implements this seam for real agents belongs to the subagent lane; the
+/// runner only requires the oracle's operation shape.
+#[async_trait]
+pub trait HeadlessTreeWork: Send + Sync {
+    async fn wait_for_tree_work(&self, agent: &Arc<dsh_core_agent::Agent>) -> Result<bool>;
+}
+
+/// Service type published under the `subagents` key for the runner's
+/// descendant-work barrier. The wrapper exists because Cordis service lookups
+/// are type-erased through sized `Any` types, so a bare trait object cannot be
+/// looked up directly; the subagent integration lane publishes its adapter in
+/// this exact shape.
+pub struct HeadlessTreeWorkService(pub Arc<dyn HeadlessTreeWork>);
+
+/// Live-session adapter for the permission preset seam: one-line delegations
+/// exactly as the oracle's live Session, whose `append` is infallible for a
+/// live log. An append failure therefore cannot be represented through the
+/// trait and is a panic, matching the lane-crossing contract documented on
+/// `PermissionSession`.
+struct LivePermissionSession {
+    inner: LiveSession,
+}
+
+impl PermissionSession for LivePermissionSession {
+    fn id(&self) -> SessionId {
+        self.inner.id()
+    }
+
+    fn append(&self, kind: &str, data: Value) {
+        self.inner
+            .append(SessionEventInput {
+                kind: kind.to_owned(),
+                data,
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .expect("live Session append is infallible while the session is open");
+    }
+
+    fn events(&self) -> Vec<SessionEventView> {
+        self.inner
+            .events()
+            .into_iter()
+            .map(|event| SessionEventView {
+                kind: event.kind,
+                data: event.data,
+            })
+            .collect()
+    }
 }
 fn json_mode(
     config: &HeadlessConfig,
@@ -488,6 +571,66 @@ fn configured_session_id(
     startup
         .and_then(|startup| startup.session_id.clone())
         .or_else(|| config.session_id.clone())
+}
+fn configured_permission_mode(
+    config: &HeadlessConfig,
+    startup: Option<&crate::units::u103a::HeadlessStartupValues>,
+) -> Option<String> {
+    startup
+        .and_then(|startup| startup.permission_mode.clone())
+        .or_else(|| config.permission_mode.clone())
+}
+fn configured_approval_policy(
+    config: &HeadlessConfig,
+    startup: Option<&crate::units::u103a::HeadlessStartupValues>,
+) -> Option<String> {
+    startup
+        .and_then(|startup| startup.approval_policy.clone())
+        .or_else(|| config.approval_policy.clone())
+}
+
+/// Oracle gate ordering: every composition validation of the permission,
+/// approval, and writable-root flags runs before the task is resolved (and
+/// therefore before stdin is consumed), so a miscomposed or unsupported
+/// invocation fails loud instead of silently running under the wrong policy.
+fn assert_permission_composition(
+    config: &HeadlessConfig,
+    startup: Option<&crate::units::u103a::HeadlessStartupValues>,
+    services: &RunServices,
+) -> Result<()> {
+    if let Some(mode) = configured_permission_mode(config, startup) {
+        let Some(presets) = &services.permission_presets else {
+            return Err(anyhow!(
+                "headless --permission-mode requires the permissionPresets service"
+            ));
+        };
+        // The oracle resolves the preset once up front so an unknown name is a
+        // usage failure before any Session or turn exists.
+        presets.resolve(&mode).map_err(|error| anyhow!(error.0))?;
+    }
+    if configured_approval_policy(config, startup).is_some() && services.approval.is_none() {
+        return Err(anyhow!(
+            "headless --approval-policy requires the approval service"
+        ));
+    }
+    let requested_roots = startup.and_then(|startup| startup.additional_writable_roots.as_ref());
+    if let Some(roots) = requested_roots
+        && !roots.is_empty()
+    {
+        let included = services.sandbox_policy.as_ref().is_some_and(|policy| {
+            roots
+                .iter()
+                .all(|root| policy.additional_writable_roots().iter().any(|granted| {
+                    granted.as_os_str() == std::ffi::OsStr::new(root)
+                }))
+        });
+        if !included {
+            return Err(anyhow!(
+                "headless --add-dir requires the sandbox-policy row to include headlessStartup.additionalWritableRoots; check the profile overlays"
+            ));
+        }
+    }
+    Ok(())
 }
 fn read_stdin() -> Result<String> {
     let mut input = String::new();
@@ -619,6 +762,7 @@ async fn run_headless_with_model(
     model: Arc<dyn ModelAdapter>,
 ) -> Result<u8> {
     validate_config(&config).map_err(|error| anyhow!(error))?;
+    assert_permission_composition(&config, startup.as_ref(), services)?;
     let configured_task = configured_task(&config, startup.as_ref());
     let stdin = if matches!(configured_task.as_deref(), None | Some("-")) {
         read_stdin()?
@@ -647,8 +791,34 @@ async fn run_headless_with_model(
     };
     if requested_session.is_some() {
         record_resume_model_selection(&agent, &selection)?;
+    }
+    // The oracle awaits quiescence once after create/resume so creation-time
+    // maintenance settles before the adoption re-check and policy overrides.
+    agent.when_idle().await;
+    if requested_session.is_some() {
         let events = agent.events();
         assert_core_adoptable(&agent.header(), &events, session_id.as_str(), &cwd)?;
+    }
+    if let Some(mode) = configured_permission_mode(&config, startup.as_ref())
+        && let Some(presets) = &services.permission_presets
+    {
+        let session = LivePermissionSession {
+            inner: agent.session(),
+        };
+        presets
+            .set(&session, &mode)
+            .map_err(|error| anyhow!(error.0))?;
+    }
+    if let Some(policy_value) = configured_approval_policy(&config, startup.as_ref())
+        && let Some(approval) = &services.approval
+    {
+        let policy = parse_approval_policy(&policy_value).map_err(|error| anyhow!(error))?;
+        let session = LiveApprovalSession::new(agent.session());
+        // Re-selecting the already-effective override appends nothing, exactly
+        // like the oracle's overrideOf comparison.
+        if approval.override_of(&session) != Some(policy) {
+            set_approval_policy(&session, policy).map_err(|error| anyhow!(error))?;
+        }
     }
     let composer = AgentTurnComposer::install(
         agent.clone(),
@@ -710,7 +880,27 @@ async fn run_headless_with_model(
             "headless-runner: turn driver did not claim the agent within 10 seconds"
         ));
     }
-    agent.when_idle().await;
+    // Oracle settlement loop: child settlement can wake the parent before the
+    // child wait observes it, so quiescence is only final when no subagent tree
+    // work was joined, the agent is still idle, and the log did not advance
+    // across the check.
+    loop {
+        agent.when_idle().await;
+        let idle_seq = agent.session().len();
+        let tree_work = match &services.tree_work {
+            Some(service) => service.0.wait_for_tree_work(&agent).await?,
+            None => false,
+        };
+        if !tree_work
+            && matches!(
+                agent.status(),
+                dsh_core_agent::units::u031b::AgentRuntimeStatus::Idle
+            )
+            && agent.session().len() == idle_seq
+        {
+            break;
+        }
+    }
     if let Some(stream) = &reasoning_stream {
         stream.lock().expect("reasoning stream poisoned").close();
     }
@@ -815,6 +1005,10 @@ impl Plugin for HeadlessRunnerPlugin {
                     "headless-runner: the launcher must provide ctx.appExit before the tree mounts"
                 )
             })?,
+            approval: ctx.get::<ApprovalService>("approval"),
+            permission_presets: ctx.get::<PermissionPresetService>("permissionPresets"),
+            sandbox_policy: ctx.get::<SandboxPolicyService>("sandboxPolicy"),
+            tree_work: ctx.get::<HeadlessTreeWorkService>("subagents"),
         };
         let startup = ctx
             .get::<dsh_cordis::js_bridge::JsServiceValue>(
@@ -887,6 +1081,10 @@ mod production_path_tests {
             tools: Arc::new(ToolRegistry::new()),
             system_prompt: Arc::new(SystemPrompt::new()),
             exit: Arc::new(AppExit(Arc::new(|_| {}))),
+            approval: None,
+            permission_presets: None,
+            sandbox_policy: None,
+            tree_work: None,
         }
     }
 
@@ -1013,6 +1211,269 @@ mod production_path_tests {
         assert!(
             assistant_text.contains("scripted answer"),
             "final assistant text must carry the provider stream: {assistant_text:?}"
+        );
+    }
+
+    use dsh_interaction_permission_presets::units::u006b::service::{
+        PermissionPresetService, PermissionPresetsConfig,
+    };
+    use dsh_interaction_permission_presets::units::u006b::session::LiveSessions;
+    use dsh_interaction_permission_presets::units::u006b::types::{
+        ApprovalPolicy as PresetApprovalPolicy, SandboxMode as PresetSandboxMode,
+    };
+    use dsh_interaction_user_approval::units::u009c::{ApprovalConfig, ApprovalService};
+    use dsh_sandbox_sandbox::units::u110b::SandboxMode;
+    use dsh_sandbox_sandbox_policy::units::u106c::service::SandboxPolicyService;
+    use dsh_session_session_projection::integration::SessionProjectionRuntime;
+
+    struct NoLiveSessions;
+    impl LiveSessions for NoLiveSessions {
+        fn get(
+            &self,
+            _id: &SessionId,
+        ) -> Option<Arc<dyn dsh_interaction_permission_presets::units::u006b::session::PermissionSession>>
+        {
+            None
+        }
+    }
+
+    fn permission_presets_service() -> Arc<PermissionPresetService> {
+        let service = PermissionPresetService::new(
+            PermissionPresetsConfig::empty(),
+            Some(PresetSandboxMode::WorkspaceWrite),
+            Some(PresetApprovalPolicy::Ask),
+            Arc::new(NoLiveSessions),
+        )
+        .expect("schema-default preset composition");
+        service.activate(&[]).expect("activation with no live sessions");
+        Arc::new(service)
+    }
+
+    fn sandbox_policy_service(roots: &[&str]) -> Arc<SandboxPolicyService> {
+        Arc::new(
+            SandboxPolicyService::new(
+                SandboxMode::WorkspaceWrite,
+                "/".into(),
+                roots.iter().map(std::path::PathBuf::from).collect(),
+                SessionProjectionRuntime::new(),
+            )
+            .expect("valid sandbox policy service"),
+        )
+    }
+
+    fn startup_with_roots(roots: &[&str]) -> crate::units::u103a::HeadlessStartupValues {
+        crate::units::u103a::HeadlessStartupValues {
+            task: Some("Reply with one short sentence.".into()),
+            additional_writable_roots: Some(roots.iter().map(|root| (*root).to_owned()).collect()),
+            ..crate::units::u103a::HeadlessStartupValues::default()
+        }
+    }
+
+    /// `--approval-policy` without the approval service fails loud with the
+    /// exact oracle message instead of silently running under the wrong policy.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn approval_policy_without_service_fails_loud() {
+        let services = test_services();
+        let config = HeadlessConfig {
+            approval_policy: Some("never".into()),
+            ..inline_task_config()
+        };
+        let error = run_headless_with_model(config, None, &services, Arc::new(ScriptedModel))
+            .await
+            .expect_err("missing approval service must fail the run");
+        assert_eq!(
+            error.to_string(),
+            "headless --approval-policy requires the approval service"
+        );
+        assert!(
+            services.agents.list().is_empty(),
+            "no agent may be created when composition validation fails"
+        );
+    }
+
+    /// `--approval-policy never` writes the durable session override through
+    /// the canonical setter, before the run interval starts.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn approval_policy_writes_durable_override() {
+        let mut services = test_services();
+        services.approval = Some(Arc::new(ApprovalService::new(ApprovalConfig::default())));
+        let config = HeadlessConfig {
+            approval_policy: Some("never".into()),
+            ..inline_task_config()
+        };
+        let code = run_headless_with_model(config, None, &services, Arc::new(ScriptedModel))
+            .await
+            .expect("run completes");
+        assert_eq!(code, 0);
+        let agents = services.agents.list();
+        let events = agents[0].events();
+        let policy_event = events
+            .iter()
+            .find(|event| event.kind.as_str() == "approval/policy")
+            .expect("durable approval/policy override");
+        assert_eq!(
+            policy_event.data.get("policy").and_then(Value::as_str),
+            Some("never")
+        );
+        let turn_start = events
+            .iter()
+            .position(|event| event.kind.as_str() == "turn/start")
+            .expect("turn started");
+        let policy_index = events
+            .iter()
+            .position(|event| event.kind.as_str() == "approval/policy")
+            .expect("override event position");
+        assert!(
+            policy_index < turn_start,
+            "the override is applied before the owned run interval"
+        );
+    }
+
+    /// `--permission-mode` without the permissionPresets service fails loud
+    /// with the exact oracle message.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn permission_mode_without_service_fails_loud() {
+        let services = test_services();
+        let config = HeadlessConfig {
+            permission_mode: Some("workspace-write".into()),
+            ..inline_task_config()
+        };
+        let error = run_headless_with_model(config, None, &services, Arc::new(ScriptedModel))
+            .await
+            .expect_err("missing permissionPresets service must fail the run");
+        assert_eq!(
+            error.to_string(),
+            "headless --permission-mode requires the permissionPresets service"
+        );
+    }
+
+    /// An unknown preset name is a usage failure before any Session exists —
+    /// the oracle resolves the name up front.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn unknown_permission_mode_fails_before_agent_creation() {
+        let mut services = test_services();
+        services.permission_presets = Some(permission_presets_service());
+        let config = HeadlessConfig {
+            permission_mode: Some("nonexistent".into()),
+            ..inline_task_config()
+        };
+        let error = run_headless_with_model(config, None, &services, Arc::new(ScriptedModel))
+            .await
+            .expect_err("unknown preset must fail the run");
+        assert!(
+            error
+                .to_string()
+                .contains("permission: unknown preset \"nonexistent\""),
+            "unexpected error: {error}"
+        );
+        assert!(services.agents.list().is_empty());
+    }
+
+    /// `--permission-mode danger-full-access` records the preset selection and
+    /// writes each changed knob through its canonical setter.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn permission_mode_applies_preset_knobs() {
+        let mut services = test_services();
+        services.permission_presets = Some(permission_presets_service());
+        let config = HeadlessConfig {
+            permission_mode: Some("danger-full-access".into()),
+            ..inline_task_config()
+        };
+        let code = run_headless_with_model(config, None, &services, Arc::new(ScriptedModel))
+            .await
+            .expect("run completes");
+        assert_eq!(code, 0);
+        let agents = services.agents.list();
+        let kinds = agents[0]
+            .events()
+            .iter()
+            .map(|event| event.kind.as_str().to_owned())
+            .collect::<Vec<_>>();
+        assert!(kinds.contains(&"permission/preset".to_owned()), "{kinds:?}");
+        assert!(kinds.contains(&"sandbox/mode".to_owned()), "{kinds:?}");
+        assert!(kinds.contains(&"approval/policy".to_owned()), "{kinds:?}");
+    }
+
+    /// `--add-dir` against a composition whose sandbox-policy row does not
+    /// include the startup roots fails loud with the exact oracle message —
+    /// covering both the missing-service and the missing-root cases.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn add_dir_without_matching_sandbox_policy_fails_loud() {
+        for sandbox_policy in [None, Some(sandbox_policy_service(&[]))] {
+            let mut services = test_services();
+            services.sandbox_policy = sandbox_policy;
+            let error = run_headless_with_model(
+                inline_task_config(),
+                Some(startup_with_roots(&["/extra"])),
+                &services,
+                Arc::new(ScriptedModel),
+            )
+            .await
+            .expect_err("ungranted --add-dir must fail the run");
+            assert_eq!(
+                error.to_string(),
+                "headless --add-dir requires the sandbox-policy row to include headlessStartup.additionalWritableRoots; check the profile overlays"
+            );
+        }
+    }
+
+    /// `--add-dir` whose roots the composed sandbox policy includes passes the
+    /// guard and the run completes.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn add_dir_with_granted_roots_completes() {
+        let mut services = test_services();
+        services.sandbox_policy = Some(sandbox_policy_service(&["/extra"]));
+        let code = run_headless_with_model(
+            inline_task_config(),
+            Some(startup_with_roots(&["/extra"])),
+            &services,
+            Arc::new(ScriptedModel),
+        )
+        .await
+        .expect("run completes");
+        assert_eq!(code, 0);
+    }
+
+    /// The oracle settlement loop: joined subagent tree work forces a fresh
+    /// quiescence check instead of settling on the first idle observation.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn tree_work_join_rechecks_quiescence() {
+        struct OneShotTreeWork {
+            remaining: std::sync::atomic::AtomicUsize,
+            calls: std::sync::atomic::AtomicUsize,
+        }
+        #[async_trait]
+        impl HeadlessTreeWork for OneShotTreeWork {
+            async fn wait_for_tree_work(
+                &self,
+                _agent: &Arc<dsh_core_agent::Agent>,
+            ) -> Result<bool> {
+                self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok(self
+                    .remaining
+                    .try_update(
+                        std::sync::atomic::Ordering::SeqCst,
+                        std::sync::atomic::Ordering::SeqCst,
+                        |left| (left > 0).then(|| left - 1),
+                    )
+                    .is_ok())
+            }
+        }
+        let mut services = test_services();
+        let tree_work = Arc::new(OneShotTreeWork {
+            remaining: std::sync::atomic::AtomicUsize::new(1),
+            calls: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let probe = tree_work.clone();
+        services.tree_work = Some(Arc::new(HeadlessTreeWorkService(tree_work)));
+        let code = run_headless_with_model(inline_task_config(), None, &services, Arc::new(ScriptedModel))
+            .await
+            .expect("run completes after tree work settles");
+        assert_eq!(code, 0);
+        assert_eq!(
+            probe.calls.load(std::sync::atomic::Ordering::SeqCst),
+            2,
+            "observed tree work must re-enter the settlement loop exactly once"
         );
     }
 

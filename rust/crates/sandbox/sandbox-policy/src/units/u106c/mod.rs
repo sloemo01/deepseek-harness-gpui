@@ -1,3 +1,5 @@
+pub mod service;
+
 use dsh_sandbox_sandbox::units::u110b::{Policy, SandboxError, SandboxMode};
 use std::path::{Path, PathBuf};
 

@@ -11,13 +11,15 @@ use dsh_credentials_credentials_local::units::u005b::{Config, LocalCredentialPro
 use dsh_prelude::futures::future::BoxFuture;
 
 fn temp_dir() -> std::path::PathBuf {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "dsh-cred-test-{}-{}",
+        "dsh-cred-test-{}-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -31,6 +33,16 @@ async fn boot(dir: &std::path::Path) -> LocalCredentialProvider {
     })
     .await
     .unwrap()
+}
+
+fn write_credentials(dir: &std::path::Path, text: &str) {
+    let path = dir.join(".credentials.yaml");
+    std::fs::write(&path, text).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
 }
 
 #[tokio::test]
@@ -70,6 +82,112 @@ async fn reference_store_describe_revoke_cycle() {
     // Empty values are rejected; unset is the removal path.
     let failure = reopened.set(&reference, "").await.unwrap_err();
     assert!(failure.message.contains("empty value cannot be stored"));
+}
+
+#[tokio::test]
+async fn reference_store_patches_one_line_preserving_comments_and_formatting() {
+    let dir = temp_dir();
+    write_credentials(
+        &dir,
+        "version: 1\nrefs:\n  # deployment notes\n  DSH_CRED_OTHER: keep\n\n  # the one under edit\n  DSH_CRED_TEST: old\n",
+    );
+    let provider = boot(&dir).await;
+    let reference = credential_ref("DSH_CRED_TEST").unwrap();
+
+    provider.set(&reference, "new value!").await.unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string(dir.join(".credentials.yaml")).unwrap(),
+        "version: 1\nrefs:\n  # deployment notes\n  DSH_CRED_OTHER: keep\n\n  # the one under edit\n  DSH_CRED_TEST: new value!\n"
+    );
+}
+
+#[tokio::test]
+async fn reference_revoke_removes_only_the_owning_entry_annotation() {
+    let dir = temp_dir();
+    write_credentials(
+        &dir,
+        "version: 1\nrefs:\n  # about the doomed one\n  DSH_CRED_TEST: gone\n  # about the survivor\n  DSH_CRED_OTHER: stays\n",
+    );
+    let provider = boot(&dir).await;
+    let reference = credential_ref("DSH_CRED_TEST").unwrap();
+
+    provider.unset(&reference).await.unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string(dir.join(".credentials.yaml")).unwrap(),
+        "version: 1\nrefs:\n  # about the survivor\n  DSH_CRED_OTHER: stays\n"
+    );
+}
+
+#[tokio::test]
+async fn record_rotate_and_revoke_preserve_untouched_comments_and_formatting() {
+    let dir = temp_dir();
+    write_credentials(
+        &dir,
+        concat!(
+            "version: 1\n",
+            "refs:\n",
+            "  # reference note\n",
+            "  DSH_CRED_KEEP: keep\n",
+            "records:\n",
+            "  # rotation owner note\n",
+            "  llm-pi-ai/testbed:\n",
+            "    kind: grant\n",
+            "    payload:\n",
+            "      refresh: rt1\n",
+            "  # untouched record note\n",
+            "  other/entry:\n",
+            "    kind: api-key\n",
+            "    key: keep-me\n",
+            "# foreign document note\n",
+            "foreign:\n",
+            "  nested: [1, 2]  # foreign inline note\n",
+        ),
+    );
+    let provider = boot(&dir).await;
+    let key = credential_key("llm-pi-ai", "testbed").unwrap();
+
+    provider
+        .modify_record(&key, &mut move |_current| -> BoxFuture<
+            '_,
+            Option<CredentialRecord>,
+        > {
+            Box::pin(async move {
+                Some(CredentialRecord::Grant {
+                    payload: serde_json::json!({"refresh":"rt2"}),
+                })
+            })
+        })
+        .await
+        .unwrap();
+
+    let rotated = std::fs::read_to_string(dir.join(".credentials.yaml")).unwrap();
+    assert!(rotated.contains("  # rotation owner note\n  llm-pi-ai/testbed:\n"));
+    assert!(rotated.contains(
+        "  # untouched record note\n  other/entry:\n    kind: api-key\n    key: keep-me\n"
+    ));
+    assert!(
+        rotated.contains(
+            "# foreign document note\nforeign:\n  nested: [1, 2]  # foreign inline note\n"
+        )
+    );
+    assert!(rotated.contains("refresh: rt2"));
+
+    provider.delete_record(&key).await.unwrap();
+
+    let revoked = std::fs::read_to_string(dir.join(".credentials.yaml")).unwrap();
+    assert!(!revoked.contains("llm-pi-ai/testbed"));
+    assert!(!revoked.contains("rotation owner note"));
+    assert!(revoked.contains(
+        "  # untouched record note\n  other/entry:\n    kind: api-key\n    key: keep-me\n"
+    ));
+    assert!(
+        revoked.contains(
+            "# foreign document note\nforeign:\n  nested: [1, 2]  # foreign inline note\n"
+        )
+    );
+    assert!(revoked.contains("  # reference note\n  DSH_CRED_KEEP: keep\n"));
 }
 
 #[tokio::test]
