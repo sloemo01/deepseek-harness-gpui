@@ -1,0 +1,116 @@
+{
+  "baseline": "3e49246a50e10651a1e3444c3a977719dcd70068",
+  "settings_catalog": {
+    "key_count": 65,
+    "version_label_present": false
+  },
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "keys": [
+      "developerTools.description",
+      "developerTools.title",
+      "general.nav",
+      "version.label"
+    ],
+    "missing": [
+      "version.label"
+    ],
+    "legacy_literals": [
+      "version.label"
+    ]
+  },
+  "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs": {
+    "keys": [
+      "connection.connected",
+      "connection.connecting",
+      "connection.error",
+      "desktopChannel.label",
+      "developerTools.description",
+      "developerTools.label",
+      "hostRelease.body",
+      "hostRelease.later",
+      "hostRelease.reload",
+      "hostRelease.title",
+      "openDocument",
+      "title",
+      "trigger",
+      "version.label"
+    ],
+    "missing": [
+      "desktopChannel.label",
+      "developerTools.label",
+      "hostRelease.body",
+      "version.label"
+    ],
+    "legacy_literals": [
+      "desktopChannel.label",
+      "desktopChannel.nightly",
+      "desktopChannel.stable",
+      "developerTools.label",
+      "hostRelease.body",
+      "version.label"
+    ]
+  },
+  "dynamic_channel_keys": {
+    "desktopChannel.stable": false,
+    "desktopChannel.nightly": false,
+    "desktopChannel.label": false
+  },
+  "asset_pairs": [
+    [
+      {
+        "path": "rust/crates/client/ui-core/src/locale/generated.rs",
+        "exists": true,
+        "size": 2843070,
+        "sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2"
+      },
+      {
+        "path": "rust/crates/ui-prelude/src/generated/locales.rs",
+        "exists": true,
+        "size": 2843070,
+        "sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2"
+      }
+    ],
+    [
+      {
+        "path": "rust/crates/client/ui-deliverables/src/units/u167a/foundation/generated/icons.rs",
+        "exists": false,
+        "size": null,
+        "sha256": null
+      },
+      {
+        "path": "rust/crates/ui-prelude/src/generated/icons.rs",
+        "exists": true,
+        "size": 167285,
+        "sha256": "cb4590085e4001f682f3dbff507c79a0b8e98dae2b123d46bdb28313dec5d0ea"
+      }
+    ],
+    [
+      {
+        "path": "rust/crates/client/ui-core/src/layout/metrics.rs",
+        "exists": true,
+        "size": 6324,
+        "sha256": "7b5246704a3e09f120b04b0eb5170a9e5d75bdd9c9ff6a1a9279b80e9c68842a"
+      },
+      {
+        "path": "rust/crates/client/ui-deliverables/src/units/u167a/foundation/metrics.rs",
+        "exists": false,
+        "size": null,
+        "sha256": null
+      }
+    ]
+  ],
+  "rust/crates/client/ui-chat/src/units/u115a/locale_data.rs": {
+    "size": 82,
+    "first_line": "//! Moved to `dsh-client-ui-core::chat`; this module intentionally remains empty."
+  },
+  "rust/crates/client/ui-chat/src/units/u115a/locales.rs": {
+    "size": 1238,
+    "first_line": "//! `chat` locale dictionary rows projected from the canonical UI-core tables."
+  },
+  "chat_locale_data_declared": false,
+  "french_theme_keys": {
+    "fontSize.code.description": true,
+    "fontFamily.text.description": true,
+    "fontFamily.code.description": true
+  }
+}

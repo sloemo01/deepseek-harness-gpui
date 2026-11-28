@@ -1,0 +1,27 @@
+{
+  "summary": "Verified JSONL and SQLite durable roundtrips, fork/resume behavior, format-catalog availability, composition, and migration gaps against original baseline 2de7d16d3d and post-merge baseline 3e49246a50. Direct u020b JSONL and u027c SQLite roundtrips pass; post-merge SessionPersistenceRuntime create/fork/close/resume passes; WTB-010 is materially fixed post-merge. WTB-011, WTB-012, and an additional SQLite legacy-JSONL import integration defect remain confirmed, but all are vm4-owned central backend/catalog migration integration scope, so no lane production fix was made.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration",
+  "status": "partial",
+  "defects_confirmed": [
+    "WTB-010 at original baseline 2de7d16d3d only: no central Cordis runtime/provider/factory composition for sessionPersistence; resolved post-merge by vm4 composition (app-boot backend factories, u020b/u027c plugins, SessionPersistenceRuntime, base profile JSONL patch).",
+    "WTB-011 remains confirmed at 3e49246a50: a v3 JSONL log is classified MigrationRequired but opening it fails with the explicit missing Session format catalog integration hook refusal; u020b has no format-catalog dependency or migration publication integration.",
+    "WTB-012 remains confirmed at 3e49246a50: divergent JSONL u020a is still publicly exported and appends by reading and rewriting the complete log in place rather than using u020b append-only concatenated-frame behavior.",
+    "Additional oracle divergence at 3e49246a50: SQLite legacy JSONL import is not integrated. SqliteStore returns NotFound when no SQLite database/row exists, while acquire_session_lease/import_legacy have no production caller and no JSONL dependency or LegacySessionMigration equivalent wraps the installed backend."
+  ],
+  "fixes_made": [],
+  "branch": "none",
+  "commit": "none",
+  "validation": [
+    "Original baseline cargo test -p dsh-session-session-persistence-jsonl --lib: 33/33 passed; evidence/cargo-test-jsonl-main.log.",
+    "Original baseline cargo test -p dsh-session-session-persistence-sqlite --lib: 15/15 passed; evidence/cargo-test-sqlite-main.log.",
+    "Original baseline cargo test -p dsh-session-session-format-catalog --lib: 5/5 passed; evidence/cargo-test-format-catalog-main.log.",
+    "Original baseline artifact-local focused probe: JSONL and SQLite roundtrip/resume/fork passed; v3 log classified MigrationRequired and open refused; evidence/focused-probe-main.log.",
+    "Post-merge package-scoped JSONL and SQLite tests: 33/33 and 15/15 passed; evidence/cargo-test-persistence-postmerge.log.",
+    "Post-merge artifact-local focused probe: JSONL and SQLite roundtrip/resume/fork passed; runtime create/fork/close/resume passed with runtimeRoundtripOk true; v3 migration refusal persisted; evidence/focused-probe-postmerge.log.",
+    "Static post-merge evidence captured in evidence/static-postmerge.md with exact paths and line references."
+  ],
+  "blockers": [
+    "All remaining confirmed defects are central JSONL/SQLite backend and format-catalog migration integration work assigned to vm4 (F05); fixing them locally would duplicate or conflict with vm4-owned scope rather than constitute an isolated lane patch.",
+    "No production fix branch, commit, push, or PR was created, per orchestration constraints."
+  ]
+}

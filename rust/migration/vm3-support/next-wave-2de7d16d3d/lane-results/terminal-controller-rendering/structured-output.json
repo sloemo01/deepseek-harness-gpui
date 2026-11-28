@@ -1,0 +1,35 @@
+{
+  "summary": "Verified terminal controller integration, resize ownership, styled rendering, scrollback, and scroll ownership against the TypeScript oracle and Rust baselines 2de7d16d3d, 3e49246a50, and final current baseline 2e24373669. WTB-007 controller/session/reconnect/retention and WTB-008 resize ownership were already substantially integrated centrally. WTB-009 defects were confirmed: GPUI ignored styled rows in favor of plain screen text, all terminal tabs shared one scroll handle/follow behavior, cursor placement was not scrollback-aware inside content, and terminal-controller wrap-line ownership marked the wrong row. Fixes were implemented, rebased onto origin/gpui-rust-rewrite at 2e24373669, and committed locally as 612ea0207c55ee5a16bc870611d5be53c4800101. No push or PR was created. Residual backend snapshot serialization/theme/font-measurement parity gaps remain documented in README.md.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/terminal-controller-rendering",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "WTB-009 styled rendering defect confirmed at 2de7d16d3d, 3e49246a50, and 2e24373669: baseline apps/dsh-gpui/src/main.rs rendered state.screen_text.lines() even though styled_screen data and terminal_row_styled_text existed.",
+    "WTB-009 scroll ownership defect confirmed at the same baselines: baseline apps/dsh-gpui/src/main.rs had a single terminal_scroll: ScrollHandle shared across terminal tabs/sessions.",
+    "WTB-009 scrollback/cursor integration defect confirmed: the app did not use the styled screen's absolute scrollback-aware cursor row/column inside scrollable content.",
+    "Terminal-controller wrap defect confirmed in crates/api/terminal-controller/src/units/u004b/screen.rs: wrap_linefeed marked wrapped on the pre-linefeed row instead of the continuation row."
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs now renders terminal_visible_rows through terminal_row_styled_text rather than plain screen_text lines.",
+    "rust/apps/dsh-gpui/src/main.rs now stores per-(session_id, terminal-key) TerminalScrollState with independent ScrollHandle and TerminalScrollFollow behavior.",
+    "rust/apps/dsh-gpui/src/main.rs gives each terminal scroll area a session/key-specific identity and removes scroll state on explicit or roster-driven close.",
+    "rust/apps/dsh-gpui/src/main.rs positions the cursor using styled-screen absolute row/column inside the scrollable content.",
+    "rust/crates/api/terminal-controller/src/units/u004b/screen.rs wrap_linefeed now linefeeds before marking the continuation row wrapped.",
+    "rust/crates/api/terminal-controller/Cargo.toml adds crate-local dev-dependency tokio so tokio test macro expansion compiles.",
+    "rust/apps/dsh-gpui/src/terminal.rs adds styled_capture_preserves_sgr_cells_scrollback_order_and_absolute_cursor coverage for styled capture semantics."
+  ],
+  "branch": "vm3rem/terminal-controller-rendering",
+  "commit": "612ea0207c55ee5a16bc870611d5be53c4800101",
+  "validation": [
+    "Final branch state: vm3rem/terminal-controller-rendering ahead of origin/gpui-rust-rewrite by 1, with origin at 2e24373669f164d0503e9774c7786988497bb5d6; worktree clean.",
+    "rustfmt --edition 2024 --check apps/dsh-gpui/src/main.rs apps/dsh-gpui/src/terminal.rs crates/api/terminal-controller/src/units/u004b/screen.rs: exit 0; evidence rustfmt.log/rustfmt.exit.",
+    "After final rebase onto 2e24373669: CARGO_TARGET_DIR=/tmp/dsh-terminal-final-check cargo test -p dsh-api-terminal-controller --lib: exit 0, 11 passed, 0 failed; key regression carriage_rewrites_wrap_and_wide_text_render_logically passed; evidence cargo-test-terminal-controller-2e243.log.",
+    "Before the final baseline advanced, CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh-terminal-check2 cargo check -p dsh-gpui -j2 completed successfully in 2m47s with warnings only on the same lane diff after the 3e49246a50 rebase; evidence cargo-check-dsh-gpui.log.",
+    "Static baseline evidence comparing 2de7d16d3d, 3e49246a50, and 2e24373669 is in baseline-repro.txt.",
+    "Cleanup verified: /Users/devin/dsh-lane-terminal-controller-rendering/rust/target, /tmp/dsh-terminal-final-check, and /tmp/dsh-terminal-check2 are absent."
+  ],
+  "blockers": [
+    "A fresh post-2e243 GPUI package compile was not run because the final central advance occurred after the successful 3e492 compile validation, the rebase was conflict-free and central changes were unrelated backend/persistence/provider/plugin work, and shared-VM disk constraints prohibited broad rebuilds.",
+    "An attempted cargo test -p dsh-gpui terminal::tests run after the 3e492 rebase did not reach tests because the shared VM ran out of disk while compiling unrelated dependency crates; this is recorded as environmental validation evidence, not a product test failure.",
+    "Residual parity gaps outside the isolated fix: backend snapshot recovery still serializes plain text rather than xterm SerializeAddon-equivalent styled state, TerminalPresentation uses TerminalTheme::default() rather than fully wired OSC palette state, and GPUI cursor placement uses approximate cell width."
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "roots": {
+    "main": "/Users/devin/dsh-main-2de7",
+    "vm4": "/Users/devin/dsh-vm4-9a2c28a3"
+  },
+  "checks": {
+    "main": {
+      "dsh_core_shadow_tool_schema_input_schema": true,
+      "dsh_core_shadow_tool_result_output": true,
+      "fs_facade_reexports_dsh_core_tools": true,
+      "fs_facade_reexports_llm_tool_schema": false,
+      "core_tools_depends_on_llm": false,
+      "core_tools_reexports_llm_tool_schema": false,
+      "todo_reexports_core_tool_errors": false,
+      "ask_user_legacy_invalid_tool_arguments_prefix": true,
+      "ask_user_legacy_context_prefix": true,
+      "ask_user_canonical_adapter_exists": false,
+      "timeout_canonical_adapter_exists": false
+    },
+    "vm4": {
+      "dsh_core_shadow_tool_schema_input_schema": false,
+      "dsh_core_shadow_tool_result_output": false,
+      "fs_facade_reexports_dsh_core_tools": false,
+      "fs_facade_reexports_llm_tool_schema": true,
+      "core_tools_depends_on_llm": true,
+      "core_tools_reexports_llm_tool_schema": true,
+      "todo_reexports_core_tool_errors": true,
+      "ask_user_legacy_invalid_tool_arguments_prefix": true,
+      "ask_user_legacy_context_prefix": true,
+      "ask_user_canonical_adapter_exists": true,
+      "timeout_canonical_adapter_exists": true
+    }
+  }
+}

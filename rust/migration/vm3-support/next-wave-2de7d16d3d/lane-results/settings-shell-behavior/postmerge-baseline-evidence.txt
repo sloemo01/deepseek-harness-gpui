@@ -1,0 +1,138 @@
+post-merge relevant-file diff 2de7d16d3d..3e49246a50
+current baseline key lines
+   515	pub fn browser_settings_manifest_rows() -> Vec<(&'static str, i32, &'static str, bool)> {
+   516	    vec![
+   517	        ("account", -10, SETTINGS_ACCOUNT_PANEL_SLOT, true),
+   518	        ("general", 0, SETTINGS_GENERAL_PANEL_SLOT, true),
+   519	        ("models", 10, SETTINGS_MODELS_PANEL_SLOT, true),
+   520	        (
+   521	            "agent-presets",
+   522	            20,
+   523	            SETTINGS_AGENT_PRESETS_PANEL_SLOT,
+   524	            false,
+   525	        ),
+   526	        ("plugins", 30, SETTINGS_PLUGINS_PANEL_SLOT, false),
+   527	    ]
+   528	}
+  1930	    }
+  1931	
+  1932	    fn open_settings(&mut self, _: &OpenSettings, _: &mut Window, cx: &mut Context<Self>) {
+  1933	        self.settings_state.open();
+  1934	        self.request_settings_describe();
+  1935	        cx.notify();
+  1936	    }
+  1937	
+  1938	    /// Fold durable session events into the central Conversation engine and
+  1939	    /// synchronize keyed workflow surfaces. Remote session wiring uses this
+  1940	    /// seam for a contiguous event window.
+   250	    let mut nav_list = div()
+   251	        .flex()
+   252	        .flex_col()
+   253	        .gap(px(2.0))
+   254	        .px(px(12.0))
+   255	        .pb(px(16.0));
+   256	    for (idx, row) in rows.iter().enumerate() {
+   257	        let is_active = active == Some(row.id.as_str());
+   258	        let cell = div()
+   259	            .flex()
+   260	            .items_center()
+   261	            .gap(px(8.0))
+   262	            .h(px(36.0))
+   263	            .px(px(10.0))
+   264	            .rounded(px(radius::SM))
+   265	            .text_size(px(14.0))
+   266	            .line_height(px(20.0))
+   267	            .text_color(if is_active {
+   268	                p.alias_label_primary
+   269	            } else {
+   270	                p.alias_label_secondary
+   271	            })
+   272	            .when(is_active, |d| {
+   273	                d.bg(p.alias_interactive_bg_hover)
+   274	                    .font_weight(FontWeight::MEDIUM)
+   275	            })
+   276	            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+   277	            .child(
+   278	                icon(nav_icon_glyph(&row.id))
+   279	                    .size(16.0)
+   280	                    .color(if is_active {
+   281	                        p.alias_label_primary
+   282	                    } else {
+   283	                        p.alias_label_secondary
+   284	                    }),
+   285	            )
+   286	            .child(components::truncated(row.label.clone()));
+   287	
+   288	        nav_list = nav_list.child(interactive_row(
+   289	            ("settings-nav", idx),
+   290	            cell,
+   291	            Gesture::SelectSection(row.id.clone()),
+   292	            dispatch,
+   293	            cx,
+   294	        ));
+   295	    }
+   296	
+   297	    let mut header_actions = div().flex().items_center().gap(px(8.0));
+   298	    if let Some(doc) = document {
+   299	        if doc.status == SettingsDocumentStatus::Ready {
+   300	            let doc_btn = div()
+   301	                .px(px(10.0))
+   302	                .py(px(4.0))
+   303	                .rounded(px(radius::SM))
+   304	                .border_1()
+   305	                .border_color(p.alias_border_l1)
+   306	                .text_size(px(12.0))
+   307	                .text_color(p.alias_label_secondary)
+   308	                .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+   309	                .child(copy(locale, "openDocument"));
+   310	            header_actions = header_actions.child(interactive_row(
+   311	                "settings-open-document",
+   312	                doc_btn,
+   313	                Gesture::OpenSettingsDocument,
+   314	                dispatch,
+   315	                cx,
+   316	            ));
+   317	        }
+   318	    }
+   319	
+   320	    let close_btn = interactive_row(
+   321	        "settings-close",
+   322	        div()
+   323	            .flex()
+   324	            .items_center()
+   325	            .justify_center()
+   326	            .size(px(28.0))
+   327	            .rounded(px(radius::SM))
+   328	            .text_color(p.alias_label_secondary)
+   329	            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+   330	            .child(icon("close-outline").size(14.0)),
+   331	        Gesture::Close,
+   332	        dispatch,
+   333	        cx,
+   334	    );
+   335	
+   336	    let left_column = div()
+   337	        .flex()
+   338	        .flex_col()
+   339	        .flex_none()
+   340	        .w(px(NAV_RAIL_WIDTH))
+   341	        .h_full()
+   342	        .border_r(px(0.5))
+   343	        .border_color(p.alias_border_l2)
+   344	        .child(
+   345	            div()
+   346	                .flex()
+   347	                .flex_none()
+   348	                .items_center()
+   349	                .h(px(56.0))
+   350	                .px(px(20.0))
+   351	                .text_size(px(16.0))
+   352	                .font_weight(FontWeight::SEMIBOLD)
+   353	                .text_color(p.alias_label_primary)
+   354	                .child(copy(locale, "title")),
+   355	        )
+   356	        .child(div().flex_1().min_h_0().child(components::scroll_area(
+   357	            "settings-nav-scroll",
+   358	            nav_scroll,
+   359	            Elevation::L2,
+   360	            nav_list,

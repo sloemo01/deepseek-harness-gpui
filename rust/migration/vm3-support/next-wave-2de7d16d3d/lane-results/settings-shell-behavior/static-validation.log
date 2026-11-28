@@ -1,0 +1,7 @@
+PASS: plugins order is oracle 15
+PASS: manifest test pins oracle order
+PASS: settings.open closes an open modal
+PASS: document failure uses localized visible copy
+PASS: document action disables while opening
+PASS: trigger exposes platform shortcut tooltip
+PASS: oracle nav metrics are applied

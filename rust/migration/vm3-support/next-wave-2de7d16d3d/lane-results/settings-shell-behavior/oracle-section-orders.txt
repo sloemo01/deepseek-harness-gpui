@@ -1,0 +1,49 @@
+   170	          instance.actions.setTab('installed')
+   171	          instance.actions.setView({ kind: 'package', name: packageName })
+   172	        },
+   173	      })
+   174	      yield () => { void disposeNavigation() }
+   175	      // Settings lists one entry that leads here.
+   176	      yield ctx.slots.inject('settings.section', () => ctx.slots.register({
+   177	        name: 'settings.section',
+   178	        id: PANEL_ID,
+   179	        order: 15,
+   180	        label: () => t('settingsEntry'),
+   181	        inject: (): PluginsSettingsLinkInjected => ({ openPlugins: openList }),
+   182	      }, PluginsSettingsLink))
+   183	    })
+   184	    yield ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+   280	
+   281	  // Ordered after Models: choosing a model is routine, and composing an
+   282	  // agent is the deployment-shaping act behind it.
+   283	  ctx.slots.inject('settings.section', () => ctx.slots.register({
+   284	    name: 'settings.section',
+   285	    id: 'agent-presets',
+   286	    order: 20,
+   287	    label: () => ctx.locale.bind('settings.agentPreset')('nav'),
+   288	    locale: 'settings.agentPreset',
+   289	    inject: sectionInjected,
+   290	  }, AgentPresetSection))
+   291	}
+   140	    }
+   141	  }, 'ui-settings-models: pushed invalidations')
+   142	
+   143	  ctx.slots.inject('settings.section', () => ctx.slots.register({
+   144	    name: 'settings.section',
+   145	    id: 'models',
+   146	    order: 10,
+   147	    label: () => t('nav'),
+   148	    inject: injected,
+   149	    children: {
+   150	      'settings.models.provider-card': { kind: 'keyed', scope: 'root' },
+   151	      'settings.models.footer': { kind: 'list', scope: 'root' },
+   152	    },
+   153	  }, ModelsSection))
+   323	    let unregister: (() => void) | undefined
+   324	    const update = () => {
+   325	      if (snapshot.view?.status === 'credential-stored') {
+   326	        unregister ??= ctx.slots.register({
+   327	          name: 'settings.section', id: 'account', order: -10, label: () => t('nav'),
+   328	          locale: 'settings.account', inject: () => operations,
+   329	        }, AccountSection)
+   330	      } else {

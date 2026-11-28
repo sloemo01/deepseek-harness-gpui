@@ -1,0 +1,8 @@
+612ea020 (HEAD -> vm3rem/terminal-controller-rendering) Fix terminal styled rendering and scrollback ownership
+2e243736 (origin/gpui-rust-rewrite) Merge vm4 wave 3 remediation
+b54529a9 Ignore node_modules symlinks
+3194e9d8 Format sidebar cancellation fix
+f8c26148 Wave-3 integration fixes: subscribe lifetime capture, web backend delegation_depth casts
+a8fea466 Fix sidebar cancellation lifecycle
+d372ab29 Merge branch 'devin/vm4rem-win32-process' into devin/vm4-remediation-w34
+727ef04d Merge branch 'devin/vm4rem-plugin-lifecycle' into devin/vm4-remediation-w34

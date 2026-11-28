@@ -183,3 +183,7 @@ vm4 remediation/composer is merged centrally at `3e49246a50`; `9a2c28a3` is now 
 ## Turn elapsed parity requirement
 
 `UI-ELAPSED-001` is routed into `VM3X-020` and the running `stats-usage-surface` verify/fix lane. It requires exact Rust GPUI/Web transcript parity for running and completed elapsed-time UI such as `Completed in 48s`, including cancellation/failure variants, localization key `message.turnProcess.took`, formatting rules, missing start/end behavior, and reconnect clock behavior.
+
+## Central baseline update `2e24373669`
+
+vm4 wave-3 backend/persistence/provider/plugin/win32 integration is merged centrally at `2e24373669`; use this baseline for new validation/memory/parity lanes. Remaining `implemented-or-partial-in-vm4-unmerged` routing statuses were normalized to `implemented-or-partial-in-central-needs-verification` because the vm4 branch is now an ancestor of central main.

@@ -1,0 +1,125 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling serde_core v1.0.229
+   Compiling rustversion v1.0.23
+   Compiling scopeguard v1.2.0
+   Compiling pin-project-lite v0.2.18
+   Compiling memchr v2.8.3
+   Compiling futures-sink v0.3.34
+   Compiling futures-core v0.3.34
+   Compiling parking_lot_core v0.9.12
+   Compiling autocfg v1.5.1
+   Compiling futures-channel v0.3.34
+   Compiling futures-io v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling smallvec v1.16.6
+   Compiling serde v1.0.229
+   Compiling foldhash v0.1.5
+   Compiling zmij v1.0.23
+   Compiling getrandom v0.4.3
+   Compiling slab v0.4.12
+   Compiling lock_api v0.4.14
+   Compiling hashbrown v0.15.5
+   Compiling anyhow v1.0.105
+   Compiling num-traits v0.2.19
+   Compiling once_cell v1.21.4
+   Compiling core-foundation-sys v0.8.7
+   Compiling simdutf8 v0.1.5
+   Compiling multiversion_no_op v1.0.0
+   Compiling thiserror v2.0.21
+   Compiling serde_json v1.0.154
+   Compiling iana-time-zone v0.1.65
+   Compiling hashlink v0.10.0
+   Compiling encoding_rs v0.8.44
+   Compiling tracing-core v0.1.36
+   Compiling bytes v1.12.2
+   Compiling arraydeque v0.5.1
+   Compiling itoa v1.0.19
+   Compiling syn v3.0.10
+   Compiling errno v0.3.15
+   Compiling syn v2.0.119
+   Compiling socket2 v0.6.5
+   Compiling signal-hook-registry v1.4.8
+   Compiling mio v1.2.5
+   Compiling parking_lot v0.12.5
+   Compiling yaml-rust2 v0.10.4
+   Compiling uuid v1.29.3
+   Compiling futures-macro v0.3.34
+   Compiling serde_derive v1.0.229
+   Compiling tokio-macros v2.7.2
+   Compiling thiserror-impl v2.0.21
+   Compiling async-trait v0.1.92
+   Compiling tokio v1.54.1
+   Compiling futures-util v0.3.34
+   Compiling tracing-attributes v0.1.31
+   Compiling tracing v0.1.44
+   Compiling chrono v0.4.45
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh-lane-terminal-controller-rendering/rust/crates/prelude)
+   Compiling dsh-api-terminal-controller v0.0.0 (/Users/devin/dsh-lane-terminal-controller-rendering/rust/crates/api/terminal-controller)
+warning: unused import: `TerminalFrame`
+  --> crates/api/terminal-controller/src/units/u004b/controller.rs:14:82
+   |
+14 |     SubprocessTerminalActivityState, TerminalCreateRequest, TerminalEnvironment, TerminalFrame,
+   |                                                                                  ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:849:13
+    |
+849 |         let mut state = self
+    |             ----^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `origin` is never read
+  --> crates/api/terminal-controller/src/units/u004b/screen.rs:94:5
+   |
+90 | pub struct TerminalBuffer<'a> {
+   |            -------------- field in this struct
+...
+94 |     origin: usize,
+   |     ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:751:15
+    |
+751 |     Cancelled(Cancelled),
+    |     --------- ^^^^^^^^^
+    |     |
+    |     field in this variant
+    |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+    |
+751 -     Cancelled(Cancelled),
+751 +     Cancelled(()),
+    |
+
+warning: `dsh-api-terminal-controller` (lib test) generated 4 warnings (run `cargo fix --lib -p dsh-api-terminal-controller --tests` to apply 2 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.76s
+     Running unittests src/lib.rs (/tmp/dsh-terminal-final-check/debug/deps/dsh_api_terminal_controller-00a9e60243491c79)
+
+running 11 tests
+test units::u004b::controller::tests::title_validation_trims_and_bounds ... ok
+test units::u004b::types::tests::identity_matches_remote_ingress_contract ... ok
+test units::u004b::screen::tests::carriage_rewrites_wrap_and_wide_text_render_logically ... ok
+test units::u004b::shells::tests::profiles_match_shell_family ... ok
+test units::u004b::shells::tests::shell_lookup_ignores_case_and_exe ... ok
+test units::u004b::screen::tests::pages_are_newest_relative_and_byte_bounded ... ok
+test units::u004b::screen::tests::alternate_screen_is_rendered_without_normal_scrollback ... ok
+test units::u004b::types::tests::input_uses_type_discriminant_wire_shape ... ok
+test units::u004b::stream::tests::overflow_fails_with_recovery_guidance ... ok
+test units::u004b::stream::tests::exact_limit_and_graceful_finish ... ok
+test units::u004b::stream::tests::close_discards_queued_data ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

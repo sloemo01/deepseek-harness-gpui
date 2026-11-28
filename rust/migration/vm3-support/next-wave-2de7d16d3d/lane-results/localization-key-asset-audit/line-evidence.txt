@@ -1,0 +1,25 @@
+post-fix line evidence
+-- rust/apps/dsh-gpui/src/main.rs :: render_current_version_row
+4773:             dsh_client_ui_settings_general::units::u158b::views::render_current_version_row(
+-- rust/crates/client/ui-settings-general/src/units/u158a/mod.rs :: general.currentVersion
+584:             .child(copy(locale, "general.currentVersion").replace("{version}", current_version)),
+-- rust/crates/client/ui-settings-general/src/units/u158a/mod.rs :: literal_copy_keys_exist
+695:     fn literal_copy_keys_exist_in_the_settings_catalog() {
+-- rust/crates/client/ui-settings-general/src/units/u158a/mod.rs :: hostRelease.description
+632:                             .child(copy(locale, "hostRelease.description")),
+-- rust/crates/client/ui-core/src/locale/mod.rs :: pub use generated
+9: pub use generated::{MESSAGES, NAMESPACES};
+-- rust/crates/ui-prelude/src/lib.rs :: pub mod generated
+10: pub mod generated {
+-- rust/crates/ui-prelude/src/generated/locales.rs :: pub use dsh_client_ui_core::locale
+5: pub use dsh_client_ui_core::locale::{MESSAGES, NAMESPACES};
+-- rust/crates/client/ui-chat/src/units/u115a/mod.rs :: pub mod locale_data
+15: pub mod locale_data;
+-- rust/crates/client/ui-chat/src/units/u115a/locale_data.rs :: pub use dsh_client_ui_core::chat::locale_data
+6: pub use dsh_client_ui_core::chat::locale_data::{DE, EN, ES, FR, JA, PT, RU, ZH};
+-- rust/crates/ui-prelude/tools/gen_assets.py :: CORE_LOCALES
+20: CORE_LOCALES = REPO / "rust" / "crates" / "client" / "ui-core" / "src" / "locale" / "generated.rs"
+241:     CORE_LOCALES.write_text("\n".join(out) + "\n")
+-- rust/migration/validation/asset-parity/src/main.rs :: core-locales.rs
+258:             "import pathlib,runpy,sys; g=runpy.run_path(sys.argv[1]); f=g['gen_tokens']; f.__globals__['OUT']=pathlib.Path(sys.argv[2]); f.__globals__['CORE_LOCALES']=pathlib.Path(sys.argv[2])/'core-locales.rs'; f(); g['gen_icons'](); g['gen_locales']()",
+309:                 let expected = scratch.path().join("core-locales.rs");

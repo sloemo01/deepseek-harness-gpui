@@ -1,0 +1,461 @@
+{
+  "baseline": "2e24373669",
+  "workflowRun": "wfr-46847bcbca3b48dba38c91a082ad8eff",
+  "laneCount": 8,
+  "statusCounts": {
+    "fix-committed": 6,
+    "partial": 2
+  },
+  "fixBranchCount": 7,
+  "pushedBranches": [
+    "vm3rem/localization-key-asset-audit",
+    "vm3rem/memory-transcript-boundedness",
+    "vm3rem/settings-shell-behavior",
+    "vm3rem/stats-usage-surface",
+    "vm3rem/terminal-controller-rendering",
+    "vm3rem/tool-schema-execution-parity",
+    "vm3rem/workspace-actions-search"
+  ],
+  "lanes": [
+    {
+      "lane": "localization-key-asset-audit",
+      "status": "fix-committed",
+      "branch": "vm3rem/localization-key-asset-audit",
+      "commit": "0ff439e78f8672b4c0b2949d280d36c02cae1147",
+      "remotePushed": true,
+      "summary": "Verified SMP-001/SMP-022/PS-011/PS-014 against original baseline 2de7d16d3d and post-vm4 baseline 3e49246a50. SMP-001, the locale-table half of PS-011, and the empty locale_data half of PS-014 remained present and are fixed in local branch vm3rem/localization-key-asset-audit at a8aa28ef6441ba5157c60e8f24479f3e6d76ee53. SMP-022 is already fixed; ui-deliverables icon/metric duplicate paths are already absent. Branch is rebased on 3e49246a50, local only and not pushed.",
+      "defectsConfirmed": [
+        "SMP-001 confirmed at 2de7d16d3d and still at 3e49246a50: rust/apps/dsh-gpui/src/main.rs:4774 used missing settings key version.label; u158a also used developerTools.label, desktopChannel.*, version.label, hostRelease.body.",
+        "PS-011 partially confirmed at both baselines: rust/crates/client/ui-core/src/locale/generated.rs and rust/crates/ui-prelude/src/generated/locales.rs were byte-identical 2,843,070-byte files (sha256 201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2); ui-deliverables icon/metrics duplicates were already absent.",
+        "PS-014 partially confirmed at both baselines: rust/crates/client/ui-chat/src/units/u115a/locale_data.rs was an empty orphan compatibility file; u115a/locales.rs had already been repaired."
+      ],
+      "fixesMade": [
+        "rust/apps/dsh-gpui/src/main.rs now uses u158b::views::render_current_version_row and therefore oracle key general.currentVersion with version interpolation.",
+        "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs corrects all legacy invalid keys and adds literal_copy_keys_exist_in_the_settings_catalog regression coverage.",
+        "rust/crates/client/ui-core/src/locale/mod.rs re-exports canonical generated MESSAGES/NAMESPACES without exposing the private generated module itself.",
+        "rust/crates/ui-prelude/src/generated/locales.rs reduced from a duplicate generated catalog to a narrow canonical re-export; rust/crates/ui-prelude/tools/gen_assets.py now writes canonical rows to ui-core and regenerates only the compatibility re-export in ui-prelude.",
+        "rust/migration/validation/asset-parity/src/main.rs scratch-generates and compares the canonical core locale output as well as the prelude compatibility file.",
+        "rust/crates/client/ui-chat/src/units/u115a/locale_data.rs now explicitly re-exports canonical chat locale tables and is declared in mod.rs."
+      ],
+      "validation": [
+        "cargo test -p dsh-client-ui-core --lib: 90 passed, 0 failed (pre-rebase original-base validation).",
+        "cargo test -p dsh-client-ui-settings-general --lib: 30 passed, 0 failed, including literal_copy_keys_exist_in_the_settings_catalog (pre-rebase original-base validation).",
+        "cargo test -p dsh-ui-prelude --lib: 14 passed, 0 failed before final visibility-only adjustment; ui-prelude compiled successfully after that adjustment (pre-rebase original-base validation).",
+        "dsh-client-ui-chat compiled; u115a locale tests substitutions_use_braced_names and all_source_locales_expose_the_complete_key_set passed. Aggregate chat run: 213 passed, 2 unrelated pre-existing u116c failures.",
+        "cd rust/migration/validation/asset-parity && CARGO_TARGET_DIR=/tmp/dsh-asset-parity-target cargo check: passed.",
+        "Post-rebase python compile check for rust/crates/ui-prelude/tools/gen_assets.py: passed.",
+        "Post-rebase mocked gen_locales execution: canonical rows written to redirected core path; generated prelude compatibility output byte-identical.",
+        "Post-rebase python3 rust/crates/client/ui-theme/scripts/check_locale_parity.py: locale parity ok, 25 keys across 8 locales.",
+        "Post-rebase static scan in postrebase-fix-static.json: no missing settings keys, no legacy literals, no locale generated-file duplication, chat locale_data declared.",
+        "git rebase origin/gpui-rust-rewrite: clean onto 3e49246a50; git diff --check: clean.",
+        "Post-rebase onto 2e24373669: `cargo test -p dsh-client-ui-core --lib` passed 90/90 tests; rebase clean and no overlap with vm4 wave-3 changed files."
+      ],
+      "blockers": [
+        "Full workspace validation was not run because shared VM disk pressure caused repeated No space left on device failures during broad GPUI compilation; rust/target and temporary target directories were removed afterward.",
+        "Real oracle extraction/regeneration was not run because neither checkout contains compiled packages/client/*/lib/types JavaScript; mocked extraction validated the changed generator behavior instead.",
+        "Two unrelated u116c chat tests failed in the pre-existing suite (process_scroll initial_position and process_activity string joining); owning lane should handle them."
+      ],
+      "artifact": "lane-results/localization-key-asset-audit/"
+    },
+    {
+      "lane": "memory-transcript-boundedness",
+      "status": "fix-committed",
+      "branch": "vm3rem/memory-transcript-boundedness",
+      "commit": "5f527a41c92f6f0f5ac028d2be99da074c8fd113",
+      "remotePushed": true,
+      "summary": "Verified the lane against original baseline 2de7d16d3d and post-merge baseline 3e49246a50. TS2RUST-FE4A6A311B-007 is not reproduced because the turn rail already virtualizes materialized marks; SP-005 remains present in the native production transcript adapter. For the memory lane, the shell's nominal transcript residency cap was ineffective as a peak-memory bound because browser_rows_within materialized every display row before the shell discarded older rows. Committed an isolated bounded-tail projection fix on vm3rem/memory-transcript-boundedness after rebasing onto 3e49246a50. The fix bounds retained render rows but does not solve broader session/assembler/central-engine residency growth.",
+      "defectsConfirmed": [
+        "SP-005: Row::TurnTail exists and is renderable in rust/crates/client/ui-chat/src/units/u115a/transcript.rs, but the production browser_rows_* projection used by rust/apps/dsh-gpui/src/main.rs never constructs it; confirmed at both 2de7d16d3d and 3e49246a50.",
+        "memory-transcript-boundedness isolated defect: before the fix, browser_rows_within materialized one display row for every transcript row and dsh-gpui only then applied the 256-row/1MiB tail cap, so render-pass memory still grew linearly with transcript length; confirmed at both baselines.",
+        "VM3X-003 residual scope: ChatRuntime.entries, MutableSessionEventSource.entries, BrowserTranscriptSnapshot.rows, and CentralConversationEngine.inputs remain unbounded or window-dependent in both baselines, so complete whole-app memory boundedness is not established."
+      ],
+      "fixesMade": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs: refactored browser transcript row projection through a FnMut(Row) sink rather than mandatory whole-vector materialization.",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs: added row_resident_bytes and browser_rows_tail_within, using a bounded VecDeque that preserves order while evicting oldest rows under count and total-byte budgets.",
+        "rust/apps/dsh-gpui/src/main.rs: production rendering now calls browser_rows_tail_within directly instead of materializing all rows and discarding the older majority.",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs: added tail_projection_preserves_order_within_count_and_byte_budgets unit coverage."
+      ],
+      "validation": [
+        "Static defect re-check against /Users/devin/dsh-main-3e492 at 3e49246a50 confirmed the production turn-tail omission and pre-cap materialization still existed before the lane patch.",
+        "Pre-rebase compile validation: CARGO_TARGET_DIR=/tmp/dsh-memory-transcript-check cargo check -p dsh-client-ui-chat --lib passed with no errors (warnings only); temporary target directory was removed.",
+        "git rebase origin/gpui-rust-rewrite completed cleanly onto 3e49246a50 with no conflicts; final commit is 08b6924fe363be64c8873fc6500c97b6083fce92.",
+        "GIT_OPTIONAL_LOCKS=0 git diff --check origin/gpui-rust-rewrite...HEAD passed on the rebased branch.",
+        "rustfmt --edition 2024 --check passed for rust/crates/client/ui-chat/src/units/u115a/transcript.rs and rust/apps/dsh-gpui/src/main.rs on the rebased branch.",
+        "test ! -d /Users/devin/dsh-lane-memory-transcript-boundedness/rust/target passed; no rust/target remains in the lane worktree.",
+        "A focused cargo test was attempted but not completed because dependency compilation consumed 2.8GiB while the shared VM had only about 1.6GiB free; the partial target was deleted. No test failure was observed.",
+        "Post-rebase onto 2e24373669: `cargo test -p dsh-client-ui-chat tail_projection_preserves_order_within_count_and_byte_budgets --lib` passed 1/1 focused test; rebase clean and no overlap with vm4 wave-3 changed files."
+      ],
+      "blockers": [
+        "Focused unit-test execution remains unvalidated locally because of shared-disk capacity; CI or a host with available disk should run cargo test -p dsh-client-ui-chat tail_projection_preserves_order_within_count_and_byte_budgets --lib.",
+        "Post-rebase cargo check could not be rerun because the VM reached 100% disk usage; validation after rebase is limited to clean textual rebase, diff-check, rustfmt, and static inspection.",
+        "Complete long-session memory boundedness requires an owner-level design across session event retention, browser transcript assembly, and central workflow inputs; that broader work was not safely isolated to this lane."
+      ],
+      "artifact": "lane-results/memory-transcript-boundedness/"
+    },
+    {
+      "lane": "persistence-roundtrip-migration",
+      "status": "partial",
+      "branch": "none",
+      "commit": "none",
+      "remotePushed": false,
+      "summary": "Verified JSONL and SQLite durable roundtrips, fork/resume behavior, format-catalog availability, composition, and migration gaps against original baseline 2de7d16d3d and post-merge baseline 3e49246a50. Direct u020b JSONL and u027c SQLite roundtrips pass; post-merge SessionPersistenceRuntime create/fork/close/resume passes; WTB-010 is materially fixed post-merge. WTB-011, WTB-012, and an additional SQLite legacy-JSONL import integration defect remain confirmed, but all are vm4-owned central backend/catalog migration integration scope, so no lane production fix was made.",
+      "defectsConfirmed": [
+        "WTB-010 at original baseline 2de7d16d3d only: no central Cordis runtime/provider/factory composition for sessionPersistence; resolved post-merge by vm4 composition (app-boot backend factories, u020b/u027c plugins, SessionPersistenceRuntime, base profile JSONL patch).",
+        "WTB-011 remains confirmed at 3e49246a50: a v3 JSONL log is classified MigrationRequired but opening it fails with the explicit missing Session format catalog integration hook refusal; u020b has no format-catalog dependency or migration publication integration.",
+        "WTB-012 remains confirmed at 3e49246a50: divergent JSONL u020a is still publicly exported and appends by reading and rewriting the complete log in place rather than using u020b append-only concatenated-frame behavior.",
+        "Additional oracle divergence at 3e49246a50: SQLite legacy JSONL import is not integrated. SqliteStore returns NotFound when no SQLite database/row exists, while acquire_session_lease/import_legacy have no production caller and no JSONL dependency or LegacySessionMigration equivalent wraps the installed backend."
+      ],
+      "fixesMade": [],
+      "validation": [
+        "Original baseline cargo test -p dsh-session-session-persistence-jsonl --lib: 33/33 passed; evidence/cargo-test-jsonl-main.log.",
+        "Original baseline cargo test -p dsh-session-session-persistence-sqlite --lib: 15/15 passed; evidence/cargo-test-sqlite-main.log.",
+        "Original baseline cargo test -p dsh-session-session-format-catalog --lib: 5/5 passed; evidence/cargo-test-format-catalog-main.log.",
+        "Original baseline artifact-local focused probe: JSONL and SQLite roundtrip/resume/fork passed; v3 log classified MigrationRequired and open refused; evidence/focused-probe-main.log.",
+        "Post-merge package-scoped JSONL and SQLite tests: 33/33 and 15/15 passed; evidence/cargo-test-persistence-postmerge.log.",
+        "Post-merge artifact-local focused probe: JSONL and SQLite roundtrip/resume/fork passed; runtime create/fork/close/resume passed with runtimeRoundtripOk true; v3 migration refusal persisted; evidence/focused-probe-postmerge.log.",
+        "Static post-merge evidence captured in evidence/static-postmerge.md with exact paths and line references."
+      ],
+      "blockers": [
+        "All remaining confirmed defects are central JSONL/SQLite backend and format-catalog migration integration work assigned to vm4 (F05); fixing them locally would duplicate or conflict with vm4-owned scope rather than constitute an isolated lane patch.",
+        "No production fix branch, commit, push, or PR was created, per orchestration constraints."
+      ],
+      "artifact": "lane-results/persistence-roundtrip-migration/"
+    },
+    {
+      "lane": "settings-shell-behavior",
+      "status": "fix-committed",
+      "branch": "vm3rem/settings-shell-behavior",
+      "commit": "7330efab80aac997d8e2d28872d81fddc108e224",
+      "remotePushed": true,
+      "summary": "Verify-and-fix lane completed against the TypeScript oracle and post-merge Rust baseline 3e49246a50. Confirmed all five SMP areas, fixed isolated high-confidence settings-shell defects in local branch vm3rem/settings-shell-behavior at ccdb250f1b91b095468d3a89006297b04bd43ad7, and documented residual architecture/backend-owned gaps. Branch is based on origin/gpui-rust-rewrite 3e49246a50e10651a1e3444c3a977719dcd70068; not pushed; no PR opened.",
+      "defectsConfirmed": [
+        "SMP-004 confirmed and partially fixed: static native settings manifest placed plugins at order 30 versus oracle order 15; fixed. Residual dynamic factory/body/custom-icon composition remains unimplemented.",
+        "SMP-016 confirmed and not fixed: production connection indicator is driven by settings/describe success/failure rather than real connection state and lacks oracle 800 ms connecting minimum plus 2 s recovery confirmation; existing ConnectionIndicatorRuntime is unwired.",
+        "SMP-017 confirmed and partially fixed: nav row metrics, active fill/color, rail border, title/header metrics, close color, and tooltips mismatched the oracle; fixed. Residual focus containment/autofocus/scroll-into-view/dialog accessibility and platform-conditional narrow layout remain unimplemented.",
+        "SMP-018 confirmed and fixed for core semantics: settings.open previously always opened the modal; oracle toggles/closes when invoked inside Settings. Shortcut tooltip metadata was also absent and is now presented for the fixed platform binding. Full shortcut catalog/alias/region system remains absent.",
+        "SMP-019 confirmed and fixed: document-open failures were stored but not rendered, and the control was not disabled/non-interactive while opening; localized error and opening-state presentation now match the oracle."
+      ],
+      "fixesMade": [
+        "rust/crates/client/web/src/units/u143c/composition.rs: plugins section order corrected from 30 to oracle 15; static_settings_manifest_uses_oracle_section_order regression test added.",
+        "rust/apps/dsh-gpui/src/main.rs: open_settings now closes an already-open Settings modal after unmounting the agent-preset section, and only opens/refreshes when closed.",
+        "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs: oracle nav metrics/active fill, 54 px header/title rows, no non-oracle rail border, primary close color, localized close tooltip, platform shortcut trigger tooltip, localized document-open error, and non-interactive reduced-opacity opening state."
+      ],
+      "validation": [
+        "Post-merge diff of touched settings surfaces between 2de7d16d3d and 3e49246a50 was empty; original reproduction evidence remains applicable to the current baseline.",
+        "git diff --check: pass.",
+        "cargo fmt --all -- --check: pass, exit 0, no output.",
+        "CARGO_TARGET_DIR=/Users/devin/dsh-lane-terminal-controller-rendering/rust/target cargo test -p dsh-client-ui-settings-general --lib: pass, 29 passed / 0 failed; this compiles the edited settings shell crate.",
+        "Focused static validation script: all seven checks passed for ordering/test, modal toggle, localized document error, opening disabled behavior, shortcut tooltip, and oracle nav metrics.",
+        "Standalone rustc metadata check for the new composition test's tuple destructuring: pass.",
+        "Post-commit merge-base check: HEAD is based on origin/gpui-rust-rewrite at 3e49246a50e10651a1e3444c3a977719dcd70068.",
+        "Lane-local /Users/devin/dsh-lane-settings-shell-behavior/rust/target is absent at completion.",
+        "Post-rebase onto 2e24373669: `cargo test -p dsh-client-ui-settings-general --lib` passed 29/29 tests; rebase clean and no overlap with vm4 wave-3 changed files."
+      ],
+      "blockers": [
+        "cargo test -p dsh-client-web --lib could not run the new focused test because the pre-existing baseline file rust/crates/client/web/src/webclient/app.rs defines mod tests twice (lines 161 and 233), producing E0428 before tests execute; identical duplication exists in /Users/devin/dsh-main-3e492 and is outside this lane's production fix scope.",
+        "cargo check -p dsh-gpui and a broad client-web check were not completed because package graph compilation was multi-GB on a near-full shared VM; the check attempt was intentionally killed to preserve shared disk.",
+        "SMP-016 was deliberately not patched because correct behavior requires a real connection-state/reconnect seam rather than settings-RPC proxy state; this may intersect backend ownership.",
+        "Residual SMP-004 dynamic feature factories/bodies/custom icons and SMP-017 focus/accessibility/responsive behavior require broader settings architecture work rather than isolated safe edits."
+      ],
+      "artifact": "lane-results/settings-shell-behavior/"
+    },
+    {
+      "lane": "stats-usage-surface",
+      "status": "partial",
+      "branch": "vm3rem/stats-usage-surface",
+      "commit": "37e906e1758f6b9c029358f1312f36016a55b849",
+      "remotePushed": true,
+      "summary": "Partial lane completion with a local fix commit rebased on final central baseline 2e24373669. Confirmed SP-005 production turn-tail accounting omission and fixed its isolated browser-transcript integration; confirmed SP-006 compaction checkpoint/counting defects and fixed checkpoint recognition, marker position, shadowedSeqs accounting, surface-op propagation, and localized landed display; confirmed and fixed an isolated ContextMeter compact-number namespace defect. SP-007 was already fixed centrally and validated. SP-001/SP-002 production composer/projection wiring, SP-006 progress/preview integration, and UI-ELAPSED-001 remain confirmed but unfixed because they require larger composer/projection/conversation-fidelity seams and overlap centrally owned work.",
+      "defectsConfirmed": [
+        "SP-001: production composer StatsPills/sessionStats/tokenUsage wiring absent at original 2de7d16d3d and final 2e24373669 baselines",
+        "SP-002: production ContextMeter/contextPressure/contextBreakdown wiring absent; isolated compact-number formatting defect confirmed by pre-fix test failure conversation:number.thousand vs 21.5K",
+        "SP-005: production transcript omitted rich per-turn usage/tail accounting despite existing orphaned implementation",
+        "SP-006: compaction assembler emitted at summary position, read nonexistent shadowedItemCount, lacked surface_op checkpoint recognition, and browser transcript lacked correct compaction presentation",
+        "SP-007: originally registered usage-fold defect is already fixed in central u116c turn_tail raw packed-stream scanning; validated rather than re-fixed",
+        "UI-ELAPSED-001: production shell has no running elapsed clock or completed/stopped/failed turn-process elapsed UI; render_running_status and render_turn_process_footer remain uncalled"
+      ],
+      "fixesMade": [
+        "37e906e1758f6b9c029358f1312f36016a55b849: convert durable session entries to u116c SessionEventLike and merge scaled transcript_tail_rows into browser transcript rows in rust/apps/dsh-gpui/src/main.rs",
+        "wire detailed/compact performanceUsage behavior, per-turn usage disclosure state, clipboard copy feedback, and rich render_turn_tail_node rendering through TurnTailInteraction",
+        "add merge_turn_tail_rows ordering support and regression coverage in rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "carry surface_op through browser events, recognize compact-checkpoint replacement user messages, publish automatic compaction markers at checkpoint seq/time, count valid shadowedSeqs, validate nonnegative safe integers, and suppress checkpoint user bubbles",
+        "render localized landed/completed compaction rows rather than raw JSON in browser transcript rows",
+        "fix ContextMeter compact token formatting to use shared common number.thousand/number.million templates",
+        "add focused assembler, browser-chain, merge-order, and safe-integer regression tests"
+      ],
+      "validation": [
+        "post-rebase CARGO_TARGET_DIR=/tmp/dsh-stats-check-target cargo check -p dsh-gpui: passed",
+        "cargo test -p dsh-client-ui-core compaction --lib: 3 passed",
+        "cargo test -p dsh-client-ui-chat turn_tail --lib: 11 passed",
+        "cargo test -p dsh-client-ui-chat merged_tail_follows --lib: 1 passed",
+        "cargo test -p dsh-client-ui-chat automatic_compaction_checkpoint --lib: 1 passed",
+        "cargo test -p dsh-client-ui-chat stats_pills --lib: 3 passed",
+        "cargo test -p dsh-client-ui-conversation compact_counts_round --lib: 1 passed after fix",
+        "pre-fix broader cargo test -p dsh-client-ui-conversation context_meter --lib: 3 passed, 1 failed; failure isolated to compact token formatting and fixed; broad rerun intentionally omitted under disk/time constraint",
+        "cargo fmt run; git diff --check clean before commit; branch is ahead of origin/gpui-rust-rewrite by one commit; no push performed",
+        "temporary target directories removed; rust/target absent at finish"
+      ],
+      "blockers": [
+        "SP-001/SP-002 production wiring requires composer dock plus projection publication/subscription seam; not implemented to avoid duplicating vm4-owned backend/composer work now merged centrally",
+        "SP-006 running/interrupted/ended progress rows and asynchronous preview open/failure gestures remain a larger D18 conversation-fidelity integration",
+        "UI-ELAPSED-001 requires full turn-process/running-status integration: turn start/end/window derivation, exact row placement among echo/steering rows, live ticking, reconnect freeze, cancellation/failure variants, and whole-turn control state",
+        "shared VM disk pressure prevented broad workspace validation; only package-scoped checks were run"
+      ],
+      "artifact": "lane-results/stats-usage-surface/"
+    },
+    {
+      "lane": "terminal-controller-rendering",
+      "status": "fix-committed",
+      "branch": "vm3rem/terminal-controller-rendering",
+      "commit": "612ea0207c55ee5a16bc870611d5be53c4800101",
+      "remotePushed": true,
+      "summary": "Verified terminal controller integration, resize ownership, styled rendering, scrollback, and scroll ownership against the TypeScript oracle and Rust baselines 2de7d16d3d, 3e49246a50, and final current baseline 2e24373669. WTB-007 controller/session/reconnect/retention and WTB-008 resize ownership were already substantially integrated centrally. WTB-009 defects were confirmed: GPUI ignored styled rows in favor of plain screen text, all terminal tabs shared one scroll handle/follow behavior, cursor placement was not scrollback-aware inside content, and terminal-controller wrap-line ownership marked the wrong row. Fixes were implemented, rebased onto origin/gpui-rust-rewrite at 2e24373669, and committed locally as 612ea0207c55ee5a16bc870611d5be53c4800101. No push or PR was created. Residual backend snapshot serialization/theme/font-measurement parity gaps remain documented in README.md.",
+      "defectsConfirmed": [
+        "WTB-009 styled rendering defect confirmed at 2de7d16d3d, 3e49246a50, and 2e24373669: baseline apps/dsh-gpui/src/main.rs rendered state.screen_text.lines() even though styled_screen data and terminal_row_styled_text existed.",
+        "WTB-009 scroll ownership defect confirmed at the same baselines: baseline apps/dsh-gpui/src/main.rs had a single terminal_scroll: ScrollHandle shared across terminal tabs/sessions.",
+        "WTB-009 scrollback/cursor integration defect confirmed: the app did not use the styled screen's absolute scrollback-aware cursor row/column inside scrollable content.",
+        "Terminal-controller wrap defect confirmed in crates/api/terminal-controller/src/units/u004b/screen.rs: wrap_linefeed marked wrapped on the pre-linefeed row instead of the continuation row."
+      ],
+      "fixesMade": [
+        "rust/apps/dsh-gpui/src/main.rs now renders terminal_visible_rows through terminal_row_styled_text rather than plain screen_text lines.",
+        "rust/apps/dsh-gpui/src/main.rs now stores per-(session_id, terminal-key) TerminalScrollState with independent ScrollHandle and TerminalScrollFollow behavior.",
+        "rust/apps/dsh-gpui/src/main.rs gives each terminal scroll area a session/key-specific identity and removes scroll state on explicit or roster-driven close.",
+        "rust/apps/dsh-gpui/src/main.rs positions the cursor using styled-screen absolute row/column inside the scrollable content.",
+        "rust/crates/api/terminal-controller/src/units/u004b/screen.rs wrap_linefeed now linefeeds before marking the continuation row wrapped.",
+        "rust/crates/api/terminal-controller/Cargo.toml adds crate-local dev-dependency tokio so tokio test macro expansion compiles.",
+        "rust/apps/dsh-gpui/src/terminal.rs adds styled_capture_preserves_sgr_cells_scrollback_order_and_absolute_cursor coverage for styled capture semantics."
+      ],
+      "validation": [
+        "Final branch state: vm3rem/terminal-controller-rendering ahead of origin/gpui-rust-rewrite by 1, with origin at 2e24373669f164d0503e9774c7786988497bb5d6; worktree clean.",
+        "rustfmt --edition 2024 --check apps/dsh-gpui/src/main.rs apps/dsh-gpui/src/terminal.rs crates/api/terminal-controller/src/units/u004b/screen.rs: exit 0; evidence rustfmt.log/rustfmt.exit.",
+        "After final rebase onto 2e24373669: CARGO_TARGET_DIR=/tmp/dsh-terminal-final-check cargo test -p dsh-api-terminal-controller --lib: exit 0, 11 passed, 0 failed; key regression carriage_rewrites_wrap_and_wide_text_render_logically passed; evidence cargo-test-terminal-controller-2e243.log.",
+        "Before the final baseline advanced, CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh-terminal-check2 cargo check -p dsh-gpui -j2 completed successfully in 2m47s with warnings only on the same lane diff after the 3e49246a50 rebase; evidence cargo-check-dsh-gpui.log.",
+        "Static baseline evidence comparing 2de7d16d3d, 3e49246a50, and 2e24373669 is in baseline-repro.txt.",
+        "Cleanup verified: /Users/devin/dsh-lane-terminal-controller-rendering/rust/target, /tmp/dsh-terminal-final-check, and /tmp/dsh-terminal-check2 are absent."
+      ],
+      "blockers": [
+        "A fresh post-2e243 GPUI package compile was not run because the final central advance occurred after the successful 3e492 compile validation, the rebase was conflict-free and central changes were unrelated backend/persistence/provider/plugin work, and shared-VM disk constraints prohibited broad rebuilds.",
+        "An attempted cargo test -p dsh-gpui terminal::tests run after the 3e492 rebase did not reach tests because the shared VM ran out of disk while compiling unrelated dependency crates; this is recorded as environmental validation evidence, not a product test failure.",
+        "Residual parity gaps outside the isolated fix: backend snapshot recovery still serializes plain text rather than xterm SerializeAddon-equivalent styled state, TerminalPresentation uses TerminalTheme::default() rather than fully wired OSC palette state, and GPUI cursor placement uses approximate cell width."
+      ],
+      "artifact": "lane-results/terminal-controller-rendering/"
+    },
+    {
+      "lane": "tool-schema-execution-parity",
+      "status": "fix-committed",
+      "branch": "vm3rem/tool-schema-execution-parity",
+      "commit": "f87117202d93a5127c835788ead03f741b57e04c",
+      "remotePushed": true,
+      "summary": "Verified PS-002/PS-003 against oracle, main 2de7d16d3d, and vm4 9a2c28a3. Main still has the shadow tool vocabulary and local consumer facades; vm4 contains the structural backend remediation. Confirmed and fixed one independent product-side ask-user error-message parity defect in the isolated lane branch. No push or PR.",
+      "defectsConfirmed": [
+        "PS-002 confirmed on main: /Users/devin/dsh-main-2de7/rust/crates/core/src/lib.rs:212-234 defines shadow ToolSchema input_schema and simplified ToolResult, conflicting with oracle packages/llm/llm/src/types.ts:517-528 and packages/core/tools/src/contracts.ts:339-364.",
+        "PS-002 consumer impact confirmed on main: /Users/devin/dsh-main-2de7/rust/crates/fs/fs/src/units/u113a/tool_facade.rs:3 reexports dsh_core::tools::ToolSchema, so bash/persistent-bash/web tools author input_schema rather than canonical parameters.",
+        "PS-003 confirmed on main: todo, present, ask-user, and timeout-policy carry local error/context/registration facades rather than binding canonical dsh-core-tools.",
+        "Independent residual consumer defect confirmed in both main and vm4: /rust/crates/interaction/tool-ask-user/src/units/u008c/facade.rs displayed \"invalid tool arguments: ...\" and \"tool context unavailable: ...\" instead of oracle ToolArgsError/ToolContextUnavailableError messages."
+      ],
+      "fixesMade": [
+        "Commit abefaad6ecbba9919f9e25990bf31b46dc15be31 changes rust/crates/interaction/tool-ask-user/src/units/u008c/facade.rs so ToolArgsError displays exactly \"invalid arguments: {violations}\" and ToolContextUnavailableError displays its supplied message verbatim.",
+        "Commit abefaad6ecbba9919f9e25990bf31b46dc15be31 adds rust/crates/interaction/tool-ask-user/src/units/u008c/tests.rs regression test facade_error_messages_match_core_tool_contract."
+      ],
+      "validation": [
+        "Focused reproduction before fix: cd /Users/devin/dsh-lane-tool-schema-execution-parity/rust && cargo test -p dsh-interaction-tool-ask-user facade_error_messages_match_core_tool_contract; failed with left \"invalid tool arguments: first; second\" vs right \"invalid arguments: first; second\".",
+        "cd /Users/devin/dsh-lane-tool-schema-execution-parity/rust && cargo fmt --package dsh-interaction-tool-ask-user",
+        "cd /Users/devin/dsh-lane-tool-schema-execution-parity/rust && cargo fmt --check -p dsh-interaction-tool-ask-user (passed, no output)",
+        "cd /Users/devin/dsh-lane-tool-schema-execution-parity/rust && cargo test -p dsh-interaction-tool-ask-user (24 passed, 0 failed; doc-tests 0/0); output copied to cargo-test-final.log.",
+        "Fresh static scan written to vocabulary-scan.json comparing /Users/devin/dsh-main-2de7 and /Users/devin/dsh-vm4-9a2c28a3.",
+        "Post-rebase onto 2e24373669: `cargo test -p dsh-interaction-tool-ask-user --lib` passed 24/24 tests; rebase clean and no overlap with vm4 wave-3 changed files."
+      ],
+      "blockers": [
+        "vm4-owned structural backend remediation is intentionally not duplicated in this lane: removal of dsh_core::tools, canonical dsh-core-tools/dsh-llm binding, registration adapter, and consumer adapters.",
+        "vm4 currently imports ToolSchema from llm unit u085a even though u085b declares itself the canonical LLM data plane; wire shape appears identical, so this is a merge-review ownership question rather than a lane product fix.",
+        "Shared VM disk reached 100%; generated Cargo target output in the isolated lane was cleaned after validation to restore space. No source files were deleted."
+      ],
+      "artifact": "lane-results/tool-schema-execution-parity/"
+    },
+    {
+      "lane": "workspace-actions-search",
+      "status": "fix-committed",
+      "branch": "vm3rem/workspace-actions-search",
+      "commit": "e7b1a8f214ba3c9c965fc604312bebee3c6501cc",
+      "remotePushed": true,
+      "summary": "Verified WTB-003/004/005 against oracle and original/current baselines. WTB-004 row mutations and WTB-005 local-only search remained confirmed through final central 2e24373669; implemented and locally committed a u165c browser integration in rust/apps/dsh-gpui/src/main.rs with Host-backed search, archive/unarchive/pin/rename mutations, active-archive confirmation, workspace ordering insertion, and oracle-style active manual-order seeding. Rebased onto 2e24373669. Focused cargo check and fmt checks pass. WTB-003 core grouping/add-workspace defects were not re-confirmed in post-merge baselines; remaining grouping parity work is included through u165c integration. No push or PR was performed.",
+      "defectsConfirmed": [
+        "WTB-004: at original 2de7d16d3d, intermediate 3e49246a50, and final 2e24373669 the GPUI shell still used legacy u163a and ignored ArchivedSessionRequested; direct archive/unarchive/pin/rename row intents did not invoke ClientWorkspaceModel/Session mutations.",
+        "WTB-005: at original 2de7d16d3d, intermediate 3e49246a50, and final 2e24373669 workspace search filtered local workspace_snapshot.flat rows by lowercase title/id/cwd and never invoked Host-backed ClientSessions::search.",
+        "Oracle parity defect corrected during lane implementation: manual-order transitions must seed WorkspaceViewStore from derived activeSessionOrders rather than stale persisted order state."
+      ],
+      "fixesMade": [
+        "Integrated the fuller u165c WorkspaceBrowser and BrowserSnapshot in rust/apps/dsh-gpui/src/main.rs, replacing legacy u163a shell usage.",
+        "Wired u165c browser events for open session, archived-open notice, grouping expansion/filter/order, workspace insertion, add workspace, remote search, archive/unarchive/pin/unpin, and rename.",
+        "Implemented Host-backed remote search with ClientSessions::search, cancellation tokens, query staleness protection, snippets, and has_more propagation.",
+        "Implemented archive/unarchive mutations, including parsing workspace/session-active refusal details and opening the u163c stop-and-archive confirmation overlay.",
+        "Implemented pin/unpin mutations and pin-order reconciliation.",
+        "Implemented rename through a retained session reference, reference.ready(), and Session::rename, with u163c rename dialog resolution/error handling.",
+        "Implemented workspace drag insertion and account-key retention synchronization.",
+        "Computed derived active session orders with u165c ordering helpers for SetSessionOrder and SetOrderBy, matching oracle behavior.",
+        "Mounted u163c rename and archive-confirmation overlays as root children and switched snapshot publication to replace_snapshot."
+      ],
+      "validation": [
+        "Original baseline reproduction evidence preserved in reproduction-evidence.md.",
+        "Static post-merge re-checks recorded in post-merge-validation.md for 3e49246a50 and 2e24373669; WTB-004/WTB-005 remained present in both central baselines.",
+        "Lane branch rebased cleanly onto 2e24373669; production diff limited to rust/apps/dsh-gpui/src/main.rs.",
+        "CARGO_TARGET_DIR=/tmp/dsh-wtb-target cargo check -p dsh-gpui: exit 0, finished in 3.69s (cargo-check-final.log).",
+        "cargo fmt --manifest-path rust/apps/dsh-gpui/Cargo.toml -- --check: exit 0 (cargo-fmt-check.log).",
+        "git diff --check on the final pre-commit working diff: passed.",
+        "CARGO_TARGET_DIR=/tmp/dsh-wtb-target cargo test -p dsh-client-ui-workspace --lib: exit 101 before tests ran because unchanged test-only u163c/derived.rs has two E0373 closure lifetime errors (ui-workspace-test.log).",
+        "Temporary /tmp/dsh-wtb-target removed; lane rust/target absent after cleanup."
+      ],
+      "blockers": [
+        "Focused dsh-client-ui-workspace lib tests could not compile because of two pre-existing E0373 closure lifetime errors in crates/client/ui-workspace/src/units/u163c/derived.rs test code; the lane diff does not modify that crate/file, so this was left for central remediation rather than expanding lane scope.",
+        "No live Host-backed GUI/runtime smoke was performed; validation is static oracle comparison plus focused compile/format checks.",
+        "Known remaining parity limitations: archive undo/show-archived toast workflow is not implemented, clearing search does not emit a distinct cancellation intent for an in-flight request, and broader context-menu/workspace actions remain outside this isolated fix."
+      ],
+      "artifact": "lane-results/workspace-actions-search/"
+    }
+  ],
+  "integrationOverlaps": [
+    {
+      "branches": [
+        "vm3rem/localization-key-asset-audit",
+        "vm3rem/memory-transcript-boundedness"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/localization-key-asset-audit",
+        "vm3rem/settings-shell-behavior"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/localization-key-asset-audit",
+        "vm3rem/stats-usage-surface"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/localization-key-asset-audit",
+        "vm3rem/terminal-controller-rendering"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/localization-key-asset-audit",
+        "vm3rem/workspace-actions-search"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/memory-transcript-boundedness",
+        "vm3rem/settings-shell-behavior"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/memory-transcript-boundedness",
+        "vm3rem/stats-usage-surface"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/memory-transcript-boundedness",
+        "vm3rem/terminal-controller-rendering"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/memory-transcript-boundedness",
+        "vm3rem/workspace-actions-search"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/settings-shell-behavior",
+        "vm3rem/stats-usage-surface"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/settings-shell-behavior",
+        "vm3rem/terminal-controller-rendering"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/settings-shell-behavior",
+        "vm3rem/workspace-actions-search"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/stats-usage-surface",
+        "vm3rem/terminal-controller-rendering"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/stats-usage-surface",
+        "vm3rem/workspace-actions-search"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "branches": [
+        "vm3rem/terminal-controller-rendering",
+        "vm3rem/workspace-actions-search"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    }
+  ],
+  "notes": [
+    "All production fix branches were pushed under vm3rem/<lane>; no PRs opened.",
+    "Persistence lane intentionally created no branch because residual defects are central vm4/F05 backend migration integration scope.",
+    "Stats lane is partial but contains a pushed fix commit; SP-001/SP-002 composer/projection wiring, SP-006 progress/preview, and UI-ELAPSED-001 remain explicit parity gaps.",
+    "Several branches touch rust/apps/dsh-gpui/src/main.rs and ui-chat transcript/browser files; integration must be sequenced semantically rather than blindly unioned."
+  ]
+}

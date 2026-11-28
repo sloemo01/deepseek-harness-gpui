@@ -1,0 +1,308 @@
+diff --git a/rust/Cargo.lock b/rust/Cargo.lock
+index 34759d90..59587aa2 100644
+--- a/rust/Cargo.lock
++++ b/rust/Cargo.lock
+@@ -1936,6 +1936,7 @@ name = "dsh-api-terminal-controller"
+ version = "0.0.0"
+ dependencies = [
+  "dsh-prelude",
++ "tokio",
+ ]
+ 
+ [[package]]
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 88a8fc66..b06ef2ba 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -99,8 +99,9 @@ use dsh_client_ui_sidebar_right::units::u161a::{
+     occurrence_key, open_tab,
+ };
+ use dsh_client_ui_sidebar_terminal::units::u168c::{
+-    TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, status_locale_key,
+-    terminal_copy, terminal_status,
++    TerminalPhase, TerminalProcessState, TerminalScrollFollow, TerminalStatus, fit_grid,
++    status_locale_key, terminal_copy, terminal_row_styled_text, terminal_status,
++    terminal_visible_rows,
+ };
+ use dsh_client_ui_theme::units::u138a::locales::t as theme_copy;
+ use dsh_client_ui_workflow_run::units::u156c::{SessionId, SubagentAddress, WorkflowRunPanel};
+@@ -148,6 +149,20 @@ use workspace_files::{
+     open_target_path,
+ };
+ 
++struct TerminalScrollState {
++    handle: ScrollHandle,
++    follow: TerminalScrollFollow,
++}
++
++impl Default for TerminalScrollState {
++    fn default() -> Self {
++        Self {
++            handle: ScrollHandle::new(),
++            follow: TerminalScrollFollow::default(),
++        }
++    }
++}
++
+ actions!(
+     dsh,
+     [
+@@ -864,7 +879,7 @@ struct HarnessShell {
+     terminal_shells_requested: bool,
+     terminal_selected_shell: Option<String>,
+     terminal_error: Option<String>,
+-    terminal_scroll: ScrollHandle,
++    terminal_scrolls: HashMap<(String, String), TerminalScrollState>,
+     terminal_pump_started: bool,
+     runtime: Entity<ChatRuntime>,
+     runtime_revision: u64,
+@@ -1224,7 +1239,7 @@ impl HarnessShell {
+             terminal_shells_requested: false,
+             terminal_selected_shell: None,
+             terminal_error: None,
+-            terminal_scroll: ScrollHandle::new(),
++            terminal_scrolls: HashMap::new(),
+             terminal_pump_started: false,
+             runtime,
+             runtime_revision: 0,
+@@ -3188,6 +3203,8 @@ impl HarnessShell {
+         }
+         self.terminal_presentations
+             .remove(&(session.clone(), key.to_owned()));
++        self.terminal_scrolls
++            .remove(&(session.clone(), key.to_owned()));
+         self.terminal_views.remove(&(session, key.to_owned()));
+         self.terminal_sidebar.close(key);
+         self.sync_terminal_retention();
+@@ -3348,6 +3365,8 @@ impl HarnessShell {
+                 self.terminal_views.remove(&(session.clone(), key.clone()));
+                 self.terminal_presentations
+                     .remove(&(session.clone(), key.clone()));
++                self.terminal_scrolls
++                    .remove(&(session.clone(), key.clone()));
+             }
+         }
+ 
+@@ -3983,7 +4002,11 @@ impl HarnessShell {
+                 view.resize(cols as usize, rows as usize);
+             }
+             let projected = presentation.view_state(&host_state);
+-            let cursor = presentation.cursor();
++            let cursor = (
++                projected.styled_screen.cursor_row,
++                projected.styled_screen.cursor_col,
++                projected.styled_screen.cursor_hidden,
++            );
+             (key, view, projected, cursor)
+         });
+ 
+@@ -4114,7 +4137,7 @@ impl HarnessShell {
+         );
+ 
+         let mut body = div().flex().flex_col().flex_1().min_h_0();
+-        if let Some((_key, view, state, (cursor_row, cursor_col, cursor_hidden))) = active {
++        if let Some((key, view, state, (cursor_row, cursor_col, cursor_hidden))) = active {
+             let status = terminal_status(&state);
+             let ended = matches!(
+                 status,
+@@ -4230,26 +4253,48 @@ impl HarnessShell {
+                 }
+                 body = body.child(row);
+             }
+-            let lines: Vec<String> = if state.screen_text.is_empty() {
+-                vec![String::new()]
+-            } else {
+-                state.screen_text.lines().map(str::to_owned).collect()
+-            };
++            let scroll_key = (self.terminal_sidebar.session_id.clone(), key.clone());
++            let scroll_state = self.terminal_scrolls.entry(scroll_key).or_default();
++            let scroll_top = -f32::from(scroll_state.handle.offset().y);
++            let scroll_bottom = f32::from(scroll_state.handle.max_offset().height);
++            scroll_state.follow.observe(scroll_top, scroll_bottom);
++            if scroll_state.follow.following {
++                scroll_state.handle.scroll_to_bottom();
++            }
++            let terminal_scroll = scroll_state.handle.clone();
+             let focused = self.terminal_focus.is_focused(window);
+-            let screen_lines = div()
+-                .flex()
+-                .flex_col()
+-                .min_w_0()
+-                .children(lines.into_iter().map(|line| {
++            let cursor_visible = focused
++                && state.process_state == Some(TerminalProcessState::Running)
++                && !cursor_hidden;
++            let mut screen_lines = div().flex().flex_col().min_w_0().relative().children(
++                terminal_visible_rows(&state.styled_screen)
++                    .iter()
++                    .map(|row| {
++                        div()
++                            .h(px(18.0))
++                            .whitespace_nowrap()
++                            .child(terminal_row_styled_text(
++                                row,
++                                &state.theme,
++                                p.alias_label_primary,
++                                p.alias_bg_layer_1,
++                            ))
++                            .into_any_element()
++                    }),
++            );
++            if cursor_visible {
++                screen_lines = screen_lines.child(
+                     div()
+-                        .h(px(18.0))
+-                        .whitespace_nowrap()
+-                        .child(if line.is_empty() {
+-                            SharedString::from(" ")
+-                        } else {
+-                            SharedString::from(line)
+-                        })
+-                }));
++                        .absolute()
++                        .left(px(cursor_col as f32 * 7.8))
++                        .top(px(cursor_row as f32 * 18.0))
++                        .w(px(8.0))
++                        .h(px(17.0))
++                        .rounded(px(1.0))
++                        .bg(p.alias_state_business_primary)
++                        .opacity(0.75),
++                );
++            }
+             body = body.child(
+                 div()
+                     .id("terminal-screen")
+@@ -4280,27 +4325,12 @@ impl HarnessShell {
+                         }),
+                     )
+                     .relative()
+-                    .when(
+-                        focused
+-                            && state.process_state == Some(TerminalProcessState::Running)
+-                            && !cursor_hidden,
+-                        |this| {
+-                            this.child(
+-                                div()
+-                                    .absolute()
+-                                    .left(px(8.0 + f32::from(cursor_col) * 7.8))
+-                                    .top(px(8.0 + f32::from(cursor_row) * 18.0))
+-                                    .w(px(8.0))
+-                                    .h(px(17.0))
+-                                    .rounded(px(1.0))
+-                                    .bg(p.alias_state_business_primary)
+-                                    .opacity(0.75),
+-                            )
+-                        },
+-                    )
+                     .child(scroll_area(
+-                        "terminal-scroll",
+-                        &self.terminal_scroll,
++                        SharedString::from(format!(
++                            "terminal-scroll-{}-{key}",
++                            self.terminal_sidebar.session_id
++                        )),
++                        &terminal_scroll,
+                         Elevation::L1,
+                         screen_lines,
+                         cx,
+diff --git a/rust/apps/dsh-gpui/src/terminal.rs b/rust/apps/dsh-gpui/src/terminal.rs
+index 96ffb10b..7f26765d 100644
+--- a/rust/apps/dsh-gpui/src/terminal.rs
++++ b/rust/apps/dsh-gpui/src/terminal.rs
+@@ -364,6 +364,67 @@ impl TerminalPresentation {
+ mod tests {
+     use super::*;
+ 
++    fn row_text(row: &TerminalRow) -> String {
++        row.cells
++            .iter()
++            .filter(|cell| !cell.continuation)
++            .map(|cell| {
++                if cell.text.is_empty() {
++                    " ".to_owned()
++                } else {
++                    cell.text.clone()
++                }
++            })
++            .collect::<String>()
++            .trim_end()
++            .to_owned()
++    }
++
++    #[test]
++    fn styled_capture_preserves_sgr_cells_scrollback_order_and_absolute_cursor() {
++        let mut emulator = parser(12, 3, 8);
++        emulator.process(b"\x1b[31mred\x1b[0m\r\n");
++        for index in 0..6 {
++            emulator.process(format!("line{index}\r\n").as_bytes());
++        }
++
++        let screen = capture_styled_screen(&mut emulator);
++        assert!(screen.scrollback_len > 0);
++        let texts: Vec<String> = screen.rows.iter().map(row_text).collect();
++        let red = texts.iter().position(|text| text.starts_with("red"));
++        let line_zero = texts.iter().position(|text| text.starts_with("line0"));
++        let line_five = texts.iter().position(|text| text.starts_with("line5"));
++        assert!(red < line_zero && line_zero < line_five, "{texts:?}");
++        let red_row = &screen.rows[red.expect("red scrollback row")];
++        assert!(red_row.cells.iter().any(|cell| {
++            cell.text == "r" && cell.style.foreground == TerminalCellColor::Indexed { index: 1 }
++        }));
++        let red_letters: Vec<_> = red_row
++            .cells
++            .iter()
++            .filter(|cell| !cell.text.is_empty())
++            .take(3)
++            .collect();
++        assert_eq!(
++            red_letters
++                .iter()
++                .map(|cell| cell.text.as_str())
++                .collect::<String>(),
++            "red"
++        );
++        assert!(
++            red_letters
++                .iter()
++                .all(|cell| { cell.style.foreground == TerminalCellColor::Indexed { index: 1 } })
++        );
++
++        let (viewport_cursor_row, _) = emulator.screen().cursor_position();
++        assert_eq!(
++            screen.cursor_row,
++            screen.scrollback_len + usize::from(viewport_cursor_row)
++        );
++    }
++
+     #[test]
+     fn file_storage_round_trips_shell_preference_records() {
+         let directory = std::env::temp_dir().join(format!(
+diff --git a/rust/crates/api/terminal-controller/Cargo.toml b/rust/crates/api/terminal-controller/Cargo.toml
+index bf6316c8..85bdc52a 100644
+--- a/rust/crates/api/terminal-controller/Cargo.toml
++++ b/rust/crates/api/terminal-controller/Cargo.toml
+@@ -7,3 +7,6 @@ publish = false
+ 
+ [dependencies]
+ dsh-prelude = { path = "../../prelude" }
++
++[dev-dependencies]
++tokio = { workspace = true }
+diff --git a/rust/crates/api/terminal-controller/src/units/u004b/screen.rs b/rust/crates/api/terminal-controller/src/units/u004b/screen.rs
+index a0c8433d..78e09a6f 100644
+--- a/rust/crates/api/terminal-controller/src/units/u004b/screen.rs
++++ b/rust/crates/api/terminal-controller/src/units/u004b/screen.rs
+@@ -663,12 +663,12 @@ impl TerminalEmulator {
+     }
+ 
+     fn wrap_linefeed(&mut self) {
++        self.linefeed();
+         let viewport_start = self.state().rows.len().saturating_sub(self.rows);
+         let row = viewport_start + self.state().cursor_y;
+         if let Some(line) = self.state_mut().rows.get_mut(row) {
+             line.wrapped = true;
+         }
+-        self.linefeed();
+         self.state_mut().cursor_x = 0;
+     }
+ 

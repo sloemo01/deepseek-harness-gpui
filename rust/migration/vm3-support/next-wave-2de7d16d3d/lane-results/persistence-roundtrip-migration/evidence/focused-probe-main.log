@@ -1,0 +1,75 @@
+    Updating crates.io index
+     Locking 111 packages to highest Rust 1.99.0 compatible versions
+      Adding generic-array v0.14.7 (available: v0.14.9)
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/prelude)
+   Compiling dsh-core v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/core)
+   Compiling dsh-session-session-format v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-format)
+   Compiling dsh-session-session-persistence v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-persistence)
+   Compiling dsh-session-session-format-v1-to-v2 v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-format-v1-to-v2)
+   Compiling dsh-session-session-persistence-jsonl v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-persistence-jsonl)
+   Compiling dsh-session-session-format-v3-to-v4 v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-format-v3-to-v4)
+   Compiling dsh-session-session-persistence-sqlite v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-persistence-sqlite)
+   Compiling persistence-roundtrip-probe v0.0.0 (/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration/harness)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.13s
+     Running `dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration/target/debug/persistence-roundtrip-probe`
+{
+  "base": "/var/folders/jj/fwmm45ns4dz80954vdr61l2w0000gn/T/dsh-persistence-probe-root-15586-1795854583169458000",
+  "jsonl": {
+    "Ok": {
+      "forkInheritedEventCount": 2,
+      "forkSeqsAfterReopen": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "forkSeqsAtCreate": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "parentSeqsAfterResume": [
+        0,
+        1,
+        2
+      ],
+      "roundtripOk": true
+    }
+  },
+  "jsonlHistoricalGeneration": {
+    "Ok": {
+      "headerOnlyMigrationRequired": true,
+      "listFormatStatuses": [
+        "MigrationRequired"
+      ],
+      "migrationRefused": true,
+      "openError": "session \"legacy-v3\" uses log format v3, older than the supported v4, and this build ships no upgrade path for it; historical migration requires the Session format catalog integration hook (raw log: /var/folders/jj/fwmm45ns4dz80954vdr61l2w0000gn/T/dsh-persistence-probe-root-15586-1795854583169458000/historical/_no-cwd/legacy-v3/session.v3.jsonl)",
+      "statFormatStatus": "MigrationRequired"
+    }
+  },
+  "sqlite": {
+    "Ok": {
+      "forkInheritedEventCount": 2,
+      "forkSeqsAfterReopen": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "forkSeqsAtCreate": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "listCount": 2,
+      "parentSeqsAfterResume": [
+        0,
+        1,
+        2
+      ],
+      "roundtripOk": true
+    }
+  }
+}

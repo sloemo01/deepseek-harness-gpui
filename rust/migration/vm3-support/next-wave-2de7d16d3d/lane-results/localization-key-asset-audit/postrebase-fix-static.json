@@ -1,0 +1,51 @@
+{
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "keys": [
+      "developerTools.description",
+      "developerTools.title",
+      "general.nav"
+    ],
+    "missing": [],
+    "legacy_literals": []
+  },
+  "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs": {
+    "keys": [
+      "connection.connected",
+      "connection.connecting",
+      "connection.error",
+      "desktop.channel.title",
+      "developerTools.description",
+      "developerTools.title",
+      "general.currentVersion",
+      "hostRelease.description",
+      "hostRelease.later",
+      "hostRelease.reload",
+      "hostRelease.title",
+      "openDocument",
+      "title",
+      "trigger"
+    ],
+    "missing": [],
+    "legacy_literals": []
+  },
+  "dynamic_channel_keys": {
+    "desktop.channel.stable": true,
+    "desktop.channel.nightly": true,
+    "desktop.channel.title": true
+  },
+  "duplicate_pair": [
+    {
+      "path": "rust/crates/client/ui-core/src/locale/generated.rs",
+      "size": 2843070,
+      "sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2"
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/generated/locales.rs",
+      "size": 183,
+      "sha256": "9e258403d3392833b4b823459a010d672b8c7dcd634b03402e0cb711d8377a1b"
+    }
+  ],
+  "chat_locale_data_first": "//! Compatibility re-exports for the canonical chat dictionary tables.",
+  "chat_locale_data_declared": true,
+  "prelude_generated_public": true
+}

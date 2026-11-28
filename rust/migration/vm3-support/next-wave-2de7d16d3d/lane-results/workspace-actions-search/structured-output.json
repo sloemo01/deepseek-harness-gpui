@@ -1,0 +1,38 @@
+{
+  "summary": "Verified WTB-003/004/005 against oracle and original/current baselines. WTB-004 row mutations and WTB-005 local-only search remained confirmed through final central 2e24373669; implemented and locally committed a u165c browser integration in rust/apps/dsh-gpui/src/main.rs with Host-backed search, archive/unarchive/pin/rename mutations, active-archive confirmation, workspace ordering insertion, and oracle-style active manual-order seeding. Rebased onto 2e24373669. Focused cargo check and fmt checks pass. WTB-003 core grouping/add-workspace defects were not re-confirmed in post-merge baselines; remaining grouping parity work is included through u165c integration. No push or PR was performed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/workspace-actions-search",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "WTB-004: at original 2de7d16d3d, intermediate 3e49246a50, and final 2e24373669 the GPUI shell still used legacy u163a and ignored ArchivedSessionRequested; direct archive/unarchive/pin/rename row intents did not invoke ClientWorkspaceModel/Session mutations.",
+    "WTB-005: at original 2de7d16d3d, intermediate 3e49246a50, and final 2e24373669 workspace search filtered local workspace_snapshot.flat rows by lowercase title/id/cwd and never invoked Host-backed ClientSessions::search.",
+    "Oracle parity defect corrected during lane implementation: manual-order transitions must seed WorkspaceViewStore from derived activeSessionOrders rather than stale persisted order state."
+  ],
+  "fixes_made": [
+    "Integrated the fuller u165c WorkspaceBrowser and BrowserSnapshot in rust/apps/dsh-gpui/src/main.rs, replacing legacy u163a shell usage.",
+    "Wired u165c browser events for open session, archived-open notice, grouping expansion/filter/order, workspace insertion, add workspace, remote search, archive/unarchive/pin/unpin, and rename.",
+    "Implemented Host-backed remote search with ClientSessions::search, cancellation tokens, query staleness protection, snippets, and has_more propagation.",
+    "Implemented archive/unarchive mutations, including parsing workspace/session-active refusal details and opening the u163c stop-and-archive confirmation overlay.",
+    "Implemented pin/unpin mutations and pin-order reconciliation.",
+    "Implemented rename through a retained session reference, reference.ready(), and Session::rename, with u163c rename dialog resolution/error handling.",
+    "Implemented workspace drag insertion and account-key retention synchronization.",
+    "Computed derived active session orders with u165c ordering helpers for SetSessionOrder and SetOrderBy, matching oracle behavior.",
+    "Mounted u163c rename and archive-confirmation overlays as root children and switched snapshot publication to replace_snapshot."
+  ],
+  "branch": "vm3rem/workspace-actions-search",
+  "commit": "e7b1a8f214ba3c9c965fc604312bebee3c6501cc",
+  "validation": [
+    "Original baseline reproduction evidence preserved in reproduction-evidence.md.",
+    "Static post-merge re-checks recorded in post-merge-validation.md for 3e49246a50 and 2e24373669; WTB-004/WTB-005 remained present in both central baselines.",
+    "Lane branch rebased cleanly onto 2e24373669; production diff limited to rust/apps/dsh-gpui/src/main.rs.",
+    "CARGO_TARGET_DIR=/tmp/dsh-wtb-target cargo check -p dsh-gpui: exit 0, finished in 3.69s (cargo-check-final.log).",
+    "cargo fmt --manifest-path rust/apps/dsh-gpui/Cargo.toml -- --check: exit 0 (cargo-fmt-check.log).",
+    "git diff --check on the final pre-commit working diff: passed.",
+    "CARGO_TARGET_DIR=/tmp/dsh-wtb-target cargo test -p dsh-client-ui-workspace --lib: exit 101 before tests ran because unchanged test-only u163c/derived.rs has two E0373 closure lifetime errors (ui-workspace-test.log).",
+    "Temporary /tmp/dsh-wtb-target removed; lane rust/target absent after cleanup."
+  ],
+  "blockers": [
+    "Focused dsh-client-ui-workspace lib tests could not compile because of two pre-existing E0373 closure lifetime errors in crates/client/ui-workspace/src/units/u163c/derived.rs test code; the lane diff does not modify that crate/file, so this was left for central remediation rather than expanding lane scope.",
+    "No live Host-backed GUI/runtime smoke was performed; validation is static oracle comparison plus focused compile/format checks.",
+    "Known remaining parity limitations: archive undo/show-archived toast workflow is not implemented, clearing search does not emit a distinct cancellation intent for an in-flight request, and broader context-menu/workspace actions remain outside this isolated fix."
+  ]
+}

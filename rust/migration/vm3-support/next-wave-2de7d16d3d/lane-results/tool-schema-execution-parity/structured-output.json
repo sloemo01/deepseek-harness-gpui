@@ -1,0 +1,33 @@
+{
+  "summary": "Verified PS-002/PS-003 against oracle, main 2de7d16d3d, and vm4 9a2c28a3. Main still has the shadow tool vocabulary and local consumer facades; vm4 contains the structural backend remediation. Confirmed and fixed one independent product-side ask-user error-message parity defect in the isolated lane branch. No push or PR.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/tool-schema-execution-parity",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "PS-002 confirmed on main: /Users/devin/dsh-main-2de7/rust/crates/core/src/lib.rs:212-234 defines shadow ToolSchema input_schema and simplified ToolResult, conflicting with oracle packages/llm/llm/src/types.ts:517-528 and packages/core/tools/src/contracts.ts:339-364.",
+    "PS-002 consumer impact confirmed on main: /Users/devin/dsh-main-2de7/rust/crates/fs/fs/src/units/u113a/tool_facade.rs:3 reexports dsh_core::tools::ToolSchema, so bash/persistent-bash/web tools author input_schema rather than canonical parameters.",
+    "PS-003 confirmed on main: todo, present, ask-user, and timeout-policy carry local error/context/registration facades rather than binding canonical dsh-core-tools.",
+    "Independent residual consumer defect confirmed in both main and vm4: /rust/crates/interaction/tool-ask-user/src/units/u008c/facade.rs displayed \"invalid tool arguments: ...\" and \"tool context unavailable: ...\" instead of oracle ToolArgsError/ToolContextUnavailableError messages."
+  ],
+  "fixes_made": [
+    "Commit abefaad6ecbba9919f9e25990bf31b46dc15be31 changes rust/crates/interaction/tool-ask-user/src/units/u008c/facade.rs so ToolArgsError displays exactly \"invalid arguments: {violations}\" and ToolContextUnavailableError displays its supplied message verbatim.",
+    "Commit abefaad6ecbba9919f9e25990bf31b46dc15be31 adds rust/crates/interaction/tool-ask-user/src/units/u008c/tests.rs regression test facade_error_messages_match_core_tool_contract."
+  ],
+  "branch": "vm3rem/tool-schema-execution-parity",
+  "commit": "f87117202d93a5127c835788ead03f741b57e04c",
+  "validation": [
+    "Focused reproduction before fix: cd /Users/devin/dsh-lane-tool-schema-execution-parity/rust && cargo test -p dsh-interaction-tool-ask-user facade_error_messages_match_core_tool_contract; failed with left \"invalid tool arguments: first; second\" vs right \"invalid arguments: first; second\".",
+    "cd /Users/devin/dsh-lane-tool-schema-execution-parity/rust && cargo fmt --package dsh-interaction-tool-ask-user",
+    "cd /Users/devin/dsh-lane-tool-schema-execution-parity/rust && cargo fmt --check -p dsh-interaction-tool-ask-user (passed, no output)",
+    "cd /Users/devin/dsh-lane-tool-schema-execution-parity/rust && cargo test -p dsh-interaction-tool-ask-user (24 passed, 0 failed; doc-tests 0/0); output copied to cargo-test-final.log.",
+    "Fresh static scan written to vocabulary-scan.json comparing /Users/devin/dsh-main-2de7 and /Users/devin/dsh-vm4-9a2c28a3.",
+    "Post-rebase onto 2e24373669: `cargo test -p dsh-interaction-tool-ask-user --lib` passed 24/24 tests; rebase clean and no overlap with vm4 wave-3 changed files."
+  ],
+  "blockers": [
+    "vm4-owned structural backend remediation is intentionally not duplicated in this lane: removal of dsh_core::tools, canonical dsh-core-tools/dsh-llm binding, registration adapter, and consumer adapters.",
+    "vm4 currently imports ToolSchema from llm unit u085a even though u085b declares itself the canonical LLM data plane; wire shape appears identical, so this is a merge-review ownership question rather than a lane product fix.",
+    "Shared VM disk reached 100%; generated Cargo target output in the isolated lane was cleaned after validation to restore space. No source files were deleted."
+  ],
+  "postMergeBaselineValidation": "Rebased vm3rem/tool-schema-execution-parity onto central baseline 3e49246a50 after vm4 merge. Focused validation `cd /Users/devin/dsh-lane-tool-schema-execution-parity/rust && cargo test -p dsh-interaction-tool-ask-user` passed 24/24 tests plus doc-tests. New post-rebase commit f0fe16d90ebd9fab0c82029e877ca09275466a76; pre-rebase evidence commit was abefaad6ecbba9919f9e25990bf31b46dc15be31.",
+  "postRebaseBaseline": "2e24373669",
+  "postRebaseValidation": "Post-rebase onto 2e24373669: `cargo test -p dsh-interaction-tool-ask-user --lib` passed 24/24 tests; rebase clean and no overlap with vm4 wave-3 changed files."
+}

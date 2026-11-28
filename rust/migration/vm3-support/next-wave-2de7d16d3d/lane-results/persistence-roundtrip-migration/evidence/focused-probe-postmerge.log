@@ -1,0 +1,85 @@
+   Compiling persistence-roundtrip-probe v0.0.0 (/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration/harness-postmerge)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.54s
+     Running `dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration/target-postmerge/debug/persistence-roundtrip-probe`
+{
+  "base": "/var/folders/jj/fwmm45ns4dz80954vdr61l2w0000gn/T/dsh-persistence-probe-root-46692-1795855017508148000",
+  "jsonl": {
+    "Ok": {
+      "parentSeqsAfterResume": [
+        0,
+        1,
+        2
+      ],
+      "forkSeqsAtCreate": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "forkSeqsAfterReopen": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "forkInheritedEventCount": 2,
+      "roundtripOk": true
+    }
+  },
+  "sqlite": {
+    "Ok": {
+      "parentSeqsAfterResume": [
+        0,
+        1,
+        2
+      ],
+      "forkSeqsAtCreate": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "forkSeqsAfterReopen": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "forkInheritedEventCount": 2,
+      "listCount": 2,
+      "roundtripOk": true
+    }
+  },
+  "jsonlHistoricalGeneration": {
+    "Ok": {
+      "statFormatStatus": "MigrationRequired",
+      "listFormatStatuses": [
+        "MigrationRequired"
+      ],
+      "openError": "session \"legacy-v3\" uses log format v3, older than the supported v4, and this build ships no upgrade path for it; historical migration requires the Session format catalog integration hook (raw log: /var/folders/jj/fwmm45ns4dz80954vdr61l2w0000gn/T/dsh-persistence-probe-root-46692-1795855017508148000/historical/_no-cwd/legacy-v3/session.v3.jsonl)",
+      "migrationRefused": true,
+      "headerOnlyMigrationRequired": true
+    }
+  },
+  "jsonlRuntime": {
+    "Ok": {
+      "childKindsAtFork": [
+        "turn/start",
+        "session/end-seed",
+        "turn/end"
+      ],
+      "childInheritedAtFork": 1,
+      "storedChildSeqs": [
+        0,
+        1,
+        2
+      ],
+      "storedChildInherited": 1,
+      "resumedParentSeqs": [
+        0,
+        1
+      ],
+      "runtimeRoundtripOk": true
+    }
+  }
+}

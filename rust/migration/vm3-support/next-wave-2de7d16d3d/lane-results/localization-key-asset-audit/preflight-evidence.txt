@@ -1,0 +1,24 @@
+settings key count 65 version.label present False
+rust/apps/dsh-gpui/src/main.rs direct copy keys 9 missing ['description', 'nav', 'profileUnavailable', 'signedOut', 'version.label']
+ legacy desktopChannel literals []
+rust/crates/client/ui-settings-general/src/units/u158a/mod.rs direct copy keys 14 missing ['desktopChannel.label', 'developerTools.label', 'hostRelease.body', 'version.label']
+ legacy desktopChannel literals ['desktopChannel.label', 'desktopChannel.nightly', 'desktopChannel.stable']
+french descriptions present:
+fontSize.code.description True
+fontFamily.text.description True
+fontFamily.code.description True
+pair
+rust/crates/client/ui-core/src/locale/generated.rs exists True size 2843070 sha256 201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2
+rust/crates/ui-prelude/src/generated/locales.rs exists True size 2843070 sha256 201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2
+pair
+rust/crates/client/ui-deliverables/src/units/u167a/foundation/generated/icons.rs exists False size - sha256 -
+rust/crates/ui-prelude/src/generated/icons.rs exists True size 167285 sha256 cb4590085e4001f682f3dbff507c79a0b8e98dae2b123d46bdb28313dec5d0ea
+pair
+rust/crates/client/ui-core/src/layout/metrics.rs exists True size 6324 sha256 7b5246704a3e09f120b04b0eb5170a9e5d75bdd9c9ff6a1a9279b80e9c68842a
+rust/crates/client/ui-deliverables/src/units/u167a/foundation/metrics.rs exists False size - sha256 -
+rust/crates/client/ui-chat/src/units/u115a/locale_data.rs bytes 82 first: //! Moved to `dsh-client-ui-core::chat`; this module intentionally remains empty.
+ declares locale_data? False
+rust/crates/client/ui-chat/src/units/u115a/locales.rs bytes 1238 first: //! `chat` locale dictionary rows projected from the canonical UI-core tables.
+ declares locale_data? 
+rust/crates/client/ui-chat/src/units/u115a/mod.rs bytes 1045 first: //! `u115a` — native chat transcript surface.
+ declares locale_data? 

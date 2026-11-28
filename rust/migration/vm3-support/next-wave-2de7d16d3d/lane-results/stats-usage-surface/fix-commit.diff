@@ -1,0 +1,749 @@
+commit 37e906e1758f6b9c029358f1312f36016a55b849
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 00:49:56 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 00:58:01 2026 -0800
+
+    Fix native stats and compaction surfaces
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ rust/apps/dsh-gpui/src/main.rs                     | 150 +++++++++++++++--
+ rust/crates/client/ui-chat/src/browser.rs          |  29 ++++
+ .../client/ui-chat/src/units/u115a/transcript.rs   | 146 +++++++++++++++--
+ .../src/units/u117c/context_meter.rs               |  15 +-
+ .../client/ui-core/src/conversation/assembler.rs   | 179 +++++++++++++++++++--
+ 5 files changed, 489 insertions(+), 30 deletions(-)
+
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 88a8fc66..4d69fd9e 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -41,7 +41,12 @@ use dsh_client_ui_agent_preset::units::u154b::{
+ use dsh_client_ui_chat::browser::{
+     BrowserEvent, BrowserTranscriptAssembler, BrowserTranscriptRow, BrowserTranscriptSnapshot,
+ };
+-use dsh_client_ui_chat::units::u115a::transcript::{Row, browser_rows_within, render_row};
++use dsh_client_ui_chat::units::u115a::transcript::{
++    Row, TurnTailInteraction, browser_rows_within, merge_turn_tail_rows, render_row,
++};
++use dsh_client_ui_chat::units::u116b::turn_tail::{TurnTailViewModel, assistant_text};
++use dsh_client_ui_chat::units::u116c::framework::{SessionEventLike, SurfaceOp};
++use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+ use dsh_client_ui_conversation::units::u117a::assembler::{
+     ConversationAssembler, ConversationSnapshot, Event,
+ };
+@@ -245,6 +250,28 @@ impl ChatRuntime {
+         self.entries.iter().map(runtime_central_event).collect()
+     }
+ 
++    /// Durable events in the exact shape consumed by the turn-tail accounting
++    /// bridge. Transient live chunks are presentation overlays and carry no
++    /// settled usage evidence.
++    fn turn_tail_events(&self) -> Vec<SessionEventLike> {
++        self.entries
++            .iter()
++            .filter_map(|entry| {
++                let event = entry.as_event()?;
++                Some(SessionEventLike {
++                    event_type: event.event_type.clone(),
++                    seq: event.seq.max(0) as u64,
++                    time: event.time.max(0) as u64,
++                    data: event.data.clone(),
++                    surface_op: event
++                        .surface_op
++                        .clone()
++                        .and_then(|op| serde_json::from_value::<SurfaceOp>(op).ok()),
++                })
++            })
++            .collect()
++    }
++
+     fn send_text(&mut self, text: String) {
+         let Some(session) = self.session.clone() else {
+             self.error = Some("Host session is not connected".into());
+@@ -868,6 +895,8 @@ struct HarnessShell {
+     terminal_pump_started: bool,
+     runtime: Entity<ChatRuntime>,
+     runtime_revision: u64,
++    usage_open_turns: BTreeSet<u32>,
++    copied_turn: Option<(u32, u64)>,
+     transcript_list: ListState,
+     transcript_limits: ResidencyLimits,
+     sidebar_scroll: ScrollHandle,
+@@ -1228,6 +1257,8 @@ impl HarnessShell {
+             terminal_pump_started: false,
+             runtime,
+             runtime_revision: 0,
++            usage_open_turns: BTreeSet::new(),
++            copied_turn: None,
+             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+             transcript_limits: ResidencyLimits::default(),
+             sidebar_scroll: ScrollHandle::new(),
+@@ -5500,13 +5531,15 @@ impl HarnessShell {
+         let runtime_state = self.runtime.read(cx);
+         let snapshot = runtime_state.snapshot();
+         let runtime_error = runtime_state.error.clone();
++        let turn_tail_events = runtime_state.turn_tail_events();
++        drop(runtime_state);
+         let workflow_nodes = self.central_engine.view_nodes("chat");
+         let blank =
+             snapshot.rows.is_empty() && workflow_nodes.is_empty() && runtime_error.is_none();
+-        let chat_language = cx
++        let chat_locale = cx
+             .try_global::<Catalog>()
+-            .map_or(Locale::En, |catalog| catalog.locale())
+-            .code();
++            .map_or(Locale::En, |catalog| catalog.locale());
++        let chat_language = chat_locale.code();
+         let right_expanded = self.right_sidebar.read(cx).controller.is_expanded();
+         let clearance = if self.sidebar_open {
+             0.0
+@@ -5632,10 +5665,30 @@ impl HarnessShell {
+             let width = conv::chat_content_width(column);
+             let mut transcript_rows = Vec::new();
+             let mut resident_bytes = 0usize;
+-            for row in browser_rows_within(
+-                &snapshot,
+-                chat_language,
+-                self.transcript_limits.max_item_bytes,
++            for row in merge_turn_tail_rows(
++                browser_rows_within(
++                    &snapshot,
++                    chat_language,
++                    self.transcript_limits.max_item_bytes,
++                ),
++                transcript_tail_rows(&turn_tail_events)
++                    .into_iter()
++                    .map(|row| match row {
++                        // Browser surface rows use the transcript assembler's scaled
++                        // fractional coordinate system (`seq * 1024`). Durable tail
++                        // anchors must enter the same coordinate system before merging.
++                        Row::TurnTail {
++                            seq,
++                            data,
++                            has_later_chat_node,
++                        } => Row::TurnTail {
++                            seq: seq.saturating_mul(1024),
++                            data,
++                            has_later_chat_node,
++                        },
++                        other => other,
++                    })
++                    .collect(),
+             )
+             .into_iter()
+             .rev()
+@@ -5665,9 +5718,88 @@ impl HarnessShell {
+             if self.transcript_list.item_count() != row_count {
+                 self.transcript_list.reset(row_count);
+             }
++            let detailed_usage = self
++                .setting("ui-chat", "performanceUsage")
++                .and_then(Value::as_str)
++                .unwrap_or("detailed")
++                != "compact";
++            let usage_open_turns = self.usage_open_turns.clone();
++            let copied_turn = self.copied_turn;
++            let shell_entity = cx.entity();
+             let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+                 let row = if index < chat_row_count {
+-                    render_row(&transcript_rows[index], cx)
++                    let source_row = &transcript_rows[index];
++                    let interaction = if let Row::TurnTail {
++                        data,
++                        has_later_chat_node,
++                        ..
++                    } = source_row
++                    {
++                        let copy_text = data
++                            .closing
++                            .as_ref()
++                            .map(|closing| assistant_text(&closing.blocks))
++                            .unwrap_or_default();
++                        let copy_turn = data.turn;
++                        let shell_for_copy = shell_entity.clone();
++                        let copy_action = Rc::new(move |_: &mut Window, cx: &mut App| {
++                            cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
++                            let _ = shell_for_copy.update(cx, |shell, cx| {
++                                let generation =
++                                    chrono::Local::now().timestamp_millis().max(0) as u64;
++                                shell.copied_turn = Some((copy_turn, generation));
++                                cx.notify();
++                                let shell_for_timer = shell_for_copy.clone();
++                                cx.spawn(async move |_, cx| {
++                                    Timer::after(Duration::from_secs(2)).await;
++                                    let _ = shell_for_timer.update(cx, |shell, cx| {
++                                        if shell.copied_turn == Some((copy_turn, generation)) {
++                                            shell.copied_turn = None;
++                                        }
++                                        cx.notify();
++                                    });
++                                })
++                                .detach();
++                            });
++                        })
++                            as Rc<dyn Fn(&mut Window, &mut App)>;
++                        let usage_turn = data.turn;
++                        let shell_for_usage = shell_entity.clone();
++                        let usage_toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
++                            let _ = shell_for_usage.update(cx, |shell, cx| {
++                                if shell.usage_open_turns.contains(&usage_turn) {
++                                    shell.usage_open_turns.remove(&usage_turn);
++                                } else {
++                                    shell.usage_open_turns.insert(usage_turn);
++                                }
++                                cx.notify();
++                            });
++                        })
++                            as Rc<dyn Fn(&mut Window, &mut App)>;
++                        // Forking is controlled by the session transport lane. The
++                        // accounting surface remains correct without exposing an
++                        // inert branch action here.
++                        let branch_action = Rc::new(|_: &mut Window, _: &mut App| {})
++                            as Rc<dyn Fn(&mut Window, &mut App)>;
++                        Some(TurnTailInteraction {
++                            view: TurnTailViewModel {
++                                detailed_usage,
++                                fork_allowed: false,
++                                has_later_chat_node: *has_later_chat_node,
++                                ends_with_response: true,
++                                usage_open: detailed_usage && usage_open_turns.contains(&data.turn),
++                                copied: copied_turn.is_some_and(|(turn, _)| turn == data.turn),
++                                now_ms: chrono::Local::now().timestamp_millis(),
++                            },
++                            copy_action,
++                            branch_action,
++                            usage_toggle,
++                            locale: chat_locale,
++                        })
++                    } else {
++                        None
++                    };
++                    render_row(source_row, interaction.as_ref(), cx)
+                 } else {
+                     div()
+                         .flex()
+diff --git a/rust/crates/client/ui-chat/src/browser.rs b/rust/crates/client/ui-chat/src/browser.rs
+index 47705edf..90602a0e 100644
+--- a/rust/crates/client/ui-chat/src/browser.rs
++++ b/rust/crates/client/ui-chat/src/browser.rs
+@@ -87,6 +87,7 @@ impl BrowserEvent {
+             seq: (self.seq * SEQ_SCALE).round().max(0.0) as u64,
+             time: self.time.round() as i64,
+             data: self.data.clone(),
++            surface_op: self.surface_op.clone(),
+         }
+     }
+ 
+@@ -1156,6 +1157,34 @@ mod tests {
+         event
+     }
+ 
++    #[test]
++    fn automatic_compaction_checkpoint_projects_one_marker_without_user_echo() {
++        let mut assembler = BrowserTranscriptAssembler::new();
++        assembler.apply(BrowserEvent::durable(
++            "compaction/summary",
++            4.0,
++            40.0,
++            json!({"compactionId":"cmp","shadowedSeqs":[1,2,3],"shadowedTokenCount":42}),
++        ));
++        let mut checkpoint = BrowserEvent::durable(
++            "user/message",
++            6.0,
++            60.0,
++            json!({"id":"checkpoint","content":[{"type":"text","text":"summary"}],"source":{"kind":"compact-checkpoint","compactionId":"cmp"}}),
++        );
++        checkpoint.surface_op = Some(json!({"op":"replace","startSeq":1,"endSeq":3}));
++        assembler.apply(checkpoint);
++        let snapshot = assembler.snapshot();
++        assert_eq!(snapshot.rows.len(), 1);
++        let BrowserTranscriptRow::Surface(row) = &snapshot.rows[0] else {
++            panic!("expected one surface compaction row");
++        };
++        assert_eq!(row.kind, "compaction");
++        assert_eq!(row.seq, 6.0);
++        assert_eq!(row.data.as_ref().unwrap()["shadowedItemCount"], 3);
++        assert_eq!(row.data.as_ref().unwrap()["shadowedTokenCount"], 42);
++    }
++
+     #[test]
+     fn streaming_tool_preserves_arguments_meta_and_nested_dispatch() {
+         let mut assembler = BrowserTranscriptAssembler::new();
+diff --git a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+index 27f805eb..56ba6ed4 100644
+--- a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
++++ b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+@@ -13,13 +13,28 @@ use crate::browser::{
+ use dsh_client_ui_conversation::units::u117a::records::{
+     AssistantBlock, ConversationNode, ToolCallBlock, content_text,
+ };
+-use dsh_ui_prelude::gpui::App;
++use std::rc::Rc;
++
+ use dsh_ui_prelude::gpui::prelude::*;
+-use dsh_ui_prelude::{ActiveTheme, div, gpui, px};
++use dsh_ui_prelude::gpui::{App, Window};
++use dsh_ui_prelude::{ActiveTheme, Locale, div, gpui, px};
+ 
++use super::format::format_tokens;
+ use super::l10n::t;
+ use super::model::TurnTailChatData;
+ use super::process::{process_title, running_title, summarize};
++use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
++
++/// Shell-owned interaction state for one rendered turn-tail footer row. The
++/// pure renderer stays platform-neutral while the shell supplies clipboard,
++/// fork, usage disclosure, locale, and clock facts as plain values/callbacks.
++pub struct TurnTailInteraction {
++    pub view: TurnTailViewModel,
++    pub copy_action: Rc<dyn Fn(&mut Window, &mut App)>,
++    pub branch_action: Rc<dyn Fn(&mut Window, &mut App)>,
++    pub usage_toggle: Rc<dyn Fn(&mut Window, &mut App)>,
++    pub locale: Locale,
++}
+ 
+ #[derive(Clone, Debug, PartialEq)]
+ pub enum Row {
+@@ -71,6 +86,42 @@ pub enum Row {
+     },
+ }
+ 
++impl Row {
++    pub fn seq(&self) -> u64 {
++        match self {
++            Self::User { seq, .. }
++            | Self::Assistant { seq, .. }
++            | Self::Reasoning { seq, .. }
++            | Self::Process { seq, .. }
++            | Self::Tool { seq, .. }
++            | Self::Notice { seq, .. }
++            | Self::Error { seq, .. }
++            | Self::TurnTail { seq, .. } => *seq,
++        }
++    }
++}
++
++/// Merge completed-turn footer rows into transcript rows in durable order. At
++/// an equal `turn/end` seq the footer follows the final content row, matching
++/// the finalized-followup ordering of the oracle conversation-node pipeline.
++pub fn merge_turn_tail_rows(rows: Vec<Row>, tails: Vec<Row>) -> Vec<Row> {
++    let mut merged = Vec::with_capacity(rows.len() + tails.len());
++    let mut tails = tails.into_iter().peekable();
++    for row in rows {
++        while tails.peek().is_some_and(|tail| tail.seq() < row.seq()) {
++            merged.push(tails.next().expect("peeked tail"));
++        }
++        let mut same_seq = Vec::new();
++        while tails.peek().is_some_and(|tail| tail.seq() == row.seq()) {
++            same_seq.push(tails.next().expect("peeked tail"));
++        }
++        merged.push(row);
++        merged.extend(same_seq);
++    }
++    merged.extend(tails);
++    merged
++}
++
+ #[derive(Default)]
+ struct Group<'a> {
+     seq: Option<u64>,
+@@ -350,6 +401,29 @@ fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Ve
+                         seq,
+                         text: t(lang, "message.retry.started", &[]),
+                     }),
++                    "compaction" => {
++                        let counts = row.data.as_ref().and_then(|data| {
++                            let items = data.get("shadowedItemCount")?.as_u64()?;
++                            let tokens = data.get("shadowedTokenCount")?.as_u64()?;
++                            Some((items, tokens))
++                        });
++                        let text = counts.map_or_else(
++                            || t(lang, "message.compaction.landed", &[]),
++                            |(items, tokens)| {
++                                let items_text = items.to_string();
++                                let tokens_text = format_tokens(
++                                    tokens,
++                                    Locale::from_tag(lang).unwrap_or_default(),
++                                );
++                                t(
++                                    lang,
++                                    "message.compaction.completed",
++                                    &[("items", &items_text), ("tokens", &tokens_text)],
++                                )
++                            },
++                        );
++                        out.push(Row::Notice { seq, text });
++                    }
+                     _ => out.push(Row::Notice {
+                         seq,
+                         text: surface_display_text(row),
+@@ -429,9 +503,31 @@ pub fn browser_rows_within(
+ }
+ 
+ /// Render one row with the chat column geometry (16px gaps, 12px bubble padding).
+-pub fn render_row(row: &Row, cx: &App) -> gpui::AnyElement {
++/// Interactive turn tails require the shell-owned interaction state.
++pub fn render_row(
++    row: &Row,
++    interaction: Option<&TurnTailInteraction>,
++    cx: &App,
++) -> gpui::AnyElement {
+     let c = cx.theme().palette;
+     match row {
++        Row::TurnTail { data, .. } => {
++            let interaction =
++                interaction.expect("rendering a turn-tail row requires shell interaction state");
++            render_turn_tail_node(
++                &format!("shell-turn-tail-{}", data.turn),
++                data,
++                &interaction.view,
++                None,
++                Vec::new(),
++                None,
++                interaction.copy_action.clone(),
++                interaction.branch_action.clone(),
++                interaction.usage_toggle.clone(),
++                interaction.locale,
++                cx,
++            )
++        }
+         Row::User {
+             text, attachments, ..
+         } => div()
+@@ -513,11 +609,6 @@ pub fn render_row(row: &Row, cx: &App) -> gpui::AnyElement {
+             .text_color(c.alias_label_secondary)
+             .child(text.clone())
+             .into_any_element(),
+-        Row::TurnTail { data, .. } => div()
+-            .text_size(px(13.))
+-            .text_color(c.alias_label_secondary)
+-            .child(format!("Turn {}", data.turn))
+-            .into_any_element(),
+         Row::Error { text, .. } => div()
+             .text_size(px(13.))
+             .text_color(c.alias_state_warn_primary)
+@@ -534,7 +625,7 @@ pub fn render_transcript(snapshot: &ConversationSnapshot, lang: &str, cx: &App)
+         .gap(px(16.))
+         .w_full()
+         .max_w(px(760.))
+-        .children(rows(snapshot, lang).iter().map(|r| render_row(r, cx)))
++        .children(rows(snapshot, lang).iter().map(|r| render_row(r, None, cx)))
+ }
+ 
+ #[cfg(test)]
+@@ -549,9 +640,46 @@ mod tests {
+             seq,
+             time: seq as i64,
+             data,
++            surface_op: None,
+         }
+     }
+ 
++    #[test]
++    fn merged_tail_follows_same_position_rows_and_precedes_later_rows() {
++        let tail = Row::TurnTail {
++            seq: 91 * 1024,
++            data: Box::new(TurnTailChatData {
++                turn: 1,
++                seq: 91,
++                time: 91,
++                closing: None,
++                branch_unavailable: false,
++                token_usage: None,
++            }),
++            has_later_chat_node: false,
++        };
++        let merged = merge_turn_tail_rows(
++            vec![
++                Row::Notice {
++                    seq: 90 * 1024,
++                    text: "before".into(),
++                },
++                Row::Notice {
++                    seq: 91 * 1024,
++                    text: "same".into(),
++                },
++                Row::Notice {
++                    seq: 92 * 1024,
++                    text: "after".into(),
++                },
++            ],
++            vec![tail],
++        );
++        assert!(matches!(&merged[1], Row::Notice { text, .. } if text == "same"));
++        assert!(matches!(&merged[2], Row::TurnTail { .. }));
++        assert!(matches!(&merged[3], Row::Notice { text, .. } if text == "after"));
++    }
++
+     #[test]
+     fn groups_tools_between_prose() {
+         let a = ConversationAssembler::load([
+diff --git a/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs b/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs
+index f796a5e7..c38df029 100644
+--- a/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs
++++ b/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs
+@@ -58,6 +58,17 @@ fn scaled_compact(candidate: f64) -> String {
+     }
+ }
+ 
++fn compact_number_template(language: &str, key: &str, value: &str) -> String {
++    let locale = dsh_ui_prelude::Locale::from_tag(language).unwrap_or_default();
++    dsh_ui_prelude::locale::Catalog::new(locale)
++        .lookup("common", key)
++        .unwrap_or(match key {
++            "number.thousand" => "{value}K",
++            _ => "{value}M",
++        })
++        .replace("{value}", value)
++}
++
+ /// Compact localized count using K or M templates when needed.
+ pub fn format_tokens(value: u64, language: &str) -> String {
+     if value < 1_000 {
+@@ -65,10 +76,10 @@ pub fn format_tokens(value: u64, language: &str) -> String {
+     }
+     if value < 1_000_000 {
+         let scaled = scaled_compact(value as f64 / 1_000.0);
+-        return translate(language, "number.thousand", &[("value", &scaled)]);
++        return compact_number_template(language, "number.thousand", &scaled);
+     }
+     let scaled = scaled_compact(value as f64 / 1_000_000.0);
+-    translate(language, "number.million", &[("value", &scaled)])
++    compact_number_template(language, "number.million", &scaled)
+ }
+ 
+ /// One proportional segment in the panel bar.
+diff --git a/rust/crates/client/ui-core/src/conversation/assembler.rs b/rust/crates/client/ui-core/src/conversation/assembler.rs
+index 631af7fe..dabf3ef1 100644
+--- a/rust/crates/client/ui-core/src/conversation/assembler.rs
++++ b/rust/crates/client/ui-core/src/conversation/assembler.rs
+@@ -21,6 +21,10 @@ pub struct Event {
+     pub seq: u64,
+     pub time: i64,
+     pub data: Value,
++    /// Raw surface marker carried by message-producing durable events.
++    /// Compaction checkpoints are replacement `user/message` events and cannot
++    /// be classified without this envelope fact.
++    pub surface_op: Option<Value>,
+ }
+ 
+ /// Snapshot handed to target views after each publication.
+@@ -45,6 +49,71 @@ pub struct ConversationAssembler {
+     turn_open: bool,
+     revision: u64,
+     last_seq: Option<u64>,
++    compactions: HashMap<String, CompactionEvidence>,
++}
++
++#[derive(Clone, Debug, Default)]
++struct CompactionEvidence {
++    summary_event_seq: Option<u64>,
++    shadowed_item_count: Option<u64>,
++    shadowed_token_count: Option<u64>,
++    checkpoint: Option<(u64, i64)>,
++}
++
++fn nonnegative_integer(value: Option<&Value>) -> Option<u64> {
++    match value? {
++        Value::Number(number) => number
++            .as_u64()
++            .filter(|value| *value <= 9_007_199_254_740_991)
++            .or_else(|| {
++                number.as_f64().and_then(|value| {
++                    (value.is_finite()
++                        && value >= 0.0
++                        && value.fract() == 0.0
++                        && value <= 9_007_199_254_740_991.0)
++                        .then_some(value as u64)
++                })
++            }),
++        _ => None,
++    }
++}
++
++fn valid_seq_array_len(value: Option<&Value>) -> Option<u64> {
++    let seqs = value?.as_array()?;
++    if seqs
++        .iter()
++        .all(|seq| nonnegative_integer(Some(seq)).is_some())
++    {
++        Some(seqs.len() as u64)
++    } else {
++        None
++    }
++}
++
++/// Identify the compaction checkpoint represented by a replacement
++/// `user/message`, mirroring `compactSource` in the oracle.
++fn compact_source(event: &Event) -> Option<(String, Option<String>)> {
++    if event.kind != "user/message" {
++        return None;
++    }
++    let op = event.surface_op.as_ref()?;
++    if op.get("op").and_then(Value::as_str) != Some("replace") {
++        return None;
++    }
++    let source = event.data.get("source")?;
++    if source.get("kind").and_then(Value::as_str) != Some("compact-checkpoint") {
++        return None;
++    }
++    let compaction_id = source
++        .get("compactionId")
++        .and_then(Value::as_str)
++        .filter(|id| !id.is_empty())?
++        .to_owned();
++    let source_command_id = source
++        .get("sourceCommandId")
++        .and_then(Value::as_str)
++        .map(str::to_owned);
++    Some((compaction_id, source_command_id))
+ }
+ 
+ fn u(v: &Value, k: &str) -> u64 {
+@@ -140,6 +209,17 @@ impl ConversationAssembler {
+             }
+             "assistant/live-chunk" | "assistant/live" => self.live_chunk(e),
+             "user/message" => {
++                if let Some((compaction_id, source_command_id)) = compact_source(e) {
++                    // The replacement event is a checkpoint marker, not a visible
++                    // user bubble. Automatic compaction owns a transcript marker;
++                    // manual compaction remains represented by its command row.
++                    if source_command_id.is_none() {
++                        let evidence = self.compactions.entry(compaction_id.clone()).or_default();
++                        evidence.checkpoint = Some((e.seq, e.time));
++                        self.publish_compaction(&compaction_id);
++                    }
++                    return true;
++                }
+                 let content = arr(d, "content");
+                 let source = d.get("source").cloned().unwrap_or(Value::Null);
+                 let kind = source.get("kind").and_then(Value::as_str).unwrap_or("user");
+@@ -368,16 +448,15 @@ impl ConversationAssembler {
+                 true
+             }
+             "compaction/summary" => {
+-                self.push(
+-                    Some(("compaction", s(d, "compactionId").unwrap_or_default())),
+-                    ConversationNode::Compaction {
+-                        seq: e.seq,
+-                        time: e.time,
+-                        summary_event_seq: Some(e.seq),
+-                        shadowed_item_count: d.get("shadowedItemCount").and_then(Value::as_u64),
+-                        shadowed_token_count: d.get("shadowedTokenCount").and_then(Value::as_u64),
+-                    },
+-                );
++                let compaction_id = s(d, "compactionId").unwrap_or_default();
++                if compaction_id.is_empty() {
++                    return false;
++                }
++                let evidence = self.compactions.entry(compaction_id.clone()).or_default();
++                evidence.summary_event_seq = Some(e.seq);
++                evidence.shadowed_item_count = valid_seq_array_len(d.get("shadowedSeqs"));
++                evidence.shadowed_token_count = nonnegative_integer(d.get("shadowedTokenCount"));
++                self.publish_compaction(&compaction_id);
+                 true
+             }
+             // Log-only lifecycle families with no transcript presentation.
+@@ -404,6 +483,28 @@ impl ConversationAssembler {
+         }
+     }
+ 
++    /// Publish the committed checkpoint only after the replacement event.
++    /// The summary event supplies accounting evidence but is not the transcript
++    /// position: it occurs inside the compaction transaction before the checkpoint.
++    fn publish_compaction(&mut self, compaction_id: &str) {
++        let Some(evidence) = self.compactions.get(compaction_id) else {
++            return;
++        };
++        let Some((seq, time)) = evidence.checkpoint else {
++            return;
++        };
++        self.push(
++            Some(("compaction", compaction_id.to_owned())),
++            ConversationNode::Compaction {
++                seq,
++                time,
++                summary_event_seq: evidence.summary_event_seq,
++                shadowed_item_count: evidence.shadowed_item_count,
++                shadowed_token_count: evidence.shadowed_token_count,
++            },
++        );
++    }
++
+     fn live_chunk(&mut self, e: &Event) -> bool {
+         let chunk = e.data.get("chunk").unwrap_or(&e.data);
+         let p = self.streaming.get_or_insert_with(PartialAssistant::default);
+@@ -562,6 +663,7 @@ mod tests {
+             seq,
+             time: seq as i64 * 10,
+             data,
++            surface_op: None,
+         }
+     }
+ 
+@@ -610,6 +712,63 @@ mod tests {
+         assert!(!a.snapshot().running);
+     }
+ 
++    #[test]
++    fn compaction_marker_waits_for_checkpoint_and_counts_shadowed_seqs() {
++        let summary = ev(
++            4,
++            "compaction/summary",
++            json!({"compactionId":"cmp","shadowedSeqs":[1,2,3],"shadowedTokenCount":42}),
++        );
++        let mut checkpoint = ev(
++            6,
++            "user/message",
++            json!({"id":"checkpoint","content":[{"type":"text","text":"summary"}],"source":{"kind":"compact-checkpoint","compactionId":"cmp"}}),
++        );
++        checkpoint.surface_op = Some(json!({"op":"replace","startSeq":1,"endSeq":3}));
++        let a = ConversationAssembler::load([summary, checkpoint]);
++        assert_eq!(a.nodes().len(), 1);
++        let ConversationNode::Compaction {
++            seq,
++            time,
++            summary_event_seq,
++            shadowed_item_count,
++            shadowed_token_count,
++        } = &a.nodes()[0]
++        else {
++            panic!("expected compaction marker")
++        };
++        assert_eq!(*seq, 6);
++        assert_eq!(*time, 60);
++        assert_eq!(*summary_event_seq, Some(4));
++        assert_eq!(*shadowed_item_count, Some(3));
++        assert_eq!(*shadowed_token_count, Some(42));
++    }
++
++    #[test]
++    fn compaction_summary_before_checkpoint_is_not_a_transcript_row() {
++        let a = ConversationAssembler::load([ev(
++            4,
++            "compaction/summary",
++            json!({"compactionId":"cmp","shadowedSeqs":[1],"shadowedTokenCount":10}),
++        )]);
++        assert!(a.nodes().is_empty());
++    }
++
++    #[test]
++    fn compaction_counts_follow_safe_integer_validation() {
++        assert_eq!(valid_seq_array_len(Some(&json!([0, 1, 2]))), Some(3));
++        assert_eq!(valid_seq_array_len(Some(&json!([0, -1]))), None);
++        assert_eq!(valid_seq_array_len(Some(&json!([0, 1.5]))), None);
++        assert_eq!(
++            nonnegative_integer(Some(&json!(9_007_199_254_740_991_u64))),
++            Some(9_007_199_254_740_991)
++        );
++        assert_eq!(
++            nonnegative_integer(Some(&json!(9_007_199_254_740_992_u64))),
++            None
++        );
++    }
++
+     #[test]
+     fn streams_live_chunks_and_drops_duplicates() {
+         let mut a = ConversationAssembler::new();

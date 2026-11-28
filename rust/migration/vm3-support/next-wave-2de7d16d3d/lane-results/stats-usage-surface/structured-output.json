@@ -1,0 +1,42 @@
+{
+  "summary": "Partial lane completion with a local fix commit rebased on final central baseline 2e24373669. Confirmed SP-005 production turn-tail accounting omission and fixed its isolated browser-transcript integration; confirmed SP-006 compaction checkpoint/counting defects and fixed checkpoint recognition, marker position, shadowedSeqs accounting, surface-op propagation, and localized landed display; confirmed and fixed an isolated ContextMeter compact-number namespace defect. SP-007 was already fixed centrally and validated. SP-001/SP-002 production composer/projection wiring, SP-006 progress/preview integration, and UI-ELAPSED-001 remain confirmed but unfixed because they require larger composer/projection/conversation-fidelity seams and overlap centrally owned work.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/stats-usage-surface",
+  "status": "partial",
+  "defects_confirmed": [
+    "SP-001: production composer StatsPills/sessionStats/tokenUsage wiring absent at original 2de7d16d3d and final 2e24373669 baselines",
+    "SP-002: production ContextMeter/contextPressure/contextBreakdown wiring absent; isolated compact-number formatting defect confirmed by pre-fix test failure conversation:number.thousand vs 21.5K",
+    "SP-005: production transcript omitted rich per-turn usage/tail accounting despite existing orphaned implementation",
+    "SP-006: compaction assembler emitted at summary position, read nonexistent shadowedItemCount, lacked surface_op checkpoint recognition, and browser transcript lacked correct compaction presentation",
+    "SP-007: originally registered usage-fold defect is already fixed in central u116c turn_tail raw packed-stream scanning; validated rather than re-fixed",
+    "UI-ELAPSED-001: production shell has no running elapsed clock or completed/stopped/failed turn-process elapsed UI; render_running_status and render_turn_process_footer remain uncalled"
+  ],
+  "fixes_made": [
+    "37e906e1758f6b9c029358f1312f36016a55b849: convert durable session entries to u116c SessionEventLike and merge scaled transcript_tail_rows into browser transcript rows in rust/apps/dsh-gpui/src/main.rs",
+    "wire detailed/compact performanceUsage behavior, per-turn usage disclosure state, clipboard copy feedback, and rich render_turn_tail_node rendering through TurnTailInteraction",
+    "add merge_turn_tail_rows ordering support and regression coverage in rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "carry surface_op through browser events, recognize compact-checkpoint replacement user messages, publish automatic compaction markers at checkpoint seq/time, count valid shadowedSeqs, validate nonnegative safe integers, and suppress checkpoint user bubbles",
+    "render localized landed/completed compaction rows rather than raw JSON in browser transcript rows",
+    "fix ContextMeter compact token formatting to use shared common number.thousand/number.million templates",
+    "add focused assembler, browser-chain, merge-order, and safe-integer regression tests"
+  ],
+  "branch": "vm3rem/stats-usage-surface",
+  "commit": "37e906e1758f6b9c029358f1312f36016a55b849",
+  "validation": [
+    "post-rebase CARGO_TARGET_DIR=/tmp/dsh-stats-check-target cargo check -p dsh-gpui: passed",
+    "cargo test -p dsh-client-ui-core compaction --lib: 3 passed",
+    "cargo test -p dsh-client-ui-chat turn_tail --lib: 11 passed",
+    "cargo test -p dsh-client-ui-chat merged_tail_follows --lib: 1 passed",
+    "cargo test -p dsh-client-ui-chat automatic_compaction_checkpoint --lib: 1 passed",
+    "cargo test -p dsh-client-ui-chat stats_pills --lib: 3 passed",
+    "cargo test -p dsh-client-ui-conversation compact_counts_round --lib: 1 passed after fix",
+    "pre-fix broader cargo test -p dsh-client-ui-conversation context_meter --lib: 3 passed, 1 failed; failure isolated to compact token formatting and fixed; broad rerun intentionally omitted under disk/time constraint",
+    "cargo fmt run; git diff --check clean before commit; branch is ahead of origin/gpui-rust-rewrite by one commit; no push performed",
+    "temporary target directories removed; rust/target absent at finish"
+  ],
+  "blockers": [
+    "SP-001/SP-002 production wiring requires composer dock plus projection publication/subscription seam; not implemented to avoid duplicating vm4-owned backend/composer work now merged centrally",
+    "SP-006 running/interrupted/ended progress rows and asynchronous preview open/failure gestures remain a larger D18 conversation-fidelity integration",
+    "UI-ELAPSED-001 requires full turn-process/running-status integration: turn start/end/window derivation, exact row placement among echo/steering rows, live ticking, reconnect freeze, cancellation/failure variants, and whole-turn control state",
+    "shared VM disk pressure prevented broad workspace validation; only package-scoped checks were run"
+  ]
+}

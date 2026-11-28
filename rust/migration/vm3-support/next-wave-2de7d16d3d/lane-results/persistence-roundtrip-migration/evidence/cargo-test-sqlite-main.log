@@ -1,0 +1,44 @@
+ Downloading crates ...
+  Downloaded fallible-streaming-iterator v0.1.9
+  Downloaded fallible-iterator v0.3.0
+  Downloaded rusqlite v0.36.0
+  Downloaded libsqlite3-sys v0.34.0
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling vcpkg v0.2.15
+   Compiling cpufeatures v0.2.17
+   Compiling fallible-iterator v0.3.0
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling bitflags v2.13.2
+   Compiling dsh-session-session-format-v1-to-v2 v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-format-v1-to-v2)
+   Compiling generic-array v0.14.7
+   Compiling libsqlite3-sys v0.34.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling dsh-session-session-format-v3-to-v4 v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-format-v3-to-v4)
+   Compiling rusqlite v0.36.0
+   Compiling dsh-session-session-persistence-sqlite v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-persistence-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.92s
+     Running unittests src/lib.rs (dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration/target/debug/deps/dsh_session_session_persistence_sqlite-5699575c9ccd9851)
+
+running 15 tests
+test frame::tests::falls_back_to_utf8_when_zstd_does_not_shrink_and_uses_zstd_when_smaller ... ok
+test units::u027c::lease::tests::escapes_segments_and_projects_like_the_typescript_oracle ... ok
+test units::u027c::win32::tests::maps_win32_errno_codes_and_formats_error ... ok
+test units::u027c::win32::tests::namespaces_long_paths_but_preserves_existing_namespace ... ok
+test routing::tests::round_trips_and_verifies_routing_marker ... ok
+test units::u027c::win32::tests::publish_uses_write_through_namespaced_move_and_lock_names_are_case_folded ... ok
+test codec::tests::round_trips_header_and_flat_event_json ... ok
+test schema::tests::refuses_foreign_or_nonempty_uninitialized_database ... ok
+test schema::tests::initializes_schema_enforces_immutability_and_indexes_ancestors ... ok
+test units::u027c::sqlite::tests::refuses_missing_database_with_routing_records ... ok
+test units::u027b::tests::creates_appends_reads_stats_and_lists ... ok
+test units::u027c::sqlite::tests::creates_appends_reads_stats_scans_and_reopens ... ok
+test units::u027c::sqlite::tests::complete_read_refuses_unknown_required_event_types ... ok
+test units::u027c::sqlite::tests::fork_shares_prefix_and_appends_private_suffix ... ok
+test units::u027c::sqlite::tests::live_events_drain_before_explicit_append_and_close_releases_writer ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+

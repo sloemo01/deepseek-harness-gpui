@@ -1,0 +1,261 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling smallvec v1.16.6
+   Compiling pin-project-lite v0.2.18
+   Compiling futures-core v0.3.34
+   Compiling scopeguard v1.2.0
+   Compiling memchr v2.8.3
+   Compiling bytes v1.12.2
+   Compiling parking_lot_core v0.9.12
+   Compiling core-foundation-sys v0.8.7
+   Compiling futures-sink v0.3.34
+   Compiling lock_api v0.4.14
+   Compiling itoa v1.0.19
+   Compiling once_cell v1.21.4
+   Compiling slab v0.4.12
+   Compiling futures-channel v0.3.34
+   Compiling getrandom v0.4.3
+   Compiling serde_core v1.0.229
+   Compiling futures-io v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling equivalent v1.0.3
+   Compiling rustversion v1.0.23
+   Compiling hashbrown v0.17.2
+   Compiling tracing-core v0.1.36
+   Compiling serde v1.0.229
+   Compiling autocfg v1.5.1
+   Compiling zmij v1.0.23
+   Compiling foldhash v0.1.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling hashbrown v0.15.5
+   Compiling num-traits v0.2.19
+   Compiling multiversion_no_op v1.0.0
+   Compiling serde_json v1.0.154
+   Compiling simdutf8 v0.1.5
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling indexmap v2.14.2
+   Compiling hashlink v0.10.0
+   Compiling anyhow v1.0.105
+   Compiling encoding_rs v0.8.44
+   Compiling foldhash v0.2.0
+   Compiling thiserror v2.0.21
+   Compiling iana-time-zone v0.1.65
+   Compiling errno v0.3.15
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.5
+   Compiling signal-hook-registry v1.4.8
+   Compiling parking_lot v0.12.5
+   Compiling arraydeque v0.5.1
+   Compiling bitflags v2.13.2
+   Compiling writeable v0.6.4
+   Compiling utf_types v1.0.0
+   Compiling litemap v0.8.3
+   Compiling http v1.5.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling jobserver v0.1.35
+   Compiling utf8_iter v1.1.0
+   Compiling rustix v1.1.6
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.16
+   Compiling percent-encoding v2.3.2
+   Compiling pkg-config v0.3.34
+   Compiling cc v1.12.0
+   Compiling system-configuration-sys v0.6.0
+   Compiling httparse v1.10.1
+   Compiling security-framework-sys v2.17.0
+   Compiling core-foundation v0.10.0
+   Compiling native-tls v0.2.18
+   Compiling zerocopy v0.8.66
+   Compiling try-lock v0.2.5
+   Compiling fnv v1.0.7
+   Compiling http-body v1.1.0
+   Compiling fastrand v2.5.0
+   Compiling tower-service v0.3.3
+   Compiling getrandom v0.3.4
+   Compiling atomic-waker v1.1.2
+   Compiling want v0.3.2
+   Compiling security-framework v3.7.0
+   Compiling yaml-rust2 v0.10.4
+   Compiling form_urlencoded v1.2.3
+   Compiling core-foundation v0.9.4
+   Compiling unicase v2.10.0
+   Compiling uuid v1.29.3
+   Compiling system-configuration v0.7.0
+   Compiling mime_guess v2.0.5
+   Compiling aho-corasick v1.1.5
+   Compiling sync_wrapper v1.0.2
+   Compiling tempfile v3.27.0
+   Compiling ipnet v2.12.2
+   Compiling base64 v0.23.1
+   Compiling regex-syntax v0.8.12
+   Compiling tower-layer v0.3.3
+   Compiling rand_core v0.9.5
+   Compiling http-body-util v0.1.5
+   Compiling mime v0.3.18
+   Compiling minimal-lexical v0.2.1
+   Compiling zeroize v1.9.2
+   Compiling version_check v0.9.5
+   Compiling ryu v1.0.23
+   Compiling nom v7.1.3
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling base64 v0.22.1
+   Compiling log v0.4.35
+   Compiling httpdate v1.0.3
+   Compiling typenum v1.20.1
+   Compiling zstd-safe v7.4.2
+   Compiling vcpkg v0.2.15
+   Compiling cpufeatures v0.2.17
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling fallible-iterator v0.3.0
+   Compiling libsqlite3-sys v0.34.0
+   Compiling tracing-attributes v0.1.31
+   Compiling async-stream-impl v0.3.6
+   Compiling synstructure v0.14.0
+   Compiling async-stream v0.3.6
+   Compiling regex-automata v0.4.19
+   Compiling eventsource-stream v0.2.3
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling ppv-lite86 v0.2.21
+   Compiling tokio-macros v2.7.2
+   Compiling futures-macro v0.3.34
+   Compiling tracing v0.1.44
+   Compiling zerofrom-derive v0.1.8
+   Compiling serde_derive v1.0.229
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+   Compiling thiserror-impl v2.0.21
+   Compiling futures-util v0.3.34
+   Compiling tokio v1.54.1
+   Compiling async-trait v0.1.92
+   Compiling rand_chacha v0.9.0
+   Compiling zerofrom v0.1.8
+   Compiling yoke v0.8.4
+   Compiling digest v0.10.7
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling rand v0.9.5
+   Compiling sha2 v0.10.9
+   Compiling tinystr v0.8.5
+   Compiling icu_locale_core v2.4.0
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.4.0
+   Compiling chrono v0.4.45
+   Compiling regex v1.13.2
+   Compiling icu_provider v2.4.0
+   Compiling serde_urlencoded v0.7.1
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling zstd v0.13.6
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling url v2.5.9
+   Compiling rusqlite v0.36.0
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/prelude)
+   Compiling tokio-util v0.7.20
+   Compiling tower v0.5.3
+   Compiling tokio-native-tls v0.3.1
+   Compiling dsh-core v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/core)
+   Compiling dsh-vendor-cosmokit v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/vendor/cosmokit)
+   Compiling dsh-attachment-attachment v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/attachment/attachment)
+   Compiling dsh-cordis v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/cordis)
+   Compiling dsh-core-scope v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/core/scope)
+   Compiling tower-http v0.6.11
+   Compiling h2 v0.4.21
+   Compiling dsh-vendor-schemastery v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/vendor/schemastery)
+   Compiling dsh-session-session-format v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/session/session-format)
+   Compiling dsh-session-session-format-v1-to-v2 v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/session/session-format-v1-to-v2)
+   Compiling dsh-session-session-format-catalog v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/session/session-format-catalog)
+   Compiling dsh-session-session-format-v3-to-v4 v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/session/session-format-v3-to-v4)
+   Compiling hyper v1.13.0
+   Compiling hyper-util v0.1.21
+   Compiling hyper-tls v0.6.0
+   Compiling reqwest v0.12.28
+   Compiling dsh-llm-llm v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/llm/llm)
+   Compiling dsh-core-session v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/core/session)
+   Compiling dsh-core-agent v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/core/agent)
+   Compiling dsh-session-session-persistence v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/session/session-persistence)
+   Compiling dsh-session-session-persistence-sqlite v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/session/session-persistence-sqlite)
+   Compiling dsh-session-session-persistence-jsonl v0.0.0 (/Users/devin/dsh-main-3e492/rust/crates/session/session-persistence-jsonl)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 31s
+     Running unittests src/lib.rs (dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration/target-postmerge/debug/deps/dsh_session_session_format_catalog-7117fb0b80f1725f)
+
+running 5 tests
+test units::u030c::current::tests::rejects_foreign_current_version_with_installed_error ... ok
+test units::u030c::current::tests::validates_an_empty_unseeded_current_artifact ... ok
+test units::u030c::format::tests::classifies_newer_headers_as_unsupported ... ok
+test units::u030c::current::tests::offload_projection_marks_selected_images_without_changing_identity ... ok
+test units::u030c::format::tests::migrates_headers_and_streams_rows_to_current ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration/target-postmerge/debug/deps/dsh_session_session_persistence_jsonl-d42a365378a063f4)
+
+running 33 tests
+test paths::tests::encodes_segments_with_utf16_surrogates_and_traversal_guards ... ok
+test codec::tests::parses_generation_filenames_for_compression_modes ... ok
+test units::u020b::tests::sha256_hex_matches_the_reference_digest ... ok
+test paths::tests::builds_project_key_and_session_dir ... ok
+test generation::tests::selects_highest_canonical_generation_ignoring_non_canonical_entries ... ok
+test codec::tests::refuses_future_version_before_shape_validation ... ok
+test codec::tests::encodes_and_scans_v4_log_with_seq_ranges_and_torn_tail ... ok
+test units::u020c::cancellation::tests::cancellation_is_one_way_and_wakes_waiters ... ok
+test units::u020c::migration_verifier::tests::parses_exact_worker_request_shape ... ok
+test units::u020b::tests::scans_and_roundtrips_concatenated_zstd_frames ... ok
+test units::u020c::sha256::tests::sha256_matches_standard_vectors ... ok
+test units::u020c::lease::tests::posix_lease_detects_orphaned_inode ... ok
+test units::u020c::storage::tests::append_flush_read_and_close_follow_handle_contract ... ok
+test units::u020c::storage::tests::event_lines_remain_valid_test_fixtures ... ok
+test units::u020c::storage::tests::tracker_enforces_write_claims_and_tracks_pending ... ok
+test units::u020c::storage::tests::empty_session_materializes_only_on_flush ... ok
+test units::u020c::win32::tests::error_shape_matches_node_errno_exception ... ok
+test units::u020c::win32::tests::errno_mapping_matches_oracle ... ok
+test units::u020c::win32::tests::namespaced_paths_cover_drive_and_unc_forms ... ok
+test units::u020c::win32::tests::sha256_lowercase_hex_shape_is_stable ... ok
+test units::u020c::zstd::tests::checksum_corruption_uses_frame_context ... ok
+test units::u020c::zstd::tests::structural_scan_distinguishes_torn_and_invalid ... ok
+test units::u020c::zstd::tests::scans_concatenated_checksum_frames_and_decodes_both_ways ... ok
+test units::u020c::migration_verifier::tests::verifies_none_generation_and_prefix_digest ... ok
+test units::u020c::lease::tests::posix_lease_excludes_second_holder_and_release_readmits ... ok
+test units::u020c::migration_verifier::tests::verifies_zstd_generation_in_isolated_scheduler ... ok
+test units::u020a::tests::creates_appends_reads_stats_and_reopens ... ok
+test units::u020b::tests::write_ownership_excludes_a_second_writer_until_close ... ok
+test units::u020b::tests::service_flush_materializes_a_lazy_empty_session ... ok
+test units::u020b::tests::zstd_append_uses_independent_frames_and_decodes_events ... ok
+test units::u020b::tests::lazy_create_flush_append_read_and_reopen_uncompressed ... ok
+test units::u020b::tests::write_open_repairs_an_uncompressed_torn_tail_before_appending ... ok
+test units::u020b::tests::zstd_write_open_rewrites_recovered_tail_events ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running unittests src/lib.rs (dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration/target-postmerge/debug/deps/dsh_session_session_persistence_sqlite-948b962f42b22c0c)
+
+running 15 tests
+test units::u027c::lease::tests::escapes_segments_and_projects_like_the_typescript_oracle ... ok
+test frame::tests::falls_back_to_utf8_when_zstd_does_not_shrink_and_uses_zstd_when_smaller ... ok
+test units::u027c::win32::tests::maps_win32_errno_codes_and_formats_error ... ok
+test routing::tests::round_trips_and_verifies_routing_marker ... ok
+test codec::tests::round_trips_header_and_flat_event_json ... ok
+test units::u027c::win32::tests::namespaces_long_paths_but_preserves_existing_namespace ... ok
+test units::u027c::win32::tests::publish_uses_write_through_namespaced_move_and_lock_names_are_case_folded ... ok
+test schema::tests::refuses_foreign_or_nonempty_uninitialized_database ... ok
+test schema::tests::initializes_schema_enforces_immutability_and_indexes_ancestors ... ok
+test units::u027c::sqlite::tests::refuses_missing_database_with_routing_records ... ok
+test units::u027b::tests::creates_appends_reads_stats_and_lists ... ok
+test units::u027c::sqlite::tests::fork_shares_prefix_and_appends_private_suffix ... ok
+test units::u027c::sqlite::tests::complete_read_refuses_unknown_required_event_types ... ok
+test units::u027c::sqlite::tests::creates_appends_reads_stats_scans_and_reopens ... ok
+test units::u027c::sqlite::tests::live_events_drain_before_explicit_append_and_close_releases_writer ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+

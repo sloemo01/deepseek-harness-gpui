@@ -1,0 +1,80 @@
+Baseline reproduction/static verification
+
+== /Users/devin/dsh-main-2de7 ==
+2de7d16d3d19438955e0dcc1b713f49cf266c4b7
+-- main.rs render/scroll evidence
+867:    terminal_scroll: ScrollHandle,
+1227:            terminal_scroll: ScrollHandle::new(),
+4236:                state.screen_text.lines().map(str::to_owned).collect()
+-- u004b wrap ordering
+            };
+        }
+        state.cursor_x += width;
+    }
+
+    fn wrap_linefeed(&mut self) {
+        let viewport_start = self.state().rows.len().saturating_sub(self.rows);
+        let row = viewport_start + self.state().cursor_y;
+        if let Some(line) = self.state_mut().rows.get_mut(row) {
+            line.wrapped = true;
+        }
+        self.linefeed();
+        self.state_mut().cursor_x = 0;
+    }
+
+    fn linefeed(&mut self) {
+-- terminal-controller Cargo.toml dev-deps
+none
+
+== /Users/devin/dsh-main-3e492 ==
+3e49246a50e10651a1e3444c3a977719dcd70068
+-- main.rs render/scroll evidence
+867:    terminal_scroll: ScrollHandle,
+1227:            terminal_scroll: ScrollHandle::new(),
+4236:                state.screen_text.lines().map(str::to_owned).collect()
+-- u004b wrap ordering
+            };
+        }
+        state.cursor_x += width;
+    }
+
+    fn wrap_linefeed(&mut self) {
+        let viewport_start = self.state().rows.len().saturating_sub(self.rows);
+        let row = viewport_start + self.state().cursor_y;
+        if let Some(line) = self.state_mut().rows.get_mut(row) {
+            line.wrapped = true;
+        }
+        self.linefeed();
+        self.state_mut().cursor_x = 0;
+    }
+
+    fn linefeed(&mut self) {
+-- terminal-controller Cargo.toml dev-deps
+none
+
+== /Users/devin/dsh-main-2e243 ==
+2e24373669f164d0503e9774c7786988497bb5d6
+-- main.rs render/scroll evidence
+867:    terminal_scroll: ScrollHandle,
+1227:            terminal_scroll: ScrollHandle::new(),
+4236:                state.screen_text.lines().map(str::to_owned).collect()
+-- u004b wrap ordering
+            };
+        }
+        state.cursor_x += width;
+    }
+
+    fn wrap_linefeed(&mut self) {
+        let viewport_start = self.state().rows.len().saturating_sub(self.rows);
+        let row = viewport_start + self.state().cursor_y;
+        if let Some(line) = self.state_mut().rows.get_mut(row) {
+            line.wrapped = true;
+        }
+        self.linefeed();
+        self.state_mut().cursor_x = 0;
+    }
+
+    fn linefeed(&mut self) {
+-- terminal-controller Cargo.toml dev-deps
+none
+

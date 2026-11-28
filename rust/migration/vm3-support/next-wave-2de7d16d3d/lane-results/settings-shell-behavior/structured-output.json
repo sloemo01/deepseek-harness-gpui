@@ -1,0 +1,38 @@
+{
+  "summary": "Verify-and-fix lane completed against the TypeScript oracle and post-merge Rust baseline 3e49246a50. Confirmed all five SMP areas, fixed isolated high-confidence settings-shell defects in local branch vm3rem/settings-shell-behavior at ccdb250f1b91b095468d3a89006297b04bd43ad7, and documented residual architecture/backend-owned gaps. Branch is based on origin/gpui-rust-rewrite 3e49246a50e10651a1e3444c3a977719dcd70068; not pushed; no PR opened.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/settings-shell-behavior",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "SMP-004 confirmed and partially fixed: static native settings manifest placed plugins at order 30 versus oracle order 15; fixed. Residual dynamic factory/body/custom-icon composition remains unimplemented.",
+    "SMP-016 confirmed and not fixed: production connection indicator is driven by settings/describe success/failure rather than real connection state and lacks oracle 800 ms connecting minimum plus 2 s recovery confirmation; existing ConnectionIndicatorRuntime is unwired.",
+    "SMP-017 confirmed and partially fixed: nav row metrics, active fill/color, rail border, title/header metrics, close color, and tooltips mismatched the oracle; fixed. Residual focus containment/autofocus/scroll-into-view/dialog accessibility and platform-conditional narrow layout remain unimplemented.",
+    "SMP-018 confirmed and fixed for core semantics: settings.open previously always opened the modal; oracle toggles/closes when invoked inside Settings. Shortcut tooltip metadata was also absent and is now presented for the fixed platform binding. Full shortcut catalog/alias/region system remains absent.",
+    "SMP-019 confirmed and fixed: document-open failures were stored but not rendered, and the control was not disabled/non-interactive while opening; localized error and opening-state presentation now match the oracle."
+  ],
+  "fixes_made": [
+    "rust/crates/client/web/src/units/u143c/composition.rs: plugins section order corrected from 30 to oracle 15; static_settings_manifest_uses_oracle_section_order regression test added.",
+    "rust/apps/dsh-gpui/src/main.rs: open_settings now closes an already-open Settings modal after unmounting the agent-preset section, and only opens/refreshes when closed.",
+    "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs: oracle nav metrics/active fill, 54 px header/title rows, no non-oracle rail border, primary close color, localized close tooltip, platform shortcut trigger tooltip, localized document-open error, and non-interactive reduced-opacity opening state."
+  ],
+  "branch": "vm3rem/settings-shell-behavior",
+  "commit": "7330efab80aac997d8e2d28872d81fddc108e224",
+  "validation": [
+    "Post-merge diff of touched settings surfaces between 2de7d16d3d and 3e49246a50 was empty; original reproduction evidence remains applicable to the current baseline.",
+    "git diff --check: pass.",
+    "cargo fmt --all -- --check: pass, exit 0, no output.",
+    "CARGO_TARGET_DIR=/Users/devin/dsh-lane-terminal-controller-rendering/rust/target cargo test -p dsh-client-ui-settings-general --lib: pass, 29 passed / 0 failed; this compiles the edited settings shell crate.",
+    "Focused static validation script: all seven checks passed for ordering/test, modal toggle, localized document error, opening disabled behavior, shortcut tooltip, and oracle nav metrics.",
+    "Standalone rustc metadata check for the new composition test's tuple destructuring: pass.",
+    "Post-commit merge-base check: HEAD is based on origin/gpui-rust-rewrite at 3e49246a50e10651a1e3444c3a977719dcd70068.",
+    "Lane-local /Users/devin/dsh-lane-settings-shell-behavior/rust/target is absent at completion.",
+    "Post-rebase onto 2e24373669: `cargo test -p dsh-client-ui-settings-general --lib` passed 29/29 tests; rebase clean and no overlap with vm4 wave-3 changed files."
+  ],
+  "blockers": [
+    "cargo test -p dsh-client-web --lib could not run the new focused test because the pre-existing baseline file rust/crates/client/web/src/webclient/app.rs defines mod tests twice (lines 161 and 233), producing E0428 before tests execute; identical duplication exists in /Users/devin/dsh-main-3e492 and is outside this lane's production fix scope.",
+    "cargo check -p dsh-gpui and a broad client-web check were not completed because package graph compilation was multi-GB on a near-full shared VM; the check attempt was intentionally killed to preserve shared disk.",
+    "SMP-016 was deliberately not patched because correct behavior requires a real connection-state/reconnect seam rather than settings-RPC proxy state; this may intersect backend ownership.",
+    "Residual SMP-004 dynamic feature factories/bodies/custom icons and SMP-017 focus/accessibility/responsive behavior require broader settings architecture work rather than isolated safe edits."
+  ],
+  "postRebaseBaseline": "2e24373669",
+  "postRebaseValidation": "Post-rebase onto 2e24373669: `cargo test -p dsh-client-ui-settings-general --lib` passed 29/29 tests; rebase clean and no overlap with vm4 wave-3 changed files."
+}

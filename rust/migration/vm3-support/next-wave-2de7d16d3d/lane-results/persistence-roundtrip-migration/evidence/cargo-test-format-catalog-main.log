@@ -1,0 +1,13 @@
+   Compiling dsh-session-session-format-catalog v0.0.0 (/Users/devin/dsh-main-2de7/rust/crates/session/session-format-catalog)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.65s
+     Running unittests src/lib.rs (dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2de7d16d3d/lane-results/persistence-roundtrip-migration/target/debug/deps/dsh_session_session_format_catalog-261b490f4c05394b)
+
+running 5 tests
+test units::u030c::current::tests::validates_an_empty_unseeded_current_artifact ... ok
+test units::u030c::format::tests::classifies_newer_headers_as_unsupported ... ok
+test units::u030c::current::tests::rejects_foreign_current_version_with_installed_error ... ok
+test units::u030c::current::tests::offload_projection_marks_selected_images_without_changing_identity ... ok
+test units::u030c::format::tests::migrates_headers_and_streams_rows_to_current ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
