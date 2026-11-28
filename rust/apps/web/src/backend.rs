@@ -1062,7 +1062,12 @@ impl BrowserBackend {
                 format_status: None,
                 session_id: snapshot.header.id.as_str().into(),
                 updated_at,
-                running: false,
+                running: CommandAgentResolver::live_agent(
+                    &self.agent_host,
+                    snapshot.header.id.as_str(),
+                )
+                .map(|agent| agent.status() == "running")
+                .unwrap_or(false),
                 blank,
                 parent_session_id: snapshot
                     .header
