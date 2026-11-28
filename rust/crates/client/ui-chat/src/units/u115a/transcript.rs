@@ -1267,6 +1267,11 @@ pub fn render_row(
         Row::TurnStatus {
             label, duration, ..
         } => {
+            let delta = cx.theme().typography.delta();
+            let mut duration_font =
+                dsh_ui_prelude::gpui::font(cx.theme().typography.code_family.clone());
+            duration_font.features =
+                dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
             let mut content = div()
                 .flex()
                 .flex_row()
@@ -1278,20 +1283,18 @@ pub fn render_row(
             for part in duration {
                 let fragment = div().child(part.text.clone());
                 content = content.child(if part.numeric {
-                    fragment
-                        .font_family("ui-monospace, SFMono-Regular, Menlo, Consolas, monospace")
-                        .into_any_element()
+                    fragment.font(duration_font.clone()).into_any_element()
                 } else {
                     fragment.into_any_element()
                 });
             }
             div()
-                .h(px(33.))
+                .h(px(33. + delta))
                 .pb(px(8.))
                 .border_b(px(0.5))
                 .border_color(c.alias_border_l2)
-                .text_size(px(13.))
-                .line_height(px(24.))
+                .text_size(px(cx.theme().typography.content_font_size))
+                .line_height(px(24. + delta))
                 .text_color(c.alias_label_tertiary)
                 .child(content)
                 .into_any_element()
