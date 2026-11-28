@@ -12,6 +12,7 @@ use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing};
 use crate::units::u117a::l10n::t as translate;
 
 use super::styles::context_meter as metrics;
+use super::styles::popover::{self, PopoverViewport};
 
 /// Canonical token-meter pressure projection needed by the meter. The UI uses
 /// the wire type directly so there is exactly one projection representation.
@@ -45,41 +46,10 @@ pub fn context_occupancy(pressure: Option<ContextPressureProjection>) -> Option<
     })
 }
 
-fn scaled_compact(candidate: f64) -> String {
-    if candidate >= 100.0 {
-        format!("{}", candidate.round() as u64)
-    } else {
-        let rounded = (candidate * 10.0).round() / 10.0;
-        if rounded.fract() == 0.0 {
-            format!("{}", rounded as u64)
-        } else {
-            format!("{rounded:.1}")
-        }
-    }
-}
-
-fn compact_number_template(language: &str, key: &str, value: &str) -> String {
-    let locale = dsh_ui_prelude::Locale::from_tag(language).unwrap_or_default();
-    dsh_ui_prelude::locale::Catalog::new(locale)
-        .lookup("common", key)
-        .unwrap_or(match key {
-            "number.thousand" => "{value}K",
-            _ => "{value}M",
-        })
-        .replace("{value}", value)
-}
-
 /// Compact localized count using K or M templates when needed.
 pub fn format_tokens(value: u64, language: &str) -> String {
-    if value < 1_000 {
-        return value.to_string();
-    }
-    if value < 1_000_000 {
-        let scaled = scaled_compact(value as f64 / 1_000.0);
-        return compact_number_template(language, "number.thousand", &scaled);
-    }
-    let scaled = scaled_compact(value as f64 / 1_000_000.0);
-    compact_number_template(language, "number.million", &scaled)
+    let locale = dsh_ui_prelude::Locale::from_tag(language).unwrap_or_default();
+    dsh_client_ui_core::chat::format::format_tokens(value, locale)
 }
 
 /// One proportional segment in the panel bar.
@@ -315,6 +285,7 @@ pub fn render_context_meter(
     state: &ContextMeterState,
     language: &str,
     dispatch: &ContextMeterDispatch,
+    viewport: PopoverViewport,
     cx: &App,
 ) -> Option<AnyElement> {
     let occupancy = state.occupancy()?;
@@ -333,7 +304,7 @@ pub fn render_context_meter(
         .gap(px(metrics::TRIGGER_GAP))
         .px(px(metrics::TRIGGER_PADDING_X))
         .py(px(metrics::TRIGGER_PADDING_Y))
-        .rounded(px(8.0))
+        .rounded(px(dsh_ui_prelude::metrics::radius::SM))
         .cursor_pointer()
         .hover(move |style| style.bg(hover_bg).text_color(hover_label))
         .focusable()
@@ -483,11 +454,22 @@ pub fn render_context_meter(
             .absolute()
             .bottom(relative(1.0))
             .left_0()
-            .mb(px(8.0))
-            .w(px(metrics::PANEL_WIDTH))
-            .max_w(px(metrics::PANEL_WIDTH))
+            .mb(px(10.0))
+            .w(px(popover::clamped_width(
+                metrics::PANEL_WIDTH,
+                viewport.width,
+            )))
+            .max_w(px(popover::clamped_width(
+                metrics::PANEL_WIDTH,
+                viewport.width,
+            )))
+            .max_h(px(popover::max_height(viewport)))
+            .overflow_x_hidden()
+            .overflow_y_scroll()
             .p(px(metrics::PANEL_PADDING))
             .rounded(px(metrics::PANEL_RADIUS))
+            .border(px(0.5))
+            .border_color(palette.alias_border_l2)
             .bg(palette.specific_menu)
             .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
             .text_size(px(metrics::PANEL_FONT_SIZE))
@@ -580,6 +562,45 @@ mod tests {
             }),
             None,
         );
+        assert!(!state.open);
+    }
+
+    #[test]
+    fn panel_viewport_constraints_match_the_oracle_css() {
+        assert_eq!(popover::clamped_width(264.0, 800.0), 264.0);
+        assert_eq!(popover::clamped_width(264.0, 200.0), 176.0);
+        assert_eq!(popover::clamped_width(264.0, 20.0), 0.0);
+        assert_eq!(
+            popover::max_height(PopoverViewport::new(800.0, 600.0)),
+            576.0
+        );
+        assert_eq!(
+            popover::max_height(PopoverViewport {
+                width: 800.0,
+                height: 600.0,
+                frame_overlay_top: 40.0,
+            }),
+            548.0
+        );
+    }
+
+    #[test]
+    fn toggle_and_close_follow_availability() {
+        let mut state = ContextMeterState {
+            pressure: Some(ContextPressureProjection {
+                pressure_tokens: Some(1),
+                projected_tokens: None,
+                context_window: Some(4),
+            }),
+            breakdown: None,
+            open: false,
+        };
+        state.toggle();
+        assert!(state.open);
+        state.close();
+        assert!(!state.open);
+        state.update(None, None);
+        state.toggle();
         assert!(!state.open);
     }
 }
