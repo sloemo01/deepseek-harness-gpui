@@ -1,0 +1,190 @@
+{
+  "schema": "dsh.wave9.final-index.v1",
+  "baseline": "35e0732f79",
+  "generatedAt": "2026-11-28T13:25:56.705925+00:00",
+  "workflow": "wfr-004e1c10e59948baae1cd1d65c3880e0",
+  "lanes": [
+    {
+      "lane": "memory-hardening-acceptance",
+      "branch": "vm3rem9/memory-hardening-acceptance",
+      "head": "be24e8f35ccc769606d39fd6a72f5aae44933bda",
+      "status": "completed-with-residual-memory-risks",
+      "changedFiles": [
+        "rust/crates/api/session-controller/src/units/u002/control.rs",
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs",
+        "rust/crates/api/session-controller/src/units/u003/projections.rs",
+        "rust/crates/experimental/timeline/Cargo.toml",
+        "rust/crates/experimental/timeline/src/units/mod.rs",
+        "rust/crates/experimental/timeline/src/units/u053b/mod.rs",
+        "rust/crates/host/src/supervisor.rs",
+        "rust/crates/session/session-projection/Cargo.toml"
+      ],
+      "pushed": true
+    },
+    {
+      "lane": "right-sidebar-missing-cards",
+      "branch": "vm3rem9/right-sidebar-missing-cards",
+      "head": "e97eb8f8f2f0c91edede9590ce5f7bc6fce669bc",
+      "status": "evidence-complete-overlap-not-integration-ready",
+      "changedFiles": [
+        "rust/Cargo.lock",
+        "rust/apps/dsh-gpui/Cargo.toml",
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-sidebar-right/Cargo.toml",
+        "rust/crates/client/ui-sidebar-right/src/units/u161a/view.rs",
+        "rust/crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs",
+        "rust/crates/client/ui-sidebar-right/src/units/u161c/guide_body.rs",
+        "rust/crates/client/ui-sidebar-right/src/units/u161c/guide_definition.rs",
+        "rust/crates/client/ui-sidebar-right/src/units/u161c/guide_icons.rs",
+        "rust/crates/client/ui-sidebar-right/src/units/u161c/shell.rs"
+      ],
+      "pushed": true
+    },
+    {
+      "lane": "settings-preview-notice-parity",
+      "branch": "vm3rem9/settings-preview-notice-parity",
+      "head": "101371a926bcdb3b53fa5c94e7040660e0ab791d",
+      "status": "completed-static-validation",
+      "changedFiles": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/apps/dsh-gpui/src/models_settings.rs"
+      ],
+      "pushed": true
+    },
+    {
+      "lane": "transcript-stats-elapsed-parity",
+      "branch": "vm3rem9/transcript-stats-elapsed-parity",
+      "head": "7c9d164297b225599d06147c156a8d00994881dd",
+      "status": "completed_with_residual_nonisolated_transport_note",
+      "changedFiles": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs"
+      ],
+      "pushed": true
+    },
+    {
+      "lane": "transcript-visual-residual",
+      "branch": "vm3rem9/transcript-visual-residual",
+      "head": "2e7eb667a9355ac60c076c1c103e13e99131234c",
+      "status": "fixed-local-commit-focused-cargo-check-passes-runtime-blocked-by-disk",
+      "changedFiles": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs"
+      ],
+      "pushed": true
+    },
+    {
+      "lane": "webui-csp-inline-style-contract",
+      "branch": "vm3rem9/webui-csp-inline-style-contract",
+      "head": "9ffb33572767832c79f0d0494a4a633043b00987",
+      "status": "fixed_with_focused_browser_proof",
+      "changedFiles": [
+        "rust/apps/web/src/bin/dsh-web-build.rs",
+        "rust/crates/client/web/src/browser_app.rs",
+        "rust/crates/client/web/src/browser_shell.css",
+        "rust/crates/client/web/src/webclient/styling.rs"
+      ],
+      "pushed": true
+    },
+    {
+      "lane": "webui-runtime-visual-proof",
+      "branch": "vm3rem9/webui-runtime-visual-proof",
+      "head": "36271f1ab336ee2bc9955d1dd11acdb2b6caf46c",
+      "status": "fixes-committed-and-runtime-validated-backend-composition-gaps-remain",
+      "changedFiles": [
+        "rust/apps/web/src/bin/dsh-web-build.rs",
+        "rust/crates/client/web/src/browser_app.rs",
+        "rust/crates/client/web/src/browser_shell.css",
+        "rust/crates/client/web/src/webclient/styling.rs"
+      ],
+      "pushed": true
+    },
+    {
+      "lane": "live-session-fixture-harness",
+      "branch": "vm3rem9/live-session-fixture-harness",
+      "head": "aaaccd28cd56b3de40a92af7ac3292da97f9a9aa",
+      "status": "pass",
+      "changedFiles": [
+        "rust/migration/validation/live-session-fixture-harness/Cargo.toml",
+        "rust/migration/validation/live-session-fixture-harness/README.md",
+        "rust/migration/validation/live-session-fixture-harness/fixtures/bash-tool-turn.expected.json",
+        "rust/migration/validation/live-session-fixture-harness/fixtures/bash-tool-turn.session.v4.fixture.jsonl",
+        "rust/migration/validation/live-session-fixture-harness/fixtures/build-report.json",
+        "rust/migration/validation/live-session-fixture-harness/src/main.rs",
+        "rust/migration/validation/live-session-fixture-harness/tools/build_fixture.py",
+        "rust/migration/validation/live-session-fixture-harness/tools/fixture_folds.py",
+        "rust/migration/validation/live-session-fixture-harness/tools/oracle_session_stats_driver.mts",
+        "rust/migration/validation/live-session-fixture-harness/tools/oracle_token_usage_driver.mts",
+        "rust/migration/validation/live-session-fixture-harness/tools/verify_fixture.py"
+      ],
+      "pushed": true
+    }
+  ],
+  "overlapMatrix": [
+    {
+      "lanes": [
+        "right-sidebar-missing-cards",
+        "settings-preview-notice-parity"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "lanes": [
+        "right-sidebar-missing-cards",
+        "transcript-stats-elapsed-parity"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "lanes": [
+        "settings-preview-notice-parity",
+        "transcript-stats-elapsed-parity"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "lanes": [
+        "webui-csp-inline-style-contract",
+        "webui-runtime-visual-proof"
+      ],
+      "files": [
+        "rust/apps/web/src/bin/dsh-web-build.rs",
+        "rust/crates/client/web/src/browser_app.rs",
+        "rust/crates/client/web/src/browser_shell.css",
+        "rust/crates/client/web/src/webclient/styling.rs"
+      ]
+    }
+  ],
+  "integrationEligibility": {
+    "candidateNonOverlappingSet": [
+      "memory-hardening-acceptance",
+      "settings-preview-notice-parity",
+      "transcript-stats-elapsed-parity",
+      "transcript-visual-residual",
+      "webui-runtime-visual-proof",
+      "live-session-fixture-harness"
+    ],
+    "excluded": [
+      {
+        "lane": "right-sidebar-missing-cards",
+        "reason": "explicitly marked exploratory-overlapping and not integration-ready after vm5 ownership directive"
+      },
+      {
+        "lane": "webui-csp-inline-style-contract",
+        "reason": "same four files as webui-runtime-visual-proof; runtime lane has stronger live browser proof and appears to cover the CSP/style contract"
+      }
+    ],
+    "notes": [
+      "settings-preview-notice-parity and transcript-stats-elapsed-parity both touch rust/apps/dsh-gpui/src/main.rs, so they are only eligible together if an actual merge is clean and validation confirms distinct regions.",
+      "No central direct mutation; integration must be an isolated branch."
+    ]
+  }
+}

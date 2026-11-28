@@ -1,0 +1,118 @@
+{
+  "schema": "dsh.wave9.geometry-static-evidence.v1",
+  "commit": "e97eb8f8f2f0c91edede9590ce5f7bc6fce669bc",
+  "branch": "vm3rem9/right-sidebar-missing-cards",
+  "evidence_kind": "static geometry comparison; not a runtime screenshot",
+  "reference_viewport": "1440x900 primary oracle viewport from rust/migration/fusion/ui-visual-audit.md line 11; audit right-sidebar notes lines 59-61",
+  "missing_webui_right_sidebar": {
+    "status": "confirmed-statically",
+    "oracle": {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-layout/src/client/AppFrame.tsx",
+      "lines": "54-60",
+      "fact": "RightbarColumn renders css.rightbarCol with children supplied by the composition; the column is the occupant host rather than an empty shell."
+    },
+    "oracle_css": {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-layout/src/client/AppFrame.module.css",
+      "lines": "256-270",
+      "geometry": {
+        "gridColumn": 3,
+        "gridRow": 1,
+        "position": "relative",
+        "minWidth": 0,
+        "overflow": "visible"
+      },
+      "contract": "zero-width unless occupant requests a track; panel anchors to the frame right edge and may overlap center when no track exists"
+    },
+    "rust_webui": {
+      "path": "/Users/devin/dsh9-lane-right-sidebar-missing-cards/rust/crates/client/web/src/browser_app.rs",
+      "line": 1450,
+      "exact": "<div class=\"af-rightbarCol\"></div>",
+      "fact": "the WebUI right-sidebar column is statically empty; no Start tab, tab strip, guide, files, terminal, browser, or More tools occupant is mounted"
+    },
+    "rust_css": {
+      "path": "/Users/devin/dsh9-lane-right-sidebar-missing-cards/rust/crates/client/web/src/browser_shell.css",
+      "lines": "1111-1123",
+      "geometry": {
+        "gridColumn": 3,
+        "gridRow": 1,
+        "position": "relative",
+        "minWidth": 0,
+        "overflow": "visible"
+      },
+      "fact": "frame geometry is ported, but the occupant is absent"
+    },
+    "oracle_visual_audit": {
+      "path": "/Users/devin/dsh9-lane-right-sidebar-missing-cards/rust/migration/fusion/ui-visual-audit.md",
+      "lines": "59-61",
+      "expected": "closed state has a 28x28 opener at viewport right-40/y11; expanded rightbar has Start tab plus New tab/Split/Fullscreen/Collapse controls; Start page has Workspace files, New terminal, More tools cards"
+    }
+  },
+  "hero_row_icon_alignment": {
+    "status": "confirmed-statically-for-gpui-conversion; web-css-copy-is-exact",
+    "oracle": {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+      "lines": "690-704",
+      "geometry": {
+        "display": "flex",
+        "alignItems": "center",
+        "gap": "2px",
+        "minWidth": 0,
+        "marginTop": "4px",
+        "padding": "0 16px 0 20px",
+        "optionsGap": "2px",
+        "optionsMarginLeft": "auto"
+      },
+      "design_note": "figma drew px 8; left nudged +12 so the chip folder glyph lines up closer to the card inner controls; right padding keeps trailing preset seat off the card edge"
+    },
+    "rust_webui_css_copy": {
+      "path": "/Users/devin/dsh9-lane-right-sidebar-missing-cards/rust/crates/client/web/src/browser_shell.css",
+      "lines": "2848-2868",
+      "geometry": {
+        "gap": "2px",
+        "marginTop": "4px",
+        "padding": "0 16px 0 20px",
+        "optionsGap": "2px",
+        "optionsMarginLeft": "auto"
+      },
+      "status": "exactly matches oracle geometry"
+    },
+    "rust_webui_dom": {
+      "path": "/Users/devin/dsh9-lane-right-sidebar-missing-cards/rust/crates/client/web/src/browser_app.rs",
+      "lines": "1209-1224",
+      "facts": [
+        "Hero renders cr-heroWorkspaceRow",
+        "workspace button contains hs-folder folder_icon(16), workspace label, and chevron_icon(12)"
+      ]
+    },
+    "rust_gpui_conversion_mismatch": {
+      "path": "/Users/devin/dsh9-lane-right-sidebar-missing-cards/rust/crates/client/ui-conversation/src/units/u117c/styles.rs",
+      "lines": "72-75",
+      "actual": {
+        "gap": 0.0,
+        "marginTop": 0.0,
+        "paddingLeft": 8.0,
+        "paddingRight": 0.0
+      },
+      "expected": {
+        "gap": 2.0,
+        "marginTop": 4.0,
+        "paddingLeft": 20.0,
+        "paddingRight": 16.0
+      },
+      "delta": {
+        "gap": "-2px",
+        "marginTop": "-4px",
+        "paddingLeft": "-12px",
+        "paddingRight": "-16px"
+      },
+      "consumer": "rust/crates/client/ui-conversation/src/units/u117c/hero.rs lines 162-175 passes these constants into render_hero_workspace_row",
+      "impact": "folder glyph remains at the uncorrected Figma x position instead of the oracle +12px alignment; row sits 4px too high, item spacing is 2px too tight, and trailing preset/options can reach the card edge"
+    }
+  },
+  "validation_status": {
+    "production_fixes_after_no_duplication_directive": 0,
+    "json_syntax": "validated by generation/parsing script",
+    "prior_compile_validation": "cargo check -p dsh-gpui passed and 14 sidebar-right unit tests passed before the directive; target directory subsequently deleted",
+    "runtime_visual_capture": "not available; full executable build was environmentally disk-blocked (see launch-blocking.json)"
+  }
+}

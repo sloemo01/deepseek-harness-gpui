@@ -30,5 +30,22 @@
       "result": "environmental no-space failure in dependency linking; see launch-blocking.json"
     }
   ],
-  "cleanup": "CARGO_TARGET_DIR /tmp/dsh9-right-sidebar-missing-cards-target removed after validation; post-delete df showed 13Gi available"
+  "cleanup": "CARGO_TARGET_DIR /tmp/dsh9-right-sidebar-missing-cards-target removed after validation; post-delete df showed 13Gi available",
+  "post_directive_validation": [
+    {
+      "command": "python json artifact generation/parse validation",
+      "exit": 0,
+      "result": "overlap-assessment.json, geometry-static-evidence.json, verification.json, validation.json, launch-blocking.json all parse"
+    },
+    {
+      "command": "git -C /Users/devin/dsh9-lane-right-sidebar-missing-cards status --short",
+      "exit": 0,
+      "result": "clean worktree; no post-directive production edits"
+    },
+    {
+      "command": "cargo check/test after directive",
+      "exit": "not-run",
+      "result": "not repeated; prior check/test evidence retained and cargo target deleted to satisfy shared-disk constraint"
+    }
+  ]
 }

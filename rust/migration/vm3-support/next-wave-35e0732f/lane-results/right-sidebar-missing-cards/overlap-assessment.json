@@ -1,0 +1,33 @@
+{
+  "schema": "dsh.wave9.overlap-assessment.v1",
+  "directive": "Do not duplicate vm5 right-sidebar implementation; stop broadening production fixes.",
+  "branch": "vm3rem9/right-sidebar-missing-cards",
+  "commit": "e97eb8f8f2f0c91edede9590ce5f7bc6fce669bc",
+  "integration_readiness": "not-integration-ready",
+  "classification": "exploratory-overlapping-local-implementation",
+  "local_implementation_edits": {
+    "commit": "e97eb8f8f2f0c91edede9590ce5f7bc6fce669bc",
+    "summary": "This lane had already wired an exploratory native right-sidebar guide/body implementation before the no-duplication directive arrived. It overlaps vm5 ownership and must not be integrated as-is.",
+    "files": [
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/apps/dsh-gpui/Cargo.toml",
+      "rust/crates/client/ui-sidebar-right/Cargo.toml",
+      "rust/crates/client/ui-sidebar-right/src/units/u161a/view.rs",
+      "rust/crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs",
+      "rust/crates/client/ui-sidebar-right/src/units/u161c/guide_body.rs",
+      "rust/crates/client/ui-sidebar-right/src/units/u161c/guide_definition.rs",
+      "rust/crates/client/ui-sidebar-right/src/units/u161c/guide_icons.rs",
+      "rust/crates/client/ui-sidebar-right/src/units/u161c/shell.rs",
+      "rust/Cargo.lock"
+    ],
+    "post_directive_production_edits": 0,
+    "disposition": "report-only evidence; orchestrator/vm5 owns integration decision"
+  },
+  "evidence_outputs": [
+    "geometry-static-evidence.json",
+    "geometry-static-evidence.svg",
+    "verification.json",
+    "validation.json",
+    "launch-blocking.json"
+  ]
+}

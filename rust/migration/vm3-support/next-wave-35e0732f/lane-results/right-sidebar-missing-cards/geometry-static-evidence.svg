@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="430" viewBox="0 0 980 430">
+<style>text{font-family:ui-monospace,Menlo,monospace;font-size:13px;fill:#263244}.label{font-weight:700}.bad{fill:#b42318}.good{fill:#027a48}.box{fill:#f6f8fb;stroke:#9aa7ba;stroke-width:1}.card{fill:#fff;stroke:#c7d0dd}.glyph{fill:#ffbc4d;stroke:#c98719}.note{fill:#667085;font-size:12px}</style>
+<text x="24" y="30" class="label">Static geometry evidence — hero workspace row (not a runtime screenshot)</text>
+<text x="24" y="62" class="label good">Oracle / Rust WebUI CSS</text>
+<rect x="44" y="86" width="380" height="104" rx="14" class="card"/>
+<rect x="64" y="100" width="330" height="30" rx="6" class="box"/>
+<text x="70" y="120">padding-left 20px</text>
+<circle cx="88" cy="115" r="7" class="glyph"/><text x="104" y="120">folder glyph aligned +12</text>
+<text x="54" y="172" class="note">gap 2px · margin-top 4px · padding 0 16px 0 20px</text>
+<text x="520" y="62" class="label bad">GPUI u117c conversion constants</text>
+<rect x="540" y="86" width="380" height="104" rx="14" class="card"/>
+<rect x="548" y="96" width="330" height="30" rx="6" class="box"/>
+<text x="554" y="116">padding-left 8px</text>
+<circle cx="572" cy="111" r="7" class="glyph"/><text x="588" y="116">folder glyph 12px left</text>
+<text x="550" y="172" class="note">gap 0px · margin-top 0px · padding 0 0 0 8px</text>
+<text x="24" y="236" class="label">Static geometry evidence — WebUI right sidebar</text>
+<rect x="44" y="260" width="500" height="118" rx="8" class="card"/>
+<rect x="44" y="260" width="96" height="118" fill="#eef2f7" stroke="#c7d0dd"/>
+<rect x="524" y="260" width="20" height="118" fill="#fff7ed" stroke="#f97316"/>
+<text x="64" y="323">left rail</text><text x="210" y="323">center conversation</text><text x="496" y="392" class="note">grid col 3: empty af-rightbarCol</text>
+<text x="570" y="286" class="label bad">browser_app.rs:1450</text>
+<text x="570" y="310">&lt;div class="af-rightbarCol"&gt;&lt;/div&gt;</text>
+<text x="570" y="336" class="note">Frame CSS exists, but no Start/files/terminal/browser/More occupant is mounted.</text>
+</svg>
