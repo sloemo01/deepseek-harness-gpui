@@ -6,5 +6,6 @@
 
 pub mod account_backend;
 pub mod backend;
+pub mod terminal;
 pub mod units;
 pub mod webhost;

@@ -20,7 +20,7 @@ use dsh_api_gateway::units::u001::gateway::{
 };
 use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
-    InvocationReceiver, RemoteMethodMode, TypertCodec,
+    InvocationReceiver, RemoteMethodMode, TypertCodec, UplinkDescriptor,
 };
 use dsh_api_session_controller::units::u003::host::SessionCommandServing;
 use dsh_api_session_controller::units::u003::wire::{
@@ -33,6 +33,13 @@ use dsh_api_session_controller::units::u003::wire::{
 };
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
+};
+use dsh_api_terminal_controller::units::u004b::controller::{
+    TerminalController, TerminalControllerConfig, TerminalControllerError,
+};
+use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCancelToken;
+use dsh_api_terminal_controller::units::u004b::types::{
+    TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
 };
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
@@ -65,6 +72,7 @@ use serde_json::{Value, json};
 use tokio::sync::{Mutex as AsyncMutex, broadcast};
 
 use crate::account_backend::AccountBackend;
+use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
@@ -416,6 +424,35 @@ fn descriptor(
         result: TypertCodec::SrcJson,
         scope: None,
     }
+}
+
+fn descriptor_with_uplink(
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    stream_mode: bool,
+    uplink: bool,
+) -> InvocationDescriptor {
+    let mut descriptor = descriptor(namespace, method, parameters, stream_mode);
+    descriptor.uplink = uplink.then_some(UplinkDescriptor {
+        codec: TypertCodec::SrcJson,
+    });
+    descriptor
+}
+
+fn register_stream_with_uplink(
+    dispatcher: &mut TypertGatewayDispatcher,
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    uplink: bool,
+    function: StreamHandlerFn,
+) {
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor: descriptor_with_uplink(namespace, method, parameters, true, uplink),
+        resources: Vec::new(),
+        handler: Arc::new(StreamHandler { function }),
+    });
 }
 
 fn register_unary(
@@ -793,56 +830,50 @@ impl CredentialsBackend {
     }
 }
 
-fn executable_in_path(name: &str) -> Option<String> {
-    if name.contains('/') {
-        return std::path::Path::new(name)
-            .is_file()
-            .then(|| name.to_owned());
-    }
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths).find_map(|directory| {
-            let candidate = directory.join(name);
-            candidate
-                .is_file()
-                .then(|| candidate.to_string_lossy().into_owned())
-        })
-    })
+struct ScopedTerminalCancellation {
+    token: TerminalCancelToken,
+    forward_task: tokio::task::JoinHandle<()>,
 }
 
-fn shell_profile(path: &str) -> Value {
-    let name = path.rsplit('/').next().unwrap_or(path).to_owned();
-    let args = if matches!(name.as_str(), "zsh" | "bash" | "sh" | "fish") {
-        vec![json!("-i")]
-    } else {
-        Vec::new()
-    };
-    json!({"path": path, "name": name, "args": args})
+impl Drop for ScopedTerminalCancellation {
+    fn drop(&mut self) {
+        self.forward_task.abort();
+        self.token.abort("terminal invocation scope ended");
+    }
 }
 
-fn discover_terminal_shells() -> Vec<Value> {
-    let mut shells = Vec::<Value>::new();
-    let mut seen = std::collections::BTreeSet::new();
-    let default_shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
-    for candidate in [
-        default_shell.as_str(),
-        "/bin/zsh",
-        "/bin/bash",
-        "/bin/sh",
-        "zsh",
-        "bash",
-        "fish",
-    ] {
-        if candidate.is_empty() {
-            continue;
-        }
-        if let Some(path) = executable_in_path(candidate) {
-            let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
-            if seen.insert(name) {
-                shells.push(shell_profile(&path));
-            }
-        }
+fn terminal_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> ScopedTerminalCancellation {
+    let token = TerminalCancelToken::new();
+    let gateway = signal.clone();
+    let forwarded = token.clone();
+    let forward_task = tokio::spawn(async move {
+        gateway.wait().await;
+        forwarded.abort(gateway.reason().unwrap_or_else(|| "cancelled".into()));
+    });
+    ScopedTerminalCancellation {
+        token,
+        forward_task,
     }
-    shells
+}
+
+fn terminal_failure(error: TerminalControllerError) -> RemoteFailure {
+    match error {
+        TerminalControllerError::Remote(remote) => {
+            let details = remote.details.as_object().cloned().unwrap_or_default();
+            RemoteFailure::with_details(remote.code, remote.message, details)
+        }
+        TerminalControllerError::Validation(message) => bad_request(message),
+        TerminalControllerError::Cancelled(message) => failure("gateway/cancelled", message),
+        TerminalControllerError::Execution(message) => internal(message),
+    }
+}
+
+fn follower_failure(
+    error: dsh_api_terminal_controller::units::u004b::stream::TerminalFollowerError,
+) -> RemoteFailure {
+    failure("gateway/internal", error.0)
 }
 
 /// Cold-session projection facade: the registry's lazy catch-up folds the
@@ -890,6 +921,8 @@ pub struct BrowserBackend {
     persistence: JsonlSessionPersistence,
     runtime: SessionPersistenceRuntime,
     catalog: Arc<MemorySessionCatalog>,
+    session_cwds: TerminalSessionCwdMap,
+    terminals: Arc<TerminalController<LocalTerminalRuntime>>,
     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
     session_events: broadcast::Sender<(String, SessionWireEvent)>,
     control_events: broadcast::Sender<SessionControlFrame>,
@@ -932,6 +965,17 @@ impl BrowserBackend {
             .into_iter()
             .map(|snapshot| workspace_header(&snapshot.header))
             .collect::<Vec<_>>();
+        let session_cwds: TerminalSessionCwdMap = Arc::new(SyncMutex::new(HashMap::new()));
+        {
+            let mut cwds = session_cwds
+                .lock()
+                .expect("terminal session cwd map poisoned");
+            for header in &stored {
+                if let Some(cwd) = &header.cwd {
+                    cwds.insert(header.id.as_str().to_owned(), cwd.clone());
+                }
+            }
+        }
         let catalog = Arc::new(MemorySessionCatalog::new(stored));
         let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
             .map_err(|error| error.to_string())?;
@@ -948,7 +992,6 @@ impl BrowserBackend {
         let (session_events, _) = broadcast::channel(1024);
         let (control_events, _) = broadcast::channel(256);
         let account = AccountBackend::open(state_root).await?;
-        let settings = SettingsBackend::open(state_root).await?;
         let projections = SessionProjectionRuntime::new();
         projections
             .register_ready_units()
@@ -992,11 +1035,17 @@ impl BrowserBackend {
         let settings = SettingsBackend::open(state_root).await?;
         let credentials = CredentialsBackend::open(state_root).await?;
         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+        let terminals = TerminalController::new(
+            LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+            TerminalControllerConfig::default(),
+        );
         Ok(Arc::new(Self {
             workspace,
             persistence,
             runtime,
             catalog,
+            session_cwds,
+            terminals,
             workspace_events,
             session_events,
             control_events,
@@ -1260,6 +1309,160 @@ impl BrowserBackend {
                     Err(broadcast::error::RecvError::Closed) => break,
                 }
             }
+        }
+        .boxed())
+    }
+
+    async fn terminal_environment(
+        &self,
+        session: String,
+        cancellation: ScopedTerminalCancellation,
+    ) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .environment(&session, &cancellation.token)
+            .map_err(terminal_failure)
+            .and_then(encode)
+    }
+
+    async fn terminal_shells(
+        &self,
+        cancellation: ScopedTerminalCancellation,
+    ) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .shells(&cancellation.token)
+            .await
+            .map_err(terminal_failure)
+            .and_then(encode)
+    }
+
+    async fn terminal_list(&self, session: String) -> Result<Value, RemoteFailure> {
+        encode(self.terminals.list(&session))
+    }
+
+    async fn terminal_create(
+        &self,
+        session: String,
+        request: TerminalCreateRequest,
+        cancellation: ScopedTerminalCancellation,
+    ) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .create(&session, request, &cancellation.token)
+            .await
+            .map_err(terminal_failure)
+            .and_then(encode)
+    }
+
+    async fn terminal_rename(
+        &self,
+        session: String,
+        id: String,
+        title: String,
+    ) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .rename(&session, &id, &title)
+            .map_err(terminal_failure)?;
+        encode(Value::Null)
+    }
+
+    async fn terminal_close(&self, session: String, id: String) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .close(&session, &id)
+            .await
+            .map_err(terminal_failure)?;
+        encode(Value::Null)
+    }
+
+    fn terminal_watch_stream(
+        &self,
+        session: String,
+        cancellation: ScopedTerminalCancellation,
+    ) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
+        let mut receiver = self.terminals.watch(&session, cancellation.token.clone());
+        stream! {
+            let _cancellation = cancellation;
+            while let Some(terminals) = receiver.recv().await {
+                yield encode(terminals).map(Some);
+            }
+        }
+        .boxed()
+    }
+
+    fn terminal_retain_stream(
+        &self,
+        session: String,
+        id: String,
+        cancellation: ScopedTerminalCancellation,
+    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+        let hold = self
+            .terminals
+            .retain(&session, &id, cancellation.token.clone())
+            .map_err(terminal_failure)?;
+        Ok(stream! {
+            let _cancellation = cancellation;
+            let _hold = hold;
+            yield encode(TerminalRetentionFrame::Retained).map(Some);
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        }
+        .boxed())
+    }
+
+    async fn terminal_attach_stream(
+        &self,
+        session: String,
+        id: String,
+        invocation: Arc<GatewayInvocation>,
+    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+        let mut uplink = invocation.take_uplink()?;
+        let (input_sender, input_receiver) = tokio::sync::mpsc::channel::<TerminalInput>(16);
+        tokio::spawn(async move {
+            loop {
+                match uplink.next().await {
+                    Ok(Some(Some(value))) => {
+                        let Ok(command) = serde_json::from_value::<TerminalInput>(value) else {
+                            break;
+                        };
+                        if input_sender.send(command).await.is_err() {
+                            break;
+                        }
+                    }
+                    Ok(Some(None)) => {}
+                    Ok(None) | Err(_) => break,
+                }
+            }
+        });
+        let cancellation = terminal_cancellation(&invocation.signal);
+        let input_window = invocation.uplink_window.map(|window| {
+            dsh_api_terminal_controller::units::u004b::types::RemoteUplinkWindow {
+                max_bytes: window.max_bytes,
+                frame_overhead_bytes: window.frame_overhead_bytes,
+            }
+        });
+        let attachment = self
+            .terminals
+            .attach(
+                &session,
+                &id,
+                input_receiver,
+                cancellation.token.clone(),
+                input_window,
+            )
+            .await
+            .map_err(terminal_failure)?;
+        Ok(stream! {
+            let _cancellation = cancellation;
+            loop {
+                match attachment.next().await {
+                    Ok(Some(frame)) => yield encode(frame).map(Some),
+                    Ok(None) => break,
+                    Err(error) => {
+                        yield Err(follower_failure(error));
+                        break;
+                    }
+                }
+            }
+            attachment.detach().await;
         }
         .boxed())
     }
@@ -1667,6 +1870,12 @@ impl BrowserBackend {
             let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
             header.cwd = Some(cwd);
             header.agent_preset = request.agent_preset.clone();
+            if let Some(cwd) = &header.cwd {
+                self.session_cwds
+                    .lock()
+                    .expect("terminal session cwd map poisoned")
+                    .insert(id.as_str().to_owned(), cwd.clone());
+            }
             header
                 .validate(Some(&id))
                 .map_err(|error| bad_request(error.to_string()))?;
@@ -2280,36 +2489,155 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
         })
     });
 
-    register_unary(&mut dispatcher, "terminal", "shells", vec!["_request"], {
-        Arc::new(move |_args, _invocation| {
-            Box::pin(async move { Ok(json!(discover_terminal_shells())) })
+    register_unary(
+        &mut dispatcher,
+        "terminal",
+        "environment",
+        vec!["agentId"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/environment agentId")?;
+                    backend
+                        .terminal_environment(session, terminal_cancellation(&invocation.signal))
+                        .await
+                })
+            })
+        },
+    );
+    register_unary(&mut dispatcher, "terminal", "shells", vec!["agentId"], {
+        let backend = backend.clone();
+        Arc::new(move |_args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                backend
+                    .terminal_shells(terminal_cancellation(&invocation.signal))
+                    .await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "terminal", "list", vec!["sessionId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let session = decode(&args, 0, "terminal/list sessionId")?;
+                backend.terminal_list(session).await
+            })
         })
     });
     register_unary(
         &mut dispatcher,
         "terminal",
-        "environment",
-        vec!["_request"],
+        "create",
+        vec!["agentId", "request"],
         {
             let backend = backend.clone();
-            Arc::new(move |_args, _invocation| {
+            Arc::new(move |args, invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
-                    Ok(json!({
-                        "cwd": backend.cwd,
-                        "maxInputBytes": 8192,
-                        "maxBufferedBytes": 65536,
-                        "maxCols": 500,
-                        "maxRows": 200,
-                        "scrollback": 2000,
-                    }))
+                    let session = decode(&args, 0, "terminal/create agentId")?;
+                    let request = decode(&args, 1, "terminal/create request")?;
+                    backend
+                        .terminal_create(
+                            session,
+                            request,
+                            terminal_cancellation(&invocation.signal),
+                        )
+                        .await
                 })
             })
         },
     );
-    register_unary(&mut dispatcher, "terminal", "list", vec!["request"], {
-        Arc::new(move |_args, _invocation| Box::pin(async move { Ok(json!({"items": []})) }))
+    register_unary(
+        &mut dispatcher,
+        "terminal",
+        "rename",
+        vec!["agentId", "id", "title"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/rename agentId")?;
+                    let id = decode(&args, 1, "terminal/rename id")?;
+                    let title = decode(&args, 2, "terminal/rename title")?;
+                    backend.terminal_rename(session, id, title).await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "terminal",
+        "close",
+        vec!["agentId", "id"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/close agentId")?;
+                    let id = decode(&args, 1, "terminal/close id")?;
+                    backend.terminal_close(session, id).await
+                })
+            })
+        },
+    );
+    register_stream(&mut dispatcher, "terminal", "watch", vec!["sessionId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let session = decode(&args, 0, "terminal/watch sessionId")?;
+                Ok(backend
+                    .terminal_watch_stream(session, terminal_cancellation(&invocation.signal)))
+            })
+        })
     });
+    register_stream(
+        &mut dispatcher,
+        "terminal",
+        "retain",
+        vec!["sessionId", "id"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/retain sessionId")?;
+                    let id = decode(&args, 1, "terminal/retain id")?;
+                    backend.terminal_retain_stream(
+                        session,
+                        id,
+                        terminal_cancellation(&invocation.signal),
+                    )
+                })
+            })
+        },
+    );
+    register_stream_with_uplink(
+        &mut dispatcher,
+        "terminal",
+        "attach",
+        vec!["agentId", "id"],
+        true,
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/attach agentId")?;
+                    let id = decode(&args, 1, "terminal/attach id")?;
+                    backend
+                        .terminal_attach_stream(session, id, invocation)
+                        .await
+                })
+            })
+        },
+    );
 
     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
         let backend = backend.clone();
@@ -2528,6 +2856,145 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    fn remote_request(
+        method: &str,
+        args: Value,
+    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+        dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+            namespace: "terminal".into(),
+            method: method.into(),
+            args: args.as_object().expect("object args").clone(),
+            uplink_window: None,
+            peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
+            signal: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn terminal_dispatcher_supports_shells_create_attach_input_and_close() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let dispatcher = compose_dispatcher_with_backend(backend);
+
+        let shells = dispatcher
+            .invoke(remote_request("shells", json!({ "agentId": session_id })))
+            .await
+            .expect("terminal/shells dispatches");
+        let shells = shells.as_array().expect("shell list");
+        assert!(!shells.is_empty());
+        let first = shells[0].as_object().expect("shell object");
+        assert_eq!(first.len(), 3, "TerminalShell wire shape must stay exact");
+        assert!(first["path"].is_string());
+        assert!(first["args"].is_array());
+        assert!(first["name"].is_string());
+
+        let shell_path = first["path"].as_str().expect("shell path").to_owned();
+        let terminal_id = "terminal-test";
+        let created = dispatcher
+            .invoke(remote_request(
+                "create",
+                json!({
+                    "agentId": session_id,
+                    "request": {
+                        "id": terminal_id,
+                        "shellPath": shell_path,
+                        "cols": 80,
+                        "rows": 24
+                    }
+                }),
+            ))
+            .await
+            .expect("terminal/create dispatches");
+        assert_eq!(created["id"], terminal_id);
+
+        let listed = dispatcher
+            .invoke(remote_request("list", json!({ "sessionId": session_id })))
+            .await
+            .expect("terminal/list dispatches");
+        assert!(
+            listed
+                .as_array()
+                .expect("list")
+                .iter()
+                .any(|row| row["id"] == terminal_id)
+        );
+
+        let cancellation = dsh_api_gateway::units::u001::types::CancelToken::new();
+        let uplink = dsh_api_gateway::units::u001::uplink::UplinkInbox::new(
+            16 * 1024,
+            "terminal/attach",
+            cancellation,
+            |_| {},
+        );
+        let mut stream = dispatcher
+            .stream(
+                remote_request(
+                    "attach",
+                    json!({ "agentId": session_id, "id": terminal_id }),
+                ),
+                Some(uplink.clone()),
+            )
+            .await
+            .expect("terminal/attach opens");
+        let first = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+            .await
+            .expect("snapshot timeout")
+            .expect("snapshot frame")
+            .expect("snapshot result")
+            .expect("snapshot value");
+        assert_eq!(first["type"], "snapshot");
+
+        let input = json!({
+            "type": "write",
+            "sequence": 1,
+            "data": "printf 'terminal-%s' lifecycle-ok\\n\r"
+        });
+        uplink.push(Some(input.clone()), input.to_string().len());
+        let mut saw_output = false;
+        for _ in 0..30 {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+                .await
+                .expect("frame timeout")
+                .expect("frame")
+                .expect("frame result");
+            if let Some(frame) = frame {
+                if frame["type"] == "output"
+                    && frame["data"]
+                        .as_str()
+                        .is_some_and(|data| data.contains("terminal-lifecycle-ok"))
+                {
+                    saw_output = true;
+                    break;
+                }
+                if frame["type"] == "ack" && frame["sequence"] == 1 {
+                    continue;
+                }
+            }
+        }
+        assert!(saw_output, "terminal output did not echo lifecycle command");
+        drop(stream);
+
+        dispatcher
+            .invoke(remote_request(
+                "close",
+                json!({ "agentId": session_id, "id": terminal_id }),
+            ))
+            .await
+            .expect("terminal/close dispatches");
+        let listed = dispatcher
+            .invoke(remote_request("list", json!({ "sessionId": session_id })))
+            .await
+            .expect("terminal/list after close");
+        assert!(
+            !listed
+                .as_array()
+                .expect("list")
+                .iter()
+                .any(|row| row["id"] == terminal_id)
+        );
+
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
