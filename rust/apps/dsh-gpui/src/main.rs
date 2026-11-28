@@ -6106,6 +6106,14 @@ impl HarnessShell {
         cx: &mut Context<Self>,
     ) {
         if gpui_key_identity(&event.keystroke).code == "Escape" {
+            // The React oracle listens at document scope: Escape closes an open
+            // composer stat dialog or context-composition panel wherever focus
+            // currently sits inside the shell.
+            self.close_stats_popover_on_escape(event, cx);
+            if self.context_meter.open {
+                self.context_meter.close();
+                cx.notify();
+            }
             self.close_drawer_surface(window, cx);
             cx.stop_propagation();
         }
