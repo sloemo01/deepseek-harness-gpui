@@ -179,3 +179,7 @@ Started workflow `wfr-46847bcbca3b48dba38c91a082ad8eff` with 8 high-confidence s
 ## Central baseline update `3e49246a50`
 
 vm4 remediation/composer is merged centrally at `3e49246a50`; `9a2c28a3` is now an ancestor of the baseline. Routing lanes `NXP-001` through `NXP-008` are obsolete/complete as merge lanes. `NXP-009` through `NXP-037` remain validation/integration gates and should run from `3e49246a50`. The central report says the real NIM composer smoke passes in 0.54s with exact event order and usage 20/8/28; independent validation lanes should still verify behavior and parity rather than treating smoke success as full parity.
+
+## Turn elapsed parity requirement
+
+`UI-ELAPSED-001` is routed into `VM3X-020` and the running `stats-usage-surface` verify/fix lane. It requires exact Rust GPUI/Web transcript parity for running and completed elapsed-time UI such as `Completed in 48s`, including cancellation/failure variants, localization key `message.turnProcess.took`, formatting rules, missing start/end behavior, and reconnect clock behavior.

@@ -24,7 +24,8 @@
     "blocked-on-composer-and-web-backend-composition": 4,
     "blocked-on-web-backend-composition": 3,
     "stale-after-b9d3c7dc24": 1,
-    "externally-owned-web-backend-composition": 1
+    "externally-owned-web-backend-composition": 1,
+    "open-needs-verification": 1
   },
   "fleetCounts": {
     "vm4-backend": 38,
@@ -609,6 +610,22 @@
       "sourceLane": "web-ui-runtime-gaps",
       "severity": "critical",
       "title": "WEB-UI-002"
+    },
+    "UI-ELAPSED-001": {
+      "status": "open-needs-verification",
+      "sourceLane": "vm3-validation-memory-parity/VM3X-020",
+      "severity": "high",
+      "title": "Turn completion elapsed UI (`Completed in 48s`) and running elapsed indicator may be missing or inexact in Rust GPUI/Web transcript",
+      "oracle": "packages/client/ui-chat/src/client/conversation-nodes/README.md lines around 106-108; locale key message.turnProcess.took in packages/client/ui-chat/src/client/locale.ts",
+      "requirements": [
+        "running elapsed indicator starts at one second and updates in whole seconds",
+        "hours appear from 60 minutes",
+        "running/completed minutes and seconds have no leading zero",
+        "completion uses localized `message.turnProcess.took` text such as `Completed in `",
+        "fixed duration shown for completed turns; cancellation/failure variants use correct status behavior",
+        "no elapsed duration when start or end is not loaded",
+        "clock holds while disconnected/reconnecting and resumes elapsed since turn start"
+      ]
     }
   },
   "fleets": {
@@ -3051,7 +3068,8 @@
         "defectIds": [
           "SP-005",
           "SP-006",
-          "SP-007"
+          "SP-007",
+          "UI-ELAPSED-001"
         ],
         "defectStatuses": {
           "SP-005": {
@@ -3071,10 +3089,26 @@
             "sourceLane": "D17-turn-tail-accounting-integration",
             "severity": "high",
             "title": "Per-turn usage extraction reads a nonexistent stream field, so retry/attempt usage is dropped"
+          },
+          "UI-ELAPSED-001": {
+            "status": "open-needs-verification",
+            "sourceLane": "vm3-validation-memory-parity/VM3X-020",
+            "severity": "high",
+            "title": "Turn completion elapsed UI (`Completed in 48s`) and running elapsed indicator may be missing or inexact in Rust GPUI/Web transcript",
+            "oracle": "packages/client/ui-chat/src/client/conversation-nodes/README.md lines around 106-108; locale key message.turnProcess.took in packages/client/ui-chat/src/client/locale.ts",
+            "requirements": [
+              "running elapsed indicator starts at one second and updates in whole seconds",
+              "hours appear from 60 minutes",
+              "running/completed minutes and seconds have no leading zero",
+              "completion uses localized `message.turnProcess.took` text such as `Completed in `",
+              "fixed duration shown for completed turns; cancellation/failure variants use correct status behavior",
+              "no elapsed duration when start or end is not loaded",
+              "clock holds while disconnected/reconnecting and resumes elapsed since turn start"
+            ]
           }
         },
         "dependencies": [],
-        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner. Explicitly validate turn elapsed-time UI parity (`Completed in 48s`) including running/completed/cancelled/failed variants.",
         "sharedAgentSuitable": true
       },
       {
