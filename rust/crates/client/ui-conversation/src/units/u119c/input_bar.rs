@@ -28,6 +28,7 @@ use crate::units::u117c::PopoverViewport;
 use crate::units::u117c::context_meter::{
     ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
 };
+use crate::units::u119a::{ComposerAttachment, DraftFileUpload, DraftFileUploads};
 
 /// Composer bar presentation variant.
 pub type InputBarVariant = ConversationPresentation;
@@ -412,6 +413,53 @@ pub fn attachment_error_text(
         ),
         _ => l10n::t(language, "image.sendFailed", &[("reason", reason)]),
     }
+}
+
+/// Whether any draft attachment still holds the send, exactly mirroring the
+/// oracle's owner-level derivation: generic files require a ready upload row
+/// (including a row whose upload has failed), while images without an upload
+/// row remain inline-image drafts and do not hold submission.
+pub fn draft_uploads_pending(
+    attachments: &[ComposerAttachment],
+    uploads: &DraftFileUploads,
+) -> bool {
+    attachments.iter().any(|attachment| {
+        let upload = uploads.get(attachment.id());
+        if attachment.is_image() {
+            upload.is_some_and(|upload| !matches!(upload, DraftFileUpload::Ready { .. }))
+        } else {
+            !matches!(upload, Some(DraftFileUpload::Ready { .. }))
+        }
+    })
+}
+
+/// First failed draft upload in attachment order, matching the oracle's copy selection.
+pub fn first_failed_draft_upload<'a>(
+    attachments: &[ComposerAttachment],
+    uploads: &'a DraftFileUploads,
+) -> Option<&'a DraftFileUpload> {
+    attachments
+        .iter()
+        .filter_map(|attachment| uploads.get(attachment.id()))
+        .find(|upload| matches!(upload, DraftFileUpload::Error { .. }))
+}
+
+/// Exact localized explanation for Enter held by unfinished or failed uploads.
+pub fn uploads_held_text(
+    language: &str,
+    attachments: &[ComposerAttachment],
+    uploads: &DraftFileUploads,
+    limits: Option<ImageAttachmentLimits>,
+) -> String {
+    let Some(DraftFileUpload::Error { reason, .. }) =
+        first_failed_draft_upload(attachments, uploads)
+    else {
+        return l10n::t(language, "file.stillUploading", &[]);
+    };
+    reason.as_deref().map_or_else(
+        || l10n::t(language, "file.uploadFailed", &[]),
+        |reason| attachment_error_text(language, reason, limits),
+    )
 }
 
 /// Result of one Enter gesture after busy-queue, upload, and busy-Enter arbitration.
@@ -1228,6 +1276,100 @@ mod tests {
         assert!(!derive_input_bar(&f).can_accept_drop);
         f.file_intake_available = true;
         assert!(derive_input_bar(&f).can_accept_drop);
+    }
+
+    #[test]
+    fn upload_gate_and_copy_follow_attachment_kind_status_and_order() {
+        fn file(id: &str) -> ComposerAttachment {
+            ComposerAttachment::File(crate::units::u119a::ComposerFileAttachment {
+                id: id.into(),
+                file: crate::units::u119a::DraftFile::new(id, "text/plain", b"x".to_vec()),
+            })
+        }
+        fn image(id: &str) -> ComposerAttachment {
+            ComposerAttachment::Image(crate::units::u119a::ComposerImageAttachment {
+                id: id.into(),
+                file: crate::units::u119a::DraftFile::new(id, "image/png", b"x".to_vec()),
+                preview_url: format!("memory://{id}"),
+                width: None,
+                height: None,
+            })
+        }
+
+        let mut uploads = DraftFileUploads::new();
+        assert!(draft_uploads_pending(&[file("file")], &uploads));
+        assert!(!draft_uploads_pending(&[image("image")], &uploads));
+        uploads.insert(
+            "image".into(),
+            DraftFileUpload::Uploading {
+                loaded: 0,
+                total: None,
+            },
+        );
+        assert!(draft_uploads_pending(&[image("image")], &uploads));
+        uploads.insert(
+            "image".into(),
+            DraftFileUpload::Ready {
+                receipt_id: "receipt".into(),
+                file: None,
+            },
+        );
+        assert!(!draft_uploads_pending(&[image("image")], &uploads));
+        uploads.insert(
+            "file".into(),
+            DraftFileUpload::Ready {
+                receipt_id: "receipt".into(),
+                file: None,
+            },
+        );
+        assert!(!draft_uploads_pending(&[file("file")], &uploads));
+
+        let mut failed = DraftFileUploads::new();
+        assert_eq!(
+            uploads_held_text("en", &[file("file")], &failed, None),
+            "Files are still uploading; send after they finish"
+        );
+        failed.insert(
+            "file".into(),
+            DraftFileUpload::Error {
+                message: "boom".into(),
+                reason: None,
+            },
+        );
+        assert_eq!(
+            uploads_held_text("en", &[file("file")], &failed, None),
+            "Upload failed; click to retry"
+        );
+        failed.insert(
+            "file".into(),
+            DraftFileUpload::Error {
+                message: "boom".into(),
+                reason: Some("FILE_NOT_STAGED".into()),
+            },
+        );
+        assert_eq!(
+            uploads_held_text("en", &[file("file")], &failed, None),
+            "The file has not finished uploading; re-add it and try again"
+        );
+
+        let mut ordered = DraftFileUploads::new();
+        for (id, reason) in [
+            ("z-later", "IMAGE_TOO_MANY_PIXELS"),
+            ("a-earlier", "INVALID_IMAGE"),
+        ] {
+            ordered.insert(
+                id.into(),
+                DraftFileUpload::Error {
+                    message: reason.into(),
+                    reason: Some(reason.into()),
+                },
+            );
+        }
+        assert!(matches!(
+            first_failed_draft_upload(&[file("z-later"), file("a-earlier")], &ordered),
+            Some(DraftFileUpload::Error { reason, .. })
+                if reason.as_deref() == Some("IMAGE_TOO_MANY_PIXELS")
+        ));
     }
 
     #[test]

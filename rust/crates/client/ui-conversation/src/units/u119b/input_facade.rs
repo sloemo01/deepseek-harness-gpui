@@ -1778,12 +1778,15 @@ impl SessionInputShell {
                         shell.deps.command_attachments.release(&attachment_ids);
                     }
                     let command = shell.lock().projection.command.clone();
+                    let fallback_message = (outcome.kind == SubmitOutcomeKind::Error
+                        && outcome.text.is_none())
+                    .then(|| "command failed".to_owned());
                     shell.dispatch_run(InputEvent::SubmitSettled {
                         attempt,
                         ok: outcome.kind == SubmitOutcomeKind::Success,
                         command,
                         outcome: Some(outcome),
-                        message: None,
+                        message: fallback_message,
                     });
                 }
                 Err(message) => {
@@ -1959,6 +1962,92 @@ mod tests {
         assert_eq!(prompts[0].text, "new");
         assert_eq!(prompts[1].oldest, 1.0);
         assert_eq!(prompts[1].newest, 2.0);
+    }
+
+    struct NoopCommandAttachments;
+
+    #[async_trait]
+    impl CommandAttachments for NoopCommandAttachments {
+        async fn serialize(
+            &self,
+            _ids: &[DraftAttachmentId],
+        ) -> Result<Vec<SubmitAttachment>, String> {
+            Ok(Vec::new())
+        }
+
+        fn release(&self, _ids: &[DraftAttachmentId]) {}
+
+        fn unsupported_notice(&self, token: &str) -> String {
+            format!("unsupported:{token}")
+        }
+    }
+
+    fn shell_for_submit_test() -> SessionInputShell {
+        SessionInputShell::new(SessionInputDeps {
+            submission_state: None,
+            message_submitted: None,
+            input_triggers: None,
+            popup: None,
+            inbox: None,
+            events: None,
+            steer_queue: None,
+            default_sink: Arc::new(|_text, _ids, _mode, _signal, _accept| {
+                Box::pin(async {
+                    SubmitOutcome {
+                        kind: SubmitOutcomeKind::Success,
+                        text: None,
+                    }
+                })
+            }),
+            session: None,
+            composer_blocked: None,
+            quote_remove_label: None,
+            command_attachments: Arc::new(NoopCommandAttachments),
+        })
+    }
+
+    #[tokio::test]
+    async fn error_command_outcome_without_text_surfaces_command_failed_notice() {
+        let submit: CommandSubmit = Arc::new(|_args, _attachments| {
+            Box::pin(async {
+                SubmitOutcome {
+                    kind: SubmitOutcomeKind::Error,
+                    text: None,
+                }
+            })
+        });
+        let shell = shell_for_submit_test();
+        let claim = ExecutableCommandClaim {
+            data: CommandClaim {
+                name: "goal".into(),
+                token: "/goal ".into(),
+                hint: None,
+                attachments: None,
+            },
+            submit,
+        };
+        assert!(shell.begin_command(
+            claim,
+            TokenSpan {
+                start: 0,
+                end: 0,
+                draft_rev: shell.snapshot().draft_rev,
+            },
+        ));
+        shell.submit(InputSubmitMode::Queue, Some(SubmissionSource::Enter), false);
+        for _ in 0..100 {
+            if shell.notices().snapshot().is_some() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        let notice = shell
+            .notices()
+            .snapshot()
+            .expect("error outcome without text must still produce a notice");
+        assert_eq!(notice.level, NoticeLevel::Error);
+        assert_eq!(notice.text, "command failed");
+        assert_eq!(shell.snapshot().phase, InputPhase::Claimed);
     }
 
     #[test]
