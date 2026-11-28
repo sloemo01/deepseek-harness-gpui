@@ -1615,6 +1615,21 @@ impl PreparedModel for OpenAiPreparedModel {
         }
         body.insert("stream_options".into(), json!({ "include_usage": true }));
 
+        dsh_core_tools::trace::tool_chain_trace(
+            "model_request",
+            json!({
+                "provider": self.route.provider.clone(),
+                "model": self.route.model.clone(),
+                "position": format!("{}/{}", request.position.turn, request.position.step),
+                "tools": body.get("tools").cloned().unwrap_or(Value::Null),
+                "tool_count": request.header.tools.len(),
+                "messages": request.messages.iter().map(|message| json!({
+                    "role": format!("{:?}", message.message.role),
+                    "content_len": message.message.content.to_string().len(),
+                })).collect::<Vec<_>>(),
+            }),
+        );
+
         let token = CancellationToken::new();
         let bridge_token = token.clone();
         let bridge = tokio::spawn(async move {
@@ -1655,14 +1670,24 @@ impl PreparedModel for OpenAiPreparedModel {
                             arguments_delta: arguments.unwrap_or_default(),
                         })]
                     }
-                    Ok(ChatEvent::ToolCall(call)) => vec![Ok(StreamChunk::BlockEnd {
-                        index: u64::from(call.index) + 2,
-                        block: dsh_core_agent_loop::ContentBlock::ToolCall(ToolRequest {
-                            id: call.id.into(),
-                            name: call.name,
-                            arguments: call.arguments,
-                        }),
-                    })],
+                    Ok(ChatEvent::ToolCall(call)) => {
+                        dsh_core_tools::trace::tool_chain_trace(
+                            "model_tool_call",
+                            json!({
+                                "id": call.id.clone(),
+                                "name": call.name.clone(),
+                                "arguments": call.arguments.clone(),
+                            }),
+                        );
+                        vec![Ok(StreamChunk::BlockEnd {
+                            index: u64::from(call.index) + 2,
+                            block: dsh_core_agent_loop::ContentBlock::ToolCall(ToolRequest {
+                                id: call.id.into(),
+                                name: call.name,
+                                arguments: call.arguments,
+                            }),
+                        })]
+                    }
                     Ok(ChatEvent::Usage(usage)) => vec![Ok(StreamChunk::Usage {
                         usage: dsh_core_agent_loop::TokenUsage {
                             input_tokens: usage.input_tokens,
@@ -1673,7 +1698,12 @@ impl PreparedModel for OpenAiPreparedModel {
                             reasoning_tokens: None,
                         },
                     })],
-                    Ok(ChatEvent::Finish(reason)) => vec![Ok(StreamChunk::Finish {
+                    Ok(ChatEvent::Finish(reason)) => {
+                        dsh_core_tools::trace::tool_chain_trace(
+                            "model_finish",
+                            json!({ "reason": format!("{reason:?}") }),
+                        );
+                        vec![Ok(StreamChunk::Finish {
                         reason: match reason {
                             ChatFinishReason::Stop => dsh_core_agent_loop::FinishReason::Stop,
                             ChatFinishReason::Length => {
@@ -1697,8 +1727,18 @@ impl PreparedModel for OpenAiPreparedModel {
                             }
                         },
                         replay_state: None,
-                    })],
-                    Err(error) => vec![Ok(StreamChunk::Finish {
+                        })]
+                    }
+                    Err(error) => {
+                        dsh_core_tools::trace::tool_chain_trace(
+                            "model_stream_error",
+                            json!({
+                                "kind": format!("{:?}", error.kind),
+                                "message": error.to_string(),
+                                "status": error.status,
+                            }),
+                        );
+                        vec![Ok(StreamChunk::Finish {
                         reason: if error.kind == ProviderErrorKind::Cancelled {
                             dsh_core_agent_loop::FinishReason::Aborted {
                                 failure: provider_failure(&error),
@@ -1709,7 +1749,8 @@ impl PreparedModel for OpenAiPreparedModel {
                             }
                         },
                         replay_state: None,
-                    })],
+                        })]
+                    }
                 };
                 for chunk in chunks {
                     if sender.send(chunk).await.is_err() {
@@ -1876,6 +1917,21 @@ fn finish_tool_batch(
     mut batch: ToolBatchResult,
     scheduler_failure: Option<Failure>,
 ) -> Result<dsh_core_agent_loop::StepToolBatch, Failure> {
+    for result in &batch.results {
+        let execution = &result.result;
+        dsh_core_tools::trace::tool_chain_trace(
+            "tool_outcome",
+            json!({
+                "call_id": result.call_id.as_str(),
+                "is_error": execution.is_error,
+                "error": execution.error.as_ref().map(|failure| failure.message.clone()),
+                "concludes_turn": execution.concludes_turn,
+                "content": dsh_prelude::serde_json::to_value(&execution.content)
+                    .unwrap_or(Value::Null),
+                "scheduler_failure": scheduler_failure.as_ref().map(|failure| failure.message.clone()),
+            }),
+        );
+    }
     inject_additional_contexts(agent, std::mem::take(&mut batch.additional_contexts));
     let outcomes = batch
         .results
@@ -1960,7 +2016,25 @@ impl StepTools for CanonicalStepTools {
                 step: self.position.step,
             }),
         };
+        dsh_core_tools::trace::tool_chain_trace(
+            "tool_dispatch",
+            json!({
+                "position": format!("{}/{}", self.position.turn, self.position.step),
+                "calls": input.calls.iter().map(|call| json!({
+                    "id": call.id.clone(),
+                    "name": call.name.clone(),
+                    "arguments": call.arguments.clone(),
+                })).collect::<Vec<_>>(),
+                "admitted_tools": self.definitions.iter().map(|definition| definition.name.clone()).collect::<Vec<_>>(),
+            }),
+        );
         let result = self.registry.execute_batch(input).await;
+        if let Err(error) = &result {
+            dsh_core_tools::trace::tool_chain_trace(
+                "tool_batch_error",
+                json!({ "error": format!("{error:?}") }),
+            );
+        }
         let (batch, scheduler_failure) = match result {
             Ok(batch) => (batch, None),
             Err(ToolBatchError::InvalidMaxParallelToolCalls) => {
@@ -2315,6 +2389,42 @@ mod tests {
         assert_eq!(
             payload["message"]["content"],
             json!([{ "type": "text", "text": "Error: plain failure" }])
+        );
+    }
+
+    /// Link (a) of the live tool chain: the request-payload conversion must
+    /// advertise a mirrored legacy tool exactly as the oracle compiled it —
+    /// the worker capture carries the `defineTool`-compiled JSON schema, and
+    /// `tool_wire` projects it verbatim into the OpenAI function envelope.
+    #[test]
+    fn tool_wire_projects_compiled_parameters_into_openai_function_shape() {
+        let compiled = json!({
+            "type": "object",
+            "properties": {
+                "file_path": { "type": "string", "description": "Path to write." },
+                "content": { "type": "string", "description": "Full UTF-8 text content to write." }
+            },
+            "required": ["file_path", "content"]
+        });
+        let definition = dsh_core_agent_loop::ToolDefinition {
+            name: "write".into(),
+            description: "Create or fully replace a UTF-8 text file.".into(),
+            parameters: compiled.clone(),
+            defer_loading: None,
+        };
+
+        let wire = super::tool_wire(&definition);
+
+        assert_eq!(
+            wire,
+            json!({
+                "type": "function",
+                "function": {
+                    "name": "write",
+                    "description": "Create or fully replace a UTF-8 text file.",
+                    "parameters": compiled,
+                }
+            })
         );
     }
 }
