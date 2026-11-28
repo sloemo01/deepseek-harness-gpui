@@ -1696,13 +1696,42 @@ fn parse_permission_catalog(value: Value) -> Result<permission_domain::Catalog, 
     Ok(catalog)
 }
 
-fn permission_mutation_args(mutation: &PermissionMutation) -> Vec<Value> {
-    let ops = json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]);
-    let mut args = vec![json!("permission"), ops];
-    if let Some(revision) = mutation.settings_revision {
-        args.push(json!(revision));
+/// Generated `settings/mutate` arguments. Optional revisions are absent from
+/// the object, matching the oracle's `undefined` wire semantics exactly.
+pub(crate) fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
+    let mut args = json!({ "ns": ns, "ops": ops });
+    if let Some(revision) = expected_revision {
+        args["expectedRevision"] = json!(revision);
     }
     args
+}
+
+fn settings_described_value_at_path<'a>(
+    description: &'a Value,
+    namespace: &str,
+    path: &str,
+) -> Option<&'a Value> {
+    let mut current = description
+        .get("namespaces")
+        .and_then(Value::as_array)
+        .and_then(|namespaces| {
+            namespaces
+                .iter()
+                .find(|row| row.get("ns").and_then(Value::as_str) == Some(namespace))
+        })
+        .and_then(|row| row.get("value"))?;
+    for segment in path.split('.').filter(|segment| !segment.is_empty()) {
+        current = current.get(segment)?;
+    }
+    Some(current)
+}
+
+fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
+    settings_mutate_args(
+        "permission",
+        json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]),
+        mutation.settings_revision,
+    )
 }
 
 async fn permission_event_generation(
@@ -1925,8 +1954,7 @@ async fn host_rpc(
 }
 
 /// Invoke a generated Remote endpoint with its required plain-object argument map.
-/// Account methods follow the public gateway contract rather than the legacy
-/// positional compatibility shape still used by older shell settings calls.
+/// Positional arrays are retained only for legacy non-settings compatibility callers.
 async fn host_rpc_named(
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
@@ -2177,7 +2205,7 @@ struct NativeWelcomeNoticeHost {
 impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
     fn load(&self) {
         self.bridge
-            .spawn_rpc("settings/describe", Vec::new(), self.events.clone());
+            .spawn_rpc_named("settings/describe", json!({}), self.events.clone());
     }
 
     fn acknowledge(&self, namespace: &str, path: &str, version: &str) -> ModelsReply<bool> {
@@ -2192,14 +2220,24 @@ impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
                 .collect::<Vec<_>>();
             let ops = json!([{ "op": "set", "path": segments, "value": version }]);
             let result = bridge
-                .rpc_local("settings/mutate", vec![json!(namespace), ops])
+                .rpc_local_object(
+                    "settings/mutate",
+                    settings_mutate_args(&namespace, ops, None),
+                )
                 .await;
-            let Ok(value) = result else {
+            if result.is_err() {
+                return false;
+            }
+            // The trait contract requires a recovery read: the mutation reply
+            // alone is not proof of the durable value a concurrent writer may
+            // have left behind.
+            let Ok(description) = bridge
+                .rpc_local_object("settings/describe", json!({}))
+                .await
+            else {
                 return false;
             };
-            value
-                .get("value")
-                .and_then(|section| section.get(&path))
+            settings_described_value_at_path(&description, &namespace, &path)
                 .and_then(Value::as_str)
                 == Some(version.as_str())
         })
@@ -2230,7 +2268,10 @@ impl CredentialOnboardingHost for NativeCredentialOnboardingHost {
         let bridge = self.bridge.clone();
         Box::pin(async move {
             bridge
-                .rpc_local("credentials/set", vec![json!(reference), json!(value)])
+                .rpc_local_object(
+                    "credentials/set",
+                    json!({ "ref": reference, "value": value }),
+                )
                 .await
                 .map(|_| ())
                 .map_err(|error| error.message)
@@ -2241,7 +2282,7 @@ impl CredentialOnboardingHost for NativeCredentialOnboardingHost {
         let bridge = self.bridge.clone();
         Box::pin(async move {
             bridge
-                .rpc_local("credentials/unset", vec![json!(reference)])
+                .rpc_local_object("credentials/unset", json!({ "ref": reference }))
                 .await
                 .map(|_| ())
                 .map_err(|error| error.message)
@@ -3774,7 +3815,7 @@ impl HarnessShell {
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
             let result = bridge
-                .rpc_local("settings/describe", Vec::new())
+                .rpc_local_object("settings/describe", json!({}))
                 .await
                 .map_err(|error| HarnessShell::bounded_text(&error.message, 4 * 1024));
             let _ = entity.update(cx, |this, cx| {
@@ -3860,7 +3901,7 @@ impl HarnessShell {
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
             let result = bridge
-                .rpc_local("permissionPresets/catalog", Vec::new())
+                .rpc_local_object("permissionPresets/catalog", json!({}))
                 .await
                 .map_err(|error| {
                     HarnessShell::bounded_text(
@@ -3953,7 +3994,7 @@ impl HarnessShell {
         let args = permission_mutation_args(&mutation);
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
-            let result = bridge.rpc_local("settings/mutate", args).await;
+            let result = bridge.rpc_local_object("settings/mutate", args).await;
             let _ = entity.update(cx, |this, cx| {
                 this.permission_picker.update(cx, |picker, cx| {
                     picker.settle(&mutation, cx);
@@ -4514,12 +4555,9 @@ impl HarnessShell {
             .get(ns)
             .and_then(|namespace| namespace.get("revision"))
             .and_then(Value::as_u64);
-        let mut args = vec![json!(ns), Value::Array(ops)];
-        if let Some(revision) = revision {
-            args.push(json!(revision));
-        }
+        let args = settings_mutate_args(ns, Value::Array(ops), revision);
         self.host_bridge
-            .spawn_rpc("settings/mutate", args, self.host_events.clone());
+            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
     }
 
     fn start_account_stream(&mut self, cx: &mut Context<Self>) {
@@ -5428,14 +5466,14 @@ impl HarnessShell {
         match section {
             "account" => self.refresh_account_data(cx),
             "models" => self.ensure_models_loaded(cx),
-            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc(
+            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
                 "agentPresets/list",
-                Vec::new(),
+                json!({}),
                 self.host_events.clone(),
             ),
-            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc(
+            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc_named(
                 "pluginManager/listBundles",
-                Vec::new(),
+                json!({}),
                 self.host_events.clone(),
             ),
             _ => {}
@@ -5803,9 +5841,9 @@ impl HarnessShell {
             }
             G::OpenSettingsDocument => {
                 if self.settings_document.begin_open() {
-                    self.host_bridge.spawn_rpc(
+                    self.host_bridge.spawn_rpc_named(
                         "settings/openSettingsDocument",
-                        Vec::new(),
+                        json!({}),
                         self.host_events.clone(),
                     );
                 }
@@ -13193,12 +13231,52 @@ mod permission_settings_tests {
             preset: "danger-full-access".into(),
             settings_revision: Some(17),
         });
-        assert_eq!(args[0], json!("permission"));
         assert_eq!(
-            args[1],
-            json!([{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }])
+            args,
+            json!({
+                "ns": "permission",
+                "ops": [{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }],
+                "expectedRevision": 17,
+            })
         );
-        assert_eq!(args[2], json!(17));
+        assert!(
+            !settings_mutate_args("permission", json!([]), None)
+                .as_object()
+                .unwrap()
+                .contains_key("expectedRevision")
+        );
+    }
+
+    #[test]
+    fn recovered_describe_read_requires_exact_durable_welcome_version() {
+        let mut description = json!({
+            "writable": true,
+            "hasDocument": true,
+            "namespaces": [{
+                "ns": "ui-settings-general",
+                "value": { "welcomeNoticeVersion": "2026-09-28.1" },
+                "revision": 3,
+            }],
+        });
+        assert_eq!(
+            settings_described_value_at_path(
+                &description,
+                "ui-settings-general",
+                "welcomeNoticeVersion",
+            )
+            .and_then(Value::as_str),
+            Some("2026-09-28.1")
+        );
+        description["namespaces"][0]["value"]["welcomeNoticeVersion"] = json!("stale");
+        assert!(
+            settings_described_value_at_path(
+                &description,
+                "ui-settings-general",
+                "welcomeNoticeVersion",
+            )
+            .and_then(Value::as_str)
+                != Some("2026-09-28.1")
+        );
     }
 }
 
