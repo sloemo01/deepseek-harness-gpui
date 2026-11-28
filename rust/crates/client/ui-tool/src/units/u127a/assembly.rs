@@ -164,7 +164,7 @@ pub fn assemble_tool_row_with_ask_inputs(
         .unwrap_or_else(|| {
             auto_review
                 .as_ref()
-                .map(|review| review.output.clone())
+                .map(|review| Some(review.output.clone()))
                 .unwrap_or_else(|| base.output.clone())
         });
     let error_summary = auto_review
