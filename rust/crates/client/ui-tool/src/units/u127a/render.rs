@@ -30,7 +30,10 @@ pub struct ToolRowActions {
     pub open_file: Option<Rc<dyn Fn(String, Option<usize>, &mut Window, &mut App)>>,
     pub inspect: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
     pub open_url: Option<Rc<dyn Fn(String, &mut Window, &mut App)>>,
-    pub panel: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
+    /// Open the question review/reopen panel. The boolean result is the
+    /// oracle `openPanel()` contract: queued read-only review returns false so
+    /// the row expands instead of navigating away.
+    pub panel: Option<Rc<dyn Fn(&mut Window, &mut App) -> bool>>,
 }
 
 /// Complete native render input corresponding to `ToolRowProps`.
@@ -58,9 +61,14 @@ pub struct ToolRowRenderModel {
     pub file_targets: Option<Vec<ToolRowFileTarget>>,
     pub href: Option<String>,
     pub expanded: bool,
+    /// Locale-resolved ask-user-question panel action label.
+    pub panel_label: Option<String>,
 }
 
-fn icon_name(variant: ToolRowVariant) -> &'static str {
+fn icon_name(variant: ToolRowVariant, tool_name: Option<&str>) -> &'static str {
+    if tool_name == Some("ask_user_question") {
+        return "question-outline";
+    }
     match variant {
         ToolRowVariant::Search => "search-outline",
         ToolRowVariant::Read => "browse-outline",
@@ -1224,7 +1232,9 @@ pub fn tool_row(
             .child(if open && expandable {
                 icon("chevron-up-outline").size(14.0).color(row_color)
             } else {
-                icon(icon_name(model.variant)).size(14.0).color(row_color)
+                icon(icon_name(model.variant, model.tool_name.as_deref()))
+                    .size(14.0)
+                    .color(row_color)
             }),
     );
     header = header.child(
@@ -1352,6 +1362,43 @@ pub fn tool_row(
                     .line_height(px(24.0))
                     .text_color(row_color)
                     .child(SharedString::from(summary_text.clone())),
+            );
+        }
+        if let (Some(panel), Some(label)) = (actions.panel.clone(), model.panel_label.clone()) {
+            let toggle = actions.toggle.clone();
+            header = header.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "tool-question-panel-{}",
+                        model.tool_name.as_deref().unwrap_or("question")
+                    )))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .ml(px(8.0))
+                    .px(px(10.0))
+                    .h(px(22.0))
+                    .rounded(px(radius::PILL))
+                    .bg(p.alias_button_floating_fill)
+                    .cursor_pointer()
+                    .text_size(px(12.0))
+                    .line_height(px(22.0))
+                    .text_color(p.alias_label_primary)
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        if !panel(window, cx)
+                            && let Some(toggle) = &toggle
+                        {
+                            toggle(window, cx);
+                        }
+                    })
+                    .child(
+                        icon("question-outline")
+                            .size(13.0)
+                            .color(p.alias_label_primary),
+                    )
+                    .child(SharedString::from(label)),
             );
         }
         if let Some(exit_label) = &exit_label {

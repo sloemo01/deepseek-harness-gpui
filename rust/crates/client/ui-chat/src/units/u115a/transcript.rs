@@ -4,7 +4,7 @@
 //! markdown, step-process groups (consecutive tool/context work between
 //! assistant prose), retry/max-token notices, and turn errors.
 
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::{LazyLock, Mutex};
 
@@ -34,13 +34,14 @@ use super::l10n::t;
 use super::locale::t as locale_t;
 use super::markdown_view::{MarkdownLinkHandler, markdown_document};
 use super::model::{
-    AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode,
-    TurnEndReason as ChatTurnEndReason, TurnProcessChatData, TurnStatus as ChatTurnStatus,
-    TurnTailChatData,
+    AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode, ProcessActivity,
+    ProcessActivityCount, ProcessActivitySummary, TurnEndReason as ChatTurnEndReason,
+    TurnProcessChatData, TurnStatus as ChatTurnStatus, TurnTailChatData,
 };
-use super::process::{process_title, running_title, summarize};
+use super::process::{activity, normalize_live_text, process_title, running_title, summarize};
 use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
+use crate::units::u116b::process_group::{ProcessTitleActivity, render_process_group_header};
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
 use crate::units::u126a::commands::UiAction;
 use crate::units::u126a::running::render_running_status;
@@ -80,6 +81,19 @@ pub enum Row {
         title: String,
         running: Option<String>,
         calls: usize,
+    },
+    /// Oracle-style collapsible process range reconstructed from browser rows.
+    ProcessGroup {
+        seq: u64,
+        key: String,
+        turn: u32,
+        turn_disclosure_key: Option<String>,
+        turn_always_open: bool,
+        closed: bool,
+        title: String,
+        activity: Option<ProcessActivity>,
+        running: bool,
+        members: Vec<Row>,
     },
     Tool {
         seq: u64,
@@ -149,6 +163,7 @@ impl Row {
             | Self::Assistant { seq, .. }
             | Self::Reasoning { seq, .. }
             | Self::Process { seq, .. }
+            | Self::ProcessGroup { seq, .. }
             | Self::Tool { seq, .. }
             | Self::Compaction { seq, .. }
             | Self::Command { seq, .. }
@@ -677,11 +692,518 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
     }
 }
 
+#[derive(Clone, Debug)]
+struct BrowserTurnFacts {
+    key: String,
+    status_closed: bool,
+    always_open: bool,
+    end_seq: Option<f64>,
+    process_start_seq: f64,
+    answer_anchor_seq: Option<f64>,
+}
+
+fn collect_browser_turn_facts(rows: &[BrowserTranscriptRow]) -> HashMap<u32, BrowserTurnFacts> {
+    rows.iter()
+        .filter_map(|row| {
+            let BrowserTranscriptRow::Turn(row) = row else {
+                return None;
+            };
+            let end_reason = browser_turn_end_reason(row);
+            Some((
+                row.turn,
+                BrowserTurnFacts {
+                    key: row.key.clone(),
+                    status_closed: row.status == "closed",
+                    always_open: row.status == "open"
+                        || matches!(
+                            end_reason,
+                            Some(
+                                ChatTurnEndReason::Aborted
+                                    | ChatTurnEndReason::Interrupted
+                                    | ChatTurnEndReason::Error
+                            )
+                        ),
+                    end_seq: row.end_seq,
+                    process_start_seq: row.process_start_seq,
+                    answer_anchor_seq: row.answer_anchor_seq,
+                },
+            ))
+        })
+        .collect()
+}
+
+fn browser_fact_contains_process_seq(
+    facts: &BrowserTurnFacts,
+    seq: f64,
+    before_answer: bool,
+) -> bool {
+    seq >= facts.process_start_seq
+        && facts.end_seq.is_none_or(|end| seq <= end)
+        && (!before_answer || facts.answer_anchor_seq.is_none_or(|answer| seq < answer))
+}
+
+fn browser_fact_at_seq<'a>(
+    facts: &'a HashMap<u32, BrowserTurnFacts>,
+    seq: f64,
+    before_answer: bool,
+) -> Option<(u32, &'a BrowserTurnFacts)> {
+    facts
+        .iter()
+        .find(|(_, fact)| browser_fact_contains_process_seq(fact, seq, before_answer))
+        .map(|(turn, fact)| (*turn, fact))
+}
+
+const BROWSER_LIVE_TOOL_DETAIL_KEYS: &[&str] = &[
+    "title",
+    "description",
+    "objective",
+    "task",
+    "task_name",
+    "name",
+    "question",
+    "questions",
+    "prompt",
+    "message",
+    "command",
+    "cmd",
+    "queries",
+    "query",
+    "pattern",
+    "url",
+    "uri",
+    "file_path",
+    "path",
+    "target",
+    "action",
+    "status",
+];
+
+fn browser_detail_value(key: &str, value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::String(text) => normalize_live_text(text),
+        serde_json::Value::Array(items) if key == "questions" => items
+            .iter()
+            .filter_map(|item| item.get("question").and_then(serde_json::Value::as_str))
+            .map(normalize_live_text)
+            .find(|detail| !detail.is_empty())
+            .unwrap_or_default(),
+        serde_json::Value::Array(items) if items.iter().all(serde_json::Value::is_string) => {
+            normalize_live_text(
+                &items
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            )
+        }
+        _ => String::new(),
+    }
+}
+
+/// Oracle live-detail key priority over the lossless browser argument payload.
+fn browser_live_tool_detail(call: &crate::browser::BrowserToolCall) -> String {
+    if let Some(args) =
+        dsh_client_ui_core::conversation::records::partial_json_object(&call.args_raw)
+    {
+        if let Some(detail) = BROWSER_LIVE_TOOL_DETAIL_KEYS
+            .iter()
+            .filter_map(|key| args.get(*key).map(|value| browser_detail_value(key, value)))
+            .find(|detail| !detail.is_empty())
+        {
+            return detail;
+        }
+    }
+    // A started call has sealed arguments, so the oracle falls back to the tool
+    // name. While preparing, a later high-priority field can still arrive.
+    (call.phase != "preparing")
+        .then(|| normalize_live_text(&call.name))
+        .unwrap_or_default()
+}
+
+fn increment_browser_activity(counts: &mut Vec<ProcessActivityCount>, kind: ProcessActivity) {
+    match counts.iter_mut().find(|entry| entry.kind == kind) {
+        Some(entry) => entry.count += 1,
+        None => counts.push(ProcessActivityCount { kind, count: 1 }),
+    }
+}
+
+fn visit_browser_process_tool(
+    call: &crate::browser::BrowserToolCall,
+    summary: &mut ProcessActivitySummary,
+    seen: &mut HashSet<String>,
+    running_time: &mut f64,
+) {
+    if !seen.insert(call.call_id.clone()) {
+        return;
+    }
+    // A window-truncated settled root has no paired call head in the oracle and
+    // contributes neither its category nor a live detail.
+    let head = if call.phase == "result" {
+        call.call.as_ref().map(|head| head.name.as_str())
+    } else {
+        Some(call.name.as_str())
+    };
+    if let Some(name) = head {
+        let kind = activity(name);
+        increment_browser_activity(&mut summary.counts, kind);
+        if call.phase != "result" && call.time >= *running_time {
+            *running_time = call.time;
+            summary.running = Some(kind);
+            summary.preparing = call.phase == "preparing";
+            summary.running_detail = browser_live_tool_detail(call);
+        }
+    }
+    for child in &call.sub_calls {
+        visit_browser_process_tool(child, summary, seen, running_time);
+    }
+}
+
+fn latest_browser_reasoning_detail(members: &[Row]) -> String {
+    for row in members.iter().rev() {
+        let Row::Reasoning {
+            text,
+            streaming: true,
+            ..
+        } = row
+        else {
+            continue;
+        };
+        let cleaned = reasoning_text(text);
+        let bytes = cleaned.as_bytes();
+        let mut paragraph_start = 0usize;
+        let mut latest = String::new();
+        while paragraph_start <= cleaned.len() {
+            let mut paragraph_end = cleaned.len();
+            let mut separator_end = cleaned.len();
+            let mut scan = paragraph_start;
+            while scan + 1 < cleaned.len() {
+                if bytes[scan] == b'\n' {
+                    let mut end = scan + 1;
+                    while end < cleaned.len() && matches!(bytes[end], b'\t' | b' ' | b'\r' | b'\n')
+                    {
+                        end += 1;
+                    }
+                    if end > scan + 1 && bytes[end - 1] == b'\n' {
+                        paragraph_end = scan;
+                        separator_end = end;
+                        break;
+                    }
+                }
+                scan += 1;
+            }
+            let paragraph = cleaned[paragraph_start..paragraph_end].replace("**", "");
+            let detail = normalize_live_text(&paragraph);
+            if !detail.is_empty() {
+                latest = detail;
+            }
+            if separator_end == cleaned.len() {
+                break;
+            }
+            paragraph_start = separator_end;
+        }
+        if !latest.is_empty() {
+            return latest;
+        }
+    }
+    String::new()
+}
+
+/// Oracle `processActivity` over browser member rows: distinct recursive calls,
+/// latest running call, reasoning detail, and context-only categorization.
+fn browser_process_summary(
+    members: &[Row],
+    context_members: usize,
+    non_context_members: usize,
+) -> ProcessActivitySummary {
+    let mut summary = ProcessActivitySummary::default();
+    let mut seen = HashSet::new();
+    let mut running_time = f64::NEG_INFINITY;
+    for member in members {
+        if let Row::Tool { call, .. } = member {
+            visit_browser_process_tool(call, &mut summary, &mut seen, &mut running_time);
+        }
+    }
+    if summary.running.is_none() {
+        summary.running_detail = latest_browser_reasoning_detail(members);
+    }
+    if context_members > 0 && non_context_members == 0 {
+        increment_browser_activity(&mut summary.counts, ProcessActivity::Context);
+    }
+    summary.counts.sort_by(|a, b| b.count.cmp(&a.count));
+    summary
+}
+
+#[derive(Debug)]
+struct PendingBrowserProcess {
+    first_key: String,
+    first_part: Option<&'static str>,
+    seq: u64,
+    turn: u32,
+    turn_disclosure_key: Option<String>,
+    turn_always_open: bool,
+    turn_closed: bool,
+    members: Vec<Row>,
+    context_members: usize,
+    non_context_members: usize,
+}
+
+struct BrowserProcessGrouper<'a> {
+    facts: HashMap<u32, BrowserTurnFacts>,
+    lang: &'a str,
+    pending: Option<PendingBrowserProcess>,
+}
+
+impl<'a> BrowserProcessGrouper<'a> {
+    fn new(snapshot: &BrowserTranscriptSnapshot, lang: &'a str) -> Self {
+        Self {
+            facts: collect_browser_turn_facts(&snapshot.rows),
+            lang,
+            pending: None,
+        }
+    }
+
+    fn tool_membership(&self, row: &crate::browser::BrowserToolRow) -> (bool, u32) {
+        if row.call.turn != 0 {
+            if let Some(facts) = self.facts.get(&row.call.turn) {
+                return (
+                    browser_fact_contains_process_seq(facts, row.anchor_seq, true),
+                    row.call.turn,
+                );
+            }
+            return (true, row.call.turn);
+        }
+        if let Some((turn, _)) = browser_fact_at_seq(&self.facts, row.anchor_seq, true) {
+            return (true, turn);
+        }
+        // Exact settled rows can carry zero turn coordinates in a partial
+        // window. Keep them process members so window truncation does not split
+        // the visible run merely because the head event is outside the window.
+        (true, self.pending.as_ref().map_or(0, |group| group.turn))
+    }
+
+    fn context_membership(&self, row: &crate::browser::BrowserSurfaceRow) -> (bool, u32) {
+        if row.kind != "context" {
+            return (false, 0);
+        }
+        if let Some((turn, _)) = browser_fact_at_seq(&self.facts, row.seq, true) {
+            return (true, turn);
+        }
+        (self.facts.is_empty(), 0)
+    }
+
+    fn reasoning_membership(&self, row: &crate::browser::BrowserAssistantRow) -> (bool, u32) {
+        if let Some(facts) = self.facts.get(&row.turn) {
+            // Unlike tool/context members, reasoning in the answer Step joins
+            // the process while its reply becomes the independent response row.
+            return (
+                row.anchor_seq >= facts.process_start_seq
+                    && facts.end_seq.is_none_or(|end| row.anchor_seq <= end),
+                row.turn,
+            );
+        }
+        (true, row.turn)
+    }
+
+    fn add_member(
+        &mut self,
+        first_key: &str,
+        first_part: Option<&'static str>,
+        seq: u64,
+        turn: u32,
+        members: Vec<Row>,
+        context: bool,
+    ) -> Option<Row> {
+        let flushed = if self
+            .pending
+            .as_ref()
+            .is_some_and(|group| group.turn != turn)
+        {
+            self.flush(true)
+        } else {
+            None
+        };
+        if self.pending.is_none() {
+            let facts = self.facts.get(&turn);
+            self.pending = Some(PendingBrowserProcess {
+                first_key: first_key.to_owned(),
+                first_part,
+                seq,
+                turn,
+                turn_disclosure_key: facts.map(|facts| format!("turn-process:{}", facts.key)),
+                turn_always_open: facts.is_some_and(|facts| facts.always_open),
+                turn_closed: facts.is_some_and(|facts| facts.status_closed),
+                members: Vec::new(),
+                context_members: 0,
+                non_context_members: 0,
+            });
+        }
+        if let Some(group) = self.pending.as_mut() {
+            if context {
+                group.context_members += 1;
+            } else {
+                group.non_context_members += 1;
+            }
+            group.members.extend(members);
+        }
+        flushed
+    }
+
+    fn flush(&mut self, closed: bool) -> Option<Row> {
+        let group = self.pending.take()?;
+        let mut summary = browser_process_summary(
+            &group.members,
+            group.context_members,
+            group.non_context_members,
+        );
+        let effective_closed = closed || group.turn_closed;
+        if effective_closed {
+            summary.running = None;
+            summary.running_detail.clear();
+            summary.preparing = false;
+        }
+        let activity = if effective_closed {
+            summary.counts.first().map(|count| count.kind)
+        } else {
+            summary.running
+        };
+        let mut title = if effective_closed {
+            process_title(&summary, self.lang)
+        } else {
+            running_title(&summary, self.lang)
+                .unwrap_or_else(|| t(self.lang, "message.stepProcess.thinking", &[]))
+        };
+        if !effective_closed && !summary.running_detail.is_empty() {
+            title.push_str(&t(self.lang, "message.turnProcess.separator", &[]));
+            title.push_str(&summary.running_detail);
+        }
+        let key = serde_json::to_string(&serde_json::json!([
+            "process",
+            group.first_key,
+            group.first_part,
+        ]))
+        .unwrap_or_else(|_| format!("process:{}", group.first_key));
+        Some(Row::ProcessGroup {
+            seq: group.seq,
+            key,
+            turn: group.turn,
+            turn_disclosure_key: group.turn_disclosure_key,
+            turn_always_open: group.turn_always_open,
+            closed: effective_closed,
+            title,
+            activity,
+            running: !effective_closed,
+            members: group.members,
+        })
+    }
+
+    fn convert_boundary(&self, row: &BrowserTranscriptRow) -> Vec<Row> {
+        let mut rows = Vec::new();
+        push_browser_row(&mut |row| rows.push(row), row, self.lang);
+        rows
+    }
+
+    fn accept(&mut self, row: &BrowserTranscriptRow) -> Vec<Row> {
+        let mut out = Vec::new();
+        match row {
+            BrowserTranscriptRow::Assistant(assistant) => {
+                let (reasoning_member, turn) = self.reasoning_membership(assistant);
+                for converted in self.convert_boundary(row) {
+                    let reasoning_key = match &converted {
+                        Row::Reasoning { key, .. } => Some(key.clone()),
+                        _ => None,
+                    };
+                    match converted {
+                        Row::Reasoning { .. } if reasoning_member => {
+                            let seq = converted.seq();
+                            let part = Some("reasoning");
+                            let key = reasoning_key.expect("reasoning rows carry a key");
+                            if let Some(group) =
+                                self.add_member(&key, part, seq, turn, vec![converted], false)
+                            {
+                                out.push(group);
+                            }
+                        }
+                        Row::Reasoning { .. } => {
+                            if let Some(group) = self.flush(true) {
+                                out.push(group);
+                            }
+                            out.push(converted);
+                        }
+                        Row::Assistant { .. } => {
+                            if let Some(group) = self.flush(true) {
+                                out.push(group);
+                            }
+                            out.push(converted);
+                        }
+                        other => out.push(other),
+                    }
+                }
+            }
+            BrowserTranscriptRow::Tool(tool_row) => {
+                let (member, turn) = self.tool_membership(tool_row);
+                if member {
+                    let mut members = Vec::new();
+                    push_browser_tool(&mut |row| members.push(row), &tool_row.call, 0);
+                    if let Some(group) = self.add_member(
+                        &tool_row.key,
+                        None,
+                        browser_seq(tool_row.anchor_seq),
+                        turn,
+                        members,
+                        false,
+                    ) {
+                        out.push(group);
+                    }
+                } else {
+                    if let Some(group) = self.flush(true) {
+                        out.push(group);
+                    }
+                    out.extend(self.convert_boundary(row));
+                }
+            }
+            BrowserTranscriptRow::Surface(surface) => {
+                let (member, turn) = self.context_membership(surface);
+                if member {
+                    let members = self.convert_boundary(row);
+                    if let Some(group) = self.add_member(
+                        &surface.key,
+                        None,
+                        browser_seq(surface.seq),
+                        turn,
+                        members,
+                        true,
+                    ) {
+                        out.push(group);
+                    }
+                } else {
+                    if let Some(group) = self.flush(true) {
+                        out.push(group);
+                    }
+                    out.extend(self.convert_boundary(row));
+                }
+            }
+            BrowserTranscriptRow::Turn(_) => {
+                if let Some(group) = self.flush(true) {
+                    out.push(group);
+                }
+                out.extend(self.convert_boundary(row));
+            }
+        }
+        out
+    }
+
+    fn finish(&mut self) -> Vec<Row> {
+        self.flush(false).into_iter().collect()
+    }
+}
+
 fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Vec<Row> {
     let mut out = Vec::new();
+    let mut grouper = BrowserProcessGrouper::new(snapshot, lang);
     for row in &snapshot.rows {
-        push_browser_row(&mut |row| out.push(row), row, lang);
+        out.extend(grouper.accept(row));
     }
+    out.extend(grouper.finish());
     out
 }
 
@@ -792,6 +1314,17 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
                 }
             }
         }
+        Row::ProcessGroup { title, members, .. } => {
+            clip_budget(title, field_budget);
+            for member in members.iter_mut() {
+                enforce_row_budget(member, max_item_bytes);
+            }
+            while members.len() > 1
+                && members.iter().map(row_resident_bytes).sum::<usize>() > max_item_bytes
+            {
+                members.remove(0);
+            }
+        }
         Row::Process { .. }
         | Row::TurnProcess { .. }
         | Row::RunningStatus { .. }
@@ -897,6 +1430,12 @@ pub fn row_resident_bytes(row: &Row) -> usize {
         Row::Process { title, running, .. } => {
             title.len() + running.as_ref().map_or(0, String::len)
         }
+        Row::ProcessGroup {
+            key,
+            title,
+            members,
+            ..
+        } => key.len() + title.len() + members.iter().map(row_resident_bytes).sum::<usize>(),
         Row::Tool {
             args_raw,
             result_text,
@@ -981,6 +1520,25 @@ fn legacy_disclosures() -> std::sync::MutexGuard<'static, LegacyRowDisclosures> 
 
 fn legacy_row_open(key: &str) -> bool {
     legacy_disclosures().open.contains(key)
+}
+
+fn close_legacy_row(key: &str) {
+    let mut disclosures = legacy_disclosures();
+    disclosures.open.remove(key);
+    disclosures.order.retain(|candidate| candidate != key);
+}
+
+fn close_legacy_member_disclosures(rows: &[Row]) {
+    for row in rows {
+        match row {
+            Row::Reasoning { key, .. } => close_legacy_row(key),
+            Row::Tool { call_id, depth, .. } => {
+                close_legacy_row(&format!("tool:{call_id}:{depth}"));
+            }
+            Row::ProcessGroup { members, .. } => close_legacy_member_disclosures(members),
+            _ => {}
+        }
+    }
 }
 
 fn toggle_legacy_row(key: String, window: &mut Window) {
@@ -1352,26 +1910,31 @@ pub fn browser_rows_tail_within(
     }
     let mut out = VecDeque::new();
     let mut resident_bytes = 0usize;
+    let mut emit = |mut row: Row| {
+        enforce_row_budget(&mut row, max_item_bytes);
+        let row_bytes = row_resident_bytes(&row);
+        while !out.is_empty() && (out.len() >= max_items || resident_bytes + row_bytes > max_bytes)
+        {
+            if let Some(evicted) = out.pop_front() {
+                resident_bytes = resident_bytes.saturating_sub(row_resident_bytes(&evicted));
+            }
+        }
+        if row_bytes <= max_bytes
+            && out.len() < max_items
+            && resident_bytes + row_bytes <= max_bytes
+        {
+            resident_bytes += row_bytes;
+            out.push_back(row);
+        }
+    };
+    let mut grouper = BrowserProcessGrouper::new(snapshot, lang);
     for transcript_row in &snapshot.rows {
-        let mut emit = |mut row: Row| {
-            enforce_row_budget(&mut row, max_item_bytes);
-            let row_bytes = row_resident_bytes(&row);
-            while !out.is_empty()
-                && (out.len() >= max_items || resident_bytes + row_bytes > max_bytes)
-            {
-                if let Some(evicted) = out.pop_front() {
-                    resident_bytes = resident_bytes.saturating_sub(row_resident_bytes(&evicted));
-                }
-            }
-            if row_bytes <= max_bytes
-                && out.len() < max_items
-                && resident_bytes + row_bytes <= max_bytes
-            {
-                resident_bytes += row_bytes;
-                out.push_back(row);
-            }
-        };
-        push_browser_row(&mut emit, transcript_row, lang);
+        for row in grouper.accept(transcript_row) {
+            emit(row);
+        }
+    }
+    for row in grouper.finish() {
+        emit(row);
     }
     out.into_iter().collect()
 }
@@ -1543,6 +2106,71 @@ fn render_browser_turn_process_row(
     )
 }
 
+fn render_browser_process_group_row(
+    key: &str,
+    title: &str,
+    activity: Option<ProcessActivity>,
+    running: bool,
+    closed: bool,
+    turn_disclosure_key: Option<&str>,
+    turn_always_open: bool,
+    members: &[Row],
+    interaction: Option<&TurnTailInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    // The outer Turn footer owns process-member visibility for settled Turns.
+    // A hidden group contributes no independent row; opening the footer reveals
+    // the same stable group and its own disclosure state.
+    if !turn_always_open
+        && let Some(turn_key) = turn_disclosure_key
+        && !legacy_row_open(turn_key)
+    {
+        let disclosure_key = format!("process-group:{key}");
+        close_legacy_row(&disclosure_key);
+        close_legacy_member_disclosures(members);
+        return div().into_any_element();
+    }
+    let disclosure_key = format!("process-group:{key}");
+    let open = legacy_row_open(&disclosure_key);
+    let toggle_key = disclosure_key.clone();
+    let toggle: RowCallback = Rc::new(move |window, _cx| {
+        toggle_legacy_row(toggle_key.clone(), window);
+    });
+    let title_activity = activity
+        .map(ProcessTitleActivity::Activity)
+        .unwrap_or(ProcessTitleActivity::Thinking);
+    let mut root = div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .child(render_process_group_header(
+            &disclosure_key,
+            title,
+            title_activity,
+            running && !closed,
+            open,
+            toggle,
+            0.0,
+            cx,
+        ));
+    if open {
+        root = root.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .max_h(px(400.0))
+                .overflow_y_scroll()
+                .children(
+                    members
+                        .iter()
+                        .map(|member| render_row(member, interaction, cx)),
+                ),
+        );
+    }
+    root.into_any_element()
+}
+
 fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) -> gpui::AnyElement {
     let c = cx.theme().palette;
     match row {
@@ -1609,6 +2237,28 @@ fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) ->
             ..
         } => render_legacy_reasoning_row(key, text, *streaming, cx),
         Row::TurnProcess { row: turn, .. } => render_browser_turn_process_row(turn, cx),
+        Row::ProcessGroup {
+            key,
+            title,
+            activity,
+            running,
+            closed,
+            turn_disclosure_key,
+            turn_always_open,
+            members,
+            ..
+        } => render_browser_process_group_row(
+            key,
+            title,
+            *activity,
+            *running,
+            *closed,
+            turn_disclosure_key.as_deref(),
+            *turn_always_open,
+            members,
+            interaction,
+            cx,
+        ),
         Row::Process { title, running, .. } => div()
             .text_size(px(13.))
             .text_color(c.alias_label_secondary)
@@ -2110,6 +2760,147 @@ mod tests {
             source: None,
             data: None,
         })
+    }
+
+    fn browser_turn_row(status: &str) -> BrowserTranscriptRow {
+        BrowserTranscriptRow::Turn(crate::browser::BrowserTurnRow {
+            key: "turn:1".into(),
+            anchor_seq: 1.001,
+            turn: 1,
+            status: status.into(),
+            start_seq: Some(1.0),
+            start_time: Some(1_000.0),
+            end_seq: (status == "closed").then_some(8.0),
+            end_time: (status == "closed").then_some(49_000.0),
+            end_reason: (status == "closed").then(|| json!({"kind":"completed"})),
+            control_anchor_seq: 1.0,
+            process_start_seq: 1.0,
+            answer_anchor_seq: Some(5.0),
+            answer_step: Some(1),
+            inline_reasoning: true,
+            message_count: 1,
+            tool_call_count: 1,
+            subagent_count: 0,
+        })
+    }
+
+    fn browser_tool_transcript_row(seq: f64, call: BrowserToolCall) -> BrowserTranscriptRow {
+        BrowserTranscriptRow::Tool(crate::browser::BrowserToolRow {
+            key: format!("tool:{seq}"),
+            anchor_seq: seq,
+            call,
+        })
+    }
+
+    fn browser_assistant_transcript_row(
+        seq: f64,
+        status: &str,
+        blocks: Vec<BrowserAssistantBlock>,
+    ) -> BrowserTranscriptRow {
+        BrowserTranscriptRow::Assistant(crate::browser::BrowserAssistantRow {
+            key: format!("assistant:{seq}"),
+            anchor_seq: seq,
+            time: seq,
+            turn: 1,
+            step: 1,
+            status: status.into(),
+            blocks,
+            usage: None,
+            provider_metadata: None,
+            request_config: None,
+            timing: None,
+            interrupted: false,
+        })
+    }
+
+    #[test]
+    fn browser_process_group_reconstructs_reasoning_tool_range_before_reply() {
+        let mut call = browser_result_call(
+            Some(crate::browser::BrowserToolCallSummary {
+                name: "read".into(),
+                args_raw: "{\"file_path\":\"src/a.rs\"}".into(),
+            }),
+            Some(20.0),
+            "{\"file_path\":\"src/a.rs\"}",
+        );
+        call.turn = 0;
+        call.step = 0;
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: vec![
+                browser_turn_row("closed"),
+                browser_user_row(2.0, "inspect this"),
+                browser_tool_transcript_row(3.0, call),
+                browser_assistant_transcript_row(
+                    5.0,
+                    "settled",
+                    vec![
+                        BrowserAssistantBlock::Reasoning {
+                            text: "**inspect** the implementation".into(),
+                        },
+                        BrowserAssistantBlock::Text {
+                            text: "done".into(),
+                        },
+                    ],
+                ),
+            ],
+            running: false,
+            revision: 1,
+            diagnostics: Vec::new(),
+        };
+        let rows = browser_rows(&snapshot, "en");
+        let group = rows
+            .iter()
+            .find_map(|row| match row {
+                Row::ProcessGroup { .. } => Some(row),
+                _ => None,
+            })
+            .expect("browser tools and reasoning form one process group");
+        let Row::ProcessGroup {
+            closed,
+            members,
+            title,
+            turn_disclosure_key,
+            ..
+        } = group
+        else {
+            unreachable!()
+        };
+        assert!(*closed);
+        assert_eq!(turn_disclosure_key.as_deref(), Some("turn-process:turn:1"));
+        assert_eq!(title.as_str(), "Read files");
+        assert!(members.iter().any(|row| matches!(row, Row::Tool { .. })));
+        assert!(
+            members
+                .iter()
+                .any(|row| matches!(row, Row::Reasoning { .. }))
+        );
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, Row::Assistant { text, .. } if text == "done"))
+        );
+    }
+
+    #[test]
+    fn browser_live_process_title_uses_sealed_argument_detail() {
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: vec![browser_tool_transcript_row(
+                3.0,
+                browser_running_call("start", "{\"file_path\":\"src/a.rs\"}"),
+            )],
+            running: true,
+            revision: 1,
+            diagnostics: Vec::new(),
+        };
+        let rows = browser_rows(&snapshot, "en");
+        assert!(matches!(
+            rows.as_slice(),
+            [Row::ProcessGroup {
+                closed: false,
+                title,
+                running: true,
+                ..
+            }] if title.as_str() == "Reading files · src/a.rs"
+        ));
     }
 
     #[test]

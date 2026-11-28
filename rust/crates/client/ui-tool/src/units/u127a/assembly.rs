@@ -6,6 +6,7 @@
 
 use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, prelude::*};
 
+use crate::units::u127a::ask::{AskQuestionInputs, ask_question_row_model};
 use crate::units::u127a::cards::{
     diff_card_model, image_card_model, read_card_model, search_card_model, terminal_card_model,
     web_card_model, web_fetch_href,
@@ -26,28 +27,47 @@ pub fn assemble_tool_row(
     t: &TranslateFn<'_>,
 ) -> ToolRowRenderModel {
     let base = tool_row_model(tool_name, block, session_cwd, home, None);
-    let terminal = terminal_card_model(block, session_cwd);
-    let diff = if terminal.is_none() {
+    let ask = (tool_name == "ask_user_question").then(|| {
+        ask_question_row_model(
+            block.call_id(),
+            tool_name,
+            block,
+            &AskQuestionInputs::default(),
+            t,
+        )
+    });
+    let terminal = if ask.is_none() {
+        terminal_card_model(block, session_cwd)
+    } else {
+        None
+    };
+    let diff = if ask.is_none() && terminal.is_none() {
         diff_card_model(block)
     } else {
         None
     };
-    let read = if terminal.is_none() && diff.is_none() {
+    let read = if ask.is_none() && terminal.is_none() && diff.is_none() {
         read_card_model(block, session_cwd, home)
     } else {
         None
     };
-    let image = if terminal.is_none() && diff.is_none() && read.is_none() {
+    let image = if ask.is_none() && terminal.is_none() && diff.is_none() && read.is_none() {
         image_card_model(block)
     } else {
         None
     };
-    let search = if terminal.is_none() && diff.is_none() && read.is_none() && image.is_none() {
+    let search = if ask.is_none()
+        && terminal.is_none()
+        && diff.is_none()
+        && read.is_none()
+        && image.is_none()
+    {
         search_card_model(block)
     } else {
         None
     };
-    let web = if terminal.is_none()
+    let web = if ask.is_none()
+        && terminal.is_none()
         && diff.is_none()
         && read.is_none()
         && image.is_none()
@@ -57,7 +77,8 @@ pub fn assemble_tool_row(
     } else {
         None
     };
-    let details = if terminal.is_none()
+    let details = if ask.is_none()
+        && terminal.is_none()
         && diff.is_none()
         && read.is_none()
         && image.is_none()
@@ -68,19 +89,30 @@ pub fn assemble_tool_row(
     } else {
         None
     };
-    let summary = details
+    let summary = ask
         .as_ref()
-        .and_then(|details| details.summary.clone())
-        .unwrap_or(base.summary);
+        .map(|ask| ask.summary.clone())
+        .unwrap_or_else(|| {
+            details
+                .as_ref()
+                .and_then(|details| details.summary.clone())
+                .unwrap_or_else(|| base.summary.clone())
+        });
     ToolRowRenderModel {
         variant: base.variant,
         tool_name: Some(tool_name.to_string()),
         title: tr(t, &base.title_key),
         summary,
         summary_suffix: None,
-        body_raw: base.body_raw,
-        output: base.output,
-        ask_question: None,
+        body_raw: ask
+            .as_ref()
+            .map(|ask| ask.body_raw.clone())
+            .unwrap_or(base.body_raw),
+        output: ask
+            .as_ref()
+            .map(|ask| ask.output.clone())
+            .unwrap_or(base.output),
+        ask_question: ask.as_ref().and_then(|ask| ask.transcript.clone()),
         error_summary: base.error_summary,
         terminal,
         diff,
@@ -89,12 +121,13 @@ pub fn assemble_tool_row(
         search,
         web,
         details,
-        state: base.state,
+        state: ask.as_ref().map_or(base.state, |ask| ask.state),
         file_path: base.file_path,
         file_path_line: None,
         file_targets: base.file_targets,
         href: web_fetch_href(block),
         expanded,
+        panel_label: ask.as_ref().and_then(|ask| ask.action_label.clone()),
     }
 }
 
