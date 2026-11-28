@@ -5,9 +5,9 @@
 //! production turn composer installed on every facade), the claiming
 //! [`ApiSessionAgentController`], the business [`SessionCommandController`],
 //! and the [`CommandPortAdapter`] exposing that controller through the
-//! client-facing `u003` host port surface. The desktop Host and the web
-//! backend composition both instantiate this root; neither needs to know how
-//! the command plane is assembled.
+//! client-facing `u003` host port surface. This is the intended single
+//! assembly point for desktop Host and web backend integration; production
+//! hosts must instantiate this root rather than duplicating the object graph.
 //!
 //! The `u002` command plane and the `u003` client/host plane currently carry
 //! two structurally identical wire vocabularies ported from the same oracle
