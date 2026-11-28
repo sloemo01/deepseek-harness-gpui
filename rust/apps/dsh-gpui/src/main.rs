@@ -422,6 +422,48 @@ struct CompletedTurnEvidence {
     reason: Option<NativeTurnEndReason>,
 }
 
+/// Shell-owned running clock state. Ticks are committed only while the session
+/// event stream is observable, so disconnection freezes the visible duration in
+/// the same way the oracle's `RunningStatus` state does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct RunningClockBridge {
+    start_time_ms: Option<i64>,
+    now_ms: Option<i64>,
+}
+
+impl RunningClockBridge {
+    fn seed(&mut self, start_time_ms: Option<i64>, paused: bool, wall_now_ms: i64) {
+        // First mount mirrors useState(Date.now); later paused windows leave that
+        // committed instant untouched even when their start boundary changes.
+        if self.now_ms.is_some() && (paused || self.start_time_ms == start_time_ms) {
+            return;
+        }
+        self.start_time_ms = start_time_ms;
+        self.now_ms = Some(wall_now_ms);
+    }
+
+    fn advance(&mut self, start_time_ms: Option<i64>, paused: bool, wall_now_ms: i64) -> bool {
+        if paused {
+            return false;
+        }
+        if self.start_time_ms == start_time_ms && self.now_ms == Some(wall_now_ms) {
+            return false;
+        }
+        self.start_time_ms = start_time_ms;
+        self.now_ms = Some(wall_now_ms);
+        true
+    }
+
+    fn now_ms(&self) -> Option<i64> {
+        self.now_ms
+    }
+}
+
+/// The running clock is observable only while the Session event stream is open.
+fn running_clock_paused(open_state: api::OpenState) -> bool {
+    open_state != api::OpenState::Open
+}
+
 fn native_turn_end_reason(data: &Value) -> Option<NativeTurnEndReason> {
     match data
         .get("reason")
@@ -564,6 +606,7 @@ struct ChatRuntime {
     workspace_subscription: Option<workspace_api::WorkspaceSubscription>,
     active_session_id: Option<api::SessionId>,
     running_turn_start_ms: Option<i64>,
+    running_clock: RunningClockBridge,
     session_runtime: Option<SessionRuntimeOwner>,
     session_generation: u64,
     active_workspace_hint: Option<WorkspaceSessionHint>,
@@ -659,8 +702,14 @@ impl ChatRuntime {
         &mut self,
         entries: Vec<api::SessionEventLikeEntry>,
         composer_projections: ComposerProjectionValues,
+        clock_paused: bool,
     ) {
         self.running_turn_start_ms = running_turn_start_ms(&entries);
+        self.running_clock.seed(
+            self.running_turn_start_ms,
+            clock_paused,
+            chrono::Utc::now().timestamp_millis(),
+        );
         self.turn_statuses = completed_turn_evidence(&entries);
         self.turn_tail_rows = project_turn_tail_rows(&entries);
         let central_events = entries.iter().map(runtime_central_event).collect();
@@ -672,6 +721,11 @@ impl ChatRuntime {
 
     fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
         self.pending_central_events.take()
+    }
+
+    fn advance_running_clock(&mut self, paused: bool, wall_now_ms: i64) -> bool {
+        self.running_clock
+            .advance(self.running_turn_start_ms, paused, wall_now_ms)
     }
 
     fn begin_text_submission(
@@ -774,7 +828,7 @@ fn install_session_runtime(
             runtime.active_workspace_hint = workspace_hint;
         }
         runtime.error = None;
-        runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+        runtime.replace_window(Vec::new(), ComposerProjectionValues::default(), true);
         cx.notify();
         generation
     });
@@ -788,6 +842,7 @@ fn install_session_runtime(
             let initial_revision = initial_window.revision;
             let initial_entries = initial_window.entries;
             let initial_projections = composer_projection_values(&binding.session);
+            let initial_clock_paused = running_clock_paused(binding.session.snapshot().open_state);
             let Some(entity) = weak.upgrade() else {
                 return;
             };
@@ -799,7 +854,11 @@ fn install_session_runtime(
                     runtime.session = Some(binding.session.clone());
                     runtime.sessions = Some(sessions.clone());
                     runtime.terminals = Some(terminals.clone());
-                    runtime.replace_window(initial_entries, initial_projections);
+                    runtime.replace_window(
+                        initial_entries,
+                        initial_projections,
+                        initial_clock_paused,
+                    );
                     cx.notify();
                     true
                 })
@@ -825,10 +884,17 @@ fn install_session_runtime(
                     session.projections.subscribe_any(Arc::new(move || {
                         let _ = projection_notice.try_send(());
                     }));
+                let session_notice = notice_tx.clone();
+                let unsubscribe_session = session.subscribe(Arc::new(move || {
+                    let _ = session_notice.try_send(());
+                }));
                 let _ = notice_tx.try_send(());
                 drop(notice_tx);
                 let mut revision = initial_revision;
                 let mut last_projections = Some(initial_projections);
+                let initial_session_snapshot = session.snapshot();
+                let mut last_open_state = Some(initial_session_snapshot.open_state);
+                let mut last_running = Some(initial_session_snapshot.running);
                 loop {
                     tokio::select! {
                         notice = notice_rx.recv() => {
@@ -850,20 +916,44 @@ fn install_session_runtime(
                     }
                     let window = source.snapshot();
                     let projections = composer_projection_values(&session);
+                    let session_snapshot = session.snapshot();
+                    let open_state_changed = last_open_state != Some(session_snapshot.open_state);
+                    let running_changed = last_running != Some(session_snapshot.running);
                     let events_changed = window.revision != revision;
                     let projections_changed = last_projections != Some(projections);
-                    if !events_changed && !projections_changed {
+                    if !events_changed
+                        && !projections_changed
+                        && !open_state_changed
+                        && !running_changed
+                    {
                         continue;
                     }
-                    revision = window.revision;
-                    last_projections = Some(projections);
+                    let window_revision = window.revision;
                     let entries = window.entries;
                     let keep_watching = entity
                         .update(cx, |runtime, cx| {
                             if !runtime.owns_session_generation(generation) {
                                 return false;
                             }
-                            runtime.replace_window(entries, projections);
+                            if events_changed || projections_changed {
+                                revision = window_revision;
+                                last_projections = Some(projections);
+                                runtime.replace_window(
+                                    entries,
+                                    projections,
+                                    running_clock_paused(session_snapshot.open_state),
+                                );
+                            }
+                            if open_state_changed {
+                                last_open_state = Some(session_snapshot.open_state);
+                                runtime.advance_running_clock(
+                                    running_clock_paused(session_snapshot.open_state),
+                                    chrono::Utc::now().timestamp_millis(),
+                                );
+                            }
+                            if running_changed {
+                                last_running = Some(session_snapshot.running);
+                            }
                             cx.notify();
                             true
                         })
@@ -874,6 +964,7 @@ fn install_session_runtime(
                 }
                 unsubscribe_events();
                 unsubscribe_projections();
+                unsubscribe_session();
             })
             .detach();
         }
@@ -3830,30 +3921,12 @@ impl HarnessShell {
         this.load_open_apps(cx);
         this.start_workspace_polling(cx);
         this.start_host_listener(host_rx, cx);
-        this.start_running_clock(cx);
         this.start_account_stream(cx);
         this.host_bridge
             .spawn_events_stream(this.host_events.clone());
         this.refresh_account_data(cx);
         this.request_settings_describe(cx);
         this
-    }
-
-    fn start_running_clock(&mut self, cx: &mut Context<Self>) {
-        cx.spawn(async move |entity, cx| {
-            loop {
-                Timer::after(Duration::from_millis(
-                    dsh_client_ui_chat::units::u126a::running::LIVE_RUN_CLOCK_INTERVAL_MS,
-                ))
-                .await;
-                let _ = entity.update(cx, |this, cx| {
-                    if this.runtime.read(cx).running_turn_start_ms.is_some() {
-                        cx.notify();
-                    }
-                });
-            }
-        })
-        .detach();
     }
 
     fn start_desktop_carrier_listener(
@@ -12199,6 +12272,7 @@ impl HarnessShell {
             turn_tail_rows,
             session_running,
             running_turn_start_ms,
+            running_clock_now_ms,
             compaction_session,
             session_connected,
             session_present,
@@ -12215,6 +12289,7 @@ impl HarnessShell {
                     .map(|session| session.snapshot().running)
                     .unwrap_or(false),
                 runtime_state.running_turn_start_ms,
+                runtime_state.running_clock.now_ms(),
                 runtime_state.active_session_id.clone(),
                 runtime_state.session_client.is_some() && runtime_state.sessions.is_some(),
                 runtime_state.active_session_id.is_some(),
@@ -12243,19 +12318,24 @@ impl HarnessShell {
             cx.spawn(async move |this, cx| {
                 loop {
                     gpui::Timer::after(Duration::from_millis(LIVE_RUN_CLOCK_INTERVAL_MS)).await;
-                    let still_running = runtime
+                    let (still_running, clock_advanced) = runtime
                         .update(cx, |runtime, _| {
-                            runtime
-                                .session
-                                .as_ref()
-                                .map(|session| session.snapshot().running)
-                                .unwrap_or(false)
+                            let Some(session) = runtime.session.as_ref() else {
+                                return (false, false);
+                            };
+                            let snapshot = session.snapshot();
+                            let paused = running_clock_paused(snapshot.open_state);
+                            let advanced = runtime.advance_running_clock(
+                                paused,
+                                chrono::Utc::now().timestamp_millis(),
+                            );
+                            (snapshot.running, advanced)
                         })
-                        .unwrap_or(false);
+                        .unwrap_or((false, false));
                     if !still_running {
                         break;
                     }
-                    if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    if clock_advanced && this.update(cx, |_, cx| cx.notify()).is_err() {
                         return;
                     }
                 }
@@ -12452,7 +12532,7 @@ impl HarnessShell {
             if session_running || running_turn_start_ms.is_some() {
                 transcript_rows.push(Row::RunningStatus {
                     start_time_ms: running_turn_start_ms,
-                    now_ms: chrono::Utc::now().timestamp_millis(),
+                    now_ms: running_clock_now_ms.unwrap_or(0),
                     holding: !session_running && running_turn_start_ms.is_some(),
                 });
             }
@@ -13715,6 +13795,113 @@ mod tests {
             child_session_id: api::SessionId::new("child"),
             mode,
         }
+    }
+
+    #[test]
+    fn running_clock_freezes_while_paused_and_resumes_wall_time() {
+        let mut clock = RunningClockBridge::default();
+        clock.seed(Some(10_000), false, 20_000);
+        assert_eq!(clock.now_ms(), Some(20_000));
+        assert!(clock.advance(Some(10_000), false, 21_000));
+        assert!(!clock.advance(Some(10_000), true, 25_000));
+        assert_eq!(clock.now_ms(), Some(21_000));
+        assert!(clock.advance(Some(10_000), false, 30_000));
+        assert_eq!(clock.now_ms(), Some(30_000));
+    }
+
+    #[test]
+    fn running_clock_does_not_rebase_a_changed_start_until_resume() {
+        let mut clock = RunningClockBridge::default();
+        clock.seed(Some(10_000), false, 20_000);
+        assert!(!clock.advance(Some(30_000), true, 25_000));
+        assert_eq!(clock.now_ms(), Some(20_000));
+        assert!(clock.advance(Some(30_000), false, 40_000));
+        assert_eq!(clock.now_ms(), Some(40_000));
+        assert_eq!(clock.start_time_ms, Some(30_000));
+    }
+
+    #[test]
+    fn running_clock_window_seed_never_rebases_while_paused() {
+        let mut clock = RunningClockBridge::default();
+        clock.seed(Some(10_000), true, 20_000);
+        assert_eq!(clock.now_ms(), Some(20_000));
+
+        clock.seed(Some(30_000), true, 25_000);
+        assert_eq!(clock.now_ms(), Some(20_000));
+        assert_eq!(clock.start_time_ms, Some(10_000));
+
+        clock.seed(Some(30_000), false, 40_000);
+        assert_eq!(clock.now_ms(), Some(40_000));
+        assert_eq!(clock.start_time_ms, Some(30_000));
+    }
+
+    #[test]
+    fn running_clock_pause_follows_event_stream_observability() {
+        for state in [
+            api::OpenState::Cold,
+            api::OpenState::Loading,
+            api::OpenState::Error,
+        ] {
+            assert!(running_clock_paused(state));
+        }
+        assert!(!running_clock_paused(api::OpenState::Open));
+    }
+
+    #[test]
+    fn completed_turn_rows_use_end_event_time_and_terminal_replacements() {
+        let rows = completed_turn_rows(
+            &[
+                CompletedTurnEvidence {
+                    seq: 2,
+                    start_time_ms: Some(1_000),
+                    end_time_ms: 49_000,
+                    reason: Some(NativeTurnEndReason::Completed),
+                },
+                CompletedTurnEvidence {
+                    seq: 4,
+                    start_time_ms: Some(1_000),
+                    end_time_ms: 49_000,
+                    reason: Some(NativeTurnEndReason::Interrupted),
+                },
+                CompletedTurnEvidence {
+                    seq: 6,
+                    start_time_ms: Some(1_000),
+                    end_time_ms: 49_000,
+                    reason: Some(NativeTurnEndReason::Error),
+                },
+                CompletedTurnEvidence {
+                    seq: 8,
+                    start_time_ms: None,
+                    end_time_ms: 49_000,
+                    reason: Some(NativeTurnEndReason::Completed),
+                },
+            ],
+            Locale::En,
+        );
+        let rendered: Vec<(String, String)> = rows
+            .iter()
+            .map(|row| {
+                let Row::TurnStatus {
+                    label, duration, ..
+                } = row
+                else {
+                    panic!("completed evidence projects only turn-status rows");
+                };
+                (
+                    label.clone(),
+                    duration.iter().map(|part| part.text.as_str()).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            rendered,
+            vec![
+                ("Completed in ".to_owned(), "48s".to_owned()),
+                ("Stopped".to_owned(), String::new()),
+                ("Failed".to_owned(), String::new()),
+                ("Completed".to_owned(), String::new()),
+            ]
+        );
     }
 
     #[test]
