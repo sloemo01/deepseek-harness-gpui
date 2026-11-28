@@ -2116,6 +2116,8 @@ dependencies = [
  "dsh-api-workspace-controller",
  "dsh-bundle-web-app",
  "dsh-client-connection",
+ "dsh-client-connection-trust",
+ "dsh-client-file-upload",
  "dsh-client-web",
  "dsh-core",
  "dsh-host",
@@ -2130,6 +2132,7 @@ dependencies = [
  "dsh-workspace-workspace",
  "futures",
  "image",
+ "reqwest",
  "resvg",
  "serde",
  "serde_json",
@@ -2403,6 +2406,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "dsh-client-connection-trust",
  "dsh-cordis",
  "dsh-prelude",
  "dsh-ui-prelude",
@@ -2415,6 +2419,13 @@ dependencies = [
  "tokio-tungstenite 0.27.0",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "dsh-client-connection-trust"
+version = "0.0.0"
+dependencies = [
+ "url",
 ]
 
 [[package]]
@@ -4630,15 +4641,19 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "dsh-api-gateway",
+ "dsh-client-connection-trust",
  "dsh-core",
  "dsh-prelude",
  "dsh-util-byte-queue",
  "futures",
  "getrandom 0.4.3",
  "libc",
+ "rustls",
+ "rustls-pemfile",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite 0.27.0",
  "tower",
  "tower-http",
@@ -11219,6 +11234,7 @@ version = "0.23.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
+ "log",
  "once_cell",
  "ring",
  "rustls-pki-types",

@@ -40,18 +40,26 @@ impl RemoteEndpoint for GatewayEndpoint {
             Interactions::Answer,
             CancelToken::new(),
         );
-        self.gateway
+        match self
+            .gateway
             .invoke_carrier(self.endpoint, &payload, peer, signal)
             .await
-            .map(|result| match result {
-                CarrierUnaryResult::Value(value) => Some(value),
-                CarrierUnaryResult::Absent => None,
-            })
-            .map_err(|failure| RemoteFailure {
+        {
+            Ok(CarrierUnaryResult::Value { value, attachments }) if attachments.is_empty() => {
+                Ok(Some(value))
+            }
+            Ok(CarrierUnaryResult::Value { .. }) => Err(RemoteFailure {
+                code: "gateway/internal".into(),
+                message: "binary Remote results require a byte-capable carrier".into(),
+                details: Default::default(),
+            }),
+            Ok(CarrierUnaryResult::Absent) => Ok(None),
+            Err(failure) => Err(RemoteFailure {
                 code: failure.code,
                 message: failure.message,
                 details: failure.details,
-            })
+            }),
+        }
     }
 }
 
