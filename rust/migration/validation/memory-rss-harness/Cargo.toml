@@ -1,0 +1,8 @@
+[workspace]
+
+[package]
+name = "dsh-memory-rss-harness"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Whole-app process-tree RSS gate for the native GPUI desktop shell"
