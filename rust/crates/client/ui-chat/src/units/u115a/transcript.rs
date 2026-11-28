@@ -56,7 +56,6 @@ pub enum Row {
         seq: u64,
         text: String,
         streaming: bool,
-        metadata: Option<String>,
     },
     Reasoning {
         seq: u64,
@@ -217,7 +216,6 @@ fn push_blocks(rows: &mut Vec<Row>, seq: u64, blocks: &[AssistantBlock], streami
                 seq,
                 text: s.clone(),
                 streaming,
-                metadata: None,
             }),
             _ => {}
         }
@@ -360,38 +358,6 @@ fn compact_json(value: &serde_json::Value) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "{}".into())
 }
 
-fn assistant_metadata(row: &crate::browser::BrowserAssistantRow) -> Option<String> {
-    let mut metadata = serde_json::Map::new();
-    metadata.insert("status".into(), row.status.clone().into());
-    if let Some(usage) = &row.usage {
-        metadata.insert("usage".into(), usage.clone());
-    }
-    if let Some(provider) = &row.provider_metadata {
-        metadata.insert(
-            "provider".into(),
-            serde_json::json!({"provider": provider.provider, "model": provider.model}),
-        );
-    }
-    if let Some(config) = &row.request_config {
-        metadata.insert("requestConfig".into(), config.clone());
-    }
-    if let Some(timing) = &row.timing {
-        metadata.insert(
-            "timing".into(),
-            serde_json::json!({
-                "stepStartTime": timing.step_start_time,
-                "firstTokenTime": timing.first_token_time,
-                "completedTime": timing.completed_time,
-            }),
-        );
-    }
-    if row.interrupted {
-        metadata.insert("interrupted".into(), true.into());
-    }
-    let value = serde_json::Value::Object(metadata);
-    (value != serde_json::json!({"status": row.status})).then(|| compact_json(&value))
-}
-
 fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: usize) {
     let result_text = call
         .result_content
@@ -441,13 +407,16 @@ fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: 
     }
 }
 
-fn surface_display_text(row: &BrowserSurfaceRow) -> String {
-    let content = row
-        .content
+fn surface_content_text(row: &BrowserSurfaceRow) -> String {
+    row.content
         .iter()
         .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
         .collect::<Vec<_>>()
-        .join("\n");
+        .join("\n")
+}
+
+fn surface_display_text(row: &BrowserSurfaceRow) -> String {
+    let content = surface_content_text(row);
     if !content.is_empty() {
         content
     } else if let Some(data) = &row.data {
@@ -480,22 +449,19 @@ fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionPr
 }
 
 /// Project the lossless browser transcript into native display rows. Unlike
-/// [`rows`], this path does not collapse tool calls into process summaries and
-/// carries attachment/request/provider/tool metadata through to the renderer.
+/// [`rows`], this path does not collapse tool calls into process summaries.
+/// Assistant request/provider/usage/timing facts stay in typed statistics,
+/// turn-tail, and running-status surfaces rather than transcript text.
 fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
     match row {
         BrowserTranscriptRow::Assistant(row) => {
-            let metadata = assistant_metadata(row);
-            let mut visible_text = false;
             for block in &row.blocks {
                 match block {
                     BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
-                        visible_text = true;
                         out(Row::Assistant {
                             seq: browser_seq(row.anchor_seq),
                             text: text.clone(),
                             streaming: row.status == "running",
-                            metadata: metadata.clone(),
                         });
                     }
                     BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
@@ -506,14 +472,6 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                     }
                     _ => {}
                 }
-            }
-            if !visible_text && metadata.is_some() {
-                out(Row::Assistant {
-                    seq: browser_seq(row.anchor_seq),
-                    text: String::new(),
-                    streaming: row.status == "running",
-                    metadata,
-                });
             }
         }
         BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
@@ -545,6 +503,31 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                         })
                         .collect(),
                 }),
+                "context" => {
+                    let body = surface_content_text(row)
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let recall = row
+                        .data
+                        .as_ref()
+                        .and_then(|data| data.get("producer"))
+                        .and_then(serde_json::Value::as_str)
+                        == Some("recall");
+                    let title = if recall {
+                        t(lang, "message.contextRecall", &[])
+                    } else {
+                        t(lang, "message.contextInjection", &[])
+                    };
+                    out(Row::Notice {
+                        seq,
+                        text: if body.is_empty() {
+                            title
+                        } else {
+                            format!("{title} {body}")
+                        },
+                    });
+                }
                 "compaction" => out(Row::Compaction {
                     seq,
                     summary_event_seq: row
@@ -636,7 +619,13 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                 }
                 "turn-error" => out(Row::Error {
                     seq,
-                    text: surface_display_text(row),
+                    text: row
+                        .data
+                        .as_ref()
+                        .and_then(|data| data.get("message"))
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| t(lang, "message.turnError", &[])),
                 }),
                 "turn-max-tokens" => out(Row::Notice {
                     seq,
@@ -646,10 +635,21 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                     seq,
                     text: t(lang, "message.retry.started", &[]),
                 }),
-                _ => out(Row::Notice {
-                    seq,
-                    text: surface_display_text(row),
-                }),
+                _ => {
+                    // The oracle fallback is the localized event type only.
+                    // Rows without the assembler's durable append-surface proof
+                    // are control/projection state and must not become text.
+                    if row.unknown_append_surface {
+                        out(Row::Notice {
+                            seq,
+                            text: t(
+                                lang,
+                                "message.unknownSurface",
+                                &[("type", row.kind.as_str())],
+                            ),
+                        });
+                    }
+                }
             }
         }
     }
@@ -714,11 +714,8 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
                 clip_budget(attachment, field_budget);
             }
         }
-        Row::Assistant { text, metadata, .. } => {
+        Row::Assistant { text, .. } => {
             clip_budget(text, field_budget);
-            if let Some(metadata) = metadata {
-                clip_budget(metadata, field_budget);
-            }
         }
         Row::Tool {
             args_raw,
@@ -863,9 +860,7 @@ pub fn row_resident_bytes(row: &Row) -> usize {
         Row::User {
             text, attachments, ..
         } => text.len() + attachments.iter().map(String::len).sum::<usize>(),
-        Row::Assistant { text, metadata, .. } => {
-            text.len() + metadata.as_ref().map_or(0, String::len)
-        }
+        Row::Assistant { text, .. } => text.len(),
         Row::Reasoning { text, .. } | Row::Notice { text, .. } | Row::Error { text, .. } => {
             text.len()
         }
@@ -1192,18 +1187,12 @@ pub fn render_row(
                     })),
             )
             .into_any_element(),
-        Row::Assistant { text, metadata, .. } => div()
+        Row::Assistant { text, .. } => div()
             .flex()
             .flex_col()
             .gap(px(4.))
             .text_color(c.alias_label_primary)
             .child(text.clone())
-            .children(metadata.iter().map(|metadata| {
-                div()
-                    .text_size(px(11.))
-                    .text_color(c.alias_label_secondary)
-                    .child(metadata.clone())
-            }))
             .into_any_element(),
         Row::Reasoning { text, .. } => div()
             .text_size(px(13.))
@@ -1645,6 +1634,226 @@ mod tests {
         assert!(matches!(&r[2], Row::Assistant { text, .. } if text == "done"));
     }
 
+    #[test]
+    fn browser_projection_hides_control_splices_and_never_renders_assistant_metadata_json() {
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: vec![
+                browser_user_row(1.0, "visible user text"),
+                BrowserTranscriptRow::Surface(BrowserSurfaceRow {
+                    key: "unknown:agent/inbox/spliced:2".into(),
+                    kind: "agent/inbox/spliced".into(),
+                    seq: 2.0,
+                    time: 20.0,
+                    message_id: None,
+                    content: Vec::new(),
+                    attachments: Vec::new(),
+                    source: None,
+                    data: Some(json!({
+                        "target":"next-turn",
+                        "start":0,
+                        "removedCount":0,
+                        "inserted":[{"id":"steer-1"}]
+                    })),
+                    unknown_append_surface: false,
+                }),
+                BrowserTranscriptRow::Assistant(crate::browser::BrowserAssistantRow {
+                    key: "assistant:running".into(),
+                    anchor_seq: 3.0,
+                    time: 30.0,
+                    turn: 1,
+                    step: 1,
+                    status: "running".into(),
+                    blocks: Vec::new(),
+                    usage: None,
+                    provider_metadata: None,
+                    request_config: Some(json!({"provider":"deepseek","model":"chat"})),
+                    timing: None,
+                    interrupted: false,
+                }),
+                BrowserTranscriptRow::Assistant(crate::browser::BrowserAssistantRow {
+                    key: "assistant:settled".into(),
+                    anchor_seq: 4.0,
+                    time: 40.0,
+                    turn: 1,
+                    step: 2,
+                    status: "settled".into(),
+                    blocks: vec![BrowserAssistantBlock::Text {
+                        text: "visible assistant answer".into(),
+                    }],
+                    usage: Some(json!({"totalTokens":42})),
+                    provider_metadata: None,
+                    request_config: Some(json!({"provider":"deepseek","model":"chat"})),
+                    timing: Some(crate::browser::BrowserAssistantTiming {
+                        step_start_time: Some(30.0),
+                        first_token_time: Some(31.0),
+                        completed_time: 40.0,
+                    }),
+                    interrupted: false,
+                }),
+                BrowserTranscriptRow::Tool(crate::browser::BrowserToolRow {
+                    key: "tool:read".into(),
+                    anchor_seq: 5.0,
+                    call: BrowserToolCall {
+                        call_id: "read".into(),
+                        parent_call_id: None,
+                        name: "read".into(),
+                        turn: 1,
+                        step: 1,
+                        time: 50.0,
+                        phase: "result".into(),
+                        args_raw: "{\"path\":\"visible.rs\"}".into(),
+                        call: None,
+                        call_time: None,
+                        result_seq: Some(5.0),
+                        result_time: Some(50.0),
+                        result_content: vec![json!({"type":"text","text":"tool result text"})],
+                        is_error: false,
+                        error: None,
+                        meta: None,
+                        sub_calls: Vec::new(),
+                    },
+                }),
+            ],
+            running: false,
+            revision: 4,
+            diagnostics: Vec::new(),
+        };
+
+        let rows = browser_rows(&snapshot, "en");
+        assert!(
+            rows.iter().any(|row| matches!(
+                row,
+                Row::User { text, .. } if text == "visible user text"
+            )),
+            "typed user rows must remain: {rows:?}"
+        );
+        assert!(
+            rows.iter().any(|row| matches!(
+                row,
+                Row::Assistant { text, .. } if text == "visible assistant answer"
+            )),
+            "typed assistant rows must remain: {rows:?}"
+        );
+        assert!(
+            rows.iter().any(|row| matches!(
+                row,
+                Row::Tool { name, result_text, .. } if name == "read" && result_text == "tool result text"
+            )),
+            "typed tool rows must remain: {rows:?}"
+        );
+        assert!(
+            !rows
+                .iter()
+                .any(|row| matches!(row, Row::Assistant { text, .. } if text.is_empty())),
+            "metadata-only assistant rows are not user content: {rows:?}"
+        );
+        let transcript_text = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::User { text, .. }
+                | Row::Assistant { text, .. }
+                | Row::Notice { text, .. }
+                | Row::Error { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        for forbidden in [
+            "\"target\":\"next-turn\"",
+            "\"start\":0",
+            "removedCount",
+            "requestConfig",
+            "\"status\":\"running\"",
+            "\"status\":\"settled\"",
+            "totalTokens",
+            "stepStartTime",
+        ] {
+            assert!(
+                !transcript_text.contains(forbidden),
+                "raw control/projection payload {forbidden} rendered in {transcript_text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_append_surface_is_type_only_and_turn_error_is_typed() {
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: vec![
+                BrowserTranscriptRow::Surface(BrowserSurfaceRow {
+                    key: "unknown:system/message:1".into(),
+                    kind: "system/message".into(),
+                    seq: 1.0,
+                    time: 10.0,
+                    message_id: None,
+                    content: Vec::new(),
+                    attachments: Vec::new(),
+                    source: None,
+                    data: Some(json!({"custom":{"secretShape":true}})),
+                    unknown_append_surface: true,
+                }),
+                BrowserTranscriptRow::Surface(BrowserSurfaceRow {
+                    key: "context:2".into(),
+                    kind: "context".into(),
+                    seq: 2.0,
+                    time: 20.0,
+                    message_id: None,
+                    content: vec![json!({"type":"text","text":"typed\n context body"})],
+                    attachments: Vec::new(),
+                    source: None,
+                    data: Some(json!({"producer":"instructions"})),
+                    unknown_append_surface: false,
+                }),
+                BrowserTranscriptRow::Surface(BrowserSurfaceRow {
+                    key: "turn-error:3".into(),
+                    kind: "turn-error".into(),
+                    seq: 3.0,
+                    time: 30.0,
+                    message_id: None,
+                    content: Vec::new(),
+                    attachments: Vec::new(),
+                    source: None,
+                    data: Some(json!({"turn":1,"step":1,"message":"model failed","code":"llm"})),
+                    unknown_append_surface: false,
+                }),
+            ],
+            running: false,
+            revision: 2,
+            diagnostics: Vec::new(),
+        };
+        let rows = browser_rows(&snapshot, "en");
+        assert!(
+            rows.iter().any(|row| matches!(
+                row,
+                Row::Notice { text, .. } if text == "Unknown surface event: system/message"
+            )),
+            "unknown append surface must use the localized type-only oracle row: {rows:?}"
+        );
+        assert!(
+            rows.iter().any(|row| matches!(
+                row,
+                Row::Notice { text, .. } if text == "Context injection typed context body"
+            )),
+            "context rows must keep a localized typed title and content: {rows:?}"
+        );
+        assert!(
+            rows.iter().any(|row| matches!(
+                row,
+                Row::Error { text, .. } if text == "model failed"
+            )),
+            "turn errors must project their typed message: {rows:?}"
+        );
+        let visible = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Notice { text, .. } | Row::Error { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(!visible.contains("secretShape"));
+        assert!(!visible.contains("\"code\":\"llm\""));
+    }
+
     fn browser_user_row(seq: f64, text: &str) -> BrowserTranscriptRow {
         BrowserTranscriptRow::Surface(BrowserSurfaceRow {
             key: format!("user:{seq}"),
@@ -1656,6 +1865,7 @@ mod tests {
             attachments: Vec::new(),
             source: None,
             data: None,
+            unknown_append_surface: false,
         })
     }
 
