@@ -803,12 +803,13 @@ impl TerminalAttachment {
                 self.terminal.broadcast_state();
             }
         }
-        if let Some(task) = self
-            .input_task
-            .lock()
-            .expect("terminal attachment input task poisoned")
-            .take()
-        {
+        let task = {
+            self.input_task
+                .lock()
+                .expect("terminal attachment input task poisoned")
+                .take()
+        };
+        if let Some(task) = task {
             let _ = task.await;
         }
     }
