@@ -303,6 +303,15 @@ impl<T> ListenerBuffer<T> {
     }
 }
 
+impl<T> Drop for ListenerBuffer<T> {
+    /// Dropping the consumer side is the Rust equivalent of the oracle's
+    /// `finally`/`Symbol.dispose` edge: producer inputs must stop accepting
+    /// work and registered cleanup must not wait for a later owner.
+    fn drop(&mut self) {
+        self.dispose();
+    }
+}
+
 /// Write-only input sharing a ListenerBuffer's storage and lifetime.
 pub struct ListenerBufferInput<Input, T> {
     core: Arc<BufferCore<T>>,
@@ -391,5 +400,39 @@ impl StateListenerRevisions {
     pub fn dispose(&self) {
         self.closed.store(true, Ordering::SeqCst);
         self.notify.notify_waiters();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dropping_buffer_closes_inputs_and_runs_cleanup_once() {
+        let buffer = ListenerBuffer::<u32>::new();
+        let input = buffer.create_input(|value: u32| vec![value]);
+        let cleanups = Arc::new(AtomicU64::new(0));
+        let count = cleanups.clone();
+        buffer.own(move || {
+            count.fetch_add(1, Ordering::SeqCst);
+        });
+        drop(buffer);
+        assert_eq!(cleanups.load(Ordering::SeqCst), 1);
+        input.append(7);
+        drop(input);
+        assert_eq!(cleanups.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn explicit_dispose_remains_exactly_once_when_buffer_drops() {
+        let buffer = ListenerBuffer::<u32>::new();
+        let cleanups = Arc::new(AtomicU64::new(0));
+        let count = cleanups.clone();
+        buffer.own(move || {
+            count.fetch_add(1, Ordering::SeqCst);
+        });
+        buffer.dispose();
+        drop(buffer);
+        assert_eq!(cleanups.load(Ordering::SeqCst), 1);
     }
 }
