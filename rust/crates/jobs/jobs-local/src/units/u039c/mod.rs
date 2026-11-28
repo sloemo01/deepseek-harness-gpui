@@ -16,7 +16,7 @@ pub mod types;
 
 pub use events::{
     ControllerRegistration, EventSubscription, JobEventHub, JobEventListener, JobLayer,
-    JobScopeLayers, ScopeGraph, ScopeKey, WarnSink,
+    JobScopeLayers, ScopeGraph, ScopeKey, ScopeParentResolver, WarnSink,
 };
 pub use pump::{PumpHandle, PumpSink, start_pump};
 pub use registry::{
