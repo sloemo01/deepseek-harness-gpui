@@ -425,6 +425,7 @@ impl SidebarRightView {
             false,
             copy(cx, "tab.guide.more"),
             on_open,
+            std::rc::Rc::new(|_| Vec::new()),
             cx,
         )
     }

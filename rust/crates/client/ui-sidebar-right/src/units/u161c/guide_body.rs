@@ -2,10 +2,11 @@
 
 use std::rc::Rc;
 
+use dsh_client_ui_primitives::units::u146c::shortcut_keys;
 use dsh_ui_prelude::ActiveTheme;
 use dsh_ui_prelude::gpui::{App, SharedString, Window, div, prelude::*, px};
 
-use super::guide_icons::glyph_frame;
+use super::guide_icons::{compass_frame, guide_entry_artwork, more_frame};
 use crate::units::u161b::registry::SidebarRightGuideBox;
 
 /// Entry count past which descriptions disappear.
@@ -18,6 +19,7 @@ pub fn guide_body_element_with_open(
     has_entry_actions: bool,
     more_label: SharedString,
     on_open: Rc<dyn Fn(&str, &mut Window, &mut App)>,
+    shortcut_keys_for: Rc<dyn Fn(&SidebarRightGuideBox) -> Vec<String>>,
     cx: &mut App,
 ) -> impl IntoElement {
     let p = cx.theme().palette;
@@ -41,7 +43,7 @@ pub fn guide_body_element_with_open(
                 .h(px(56.0))
                 .mb(px(16.0))
                 .text_color(p.alias_label_tertiary)
-                .child(glyph_frame(56.0)),
+                .child(compass_frame(56.0)),
         );
 
     for entry in entries {
@@ -53,6 +55,7 @@ pub fn guide_body_element_with_open(
         };
         let kind = entry.kind.clone();
         let open = on_open.clone();
+        let keys = shortcut_keys_for(&entry);
         let mut text = div()
             .flex()
             .flex_col()
@@ -90,7 +93,7 @@ pub fn guide_body_element_with_open(
                 .min_h(px(56.0))
                 .px(px(20.0))
                 .py(px(14.0))
-                .rounded(px(12.0))
+                .rounded(px(20.0))
                 .border_1()
                 .border_color(p.alias_border_l3)
                 .bg(p.alias_bg_layer_1)
@@ -112,19 +115,34 @@ pub fn guide_body_element_with_open(
                         } else {
                             p.alias_label_tertiary
                         })
-                        .child(glyph_frame(if description_present(&entry, described) {
-                            26.0
-                        } else {
-                            22.0
-                        })),
+                        .child(guide_entry_artwork(
+                            entry.icon.as_deref(),
+                            if description_present(&entry, described) {
+                                26.0
+                            } else {
+                                22.0
+                            },
+                        )),
                 )
-                .child(text),
+                .child(text)
+                .when(!keys.is_empty(), |this| {
+                    let key_refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+                    this.child(shortcut_keys(&key_refs, false, cx))
+                }),
         );
     }
 
     if has_entry_actions {
+        let open_more = on_open.clone();
         column = column.child(
             div()
+                .id("guide-entry-more-tools")
+                .cursor_pointer()
+                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                .on_mouse_down(
+                    dsh_ui_prelude::gpui::MouseButton::Left,
+                    move |_, window, app| open_more("more", window, app),
+                )
                 .flex()
                 .items_center()
                 .gap(px(14.0))
@@ -133,7 +151,7 @@ pub fn guide_body_element_with_open(
                 .min_h(px(56.0))
                 .px(px(20.0))
                 .py(px(14.0))
-                .rounded(px(12.0))
+                .rounded(px(20.0))
                 .border_1()
                 .border_color(p.alias_border_l3)
                 .bg(p.alias_bg_layer_1)
@@ -144,7 +162,7 @@ pub fn guide_body_element_with_open(
                         .h(px(26.0))
                         .items_center()
                         .justify_center()
-                        .child(glyph_frame(22.0)),
+                        .child(more_frame(22.0)),
                 )
                 .child(div().text_size(px(14.0)).child(more_label)),
         );
@@ -163,6 +181,7 @@ pub fn guide_body_element(entries: Vec<SidebarRightGuideBox>, cx: &mut App) -> i
         false,
         "More tools".into(),
         Rc::new(|_, _, _| {}),
+        Rc::new(|_| Vec::new()),
         cx,
     )
 }

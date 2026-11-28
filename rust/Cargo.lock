@@ -3097,6 +3097,7 @@ name = "dsh-client-ui-sidebar-right"
 version = "0.0.0"
 dependencies = [
  "dsh-client-ui-dockkit",
+ "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
  "indexmap",
@@ -4564,6 +4565,7 @@ dependencies = [
  "dsh-client-ui-settings-session-log",
  "dsh-client-ui-shortcuts",
  "dsh-client-ui-sidebar",
+ "dsh-client-ui-sidebar-browser",
  "dsh-client-ui-sidebar-documentpreview",
  "dsh-client-ui-sidebar-files",
  "dsh-client-ui-sidebar-right",

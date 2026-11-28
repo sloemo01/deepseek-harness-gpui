@@ -44,8 +44,8 @@ use dsh_client_remote_connection::units::u134c::{
     RemoteConnectionFailure, RemoteConnectionPhase, RemoteOutcome,
 };
 use dsh_client_shortcuts::units::u144a::{
-    ShortcutCommandId, ShortcutContext, ShortcutDispatch, ShortcutRegion, ShortcutSource,
-    gesture_from_native_input,
+    ShortcutCommandId, ShortcutContext, ShortcutDispatch, ShortcutRegion, ShortcutRegistry,
+    ShortcutSource, gesture_from_native_input,
 };
 use dsh_client_store::units::u139b::ObservableSnapshot;
 use dsh_client_ui_account_notifications::units::u140a::{
@@ -181,6 +181,9 @@ use dsh_client_ui_sidebar::units::u168a::{
     self as sidebar_shell, SidebarAction, SidebarPanelMetadata, SidebarState,
 };
 use dsh_client_ui_sidebar::units::u168b::official_entry;
+use dsh_client_ui_sidebar_browser::units::u169b::{
+    BrowserController, BrowserState, BrowserTabView,
+};
 use dsh_client_ui_sidebar_documentpreview::units::u164a::{
     face::document_content,
     model::ExcelLimits,
@@ -196,12 +199,14 @@ use dsh_client_ui_sidebar_documentpreview::units::u164a::{
     zoom::ZoomPreference,
 };
 use dsh_client_ui_sidebar_files::units::u162a::{
-    EntryKind as FileEntryKind, FilesController, FilesNavigatorView, WorkspaceEntry,
+    EntryKind as FileEntryKind, FilesController, FilesNavigatorView, WorkspaceEntry, files_copy,
 };
 use dsh_client_ui_sidebar_right::units::u161a::{
     SidebarRightController, SidebarRightLayout, SidebarRightView, SidebarTabState, close_tab,
     occurrence_key, open_tab,
 };
+use dsh_client_ui_sidebar_right::units::u161b::registry::SidebarRightGuideBox;
+use dsh_client_ui_sidebar_right::units::u161c::guide_body_element_with_open;
 use dsh_client_ui_sidebar_terminal::units::u168c::{
     TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, status_locale_key,
     terminal_copy, terminal_cursor_colors, terminal_row_styled_text, terminal_status,
@@ -278,6 +283,248 @@ use workspace_files::{
 };
 
 const MAX_RESIDENT_TURN_TAILS: usize = 256;
+
+fn sidebar_guide_thunk(value: String) -> Arc<dyn Fn() -> String + Send + Sync> {
+    Arc::new(move || value.clone())
+}
+
+fn close_sidebar_guide(view: &mut SidebarRightView) {
+    let keys: Vec<String> = view
+        .controller
+        .layout
+        .primary
+        .tabs
+        .iter()
+        .filter(|tab| tab.guide)
+        .map(occurrence_key)
+        .collect();
+    for key in keys {
+        close_tab(&mut view.controller.layout.primary, &key);
+    }
+}
+
+fn open_sidebar_builtin_tab(view: &mut SidebarRightView, id: &str, title: String) {
+    let mut tab = SidebarTabState::new(id, id, None);
+    tab.title = Some(title);
+    open_tab(&mut view.controller.layout.primary, tab);
+    close_sidebar_guide(view);
+    view.controller.layout.expanded = true;
+    view.controller.hidden = false;
+    view.controller.layout.revision += 1;
+}
+
+fn right_sidebar_body_element(
+    pane: &dsh_client_ui_sidebar_right::units::u161a::SidebarPaneState,
+    window: &mut Window,
+    cx: &mut Context<SidebarRightView>,
+    host: gpui::WeakEntity<HarnessShell>,
+    sidebar: gpui::WeakEntity<SidebarRightView>,
+    files_navigator: Entity<FilesNavigatorView>,
+    _document_preview: Entity<DocumentPreview>,
+    browser_tab: Entity<BrowserTabView>,
+    sidebar_dispatch: sidebar_shell::Dispatch,
+    guide_shortcut_keys: Rc<dyn Fn(&str) -> Vec<String>>,
+) -> gpui::AnyElement {
+    let Some(active) = pane.active.as_deref() else {
+        return div().into_any_element();
+    };
+    let Some(tab) = pane
+        .tabs
+        .iter()
+        .find(|tab| occurrence_key(tab) == active)
+        .cloned()
+    else {
+        return div().into_any_element();
+    };
+
+    if tab.guide {
+        let file_title = files_copy(cx, "guide.title", &[]).to_string();
+        let file_description = files_copy(cx, "guide.description", &[]).to_string();
+        let terminal_title = terminal_copy(cx, "new", &[]).to_string();
+        let terminal_description = terminal_copy(cx, "description", &[]).to_string();
+        let entries = vec![
+            SidebarRightGuideBox {
+                command_id: Some("workspace.files".to_owned()),
+                id: "workspace".to_owned(),
+                order: 10.0,
+                title: sidebar_guide_thunk(file_title),
+                description: Some(sidebar_guide_thunk(file_description)),
+                icon: Some("files".to_owned()),
+                provider_id: "workspace-files".to_owned(),
+                kind: "files".to_owned(),
+            },
+            SidebarRightGuideBox {
+                command_id: None,
+                id: "new".to_owned(),
+                order: 20.0,
+                title: sidebar_guide_thunk(terminal_title),
+                description: Some(sidebar_guide_thunk(terminal_description)),
+                icon: Some("terminal".to_owned()),
+                provider_id: "terminal".to_owned(),
+                kind: "terminal".to_owned(),
+            },
+        ];
+        let open_sidebar = sidebar.clone();
+        let open_host = host.clone();
+        let on_open = Rc::new(move |kind: &str, window: &mut Window, app: &mut App| {
+            let kind = kind.to_owned();
+            if kind == "files" || kind == "browser" {
+                let title = if kind == "files" {
+                    files_copy(app, "guide.title", &[]).to_string()
+                } else {
+                    dsh_client_ui_sidebar_browser::units::u169b::locales::copy(
+                        app.try_global::<Catalog>()
+                            .map_or(Locale::En, |catalog| catalog.locale()),
+                        "guide.title",
+                        &[],
+                    )
+                };
+                let _ = open_sidebar.update(app, |view, cx| {
+                    open_sidebar_builtin_tab(view, &kind, title);
+                    cx.notify();
+                });
+                if kind == "files" {
+                    let _ = open_host.update(app, |this, cx| {
+                        this.files_open = false;
+                        cx.notify();
+                    });
+                }
+                return;
+            }
+            if kind == "terminal" {
+                let _ = open_sidebar.update(app, |view, cx| {
+                    close_sidebar_guide(view);
+                    if view.controller.layout.primary.tabs.is_empty() {
+                        view.controller.hide();
+                    }
+                    cx.notify();
+                });
+                let _ = open_host.update(app, |this, cx| {
+                    this.open_terminal(None, window, cx);
+                });
+                return;
+            }
+            if kind == "more" {
+                let _ = open_host.update(app, |this, cx| {
+                    this.right_guide_more_open = !this.right_guide_more_open;
+                    cx.notify();
+                });
+            }
+        });
+        let shortcut_lookup = guide_shortcut_keys.clone();
+        let shortcut_keys_for = Rc::new(move |entry: &SidebarRightGuideBox| {
+            entry
+                .command_id
+                .as_deref()
+                .map(|command| shortcut_lookup(command))
+                .unwrap_or_default()
+        });
+        let guide = guide_body_element_with_open(
+            entries,
+            true,
+            sidebar_copy_locale(cx, "tab.guide.more"),
+            on_open,
+            shortcut_keys_for,
+            cx,
+        )
+        .into_any_element();
+        let more_open = host
+            .upgrade()
+            .is_some_and(|entity| entity.read(cx).right_guide_more_open);
+        if !more_open {
+            return guide;
+        }
+        let p = cx.theme().palette;
+        let entry_icon = move |request: EntryIconRequest<'_>| {
+            icon("personalization-outline")
+                .size(request.size as f32)
+                .color(if request.active {
+                    p.alias_brand_primary
+                } else {
+                    p.alias_label_secondary
+                })
+                .into_any_element()
+        };
+        let menu_host = host.clone();
+        let menu_sidebar_dispatch = sidebar_dispatch.clone();
+        let menu_action: entry_customization::MenuAction = Rc::new(move |_, action, window, cx| {
+            let _ = menu_host.update(cx, |this, cx| {
+                this.right_guide_more_open = false;
+                cx.notify();
+            });
+            match action {
+                entry_customization::Action::Browse => {
+                    menu_sidebar_dispatch(SidebarAction::BrowsePlugins, window, cx)
+                }
+                entry_customization::Action::Create => {
+                    menu_sidebar_dispatch(SidebarAction::CreatePlugin, window, cx)
+                }
+                entry_customization::Action::Open(_) | entry_customization::Action::Pin(_) => {}
+            }
+        });
+        let content = entry_customization::menu_content(
+            EntryRegion::Rightbar,
+            &[],
+            true,
+            cx.global::<Catalog>().locale(),
+            &entry_icon,
+            menu_action,
+            cx,
+        );
+        return div()
+            .relative()
+            .size_full()
+            .child(guide)
+            .child(
+                div()
+                    .absolute()
+                    .right(px(20.0))
+                    .bottom(px(24.0))
+                    .flex()
+                    .flex_col()
+                    .w(px(288.0))
+                    .max_w_full()
+                    .gap(px(2.0))
+                    .p(px(4.0))
+                    .rounded(px(radius::MD))
+                    .bg(p.alias_bg_layer_2)
+                    .border(px(0.5))
+                    .border_color(p.alias_border_l2)
+                    .child(content),
+            )
+            .into_any_element();
+    }
+
+    match tab.id.as_str() {
+        "files" => div()
+            .size_full()
+            .flex()
+            .min_w_0()
+            .min_h_0()
+            .child(files_navigator.clone())
+            .into_any_element(),
+        "browser" => div()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .child(browser_tab.clone())
+            .into_any_element(),
+        "compaction-summary" => div()
+            .size_full()
+            .p(px(12.0))
+            .child(tab.resource.clone().unwrap_or_default())
+            .into_any_element(),
+        _ => div()
+            .size_full()
+            .p(px(12.0))
+            .child(sidebar_copy_locale(cx, "tab.unavailable"))
+            .into_any_element(),
+    }
+}
+
+fn sidebar_copy_locale(cx: &App, key: &str) -> SharedString {
+    dsh_client_ui_sidebar_right::units::u161a::sidebar_copy(cx, key, &[])
+}
 
 actions!(
     dsh,
@@ -1402,24 +1649,6 @@ impl CompactionPreviewBackend for NativeCompactionBackend {
     }
 }
 
-fn sidebar_right_body(
-    pane: &dsh_client_ui_sidebar_right::units::u161a::SidebarPaneState,
-    _cx: &mut Context<SidebarRightView>,
-) -> SharedString {
-    let Some(active) = pane.active.as_deref() else {
-        return SharedString::from("");
-    };
-    pane.tabs
-        .iter()
-        .find(|tab| {
-            tab.id == "compaction-summary"
-                && dsh_client_ui_sidebar_right::units::u161a::occurrence_key(tab) == active
-        })
-        .and_then(|tab| tab.resource.clone())
-        .unwrap_or_default()
-        .into()
-}
-
 impl HostBridge {
     fn spawn_rpc(&self, method: &'static str, args: Vec<Value>, events: mpsc::Sender<HostEvent>) {
         let Some(backend) = self.backend.clone() else {
@@ -2412,6 +2641,7 @@ struct HarnessShell {
     pending_workspace_id: Option<String>,
     hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)>,
     right_sidebar: Entity<SidebarRightView>,
+    right_guide_more_open: bool,
     workspace_snapshot: BrowserSnapshot,
     workspace_view_store: WorkspaceViewStore,
     workspace_dirty: bool,
@@ -2740,10 +2970,10 @@ impl HarnessShell {
                 .update(projections.context_pressure, projections.context_breakdown);
             cx.notify();
         });
-        let right_sidebar = cx.new(|_| {
-            let mut view = SidebarRightView::new(right_controller);
-            view.render_body = Some(sidebar_right_body);
-            view
+        let right_sidebar = cx.new(|_| SidebarRightView::new(right_controller));
+        right_sidebar.update(cx, |view, cx| {
+            view.controller.open_guide();
+            cx.notify();
         });
         let terminal_shutdown = cx.on_app_quit(|this, _| {
             for presentation in this.terminal_presentations.values_mut() {
@@ -3165,6 +3395,52 @@ impl HarnessShell {
         let files_navigator =
             cx.new(|cx| FilesNavigatorView::new(FilesController::new(Vec::new()), cx));
         let document_preview = cx.new(|cx| DocumentPreview::new(locale, cx));
+        let browser_store = Rc::new(RefCell::new(BrowserState::default()));
+        let browser_controller =
+            BrowserController::new("browser#1", "dsh-gpui://local", None, browser_store);
+        let browser_tab = cx.new(|cx| BrowserTabView::new(browser_controller, cx));
+        let guide_shortcut_registry = Rc::new(RefCell::new(None::<Arc<ShortcutRegistry>>));
+        let guide_shortcut_keys = {
+            let registry = guide_shortcut_registry.clone();
+            Rc::new(move |command: &str| {
+                registry
+                    .borrow()
+                    .as_ref()
+                    .and_then(|registry| {
+                        registry
+                            .catalog()
+                            .into_iter()
+                            .find(|entry| entry.id.0 == command)
+                            .map(|entry| entry.keys)
+                    })
+                    .unwrap_or_default()
+            }) as Rc<dyn Fn(&str) -> Vec<String>>
+        };
+        {
+            let host = cx.weak_entity();
+            let sidebar = right_sidebar.downgrade();
+            let files_navigator = files_navigator.clone();
+            let document_preview = document_preview.clone();
+            let browser_tab = browser_tab.clone();
+            let sidebar_dispatch = sidebar_dispatch.clone();
+            let guide_shortcut_keys = guide_shortcut_keys.clone();
+            right_sidebar.update(cx, |view, _| {
+                view.render_body = Some(Rc::new(move |pane, window, cx| {
+                    right_sidebar_body_element(
+                        pane,
+                        window,
+                        cx,
+                        host.clone(),
+                        sidebar.clone(),
+                        files_navigator.clone(),
+                        document_preview.clone(),
+                        browser_tab.clone(),
+                        sidebar_dispatch.clone(),
+                        guide_shortcut_keys.clone(),
+                    )
+                }));
+            });
+        }
         let open_toast_source = OpenInAppToastSource::new(false);
         let open_toast = cx.new(|_| OpenInAppToast::new(open_toast_source.clone()));
         let open_path_cell = Rc::new(RefCell::new(None::<String>));
@@ -3256,6 +3532,7 @@ impl HarnessShell {
         }
         let (shortcut_registry, shortcut_copy) =
             shortcuts::create_registry(locale, host_events.clone());
+        *guide_shortcut_registry.borrow_mut() = Some(Arc::clone(&shortcut_registry));
         let shortcut_persistence =
             shortcuts::create_persistence(Arc::clone(&shortcut_registry), host_events.clone());
         let registry_events = host_events.clone();
@@ -3540,6 +3817,7 @@ impl HarnessShell {
             pending_workspace_id: None,
             hero_dispatch,
             right_sidebar,
+            right_guide_more_open: false,
             workspace_snapshot,
             workspace_view_store,
             workspace_dirty: false,

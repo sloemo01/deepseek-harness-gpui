@@ -1,8 +1,10 @@
 //! GPUI right-sidebar shell: tab strip, pane stack, floating panes and empty state.
 
+use std::rc::Rc;
+
 use dsh_ui_prelude::components::{icon_button, truncated};
 use dsh_ui_prelude::gpui::{
-    Context, Div, MouseButton, Render, SharedString, Window, div, prelude::*, px,
+    AnyElement, Context, Div, MouseButton, Render, SharedString, Window, div, prelude::*, px,
 };
 use dsh_ui_prelude::locale::Catalog;
 use dsh_ui_prelude::metrics::radius;
@@ -44,7 +46,8 @@ pub fn sidebar_copy(
 /// registration facades; this shell owns every tab/layout interaction.
 pub struct SidebarRightView {
     pub controller: SidebarRightController,
-    pub render_body: Option<fn(&SidebarPaneState, &mut Context<Self>) -> SharedString>,
+    pub render_body:
+        Option<Rc<dyn Fn(&SidebarPaneState, &mut Window, &mut Context<Self>) -> AnyElement>>,
 }
 
 impl SidebarRightView {
@@ -72,6 +75,7 @@ impl SidebarRightView {
         floating: bool,
         fullscreen: bool,
         first_column: bool,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let p = cx.theme().palette;
@@ -284,8 +288,8 @@ impl SidebarRightView {
                     .text_color(p.alias_label_tertiary)
                     .child(sidebar_copy(cx, "dock.emptyPane", &[])),
             );
-        } else if let Some(render) = self.render_body {
-            body = body.child(render(&pane, cx));
+        } else if let Some(render) = self.render_body.clone() {
+            body = body.child(render(&pane, window, cx));
         } else {
             body = body.child(
                 div()
@@ -375,11 +379,11 @@ impl Render for SidebarRightView {
             let secondary = self.controller.layout.secondary.clone();
             let floating = self.controller.layout.floating.clone();
             let mut panes = div().flex().flex_row().size_full().min_w_0();
-            panes = panes.child(self.pane(primary, false, fullscreen, true, cx));
+            panes = panes.child(self.pane(primary, false, fullscreen, true, window, cx));
             if let Some(secondary) = secondary {
                 panes = panes
                     .child(div().flex_none().w(px(0.5)).h_full().bg(p.alias_border_l4))
-                    .child(self.pane(secondary, false, fullscreen, false, cx));
+                    .child(self.pane(secondary, false, fullscreen, false, window, cx));
             }
             root = root.child(panes);
             for pane in floating.into_values() {
@@ -394,7 +398,7 @@ impl Render for SidebarRightView {
                         .top(px(y))
                         .w(px(width))
                         .h(px(height))
-                        .child(self.pane(pane, true, fullscreen, false, cx)),
+                        .child(self.pane(pane, true, fullscreen, false, window, cx)),
                 );
             }
         }
