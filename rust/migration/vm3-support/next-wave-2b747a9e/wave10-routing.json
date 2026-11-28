@@ -1,0 +1,34 @@
+{
+  "schema": "dsh.wave10.routing.v1",
+  "generatedAt": "2026-11-28T13:39:04.696562+00:00",
+  "central": "2b747a9e",
+  "combinedValidationBranch": "devin/vm3-combined-validation-2b747a9e",
+  "combinedValidationHead": "ec4c41ce",
+  "combinedInputs": [
+    "2b747a9e central",
+    "devin/vm3-wave9-nonoverlap-integration@3f8f98cf",
+    "devin/vm3-terminal-endpoint-composition@ad390722"
+  ],
+  "mergeValidation": [
+    "both input branches merge cleanly into central by git merge-tree",
+    "combined branch cargo fmt --all --check pass",
+    "combined branch git diff --check pass",
+    "combined branch is validation-only; central not modified; no PR"
+  ],
+  "workflow": "wfr-952e5236e17849e99369c000f5223c3d",
+  "lanes": [
+    "runtime-build",
+    "hero-right-sidebar-geometry",
+    "elapsed-stats-fixture-validation",
+    "settings-transcript-conversion-residual",
+    "webui-backend-composer-surface",
+    "runtime-live-acceptance"
+  ],
+  "collisionControls": [
+    "single runtime GUI acceptance lane",
+    "one designated cargo build lane",
+    "evidence-only for vm5 right-sidebar/hero implementation surfaces",
+    "vm4 backend composition is validation-only",
+    "isolated lane branches/worktrees/artifact directories"
+  ]
+}
