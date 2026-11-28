@@ -1,0 +1,37 @@
+{
+  "oracle": "/Users/devin/repos/deepseek-harness/snapshots/session/bash-tool-turn/session.v4.jsonl",
+  "fixture": "fixtures/bash-tool-turn.session.v4.fixture.jsonl",
+  "lattice": {
+    "t0": 1725000000000,
+    "increments": {
+      "turn/start": 100,
+      "step/start": 20,
+      "tool/call": 5,
+      "step/end": 5,
+      "turn/end": 10,
+      "job/registered": 2,
+      "job/settled": 2
+    },
+    "modelWallMs": 1200,
+    "toolWallMs": 420,
+    "streamLeadMs": 40,
+    "streamTtftMs": 350,
+    "streamTailMs": 5
+  },
+  "events": 23,
+  "resolvedTokens": {
+    "session:1": 1,
+    "cwd:": 2,
+    "message:1": 3,
+    "system:": 4,
+    "message:2": 5,
+    "message:3": 6,
+    "tools:": 7,
+    "message:4": 8,
+    "id:1": 9,
+    "message:5": 10,
+    "message:6": 11
+  },
+  "stepsTimed": 2,
+  "toolCallsTimed": 1
+}
