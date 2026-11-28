@@ -9,7 +9,7 @@ publish = false
 default = ["server"]
 # The HTTP Host. Without it the crate carries only the shell-side lifecycle:
 # control protocol, child supervision, and shutdown escalation.
-server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:tokio-tungstenite", "dep:dsh-core", "dep:dsh-api-gateway"]
+server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:tokio-tungstenite", "dep:dsh-core", "dep:dsh-api-gateway", "dep:tokio-rustls", "dep:rustls-pemfile", "dep:hyper", "dep:hyper-util"]
 
 [dependencies]
 dsh-prelude = { path = "../prelude" }
@@ -29,9 +29,14 @@ futures = { workspace = true }
 base64 = "0.22"
 getrandom = "0.4"
 url = "2.5"
+tokio-rustls = { version = "0.26", optional = true }
+rustls-pemfile = { version = "2", optional = true }
+hyper = { version = "1", optional = true }
+hyper-util = { version = "0.1", optional = true, features = ["server-auto", "tokio"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
+tempfile = "3"

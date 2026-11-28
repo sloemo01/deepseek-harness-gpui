@@ -136,7 +136,7 @@ fn parse_options(args: &[String]) -> Result<Parse<WebStartup>> {
                 let address = value()?;
                 ensure!(
                     !wildcard(address),
-                    "--host {address} is an unspecified (wildcard) address; bind one concrete IPv4 or IPv6 address instead"
+                    "--host {address} is an unspecified (wildcard) address, which is not supported: binding every interface would expose remote code execution to the network; bind one concrete IPv4 or IPv6 address instead"
                 );
                 web.host = Some(address.to_owned());
             }
