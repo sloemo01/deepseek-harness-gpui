@@ -482,7 +482,10 @@ mod tests {
                 "turnOutline",
                 "sessionStats",
                 "timeline",
+                "tokenMeasurement",
                 "tokenUsage",
+                "contextPressure",
+                "contextBreakdown",
                 "sessionListMetadata"
             ]
         );
@@ -508,10 +511,16 @@ mod tests {
             "sessionStats",
             "timeline",
             "tokenUsage",
+            "contextPressure",
+            "contextBreakdown",
             "sessionListMetadata",
         ] {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
+        assert!(
+            !values.contains_key("tokenMeasurement"),
+            "host-only measurement state must not publish to clients"
+        );
 
         session
             .append(input(

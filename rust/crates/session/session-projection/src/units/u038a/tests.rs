@@ -13,6 +13,8 @@ struct MemorySession {
     header: Value,
     inherited_event_count: SessionLogOffset,
     events: StdMutex<Vec<ProjectionEvent>>,
+    snapshot_calls: StdMutex<Vec<(u64, u64)>>,
+    event_at_calls: StdMutex<Vec<u64>>,
 }
 
 impl MemorySession {
@@ -22,6 +24,8 @@ impl MemorySession {
             header: json!({ "version": 7, "id": key, "createdAt": 0, "isSeeded": false }),
             inherited_event_count: 0,
             events: StdMutex::new(Vec::new()),
+            snapshot_calls: StdMutex::new(Vec::new()),
+            event_at_calls: StdMutex::new(Vec::new()),
         }
     }
 
@@ -57,6 +61,7 @@ impl SessionView for MemorySession {
         self.events.lock().unwrap().len() as u64
     }
     fn event_at(&self, seq: u64) -> Option<ProjectionEvent> {
+        self.event_at_calls.lock().unwrap().push(seq);
         self.events.lock().unwrap().get(seq as usize).cloned()
     }
     fn snapshot_events(
@@ -64,6 +69,7 @@ impl SessionView for MemorySession {
         start: SessionLogOffset,
         end: SessionLogOffset,
     ) -> Vec<ProjectionEvent> {
+        self.snapshot_calls.lock().unwrap().push((start, end));
         let events = self.events.lock().unwrap();
         events[start as usize..end.min(events.len() as u64) as usize].to_vec()
     }
@@ -228,6 +234,29 @@ fn builds_the_cell_lazily_from_the_full_log_for_a_unit_registered_after_events_f
     let snapshot = registry.snapshot(&session, None).unwrap();
     assert_eq!(snapshot.as_of_seq, 0);
     assert_eq!(snapshot.values["test/marks"], json!({ "marks": ["early"] }));
+}
+
+#[test]
+fn catch_up_uses_one_bounded_snapshot_read_instead_of_per_event_suffix_reads() {
+    let registry = registry();
+    let _handle = registry.register(Arc::new(CountUnit)).unwrap();
+    let session = MemorySession::new("s1");
+    registry.notify_session_created(&session);
+    session.push("turn/start", json!({}));
+    session.push("assistant/message", json!({}));
+    session.push("turn/end", json!({}));
+
+    let state = registry.state_of(&session, "test/count").unwrap().unwrap();
+    assert_eq!(state, json!(3));
+    assert_eq!(
+        session.snapshot_calls.lock().unwrap().as_slice(),
+        &[(0, 3)],
+        "one three-event suffix must be read as one bounded snapshot"
+    );
+    assert!(
+        session.event_at_calls.lock().unwrap().is_empty(),
+        "catch-up must not amplify each event into a fresh suffix read"
+    );
 }
 
 #[test]

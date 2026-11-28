@@ -43,7 +43,7 @@ use dsh_session_query_session_query::list_metadata_projection::{
     apply_session_list_metadata, initial_session_list_metadata_state,
 };
 use dsh_session_session_stats::units::u028c::{
-    SessionStatsProjectionDefinition, SessionStatsState,
+    SessionStatsProjection, SessionStatsProjectionDefinition, SessionStatsState,
 };
 use dsh_session_session_turn_outline::units::u032b as turn_outline;
 use dsh_todo_tool_todo::units::u026c::projection as todos_projection;
@@ -334,6 +334,8 @@ pub fn todos_definition() -> ProjectionDefinition {
             view: Box::new(|state| state.clone()),
             summary: todos_projection::SUMMARY_INCLUDED,
         }),
+        validate_state: None,
+        validate_view: None,
         state_version: u64::from(todos_projection::STATE_VERSION),
     }
 }
@@ -391,6 +393,8 @@ pub fn turn_outline_definition() -> ProjectionDefinition {
             }),
             summary: turn_outline::TurnOutlineProjectionDefinition.summary(),
         }),
+        validate_state: None,
+        validate_view: None,
         state_version: turn_outline::STATE_VERSION,
     }
 }
@@ -426,6 +430,12 @@ pub fn session_stats_definition() -> ProjectionDefinition {
             }),
             summary: SessionStatsProjectionDefinition::SUMMARY,
         }),
+        validate_state: Some(Box::new(|state| {
+            serde_json::from_value::<SessionStatsState>(state.clone()).is_ok()
+        })),
+        validate_view: Some(Box::new(|view| {
+            serde_json::from_value::<SessionStatsProjection>(view.clone()).is_ok()
+        })),
         state_version: u64::from(SessionStatsProjectionDefinition::STATE_VERSION),
     }
 }
@@ -458,6 +468,10 @@ pub fn token_measurement_definition() -> ProjectionDefinition {
             serde_json::to_value(next).unwrap_or_else(|_| state.clone())
         }),
         wire: None,
+        validate_state: Some(Box::new(|state| {
+            MeasurementProjectionDefinition::validate_state(state)
+        })),
+        validate_view: None,
         state_version: u64::from(MeasurementProjectionDefinition::STATE_VERSION),
     }
 }
@@ -473,6 +487,8 @@ pub fn token_usage_definition() -> ProjectionDefinition {
             view: Box::new(move |state| unit.wire_view(state).unwrap_or(Value::Null)),
             summary: true,
         }),
+        validate_state: Some(Box::new(move |state| unit.validate_state(state))),
+        validate_view: Some(Box::new(move |view| unit.validate_view(view))),
         state_version: u64::from(unit.version()),
     }
 }
@@ -488,6 +504,8 @@ pub fn context_pressure_definition() -> ProjectionDefinition {
             view: Box::new(move |state| unit.wire_view(state).unwrap_or(Value::Null)),
             summary: false,
         }),
+        validate_state: Some(Box::new(move |state| unit.validate_state(state))),
+        validate_view: Some(Box::new(move |view| unit.validate_view(view))),
         state_version: u64::from(unit.version()),
     }
 }
@@ -503,6 +521,8 @@ pub fn context_breakdown_definition() -> ProjectionDefinition {
             view: Box::new(move |state| unit.wire_view(state).unwrap_or(Value::Null)),
             summary: false,
         }),
+        validate_state: Some(Box::new(move |state| unit.validate_state(state))),
+        validate_view: Some(Box::new(move |view| unit.validate_view(view))),
         state_version: u64::from(unit.version()),
     }
 }
@@ -528,6 +548,8 @@ pub fn session_list_metadata_definition() -> ProjectionDefinition {
             view: Box::new(|state| state.clone()),
             summary: true,
         }),
+        validate_state: None,
+        validate_view: None,
         state_version: u64::from(SESSION_LIST_METADATA_STATE_VERSION),
     }
 }
@@ -620,6 +642,8 @@ pub fn timeline_definition() -> ProjectionDefinition {
             }),
             summary: TimelineProjection.wire_summary(),
         }),
+        validate_state: None,
+        validate_view: None,
         state_version: u64::from(TIMELINE_STATE_VERSION),
     }
 }
@@ -928,6 +952,114 @@ mod tests {
         assert_eq!(checkpoint["contextPressure"].ver, 6);
         assert_eq!(checkpoint["contextBreakdown"].ver, 7);
         assert_eq!(checkpoint["sessionListMetadata"].ver, 1);
+    }
+
+    #[test]
+    fn owner_validation_gates_checkpoint_views_and_restore() {
+        use crate::units::u038a::{ProjectionCheckpoint, ProjectionCheckpointRow};
+
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let row = |ver, seq, val| ProjectionCheckpointRow { ver, seq, val };
+        let zero_usage = json!({
+            "uncachedInputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+        });
+        let valid_rows = [
+            (
+                "tokenUsage",
+                row(2, -1, json!({ "totals": zero_usage, "last": null })),
+            ),
+            ("contextPressure", row(6, -1, json!({ "surfaceTokens": 0 }))),
+            (
+                "contextBreakdown",
+                row(
+                    7,
+                    -1,
+                    json!({
+                        "systems": [],
+                        "surfaceTokens": 0,
+                        "breakdown": {
+                            "systemTokens": 0,
+                            "toolsTokens": 0,
+                            "messageTokens": 0,
+                        },
+                    }),
+                ),
+            ),
+            (
+                "sessionStats",
+                row(
+                    1,
+                    -1,
+                    serde_json::to_value(SessionStatsProjectionDefinition::init()).expect("json"),
+                ),
+            ),
+        ];
+
+        for (key, valid) in &valid_rows {
+            let mut checkpoint = ProjectionCheckpoint::new();
+            checkpoint.insert((*key).to_owned(), valid.clone());
+            let viewed = runtime
+                .registry()
+                .view_checkpoint(&checkpoint, None)
+                .expect("valid checkpoint row views");
+            assert!(
+                viewed.contains_key(*key),
+                "valid {key} checkpoint row must publish its wire view"
+            );
+        }
+
+        let malformed_rows = [
+            (
+                "tokenUsage",
+                row(2, -1, json!({ "totals": {}, "last": null })),
+            ),
+            (
+                "contextPressure",
+                row(6, -1, json!({ "surfaceTokens": -1 })),
+            ),
+            ("contextBreakdown", row(7, -1, json!({}))),
+            ("sessionStats", row(1, -1, json!({}))),
+        ];
+        for (key, malformed) in malformed_rows {
+            let mut checkpoint = ProjectionCheckpoint::new();
+            checkpoint.insert(key.to_owned(), malformed);
+            let viewed = runtime
+                .registry()
+                .view_checkpoint(&checkpoint, None)
+                .expect("malformed rows are skipped, not a publication error");
+            assert!(
+                !viewed.contains_key(key),
+                "malformed {key} checkpoint state must not publish"
+            );
+        }
+
+        let mut checkpoint = ProjectionCheckpoint::new();
+        checkpoint.insert(
+            "tokenMeasurement".to_owned(),
+            row(
+                2,
+                -1,
+                json!({
+                    "headerSeq": null,
+                    "stepStart": null,
+                    "anchor": null,
+                    "invalidSeq": null,
+                    "surface": [],
+                }),
+            ),
+        );
+        let error = runtime
+            .registry()
+            .restore(&checkpoint, &[], 0, &json!({}), 0)
+            .expect_err("malformed tokenMeasurement state must fail restore");
+        assert!(
+            error.contains("tokenMeasurement") && error.contains("stored state failed validation"),
+            "unexpected restore error: {error}"
+        );
     }
 
     #[test]

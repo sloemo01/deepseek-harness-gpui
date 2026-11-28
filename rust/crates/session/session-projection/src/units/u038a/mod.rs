@@ -1156,26 +1156,33 @@ fn advance_cell(
     if cell.observed_seq >= through_seq {
         return Ok(());
     }
-    for seq in (cell.observed_seq + 1)..=through_seq {
-        let event = session.event_at(seq as u64);
-        match event {
-            Some(event) if event.seq == seq as u64 => {
-                let next = def.apply(&cell.state, &event);
-                if next != cell.state {
-                    cell.views[0] = cell.views[1].take();
-                    cell.views[1] = None;
-                }
-                cell.state = next;
-                cell.observed_seq = seq;
-            }
-            _ => {
-                return Err(ProjectionError(format!(
-                    "session projection {} cannot advance across missing seq {}",
-                    quoted(def.id()),
-                    seq,
-                )));
-            }
+    let start = (cell.observed_seq + 1) as u64;
+    let end = (through_seq + 1) as u64;
+    let events = session.snapshot_events(start, end);
+    let expected_len = (end - start) as usize;
+    for (index, event) in events.iter().enumerate() {
+        let seq = start + index as u64;
+        if event.seq != seq {
+            return Err(ProjectionError(format!(
+                "session projection {} cannot advance across missing seq {}",
+                quoted(def.id()),
+                seq,
+            )));
         }
+        let next = def.apply(&cell.state, event);
+        if next != cell.state {
+            cell.views[0] = cell.views[1].take();
+            cell.views[1] = None;
+        }
+        cell.state = next;
+        cell.observed_seq = seq as SessionSeqCursor;
+    }
+    if events.len() != expected_len {
+        return Err(ProjectionError(format!(
+            "session projection {} cannot advance across missing seq {}",
+            quoted(def.id()),
+            start + events.len() as u64,
+        )));
     }
     Ok(())
 }
@@ -1220,6 +1227,12 @@ pub struct ProjectionDefinition {
     pub apply: Box<dyn Fn(&Value, &ProjectionEvent) -> Value + Send + Sync>,
     /// Client view; absent for host-only units.
     pub wire: Option<ProjectionWire>,
+    /// Validates persisted state before it seeds a fold. `None` is the legacy
+    /// total closure adapter; owner crates with a schema must supply it.
+    pub validate_state: Option<Box<dyn Fn(&Value) -> bool + Send + Sync>>,
+    /// Validates the wire payload before it leaves the host. `None` is the
+    /// legacy total closure adapter; client-visible owner crates must supply it.
+    pub validate_view: Option<Box<dyn Fn(&Value) -> bool + Send + Sync>>,
     /// Non-negative persisted-cache invalidation version.
     pub state_version: u64,
 }
@@ -1257,6 +1270,20 @@ impl SessionProjection for ClosureProjection {
 
     fn apply(&self, state: &Value, event: &ProjectionEvent) -> Value {
         (self.definition.apply)(state, event)
+    }
+
+    fn validate_state(&self, state: &Value) -> bool {
+        self.definition
+            .validate_state
+            .as_ref()
+            .is_none_or(|validate| validate(state))
+    }
+
+    fn validate_view(&self, view: &Value) -> bool {
+        self.definition
+            .validate_view
+            .as_ref()
+            .is_none_or(|validate| validate(view))
     }
 
     fn has_wire_view(&self) -> bool {
