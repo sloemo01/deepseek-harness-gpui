@@ -1426,5 +1426,16 @@ mod tests {
                 .iter()
                 .any(|row| row.contains("truncated"))
         );
+        for seq in 0..1_100 {
+            assembler.apply(BrowserEvent::durable(
+                "turn/start",
+                200.0 + seq as f64,
+                2_000.0 + seq as f64,
+                json!({"turn":seq}),
+            ));
+        }
+        assert_eq!(assembler.turn_facts.len(), MAX_TURN_FACTS);
+        assert_eq!(assembler.turn_facts.keys().next(), Some(&76));
+        assert_eq!(assembler.snapshot().turn_facts.len(), MAX_TURN_FACTS);
     }
 }
