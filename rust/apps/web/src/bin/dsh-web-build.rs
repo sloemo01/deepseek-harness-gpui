@@ -339,12 +339,24 @@ fn copy_install_assets(root: &Path, dist: &Path) -> Result<(), String> {
             )
         })?;
     }
+    let whale_source = root.join("crates/ui-prelude/assets/ui-chat/running-whale@2x.png");
+    let whale_target = dist.join("assets/ui-chat/running-whale@2x.png");
+    if let Some(parent) = whale_target.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("cannot create {}: {error}", parent.display()))?;
+    }
+    fs::copy(&whale_source, &whale_target).map_err(|error| {
+        format!(
+            "cannot copy running whale asset from {}: {error}",
+            whale_source.display()
+        )
+    })?;
     Ok(())
 }
 
 fn index_html(glue_js: &str, css: &str) -> String {
     format!(
-        "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <link rel=\"manifest\" href=\"./manifest.webmanifest\" />\n    <link rel=\"apple-touch-icon\" href=\"./apple-touch-icon.png\" />\n    <meta name=\"mobile-web-app-capable\" content=\"yes\" />\n    <meta name=\"apple-mobile-web-app-title\" content=\"DSH\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"./favicon-dark.svg\" media=\"(prefers-color-scheme: dark)\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"./favicon.svg\" media=\"(prefers-color-scheme: light)\" />\n    <title>DSH Local Build</title>\n    <link rel=\"stylesheet\" href=\"./{css}\">\n    <script type=\"module\" src=\"./{glue_js}\"></script>\n  </head>\n  <body>\n    <noscript>DeepSeek Harness requires WebAssembly.</noscript>\n  </body>\n</html>\n"
+        "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <link rel=\"manifest\" href=\"./manifest.webmanifest\" />\n    <link rel=\"apple-touch-icon\" href=\"./apple-touch-icon.png\" />\n    <meta name=\"mobile-web-app-capable\" content=\"yes\" />\n    <meta name=\"apple-mobile-web-app-title\" content=\"DSH\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"./favicon-dark.svg\" media=\"(prefers-color-scheme: dark)\" />\n    <link rel=\"icon\" type=\"image/svg+xml\" href=\"./favicon.svg\" media=\"(prefers-color-scheme: light)\" />\n    <title>DSH Local Build</title>\n    <link rel=\"stylesheet\" href=\"./{css}\">\n    <script type=\"module\" src=\"./{glue_js}\"></script>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <noscript>DeepSeek Harness requires WebAssembly.</noscript>\n  </body>\n</html>\n"
     )
 }
 

@@ -80,17 +80,6 @@ impl RemoteEndpoint for GatewayEndpoint {
     }
 }
 
-struct StaticEndpoint {
-    value: Value,
-}
-
-#[async_trait]
-impl RemoteEndpoint for StaticEndpoint {
-    async fn call(&self, _invocation: Invocation, _payload: Option<Value>) -> RemoteResult {
-        Ok(Some(self.value.clone()))
-    }
-}
-
 /// Unary bridge from one `pluginManager/<method>` endpoint to the booted
 /// profile's plugin-manager service. The shell addresses methods with the
 /// oracle's named-argument object inside the canonical unary envelope.
@@ -161,11 +150,10 @@ pub async fn install_desktop_remote(
     let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
         .await
         .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+    let events = RemoteEventBroker::new(None);
+    backend.install_settings_event_broker(events.clone());
     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend);
-    let gateway = Arc::new(TypertGatewayRuntime::new(
-        dispatcher,
-        RemoteEventBroker::new(None),
-    ));
+    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
 
     const ENDPOINTS: &[&str] = &[
         "workspace/initializeDefault",
@@ -314,28 +302,90 @@ mod tests {
         let gateway = install_desktop_remote(&mut router, root.path())
             .await
             .expect("desktop remote composition installs");
-        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+        let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
 
-        let settings = unary(state.clone(), "settings/describe", json!([])).await;
+        let settings = unary(state.clone(), "settings/describe", json!({})).await;
         assert_eq!(settings["rpcId"], "test-rpc");
-        assert_eq!(settings["result"]["ok"], true);
+
+        assert_eq!(
+            settings["result"]["ok"], true,
+            "settings/describe failed: {settings}"
+        );
         assert_eq!(settings["result"]["value"]["writable"], true);
-        assert!(settings["result"]["value"]["namespaces"].is_array());
+        assert!(
+            settings["result"]["value"]["namespaces"]
+                .as_array()
+                .is_some_and(|namespaces| !namespaces.is_empty()),
+            "settings describe exposes durable namespaces: {settings}"
+        );
+
+        use futures::StreamExt;
+        let _source = gateway
+            .events
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<
+                        Result<_, dsh_api_gateway::units::u001::error::RemoteFailure>,
+                    >()
+                    .boxed()
+                }),
+                dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo {
+                    home: root.path().display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let mut event_stream = gateway
+            .events
+            .open_remote_events(
+                &json!({"args":{}}),
+                dsh_api_gateway::units::u001::types::PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+            .expect("owner event stream opens");
+        assert_eq!(
+            event_stream.next().await.expect("ready frame")["type"],
+            "ready"
+        );
 
         let mutation = unary(
             state.clone(),
             "settings/mutate",
-            json!(["ui-settings-general", [{"op":"set","path":["welcomeNoticeVersion"],"value":"1"}]]),
+            json!({
+                "ns":"ui-chat",
+                "ops":[{"op":"set","path":["performanceUsage"],"value":"compact"}],
+                "expectedRevision":0
+            }),
         )
         .await;
         assert_eq!(
             mutation["result"]["ok"], true,
             "settings/mutate failed: {mutation}"
         );
+        assert_eq!(mutation["result"]["value"]["ns"], "ui-chat");
+        assert_eq!(mutation["result"]["value"]["revision"], 1);
         assert_eq!(
-            mutation["result"]["value"]["value"]["welcomeNoticeVersion"],
-            json!("1")
+            mutation["result"]["value"]["value"]["performanceUsage"],
+            "compact"
         );
+        let event = tokio::time::timeout(std::time::Duration::from_secs(2), event_stream.next())
+            .await
+            .expect("settings mutation publishes a document-updated event")
+            .expect("event stream remains open");
+        assert_eq!(event["type"], "emit");
+        assert_eq!(event["event"], "settings/document-updated");
+        assert_eq!(event["args"], json!(["ui-chat", 1]));
+
+        let observed = unary(state.clone(), "settings/describe", json!({})).await;
+        let ui_chat = observed["result"]["value"]["namespaces"]
+            .as_array()
+            .and_then(|namespaces| {
+                namespaces
+                    .iter()
+                    .find(|namespace| namespace["ns"] == "ui-chat")
+            })
+            .unwrap_or_else(|| panic!("ui-chat missing from describe after mutation: {observed}"));
+        assert_eq!(ui_chat["revision"], 1);
+        assert_eq!(ui_chat["value"]["performanceUsage"], "compact");
 
         let shells = unary(state.clone(), "terminal/shells", json!({})).await;
         assert_eq!(
