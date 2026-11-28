@@ -94,6 +94,7 @@ use dsh_client_ui_chat::units::u115a::transcript::{
 };
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+use dsh_client_ui_chat::units::u116d::preference_row::preference_row;
 use dsh_client_ui_chat::units::u116d::transcript_view_row::{
     TranscriptPreferenceSelection, TranscriptViewRowView,
 };
@@ -10262,7 +10263,6 @@ impl HarnessShell {
         let open = self.preference_menu_open.as_deref() == Some(id);
         let selected_value = selected.clone();
         let width = self.last_viewport;
-        let narrow = width <= 767.0 && !cfg!(target_os = "macos") && !cfg!(target_os = "windows");
         let mut selector_menu = div().relative().flex_none().child(
             div()
                 .id(SharedString::from(format!("{id}-selector")))
@@ -10348,37 +10348,14 @@ impl HarnessShell {
                     .child(menu_items),
             );
         }
-        div()
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .py(px(16.0))
-            .border_b(px(0.5))
-            .border_color(p.alias_border_l2)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .pr(px(if narrow { 16.0 } else { 48.0 }))
-                    .child(
-                        div()
-                            .text_size(px(14.0))
-                            .line_height(px(22.0))
-                            .text_color(p.alias_label_primary)
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.0))
-                            .line_height(px(18.0))
-                            .text_color(p.alias_label_tertiary)
-                            .child(description),
-                    ),
-            )
-            .child(selector_menu)
+        preference_row(
+            title,
+            description,
+            selector_menu,
+            width,
+            cfg!(target_os = "windows"),
+            cx,
+        )
     }
 
     fn settings_button(
