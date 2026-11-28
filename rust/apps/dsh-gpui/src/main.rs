@@ -130,6 +130,8 @@ use dsh_client_ui_permission_presets::units::u147b::{
 use dsh_client_ui_plugin_manager::units::u153b::presentation::translate as plugin_copy;
 use dsh_client_ui_reference::units::u147c::{Kind as ReferenceKind, format_mention, next_mention};
 use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
+use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
+use dsh_client_ui_schedule::units::u149a::{StatusFilter, render_task_manager_list};
 use dsh_client_ui_settings_account::units::u152b::{
     AccountUi, Balance as AccountBalanceUi, Command as AccountCommand,
     Identity as AccountIdentityUi, Phase as AccountPhaseUi, Profile as AccountProfileUi,
@@ -237,7 +239,9 @@ use dsh_client_ui_workspace::units::u165c::{
 use dsh_client_web::units::u143c::{BrowserActivationReport, activate_static_settings_manifest};
 use dsh_host::supervisor::{BackendController, ProcessBackend};
 use dsh_prelude::anyhow;
-use dsh_ui_prelude::components::{icon_button, list_scroll_area, scroll_area, truncated};
+use dsh_ui_prelude::components::{
+    icon_button, list_scroll_area, scroll_area, switch_visual, truncated,
+};
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
     self, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity, ExternalPaths,
@@ -1444,7 +1448,6 @@ impl HostBridge {
             let _ = events.send(HostEvent { method, result });
         });
     }
-
     /// Positional generated-Remote call bridged from the Host Tokio runtime
     /// into a local future. GPUI feature controllers may await it without a
     /// Tokio reactor in their own executor context.
@@ -7045,6 +7048,7 @@ impl HarnessShell {
         draft_prompt: Option<String>,
         cx: &mut Context<Self>,
     ) {
+        self.sidebar_state.active_panel_id = None;
         self.usage_open_turns.clear();
         self.copied_turn = None;
         let previous_draft = if draft_prompt.is_some() {
@@ -9928,20 +9932,6 @@ impl HarnessShell {
         cx.notify();
     }
 
-    fn cycle_appearance(&mut self, cx: &mut Context<Self>) {
-        let preference = cx.theme().preference.next();
-        cx.update_global::<Theme, _>(|theme, _| {
-            theme.set_preference(preference);
-        });
-        let stored = match preference {
-            dsh_ui_prelude::ThemePreference::System => "system",
-            dsh_ui_prelude::ThemePreference::Light => "light",
-            dsh_ui_prelude::ThemePreference::Dark => "dark",
-        };
-        self.persist_setting("ui-theme", "preference", json!(stored));
-        cx.notify();
-    }
-
     fn settings_rows(&self, cx: &App) -> Rc<Vec<SettingsSectionRow>> {
         let locale = cx.global::<Catalog>().locale();
         let rows = self.settings_sections.rows(locale);
@@ -10113,13 +10103,15 @@ impl HarnessShell {
         cx: &App,
     ) -> Div {
         let p = cx.theme().palette;
+        // Shared settings row text (Language/Permission/Upload rows): 4px
+        // title-description rhythm and a 48px wide-row gutter before control.
         let mut text = div()
             .flex()
             .flex_col()
             .flex_1()
             .min_w_0()
-            .gap(px(3.0))
-            .pr(px(24.0))
+            .gap(px(4.0))
+            .pr(px(48.0))
             .child(
                 truncated(title.into())
                     .text_size(px(14.0))
@@ -10139,8 +10131,8 @@ impl HarnessShell {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(12.0))
-            .py(px(14.0))
+            .gap(px(24.0))
+            .py(px(16.0))
             .border_b(px(0.5))
             .border_color(p.alias_border_l2)
             .child(text);
@@ -10163,16 +10155,18 @@ impl HarnessShell {
             .flex()
             .items_center()
             .justify_center()
-            .min_w(px(88.0))
-            .h(px(34.0))
-            .px(px(12.0))
+            .h(px(36.0))
+            .px(px(14.0))
+            .gap(px(12.0))
             .rounded(px(radius::MD))
             .bg(p.alias_bg_module_platform)
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .cursor_pointer()
-            .text_size(px(13.0))
+            .text_size(px(14.0))
+            .line_height(px(22.0))
             .text_color(p.alias_label_primary)
             .child(label)
+            .child(icon("chevron-down-outline").size(16.0))
             .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
             .into_any_element()
     }
@@ -10885,28 +10879,9 @@ impl HarnessShell {
                 dev_title,
                 Some(dev_description.into()),
                 Some(
-                    div()
+                    switch_visual(enabled, cx)
                         .id("settings-developer-tools")
-                        .flex()
-                        .items_center()
-                        .w(px(36.0))
-                        .h(px(20.0))
-                        .p(px(2.0))
-                        .rounded(px(radius::PILL))
                         .cursor_pointer()
-                        .bg(if enabled {
-                            p.alias_brand_primary
-                        } else {
-                            p.alias_border_l1
-                        })
-                        .when(enabled, |d| d.justify_end())
-                        .when(!enabled, |d| d.justify_start())
-                        .child(
-                            div()
-                                .size(px(16.0))
-                                .rounded(px(radius::PILL))
-                                .bg(p.alias_label_on_color),
-                        )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.developer_tools = !this.developer_tools;
                             cx.notify();
@@ -11706,6 +11681,43 @@ impl HarnessShell {
             .into_any_element()
     }
 
+    fn main_panel(&self, panel_id: &str, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        match panel_id {
+            "plugins" => Some(self.plugin_manager_surface.clone().into_any_element()),
+            "schedules" => {
+                let locale = cx.global::<Catalog>().locale();
+                let copy = TaskManagerCopy::new(locale);
+                let dispatch: dsh_client_ui_schedule::units::u149a::TaskManagerDispatch =
+                    Rc::new(|_, _, _| {});
+                let list = render_task_manager_list(
+                    &[],
+                    StatusFilter::All,
+                    "",
+                    true,
+                    None,
+                    false,
+                    chrono::Utc::now().timestamp_millis(),
+                    locale.code(),
+                    "local",
+                    &dispatch,
+                    &copy,
+                    cx,
+                );
+                Some(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .bg(cx.theme().palette.alias_bg_base)
+                        .child(list)
+                        .into_any_element(),
+                )
+            }
+            _ => None,
+        }
+    }
+
     fn conversation(
         &mut self,
         column: f32,
@@ -12330,13 +12342,17 @@ impl Render for HarnessShell {
             layout::SIDEBAR_COLLAPSED
         };
         let session_present = self.runtime.read(cx).active_session_id.is_some();
-        let right_sidebar_width = {
+        let (right_sidebar_width, right_fullscreen) = {
             let controller = &self.right_sidebar.read(cx).controller;
-            if session_present && controller.is_expanded() {
-                controller.layout.width
-            } else {
-                0.0
-            }
+            let expanded = session_present && controller.is_expanded();
+            (
+                if expanded {
+                    controller.layout.width
+                } else {
+                    0.0
+                },
+                expanded && (controller.layout.fullscreen || viewport < 768.0),
+            )
         };
         let terminal_width = if session_present && self.terminal_sidebar.is_expanded() {
             self.terminal_sidebar.layout.width
@@ -12447,8 +12463,14 @@ impl Render for HarnessShell {
         if columns.sidebar > 0.0 {
             root = root.child(self.sidebar(columns.sidebar, false, window, cx));
         }
-        root = root.child(self.conversation(columns.center, window, cx));
-        if right_sidebar_width > 0.0 {
+        if let Some(panel_id) = self.sidebar_state.active_panel_id.clone()
+            && let Some(panel) = self.main_panel(&panel_id, cx)
+        {
+            root = root.child(panel);
+        } else {
+            root = root.child(self.conversation(columns.center, window, cx));
+        }
+        if right_sidebar_width > 0.0 && !right_fullscreen {
             root = root.child(self.right_sidebar.clone());
         }
         if terminal_width > 0.0 {
@@ -12493,6 +12515,17 @@ impl Render for HarnessShell {
                         cx.stop_propagation();
                         cx.notify();
                     })),
+            );
+        }
+        if right_fullscreen {
+            root = root.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bottom_0()
+                    .w(px(viewport + 1.0))
+                    .child(self.right_sidebar.clone()),
             );
         }
         root = root.child(self.open_toast.clone());

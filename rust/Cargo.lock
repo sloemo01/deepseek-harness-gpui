@@ -2127,6 +2127,7 @@ dependencies = [
  "dsh-client-file-upload",
  "dsh-client-web",
  "dsh-core",
+ "dsh-core-tools",
  "dsh-host",
  "dsh-host-authentication-token",
  "dsh-host-directory-picker-auto",
