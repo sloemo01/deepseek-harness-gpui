@@ -246,6 +246,7 @@ use dsh_client_ui_workspace::units::u163a::{
 use dsh_client_ui_workspace::units::u163b::contract::{
     RowToast, SessionArchiveConfirmRequest, SessionRenameTarget, ToastActionId,
 };
+use dsh_client_ui_workspace::units::u163b::dialogs::{WorkspaceDialogEvent, WorkspaceDialogsView};
 use dsh_client_ui_workspace::units::u163c::{
     ArchiveConfirmEvent, SessionArchiveConfirmView, SessionRenameEvent, SessionRenameView,
     WorkspaceToastEvent, WorkspaceToastView,
@@ -3268,6 +3269,7 @@ struct HarnessShell {
     workspace_notice_generation: u64,
     workspace_notice_timer: Option<Task<()>>,
     session_rename_dialog: Entity<SessionRenameView>,
+    workspace_dialogs: Entity<WorkspaceDialogsView>,
     archive_confirm_dialog: Entity<SessionArchiveConfirmView>,
     workspace_toast: Entity<WorkspaceToastView>,
     workspace_toast_seq: u64,
@@ -3647,6 +3649,25 @@ impl HarnessShell {
                 }
                 SessionRenameEvent::Settled => {
                     this.session_rename_dialog
+                        .update(cx, |dialog, cx| dialog.settle(cx));
+                }
+            }
+            cx.notify();
+        });
+        let workspace_dialogs = cx.new(|cx| WorkspaceDialogsView::new(overlay_copy, cx));
+        let workspace_dialog_events = cx.subscribe(&workspace_dialogs, |this, _, event, cx| {
+            match event {
+                WorkspaceDialogEvent::RenameRequested {
+                    workspace_id,
+                    title,
+                } => {
+                    this.confirm_workspace_rename(workspace_id, title, cx);
+                }
+                WorkspaceDialogEvent::DeleteRequested { workspace_id } => {
+                    this.confirm_workspace_delete(workspace_id, cx);
+                }
+                WorkspaceDialogEvent::Settled => {
+                    this.workspace_dialogs
                         .update(cx, |dialog, cx| dialog.settle(cx));
                 }
             }
@@ -4498,6 +4519,7 @@ impl HarnessShell {
             workspace_notice_generation: 0,
             workspace_notice_timer: None,
             session_rename_dialog,
+            workspace_dialogs,
             archive_confirm_dialog,
             workspace_toast,
             workspace_toast_seq: 0,
@@ -4600,6 +4622,7 @@ impl HarnessShell {
                 composer_events,
                 workspace_events,
                 session_rename_events,
+                workspace_dialog_events,
                 archive_confirm_events,
                 workspace_toast_events,
                 runtime_subscription,
@@ -8600,6 +8623,10 @@ impl HarnessShell {
             })
             .collect();
         if snapshot != self.workspace_snapshot {
+            let workspaces = snapshot.workspaces.clone();
+            self.workspace_dialogs.update(cx, |dialog, cx| {
+                dialog.set_workspaces(workspaces, cx);
+            });
             self.workspace_snapshot = snapshot;
             self.publish_workspace_snapshot(cx);
         }
@@ -8992,6 +9019,60 @@ impl HarnessShell {
         .detach();
     }
 
+    fn confirm_workspace_rename(
+        &mut self,
+        workspace_id: &str,
+        title: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+            return;
+        };
+        let workspace_id = workspace_id.to_owned();
+        let title = title.to_owned();
+        cx.spawn(
+            async move |this, cx| match workspaces.rename(workspace_id, title).await {
+                workspace_api::RemoteResult::Ok(_) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.workspace_dialogs
+                            .update(cx, |dialog, cx| dialog.rename_resolved(cx));
+                    });
+                }
+                workspace_api::RemoteResult::Err(error) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.workspace_dialogs
+                            .update(cx, |dialog, cx| dialog.rename_rejected(error.message, cx));
+                    });
+                }
+            },
+        )
+        .detach();
+    }
+
+    fn confirm_workspace_delete(&mut self, workspace_id: &str, cx: &mut Context<Self>) {
+        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+            return;
+        };
+        let workspace_id = workspace_id.to_owned();
+        cx.spawn(
+            async move |this, cx| match workspaces.delete(workspace_id).await {
+                workspace_api::RemoteResult::Ok(_) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.workspace_dialogs
+                            .update(cx, |dialog, cx| dialog.delete_committed(cx));
+                    });
+                }
+                workspace_api::RemoteResult::Err(error) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.workspace_dialogs
+                            .update(cx, |dialog, cx| dialog.delete_rejected(error.message, cx));
+                    });
+                }
+            },
+        )
+        .detach();
+    }
+
     fn confirm_session_rename(&mut self, session_id: &str, title: &str, cx: &mut Context<Self>) {
         let Some(sessions) = self.runtime.read(cx).sessions.clone() else {
             return;
@@ -9266,6 +9347,10 @@ impl HarnessShell {
                         cx,
                     )
                 });
+            }
+            WorkspaceBrowserEvent::RequestWorkspaceAction(request) => {
+                self.workspace_dialogs
+                    .update(cx, |dialog, cx| dialog.open(&request, cx));
             }
             WorkspaceBrowserEvent::SetGroupBy(mode) => {
                 self.workspace_view_store.set_group_by(mode);
@@ -16157,6 +16242,7 @@ impl Render for HarnessShell {
         root = root.child(self.open_toast.clone());
         root = root.child(self.workspace_toast.clone());
         root = root.child(self.session_rename_dialog.clone());
+        root = root.child(self.workspace_dialogs.clone());
         root = root.child(self.archive_confirm_dialog.clone());
         if self.settings_state.open {
             let rows = self.settings_rows(cx);

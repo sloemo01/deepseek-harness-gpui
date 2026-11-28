@@ -418,7 +418,7 @@ impl Render for BrowserTabView {
                 div()
                     .px(px(12.0))
                     .py(px(6.0))
-                    .bg(p.alias_state_error_primary.opacity(0.08))
+                    .bg(gpui::Hsla::from(p.alias_state_error_primary).opacity(0.08))
                     .text_color(p.alias_state_error_primary)
                     .text_size(px(11.0))
                     .child(detail),
@@ -429,7 +429,7 @@ impl Render for BrowserTabView {
                 div()
                     .px(px(12.0))
                     .py(px(6.0))
-                    .bg(p.alias_state_error_primary.opacity(0.08))
+                    .bg(gpui::Hsla::from(p.alias_state_error_primary).opacity(0.08))
                     .text_color(p.alias_state_error_primary)
                     .text_size(px(11.0))
                     .child(text(cx, failure.locale_key())),
