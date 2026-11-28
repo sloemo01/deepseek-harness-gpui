@@ -1,0 +1,29 @@
+{
+  "oracle_controller_signature": "mutate(ns: string, ops: SettingsPathOpView[], expectedRevision: number | undefined)",
+  "oracle_browser_wire": "{ ns, ops, expectedRevision? }",
+  "welcome": {
+    "namespace": "ui-settings-general",
+    "field": "welcomeNoticeVersion",
+    "version": "2026-09-28.1"
+  },
+  "rust_fix": "settings_mutate_args constructs the named object; welcome acknowledgement reads the latest accepted namespace revision from a bounded atomic shell mirror and passes expectedRevision; describe sends {}",
+  "proof_lines": [
+    "1696:/// Exact `settings/mutate` named-argument object. Generated Typert endpoints",
+    "1699:fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {",
+    "1708:    settings_mutate_args(",
+    "2188:            .spawn_rpc_named(\"settings/describe\", json!({}), self.events.clone());",
+    "2205:                    \"settings/mutate\",",
+    "2206:                    settings_mutate_args(&namespace, ops, expected_revision),",
+    "3789:                .rpc_local_object(\"settings/describe\", json!({}))",
+    "3815:                    let error = \"settings/describe exceeded the shell memory budget\".to_owned();",
+    "3823:                // `settings/describe` is a feature endpoint, not the connection",
+    "3971:            let result = bridge.rpc_local_object(\"settings/mutate\", args).await;",
+    "3987:                            \"settings/mutate returned the wrong settings namespace\".into()",
+    "3989:                            \"settings/mutate exceeded the shell memory budget\".into()",
+    "4117:            \"settings/describe\" => self.finish_settings_describe(event.result, cx),",
+    "4118:            \"settings/mutate\" => match event.result {",
+    "4532:        let args = settings_mutate_args(ns, Value::Array(ops), revision);",
+    "4534:            .spawn_rpc_named(\"settings/mutate\", args, self.host_events.clone());",
+    "13187:            settings_mutate_args("
+  ]
+}
