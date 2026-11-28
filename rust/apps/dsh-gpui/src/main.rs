@@ -145,6 +145,10 @@ use dsh_client_ui_permission_presets::units::u147b::{
     Picker as PermissionPicker, Preset as PermissionPreset, Surface as PermissionSurface,
 };
 use dsh_client_ui_plugin_manager::units::u153b::presentation::translate as plugin_copy;
+use dsh_client_ui_primitives::units::u131b::controls::{
+    StateDotAppearance, StateDotState, state_dot,
+};
+use dsh_client_ui_primitives::units::u146c::shortcut_keys as render_shortcut_keys;
 use dsh_client_ui_reference::units::u147c::{Kind as ReferenceKind, format_mention, next_mention};
 use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
 use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
@@ -3348,6 +3352,14 @@ fn render_agent_presets_settings_section(
     shell.agent_preset_section.clone().into_any_element()
 }
 
+fn render_remote_connection_settings_section(
+    shell: &mut HarnessShell,
+    _: &mut Window,
+    cx: &mut Context<'_, HarnessShell>,
+) -> gpui::AnyElement {
+    shell.remote_connection_settings_body(cx).into_any_element()
+}
+
 fn render_account_settings_section(
     shell: &mut HarnessShell,
     window: &mut Window,
@@ -3404,6 +3416,14 @@ fn register_product_settings_sections(
             20,
             localized_section_label(|locale| AgentPresetCopy::new(locale).t("nav").to_string()),
             harness_section_factory(render_agent_presets_settings_section),
+        )),
+        registry.register(SettingsSectionContribution::new(
+            "remote-connection",
+            25,
+            localized_section_label(|locale| {
+                remote_connection::remote_connection_copy(locale.code(), "title").to_owned()
+            }),
+            harness_section_factory(render_remote_connection_settings_section),
         )),
     ]
 }
@@ -7631,6 +7651,10 @@ impl HarnessShell {
         }
         self.scan_in_flight = true;
         self.scan_pending = false;
+        self.files_navigator.update(cx, |view, cx| {
+            view.controller.set_root_loading(true);
+            cx.notify();
+        });
         let expanded: Vec<String> = self.loaded_dirs.iter().cloned().collect();
         cx.spawn(async move |this, cx| {
             let scan = cx
@@ -7639,6 +7663,10 @@ impl HarnessShell {
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.scan_in_flight = false;
+                this.files_navigator.update(cx, |view, cx| {
+                    view.controller.set_root_loading(false);
+                    cx.notify();
+                });
                 if generation == this.scan_generation {
                     match scan {
                         Ok(scan) => {
@@ -11555,10 +11583,20 @@ impl HarnessShell {
                         .as_ref()
                         .is_some_and(|state| state.phase == DesktopUpdatePhase::Installing);
                     let locale = cx.global::<Catalog>().locale();
+                    let account_shortcut = self.settings_shortcut().keys;
                     let mut footer = div().flex().flex_none().items_center().gap(px(4.0)).child(
                         div().flex().flex_1().min_w_0().child(
-                            self.account_ui
-                                .update(cx, |ui, cx| ui.render_menu(window, cx)),
+                            self.account_ui.update(cx, |ui, cx| {
+                                ui.set_shell(
+                                    locale,
+                                    true,
+                                    (!account_shortcut.is_empty())
+                                        .then_some(account_shortcut.clone()),
+                                    false,
+                                    cx,
+                                );
+                                ui.render_menu(window, cx)
+                            }),
                         ),
                     );
                     if !installing {
@@ -11621,10 +11659,20 @@ impl HarnessShell {
                 .child(self.panel_navigation(false, window, cx))
                 .child(div().flex_1())
                 .child(self.account_ui.read(cx).render_notices())
-                .child(
-                    self.account_ui
-                        .update(cx, |ui, cx| ui.render_menu(window, cx)),
-                )
+                .child({
+                    let locale = cx.global::<Catalog>().locale();
+                    let account_shortcut = self.settings_shortcut().keys;
+                    self.account_ui.update(cx, |ui, cx| {
+                        ui.set_shell(
+                            locale,
+                            false,
+                            (!account_shortcut.is_empty()).then_some(account_shortcut.clone()),
+                            false,
+                            cx,
+                        );
+                        ui.render_menu(window, cx)
+                    })
+                })
         };
         root.child(content)
     }
@@ -12596,16 +12644,6 @@ impl HarnessShell {
                 .overflow_hidden()
                 .bg(p.alias_bg_base)
                 .child(header);
-            if self.base_entries.is_empty() && !self.scan_in_flight {
-                files_body = files_body.child(
-                    div()
-                        .px(px(12.0))
-                        .py(px(5.0))
-                        .bg(p.alias_bg_layer_2)
-                        .text_color(p.alias_label_secondary)
-                        .child(files_copy(cx, "loading", &[])),
-                );
-            }
             if let Some(error) = self.workspace_error.clone() {
                 files_body = files_body.child(
                     div()
@@ -12821,6 +12859,9 @@ impl HarnessShell {
                 .gap(px(4.0))
                 .child(
                     div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
                         .text_size(px(14.0))
                         .line_height(px(19.6))
                         .text_color(p.alias_label_primary)
@@ -12849,10 +12890,10 @@ impl HarnessShell {
             } else {
                 "Ctrl"
             };
-            let primary_shortcut_modifier = if platform == Platform::MacOs {
-                "⌘"
+            let files_shortcut_keys: Vec<&str> = if platform == Platform::MacOs {
+                vec!["⌥", "⌘", "P"]
             } else {
-                "Ctrl"
+                vec!["Ctrl", "Alt", "P"]
             };
             if !self
                 .right_unpinned_guide_entries
@@ -12913,19 +12954,7 @@ impl HarnessShell {
                                         .child("Browse files in this session's workspace"),
                                 ),
                         )
-                        .child(
-                            div()
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .gap(px(3.0))
-                                .text_size(px(12.0))
-                                .line_height(px(16.0))
-                                .text_color(p.alias_label_tertiary)
-                                .whitespace_nowrap()
-                                .child(primary_shortcut_modifier)
-                                .child("P"),
-                        ),
+                        .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
                 );
             }
             guide = guide.child(
@@ -12959,19 +12988,7 @@ impl HarnessShell {
                             .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
                     )
                     .child(card_text)
-                    .child(
-                        div()
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .gap(px(3.0))
-                            .text_size(px(12.0))
-                            .line_height(px(16.0))
-                            .text_color(p.alias_label_tertiary)
-                            .whitespace_nowrap()
-                            .child(shortcut_modifier)
-                            .child("`"),
-                    ),
+                    .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
             );
             let mut more_card = div()
                 .id("guide-entry-more-tools")
@@ -13341,7 +13358,11 @@ impl HarnessShell {
                 self.create_remote_connection_composition();
             }
             Err(error) if remote_connection_method_missing(&error) => {
-                self.remote_connection_available = false;
+                // The oracle mounts the generated facade before it knows whether the
+                // Host exports the method; endpoint absence must therefore settle as
+                // the panel's load-failure state rather than a perpetual spinner.
+                self.remote_connection_available = true;
+                self.create_remote_connection_composition();
             }
             Err(error)
                 if !error.code.starts_with("gateway/") && !error.code.starts_with("transport/") =>
@@ -13354,6 +13375,11 @@ impl HarnessShell {
                 // Host startup/transport failure is not evidence of absence; retry on next open.
                 self.remote_connection_probe_started = false;
             }
+        }
+        if self.remote_connection.is_some()
+            && self.settings_state.active_id.as_deref() == Some("remote-connection")
+        {
+            self.activate_remote_connection_settings(cx);
         }
         cx.notify();
     }
@@ -13569,20 +13595,33 @@ impl HarnessShell {
         let language = locale.code();
         let t = |key: &str| remote_connection::remote_connection_copy(language, key);
         let p = cx.theme().palette;
-        let mut section = div().flex().flex_col().w_full().gap(px(18.0)).child(
+        let mut error_fill = p.alias_state_error_primary;
+        error_fill.a = 0.1;
+        let mut caution_stroke = p.alias_state_warn_primary;
+        caution_stroke.a = 0.4;
+        let mut section = div().flex().flex_col().w_full().gap(px(12.0)).child(
             div()
-                .text_size(px(20.0))
-                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(16.0))
+                .line_height(px(24.0))
+                .font_weight(FontWeight::MEDIUM)
                 .text_color(p.alias_label_primary)
                 .child(t("title")),
         );
         let Some(composition) = self.remote_connection.clone() else {
-            return section.child(
+            return div().flex().flex_col().w_full().gap(px(12.0)).child(
                 div()
-                    .py(px(12.0))
-                    .text_size(px(13.0))
-                    .text_color(p.alias_label_secondary)
-                    .child(t("loading")),
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(160.0))
+                    .child(state_dot(
+                        StateDotState::Ongoing,
+                        Some(20.0),
+                        StateDotAppearance::Dot,
+                        false,
+                        "remote-connection-loading",
+                        cx,
+                    )),
             );
         };
 
@@ -13590,41 +13629,69 @@ impl HarnessShell {
         let link_state = composition.login_link.store.get_snapshot();
         let approval_state = composition.approval.state.get_snapshot();
         if remote_connection::section_initial_loading(&connection_state) {
-            section = section.child(
+            return div().flex().flex_col().w_full().gap(px(12.0)).child(
                 div()
-                    .py(px(12.0))
-                    .text_size(px(13.0))
-                    .text_color(p.alias_label_secondary)
-                    .child(t("loading")),
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(160.0))
+                    .child(state_dot(
+                        StateDotState::Ongoing,
+                        Some(20.0),
+                        StateDotAppearance::Dot,
+                        false,
+                        "remote-connection-initial-loading",
+                        cx,
+                    )),
             );
-        } else {
-            match remote_connection::connection_notice(&connection_state, |key| t(key).to_owned()) {
+        }
+        {
+            let notice =
+                remote_connection::connection_notice(&connection_state, |key| t(key).to_owned());
+            let access_card_top_margin = matches!(notice, ConnectionNoticeModel::Description);
+            match notice {
                 ConnectionNoticeModel::Hidden => {}
                 ConnectionNoticeModel::Description => {
                     section = section.child(
                         div()
-                            .text_size(px(13.0))
-                            .line_height(px(20.0))
-                            .text_color(p.alias_label_secondary)
+                            .text_size(px(14.0))
+                            .line_height(px(22.0))
+                            .text_color(p.alias_label_tertiary)
                             .child(t("addressDescription")),
                     );
                 }
                 ConnectionNoticeModel::Caution { message, steps } => {
-                    let mut caution = div()
+                    let mut caution_body = div()
                         .flex()
                         .flex_col()
-                        .gap(px(5.0))
-                        .p(px(12.0))
-                        .rounded(px(radius::MD))
-                        .bg(p.alias_bg_layer_2)
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_state_error_primary)
+                        .gap(px(4.0))
+                        .min_w_0()
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_primary)
                         .child(message);
                     for step in steps {
-                        caution = caution.child(step);
+                        caution_body = caution_body.child(step);
                     }
-                    section = section.child(caution);
+                    section = section.child(
+                        div()
+                            .flex()
+                            .items_start()
+                            .gap(px(8.0))
+                            .p(px(12.0))
+                            .rounded(px(radius::LG))
+                            .border(px(0.5))
+                            .border_color(caution_stroke)
+                            .bg(p.alias_state_warn_tertiary)
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .mt(px(2.0))
+                                    .text_color(p.alias_state_warn_primary)
+                                    .child(icon("warning-outline").size(16.0)),
+                            )
+                            .child(caution_body),
+                    );
                 }
             }
 
@@ -13632,15 +13699,17 @@ impl HarnessShell {
             let mut access_card = div()
                 .flex()
                 .flex_col()
-                .gap(px(12.0))
-                .p(px(14.0))
-                .rounded(px(radius::LG))
+                .gap(px(16.0))
+                .when(access_card_top_margin, |this| this.mt(px(12.0)))
+                .p(px(16.0))
+                .rounded(px(radius::XL))
                 .border(px(0.5))
-                .border_color(p.alias_border_l2)
-                .bg(p.alias_bg_module_platform)
+                .border_color(p.alias_border_l4)
+                .bg(p.alias_bg_layer_2)
                 .child(
                     div()
-                        .text_size(px(15.0))
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(p.alias_label_primary)
                         .child(t("addressTitle")),
@@ -13660,7 +13729,12 @@ impl HarnessShell {
                 access_card = access_card
                     .child(
                         div()
-                            .text_size(px(12.0))
+                            .px(px(12.0))
+                            .py(px(10.0))
+                            .rounded(px(radius::MD))
+                            .bg(error_fill)
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
                             .text_color(p.alias_state_error_primary)
                             .child(t(key)),
                     )
@@ -13698,18 +13772,20 @@ impl HarnessShell {
                     div()
                         .flex()
                         .items_center()
-                        .justify_between()
-                        .gap(px(10.0))
+                        .gap(px(12.0))
                         .child(
                             div()
                                 .flex_1()
                                 .min_w_0()
+                                .h(px(28.0))
+                                .items_center()
                                 .px(px(10.0))
-                                .py(px(8.0))
-                                .rounded(px(radius::MD))
-                                .bg(p.alias_bg_layer_2)
-                                .text_size(px(12.0))
-                                .text_color(p.alias_label_secondary)
+                                .rounded(px(radius::SM))
+                                .border(px(0.5))
+                                .border_color(p.alias_border_l2)
+                                .text_size(px(13.0))
+                                .line_height(px(20.0))
+                                .text_color(p.alias_label_primary)
                                 .child(truncated(displayed_url)),
                         )
                         .child(copy),
@@ -13777,12 +13853,12 @@ impl HarnessShell {
                 let mut qr_card = div()
                     .flex()
                     .flex_col()
-                    .gap(px(12.0))
-                    .p(px(14.0))
-                    .rounded(px(radius::LG))
+                    .gap(px(16.0))
+                    .p(px(16.0))
+                    .rounded(px(radius::XL))
                     .border(px(0.5))
-                    .border_color(p.alias_border_l2)
-                    .bg(p.alias_bg_module_platform)
+                    .border_color(p.alias_border_l4)
+                    .bg(p.alias_bg_layer_2)
                     .child(
                         div()
                             .flex()
@@ -13791,7 +13867,8 @@ impl HarnessShell {
                             .gap(px(12.0))
                             .child(
                                 div()
-                                    .text_size(px(15.0))
+                                    .text_size(px(14.0))
+                                    .line_height(px(22.0))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(p.alias_label_primary)
                                     .child(t("qrTitle")),
@@ -13799,7 +13876,7 @@ impl HarnessShell {
                             .child(actions),
                     );
                 if qr.show_qr_body {
-                    let mut body = div().flex().flex_col().gap(px(10.0));
+                    let mut body = div().flex().flex_col().gap(px(12.0));
                     if let Some(url) = qr.visible_ticket_url.clone() {
                         body = body.child(
                             div()
@@ -13916,40 +13993,46 @@ impl HarnessShell {
             let mut pairing_card = div()
                 .flex()
                 .flex_col()
-                .gap(px(10.0))
-                .p(px(14.0))
-                .rounded(px(radius::LG))
+                .gap(px(16.0))
+                .p(px(16.0))
+                .rounded(px(radius::XL))
                 .border(px(0.5))
-                .border_color(p.alias_border_l2)
-                .bg(p.alias_bg_module_platform)
+                .border_color(p.alias_border_l4)
+                .bg(p.alias_bg_layer_2)
                 .child(
                     div()
-                        .text_size(px(15.0))
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(p.alias_label_primary)
                         .child(t("pairing.title")),
                 )
                 .child(
                     div()
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
                         .text_color(p.alias_label_secondary)
                         .child(t("pairing.description")),
                 );
             match pairing_outcome {
                 None => {
                     pairing_card = pairing_card.child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(p.alias_label_secondary)
-                            .child(t("pairing.loading")),
+                        div().flex().justify_center().py(px(16.0)).child(state_dot(
+                            StateDotState::Ongoing,
+                            None,
+                            StateDotAppearance::Dot,
+                            false,
+                            "remote-pairing-loading",
+                            cx,
+                        )),
                     );
                 }
                 Some(RemoteOutcome::Err { .. }) => {
                     pairing_card = pairing_card
                         .child(
                             div()
-                                .text_size(px(12.0))
+                                .text_size(px(13.0))
+                                .line_height(px(20.0))
                                 .text_color(p.alias_state_error_primary)
                                 .child(t("pairing.readFailed")),
                         )

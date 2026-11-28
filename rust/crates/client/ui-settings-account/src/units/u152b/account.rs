@@ -1,3 +1,4 @@
+use dsh_client_ui_primitives::units::u146c::shortcut_keys;
 use dsh_ui_prelude::FluentBuilder;
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Palette, div,
@@ -332,22 +333,24 @@ impl AccountUi {
                 } else {
                     icon(glyph).size(14.0).into_any_element()
                 };
+                let shortcut_key_labels = if label == "settings" {
+                    self.settings_shortcut
+                        .as_ref()
+                        .map(|keys| keys.iter().map(String::as_str).collect::<Vec<_>>())
+                } else {
+                    None
+                };
                 let content = row()
                     .gap(px(8.0))
                     .w_full()
                     .child(artwork)
                     .child(div().truncate().child(self.t(label)))
-                    .children(if label == "settings" {
-                        self.settings_shortcut.as_ref().map(|text| {
-                            div()
-                                .ml_auto()
-                                .px(px(4.0))
-                                .text_color(palette.alias_label_tertiary)
-                                .child(text.clone())
-                        })
-                    } else {
-                        None
-                    });
+                    .children(shortcut_key_labels.map(|keys| {
+                        div()
+                            .ml_auto()
+                            .pl(px(8.0))
+                            .child(shortcut_keys(&keys, false, cx))
+                    }));
                 panel = panel.child(
                     self.control(
                         id,

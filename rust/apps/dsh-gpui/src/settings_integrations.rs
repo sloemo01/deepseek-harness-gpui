@@ -244,7 +244,8 @@ pub(crate) fn remote_connection_method_missing(error: &HostRpcError) -> bool {
             | "gateway/method-unavailable"
             | "gateway/service-unavailable"
             | "gateway/definition-unavailable"
-    )
+    ) || (error.code == "gateway/http"
+        && error.details.get("status").and_then(Value::as_u64) == Some(404))
 }
 
 fn remote_business_error(
