@@ -126,16 +126,15 @@ pub fn derive_stats<'a>(nodes: impl IntoIterator<Item = &'a ChatNode>) -> Window
 fn fold_conversation_tool_time(
     block: &dsh_client_ui_conversation::units::u117a::records::ToolCallBlock,
 ) -> u64 {
-    let own = if let ConversationToolPhase::Settled(result) = &block.phase {
+    // Oracle `deriveStats` reads each legacy tool-result node's own
+    // `callTime`/result pair only. Nested PTC members are part of that node's
+    // tree payload, not independent legacy nodes, so recursing here would add
+    // overlapping child wall time the oracle does not count.
+    if let ConversationToolPhase::Settled(result) = &block.phase {
         (result.time - block.time).max(0) as u64
     } else {
         0
-    };
-    own + block
-        .sub_calls
-        .iter()
-        .map(fold_conversation_tool_time)
-        .sum::<u64>()
+    }
 }
 
 /// Equivalent fallback over the native conversation assembler's node window.
@@ -193,14 +192,12 @@ fn nonnegative_ms(delta: f64) -> u64 {
 /// node window; durable whole-log values still come from `sessionStats`.
 pub fn derive_stats_from_browser_rows(rows: &[BrowserTranscriptRow]) -> WindowStats {
     fn tool_wall_ms(call: &crate::browser::BrowserToolCall) -> u64 {
-        let mut total = 0u64;
-        if let Some(result_time) = call.result_time {
-            total += nonnegative_ms(result_time - call.time);
-        }
-        for child in &call.sub_calls {
-            total += tool_wall_ms(child);
-        }
-        total
+        // Match the oracle's legacy-node fold: only this result node's own
+        // call/result pair contributes. `subCalls` are nested presentation
+        // children, not separate legacy nodes, and must not be added again.
+        call.result_time
+            .map(|result_time| nonnegative_ms(result_time - call.time))
+            .unwrap_or(0)
     }
 
     let mut turns = BTreeSet::new();
@@ -920,7 +917,9 @@ mod tests {
         assert_eq!(stats.turns, 1);
         assert_eq!(stats.steps, 1);
         assert_eq!(stats.llm_ms, 3_800);
-        assert_eq!(stats.tool_ms, 3_500);
+        // Nested dispatch children stay presentation data in the oracle's
+        // legacy tool-result node; only the root pair contributes (7s - 4s).
+        assert_eq!(stats.tool_ms, 3_000);
         assert_eq!(stats.ttft_ms, 800);
         assert_eq!(stats.ttft_steps, 1);
         assert_eq!(stats.decode_ms, 3_000);
@@ -938,7 +937,7 @@ mod tests {
     }
 
     #[test]
-    fn conversation_fallback_counts_nested_tools_and_decode_inputs() {
+    fn conversation_fallback_counts_only_root_tool_pairs_and_decode_inputs() {
         use dsh_client_ui_conversation::units::u117a::records::{
             AssistantTiming, ToolCallBlock as ConversationToolCallBlock, ToolPhase, ToolResult,
         };
@@ -1005,7 +1004,9 @@ mod tests {
         assert_eq!(stats.turns, 1);
         assert_eq!(stats.steps, 1);
         assert_eq!(stats.llm_ms, 1_200);
-        assert_eq!(stats.tool_ms, 1_700);
+        // The oracle does not unfold nested PTC children into independent
+        // legacy nodes; only the root pair contributes (4.5s - 3s).
+        assert_eq!(stats.tool_ms, 1_500);
         assert_eq!(stats.ttft_ms, 200);
         assert_eq!(stats.decode_ms, 1_000);
         assert_eq!(stats.decode_tokens, 30);
