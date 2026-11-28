@@ -28,6 +28,7 @@ pub fn sidebar_copy(
 pub struct SidebarRightView {
     pub controller: SidebarRightController,
     pub render_body: Option<fn(&SidebarPaneState, &mut Context<Self>) -> SharedString>,
+    rendered_width: Option<f32>,
 }
 
 impl SidebarRightView {
@@ -35,7 +36,12 @@ impl SidebarRightView {
         Self {
             controller,
             render_body: None,
+            rendered_width: None,
         }
+    }
+
+    pub fn set_rendered_width(&mut self, width: Option<f32>) {
+        self.rendered_width = width;
     }
 
     fn pane(
@@ -180,7 +186,7 @@ impl Render for SidebarRightView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let expanded = self.controller.is_expanded();
-        let width = self.controller.layout.width;
+        let width = self.rendered_width.unwrap_or(self.controller.layout.width);
         let mut root = div()
             .h_full()
             .w(px(if expanded { width } else { 0.0 }))

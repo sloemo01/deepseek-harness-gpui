@@ -2699,6 +2699,15 @@ impl Drop for HarnessShell {
     }
 }
 
+fn scaled_right_panel_widths(requested: [f32; 3], solved: f32) -> [f32; 3] {
+    let total = requested.iter().sum::<f32>();
+    if solved <= 0.0 || total <= 0.0 {
+        return [0.0; 3];
+    }
+    let scale = solved / total;
+    requested.map(|width| width * scale)
+}
+
 impl HarnessShell {
     fn new(
         window: &mut Window,
@@ -11669,6 +11678,8 @@ impl HarnessShell {
         let shadow = theme.elevation_soft(p.alias_border_l2);
         let empty = self.composer.read(cx).draft().text().is_empty();
         let input = div()
+            .id("composer-input-surface")
+            .debug_selector(|| "composer-input-surface".into())
             .relative()
             .min_h(px(if hero {
                 cm::INPUT_MIN_HERO
@@ -11718,6 +11729,7 @@ impl HarnessShell {
         }
         let card = div()
             .id("composer-card")
+            .debug_selector(|| "composer-card".into())
             .flex()
             .flex_col()
             .gap(px(cm::CARD_GAP))
@@ -12404,7 +12416,8 @@ impl HarnessShell {
         div()
             .flex()
             .flex_col()
-            .flex_1()
+            .flex_none()
+            .w(px(column))
             .min_w_0()
             .h_full()
             .bg(p.alias_bg_base)
@@ -12474,7 +12487,7 @@ impl Render for HarnessShell {
             layout::SIDEBAR_COLLAPSED
         };
         let session_present = self.runtime.read(cx).active_session_id.is_some();
-        let right_sidebar_width = {
+        let right_sidebar_requested = {
             let controller = &self.right_sidebar.read(cx).controller;
             if session_present && controller.is_expanded() {
                 controller.layout.width
@@ -12482,18 +12495,25 @@ impl Render for HarnessShell {
                 0.0
             }
         };
-        let terminal_width = if session_present && self.terminal_sidebar.is_expanded() {
+        let terminal_requested = if session_present && self.terminal_sidebar.is_expanded() {
             self.terminal_sidebar.layout.width
         } else {
             0.0
         };
-        let files_width = if session_present && self.files_open {
+        let files_requested = if session_present && self.files_open {
             (viewport * layout::RIGHTBAR_DEFAULT_RATIO).max(layout::RIGHTBAR_MIN)
         } else {
             0.0
         };
-        let rightbar = right_sidebar_width + terminal_width + files_width;
+        let rightbar = right_sidebar_requested + terminal_requested + files_requested;
         let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+        let [right_sidebar_width, terminal_width, files_width] = scaled_right_panel_widths(
+            [right_sidebar_requested, terminal_requested, files_requested],
+            columns.rightbar,
+        );
+        self.right_sidebar.update(cx, |view, _| {
+            view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+        });
         let theme = cx.theme();
         let p = theme.palette;
         let background = theme.window_background();
@@ -13320,6 +13340,66 @@ mod permission_settings_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
+        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+        let host_bridge = HostBridge {
+            backend: None,
+            runtime: tokio_runtime.handle().clone(),
+        };
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
+        });
+        view.update(cx, |this, cx| {
+            this.composer.update(cx, |input, cx| {
+                input.set_draft(
+                    Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
+                    cx,
+                );
+            });
+            this.right_sidebar.update(cx, |view, _| {
+                if !view.controller.is_expanded() {
+                    view.controller.toggle_expanded();
+                }
+            });
+        });
+        cx.run_until_parked();
+        for width in [1280.0, 1024.0, 800.0, 640.0, 500.0, 400.0] {
+            cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(800.0)));
+            cx.run_until_parked();
+            let card = cx
+                .debug_bounds("composer-card")
+                .expect("composer card bounds");
+            let input = cx
+                .debug_bounds("composer-input-surface")
+                .expect("composer input bounds");
+            let card_width = f32::from(card.size.width);
+            let input_width = f32::from(input.size.width);
+            let input_height = f32::from(input.size.height);
+            let center = if width < layout::SIDEBAR_DRAWER_BREAKPOINT {
+                width
+            } else {
+                layout::CENTER_MIN
+            };
+            let expected_card = center - 2.0 * conv::HERO_PADDING_X;
+            assert!(
+                (card_width - expected_card).abs() <= 1.0,
+                "viewport {width}: composer card width {card_width} should use conversation width {expected_card}"
+            );
+            assert!(
+                input_width >= card_width - cm::SCROLL_MARGIN_RIGHT - 1.0
+                    && input_width <= card_width,
+                "viewport {width}: input width {input_width} should fill card width {card_width}"
+            );
+            assert!(
+                input_height < 180.0,
+                "viewport {width}: horizontal wrapping should avoid a single-character column, got height {input_height} at width {input_width}"
+            );
+        }
+    }
 
     fn session_summary(id: &str, cwd: Option<&str>) -> api::ClientSessionSummary {
         api::ClientSessionSummary {
