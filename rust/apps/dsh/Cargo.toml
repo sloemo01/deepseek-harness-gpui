@@ -13,6 +13,8 @@ path = "src/main.rs"
 anyhow = { workspace = true }
 dsh-host = { path = "../../crates/host" }
 dsh-app-web = { path = "../web" }
+dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
+dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
 dsh-api-remotes = { path = "../../crates/api/remotes" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
@@ -30,6 +32,7 @@ tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+dsh-vendor-loader = { path = "../../crates/vendor/loader" }
 uuid = { workspace = true, features = ["v4"] }
 tempfile = "3"
 axum = { workspace = true }
