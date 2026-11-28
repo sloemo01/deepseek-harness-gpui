@@ -1317,6 +1317,44 @@ mod integration_tests {
     }
 
     #[dsh_prelude::tokio::test]
+    async fn external_child_inherits_the_exact_parent_generation() {
+        let (registry, _contexts, runtime, _disposed) = registry_with_contexts().await;
+        let parent_key = 8_001_u64;
+        let child_key = 8_002_u64;
+        let parent_scope = registry.external_scope(parent_key);
+        let child_scope = registry.external_scope(child_key);
+        registry
+            .bind_external(Some("standard"), parent_key)
+            .await
+            .unwrap();
+        assert_eq!(
+            registry
+                .compose_from_external(child_key, parent_key)
+                .await
+                .unwrap(),
+            Some("standard".to_owned())
+        );
+        assert_eq!(
+            registry.generation_key_for_scope(parent_key),
+            registry.generation_key_for_scope(child_key)
+        );
+        registry.recompose_external(parent_key, "a").await.unwrap();
+        assert_eq!(
+            registry.composed_preset_for_scope(child_key),
+            Some("standard".into())
+        );
+        assert!(
+            registry
+                .service_for_scope(child_key, "test/service")
+                .unwrap()
+                .is_some()
+        );
+        child_scope.close().await;
+        parent_scope.close().await;
+        runtime.shutdown().await;
+    }
+
+    #[dsh_prelude::tokio::test]
     async fn blank_selection_recomposes_appends_once_and_fences_started_sessions() {
         let (registry, _contexts, runtime, _disposed) = registry_with_contexts().await;
         let scope_key = 9_001_u64;
