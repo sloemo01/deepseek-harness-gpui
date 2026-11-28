@@ -847,11 +847,31 @@ pub fn menu_surface(
 }
 
 /// Host-fact-aware form of [`menu_surface`].
+///
+/// The shared `"menu-surface"` animation-state id collides when an integration
+/// retains two surfaces in one window (a dismissing context menu beside its
+/// replacement, or nested submenu cards). Callers in that position must use
+/// [`menu_surface_instance`] with a distinct stable id; this form keeps the
+/// legacy id for single-menu owners.
 pub fn menu_surface_with_host(
     children: Vec<AnyElement>,
     compact: bool,
     phase: MenuPhase,
     host: PrimitiveHostFacts,
+    cx: &App,
+) -> AnyElement {
+    menu_surface_instance(children, compact, phase, host, "menu-surface", cx)
+}
+
+/// Id-explicit form of [`menu_surface_with_host`]. The id keys GPUI's retained
+/// animation state, so it must be stable across one logical surface's renders
+/// and unique across simultaneously retained surfaces.
+pub fn menu_surface_instance(
+    children: Vec<AnyElement>,
+    compact: bool,
+    phase: MenuPhase,
+    host: PrimitiveHostFacts,
+    id: impl Into<ElementId>,
     cx: &App,
 ) -> AnyElement {
     let surface = div()
@@ -866,7 +886,7 @@ pub fn menu_surface_with_host(
         )
         .text_color(cx.theme().palette.alias_label_primary)
         .children(children);
-    menu_surface_motion_element(surface, "menu-surface", phase, host.reduced_motion)
+    menu_surface_motion_element(surface, id, phase, host.reduced_motion)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
