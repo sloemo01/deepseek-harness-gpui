@@ -170,24 +170,36 @@ pub async fn run(
         .runtime
         .get::<AgentDefaultModelConfig>("agentDefaultModel")
         .map(|service| service.current_selection());
-    let gateway =
-        match install_desktop_remote(&mut router, &backend_state_root, llm_runtime, default_model)
-            .await
-        {
-            Ok(gateway) => gateway,
-            Err(error) => {
-                runtime.mark_transport_failed();
-                let message = format!("dsh desktop host Remote composition failed: {error:#}");
-                runtime.shutdown().await;
-                events
-                    .send(HostEvent::Fatal {
-                        message,
-                        diagnostic: None,
-                    })
-                    .await?;
-                return Ok(ExitCode::FAILURE);
-            }
-        };
+    let agent_presets =
+        runtime
+            .booted
+            .runtime
+            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+    let permission_presets = runtime.permission_presets.clone();
+    let gateway = match install_desktop_remote(
+        &mut router,
+        &backend_state_root,
+        llm_runtime,
+        default_model,
+        agent_presets,
+        permission_presets,
+    )
+    .await
+    {
+        Ok(gateway) => gateway,
+        Err(error) => {
+            runtime.mark_transport_failed();
+            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+            runtime.shutdown().await;
+            events
+                .send(HostEvent::Fatal {
+                    message,
+                    diagnostic: None,
+                })
+                .await?;
+            return Ok(ExitCode::FAILURE);
+        }
+    };
     // The booted profile owns the plugin-manager service; the Host exposes its
     // exact oracle Remote namespace and forwards its Cordis lifecycle events to
     // subscribed clients before the transport opens.
