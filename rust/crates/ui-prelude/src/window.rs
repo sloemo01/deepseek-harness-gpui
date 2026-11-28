@@ -12,7 +12,14 @@ use crate::theme::{ActiveTheme, Platform};
 
 /// Primary window options: 1280×820 centred, 520×600 minimum, macOS `hiddenInset`
 /// with traffic lights at (16, 18) over sidebar vibrancy, Windows hidden titlebar.
-pub fn main_window_options(cx: &App, platform: Platform, title: SharedString) -> WindowOptions {
+/// The shell owns the application id and initially keeps the window hidden until
+/// startup chooses the visible surface, matching the Electron BrowserWindow contract.
+pub fn main_window_options(
+    cx: &App,
+    platform: Platform,
+    title: SharedString,
+    app_id: SharedString,
+) -> WindowOptions {
     let bounds = Bounds::centered(None, size(px(m::DEFAULT_SIZE.0), px(m::DEFAULT_SIZE.1)), cx);
     let (tx, ty) = m::TRAFFIC_LIGHT_POSITION;
     WindowOptions {
@@ -28,9 +35,9 @@ pub fn main_window_options(cx: &App, platform: Platform, title: SharedString) ->
         } else {
             WindowBackgroundAppearance::Opaque
         },
-        app_id: Some("ai.deepseek.harness".into()),
-        focus: true,
-        show: true,
+        app_id: Some(app_id.into()),
+        focus: false,
+        show: false,
         ..Default::default()
     }
 }
