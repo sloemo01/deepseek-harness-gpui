@@ -1580,9 +1580,7 @@ async fn activate_legacy_tooling(
     registry: Arc<ToolRegistry>,
     cwd: &str,
 ) -> Result<LegacyToolingRuntime, String> {
-    use dsh_cordis::js_bridge::{
-        JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge,
-    };
+    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
     let mirror =
         dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new((*registry).clone());
     let mut runtime = dsh_cordis::Runtime::new();
@@ -1612,9 +1610,13 @@ async fn activate_legacy_tooling(
         runtime
             .mount(&JsBridgePlugin::new(spec))
             .await
-            .map_err(|error| format!("legacy tool entry {} failed to activate: {error}", entry.id))?;
+            .map_err(|error| {
+                format!("legacy tool entry {} failed to activate: {error}", entry.id)
+            })?;
     }
-    Ok(LegacyToolingRuntime { runtime: Some(runtime) })
+    Ok(LegacyToolingRuntime {
+        runtime: Some(runtime),
+    })
 }
 
 pub struct BrowserBackend {
@@ -4652,7 +4654,8 @@ mod tests {
         )
         .await
         .expect("open backend with legacy tooling");
-        let work = std::env::temp_dir().join(format!("dsh-nim-legacy-write-{}", uuid::Uuid::new_v4()));
+        let work =
+            std::env::temp_dir().join(format!("dsh-nim-legacy-write-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&work).expect("work dir");
         let created = backend
             .session_create(SessionCreateRequest {
@@ -4663,7 +4666,10 @@ mod tests {
             })
             .await
             .expect("create session");
-        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        let session_id = created["sessionId"]
+            .as_str()
+            .expect("session id")
+            .to_owned();
         backend.session_prompt(SessionPromptRequest {
             request_id: "request-nim-legacy-write".into(), session_id: session_id.as_str().into(),
             mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
@@ -4702,7 +4708,10 @@ mod tests {
                 );
                 let written = work.join("nim-legacy-proof.txt");
                 let content = std::fs::read_to_string(&written).unwrap_or_else(|error| {
-                    panic!("oracle write tool must have created {}: {error}", written.display())
+                    panic!(
+                        "oracle write tool must have created {}: {error}",
+                        written.display()
+                    )
                 });
                 assert!(
                     content.contains("vm4-legacy-tool-ok"),
