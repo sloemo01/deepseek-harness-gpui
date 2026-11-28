@@ -364,7 +364,7 @@ mod tests {
             "echo",
             "echo",
             json!({}),
-            |_args, _exec| async { Ok(vec![ContentBlock::Text { text: "ok".into() }]) },
+            |_args, _exec| async { Ok(vec![ContentBlock::text_block("ok")]) },
         ))
         .unwrap();
         assert_eq!(

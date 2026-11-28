@@ -143,7 +143,7 @@ mod tests {
         assert_eq!(launch.env.get("ALL_PROXY"), Some(&None));
     }
 
-    fn usage(input: u64, output: u64) -> TokenUsage {
+    fn usage(input: f64, output: f64) -> TokenUsage {
         TokenUsage {
             input_tokens: input,
             output_tokens: output,
@@ -156,25 +156,25 @@ mod tests {
 
     #[test]
     fn add_usage_sums_required_counts() {
-        let total = add_usage(None, &usage(3, 4));
-        assert_eq!(total.input_tokens, 3);
-        assert_eq!(total.output_tokens, 4);
-        let total = add_usage(Some(&total), &usage(2, 1));
-        assert_eq!(total.input_tokens, 5);
-        assert_eq!(total.output_tokens, 5);
+        let total = add_usage(None, &usage(3.0, 4.0));
+        assert_eq!(total.input_tokens, 3.0);
+        assert_eq!(total.output_tokens, 4.0);
+        let total = add_usage(Some(&total), &usage(2.0, 1.0));
+        assert_eq!(total.input_tokens, 5.0);
+        assert_eq!(total.output_tokens, 5.0);
         assert_eq!(total.cache_read_tokens, None);
     }
 
     #[test]
     fn add_usage_carries_optional_counts_when_either_side_has_them() {
-        let mut step = usage(1, 1);
-        step.cache_read_tokens = Some(10);
+        let mut step = usage(1.0, 1.0);
+        step.cache_read_tokens = Some(10.0);
         let total = add_usage(None, &step);
-        assert_eq!(total.cache_read_tokens, Some(10));
+        assert_eq!(total.cache_read_tokens, Some(10.0));
         assert_eq!(total.cache_write_tokens, None);
         // Once present, a missing side contributes zero but the key survives.
-        let total = add_usage(Some(&total), &usage(1, 1));
-        assert_eq!(total.cache_read_tokens, Some(10));
+        let total = add_usage(Some(&total), &usage(1.0, 1.0));
+        assert_eq!(total.cache_read_tokens, Some(10.0));
     }
 
     #[test]

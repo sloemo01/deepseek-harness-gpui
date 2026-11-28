@@ -236,6 +236,7 @@ pub fn failure_output(error: &str, json_mode: bool) -> (Option<String>, String) 
 mod tests {
 
     use super::*;
+    use dsh_prelude::serde_json::json;
 
     #[test]
     fn adoption_rejects_preset_sessions() {

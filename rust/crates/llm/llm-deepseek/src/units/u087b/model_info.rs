@@ -162,8 +162,8 @@ mod tests {
     fn uncatalogued_models_are_text_only_with_route_defaults() {
         let info = model_info(&connection(vec![]), "p", "future");
         assert_eq!(info.input_modalities, Some(vec![ModelModality::Text]));
-        assert_eq!(info.context.unwrap().context_window, 1_000_000);
-        assert_eq!(info.default_max_tokens, Some(256_000));
+        assert_eq!(info.context.unwrap().context_window, 1_000_000.0);
+        assert_eq!(info.default_max_tokens, Some(256_000.0));
         assert_eq!(
             info.reasoning.unwrap().default_effort.as_deref(),
             Some("high")

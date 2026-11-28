@@ -714,14 +714,14 @@ mod tests {
         assert_eq!(
             first[0],
             StreamChunk::TextDelta {
-                index: 0,
+                index: 0.0,
                 text: "one".into()
             }
         );
         assert_eq!(
             second[0],
             StreamChunk::TextDelta {
-                index: 0,
+                index: 0.0,
                 text: "two".into()
             }
         );

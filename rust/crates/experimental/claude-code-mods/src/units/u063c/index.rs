@@ -489,7 +489,7 @@ mod tests {
         Message::User {
             id: MessageId::from(id),
             content,
-            source: MessageSource::User,
+            source: MessageSource::user(),
         }
     }
 
@@ -499,28 +499,16 @@ mod tests {
             user(
                 "1",
                 vec![
-                    ContentBlock::Text { text: "old".into() },
-                    ContentBlock::Reasoning {
-                        text: "keep".into(),
-                    },
-                    ContentBlock::Text {
-                        text: "drop".into(),
-                    },
+                    ContentBlock::text_block("old"),
+                    ContentBlock::reasoning_block("keep"),
+                    ContentBlock::text_block("drop"),
                 ],
             ),
-            user(
-                "2",
-                vec![ContentBlock::Text {
-                    text: "later".into(),
-                }],
-            ),
+            user("2", vec![ContentBlock::text_block("later")]),
         ];
         let rewritten = rewrite_prompt_text(&prompt, "new");
         assert_eq!(rewritten[0].content().len(), 2);
-        assert_eq!(
-            rewritten[0].content()[0],
-            ContentBlock::Text { text: "new".into() }
-        );
+        assert_eq!(rewritten[0].content()[0], ContentBlock::text_block("new"));
         // The placement flag is global across the prompt exactly as in the
         // TypeScript implementation: every later text block is removed.
         assert!(rewritten[1].content().is_empty());
@@ -530,10 +518,7 @@ mod tests {
     fn append_context_goes_on_last_message() {
         let prompt = vec![user("1", vec![]), user("2", vec![])];
         let edited = append_context(&prompt, &["ctx".into()]);
-        assert_eq!(
-            edited[1].content()[0],
-            ContentBlock::Text { text: "ctx".into() }
-        );
+        assert_eq!(edited[1].content()[0], ContentBlock::text_block("ctx"));
     }
 
     #[test]

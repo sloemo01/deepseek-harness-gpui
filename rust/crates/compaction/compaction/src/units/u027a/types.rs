@@ -238,6 +238,7 @@ mod tests {
             None,
             vec![ContentBlock::Text {
                 text: "summary".into(),
+                extra: Default::default(),
             }],
             ShadowedRange {
                 start: seq(1),
@@ -249,7 +250,10 @@ mod tests {
             "deepseek-chat",
             None,
             None,
-            vec![ContentBlock::Text { text: "raw".into() }],
+            vec![ContentBlock::Text {
+                text: "raw".into(),
+                extra: Default::default(),
+            }],
         );
         let value = serde_json::to_value(&summary).unwrap();
         assert_eq!(value["llmStreamCall"], true);
