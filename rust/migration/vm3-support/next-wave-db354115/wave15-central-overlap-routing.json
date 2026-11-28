@@ -1,0 +1,67 @@
+{
+  "artifact": "wave15-to-central-db354-overlap-routing",
+  "central": "db354115d3efc0d2b3d24f993323c0195cd8a73a",
+  "status": "routing analysis only; wave16 runtime validates central before residual integration",
+  "rows": [
+    {
+      "candidate": "vm3rem15/inputbar-action-glyph-exactness",
+      "head": "e40945dc9f1c75db0897aafd7674f69cf940fed9",
+      "central_overlap": "low; central db354 did not touch ui-conversation u119c input_bar.rs",
+      "routing": "forward-port in wave16 input-menu-forward-port"
+    },
+    {
+      "candidate": "vm3rem15/menu-surface-motion-host-parity",
+      "head": "334c73db plus a1701907",
+      "central_overlap": "low; central db354 did not touch u129b tooltip.rs, u131a render.rs, or u133a menu.rs",
+      "routing": "forward-port in wave16 input-menu-forward-port"
+    },
+    {
+      "candidate": "vm3rem15/transcript-thinking-process-tool-actions",
+      "head": "7ea6d3553468b403f386732f10085022e7f875af",
+      "central_overlap": "semantic; central live-streaming work touched ui-chat u115a transcript.rs",
+      "routing": "manual forward-rebase in wave16 transcript-forward-rebase"
+    },
+    {
+      "candidate": "vm3rem14/transcript-process-group-residual-deep",
+      "head": "36613982",
+      "central_overlap": "semantic; same transcript file, but process-group residuals are not obviously central",
+      "routing": "include cumulatively in wave16 transcript-forward-rebase"
+    },
+    {
+      "candidate": "vm3rem15/elapsed-paused-clock-parity",
+      "head": "3bcee555c6921a09337655fc808821d3aea2f7dd",
+      "central_overlap": "high textual conflict; central heavily changed apps/dsh-gpui/src/main.rs",
+      "routing": "manual residual-only forward-rebase in wave16 elapsed-clock-forward-rebase"
+    },
+    {
+      "candidate": "vm3rem14/composer-failure-draft-preservation",
+      "head": "daccf838",
+      "central_overlap": "functionally overlapping; central db354 clears composer only after admitted admission and reports failure, so likely redundant pending runtime validation",
+      "routing": "do not integrate unless wave16 proves residual draft loss"
+    },
+    {
+      "candidate": "vm3rem14/backend-contentblock-compile",
+      "head": "b572c2a9",
+      "central_overlap": "functionally overlapping; central backend integration likely already carries compile repair",
+      "routing": "do not integrate unless central compile fails with same error"
+    },
+    {
+      "candidate": "vm3rem14/settings-general-copy-order-parity",
+      "head": "c2c6b387",
+      "central_overlap": "partially unknown; central integrated durable settings backend but did not list ui-theme rows.rs in db354 diff",
+      "routing": "validate visual parity after runtime unblocked; likely still residual UI-only candidate"
+    },
+    {
+      "candidate": "vm3rem14/remote-stream-failure-propagation",
+      "head": "f6ad3f0b",
+      "central_overlap": "high/uncertain; central live browser streaming and interrupted rendering changed adjacent transport/projection behavior",
+      "routing": "validate first; no blind integration"
+    },
+    {
+      "candidate": "devin/vm3-terminal-endpoint-composition-e4bc",
+      "head": "e827e527",
+      "central_overlap": "functionally superseded or heavily overlapped by central terminal composition commits f765de11/c0a2b570/637c5c40",
+      "routing": "do not integrate; validate central behavior in wave16 settings-terminal-central-validation"
+    }
+  ]
+}
