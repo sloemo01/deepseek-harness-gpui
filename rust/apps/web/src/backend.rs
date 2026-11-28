@@ -44,7 +44,9 @@ use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_session::units::u023a::SessionEventInput;
-use dsh_session_session_persistence::{SessionPersistence, SessionPersistenceRuntime};
+use dsh_session_session_persistence::{
+    SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
+};
 use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
 use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
@@ -59,7 +61,7 @@ use futures::stream::{BoxStream, StreamExt};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio::sync::broadcast;
+use tokio::sync::{Mutex as AsyncMutex, broadcast};
 
 use crate::account_backend::AccountBackend;
 
@@ -108,6 +110,30 @@ fn now_ms() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0)
+}
+
+fn minted_session_id() -> CoreSessionId {
+    CoreSessionId::from(format!("session-{}", uuid::Uuid::new_v4()))
+}
+
+fn recorded_agent_preset(header: &CoreSessionHeader, events: &[EventEnvelope]) -> Option<String> {
+    let mut selected = header.agent_preset.clone();
+    for event in events {
+        if event.kind == "agent-preset/selected"
+            && let Some(preset) = event.data.get("agentPreset").and_then(Value::as_str)
+        {
+            selected = Some(preset.to_owned());
+        }
+    }
+    selected
+}
+
+enum SessionCreateResolution {
+    Create(CoreSessionId),
+    Reuse {
+        id: CoreSessionId,
+        current_agent_preset: Option<String>,
+    },
 }
 
 fn workspace_header(header: &CoreSessionHeader) -> WorkspaceSessionHeader {
@@ -641,6 +667,7 @@ pub struct BrowserBackend {
     projection_tokens: SyncMutex<HashMap<String, u64>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
     next_projection_token: AtomicU64,
+    session_create_lock: AsyncMutex<()>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     account: AccountBackend,
     settings: SettingsBackend,
@@ -744,6 +771,7 @@ impl BrowserBackend {
             projection_tokens: SyncMutex::new(HashMap::new()),
             projection_session_ids,
             next_projection_token: AtomicU64::new(1),
+            session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
             account,
             settings,
@@ -1195,7 +1223,7 @@ impl BrowserBackend {
                 if let Some(last) = events.last() {
                     updated_at = last.time;
                 }
-                blank = !events.iter().any(|event| event.kind == "user/message");
+                blank = !events.iter().any(|event| event.kind == "turn/start");
                 let facade =
                     self.projection_facade(snapshot.header.id.as_str(), &header, Arc::new(events));
                 projections = self.projection_hints(&facade);
@@ -1224,6 +1252,100 @@ impl BrowserBackend {
         }
         items.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
         encode(SessionListValue { items })
+    }
+
+    async fn resolve_session_create(
+        &self,
+        requested: Option<&str>,
+        cwd: &str,
+        reusable: impl Fn(&str) -> bool,
+    ) -> Result<SessionCreateResolution, RemoteFailure> {
+        let Some(named) = requested else {
+            return Ok(SessionCreateResolution::Create(minted_session_id()));
+        };
+        let id = CoreSessionId::from(named);
+        let (header, events, materialized) =
+            if let Some(session) = self.runtime.materialized_session(&id) {
+                (session.header(), session.events(), true)
+            } else {
+                match self.runtime.inspect_session(&id).await {
+                    Ok(inspection) => (inspection.meta, inspection.events, false),
+                    Err(SessionPersistenceRuntimeError::NotFound(_)) => {
+                        return Ok(SessionCreateResolution::Create(id));
+                    }
+                    Err(error) => {
+                        return Err(failure("session/create-failed", error.to_string()));
+                    }
+                }
+            };
+        if header.origin.is_some() {
+            let mut details = serde_json::Map::new();
+            details.insert(
+                "reason".into(),
+                json!("use subagent delivery for this child session"),
+            );
+            return Err(RemoteFailure::with_details(
+                "session/agent-busy",
+                format!("session \"{named}\" is owned by subagent routing"),
+                details,
+            ));
+        }
+        if header.cwd.as_deref() != Some(cwd) {
+            let message = match &header.cwd {
+                Some(existing) => {
+                    format!("session \"{named}\" belongs to \"{existing}\", not \"{cwd}\"")
+                }
+                None => format!(
+                    "session \"{named}\" records no cwd and cannot be adopted for \"{cwd}\""
+                ),
+            };
+            let mut details = serde_json::Map::new();
+            details.insert("sessionId".into(), json!(named));
+            details.insert("requestedCwd".into(), json!(cwd));
+            if let Some(existing) = &header.cwd {
+                details.insert("existingCwd".into(), json!(existing));
+            }
+            return Err(RemoteFailure::with_details(
+                "session/conflict",
+                message,
+                details,
+            ));
+        }
+        if !reusable(named) || events.iter().any(|event| event.kind == "turn/start") {
+            return Ok(SessionCreateResolution::Create(minted_session_id()));
+        }
+        if !materialized {
+            match self.runtime.resume_session(&id).await {
+                Ok(session) => {
+                    if session
+                        .events()
+                        .iter()
+                        .any(|event| event.kind == "turn/start")
+                    {
+                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+                    }
+                }
+                Err(SessionPersistenceRuntimeError::AlreadyOwned(_)) => {
+                    let Some(session) = self.runtime.materialized_session(&id) else {
+                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+                    };
+                    if session
+                        .events()
+                        .iter()
+                        .any(|event| event.kind == "turn/start")
+                    {
+                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+                    }
+                }
+                Err(error) => {
+                    return Err(failure("session/create-failed", error.to_string()));
+                }
+            }
+        }
+        Ok(SessionCreateResolution::Reuse {
+            id,
+            current_agent_preset: recorded_agent_preset(&header, &events),
+        })
     }
 
     async fn session_create(&self, request: SessionCreateRequest) -> Result<Value, RemoteFailure> {
@@ -1261,37 +1383,93 @@ impl BrowserBackend {
                 "session cwd '{cwd}' is not a directory"
             )));
         }
-        let id = request
-            .session_id
-            .as_ref()
-            .map(|id| CoreSessionId::from(id.as_str()))
-            .unwrap_or_default();
-        let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
-        header.cwd = Some(cwd);
-        header.agent_preset = request.agent_preset.clone();
-        header
-            .validate(Some(&id))
-            .map_err(|error| bad_request(error.to_string()))?;
-        let session = self
-            .runtime
-            .create_session(header.clone())
-            .await
-            .map_err(|error| failure("session/create-failed", error.to_string()))?;
-        self.runtime
-            .flush_session(&session)
-            .await
-            .map_err(|error| failure("session/create-failed", error.to_string()))?;
-        self.remember_stored_header(&header);
+        let _create_guard = self.session_create_lock.lock().await;
+        let reusable = |session_id: &str| {
+            !self
+                .workspace
+                .archived_session_ids()
+                .iter()
+                .any(|id| id.as_str() == session_id)
+                && workspace.as_ref().is_none_or(|workspace| {
+                    workspace
+                        .session_ids()
+                        .iter()
+                        .any(|id| id.as_str() == session_id)
+                })
+        };
+        let resolution = self
+            .resolve_session_create(
+                request.session_id.as_ref().map(|id| id.as_str()),
+                &cwd,
+                reusable,
+            )
+            .await?;
+        let (id, reused, current_agent_preset) = match resolution {
+            SessionCreateResolution::Create(id) => (id, false, None),
+            SessionCreateResolution::Reuse {
+                id,
+                current_agent_preset,
+            } => (id, true, current_agent_preset),
+        };
+        let mut response_agent_preset = request.agent_preset.clone();
+        if reused {
+            if response_agent_preset.is_none() {
+                response_agent_preset = current_agent_preset.clone();
+            }
+            if let Some(target) = request.agent_preset.as_deref()
+                && current_agent_preset.as_deref() != Some(target)
+            {
+                let (_, events) = self.read_session(id.as_str()).await?;
+                let item = event(
+                    "agent-preset/selected",
+                    events.len() as u64,
+                    json!({"agentPreset": target}),
+                )?;
+                self.append_events(id.as_str(), vec![item]).await?;
+                response_agent_preset = Some(target.to_owned());
+            }
+        }
+        if !reused {
+            let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
+            header.cwd = Some(cwd);
+            header.agent_preset = request.agent_preset.clone();
+            header
+                .validate(Some(&id))
+                .map_err(|error| bad_request(error.to_string()))?;
+            let session = self
+                .runtime
+                .create_session(header.clone())
+                .await
+                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+            self.runtime
+                .flush_session(&session)
+                .await
+                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+            self.remember_stored_header(&header);
+        }
         if let Some(workspace) = &workspace {
             workspace
                 .attach_session(WorkspaceSessionId::from(id.as_str()))
                 .await
-                .map_err(workspace_failure)?;
+                .map_err(|error| {
+                    let mut details = serde_json::Map::new();
+                    details.insert("sessionId".into(), json!(id.as_str()));
+                    details.insert("workspaceId".into(), json!(workspace.id.as_str()));
+                    RemoteFailure::with_details(
+                        "session/workspace-attach-failed",
+                        format!(
+                            "session \"{}\" was created but could not attach to workspace \"{}\": {error}",
+                            id.as_str(),
+                            workspace.id.as_str()
+                        ),
+                        details,
+                    )
+                })?;
             self.emit_workspace_upsert(workspace);
         }
         encode(SessionCreateValue {
             session_id: id.as_str().into(),
-            agent_preset: request.agent_preset,
+            agent_preset: response_agent_preset,
         })
     }
 
@@ -2063,6 +2241,80 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(root);
     }
+    #[tokio::test]
+    async fn session_create_reuses_blank_after_restart_and_mints_after_turn_start() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let workspace = backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: root.display().to_string(),
+            })
+            .await
+            .expect("create workspace");
+        let workspace_id = workspace["workspace"]["workspaceId"]
+            .as_str()
+            .expect("workspace id")
+            .to_owned();
+        let first = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.as_str().into()),
+                cwd: None,
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create first session");
+        let first_id = first["sessionId"].as_str().expect("first id").to_owned();
+        assert!(first_id.starts_with("session-"));
+        backend
+            .runtime
+            .close_all()
+            .await
+            .expect("close first backend sessions");
+        drop(backend);
+
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        let named_request = |session_id: &str| SessionCreateRequest {
+            workspace_id: Some(workspace_id.as_str().into()),
+            cwd: None,
+            session_id: Some(session_id.into()),
+            agent_preset: None,
+        };
+        let reused = backend
+            .session_create(named_request(&first_id))
+            .await
+            .expect("reuse cold blank session");
+        assert_eq!(reused["sessionId"], json!(first_id.as_str()));
+
+        let adopted = backend
+            .session_create(named_request("adopted-exact"))
+            .await
+            .expect("adopt an absent exact session id");
+        assert_eq!(adopted["sessionId"], json!("adopted-exact"));
+
+        let (_, events) = backend.read_session(&first_id).await.expect("read blank");
+        let started =
+            event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend
+            .append_events(&first_id, vec![started])
+            .await
+            .expect("append turn start");
+        let minted = backend
+            .session_create(named_request(&first_id))
+            .await
+            .expect("started named session mints a fresh id");
+        let minted_id = minted["sessionId"].as_str().expect("minted id");
+        assert_ne!(minted_id, first_id);
+        assert!(minted_id.starts_with("session-"));
+        backend
+            .runtime
+            .close_all()
+            .await
+            .expect("close reopened backend sessions");
+        drop(backend);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     struct RecordingPort {
         prompts: SyncMutex<Vec<(String, String, Option<String>)>>,
         forked: SyncMutex<Vec<String>>,
