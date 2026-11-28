@@ -61,6 +61,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
+use crate::account_backend::AccountBackend;
+
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
 }
@@ -434,6 +436,159 @@ fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
         .map_err(|error| internal(format!("result serialization failed: {error}")))
 }
 
+#[derive(Clone)]
+struct SettingsBackend {
+    file: Arc<PathBuf>,
+    state: Arc<SyncMutex<Value>>,
+}
+
+fn settings_defaults() -> Value {
+    json!({
+        "ui-settings-account": {"version":1,"step":"welcome","purpose":null,"process":null,"completion":null,"usage":{"transcriptView":"compact","performanceUsage":"compact"},"developerTools":false},
+        "ui-chat": {"transcriptView":null,"performanceUsage":"compact"},
+        "ui-settings": {"enabled":false},
+        "locale": {"preference":null},
+        "ui-theme": {"preference":"system"},
+    })
+}
+
+impl SettingsBackend {
+    async fn open(state_root: &Path) -> Result<Self, String> {
+        let file = state_root.join("settings.json");
+        let mut rows = match tokio::fs::read_to_string(&file).await {
+            Ok(text) => serde_json::from_str::<Value>(&text)
+                .map_err(|e| format!("invalid settings store: {e}"))?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => json!({}),
+            Err(error) => return Err(error.to_string()),
+        };
+        for (ns, value) in settings_defaults().as_object().expect("defaults object") {
+            rows.as_object_mut()
+                .expect("settings object")
+                .entry(ns.clone())
+                .or_insert_with(|| json!({"value":value,"revision":0}));
+        }
+        Ok(Self {
+            file: Arc::new(file),
+            state: Arc::new(SyncMutex::new(rows)),
+        })
+    }
+    fn namespace_row(ns: &str, value: &Value, revision: u64) -> Value {
+        json!({"ns":ns,"autoGenerate":false,"schema":{"type":"object"},"value":value,"base":value,"user":value,"revision":revision,"applies":"live","secrets":[]})
+    }
+    fn describe(&self) -> Result<Value, RemoteFailure> {
+        let rows = self.state.lock().expect("settings state poisoned");
+        let namespaces = rows
+            .as_object()
+            .map(|rows| {
+                rows.iter()
+                    .map(|(ns, row)| {
+                        Self::namespace_row(
+                            ns,
+                            row.get("value").cloned().unwrap_or(json!({})),
+                            row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        Ok(json!({"writable":true,"hasDocument":true,"namespaces":namespaces}))
+    }
+    async fn persist(&self) -> Result<(), RemoteFailure> {
+        let text =
+            serde_json::to_string_pretty(&*self.state.lock().expect("settings state poisoned"))
+                .map_err(|e| internal(e.to_string()))?;
+        let tmp = self.file.with_extension("json.tmp");
+        tokio::fs::write(&tmp, text)
+            .await
+            .map_err(|e| internal(e.to_string()))?;
+        tokio::fs::rename(&tmp, &*self.file)
+            .await
+            .map_err(|e| internal(e.to_string()))
+    }
+    async fn write(
+        &self,
+        ns: String,
+        expected: Option<u64>,
+        change: impl FnOnce(&mut Value) -> Result<(), RemoteFailure>,
+    ) -> Result<Value, RemoteFailure> {
+        {
+            let mut rows = self.state.lock().expect("settings state poisoned");
+            let row = rows
+                .as_object_mut()
+                .ok_or_else(|| internal("invalid settings store"))?
+                .entry(ns)
+                .or_insert_with(|| json!({"value":{},"revision":0}));
+            let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
+            if let Some(expected) = expected {
+                if expected != revision {
+                    return Err(failure(
+                        "settings/conflict",
+                        format!(
+                            "settings revision conflict: expected {expected}, actual {revision}"
+                        ),
+                    ));
+                }
+            }
+            let value = row
+                .get_mut("value")
+                .ok_or_else(|| internal("invalid settings namespace"))?;
+            change(value)?;
+            row["revision"] = json!(revision + 1);
+        }
+        self.persist().await?;
+        self.describe()
+    }
+    async fn mutate(
+        &self,
+        ns: String,
+        ops: Value,
+        expected: Option<u64>,
+    ) -> Result<Value, RemoteFailure> {
+        self.write(ns, expected, move |value| {
+            let Some(ops) = ops.as_array() else {
+                return Err(bad_request("settings ops must be an array"));
+            };
+            for op in ops {
+                let path = op
+                    .get("path")
+                    .and_then(Value::as_array)
+                    .and_then(|path| path.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
+                    .ok_or_else(|| bad_request("invalid settings path"))?;
+                let mut node = &mut *value;
+                for key in &path[..path.len().saturating_sub(1)] {
+                    if !node.is_object() {
+                        *node = json!({})
+                    }
+                    node = node
+                        .as_object_mut()
+                        .and_then(|object| object.get_mut(*key))
+                        .ok_or_else(|| bad_request("invalid settings path"))?;
+                }
+                let Some(last) = path.last() else {
+                    return Err(bad_request("empty settings path"));
+                };
+                let object = node
+                    .as_object_mut()
+                    .ok_or_else(|| bad_request("invalid settings target"))?;
+                match op.get("op").and_then(Value::as_str) {
+                    Some("set") => {
+                        object.insert(
+                            (*last).to_owned(),
+                            op.get("value").cloned().unwrap_or(Value::Null),
+                        );
+                    }
+                    Some("unset") => {
+                        object.remove(*last);
+                    }
+                    _ => return Err(bad_request("invalid settings operation")),
+                }
+            }
+            Ok(())
+        })
+        .await
+    }
+}
+
 /// Cold-session projection facade: the registry's lazy catch-up folds the
 /// persisted log in commit order, so a passive read serves exact values
 /// without activating anything. The token is stable per session id for the
@@ -487,6 +642,8 @@ pub struct BrowserBackend {
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
     next_projection_token: AtomicU64,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+    account: AccountBackend,
+    settings: SettingsBackend,
     home: String,
     cwd: String,
 }
@@ -532,6 +689,8 @@ impl BrowserBackend {
         let (workspace_events, _) = broadcast::channel(256);
         let (session_events, _) = broadcast::channel(1024);
         let (control_events, _) = broadcast::channel(256);
+        let account = AccountBackend::open(state_root).await?;
+        let settings = SettingsBackend::open(state_root).await?;
         let projections = SessionProjectionRuntime::new();
         projections
             .register_ready_units()
@@ -586,6 +745,8 @@ impl BrowserBackend {
             projection_session_ids,
             next_projection_token: AtomicU64::new(1),
             command_serving: SyncMutex::new(None),
+            account,
+            settings,
             home,
             cwd,
         }))
@@ -1560,6 +1721,189 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
             Box::pin(async move { backend.session_control_stream().await })
         })
     });
+
+    register_unary(&mut dispatcher, "settings", "describe", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.settings.describe() })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "settings",
+        "mutate",
+        vec!["ns", "ops", "expectedRevision"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let ns: String = decode(args, 0, "settings namespace")?;
+                    let ops = args.get(1).cloned().unwrap_or_else(|| json!([]));
+                    let expected = args.get(2).and_then(Value::as_u64);
+                    backend.settings.mutate(ns, ops, expected).await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "settings",
+        "update",
+        vec!["ns", "patch", "expectedRevision"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let ns: String = decode(args, 0, "settings namespace")?;
+                    let patch = args.get(1).cloned().unwrap_or_else(|| json!({}));
+                    let expected = args.get(2).and_then(Value::as_u64);
+                    backend
+                        .settings
+                        .write(ns, expected, move |value| {
+                            crate::account_backend::merge_json_public(value, patch);
+                            Ok(())
+                        })
+                        .await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "settings",
+        "replace",
+        vec!["ns", "value", "expectedRevision"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let ns: String = decode(args, 0, "settings namespace")?;
+                    let replacement = args.get(1).cloned().unwrap_or_else(|| json!({}));
+                    let expected = args.get(2).and_then(Value::as_u64);
+                    backend
+                        .settings
+                        .write(ns, expected, move |value| {
+                            *value = replacement;
+                            Ok(())
+                        })
+                        .await
+                })
+            })
+        },
+    );
+
+    register_unary(&mut dispatcher, "account", "getState", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.account.get_state().await.map_err(|e| internal(e)) })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "account",
+        "startSignIn",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                    backend
+                        .account
+                        .start_sign_in(request)
+                        .await
+                        .map_err(|e| internal(e))
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "account",
+        "cancelSignIn",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                    backend
+                        .account
+                        .cancel_sign_in(request)
+                        .await
+                        .map_err(|e| internal(e))
+                })
+            })
+        },
+    );
+    register_unary(&mut dispatcher, "account", "signOut", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                backend
+                    .account
+                    .sign_out(request)
+                    .await
+                    .map_err(|e| internal(e))
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "account", "getProfile", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                backend
+                    .account
+                    .get_profile(request)
+                    .await
+                    .map_err(|e| failure("account/unauthorized", e))
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "account", "getBalance", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                backend
+                    .account
+                    .get_balance(request)
+                    .await
+                    .map_err(|e| failure("account/unauthorized", e))
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "account",
+        "hasRunningAccountTasks",
+        vec![],
+        {
+            let backend = backend.clone();
+            Arc::new(move |_args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    backend
+                        .account
+                        .has_running_account_tasks()
+                        .await
+                        .map_err(|e| internal(e))
+                })
+            })
+        },
+    );
 
     dispatcher
 }
