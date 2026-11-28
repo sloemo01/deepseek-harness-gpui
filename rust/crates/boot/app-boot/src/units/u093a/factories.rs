@@ -928,6 +928,14 @@ mod tests {
         assert!(booted.active.iter().any(|row| row == "connection"));
         booted.runtime.shutdown().await;
     }
+}
+
+#[cfg(test)]
+mod core_chain_tests {
+    use super::*;
+    use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+    use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;
+    use dsh_vendor_loader::units::u101b::{LoaderService, activate};
 
     #[dsh_prelude::tokio::test]
     async fn core_service_chain_activates_with_oracle_inject_order() {
