@@ -191,6 +191,7 @@ fn concatenate_css(root: &Path) -> Result<Vec<u8>, String> {
     let inputs = [
         "crates/client/ui-leptos/src/primitives/foundation.css",
         "crates/client/ui-leptos/src/shell/shell.css",
+        "crates/client/web/src/webclient/browser.css",
     ];
     let mut output = Vec::new();
     for input in inputs {
