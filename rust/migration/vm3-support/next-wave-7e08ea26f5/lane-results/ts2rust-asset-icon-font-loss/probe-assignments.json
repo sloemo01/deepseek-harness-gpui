@@ -1,0 +1,41 @@
+{
+  "lanes": [
+    {
+      "lane": "asset-probe",
+      "packages": [
+        {
+          "source": "packages/client/ui-settings-account",
+          "files": [
+            "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+            "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+            "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+            "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+            "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx"
+          ]
+        },
+        {
+          "source": "packages/client/ui-chat",
+          "files": [
+            "packages/client/ui-chat/src/client/chat/ChatView.tsx"
+          ]
+        },
+        {
+          "source": "packages/client/ui-brand-official",
+          "files": [
+            "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx"
+          ]
+        },
+        {
+          "source": "apps/web",
+          "files": [
+            "apps/web/src/main.ts"
+          ]
+        },
+        {
+          "source": "packages/client/ui-theme",
+          "files": []
+        }
+      ]
+    }
+  ]
+}

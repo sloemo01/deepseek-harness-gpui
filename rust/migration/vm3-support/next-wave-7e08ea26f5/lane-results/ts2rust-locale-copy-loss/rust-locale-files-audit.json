@@ -1,0 +1,324 @@
+[
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-conversation/src/units/u117a/locales.rs",
+    "entries": 3200,
+    "forms": [
+      "triple"
+    ],
+    "inferred_namespace": "conversation",
+    "inference_overlap": 3200,
+    "inference_total": 3200,
+    "inference_ratio": 1.0,
+    "exact": 3200,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-deliverables/src/units/u167a/locales.rs",
+    "entries": 456,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "deliverables",
+    "inference_overlap": 456,
+    "inference_total": 456,
+    "inference_ratio": 1.0,
+    "exact": 456,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-plugin-manager/src/units/u153c/locales.rs",
+    "entries": 544,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "pluginManager",
+    "inference_overlap": 544,
+    "inference_total": 544,
+    "inference_ratio": 1.0,
+    "exact": 544,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 1832,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": [
+      [
+        "de",
+        "reasonUnsupportedPlatform",
+        "Dieses Plugin unterstützt das Betriebssystem, auf dem DSH läuft, nicht."
+      ],
+      [
+        "de",
+        "panel",
+        "Plugins"
+      ],
+      [
+        "de",
+        "settingsEntry",
+        "Plugins"
+      ]
+    ]
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-plugin-recommendations/src/units/u153c/locales.rs",
+    "entries": 192,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "pluginRecommendations",
+    "inference_overlap": 192,
+    "inference_total": 192,
+    "inference_ratio": 1.0,
+    "exact": 192,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-session-panel/src/units/u126b/locales.rs",
+    "entries": 56,
+    "forms": [
+      "triple"
+    ],
+    "inferred_namespace": "sessionPanel",
+    "inference_overlap": 56,
+    "inference_total": 56,
+    "inference_ratio": 1.0,
+    "exact": 56,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-settings-account/src/units/u152c/locales.rs",
+    "entries": 744,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "settings.account",
+    "inference_overlap": 744,
+    "inference_total": 744,
+    "inference_ratio": 1.0,
+    "exact": 744,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-settings-agent-loop/src/units/u153c/locales.rs",
+    "entries": 96,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "settings.agentLoop",
+    "inference_overlap": 96,
+    "inference_total": 96,
+    "inference_ratio": 1.0,
+    "exact": 96,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-settings-session-log/src/units/u152c/locales.rs",
+    "entries": 32,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "settings.sessionLog",
+    "inference_overlap": 32,
+    "inference_total": 32,
+    "inference_ratio": 1.0,
+    "exact": 32,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs",
+    "entries": 208,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "sidebarBrowser",
+    "inference_overlap": 208,
+    "inference_total": 208,
+    "inference_ratio": 1.0,
+    "exact": 208,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs",
+    "entries": 424,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "sidebarFiles",
+    "inference_overlap": 424,
+    "inference_total": 424,
+    "inference_ratio": 1.0,
+    "exact": 424,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs",
+    "entries": 304,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "sidebarRight",
+    "inference_overlap": 304,
+    "inference_total": 304,
+    "inference_ratio": 1.0,
+    "exact": 304,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs",
+    "entries": 264,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "sidebarTerminal",
+    "inference_overlap": 264,
+    "inference_total": 264,
+    "inference_ratio": 1.0,
+    "exact": 264,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-theme/src/units/u138a/locales.rs",
+    "entries": 200,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "settings.theme",
+    "inference_overlap": 200,
+    "inference_total": 200,
+    "inference_ratio": 1.0,
+    "exact": 200,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-user-questions/src/units/u123a/locales.rs",
+    "entries": 248,
+    "forms": [
+      "match"
+    ],
+    "inferred_namespace": "question",
+    "inference_overlap": 248,
+    "inference_total": 248,
+    "inference_ratio": 1.0,
+    "exact": 248,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-workflow-run/src/units/u156c/locales.rs",
+    "entries": 144,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "workflowRun",
+    "inference_overlap": 144,
+    "inference_total": 144,
+    "inference_ratio": 1.0,
+    "exact": 144,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-workspace/src/units/u163a/locales.rs",
+    "entries": 1040,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "workspace",
+    "inference_overlap": 1040,
+    "inference_total": 1040,
+    "inference_ratio": 1.0,
+    "exact": 1040,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  },
+  {
+    "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-workspace/src/units/u165a/locales.rs",
+    "entries": 1040,
+    "forms": [
+      "table"
+    ],
+    "inferred_namespace": "workspace",
+    "inference_overlap": 1040,
+    "inference_total": 1040,
+    "inference_ratio": 1.0,
+    "exact": 1040,
+    "changed": 0,
+    "extra_or_crosslocale": 0,
+    "absent_oracle_rows_for_represented_langs": 0,
+    "changed_examples": [],
+    "extra_examples": [],
+    "absent_examples": []
+  }
+]

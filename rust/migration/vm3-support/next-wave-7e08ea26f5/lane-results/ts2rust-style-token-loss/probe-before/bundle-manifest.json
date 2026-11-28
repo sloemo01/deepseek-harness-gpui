@@ -1,0 +1,19 @@
+{
+  "schema": "dsh-ts2rust-bundle-v2",
+  "lane": "probe-ui-approval",
+  "file_count": 3,
+  "files": [
+    "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+    "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+    "packages/client/ui-approval/src/client/ApprovalWarning.tsx"
+  ],
+  "ir": "ts2rust-ir.json",
+  "skeletons": [
+    "types.generated.rs",
+    "functions.generated.rs",
+    "components.generated.jsxmap",
+    "skeleton-index.json",
+    "type-conversion-notes.json"
+  ],
+  "fixtures": "fixtures.generated.json"
+}

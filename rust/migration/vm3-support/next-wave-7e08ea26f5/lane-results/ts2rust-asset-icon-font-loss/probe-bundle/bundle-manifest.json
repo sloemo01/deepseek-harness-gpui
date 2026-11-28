@@ -1,0 +1,25 @@
+{
+  "schema": "dsh-ts2rust-bundle-v3",
+  "lane": "asset-probe",
+  "file_count": 8,
+  "files": [
+    "apps/web/src/main.ts",
+    "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+    "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+    "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+    "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+    "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+    "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+    "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx"
+  ],
+  "ir": "ts2rust-ir.json",
+  "skeletons": [
+    "types.generated.rs",
+    "functions.generated.rs",
+    "components.generated.jsxmap",
+    "skeleton-index.json",
+    "type-conversion-notes.json"
+  ],
+  "fixtures": "fixtures.generated.json",
+  "assets": "assets.generated.json"
+}

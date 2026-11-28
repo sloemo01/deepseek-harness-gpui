@@ -1,0 +1,61 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(preference: ZoomPreference) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ZoomViewportProps.onPreference"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(zoom: number) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ZoomViewportProps.onRenderZoom"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'sidebarTerminal'> & InjectFace<TerminalBodyInjected>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "TerminalBodyProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ useTabInfo, useTerminal, useTheme, view, t }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "TerminalBody"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ state, model, visible, label, theme }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "TerminalScreen"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ state: TerminalViewState model: TerminalView visible: boolean label: string theme: ThemeSnapshot }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "TerminalScreen"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ api }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "Welcome"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ api: WelcomeApi }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "Welcome"
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ failed(message: string): Promise<void> ready(): Promise<{ injections: Parameters<typeof applyIndexInjections>[0]; streamBaseUrl: string }> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "DesktopBootGlobal.dshDesktopBoot"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "HeroFrameOwnerProps & { children: ReactNode }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "PixelWhaleProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ hero, children }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "PixelWhale"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "ChatSnapshot['nodes']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "observedInputs"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ readonly rpcIds: ReadonlySet<string>; readonly lastInputTurn: number | undefined }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "observedInputs"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "PendingSubmission | InboxState['next-step'][number]",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "PendingInput"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  useSession, useChat, useConversation, useSessions, renderSlot,\n  sessionId, openFile, openExternalLink, resolveFilePath, useContextMenu,\n  loadOlder, consumeOlder, loadThrough, loadImage, inspectCall, chatScroll, forkAt,\n  usePresentation, useProjection, useInteractionIds, dispatchInteraction, t, fileDrag,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "ChatView"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  message, busy, onClose, onRetry, t,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "FileOpenErrorDialog"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "{ message: string busy: boolean onClose: () => void onRetry: () => void t: ChatViewSlotProps['t'] }",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "FileOpenErrorDialog"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  state, account, openPlatformPage, update, complete, retry, t, locale, track, exiting = false,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "DesktopOnboarding"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ t, locale, heading, busy, funded, canRecharge, onContinue, onRecharge, onLater }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "OnboardingCreditStep"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "Pick<DesktopOnboardingProps, 't' | 'locale'> & { heading: RefObject<HTMLHeadingElement> busy: boolean funded: boolean canRecharge: boolean onContinue: () => void onRecharge: () => void onLater: () => void }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "OnboardingCreditStep"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ t, heading, busy, process, onSelect, onComplete }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "OnboardingProcessStep"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "Pick<DesktopOnboardingProps, 't'> & { heading: RefObject<HTMLHeadingElement> busy: boolean process: OnboardingProcess | null onSelect: (value: OnboardingProcess) => void onComplete: () => void }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "OnboardingProcessStep"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ t, heading, busy, purpose, onSelect, onContinue }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "OnboardingPurposeStep"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "Pick<DesktopOnboardingProps, 't'> & { heading: RefObject<HTMLHeadingElement> busy: boolean purpose: OnboardingPurpose | null onSelect: (value: OnboardingPurpose | null) => void onContinue: () => void }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "OnboardingPurposeStep"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ purpose, checked, t, onToggle }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "PurposeCard"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "{ purpose: 'office' | 'development' checked: boolean t: DesktopOnboardingProps['t'] onToggle: () => void }",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "PurposeCard"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ t, locale, heading, busy, onStart }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "OnboardingWelcomeStep"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "Pick<DesktopOnboardingProps, 't' | 'locale'> & { heading: RefObject<HTMLHeadingElement> busy: boolean onStart: () => void }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "OnboardingWelcomeStep"
+    }
+  ]
+}

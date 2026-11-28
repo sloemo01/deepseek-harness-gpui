@@ -1,0 +1,13 @@
+{
+  "oracle_viewbox": [
+    23.16,
+    17.04
+  ],
+  "rust_viewbox": [
+    23.16,
+    17.04
+  ],
+  "svg_exact": true,
+  "oracle_svg_sha256": "b165c1c86dbcef4faf579920db1af63b40b8ce2fb883a0798f5c751b8066fac9",
+  "rust_svg_sha256": "b165c1c86dbcef4faf579920db1af63b40b8ce2fb883a0798f5c751b8066fac9"
+}

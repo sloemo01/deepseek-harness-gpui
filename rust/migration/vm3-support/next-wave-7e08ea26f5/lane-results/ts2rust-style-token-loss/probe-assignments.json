@@ -1,0 +1,24 @@
+{
+  "lanes": [
+    {
+      "lane": "probe-ui-approval",
+      "packages": [
+        {
+          "source": "packages/client/ui-approval",
+          "files": [
+            "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+            "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+            "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+            "packages/client/ui-approval/src/client/ApprovalWarning.tsx"
+          ]
+        }
+      ],
+      "source_files": [
+        "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+        "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+        "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "packages/client/ui-approval/src/client/ApprovalWarning.tsx"
+      ]
+    }
+  ]
+}

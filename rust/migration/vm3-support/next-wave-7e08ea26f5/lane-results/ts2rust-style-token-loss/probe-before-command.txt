@@ -1,0 +1,3 @@
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/probe-before/ts2rust-ir.json: 3 files
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/probe-before: 0 interfaces, 0 enums, 0 aliases, 0 classes, 4 functions, 3 jsx roots, 2 type notes
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/probe-before: 3 source files, 1 oracle test files

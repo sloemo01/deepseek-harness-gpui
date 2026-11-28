@@ -1,0 +1,32 @@
+{
+  "summary": "Committed an isolated production fix that mounts the pre-existing native ModelsSettingsSection through the activated models_host adapter, removes the duplicate partial adapter, adds settings-mirror failure folding, remote-memory bounds, and pushed invalidation refresh. Static provider/catalog and locale checks pass; focused cargo checks pass. Mechanical UI conversion loss remains documented as a residual parity defect.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/models-settings-provider-catalog",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "Baseline 7e08ea26f5 left rust/crates/client/ui-settings-models/src/units/u155c/section.rs orphaned and mounted only a simplified models_settings_body from rust/apps/dsh-gpui/src/main.rs (fixed).",
+    "Baseline settings describe failures were not folded into the Models settings mirror with last-good-view retention, so error/loading settlement diverged from the oracle (fixed).",
+    "Baseline mounted path lacked the oracle pushed invalidation refresh path for settings, credentials, LLM adapter topology, and connection reset (fixed).",
+    "Provider-card and footer slot extensibility declared by the oracle and Rust binding constants is still not dispatched by the mounted GPUI section (residual).",
+    "The mounted GPUI section is a hand approximation rather than a TS2RUST-preserved conversion of ModelsSection.tsx/ModelsSection.module.css; exact mechanical conversion loss is documented in mechanical-parity-review.md (residual)."
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs: declared mod models_host, constructed Entity<ModelsSettingsSection>, mounted it for the models settings route, and extracted reusable host_ready.",
+    "rust/apps/dsh-gpui/src/models_host.rs: activated the existing Host adapter, preserved typed Remote refusals, bounded remote JSON memory, folded settings answers into the mirror, added $events invalidation refresh, and added focused unit tests.",
+    "rust/apps/dsh-gpui/src/settings_integrations.rs: removed the duplicate partial NativeModelsHost/NativeSettingsSchema implementation while retaining unrelated settings integrations."
+  ],
+  "branch": "vm3rem2/models-settings-provider-catalog",
+  "commit": "0fc8654654e2a6d9b0f950fc36427b8d9f1635e9",
+  "validation": [
+    "cargo fmt --check -- apps/dsh-gpui/src/main.rs apps/dsh-gpui/src/models_host.rs apps/dsh-gpui/src/settings_integrations.rs plus git diff --check: FMT_AND_DIFF_CHECK_OK.",
+    "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-models-settings-provider-catalog-target cargo check -p dsh-gpui: exit 0; artifact cargo-check-dsh-gpui.log/.exit.",
+    "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-models-settings-provider-catalog-target cargo check -p dsh-gpui --tests: exit 0; artifact cargo-check-dsh-gpui-tests.log/.exit.",
+    "Static provider comparison: 42/42 providers, exact order, NVIDIA present with 20 chat models; artifact provider-catalog-verification.txt.",
+    "Static locale comparison: 173/173 oracle keys, no missing/extra keys, exact order; artifact locale-key-verification.txt.",
+    "/tmp/dsh2-models-settings-provider-catalog-target removed and verified absent after validation."
+  ],
+  "blockers": [
+    "A direct cargo test execution attempt could not complete because the shared VM disk filled while compiling the broad GPUI test dependency graph; the new tests are typechecked but not executed.",
+    "No runtime GUI/interactive visual validation was performed on the shared VM.",
+    "Full mechanical TS2RUST parity requires centrally owned GPUI slot/composition and component-conversion seams; this lane did not invent a parallel architecture."
+  ]
+}

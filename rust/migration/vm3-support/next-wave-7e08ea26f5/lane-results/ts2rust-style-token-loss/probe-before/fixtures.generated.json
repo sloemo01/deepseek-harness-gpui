@@ -1,0 +1,58 @@
+{
+  "schema": "dsh-ts2rust-fixture-candidates-v1",
+  "packages": [
+    {
+      "package": "packages/client/ui-approval",
+      "testFileCount": 1,
+      "testFiles": [
+        {
+          "path": "packages/client/ui-approval/tests/ui-approval.client.spec.tsx",
+          "lines": 726,
+          "bytes": 32629,
+          "sha256": "220640e36af3e2e78ea5371c684fd0acafd4d4430cf88f0d204f9ac2cbb863b0",
+          "testNames": [
+            "ApprovalPanel",
+            "PendingApproval",
+            "approval Remote Event consumer",
+            "declares its service edges and keeps the Host half inert",
+            "delegates an active request when its interaction domain unloads",
+            "delegates an event that has no Agent scope",
+            "dismisses hover-open risks when focus moves elsewhere without taking focus on open",
+            "dismisses pointer-focused risk details when the pointer leaves",
+            "does not settle an aborted request or let its late rejection unlock its replacement",
+            "ignores repeated Escape and restores focus when dismissing focused risk details",
+            "ignores unowned input, modified keys, repeats and IME candidate keys",
+            "keeps risk details open for keyboard focus and closes when focus leaves",
+            "keeps risk details readable across the pointer gap and after a touch tap",
+            "keeps the audit reason intact and follows the UI language for presentation copy",
+            "leaves Escape to composition and dismisses risk details when a modal takes focus",
+            "leaves button Enter to its native click and rejects from the reject button",
+            "locks keyboard and click submissions synchronously while the answer is pending",
+            "opens and dismisses risk details without answering the approval",
+            "package entries",
+            "propagates request cancellation after removing the pending object",
+            "publishes a scoped request without optional request metadata",
+            "publishes one scoped takeover, returns the answer, and keeps stable registrations",
+            "re-enables actions when answering fails",
+            "rejects an unanswered request explicitly without an AbortSignal",
+            "rejects with an already-aborted signal reason",
+            "removes stable registrations with the plugin lifetime",
+            "renders correlated detail and returns allow-once",
+            "renders fallback copy without detail and returns rejection",
+            "resolves once, removes its abort listener, and ignores later abort cleanup",
+            "uses a stable fallback when an abort signal supplies no reason",
+            "wraps a non-Error answer settlement failure with its cause"
+          ],
+          "expectCount": 129
+        }
+      ],
+      "fixtureUse": "oracle candidates; execute or transliterate each behavior fixture during the owning Rust conversion lane"
+    }
+  ],
+  "totals": {
+    "packages": 1,
+    "packagesWithTests": 1,
+    "testFiles": 1,
+    "testNames": 31
+  }
+}

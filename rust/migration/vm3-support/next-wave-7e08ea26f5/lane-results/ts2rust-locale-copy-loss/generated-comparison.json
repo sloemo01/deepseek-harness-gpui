@@ -1,0 +1,34 @@
+{
+  "file": "/Users/devin/dsh-main-7e08/rust/crates/ui-prelude/src/generated/locales.rs",
+  "rows": 25224,
+  "unique_rows": 25224,
+  "namespaces": 66,
+  "oracle_rows": 25224,
+  "oracle_namespaces": 66,
+  "missing_rows": 0,
+  "extra_rows": 0,
+  "changed_rows": 0,
+  "missing_namespaces": [],
+  "extra_namespaces": [],
+  "duplicate_rows": 0,
+  "missing_examples": [],
+  "extra_examples": [],
+  "changed_examples": []
+}
+{
+  "file": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-core/src/locale/generated.rs",
+  "rows": 25224,
+  "unique_rows": 25224,
+  "namespaces": 66,
+  "oracle_rows": 25224,
+  "oracle_namespaces": 66,
+  "missing_rows": 0,
+  "extra_rows": 0,
+  "changed_rows": 0,
+  "missing_namespaces": [],
+  "extra_namespaces": [],
+  "duplicate_rows": 0,
+  "missing_examples": [],
+  "extra_examples": [],
+  "changed_examples": []
+}

@@ -1,0 +1,37 @@
+{
+  "summary": "Partial verify-and-fix lane. Confirmed the preset register was partly stale because the baseline already mounted the real preset settings section, but confirmed and fixed concrete object-wire transport, blank-session activation sync, Plugins settings order/navigation inversion, missing plugin lifecycle mounting, and missing plugin event streaming. Commit 2407901fab78d8a937668bf5ebd7d81fe2e2052e is local on vm3rem2/preset-plugin-settings-parity. The mounted plugin UI remains a hand-approximated GPUI surface rather than a faithful TS2RUST/oracle JSX conversion, so material parity defects remain and are documented exactly in README.md and evidence.md.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/preset-plugin-settings-parity",
+  "status": "partial",
+  "defects_confirmed": [
+    "SMP-006/PPM-012 behavioral: baseline GPUI did not compile or mount the plugin lifecycle surface, did not stream plugin-manager Host events, and treated Settings -> Plugins as a normal static section instead of close-settings/open-global-panel navigation.",
+    "SMP-006 ordering: Rust static settings manifest used Plugins order 30 while oracle ui-plugin-manager uses order 15.",
+    "PPM-010 transport/persistence: NativeAgentPresetsRemote and NativeSettingsUpdateRemote sent positional arrays even though the Typert gateway requires one plain-object args object and oracle signatures are object-shaped.",
+    "PPM-010 activation: making a preset default did not capture/sync the retained blank session as oracle captureBlankSessionSync does.",
+    "Residual PPM-010 parity: conversation hero seat, session header label, plugins.add.actions create-plugin item, and creator-draft flow are still absent from GPUI.",
+    "Residual PPM-012 parity: plugin install inspection/confirmation, grouped progress/recovery/cancellation semantics, detail/version/config/slot UI, refresh toast, and pluginNavigation behavior remain incomplete.",
+    "Mechanical conversion-loss defect: rust/apps/dsh-gpui/src/plugin_manager.rs is a hand-approximated GPUI UI, not a faithful conversion of oracle PluginManagerPage.tsx/CSS/locale/slot structure; exact residual seam documented in evidence.md."
+  ],
+  "fixes_made": [
+    "Added object-shaped Host RPC transport helpers and rewired agentPresets/list/read/select plus settings/update to exact object args in rust/apps/dsh-gpui/src/settings_integrations.rs and main.rs.",
+    "Added authenticated /api/remote.mux $events websocket forwarding for plugin-manager events and settings/document-updated in rust/apps/dsh-gpui/src/main.rs:666-740.",
+    "Compiled, constructed, mounted, refreshed, and event-routed PluginManagerSurface in rust/apps/dsh-gpui/src/main.rs and plugin_manager.rs.",
+    "Implemented oracle navigation inversion for Settings -> Plugins: close Settings, open/select global plugins sidebar panel, refresh inventory in main.rs:2116-2151.",
+    "Mounted the plugin surface in the global conversation panel at main.rs:5744-5753.",
+    "Implemented blank-session agent-preset selection after making a default in main.rs:1177-1221.",
+    "Corrected static Plugins settings order from 30 to oracle 15 in rust/crates/client/web/src/units/u143c/composition.rs:526.",
+    "Improved install result settlement to parse application/pendingBuilds, distinguish failure/cancel/restart/applied outcomes, clear settled requests, and refresh inventory in plugin_manager.rs:190-224."
+  ],
+  "branch": "vm3rem2/preset-plugin-settings-parity",
+  "commit": "2407901fab78d8a937668bf5ebd7d81fe2e2052e",
+  "validation": [
+    "PASS: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-preset-plugin-settings-parity-target cargo check -p dsh-gpui (see cargo-check-final.log)",
+    "PASS: cargo fmt --check (see cargo-fmt-check.log)",
+    "PASS: git diff --check before commit",
+    "BLOCKED-BY-BASELINE: CARGO_INCREMENTAL=0 cargo test -p dsh-client-web --lib could not compile because baseline rust/crates/client/web/src/webclient/app.rs defines mod tests twice at lines 161 and 233; same duplication exists in 7e08ea26f5 (see cargo-test-client-web.log)",
+    "CLEANUP: /tmp/dsh2-preset-plugin-settings-parity-target deleted; no broad full-repo build run"
+  ],
+  "blockers": [
+    "Focused dsh-client-web test binary is blocked by a pre-existing duplicate mod tests definition in rust/crates/client/web/src/webclient/app.rs, unrelated to this lane.",
+    "Full faithful plugin UI parity requires centrally owned slot/layout/module/composition seams; this lane did not duplicate that architecture. The exact residual seam is documented in README.md and evidence.md."
+  ]
+}

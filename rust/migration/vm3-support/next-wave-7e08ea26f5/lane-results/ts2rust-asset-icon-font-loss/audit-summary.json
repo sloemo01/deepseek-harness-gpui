@@ -1,0 +1,90 @@
+{
+  "historical_pipeline": {
+    "ir_bundles_scanned": 234,
+    "bundles_with_direct_asset_or_stylesheet_imports": 69,
+    "direct_asset_import_rows_preserved_as_text_only": 1,
+    "stylesheet_import_rows_whose_url_inputs_were_not_extracted": 244,
+    "asset_manifest_files_in_current_main": 0
+  },
+  "production_asset_byte_comparison": {
+    "mapped_pairs": 25,
+    "exact_pairs": 25,
+    "exact_ratio": 1.0,
+    "mismatches": []
+  },
+  "generated_icon_comparison": {
+    "oracle_icon_entries": 106,
+    "rust_icon_entries": 106,
+    "coverage_ratio": 1.0,
+    "exact_entries": 106,
+    "exact_ratio": 1.0,
+    "missing": [],
+    "extra": [],
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "fish_logo_comparison": {
+    "oracle_viewbox": [
+      23.16,
+      17.04
+    ],
+    "rust_viewbox": [
+      23.16,
+      17.04
+    ],
+    "svg_exact": true,
+    "oracle_svg_sha256": "b165c1c86dbcef4faf579920db1af63b40b8ce2fb883a0798f5c751b8066fac9",
+    "rust_svg_sha256": "b165c1c86dbcef4faf579920db1af63b40b8ce2fb883a0798f5c751b8066fac9"
+  },
+  "fixed_pipeline_probe": {
+    "totals": {
+      "references": 19,
+      "resolvedReferences": 19,
+      "unresolvedReferences": 0,
+      "referenceResolutionRatio": 1.0,
+      "styleInputs": 8,
+      "resolvedStyleInputs": 8,
+      "styleInputResolutionRatio": 1.0,
+      "uniqueResolvedAssets": 19,
+      "packageAssetInventory": 27,
+      "packageInventoryReferenced": 19,
+      "packageInventoryReferencedRatio": 0.7037037037037037
+    },
+    "font_references_resolved": [
+      "packages/client/ui-theme/src/styles/montserrat-light.woff2",
+      "packages/client/ui-theme/src/styles/montserrat-medium.woff2",
+      "packages/client/ui-theme/src/styles/montserrat-regular.woff2"
+    ],
+    "css_url_examples": [
+      {
+        "stylesheet": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+        "url": "../assets/running-whale@2x.png",
+        "resolved": "packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+        "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3"
+      },
+      {
+        "stylesheet": "packages/client/ui-theme/src/styles/brand-font.css",
+        "url": "./montserrat-light.woff2",
+        "resolved": "packages/client/ui-theme/src/styles/montserrat-light.woff2",
+        "sha256": "da25f1327eb1dcc70c193897b5d7e00d31821d9518c0a49e073ff50d97a3f10a"
+      },
+      {
+        "stylesheet": "packages/client/ui-theme/src/styles/brand-font.css",
+        "url": "./montserrat-regular.woff2",
+        "resolved": "packages/client/ui-theme/src/styles/montserrat-regular.woff2",
+        "sha256": "0f4a15e29a9535af580a64db967929a8d6b202fad9a467be390619a591d2c4c5"
+      },
+      {
+        "stylesheet": "packages/client/ui-theme/src/styles/brand-font.css",
+        "url": "./montserrat-medium.woff2",
+        "resolved": "packages/client/ui-theme/src/styles/montserrat-medium.woff2",
+        "sha256": "8a81ca6f05cb6831d5487e4b287ce5a625a718c39226b736f155900adc394166"
+      }
+    ]
+  },
+  "commands": {
+    "baseline": "python3 /Users/devin/dsh-main-7e08/rust/tools/ts2rust_bundle.py --assignments probe-assignments.json --lane asset-probe --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/dsh-main-7e08 --out baseline-probe-bundle",
+    "fixed": "python3 /Users/devin/dsh2-lane-ts2rust-asset-icon-font-loss/rust/tools/ts2rust_bundle.py --assignments probe-assignments.json --lane asset-probe --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/dsh2-lane-ts2rust-asset-icon-font-loss --out probe-bundle",
+    "validation": "python3 -m py_compile rust/tools/ts2rust_bundle.py; node --check rust/tools/ts2rust-skeleton.mjs; git diff --check; deterministic rerun hash comparison"
+  }
+}

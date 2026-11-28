@@ -1,7 +1,7 @@
 {
-  "summary": "Implemented GPUI session-control projection transport, composer StatsPills/ContextMeter consumption, and token-meter registration adapter; validation partially blocked by shared VM disk exhaustion.",
+  "summary": "Implemented GPUI session-control projection transport, composer StatsPills/ContextMeter consumption, and token-meter registration adapter; validation partially blocked by shared VM disk exhaustion. Parent validation found and fixed a compile-time session-control ownership defect in the initial lane commit; final branch compiles.",
   "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/stats-projection-wiring",
-  "status": "partial",
+  "status": "fix-committed",
   "defects_confirmed": [
     "SP-001 production composer StatsPills wiring absent",
     "SP-002 production ContextMeter wiring absent",
@@ -14,15 +14,16 @@
     "register_token_meter_projections composition adapter in rust/crates/llm/token-meter/src/lib.rs"
   ],
   "branch": "vm3rem2/stats-projection-wiring",
-  "commit": "99ae1184728fd78692029e2625771856c7535d5e",
+  "commit": "65a3ea122bd2a5a1668f8bc47b14e36d63d29d9f",
   "validation": [
     "git diff --check passed",
     "rustfmt --edition 2024 parsed/formatted touched files",
     "cargo check attempts failed due No space left on device before crate typecheck",
-    "temporary cargo target removed"
+    "temporary cargo target removed",
+    "parent follow-up: fixed NativeSessionControl ownership across session switches; CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui passed in 49.01s",
+    "final branch commit 65a3ea122bd2a5a1668f8bc47b14e36d63d29d9f pushed to vm3rem2/stats-projection-wiring"
   ],
   "blockers": [
-    "shared VM disk exhaustion prevented focused cargo typecheck/tests",
     "Web backend host projection runtime composition remains centrally owned residual seam"
   ]
 }

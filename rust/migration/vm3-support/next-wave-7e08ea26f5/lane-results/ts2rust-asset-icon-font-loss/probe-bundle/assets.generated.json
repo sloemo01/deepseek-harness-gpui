@@ -1,0 +1,912 @@
+{
+  "schema": "dsh-ts2rust-asset-manifest-v1",
+  "lane": "asset-probe",
+  "referenceModel": "TypeScript asset imports plus url() inputs in stylesheets imported by extracted TypeScript sources; unresolved inputs remain explicit rows",
+  "references": [
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+      "specifier": "./assets/onboarding-recharge.webp",
+      "path": "./assets/onboarding-recharge.webp",
+      "suffix": "",
+      "binding": "art",
+      "typeOnly": false,
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge.webp",
+      "bytes": 182360,
+      "sha256": "daf860072838c7a523fe9fa26d38410704dc77b256710044a8911f43233f73b0"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+      "specifier": "./assets/onboarding-welcome.webp",
+      "path": "./assets/onboarding-welcome.webp",
+      "suffix": "",
+      "binding": "art",
+      "typeOnly": false,
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome.webp",
+      "bytes": 415118,
+      "sha256": "dab00cd6076c7b59461977d95a41fcb3fe4862351bf628bbd362364d32dd048c"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+      "specifier": "./assets/onboarding-recharge-dark.webp",
+      "path": "./assets/onboarding-recharge-dark.webp",
+      "suffix": "",
+      "binding": "artDark",
+      "typeOnly": false,
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge-dark.webp",
+      "bytes": 206786,
+      "sha256": "4f15ead19e6dd0ab11e0c18e714100d93165e918bc5dff295768df990b867906"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+      "specifier": "./assets/onboarding-welcome-dark.webp",
+      "path": "./assets/onboarding-welcome-dark.webp",
+      "suffix": "",
+      "binding": "artDark",
+      "typeOnly": false,
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome-dark.webp",
+      "bytes": 408088,
+      "sha256": "de8464ad8be38ad86fcf216d349feae85631595d51771adec6925e2372316f5c"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+      "specifier": "./assets/onboarding-recharge-zh.webp",
+      "path": "./assets/onboarding-recharge-zh.webp",
+      "suffix": "",
+      "binding": "artZh",
+      "typeOnly": false,
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge-zh.webp",
+      "bytes": 180360,
+      "sha256": "a0b69c96f77d2fa17ce389138ff8f81440a763276797ded26a00f25b9225a46f"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+      "specifier": "./assets/onboarding-welcome-zh.webp",
+      "path": "./assets/onboarding-welcome-zh.webp",
+      "suffix": "",
+      "binding": "artZh",
+      "typeOnly": false,
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome-zh.webp",
+      "bytes": 392680,
+      "sha256": "1c9c7a7f6c05c24130d68659bd6d94e244a8463f71acc19c3343ab77e25ca56b"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+      "specifier": "./assets/onboarding-recharge-zh-dark.webp",
+      "path": "./assets/onboarding-recharge-zh-dark.webp",
+      "suffix": "",
+      "binding": "artZhDark",
+      "typeOnly": false,
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge-zh-dark.webp",
+      "bytes": 224762,
+      "sha256": "d478f72fd6164dfdf1b5b6075de13da8d9a4c25c1ebe93a6551cf9f3dedb6e3e"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+      "specifier": "./assets/onboarding-welcome-zh-dark.webp",
+      "path": "./assets/onboarding-welcome-zh-dark.webp",
+      "suffix": "",
+      "binding": "artZhDark",
+      "typeOnly": false,
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome-zh-dark.webp",
+      "bytes": 390100,
+      "sha256": "1e255fc10c7266954b462aef7dc40d9bc46c77aba1cb66dfd104426ef89e7504"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+      "specifier": "../assets/breach-atlas.webp",
+      "path": "../assets/breach-atlas.webp",
+      "suffix": "",
+      "binding": "atlasUrl",
+      "typeOnly": false,
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "status": "resolved",
+      "resolved": "packages/client/ui-brand-official/src/client/assets/breach-atlas.webp",
+      "bytes": 189208,
+      "sha256": "6ab7c778b7085b0248525bd5640933eee2891c836ba33129a1bd6bbae80eaf63"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+      "specifier": "./assets/onboarding-back.svg",
+      "path": "./assets/onboarding-back.svg",
+      "suffix": "",
+      "binding": "backIcon",
+      "typeOnly": false,
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-back.svg",
+      "bytes": 335,
+      "sha256": "562dea9117caa889ee6a6000b7f81ea201f26cd92b7d4c2afa6a07dbb8aa63d7"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+      "specifier": "./assets/onboarding-code.svg",
+      "path": "./assets/onboarding-code.svg",
+      "suffix": "",
+      "binding": "codeIcon",
+      "typeOnly": false,
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-code.svg",
+      "bytes": 476,
+      "sha256": "be96f41f767e713afec0ef2c8d085ad490fcbf1cf9d6ffb2ad25437f290acb4d"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+      "specifier": "./assets/onboarding-compact.svg",
+      "path": "./assets/onboarding-compact.svg",
+      "suffix": "",
+      "binding": "compactIcon",
+      "typeOnly": false,
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-compact.svg",
+      "bytes": 527,
+      "sha256": "7f0f539ff66f504cf4f1e546a4d6f4ce7b6d33b2c3f5f3bdf5ad06d0b3f198b6"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+      "specifier": "./assets/onboarding-detailed.svg",
+      "path": "./assets/onboarding-detailed.svg",
+      "suffix": "",
+      "binding": "detailedIcon",
+      "typeOnly": false,
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-detailed.svg",
+      "bytes": 640,
+      "sha256": "b2a7183d59e52758bc05a993a51823d2b1b928d9b399d14987a2a6aa9f720c43"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+      "specifier": "./assets/onboarding-office.svg",
+      "path": "./assets/onboarding-office.svg",
+      "suffix": "",
+      "binding": "officeIcon",
+      "typeOnly": false,
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-office.svg",
+      "bytes": 872,
+      "sha256": "a990a624188feb0f66e05fa2d31c46c50ce5769cc0a8d39be220f01f6fe531b8"
+    },
+    {
+      "kind": "import",
+      "source": "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+      "specifier": "./assets/onboarding-standard.svg",
+      "path": "./assets/onboarding-standard.svg",
+      "suffix": "",
+      "binding": "standardIcon",
+      "typeOnly": false,
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/assets/onboarding-standard.svg",
+      "bytes": 871,
+      "sha256": "e2bc52463af6a23c1fa8263703b284566a93538e7727ae6193cbc68ce737b22f"
+    },
+    {
+      "kind": "css-url",
+      "source": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "stylesheet": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+      "url": "../assets/running-whale@2x.png",
+      "path": "../assets/running-whale@2x.png",
+      "suffix": "",
+      "extension": ".png",
+      "mediaType": "image/png",
+      "cssOffset": 11749,
+      "status": "resolved",
+      "resolved": "packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+      "bytes": 21631,
+      "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3"
+    },
+    {
+      "kind": "css-url",
+      "source": "apps/web/src/main.ts",
+      "stylesheet": "packages/client/ui-theme/src/styles/brand-font.css",
+      "url": "./montserrat-light.woff2",
+      "path": "./montserrat-light.woff2",
+      "suffix": "",
+      "extension": ".woff2",
+      "mediaType": "font/woff2",
+      "cssOffset": 341,
+      "status": "resolved",
+      "resolved": "packages/client/ui-theme/src/styles/montserrat-light.woff2",
+      "bytes": 61548,
+      "sha256": "da25f1327eb1dcc70c193897b5d7e00d31821d9518c0a49e073ff50d97a3f10a"
+    },
+    {
+      "kind": "css-url",
+      "source": "apps/web/src/main.ts",
+      "stylesheet": "packages/client/ui-theme/src/styles/brand-font.css",
+      "url": "./montserrat-regular.woff2",
+      "path": "./montserrat-regular.woff2",
+      "suffix": "",
+      "extension": ".woff2",
+      "mediaType": "font/woff2",
+      "cssOffset": 176,
+      "status": "resolved",
+      "resolved": "packages/client/ui-theme/src/styles/montserrat-regular.woff2",
+      "bytes": 62008,
+      "sha256": "0f4a15e29a9535af580a64db967929a8d6b202fad9a467be390619a591d2c4c5"
+    },
+    {
+      "kind": "css-url",
+      "source": "apps/web/src/main.ts",
+      "stylesheet": "packages/client/ui-theme/src/styles/brand-font.css",
+      "url": "./montserrat-medium.woff2",
+      "path": "./montserrat-medium.woff2",
+      "suffix": "",
+      "extension": ".woff2",
+      "mediaType": "font/woff2",
+      "cssOffset": 504,
+      "status": "resolved",
+      "resolved": "packages/client/ui-theme/src/styles/montserrat-medium.woff2",
+      "bytes": 62148,
+      "sha256": "8a81ca6f05cb6831d5487e4b287ce5a625a718c39226b736f155900adc394166"
+    }
+  ],
+  "styleInputs": [
+    {
+      "source": "apps/web/src/main.ts",
+      "specifier": "@deepseek-ai/dsh-client-ui-theme/brand-font.css",
+      "path": "@deepseek-ai/dsh-client-ui-theme/brand-font.css",
+      "suffix": "",
+      "binding": null,
+      "status": "resolved",
+      "resolved": "packages/client/ui-theme/src/styles/brand-font.css",
+      "bytes": 554,
+      "sha256": "d0733ee69620e686561800ac788e54fc0bb9e02af5294c8b6f74c109132210cf"
+    },
+    {
+      "source": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+      "specifier": "./PixelWhale.module.css",
+      "path": "./PixelWhale.module.css",
+      "suffix": "",
+      "binding": "css",
+      "status": "resolved",
+      "resolved": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.module.css",
+      "bytes": 565,
+      "sha256": "92535bfde8b106067882546543d0c542a8facec5f04da65314c612de3e9621a8"
+    },
+    {
+      "source": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "specifier": "./ChatView.module.css",
+      "path": "./ChatView.module.css",
+      "suffix": "",
+      "binding": "css",
+      "status": "resolved",
+      "resolved": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+      "bytes": 16304,
+      "sha256": "0f570fdf50320cef36030b2baa74fe1b1d3af6052a81831b0a5eefd5cf411e8e"
+    },
+    {
+      "source": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+      "specifier": "./DesktopOnboarding.module.css",
+      "path": "./DesktopOnboarding.module.css",
+      "suffix": "",
+      "binding": "css",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css",
+      "bytes": 12079,
+      "sha256": "6cc1398a58cadf21f3627fa70752ec59788218a85351bfcf86b87995b6d66c75"
+    },
+    {
+      "source": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+      "specifier": "./DesktopOnboarding.module.css",
+      "path": "./DesktopOnboarding.module.css",
+      "suffix": "",
+      "binding": "css",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css",
+      "bytes": 12079,
+      "sha256": "6cc1398a58cadf21f3627fa70752ec59788218a85351bfcf86b87995b6d66c75"
+    },
+    {
+      "source": "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+      "specifier": "./DesktopOnboarding.module.css",
+      "path": "./DesktopOnboarding.module.css",
+      "suffix": "",
+      "binding": "css",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css",
+      "bytes": 12079,
+      "sha256": "6cc1398a58cadf21f3627fa70752ec59788218a85351bfcf86b87995b6d66c75"
+    },
+    {
+      "source": "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+      "specifier": "./DesktopOnboarding.module.css",
+      "path": "./DesktopOnboarding.module.css",
+      "suffix": "",
+      "binding": "css",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css",
+      "bytes": 12079,
+      "sha256": "6cc1398a58cadf21f3627fa70752ec59788218a85351bfcf86b87995b6d66c75"
+    },
+    {
+      "source": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+      "specifier": "./DesktopOnboarding.module.css",
+      "path": "./DesktopOnboarding.module.css",
+      "suffix": "",
+      "binding": "css",
+      "status": "resolved",
+      "resolved": "packages/client/ui-settings-account/src/client/DesktopOnboarding.module.css",
+      "bytes": 12079,
+      "sha256": "6cc1398a58cadf21f3627fa70752ec59788218a85351bfcf86b87995b6d66c75"
+    }
+  ],
+  "assets": [
+    {
+      "path": "packages/client/ui-brand-official/src/client/assets/breach-atlas.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 189208,
+      "sha256": "6ab7c778b7085b0248525bd5640933eee2891c836ba33129a1bd6bbae80eaf63",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+          "specifier": "../assets/breach-atlas.webp"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+      "extension": ".png",
+      "mediaType": "image/png",
+      "bytes": 21631,
+      "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+      "referencedBy": [
+        {
+          "kind": "css-url",
+          "source": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "stylesheet": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+          "url": "../assets/running-whale@2x.png"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-back.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 335,
+      "sha256": "562dea9117caa889ee6a6000b7f81ea201f26cd92b7d4c2afa6a07dbb8aa63d7",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+          "specifier": "./assets/onboarding-back.svg"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-code.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 476,
+      "sha256": "be96f41f767e713afec0ef2c8d085ad490fcbf1cf9d6ffb2ad25437f290acb4d",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+          "specifier": "./assets/onboarding-code.svg"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-compact.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 527,
+      "sha256": "7f0f539ff66f504cf4f1e546a4d6f4ce7b6d33b2c3f5f3bdf5ad06d0b3f198b6",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+          "specifier": "./assets/onboarding-compact.svg"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-detailed.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 640,
+      "sha256": "b2a7183d59e52758bc05a993a51823d2b1b928d9b399d14987a2a6aa9f720c43",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+          "specifier": "./assets/onboarding-detailed.svg"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-office.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 872,
+      "sha256": "a990a624188feb0f66e05fa2d31c46c50ce5769cc0a8d39be220f01f6fe531b8",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+          "specifier": "./assets/onboarding-office.svg"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge-dark.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 206786,
+      "sha256": "4f15ead19e6dd0ab11e0c18e714100d93165e918bc5dff295768df990b867906",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+          "specifier": "./assets/onboarding-recharge-dark.webp"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge-zh-dark.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 224762,
+      "sha256": "d478f72fd6164dfdf1b5b6075de13da8d9a4c25c1ebe93a6551cf9f3dedb6e3e",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+          "specifier": "./assets/onboarding-recharge-zh-dark.webp"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge-zh.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 180360,
+      "sha256": "a0b69c96f77d2fa17ce389138ff8f81440a763276797ded26a00f25b9225a46f",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+          "specifier": "./assets/onboarding-recharge-zh.webp"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 182360,
+      "sha256": "daf860072838c7a523fe9fa26d38410704dc77b256710044a8911f43233f73b0",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+          "specifier": "./assets/onboarding-recharge.webp"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-standard.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 871,
+      "sha256": "e2bc52463af6a23c1fa8263703b284566a93538e7727ae6193cbc68ce737b22f",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+          "specifier": "./assets/onboarding-standard.svg"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome-dark.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 408088,
+      "sha256": "de8464ad8be38ad86fcf216d349feae85631595d51771adec6925e2372316f5c",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+          "specifier": "./assets/onboarding-welcome-dark.webp"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome-zh-dark.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 390100,
+      "sha256": "1e255fc10c7266954b462aef7dc40d9bc46c77aba1cb66dfd104426ef89e7504",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+          "specifier": "./assets/onboarding-welcome-zh-dark.webp"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome-zh.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 392680,
+      "sha256": "1c9c7a7f6c05c24130d68659bd6d94e244a8463f71acc19c3343ab77e25ca56b",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+          "specifier": "./assets/onboarding-welcome-zh.webp"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 415118,
+      "sha256": "dab00cd6076c7b59461977d95a41fcb3fe4862351bf628bbd362364d32dd048c",
+      "referencedBy": [
+        {
+          "kind": "import",
+          "source": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+          "specifier": "./assets/onboarding-welcome.webp"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-theme/src/styles/montserrat-light.woff2",
+      "extension": ".woff2",
+      "mediaType": "font/woff2",
+      "bytes": 61548,
+      "sha256": "da25f1327eb1dcc70c193897b5d7e00d31821d9518c0a49e073ff50d97a3f10a",
+      "referencedBy": [
+        {
+          "kind": "css-url",
+          "source": "apps/web/src/main.ts",
+          "stylesheet": "packages/client/ui-theme/src/styles/brand-font.css",
+          "url": "./montserrat-light.woff2"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-theme/src/styles/montserrat-medium.woff2",
+      "extension": ".woff2",
+      "mediaType": "font/woff2",
+      "bytes": 62148,
+      "sha256": "8a81ca6f05cb6831d5487e4b287ce5a625a718c39226b736f155900adc394166",
+      "referencedBy": [
+        {
+          "kind": "css-url",
+          "source": "apps/web/src/main.ts",
+          "stylesheet": "packages/client/ui-theme/src/styles/brand-font.css",
+          "url": "./montserrat-medium.woff2"
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-theme/src/styles/montserrat-regular.woff2",
+      "extension": ".woff2",
+      "mediaType": "font/woff2",
+      "bytes": 62008,
+      "sha256": "0f4a15e29a9535af580a64db967929a8d6b202fad9a467be390619a591d2c4c5",
+      "referencedBy": [
+        {
+          "kind": "css-url",
+          "source": "apps/web/src/main.ts",
+          "stylesheet": "packages/client/ui-theme/src/styles/brand-font.css",
+          "url": "./montserrat-regular.woff2"
+        }
+      ]
+    }
+  ],
+  "packageAssetInventory": [
+    {
+      "package": "apps/web",
+      "path": "apps/web/public/apple-touch-icon.png",
+      "extension": ".png",
+      "mediaType": "image/png",
+      "bytes": 19258,
+      "sha256": "30a68c6871fc3974968cd285c63c42ddc80aa0e4d37a349cb4dbe824fa52ab92",
+      "referenced": false
+    },
+    {
+      "package": "apps/web",
+      "path": "apps/web/public/favicon-dark.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3634,
+      "sha256": "dde7db781f41e7aeb4709ff5485af2bdcf7f4b4ea81b4500cfd5df44efdbd817",
+      "referenced": false
+    },
+    {
+      "package": "apps/web",
+      "path": "apps/web/public/favicon.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3634,
+      "sha256": "9e983b4f649c25c6ca0623a50be1a6e705fd8f49f756638b980fa13b40575ab6",
+      "referenced": false
+    },
+    {
+      "package": "apps/web",
+      "path": "apps/web/public/icon-192.png",
+      "extension": ".png",
+      "mediaType": "image/png",
+      "bytes": 23611,
+      "sha256": "1c9743b57541af97dc3ebaa88292bd681f89933917190860650b95bcffef4d1f",
+      "referenced": false
+    },
+    {
+      "package": "apps/web",
+      "path": "apps/web/public/icon-512.png",
+      "extension": ".png",
+      "mediaType": "image/png",
+      "bytes": 86398,
+      "sha256": "8249e7d2dc370d9a7cfb3cd10da4c90aa33b62f8b60045d54c8e7a44e1c3e375",
+      "referenced": false
+    },
+    {
+      "package": "apps/web",
+      "path": "apps/web/public/icon-maskable-512.png",
+      "extension": ".png",
+      "mediaType": "image/png",
+      "bytes": 66105,
+      "sha256": "0b80994078a417bf33370e6c4e5b6174313bbece29ce7f3e8c6dc538d6ec46eb",
+      "referenced": false
+    },
+    {
+      "package": "apps/web",
+      "path": "apps/web/tests/fixtures/plugins/fixture-bundle/fallback-icon.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 122,
+      "sha256": "49059d1fd689fb3da212b0e57318780145d9858918e6124334a0ccb37af00ad8",
+      "referenced": false
+    },
+    {
+      "package": "apps/web",
+      "path": "apps/web/tests/fixtures/plugins/fixture-bundle/icon.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 138,
+      "sha256": "3ec7165e994c0821148d1c758b2f204854f46432beb892e46c5b9d2d9084f1fc",
+      "referenced": false
+    },
+    {
+      "package": "packages/client/ui-brand-official",
+      "path": "packages/client/ui-brand-official/src/client/assets/breach-atlas.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 189208,
+      "sha256": "6ab7c778b7085b0248525bd5640933eee2891c836ba33129a1bd6bbae80eaf63",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-chat",
+      "path": "packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+      "extension": ".png",
+      "mediaType": "image/png",
+      "bytes": 21631,
+      "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-back.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 335,
+      "sha256": "562dea9117caa889ee6a6000b7f81ea201f26cd92b7d4c2afa6a07dbb8aa63d7",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-code.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 476,
+      "sha256": "be96f41f767e713afec0ef2c8d085ad490fcbf1cf9d6ffb2ad25437f290acb4d",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-compact.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 527,
+      "sha256": "7f0f539ff66f504cf4f1e546a4d6f4ce7b6d33b2c3f5f3bdf5ad06d0b3f198b6",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-detailed.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 640,
+      "sha256": "b2a7183d59e52758bc05a993a51823d2b1b928d9b399d14987a2a6aa9f720c43",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-office.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 872,
+      "sha256": "a990a624188feb0f66e05fa2d31c46c50ce5769cc0a8d39be220f01f6fe531b8",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge-dark.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 206786,
+      "sha256": "4f15ead19e6dd0ab11e0c18e714100d93165e918bc5dff295768df990b867906",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge-zh-dark.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 224762,
+      "sha256": "d478f72fd6164dfdf1b5b6075de13da8d9a4c25c1ebe93a6551cf9f3dedb6e3e",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge-zh.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 180360,
+      "sha256": "a0b69c96f77d2fa17ce389138ff8f81440a763276797ded26a00f25b9225a46f",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-recharge.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 182360,
+      "sha256": "daf860072838c7a523fe9fa26d38410704dc77b256710044a8911f43233f73b0",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-standard.svg",
+      "extension": ".svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 871,
+      "sha256": "e2bc52463af6a23c1fa8263703b284566a93538e7727ae6193cbc68ce737b22f",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome-dark.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 408088,
+      "sha256": "de8464ad8be38ad86fcf216d349feae85631595d51771adec6925e2372316f5c",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome-zh-dark.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 390100,
+      "sha256": "1e255fc10c7266954b462aef7dc40d9bc46c77aba1cb66dfd104426ef89e7504",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome-zh.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 392680,
+      "sha256": "1c9c7a7f6c05c24130d68659bd6d94e244a8463f71acc19c3343ab77e25ca56b",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-settings-account",
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-welcome.webp",
+      "extension": ".webp",
+      "mediaType": "image/webp",
+      "bytes": 415118,
+      "sha256": "dab00cd6076c7b59461977d95a41fcb3fe4862351bf628bbd362364d32dd048c",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-theme",
+      "path": "packages/client/ui-theme/src/styles/montserrat-light.woff2",
+      "extension": ".woff2",
+      "mediaType": "font/woff2",
+      "bytes": 61548,
+      "sha256": "da25f1327eb1dcc70c193897b5d7e00d31821d9518c0a49e073ff50d97a3f10a",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-theme",
+      "path": "packages/client/ui-theme/src/styles/montserrat-medium.woff2",
+      "extension": ".woff2",
+      "mediaType": "font/woff2",
+      "bytes": 62148,
+      "sha256": "8a81ca6f05cb6831d5487e4b287ce5a625a718c39226b736f155900adc394166",
+      "referenced": true
+    },
+    {
+      "package": "packages/client/ui-theme",
+      "path": "packages/client/ui-theme/src/styles/montserrat-regular.woff2",
+      "extension": ".woff2",
+      "mediaType": "font/woff2",
+      "bytes": 62008,
+      "sha256": "0f4a15e29a9535af580a64db967929a8d6b202fad9a467be390619a591d2c4c5",
+      "referenced": true
+    }
+  ],
+  "totals": {
+    "references": 19,
+    "resolvedReferences": 19,
+    "unresolvedReferences": 0,
+    "referenceResolutionRatio": 1.0,
+    "styleInputs": 8,
+    "resolvedStyleInputs": 8,
+    "styleInputResolutionRatio": 1.0,
+    "uniqueResolvedAssets": 19,
+    "packageAssetInventory": 27,
+    "packageInventoryReferenced": 19,
+    "packageInventoryReferencedRatio": 0.7037037037037037
+  }
+}

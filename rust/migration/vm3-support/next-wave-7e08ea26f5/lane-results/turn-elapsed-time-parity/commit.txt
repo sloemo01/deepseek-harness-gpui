@@ -1,0 +1,7 @@
+29e0718e Fix transcript turn elapsed time parity
+ rust/apps/dsh-gpui/src/main.rs                     |  50 ++-
+ rust/crates/client/ui-chat/src/browser.rs          | 378 ++++++++++++++++++++-
+ rust/crates/client/ui-chat/src/leptos.rs           | 176 +++++++++-
+ .../client/ui-chat/src/units/u115a/transcript.rs   | 161 ++++++++-
+ .../client/ui-chat/src/units/u116b/chrome.rs       | 117 +++++++
+ 5 files changed, 866 insertions(+), 16 deletions(-)

@@ -1,0 +1,79 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "apps/web/src/main.ts",
+      "lines": 41,
+      "bytes": 1816,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-brand-official/src/client/home-whale/PixelWhale.tsx",
+      "lines": 54,
+      "bytes": 2727,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "lines": 357,
+      "bytes": 17077,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+      "lines": 126,
+      "bytes": 8027,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/OnboardingCreditStep.tsx",
+      "lines": 35,
+      "bytes": 2019,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/OnboardingProcessStep.tsx",
+      "lines": 56,
+      "bytes": 3403,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/OnboardingPurposeStep.tsx",
+      "lines": 66,
+      "bytes": 3792,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/OnboardingWelcomeStep.tsx",
+      "lines": 29,
+      "bytes": 1586,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "DesktopBootGlobal"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "PixelWhaleProps",
+    "PendingInput"
+  ],
+  "classes": [],
+  "functions": [
+    "reportFailure",
+    "isBlankClick",
+    "PixelWhale",
+    "openFailureMessage",
+    "observedInputs",
+    "ChatView",
+    "FileOpenErrorDialog",
+    "DesktopOnboarding",
+    "OnboardingCreditStep",
+    "OnboardingProcessStep",
+    "OnboardingPurposeStep",
+    "PurposeCard",
+    "OnboardingWelcomeStep"
+  ],
+  "jsxRoots": 11,
+  "typeConversionNotes": 20
+}

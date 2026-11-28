@@ -1,0 +1,3641 @@
+{
+  "schema": "dsh-ts2rust-ir-v2",
+  "root": "/Users/devin/repos/deepseek-harness",
+  "fileCount": 3,
+  "files": [
+    {
+      "path": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+      "bytes": 10256,
+      "lines": 216,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "react",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "useCallback",
+                "local": "useCallback"
+              },
+              {
+                "imported": "useEffect",
+                "local": "useEffect"
+              },
+              {
+                "imported": "useLayoutEffect",
+                "local": "useLayoutEffect"
+              },
+              {
+                "imported": "useRef",
+                "local": "useRef"
+              },
+              {
+                "imported": "useState",
+                "local": "useState"
+              },
+              {
+                "imported": "CSSProperties",
+                "local": "CSSProperties"
+              },
+              {
+                "imported": "PointerEvent",
+                "local": "ReactPointerEvent"
+              },
+              {
+                "imported": "ReactNode",
+                "local": "ReactNode"
+              },
+              {
+                "imported": "RefCallback",
+                "local": "RefCallback"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-primitives",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "DOCUMENT_ZOOM",
+                "local": "DOCUMENT_ZOOM"
+              },
+              {
+                "imported": "ZoomControls",
+                "local": "ZoomControls"
+              },
+              {
+                "imported": "ZoomControlsHandle",
+                "local": "ZoomControlsHandle"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./types.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "FIT_WIDTH",
+                "local": "FIT_WIDTH"
+              },
+              {
+                "imported": "ZoomLabels",
+                "local": "ZoomLabels"
+              },
+              {
+                "imported": "ZoomPreference",
+                "local": "ZoomPreference"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./ZoomViewport.module.css",
+          "clause": {
+            "default": "css",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "fitWidthZoom",
+        "ZoomViewportProps",
+        "ZoomViewport",
+        "zoomSurfaceClass"
+      ],
+      "exportDetails": [
+        {
+          "name": "fitWidthZoom",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "ZoomViewportProps",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "ZoomViewport",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "zoomSurfaceClass",
+          "kind": "VariableDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const PINCH_SETTLE_DELAY_MS = 120",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "PINCH_SETTLE_DELAY_MS",
+              "type": null,
+              "initializer": "120",
+              "initializerKind": "FirstLiteralToken",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const CONTROLS_HIDE_DELAY_MS = 420",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "CONTROLS_HIDE_DELAY_MS",
+              "type": null,
+              "initializer": "420",
+              "initializerKind": "FirstLiteralToken",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const CONTROLS_REVEAL_HEIGHT_PX = 72",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "CONTROLS_REVEAL_HEIGHT_PX",
+              "type": null,
+              "initializer": "72",
+              "initializerKind": "FirstLiteralToken",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "PointerAnchor",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "interface PointerAnchor {\n  readonly surface: HTMLElement\n  readonly x: number\n  readonly y: number\n  readonly clientX: number\n  readonly clientY: number\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "surface",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "HTMLElement",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "x",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "number",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "y",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "number",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "clientX",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "number",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "clientY",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "number",
+              "optional": false,
+              "readonly": true
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "pointerAnchor",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function pointerAnchor(clientX: number, clientY: number): PointerAnchor | undefined {\n  const lookup: unknown = Reflect.get(document, 'elementFromPoint')\n  if (typeof lookup !== 'function') return undefined\n  const hit: unknown = Reflect.apply(lookup, document, [clientX, clientY])\n  const surface = hit instanceof Element ? hit.closest<HTMLElement>('[data-document-zoom-surface]') : null\n  if (surface === null) return undefined\n  const bounds = surface.getBoundingClientRect()\n  return { surface, x: clientX - bounds.left, y: clientY - bounds.top, clientX, clientY }\n}",
+          "params": [
+            {
+              "name": "clientX",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "clientY",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "PointerAnchor | undefined",
+          "body": "{\n  const lookup: unknown = Reflect.get(document, 'elementFromPoint')\n  if (typeof lookup !== 'function') return undefined\n  const hit: unknown = Reflect.apply(lookup, document, [clientX, clientY])\n  const surface = hit instanceof Element ? hit.closest<HTMLElement>('[data-document-zoom-surface]') : null\n  if (surface === null) return undefined\n  const bounds = surface.getBoundingClientRect()\n  return { surface, x: clientX - bounds.left, y: clientY - bounds.top, clientX, clientY }\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "fitWidthZoom",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function fitWidthZoom(viewportWidth: number, intrinsicWidth: number | undefined, horizontalInset = 0): number {\n  if (intrinsicWidth === undefined || intrinsicWidth <= 0) return 1\n  return Math.min(1, Math.max(1, viewportWidth - horizontalInset) / intrinsicWidth)\n}",
+          "params": [
+            {
+              "name": "viewportWidth",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "intrinsicWidth",
+              "type": "number | undefined",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "horizontalInset",
+              "type": null,
+              "optional": false,
+              "variadic": false,
+              "default": "0"
+            }
+          ],
+          "returnType": "number",
+          "body": "{\n  if (intrinsicWidth === undefined || intrinsicWidth <= 0) return 1\n  return Math.min(1, Math.max(1, viewportWidth - horizontalInset) / intrinsicWidth)\n}",
+          "async": false
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "ZoomViewportProps",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface ZoomViewportProps {\n  readonly preference: ZoomPreference\n  readonly intrinsicWidth: number | undefined\n  readonly horizontalInset?: number\n  readonly labels: ZoomLabels\n  readonly signal: AbortSignal\n  readonly scrollportRef: RefCallback<HTMLElement>\n  readonly onPreference: (preference: ZoomPreference) => void\n  /** Resolved scale after a gesture settles or fit-width measurement changes. */\n  readonly onRenderZoom?: (zoom: number) => void\n  readonly children: ReactNode\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "preference",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "ZoomPreference",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "intrinsicWidth",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "number | undefined",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "horizontalInset",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "number",
+              "optional": true,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "labels",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "ZoomLabels",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "signal",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "AbortSignal",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "scrollportRef",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "RefCallback<HTMLElement>",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "onPreference",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "(preference: ZoomPreference) => void",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "onRenderZoom",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "(zoom: number) => void",
+              "optional": true,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "children",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "ReactNode",
+              "optional": false,
+              "readonly": true
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "ZoomViewport",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function ZoomViewport(props: ZoomViewportProps): ReactNode {\n  const [viewportWidth, setViewportWidth] = useState(0)\n  const [controlsVisible, setControlsVisible] = useState(false)\n  const fitZoom = fitWidthZoom(viewportWidth, props.intrinsicWidth, props.horizontalInset)\n  const zoom = props.preference.kind === 'fit-width' ? fitZoom : props.preference.scale\n  const zoomRef = useRef(zoom)\n  const modeRef = useRef(props.preference.kind)\n  const frame = useRef<HTMLElement | null>(null)\n  const scrollport = useRef<HTMLDivElement | null>(null)\n  const controls = useRef<ZoomControlsHandle>(null)\n  const pinchTimer = useRef<ReturnType<typeof setTimeout>>()\n  const controlsHideTimer = useRef<ReturnType<typeof setTimeout>>()\n  const pointerInRevealZone = useRef(false)\n  const controlsActive = useRef(false)\n  const clearControlsHide = useCallback((): void => {\n    clearTimeout(controlsHideTimer.current)\n    controlsHideTimer.current = undefined\n  }, [])\n  const showControls = useCallback((): void => {\n    clearControlsHide()\n    setControlsVisible(true)\n  }, [clearControlsHide])\n  const scheduleControlsHide = useCallback((): void => {\n    clearControlsHide()\n    if (pointerInRevealZone.current || controlsActive.current || pinchTimer.current !== undefined) return\n    controlsHideTimer.current = setTimeout(() => {\n      controlsHideTimer.current = undefined\n      setControlsVisible(false)\n    }, CONTROLS_HIDE_DELAY_MS)\n  }, [clearControlsHide])\n  const handleControlsActive = useCallback((active: boolean): void => {\n    controlsActive.current = active\n    if (active) showControls()\n    else scheduleControlsHide()\n  }, [scheduleControlsHide, showControls])\n  const handlePointerMove = useCallback((event: ReactPointerEvent<HTMLElement>): void => {\n    const inRevealZone = event.pointerType === 'mouse'\n      && event.clientY >= event.currentTarget.getBoundingClientRect().bottom - CONTROLS_REVEAL_HEIGHT_PX\n    pointerInRevealZone.current = inRevealZone\n    if (inRevealZone) showControls()\n    else scheduleControlsHide()\n  }, [scheduleControlsHide, showControls])\n  const handlePointerLeave = useCallback((): void => {\n    pointerInRevealZone.current = false\n    scheduleControlsHide()\n  }, [scheduleControlsHide])\n  const attachFrame = useCallback((node: HTMLElement | null): void => {\n    frame.current = node\n    node?.style.setProperty('--document-zoom', String(zoomRef.current))\n  }, [])\n  const attachScrollport = useCallback((node: HTMLDivElement | null): void => {\n    scrollport.current = node\n    props.scrollportRef(node)\n  }, [props.scrollportRef])\n  const showZoom = useCallback((next: number, clientX?: number, clientY?: number): number => {\n    const node = scrollport.current as HTMLDivElement\n    const previous = zoomRef.current\n    next = Math.min(DOCUMENT_ZOOM.maximum, Math.max(DOCUMENT_ZOOM.minimum, next))\n    if (next === previous) return previous\n    const bounds = node.getBoundingClientRect()\n    const x = clientX === undefined ? node.clientWidth / 2 : clientX - bounds.left\n    const y = clientY === undefined ? node.clientHeight / 2 : clientY - bounds.top\n    const anchor = pointerAnchor(bounds.left + x, bounds.top + y)\n    const previousScrollLeft = node.scrollLeft\n    const previousScrollTop = node.scrollTop\n    const ratio = next / previous\n    zoomRef.current = next\n    modeRef.current = 'fixed'\n    frame.current?.setAttribute('data-document-zoom-mode', 'fixed')\n    frame.current?.style.setProperty('--document-zoom', String(next))\n    controls.current?.showZoom(next)\n    if (anchor === undefined) {\n      node.scrollLeft = (previousScrollLeft + x) * ratio - x\n      node.scrollTop = (previousScrollTop + y) * ratio - y\n    } else {\n      const nextBounds = anchor.surface.getBoundingClientRect()\n      node.scrollLeft += nextBounds.left + anchor.x * ratio - anchor.clientX\n      node.scrollTop += nextBounds.top + anchor.y * ratio - anchor.clientY\n    }\n    return next\n  }, [])\n  const setZoom = useCallback((next: number): void => {\n    clearTimeout(pinchTimer.current)\n    pinchTimer.current = undefined\n    props.onPreference({ kind: 'fixed', scale: showZoom(next) })\n  }, [props.onPreference, showZoom])\n  const fitWidth = useCallback((): void => {\n    clearTimeout(pinchTimer.current)\n    pinchTimer.current = undefined\n    const node = frame.current\n    zoomRef.current = fitZoom\n    modeRef.current = 'fit-width'\n    node?.setAttribute('data-document-zoom-mode', 'fit-width')\n    node?.style.setProperty('--document-zoom', String(fitZoom))\n    controls.current?.showZoom(fitZoom)\n    props.onPreference(FIT_WIDTH)\n  }, [fitZoom, props.onPreference])\n\n  useLayoutEffect(() => {\n    const node = scrollport.current as HTMLDivElement\n    const measure = (): void => { setViewportWidth(node.clientWidth) }\n    measure()\n    if (typeof ResizeObserver === 'undefined') return\n    const observer = new ResizeObserver(measure)\n    observer.observe(node)\n    return () => { observer.disconnect() }\n  }, [])\n  useEffect(() => {\n    if (pinchTimer.current !== undefined) return\n    zoomRef.current = zoom\n    modeRef.current = props.preference.kind\n    frame.current?.setAttribute('data-document-zoom-mode', props.preference.kind)\n    frame.current?.style.setProperty('--document-zoom', String(zoom))\n    controls.current?.showZoom(zoom)\n    props.onRenderZoom?.(zoom)\n  }, [props.onRenderZoom, props.preference.kind, zoom])\n  useEffect(() => {\n    const node = scrollport.current as HTMLDivElement\n    const clearPendingPinch = (): void => {\n      clearTimeout(pinchTimer.current)\n      pinchTimer.current = undefined\n      clearControlsHide()\n    }\n    const wheel = (event: WheelEvent): void => {\n      if (!event.ctrlKey || props.signal.aborted) return\n      event.preventDefault()\n      showControls()\n      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16\n        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? node.clientHeight : 1\n      const delta = Math.max(-40, Math.min(40, event.deltaY * unit))\n      showZoom(zoomRef.current * Math.exp(-delta * 0.01), event.clientX, event.clientY)\n      clearTimeout(pinchTimer.current)\n      pinchTimer.current = setTimeout(() => {\n        pinchTimer.current = undefined\n        props.onPreference({ kind: 'fixed', scale: zoomRef.current })\n        scheduleControlsHide()\n      }, PINCH_SETTLE_DELAY_MS)\n    }\n    node.addEventListener('wheel', wheel, { passive: false })\n    props.signal.addEventListener('abort', clearPendingPinch, { once: true })\n    return () => {\n      node.removeEventListener('wheel', wheel)\n      props.signal.removeEventListener('abort', clearPendingPinch)\n      clearPendingPinch()\n    }\n  }, [clearControlsHide, props.onPreference, props.signal, scheduleControlsHide, showControls, showZoom])\n\n  return <section ref={attachFrame} className={css.frame} data-document-zoom-frame\n    data-document-zoom-mode={modeRef.current} style={{ '--document-zoom': zoomRef.current,\n      '--document-zoom-reveal-height': `${String(CONTROLS_REVEAL_HEIGHT_PX)}px` } as CSSProperties}\n    onPointerMove={handlePointerMove} onPointerLeave={handlePointerLeave}>\n    <div ref={attachScrollport} className={css.scrollport} data-document-zoom-scrollport>{props.children}</div>\n    <div className={css.revealZone} data-document-zoom-reveal-zone aria-hidden=\"true\" />\n    {props.intrinsicWidth !== undefined && <ZoomControls ref={controls} zoom={zoomRef.current}\n      fit={{ label: props.labels.fitWidth, selected: modeRef.current === 'fit-width', onSelect: fitWidth }}\n      labels={props.labels} visible={controlsVisible} onZoom={setZoom} onActiveChange={handleControlsActive} />}\n  </section>\n}",
+          "params": [
+            {
+              "name": "props",
+              "type": "ZoomViewportProps",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "ReactNode",
+          "body": "{\n  const [viewportWidth, setViewportWidth] = useState(0)\n  const [controlsVisible, setControlsVisible] = useState(false)\n  const fitZoom = fitWidthZoom(viewportWidth, props.intrinsicWidth, props.horizontalInset)\n  const zoom = props.preference.kind === 'fit-width' ? fitZoom : props.preference.scale\n  const zoomRef = useRef(zoom)\n  const modeRef = useRef(props.preference.kind)\n  const frame = useRef<HTMLElement | null>(null)\n  const scrollport = useRef<HTMLDivElement | null>(null)\n  const controls = useRef<ZoomControlsHandle>(null)\n  const pinchTimer = useRef<ReturnType<typeof setTimeout>>()\n  const controlsHideTimer = useRef<ReturnType<typeof setTimeout>>()\n  const pointerInRevealZone = useRef(false)\n  const controlsActive = useRef(false)\n  const clearControlsHide = useCallback((): void => {\n    clearTimeout(controlsHideTimer.current)\n    controlsHideTimer.current = undefined\n  }, [])\n  const showControls = useCallback((): void => {\n    clearControlsHide()\n    setControlsVisible(true)\n  }, [clearControlsHide])\n  const scheduleControlsHide = useCallback((): void => {\n    clearControlsHide()\n    if (pointerInRevealZone.current || controlsActive.current || pinchTimer.current !== undefined) return\n    controlsHideTimer.current = setTimeout(() => {\n      controlsHideTimer.current = undefined\n      setControlsVisible(false)\n    }, CONTROLS_HIDE_DELAY_MS)\n  }, [clearControlsHide])\n  const handleControlsActive = useCallback((active: boolean): void => {\n    controlsActive.current = active\n    if (active) showControls()\n    else scheduleControlsHide()\n  }, [scheduleControlsHide, showControls])\n  const handlePointerMove = useCallback((event: ReactPointerEvent<HTMLElement>): void => {\n    const inRevealZone = event.pointerType === 'mouse'\n      && event.clientY >= event.currentTarget.getBoundingClientRect().bottom - CONTROLS_REVEAL_HEIGHT_PX\n    pointerInRevealZone.current = inRevealZone\n    if (inRevealZone) showControls()\n    else scheduleControlsHide()\n  }, [scheduleControlsHide, showControls])\n  const handlePointerLeave = useCallback((): void => {\n    pointerInRevealZone.current = false\n    scheduleControlsHide()\n  }, [scheduleControlsHide])\n  const attachFrame = useCallback((node: HTMLElement | null): void => {\n    frame.current = node\n    node?.style.setProperty('--document-zoom', String(zoomRef.current))\n  }, [])\n  const attachScrollport = useCallback((node: HTMLDivElement | null): void => {\n    scrollport.current = node\n    props.scrollportRef(node)\n  }, [props.scrollportRef])\n  const showZoom = useCallback((next: number, clientX?: number, clientY?: number): number => {\n    const node = scrollport.current as HTMLDivElement\n    const previous = zoomRef.current\n    next = Math.min(DOCUMENT_ZOOM.maximum, Math.max(DOCUMENT_ZOOM.minimum, next))\n    if (next === previous) return previous\n    const bounds = node.getBoundingClientRect()\n    const x = clientX === undefined ? node.clientWidth / 2 : clientX - bounds.left\n    const y = clientY === undefined ? node.clientHeight / 2 : clientY - bounds.top\n    const anchor = pointerAnchor(bounds.left + x, bounds.top + y)\n    const previousScrollLeft = node.scrollLeft\n    const previousScrollTop = node.scrollTop\n    const ratio = next / previous\n    zoomRef.current = next\n    modeRef.current = 'fixed'\n    frame.current?.setAttribute('data-document-zoom-mode', 'fixed')\n    frame.current?.style.setProperty('--document-zoom', String(next))\n    controls.current?.showZoom(next)\n    if (anchor === undefined) {\n      node.scrollLeft = (previousScrollLeft + x) * ratio - x\n      node.scrollTop = (previousScrollTop + y) * ratio - y\n    } else {\n      const nextBounds = anchor.surface.getBoundingClientRect()\n      node.scrollLeft += nextBounds.left + anchor.x * ratio - anchor.clientX\n      node.scrollTop += nextBounds.top + anchor.y * ratio - anchor.clientY\n    }\n    return next\n  }, [])\n  const setZoom = useCallback((next: number): void => {\n    clearTimeout(pinchTimer.current)\n    pinchTimer.current = undefined\n    props.onPreference({ kind: 'fixed', scale: showZoom(next) })\n  }, [props.onPreference, showZoom])\n  const fitWidth = useCallback((): void => {\n    clearTimeout(pinchTimer.current)\n    pinchTimer.current = undefined\n    const node = frame.current\n    zoomRef.current = fitZoom\n    modeRef.current = 'fit-width'\n    node?.setAttribute('data-document-zoom-mode', 'fit-width')\n    node?.style.setProperty('--document-zoom', String(fitZoom))\n    controls.current?.showZoom(fitZoom)\n    props.onPreference(FIT_WIDTH)\n  }, [fitZoom, props.onPreference])\n\n  useLayoutEffect(() => {\n    const node = scrollport.current as HTMLDivElement\n    const measure = (): void => { setViewportWidth(node.clientWidth) }\n    measure()\n    if (typeof ResizeObserver === 'undefined') return\n    const observer = new ResizeObserver(measure)\n    observer.observe(node)\n    return () => { observer.disconnect() }\n  }, [])\n  useEffect(() => {\n    if (pinchTimer.current !== undefined) return\n    zoomRef.current = zoom\n    modeRef.current = props.preference.kind\n    frame.current?.setAttribute('data-document-zoom-mode', props.preference.kind)\n    frame.current?.style.setProperty('--document-zoom', String(zoom))\n    controls.current?.showZoom(zoom)\n    props.onRenderZoom?.(zoom)\n  }, [props.onRenderZoom, props.preference.kind, zoom])\n  useEffect(() => {\n    const node = scrollport.current as HTMLDivElement\n    const clearPendingPinch = (): void => {\n      clearTimeout(pinchTimer.current)\n      pinchTimer.current = undefined\n      clearControlsHide()\n    }\n    const wheel = (event: WheelEvent): void => {\n      if (!event.ctrlKey || props.signal.aborted) return\n      event.preventDefault()\n      showControls()\n      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16\n        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? node.clientHeight : 1\n      const delta = Math.max(-40, Math.min(40, event.deltaY * unit))\n      showZoom(zoomRef.current * Math.exp(-delta * 0.01), event.clientX, event.clientY)\n      clearTimeout(pinchTimer.current)\n      pinchTimer.current = setTimeout(() => {\n        pinchTimer.current = undefined\n        props.onPreference({ kind: 'fixed', scale: zoomRef.current })\n        scheduleControlsHide()\n      }, PINCH_SETTLE_DELAY_MS)\n    }\n    node.addEventListener('wheel', wheel, { passive: false })\n    props.signal.addEventListener('abort', clearPendingPinch, { once: true })\n    return () => {\n      node.removeEventListener('wheel', wheel)\n      props.signal.removeEventListener('abort', clearPendingPinch)\n      clearPendingPinch()\n    }\n  }, [clearControlsHide, props.onPreference, props.signal, scheduleControlsHide, showControls, showZoom])\n\n  return <section ref={attachFrame} className={css.frame} data-document-zoom-frame\n    data-document-zoom-mode={modeRef.current} style={{ '--document-zoom': zoomRef.current,\n      '--document-zoom-reveal-height': `${String(CONTROLS_REVEAL_HEIGHT_PX)}px` } as CSSProperties}\n    onPointerMove={handlePointerMove} onPointerLeave={handlePointerLeave}>\n    <div ref={attachScrollport} className={css.scrollport} data-document-zoom-scrollport>{props.children}</div>\n    <div className={css.revealZone} data-document-zoom-reveal-zone aria-hidden=\"true\" />\n    {props.intrinsicWidth !== undefined && <ZoomControls ref={controls} zoom={zoomRef.current}\n      fit={{ label: props.labels.fitWidth, selected: modeRef.current === 'fit-width', onSelect: fitWidth }}\n      labels={props.labels} visible={controlsVisible} onZoom={setZoom} onActiveChange={handleControlsActive} />}\n  </section>\n}",
+          "async": false
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export const zoomSurfaceClass = css.surface as string",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "zoomSurfaceClass",
+              "type": null,
+              "initializer": "css.surface as string",
+              "initializerKind": "AsExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "element",
+          "tag": "section",
+          "props": {
+            "ref": "{attachFrame}",
+            "className": "{css.frame}",
+            "data-document-zoom-frame": "true",
+            "data-document-zoom-mode": "{modeRef.current}",
+            "style": "{{ '--document-zoom': zoomRef.current,\n      '--document-zoom-reveal-height': `${String(CONTROLS_REVEAL_HEIGHT_PX)}px` } as CSSProperties}",
+            "onPointerMove": "{handlePointerMove}",
+            "onPointerLeave": "{handlePointerLeave}"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "ref",
+              "text": "{attachFrame}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "attachFrame",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "className",
+              "text": "{css.frame}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "css.frame",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "data-document-zoom-frame",
+              "text": "true",
+              "valueKind": "true",
+              "expression": null
+            },
+            {
+              "type": "attribute",
+              "name": "data-document-zoom-mode",
+              "text": "{modeRef.current}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "modeRef.current",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "style",
+              "text": "{{ '--document-zoom': zoomRef.current,\n      '--document-zoom-reveal-height': `${String(CONTROLS_REVEAL_HEIGHT_PX)}px` } as CSSProperties}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "AsExpression",
+                "text": "{ '--document-zoom': zoomRef.current,\n      '--document-zoom-reveal-height': `${String(CONTROLS_REVEAL_HEIGHT_PX)}px` } as CSSProperties",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "onPointerMove",
+              "text": "{handlePointerMove}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "handlePointerMove",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "onPointerLeave",
+              "text": "{handlePointerLeave}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "handlePointerLeave",
+                "jsx": []
+              }
+            }
+          ],
+          "children": [
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "ref": "{attachScrollport}",
+                "className": "{css.scrollport}",
+                "data-document-zoom-scrollport": "true"
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "ref",
+                  "text": "{attachScrollport}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "Identifier",
+                    "text": "attachScrollport",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{css.scrollport}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "css.scrollport",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "data-document-zoom-scrollport",
+                  "text": "true",
+                  "valueKind": "true",
+                  "expression": null
+                }
+              ],
+              "children": [
+                {
+                  "type": "expression",
+                  "kind": "PropertyAccessExpression",
+                  "text": "props.children",
+                  "jsx": []
+                }
+              ]
+            },
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "className": "{css.revealZone}",
+                "data-document-zoom-reveal-zone": "true",
+                "aria-hidden": "\"true\""
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{css.revealZone}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "css.revealZone",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "data-document-zoom-reveal-zone",
+                  "text": "true",
+                  "valueKind": "true",
+                  "expression": null
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-hidden",
+                  "text": "\"true\"",
+                  "valueKind": "StringLiteral",
+                  "expression": null
+                }
+              ],
+              "children": []
+            },
+            {
+              "type": "expression",
+              "kind": "BinaryExpression",
+              "text": "props.intrinsicWidth !== undefined && <ZoomControls ref={controls} zoom={zoomRef.current}\n      fit={{ label: props.labels.fitWidth, selected: modeRef.current === 'fit-width', onSelect: fitWidth }}\n      labels={props.labels} visible={controlsVisible} onZoom={setZoom} onActiveChange={handleControlsActive} />",
+              "jsx": [
+                {
+                  "type": "element",
+                  "tag": "ZoomControls",
+                  "props": {
+                    "ref": "{controls}",
+                    "zoom": "{zoomRef.current}",
+                    "fit": "{{ label: props.labels.fitWidth, selected: modeRef.current === 'fit-width', onSelect: fitWidth }}",
+                    "labels": "{props.labels}",
+                    "visible": "{controlsVisible}",
+                    "onZoom": "{setZoom}",
+                    "onActiveChange": "{handleControlsActive}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "ref",
+                      "text": "{controls}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "controls",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "zoom",
+                      "text": "{zoomRef.current}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "zoomRef.current",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "fit",
+                      "text": "{{ label: props.labels.fitWidth, selected: modeRef.current === 'fit-width', onSelect: fitWidth }}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "ObjectLiteralExpression",
+                        "text": "{ label: props.labels.fitWidth, selected: modeRef.current === 'fit-width', onSelect: fitWidth }",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "labels",
+                      "text": "{props.labels}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "props.labels",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "visible",
+                      "text": "{controlsVisible}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "controlsVisible",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "onZoom",
+                      "text": "{setZoom}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "setZoom",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "onActiveChange",
+                      "text": "{handleControlsActive}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "handleControlsActive",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+      "bytes": 10187,
+      "lines": 201,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "react",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "useEffect",
+                "local": "useEffect"
+              },
+              {
+                "imported": "useLayoutEffect",
+                "local": "useLayoutEffect"
+              },
+              {
+                "imported": "useRef",
+                "local": "useRef"
+              },
+              {
+                "imported": "ReactNode",
+                "local": "ReactNode"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@xterm/xterm",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Terminal",
+                "local": "Terminal"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@xterm/addon-fit",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "FitAddon",
+                "local": "FitAddon"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-primitives",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Button",
+                "local": "Button"
+              },
+              {
+                "imported": "IconPlusOutlineRegular",
+                "local": "IconPlusOutlineRegular"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-api-terminal-controller/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "TerminalViewState",
+                "local": "TerminalViewState"
+              },
+              {
+                "imported": "TerminalView",
+                "local": "TerminalView"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-slots",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "InjectFace",
+                "local": "InjectFace"
+              },
+              {
+                "imported": "PropsLocale",
+                "local": "PropsLocale"
+              },
+              {
+                "imported": "PropsRuntime",
+                "local": "PropsRuntime"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-theme/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ThemeSnapshot",
+                "local": "ThemeSnapshot"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "./face.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "TerminalBodyInjected",
+                "local": "TerminalBodyInjected"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "./locales.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@xterm/xterm/css/xterm.css",
+          "clause": {
+            "sideEffectOnly": true
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./terminal.module.css",
+          "clause": {
+            "default": "css",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./terminal-theme.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "TerminalTheme",
+                "local": "TerminalTheme"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./terminal-cursor.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "observeTerminalCursor",
+                "local": "observeTerminalCursor"
+              }
+            ]
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "TerminalBodyProps",
+        "TerminalBody"
+      ],
+      "exportDetails": [
+        {
+          "name": "TerminalBodyProps",
+          "kind": "TypeAliasDeclaration",
+          "default": false
+        },
+        {
+          "name": "TerminalBody",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "TerminalBodyProps",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type TerminalBodyProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'sidebarTerminal'> & InjectFace<TerminalBodyInjected>",
+          "aliasType": "PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'sidebarTerminal'> & InjectFace<TerminalBodyInjected>"
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "TerminalBody",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function TerminalBody({ useTabInfo, useTerminal, useTheme, view, t }: TerminalBodyProps): ReactNode {\n  const { tab } = useTabInfo()\n  const theme = useTheme(value => value)\n  const model = view(tab.id)\n  const state = useTerminal(tab.id)\n  useEffect(() => model.mount(), [model])\n  if (state === undefined) return null\n  const newTerminal = <Button variant=\"primary\" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}\n    icon={<span className={css.actionIcon} aria-hidden=\"true\"><IconPlusOutlineRegular /></span>}\n    onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>\n    {t('new')}\n  </Button>\n  if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>\n    <div className={css.empty}>\n      <svg width=\"36\" height=\"36\" viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\">\n        <rect x=\"3\" y=\"5\" width=\"22\" height=\"19\" rx=\"3\" fill=\"#17191d\" />\n        <path d=\"m8 10 4 4-4 4M15 18h5\" stroke=\"#fff\" strokeWidth=\"1.7\" strokeLinecap=\"round\" strokeLinejoin=\"round\" />\n      </svg>\n      <p className={css.emptyMessage} role=\"alert\">{t('missingTerminal')}</p>\n      {newTerminal}\n    </div>\n  </section>\n  const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)\n  let status: string | undefined\n  if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')\n  else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)\n  else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })\n  else if (state.info?.state === 'failed') status = t('unavailable')\n  else if (state.phase === 'closed') status = t('closed')\n  const ended = state.info?.state === 'exited' || state.phase === 'closed'\n  const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')\n  const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable\n  return (\n    <section className={css.root} data-sidebar-terminal>\n      {(status !== undefined || retry || readOnly) && <div className={css.status} role=\"status\">\n        {status}\n        {readOnly && <>{t('readonly')} <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('control')}</Button></>}\n        {retry && (state.info === undefined\n          ? <Button variant=\"outline\" size=\"sm\" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>\n          : <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}\n        {ended && newTerminal}\n      </div>}\n      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} />}\n      {error !== undefined && <p className={css.error} role=\"alert\">{t('failed', { message: error })}</p>}\n    </section>\n  )\n}",
+          "params": [
+            {
+              "name": "{ useTabInfo, useTerminal, useTheme, view, t }",
+              "type": "TerminalBodyProps",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "ReactNode",
+          "body": "{\n  const { tab } = useTabInfo()\n  const theme = useTheme(value => value)\n  const model = view(tab.id)\n  const state = useTerminal(tab.id)\n  useEffect(() => model.mount(), [model])\n  if (state === undefined) return null\n  const newTerminal = <Button variant=\"primary\" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}\n    icon={<span className={css.actionIcon} aria-hidden=\"true\"><IconPlusOutlineRegular /></span>}\n    onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>\n    {t('new')}\n  </Button>\n  if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>\n    <div className={css.empty}>\n      <svg width=\"36\" height=\"36\" viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\">\n        <rect x=\"3\" y=\"5\" width=\"22\" height=\"19\" rx=\"3\" fill=\"#17191d\" />\n        <path d=\"m8 10 4 4-4 4M15 18h5\" stroke=\"#fff\" strokeWidth=\"1.7\" strokeLinecap=\"round\" strokeLinejoin=\"round\" />\n      </svg>\n      <p className={css.emptyMessage} role=\"alert\">{t('missingTerminal')}</p>\n      {newTerminal}\n    </div>\n  </section>\n  const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)\n  let status: string | undefined\n  if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')\n  else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)\n  else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })\n  else if (state.info?.state === 'failed') status = t('unavailable')\n  else if (state.phase === 'closed') status = t('closed')\n  const ended = state.info?.state === 'exited' || state.phase === 'closed'\n  const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')\n  const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable\n  return (\n    <section className={css.root} data-sidebar-terminal>\n      {(status !== undefined || retry || readOnly) && <div className={css.status} role=\"status\">\n        {status}\n        {readOnly && <>{t('readonly')} <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('control')}</Button></>}\n        {retry && (state.info === undefined\n          ? <Button variant=\"outline\" size=\"sm\" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>\n          : <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}\n        {ended && newTerminal}\n      </div>}\n      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} />}\n      {error !== undefined && <p className={css.error} role=\"alert\">{t('failed', { message: error })}</p>}\n    </section>\n  )\n}",
+          "async": false
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const TYPED_INPUT_WINDOW_MS = 250",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "TYPED_INPUT_WINDOW_MS",
+              "type": null,
+              "initializer": "250",
+              "initializerKind": "FirstLiteralToken",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const INPUT_GESTURES = ['keydown', 'beforeinput', 'paste', 'compositionend', 'drop', 'mousedown', 'touchstart'] as const",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "INPUT_GESTURES",
+              "type": null,
+              "initializer": "['keydown', 'beforeinput', 'paste', 'compositionend', 'drop', 'mousedown', 'touchstart'] as const",
+              "initializerKind": "AsExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const FOCUS_REPORTS = new Set(['\\x1b[I', '\\x1b[O'])",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "FOCUS_REPORTS",
+              "type": null,
+              "initializer": "new Set(['\\x1b[I', '\\x1b[O'])",
+              "initializerKind": "NewExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "TerminalScreen",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function TerminalScreen({ state, model, visible, label, theme }: {\n  state: TerminalViewState\n  model: TerminalView\n  visible: boolean\n  label: string\n  theme: ThemeSnapshot\n}): ReactNode {\n  const element = useRef<HTMLDivElement>(null)\n  const terminal = useRef<Terminal>()\n  const fit = useRef<FitAddon>()\n  const colors = useRef<TerminalTheme>()\n  const lastRevision = useRef(0)\n  const fontFamily = terminalFontFamily(theme.fontFamilies.terminal)\n  const fontSize = theme.fontSizes.terminal\n  const current = useRef({ state, visible, fontFamily, fontSize })\n  current.current = { state, visible, fontFamily, fontSize }\n\n  useLayoutEffect(() => {\n    const node = element.current!\n    const xterm = new Terminal({\n      minimumContrastRatio: 4.5, cursorBlink: true, fontSize: current.current.fontSize, fontFamily: current.current.fontFamily,\n      scrollback: current.current.state.environment?.scrollback ?? 0,\n    })\n    const addon = new FitAddon()\n    xterm.loadAddon(addon)\n    xterm.open(node)\n    const palette = new TerminalTheme(xterm)\n    colors.current = palette\n    const cursor = observeTerminalCursor(xterm, node, () => palette.cursor)\n    xterm.textarea?.setAttribute('aria-label', label)\n    terminal.current = xterm\n    fit.current = addon\n    lastRevision.current = 0\n    let gestureAt = Number.NEGATIVE_INFINITY\n    const gesture = (): void => { gestureAt = performance.now() }\n    for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })\n    const input = xterm.onData((data) => {\n      model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))\n    })\n    const measure = (): void => {\n      if (!current.current.visible || !current.current.state.writable || node.clientWidth === 0 || node.clientHeight === 0) return\n      fitScreen(xterm, addon, current.current.state, model)\n    }\n    const observer = new ResizeObserver(measure)\n    observer.observe(node)\n    return () => {\n      observer.disconnect()\n      for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })\n      input.dispose()\n      cursor.dispose()\n      palette.dispose()\n      xterm.dispose()\n      terminal.current = undefined\n      fit.current = undefined\n    }\n  }, [model])\n\n  useLayoutEffect(() => {\n    const style = getComputedStyle(element.current!)\n    colors.current!.update(style.backgroundColor, style.color)\n  }, [theme, model])\n\n  useLayoutEffect(() => {\n    const xterm = terminal.current!\n    if (xterm.options.fontFamily === fontFamily && xterm.options.fontSize === fontSize) return\n    // xterm remeasures cells on option change; refit so the Host grid follows the new cell size.\n    xterm.options.fontFamily = fontFamily\n    xterm.options.fontSize = fontSize\n    const { state: live, visible: shown } = current.current\n    if (shown && live.writable && element.current!.clientWidth && element.current!.clientHeight) {\n      fitScreen(xterm, fit.current!, live, model)\n    }\n  }, [fontFamily, fontSize, model])\n\n  useLayoutEffect(() => {\n    const xterm = terminal.current!\n    const render = state.render\n    if (render === undefined || render.revision <= lastRevision.current) return\n    lastRevision.current = render.revision\n    if (render.frame.type === 'snapshot') {\n      xterm.reset()\n      xterm.resize(render.frame.info.cols, render.frame.info.rows)\n    }\n    xterm.write(render.frame.type === 'snapshot' ? render.frame.screen : render.frame.data, () => { model.acknowledge(render.revision) })\n  }, [state.render, model])\n\n  useLayoutEffect(() => {\n    const xterm = terminal.current!\n    xterm.options.disableStdin = !state.writable\n    if (visible && state.writable && element.current?.clientWidth && element.current.clientHeight) {\n      fitScreen(xterm, fit.current!, state, model)\n    } else if (state.info !== undefined && !state.writable) xterm.resize(state.info.cols, state.info.rows)\n  }, [visible, state.writable, state.info?.cols, state.info?.rows, model])\n  useEffect(() => {\n    terminal.current!.textarea?.setAttribute('aria-label', label)\n  }, [label])\n  useEffect(() => { if (visible && state.writable) terminal.current!.focus() }, [visible, state.writable])\n  return <div className={css.screen} ref={element} />\n}",
+          "params": [
+            {
+              "name": "{ state, model, visible, label, theme }",
+              "type": "{\n  state: TerminalViewState\n  model: TerminalView\n  visible: boolean\n  label: string\n  theme: ThemeSnapshot\n}",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "ReactNode",
+          "body": "{\n  const element = useRef<HTMLDivElement>(null)\n  const terminal = useRef<Terminal>()\n  const fit = useRef<FitAddon>()\n  const colors = useRef<TerminalTheme>()\n  const lastRevision = useRef(0)\n  const fontFamily = terminalFontFamily(theme.fontFamilies.terminal)\n  const fontSize = theme.fontSizes.terminal\n  const current = useRef({ state, visible, fontFamily, fontSize })\n  current.current = { state, visible, fontFamily, fontSize }\n\n  useLayoutEffect(() => {\n    const node = element.current!\n    const xterm = new Terminal({\n      minimumContrastRatio: 4.5, cursorBlink: true, fontSize: current.current.fontSize, fontFamily: current.current.fontFamily,\n      scrollback: current.current.state.environment?.scrollback ?? 0,\n    })\n    const addon = new FitAddon()\n    xterm.loadAddon(addon)\n    xterm.open(node)\n    const palette = new TerminalTheme(xterm)\n    colors.current = palette\n    const cursor = observeTerminalCursor(xterm, node, () => palette.cursor)\n    xterm.textarea?.setAttribute('aria-label', label)\n    terminal.current = xterm\n    fit.current = addon\n    lastRevision.current = 0\n    let gestureAt = Number.NEGATIVE_INFINITY\n    const gesture = (): void => { gestureAt = performance.now() }\n    for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })\n    const input = xterm.onData((data) => {\n      model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))\n    })\n    const measure = (): void => {\n      if (!current.current.visible || !current.current.state.writable || node.clientWidth === 0 || node.clientHeight === 0) return\n      fitScreen(xterm, addon, current.current.state, model)\n    }\n    const observer = new ResizeObserver(measure)\n    observer.observe(node)\n    return () => {\n      observer.disconnect()\n      for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })\n      input.dispose()\n      cursor.dispose()\n      palette.dispose()\n      xterm.dispose()\n      terminal.current = undefined\n      fit.current = undefined\n    }\n  }, [model])\n\n  useLayoutEffect(() => {\n    const style = getComputedStyle(element.current!)\n    colors.current!.update(style.backgroundColor, style.color)\n  }, [theme, model])\n\n  useLayoutEffect(() => {\n    const xterm = terminal.current!\n    if (xterm.options.fontFamily === fontFamily && xterm.options.fontSize === fontSize) return\n    // xterm remeasures cells on option change; refit so the Host grid follows the new cell size.\n    xterm.options.fontFamily = fontFamily\n    xterm.options.fontSize = fontSize\n    const { state: live, visible: shown } = current.current\n    if (shown && live.writable && element.current!.clientWidth && element.current!.clientHeight) {\n      fitScreen(xterm, fit.current!, live, model)\n    }\n  }, [fontFamily, fontSize, model])\n\n  useLayoutEffect(() => {\n    const xterm = terminal.current!\n    const render = state.render\n    if (render === undefined || render.revision <= lastRevision.current) return\n    lastRevision.current = render.revision\n    if (render.frame.type === 'snapshot') {\n      xterm.reset()\n      xterm.resize(render.frame.info.cols, render.frame.info.rows)\n    }\n    xterm.write(render.frame.type === 'snapshot' ? render.frame.screen : render.frame.data, () => { model.acknowledge(render.revision) })\n  }, [state.render, model])\n\n  useLayoutEffect(() => {\n    const xterm = terminal.current!\n    xterm.options.disableStdin = !state.writable\n    if (visible && state.writable && element.current?.clientWidth && element.current.clientHeight) {\n      fitScreen(xterm, fit.current!, state, model)\n    } else if (state.info !== undefined && !state.writable) xterm.resize(state.info.cols, state.info.rows)\n  }, [visible, state.writable, state.info?.cols, state.info?.rows, model])\n  useEffect(() => {\n    terminal.current!.textarea?.setAttribute('aria-label', label)\n  }, [label])\n  useEffect(() => { if (visible && state.writable) terminal.current!.focus() }, [visible, state.writable])\n  return <div className={css.screen} ref={element} />\n}",
+          "async": false
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const TERMINAL_FONT_STACK = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "TERMINAL_FONT_STACK",
+              "type": null,
+              "initializer": "'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'",
+              "initializerKind": "StringLiteral",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "terminalFontFamily",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function terminalFontFamily(list: string): string {\n  return list === '' ? TERMINAL_FONT_STACK : `${list}, ${TERMINAL_FONT_STACK}`\n}",
+          "params": [
+            {
+              "name": "list",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "string",
+          "body": "{\n  return list === '' ? TERMINAL_FONT_STACK : `${list}, ${TERMINAL_FONT_STACK}`\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "fitScreen",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function fitScreen(xterm: Terminal, fit: FitAddon, state: TerminalViewState, model: TerminalView): void {\n  const dimensions = fit.proposeDimensions()\n  const environment = state.environment\n  if (dimensions === undefined || environment === undefined) return\n  const cols = Math.min(dimensions.cols, environment.maxCols)\n  const rows = Math.min(dimensions.rows, environment.maxRows)\n  if (cols < 2 || rows < 1) return\n  xterm.resize(cols, rows)\n  model.resize(cols, rows)\n}",
+          "params": [
+            {
+              "name": "xterm",
+              "type": "Terminal",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "fit",
+              "type": "FitAddon",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "state",
+              "type": "TerminalViewState",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "model",
+              "type": "TerminalView",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "void",
+          "body": "{\n  const dimensions = fit.proposeDimensions()\n  const environment = state.environment\n  if (dimensions === undefined || environment === undefined) return\n  const cols = Math.min(dimensions.cols, environment.maxCols)\n  const rows = Math.min(dimensions.rows, environment.maxRows)\n  if (cols < 2 || rows < 1) return\n  xterm.resize(cols, rows)\n  model.resize(cols, rows)\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "element",
+          "tag": "Button",
+          "props": {
+            "variant": "\"primary\"",
+            "size": "{state.issue === 'missingTerminal' ? 'md' : 'sm'}",
+            "icon": "{<span className={css.actionIcon} aria-hidden=\"true\"><IconPlusOutlineRegular /></span>}",
+            "onClick": "{() => { tab.actions.openTab('terminal', { replaceTab: true }) }}"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "variant",
+              "text": "\"primary\"",
+              "valueKind": "StringLiteral",
+              "expression": null
+            },
+            {
+              "type": "attribute",
+              "name": "size",
+              "text": "{state.issue === 'missingTerminal' ? 'md' : 'sm'}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "ConditionalExpression",
+                "text": "state.issue === 'missingTerminal' ? 'md' : 'sm'",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "icon",
+              "text": "{<span className={css.actionIcon} aria-hidden=\"true\"><IconPlusOutlineRegular /></span>}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "JsxElement",
+                "text": "<span className={css.actionIcon} aria-hidden=\"true\"><IconPlusOutlineRegular /></span>",
+                "jsx": [
+                  {
+                    "type": "element",
+                    "tag": "span",
+                    "props": {
+                      "className": "{css.actionIcon}",
+                      "aria-hidden": "\"true\""
+                    },
+                    "orderedProps": [
+                      {
+                        "type": "attribute",
+                        "name": "className",
+                        "text": "{css.actionIcon}",
+                        "valueKind": "JsxExpression",
+                        "expression": {
+                          "kind": "PropertyAccessExpression",
+                          "text": "css.actionIcon",
+                          "jsx": []
+                        }
+                      },
+                      {
+                        "type": "attribute",
+                        "name": "aria-hidden",
+                        "text": "\"true\"",
+                        "valueKind": "StringLiteral",
+                        "expression": null
+                      }
+                    ],
+                    "children": [
+                      {
+                        "type": "element",
+                        "tag": "IconPlusOutlineRegular",
+                        "props": {},
+                        "orderedProps": [],
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "onClick",
+              "text": "{() => { tab.actions.openTab('terminal', { replaceTab: true }) }}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "ArrowFunction",
+                "text": "() => { tab.actions.openTab('terminal', { replaceTab: true }) }",
+                "jsx": []
+              }
+            }
+          ],
+          "children": [
+            {
+              "type": "expression",
+              "kind": "CallExpression",
+              "text": "t('new')",
+              "jsx": []
+            }
+          ]
+        },
+        {
+          "type": "element",
+          "tag": "section",
+          "props": {
+            "className": "{css.root}",
+            "data-sidebar-terminal": "true"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "className",
+              "text": "{css.root}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "css.root",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "data-sidebar-terminal",
+              "text": "true",
+              "valueKind": "true",
+              "expression": null
+            }
+          ],
+          "children": [
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "className": "{css.empty}"
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{css.empty}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "css.empty",
+                    "jsx": []
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "type": "element",
+                  "tag": "svg",
+                  "props": {
+                    "width": "\"36\"",
+                    "height": "\"36\"",
+                    "viewBox": "\"0 0 28 28\"",
+                    "fill": "\"none\"",
+                    "aria-hidden": "\"true\""
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "width",
+                      "text": "\"36\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "height",
+                      "text": "\"36\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "viewBox",
+                      "text": "\"0 0 28 28\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "fill",
+                      "text": "\"none\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "aria-hidden",
+                      "text": "\"true\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "rect",
+                      "props": {
+                        "x": "\"3\"",
+                        "y": "\"5\"",
+                        "width": "\"22\"",
+                        "height": "\"19\"",
+                        "rx": "\"3\"",
+                        "fill": "\"#17191d\""
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "x",
+                          "text": "\"3\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "y",
+                          "text": "\"5\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "width",
+                          "text": "\"22\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "height",
+                          "text": "\"19\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "rx",
+                          "text": "\"3\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "fill",
+                          "text": "\"#17191d\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        }
+                      ],
+                      "children": []
+                    },
+                    {
+                      "type": "element",
+                      "tag": "path",
+                      "props": {
+                        "d": "\"m8 10 4 4-4 4M15 18h5\"",
+                        "stroke": "\"#fff\"",
+                        "strokeWidth": "\"1.7\"",
+                        "strokeLinecap": "\"round\"",
+                        "strokeLinejoin": "\"round\""
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "d",
+                          "text": "\"m8 10 4 4-4 4M15 18h5\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "stroke",
+                          "text": "\"#fff\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "strokeWidth",
+                          "text": "\"1.7\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "strokeLinecap",
+                          "text": "\"round\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "strokeLinejoin",
+                          "text": "\"round\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        }
+                      ],
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "p",
+                  "props": {
+                    "className": "{css.emptyMessage}",
+                    "role": "\"alert\""
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.emptyMessage}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.emptyMessage",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "role",
+                      "text": "\"alert\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "expression",
+                      "kind": "CallExpression",
+                      "text": "t('missingTerminal')",
+                      "jsx": []
+                    }
+                  ]
+                },
+                {
+                  "type": "expression",
+                  "kind": "Identifier",
+                  "text": "newTerminal",
+                  "jsx": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "element",
+          "tag": "section",
+          "props": {
+            "className": "{css.root}",
+            "data-sidebar-terminal": "true"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "className",
+              "text": "{css.root}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "css.root",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "data-sidebar-terminal",
+              "text": "true",
+              "valueKind": "true",
+              "expression": null
+            }
+          ],
+          "children": [
+            {
+              "type": "expression",
+              "kind": "BinaryExpression",
+              "text": "(status !== undefined || retry || readOnly) && <div className={css.status} role=\"status\">\n        {status}\n        {readOnly && <>{t('readonly')} <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('control')}</Button></>}\n        {retry && (state.info === undefined\n          ? <Button variant=\"outline\" size=\"sm\" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>\n          : <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}\n        {ended && newTerminal}\n      </div>",
+              "jsx": [
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "className": "{css.status}",
+                    "role": "\"status\""
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.status}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.status",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "role",
+                      "text": "\"status\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "expression",
+                      "kind": "Identifier",
+                      "text": "status",
+                      "jsx": []
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "BinaryExpression",
+                      "text": "readOnly && <>{t('readonly')} <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('control')}</Button></>",
+                      "jsx": [
+                        {
+                          "type": "fragment",
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "CallExpression",
+                              "text": "t('readonly')",
+                              "jsx": []
+                            },
+                            {
+                              "type": "element",
+                              "tag": "Button",
+                              "props": {
+                                "variant": "\"outline\"",
+                                "size": "\"sm\"",
+                                "onClick": "{() => { model.connect() }}"
+                              },
+                              "orderedProps": [
+                                {
+                                  "type": "attribute",
+                                  "name": "variant",
+                                  "text": "\"outline\"",
+                                  "valueKind": "StringLiteral",
+                                  "expression": null
+                                },
+                                {
+                                  "type": "attribute",
+                                  "name": "size",
+                                  "text": "\"sm\"",
+                                  "valueKind": "StringLiteral",
+                                  "expression": null
+                                },
+                                {
+                                  "type": "attribute",
+                                  "name": "onClick",
+                                  "text": "{() => { model.connect() }}",
+                                  "valueKind": "JsxExpression",
+                                  "expression": {
+                                    "kind": "ArrowFunction",
+                                    "text": "() => { model.connect() }",
+                                    "jsx": []
+                                  }
+                                }
+                              ],
+                              "children": [
+                                {
+                                  "type": "expression",
+                                  "kind": "CallExpression",
+                                  "text": "t('control')",
+                                  "jsx": []
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "BinaryExpression",
+                      "text": "retry && (state.info === undefined\n          ? <Button variant=\"outline\" size=\"sm\" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>\n          : <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)",
+                      "jsx": [
+                        {
+                          "type": "element",
+                          "tag": "Button",
+                          "props": {
+                            "variant": "\"outline\"",
+                            "size": "\"sm\"",
+                            "onClick": "{() => { void model.refresh() }}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "variant",
+                              "text": "\"outline\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "size",
+                              "text": "\"sm\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "onClick",
+                              "text": "{() => { void model.refresh() }}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "ArrowFunction",
+                                "text": "() => { void model.refresh() }",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "CallExpression",
+                              "text": "t(state.phase === 'disconnected' ? 'reconnect' : 'retry')",
+                              "jsx": []
+                            }
+                          ]
+                        },
+                        {
+                          "type": "element",
+                          "tag": "Button",
+                          "props": {
+                            "variant": "\"outline\"",
+                            "size": "\"sm\"",
+                            "onClick": "{() => { model.connect() }}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "variant",
+                              "text": "\"outline\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "size",
+                              "text": "\"sm\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "onClick",
+                              "text": "{() => { model.connect() }}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "ArrowFunction",
+                                "text": "() => { model.connect() }",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "CallExpression",
+                              "text": "t('reconnect')",
+                              "jsx": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "BinaryExpression",
+                      "text": "ended && newTerminal",
+                      "jsx": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "expression",
+              "kind": "BinaryExpression",
+              "text": "state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} />",
+              "jsx": [
+                {
+                  "type": "element",
+                  "tag": "TerminalScreen",
+                  "props": {
+                    "state": "{state}",
+                    "model": "{model}",
+                    "visible": "{tab.visible}",
+                    "label": "{t('title')}",
+                    "theme": "{theme}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "state",
+                      "text": "{state}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "state",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "model",
+                      "text": "{model}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "model",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "visible",
+                      "text": "{tab.visible}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "tab.visible",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "label",
+                      "text": "{t('title')}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "CallExpression",
+                        "text": "t('title')",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "theme",
+                      "text": "{theme}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "theme",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "type": "expression",
+              "kind": "BinaryExpression",
+              "text": "error !== undefined && <p className={css.error} role=\"alert\">{t('failed', { message: error })}</p>",
+              "jsx": [
+                {
+                  "type": "element",
+                  "tag": "p",
+                  "props": {
+                    "className": "{css.error}",
+                    "role": "\"alert\""
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.error}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.error",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "role",
+                      "text": "\"alert\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "expression",
+                      "kind": "CallExpression",
+                      "text": "t('failed', { message: error })",
+                      "jsx": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "element",
+          "tag": "div",
+          "props": {
+            "className": "{css.screen}",
+            "ref": "{element}"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "className",
+              "text": "{css.screen}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "css.screen",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "ref",
+              "text": "{element}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "element",
+                "jsx": []
+              }
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "path": "apps/desktop/src/client/WelcomePage.tsx",
+      "bytes": 11216,
+      "lines": 227,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "react",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "useEffect",
+                "local": "useEffect"
+              },
+              {
+                "imported": "useRef",
+                "local": "useRef"
+              },
+              {
+                "imported": "useState",
+                "local": "useState"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "react",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "FormEvent",
+                "local": "FormEvent"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-primitives/src/Toast.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Toast",
+                "local": "Toast"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-primitives/src/StateDot.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "StateDot",
+                "local": "StateDot"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-deepseek-account/types",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "AccountView",
+                "local": "AccountView"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "../welcome-api.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "WelcomeApi",
+                "local": "WelcomeApi"
+              }
+            ]
+          },
+          "typeOnly": true
+        }
+      ],
+      "exports": [
+        "Welcome"
+      ],
+      "exportDetails": [
+        {
+          "name": "Welcome",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "Page",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "type Page = 'entry' | 'key' | 'account'",
+          "aliasType": "'entry' | 'key' | 'account'"
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "Welcome",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function Welcome({ api }: { api: WelcomeApi }) {\n  const { messages: m } = api\n  const [expiryNotice, setExpiryNotice] = useState(false)\n  const [page, setPage] = useState<Page>('entry')\n  const pageRef = useRef<Page>('entry')\n  const visiblePage = useRef<Page>('entry')\n  const [attempt, setAttempt] = useState<AccountView['attempt']>(null)\n  const attemptRef = useRef<AccountView['attempt']>(null)\n  const [starting, setStarting] = useState(false)\n  const [cancelling, setCancelling] = useState(false)\n  const [copyFeedback, setCopyFeedback] = useState<{ status: 'idle' | 'busy' | 'copied' | 'failed' }>({ status: 'idle' })\n  const copyState = copyFeedback.status\n  const [draft, setDraft] = useState('')\n  const [error, setError] = useState('')\n  const [busy, setBusy] = useState(false)\n  const busyRef = useRef(false)\n  const mounted = useRef(true)\n  const revision = useRef(0)\n  const input = useRef<HTMLInputElement>(null)\n  const keyButton = useRef<HTMLButtonElement>(null)\n  const focusEntry = useRef(false)\n\n  function navigate(next: Page) {\n    pageRef.current = next\n    setPage(next)\n  }\n  function showAccount(state: AccountView) {\n    if (pageRef.current === 'key' || (state.attempt === null && pageRef.current === 'entry')) return\n    attemptRef.current = state.attempt\n    setAttempt(state.attempt)\n    setStarting(false)\n    setCopyFeedback({ status: 'idle' })\n    navigate(state.attempt === null || state.attempt.phase === 'cancelled' ? 'entry' : 'account')\n  }\n\n  useEffect(() => {\n    mounted.current = true\n    document.documentElement.lang = api.id\n    document.title = m.welcomeTitle\n    const takeNotice = (): void => {\n      void api.takeNotice().then((notice) => {\n        if (mounted.current && notice === 'session-expired') setExpiryNotice(true)\n      }).catch((_closedChannel: unknown) => {\n        // A closed Welcome IPC channel must not interrupt the sign-in page.\n      })\n    }\n    takeNotice()\n    const stop = api.onAccountState((state) => {\n      revision.current++\n      takeNotice()\n      showAccount(state)\n    })\n    return () => { mounted.current = false; stop() }\n  }, [api, m.welcomeTitle])\n\n  useEffect(() => {\n    if (page === 'entry' && visiblePage.current !== 'entry') void api.analytics?.('auth_page_view', {})\n    visiblePage.current = page\n    if (page === 'key') input.current?.focus()\n    else if (page === 'entry' && focusEntry.current) {\n      focusEntry.current = false\n      keyButton.current?.focus()\n    }\n  }, [page, api])\n\n  useEffect(() => {\n    if (copyState !== 'copied' && copyState !== 'failed') return\n    const timer = setTimeout(() => { setCopyFeedback({ status: 'idle' }) }, 2000)\n    return () => { clearTimeout(timer) }\n  }, [copyFeedback])\n\n  async function saveKey(event: FormEvent) {\n    event.preventDefault()\n    if (busyRef.current) return\n    void api.analytics?.('api_key_save_click', {})\n    const value = draft.trim()\n    if (!/^[\\x21-\\x7e]+$/.test(value) || /^[A-Z][A-Z0-9_]*=[^=]/.test(value)\n      || ((value.startsWith('\"') || value.startsWith(\"'\") || value.charCodeAt(0) === 96) && value.at(-1) === value[0])) {\n      setError(value === '' ? m.welcomeKeyBlank : m.welcomeKeyInvalid)\n      input.current?.focus()\n      return\n    }\n    busyRef.current = true\n    setBusy(true)\n    setError('')\n    try {\n      const result = await api.saveApiKey(value)\n      if (!mounted.current) return\n      if (result.ok) setDraft('')\n      else setError(m.welcomeKeyFailed)\n    } catch {\n      if (mounted.current) setError(m.welcomeKeyFailed)\n    } finally {\n      busyRef.current = false\n      if (mounted.current) setBusy(false)\n    }\n  }\n  async function skip() {\n    if (busyRef.current) return\n    busyRef.current = true\n    setBusy(true)\n    try {\n      await api.skip()\n      if (mounted.current) setDraft('')\n    } catch {\n      if (mounted.current) setError(m.welcomeContinueFailed)\n    } finally {\n      busyRef.current = false\n      if (mounted.current) setBusy(false)\n    }\n  }\n  async function start() {\n    navigate('account')\n    setStarting(true)\n    setAttempt(null)\n    attemptRef.current = null\n    const current = ++revision.current\n    try {\n      const state = await api.startSignIn()\n      if (mounted.current && revision.current === current) showAccount(state)\n    } catch {\n      if (mounted.current && revision.current === current) setStarting(false)\n    }\n  }\n  async function cancel() {\n    if (cancelling || attemptRef.current === null) return\n    setCancelling(true)\n    const current = ++revision.current\n    let state: AccountView | undefined\n    try {\n      state = await api.cancelSignIn(attemptRef.current.id)\n    } catch (_cancelFailed) {\n      // The current attempt remains visible so cancellation can be retried.\n    } finally {\n      if (mounted.current) setCancelling(false)\n    }\n    if (state !== undefined && mounted.current && revision.current === current) showAccount(state)\n  }\n  async function copyLink() {\n    const current = attemptRef.current\n    if (current?.phase !== 'waiting-browser' || (copyState === 'busy' || copyState === 'copied')) return\n    setCopyFeedback({ status: 'busy' })\n    try {\n      await api.copySignInLink(current.id)\n      if (mounted.current && attemptRef.current === current) setCopyFeedback({ status: 'copied' })\n    } catch {\n      if (mounted.current && attemptRef.current === current) setCopyFeedback({ status: 'failed' })\n    }\n  }\n\n  const phase = starting ? 'initializing' : attempt?.phase ?? 'failed'\n  const waiting = phase === 'waiting-browser'\n  const failed = phase === 'expired' || phase === 'failed'\n  const title = phase === 'initializing' ? m.welcomeAuthStarting\n    : waiting ? m.welcomeAuthWaiting : phase === 'expired' ? m.welcomeAuthExpired\n      : phase === 'failed' ? m.welcomeAuthFailed : m.welcomeAuthExchanging\n  const heading = page === 'entry' ? 'welcome-heading' : page === 'key' ? 'key-title' : 'auth-status'\n\n  return <>\n    {expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={() => { setExpiryNotice(false) }} />}\n    <div className=\"titlebar\" aria-hidden=\"true\" />\n    <main className=\"welcome\" aria-labelledby={heading}>\n      <img className=\"brand\" src=\"assets/welcome-brand.svg\" alt={m.welcomeBrand} width=\"472\" height=\"40\" />\n      <div id=\"tagline\" className=\"tagline\" hidden={page !== 'entry'}>\n        <h1 id=\"welcome-heading\"><span>{m.welcomeTaglineBefore}</span><em>{m.welcomeTaglineBrand}</em><span>{m.welcomeTaglineAfter}</span></h1>\n        <p id=\"welcome-description\">{m.welcomeDescription}</p>\n      </div>\n      <form id=\"key-form\" className=\"key-form\" hidden={page !== 'key'} noValidate onSubmit={(event) => { void saveKey(event) }} aria-busy={busy}>\n        <header className=\"key-heading\"><h1 id=\"key-title\">{m.welcomeKeyTitle}</h1><p id=\"key-description\">{m.welcomeKeyDescription}</p></header>\n        <div className=\"key-field\">\n          <label className=\"visually-hidden\" htmlFor=\"key-input\">{m.welcomeKeyPlaceholder}</label>\n          <input ref={input} id=\"key-input\" type=\"password\" autoComplete=\"new-password\" autoCapitalize=\"off\" spellCheck={false} required\n            aria-describedby=\"key-description key-error\" aria-invalid={error !== ''} placeholder={m.welcomeKeyPlaceholder}\n            value={draft} disabled={busy} onChange={(event) => { setDraft(event.target.value); setError('') }} />\n          <p id=\"key-error\" className=\"key-error\" role=\"alert\" hidden={error === ''}>{error}</p>\n        </div>\n      </form>\n      <section id=\"auth-page\" className={`key-heading ${waiting ? 'auth-waiting' : phase === 'expired' ? 'auth-expired' : ''}`}\n        hidden={page !== 'account'} aria-live=\"polite\">\n        <h1 id=\"auth-status\">{title}</h1>\n        <p id=\"auth-description\" hidden={!waiting && phase !== 'expired'}>{waiting ? m.welcomeAuthWaitingDescription : m.welcomeAuthExpiredDescription}</p>\n        <button id=\"auth-copy\" className=\"copy-link\" type=\"button\" hidden={!waiting} disabled={!waiting || (copyState === 'busy' || copyState === 'copied')} onClick={() => { void copyLink() }}>\n          {copyState === 'copied' ? m.welcomeAuthCopied : copyState === 'failed' ? m.welcomeAuthCopyFailed : m.welcomeAuthCopyLink}\n        </button>\n      </section>\n      <div id=\"auth-actions\" className=\"actions\" hidden={page !== 'account'}>\n        <button id=\"auth-loading\" className=\"primary\" type=\"button\" hidden={failed} disabled aria-label={m.welcomeAuthExchanging}>\n          <StateDot state=\"ongoing\" size={16} className=\"welcome-loading\" />\n        </button>\n        <button id=\"auth-retry\" className=\"primary\" type=\"button\" hidden={!failed} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeAuthRetry}</button>\n        <button id=\"auth-api-key\" className=\"secondary\" type=\"button\" hidden={!failed} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>\n        <button id=\"auth-cancel\" className=\"secondary\" type=\"button\" hidden={failed}\n          disabled={cancelling || phase === 'committing' || phase === 'succeeded' || (phase === 'initializing' && !attempt?.id)}\n          onClick={() => { void cancel() }}>{m.welcomeAuthCancel}</button>\n      </div>\n      <div id=\"entry-actions\" className=\"actions\" hidden={page !== 'entry'}>\n        <button id=\"sign-in\" className=\"primary\" type=\"button\" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeSignIn}</button>\n        <button ref={keyButton} id=\"api-key\" className=\"secondary\" type=\"button\" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>\n      </div>\n      <div id=\"key-actions\" className=\"actions\" hidden={page !== 'key'}>\n        <button id=\"save-key\" className=\"primary\" type=\"submit\" form=\"key-form\" disabled={busy || draft.trim() === ''}>{m.welcomeKeySave}</button>\n        <button id=\"skip-key\" className=\"secondary\" type=\"button\" disabled={busy} onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>\n        <button id=\"back-to-login\" className=\"back\" type=\"button\" disabled={busy} onClick={() => {\n          if (busyRef.current) return\n          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')\n        }}>{m.welcomeKeyBack}</button>\n      </div>\n    </main>\n  </>\n}",
+          "params": [
+            {
+              "name": "{ api }",
+              "type": "{ api: WelcomeApi }",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  const { messages: m } = api\n  const [expiryNotice, setExpiryNotice] = useState(false)\n  const [page, setPage] = useState<Page>('entry')\n  const pageRef = useRef<Page>('entry')\n  const visiblePage = useRef<Page>('entry')\n  const [attempt, setAttempt] = useState<AccountView['attempt']>(null)\n  const attemptRef = useRef<AccountView['attempt']>(null)\n  const [starting, setStarting] = useState(false)\n  const [cancelling, setCancelling] = useState(false)\n  const [copyFeedback, setCopyFeedback] = useState<{ status: 'idle' | 'busy' | 'copied' | 'failed' }>({ status: 'idle' })\n  const copyState = copyFeedback.status\n  const [draft, setDraft] = useState('')\n  const [error, setError] = useState('')\n  const [busy, setBusy] = useState(false)\n  const busyRef = useRef(false)\n  const mounted = useRef(true)\n  const revision = useRef(0)\n  const input = useRef<HTMLInputElement>(null)\n  const keyButton = useRef<HTMLButtonElement>(null)\n  const focusEntry = useRef(false)\n\n  function navigate(next: Page) {\n    pageRef.current = next\n    setPage(next)\n  }\n  function showAccount(state: AccountView) {\n    if (pageRef.current === 'key' || (state.attempt === null && pageRef.current === 'entry')) return\n    attemptRef.current = state.attempt\n    setAttempt(state.attempt)\n    setStarting(false)\n    setCopyFeedback({ status: 'idle' })\n    navigate(state.attempt === null || state.attempt.phase === 'cancelled' ? 'entry' : 'account')\n  }\n\n  useEffect(() => {\n    mounted.current = true\n    document.documentElement.lang = api.id\n    document.title = m.welcomeTitle\n    const takeNotice = (): void => {\n      void api.takeNotice().then((notice) => {\n        if (mounted.current && notice === 'session-expired') setExpiryNotice(true)\n      }).catch((_closedChannel: unknown) => {\n        // A closed Welcome IPC channel must not interrupt the sign-in page.\n      })\n    }\n    takeNotice()\n    const stop = api.onAccountState((state) => {\n      revision.current++\n      takeNotice()\n      showAccount(state)\n    })\n    return () => { mounted.current = false; stop() }\n  }, [api, m.welcomeTitle])\n\n  useEffect(() => {\n    if (page === 'entry' && visiblePage.current !== 'entry') void api.analytics?.('auth_page_view', {})\n    visiblePage.current = page\n    if (page === 'key') input.current?.focus()\n    else if (page === 'entry' && focusEntry.current) {\n      focusEntry.current = false\n      keyButton.current?.focus()\n    }\n  }, [page, api])\n\n  useEffect(() => {\n    if (copyState !== 'copied' && copyState !== 'failed') return\n    const timer = setTimeout(() => { setCopyFeedback({ status: 'idle' }) }, 2000)\n    return () => { clearTimeout(timer) }\n  }, [copyFeedback])\n\n  async function saveKey(event: FormEvent) {\n    event.preventDefault()\n    if (busyRef.current) return\n    void api.analytics?.('api_key_save_click', {})\n    const value = draft.trim()\n    if (!/^[\\x21-\\x7e]+$/.test(value) || /^[A-Z][A-Z0-9_]*=[^=]/.test(value)\n      || ((value.startsWith('\"') || value.startsWith(\"'\") || value.charCodeAt(0) === 96) && value.at(-1) === value[0])) {\n      setError(value === '' ? m.welcomeKeyBlank : m.welcomeKeyInvalid)\n      input.current?.focus()\n      return\n    }\n    busyRef.current = true\n    setBusy(true)\n    setError('')\n    try {\n      const result = await api.saveApiKey(value)\n      if (!mounted.current) return\n      if (result.ok) setDraft('')\n      else setError(m.welcomeKeyFailed)\n    } catch {\n      if (mounted.current) setError(m.welcomeKeyFailed)\n    } finally {\n      busyRef.current = false\n      if (mounted.current) setBusy(false)\n    }\n  }\n  async function skip() {\n    if (busyRef.current) return\n    busyRef.current = true\n    setBusy(true)\n    try {\n      await api.skip()\n      if (mounted.current) setDraft('')\n    } catch {\n      if (mounted.current) setError(m.welcomeContinueFailed)\n    } finally {\n      busyRef.current = false\n      if (mounted.current) setBusy(false)\n    }\n  }\n  async function start() {\n    navigate('account')\n    setStarting(true)\n    setAttempt(null)\n    attemptRef.current = null\n    const current = ++revision.current\n    try {\n      const state = await api.startSignIn()\n      if (mounted.current && revision.current === current) showAccount(state)\n    } catch {\n      if (mounted.current && revision.current === current) setStarting(false)\n    }\n  }\n  async function cancel() {\n    if (cancelling || attemptRef.current === null) return\n    setCancelling(true)\n    const current = ++revision.current\n    let state: AccountView | undefined\n    try {\n      state = await api.cancelSignIn(attemptRef.current.id)\n    } catch (_cancelFailed) {\n      // The current attempt remains visible so cancellation can be retried.\n    } finally {\n      if (mounted.current) setCancelling(false)\n    }\n    if (state !== undefined && mounted.current && revision.current === current) showAccount(state)\n  }\n  async function copyLink() {\n    const current = attemptRef.current\n    if (current?.phase !== 'waiting-browser' || (copyState === 'busy' || copyState === 'copied')) return\n    setCopyFeedback({ status: 'busy' })\n    try {\n      await api.copySignInLink(current.id)\n      if (mounted.current && attemptRef.current === current) setCopyFeedback({ status: 'copied' })\n    } catch {\n      if (mounted.current && attemptRef.current === current) setCopyFeedback({ status: 'failed' })\n    }\n  }\n\n  const phase = starting ? 'initializing' : attempt?.phase ?? 'failed'\n  const waiting = phase === 'waiting-browser'\n  const failed = phase === 'expired' || phase === 'failed'\n  const title = phase === 'initializing' ? m.welcomeAuthStarting\n    : waiting ? m.welcomeAuthWaiting : phase === 'expired' ? m.welcomeAuthExpired\n      : phase === 'failed' ? m.welcomeAuthFailed : m.welcomeAuthExchanging\n  const heading = page === 'entry' ? 'welcome-heading' : page === 'key' ? 'key-title' : 'auth-status'\n\n  return <>\n    {expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={() => { setExpiryNotice(false) }} />}\n    <div className=\"titlebar\" aria-hidden=\"true\" />\n    <main className=\"welcome\" aria-labelledby={heading}>\n      <img className=\"brand\" src=\"assets/welcome-brand.svg\" alt={m.welcomeBrand} width=\"472\" height=\"40\" />\n      <div id=\"tagline\" className=\"tagline\" hidden={page !== 'entry'}>\n        <h1 id=\"welcome-heading\"><span>{m.welcomeTaglineBefore}</span><em>{m.welcomeTaglineBrand}</em><span>{m.welcomeTaglineAfter}</span></h1>\n        <p id=\"welcome-description\">{m.welcomeDescription}</p>\n      </div>\n      <form id=\"key-form\" className=\"key-form\" hidden={page !== 'key'} noValidate onSubmit={(event) => { void saveKey(event) }} aria-busy={busy}>\n        <header className=\"key-heading\"><h1 id=\"key-title\">{m.welcomeKeyTitle}</h1><p id=\"key-description\">{m.welcomeKeyDescription}</p></header>\n        <div className=\"key-field\">\n          <label className=\"visually-hidden\" htmlFor=\"key-input\">{m.welcomeKeyPlaceholder}</label>\n          <input ref={input} id=\"key-input\" type=\"password\" autoComplete=\"new-password\" autoCapitalize=\"off\" spellCheck={false} required\n            aria-describedby=\"key-description key-error\" aria-invalid={error !== ''} placeholder={m.welcomeKeyPlaceholder}\n            value={draft} disabled={busy} onChange={(event) => { setDraft(event.target.value); setError('') }} />\n          <p id=\"key-error\" className=\"key-error\" role=\"alert\" hidden={error === ''}>{error}</p>\n        </div>\n      </form>\n      <section id=\"auth-page\" className={`key-heading ${waiting ? 'auth-waiting' : phase === 'expired' ? 'auth-expired' : ''}`}\n        hidden={page !== 'account'} aria-live=\"polite\">\n        <h1 id=\"auth-status\">{title}</h1>\n        <p id=\"auth-description\" hidden={!waiting && phase !== 'expired'}>{waiting ? m.welcomeAuthWaitingDescription : m.welcomeAuthExpiredDescription}</p>\n        <button id=\"auth-copy\" className=\"copy-link\" type=\"button\" hidden={!waiting} disabled={!waiting || (copyState === 'busy' || copyState === 'copied')} onClick={() => { void copyLink() }}>\n          {copyState === 'copied' ? m.welcomeAuthCopied : copyState === 'failed' ? m.welcomeAuthCopyFailed : m.welcomeAuthCopyLink}\n        </button>\n      </section>\n      <div id=\"auth-actions\" className=\"actions\" hidden={page !== 'account'}>\n        <button id=\"auth-loading\" className=\"primary\" type=\"button\" hidden={failed} disabled aria-label={m.welcomeAuthExchanging}>\n          <StateDot state=\"ongoing\" size={16} className=\"welcome-loading\" />\n        </button>\n        <button id=\"auth-retry\" className=\"primary\" type=\"button\" hidden={!failed} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeAuthRetry}</button>\n        <button id=\"auth-api-key\" className=\"secondary\" type=\"button\" hidden={!failed} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>\n        <button id=\"auth-cancel\" className=\"secondary\" type=\"button\" hidden={failed}\n          disabled={cancelling || phase === 'committing' || phase === 'succeeded' || (phase === 'initializing' && !attempt?.id)}\n          onClick={() => { void cancel() }}>{m.welcomeAuthCancel}</button>\n      </div>\n      <div id=\"entry-actions\" className=\"actions\" hidden={page !== 'entry'}>\n        <button id=\"sign-in\" className=\"primary\" type=\"button\" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeSignIn}</button>\n        <button ref={keyButton} id=\"api-key\" className=\"secondary\" type=\"button\" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>\n      </div>\n      <div id=\"key-actions\" className=\"actions\" hidden={page !== 'key'}>\n        <button id=\"save-key\" className=\"primary\" type=\"submit\" form=\"key-form\" disabled={busy || draft.trim() === ''}>{m.welcomeKeySave}</button>\n        <button id=\"skip-key\" className=\"secondary\" type=\"button\" disabled={busy} onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>\n        <button id=\"back-to-login\" className=\"back\" type=\"button\" disabled={busy} onClick={() => {\n          if (busyRef.current) return\n          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')\n        }}>{m.welcomeKeyBack}</button>\n      </div>\n    </main>\n  </>\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "fragment",
+          "children": [
+            {
+              "type": "expression",
+              "kind": "BinaryExpression",
+              "text": "expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={() => { setExpiryNotice(false) }} />",
+              "jsx": [
+                {
+                  "type": "element",
+                  "tag": "Toast",
+                  "props": {
+                    "text": "{m.welcomeSessionExpired}",
+                    "onDone": "{() => { setExpiryNotice(false) }}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "text",
+                      "text": "{m.welcomeSessionExpired}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "m.welcomeSessionExpired",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "onDone",
+                      "text": "{() => { setExpiryNotice(false) }}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "ArrowFunction",
+                        "text": "() => { setExpiryNotice(false) }",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "className": "\"titlebar\"",
+                "aria-hidden": "\"true\""
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "\"titlebar\"",
+                  "valueKind": "StringLiteral",
+                  "expression": null
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-hidden",
+                  "text": "\"true\"",
+                  "valueKind": "StringLiteral",
+                  "expression": null
+                }
+              ],
+              "children": []
+            },
+            {
+              "type": "element",
+              "tag": "main",
+              "props": {
+                "className": "\"welcome\"",
+                "aria-labelledby": "{heading}"
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "\"welcome\"",
+                  "valueKind": "StringLiteral",
+                  "expression": null
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-labelledby",
+                  "text": "{heading}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "Identifier",
+                    "text": "heading",
+                    "jsx": []
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "type": "element",
+                  "tag": "img",
+                  "props": {
+                    "className": "\"brand\"",
+                    "src": "\"assets/welcome-brand.svg\"",
+                    "alt": "{m.welcomeBrand}",
+                    "width": "\"472\"",
+                    "height": "\"40\""
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "\"brand\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "src",
+                      "text": "\"assets/welcome-brand.svg\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "alt",
+                      "text": "{m.welcomeBrand}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "m.welcomeBrand",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "width",
+                      "text": "\"472\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "height",
+                      "text": "\"40\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "id": "\"tagline\"",
+                    "className": "\"tagline\"",
+                    "hidden": "{page !== 'entry'}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "id",
+                      "text": "\"tagline\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "\"tagline\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "hidden",
+                      "text": "{page !== 'entry'}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "BinaryExpression",
+                        "text": "page !== 'entry'",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "h1",
+                      "props": {
+                        "id": "\"welcome-heading\""
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"welcome-heading\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "element",
+                          "tag": "span",
+                          "props": {},
+                          "orderedProps": [],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "PropertyAccessExpression",
+                              "text": "m.welcomeTaglineBefore",
+                              "jsx": []
+                            }
+                          ]
+                        },
+                        {
+                          "type": "element",
+                          "tag": "em",
+                          "props": {},
+                          "orderedProps": [],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "PropertyAccessExpression",
+                              "text": "m.welcomeTaglineBrand",
+                              "jsx": []
+                            }
+                          ]
+                        },
+                        {
+                          "type": "element",
+                          "tag": "span",
+                          "props": {},
+                          "orderedProps": [],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "PropertyAccessExpression",
+                              "text": "m.welcomeTaglineAfter",
+                              "jsx": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "p",
+                      "props": {
+                        "id": "\"welcome-description\""
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"welcome-description\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "m.welcomeDescription",
+                          "jsx": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "form",
+                  "props": {
+                    "id": "\"key-form\"",
+                    "className": "\"key-form\"",
+                    "hidden": "{page !== 'key'}",
+                    "noValidate": "true",
+                    "onSubmit": "{(event) => { void saveKey(event) }}",
+                    "aria-busy": "{busy}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "id",
+                      "text": "\"key-form\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "\"key-form\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "hidden",
+                      "text": "{page !== 'key'}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "BinaryExpression",
+                        "text": "page !== 'key'",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "noValidate",
+                      "text": "true",
+                      "valueKind": "true",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "onSubmit",
+                      "text": "{(event) => { void saveKey(event) }}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "ArrowFunction",
+                        "text": "(event) => { void saveKey(event) }",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "aria-busy",
+                      "text": "{busy}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "busy",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "header",
+                      "props": {
+                        "className": "\"key-heading\""
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"key-heading\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "element",
+                          "tag": "h1",
+                          "props": {
+                            "id": "\"key-title\""
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "id",
+                              "text": "\"key-title\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "PropertyAccessExpression",
+                              "text": "m.welcomeKeyTitle",
+                              "jsx": []
+                            }
+                          ]
+                        },
+                        {
+                          "type": "element",
+                          "tag": "p",
+                          "props": {
+                            "id": "\"key-description\""
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "id",
+                              "text": "\"key-description\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "PropertyAccessExpression",
+                              "text": "m.welcomeKeyDescription",
+                              "jsx": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "div",
+                      "props": {
+                        "className": "\"key-field\""
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"key-field\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "element",
+                          "tag": "label",
+                          "props": {
+                            "className": "\"visually-hidden\"",
+                            "htmlFor": "\"key-input\""
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "className",
+                              "text": "\"visually-hidden\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "htmlFor",
+                              "text": "\"key-input\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "PropertyAccessExpression",
+                              "text": "m.welcomeKeyPlaceholder",
+                              "jsx": []
+                            }
+                          ]
+                        },
+                        {
+                          "type": "element",
+                          "tag": "input",
+                          "props": {
+                            "ref": "{input}",
+                            "id": "\"key-input\"",
+                            "type": "\"password\"",
+                            "autoComplete": "\"new-password\"",
+                            "autoCapitalize": "\"off\"",
+                            "spellCheck": "{false}",
+                            "required": "true",
+                            "aria-describedby": "\"key-description key-error\"",
+                            "aria-invalid": "{error !== ''}",
+                            "placeholder": "{m.welcomeKeyPlaceholder}",
+                            "value": "{draft}",
+                            "disabled": "{busy}",
+                            "onChange": "{(event) => { setDraft(event.target.value); setError('') }}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "ref",
+                              "text": "{input}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "input",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "id",
+                              "text": "\"key-input\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "type",
+                              "text": "\"password\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "autoComplete",
+                              "text": "\"new-password\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "autoCapitalize",
+                              "text": "\"off\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "spellCheck",
+                              "text": "{false}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "FalseKeyword",
+                                "text": "false",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "required",
+                              "text": "true",
+                              "valueKind": "true",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "aria-describedby",
+                              "text": "\"key-description key-error\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "aria-invalid",
+                              "text": "{error !== ''}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "BinaryExpression",
+                                "text": "error !== ''",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "placeholder",
+                              "text": "{m.welcomeKeyPlaceholder}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "PropertyAccessExpression",
+                                "text": "m.welcomeKeyPlaceholder",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "value",
+                              "text": "{draft}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "draft",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "disabled",
+                              "text": "{busy}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "busy",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "onChange",
+                              "text": "{(event) => { setDraft(event.target.value); setError('') }}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "ArrowFunction",
+                                "text": "(event) => { setDraft(event.target.value); setError('') }",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": []
+                        },
+                        {
+                          "type": "element",
+                          "tag": "p",
+                          "props": {
+                            "id": "\"key-error\"",
+                            "className": "\"key-error\"",
+                            "role": "\"alert\"",
+                            "hidden": "{error === ''}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "id",
+                              "text": "\"key-error\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "className",
+                              "text": "\"key-error\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "role",
+                              "text": "\"alert\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "hidden",
+                              "text": "{error === ''}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "BinaryExpression",
+                                "text": "error === ''",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "Identifier",
+                              "text": "error",
+                              "jsx": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "section",
+                  "props": {
+                    "id": "\"auth-page\"",
+                    "className": "{`key-heading ${waiting ? 'auth-waiting' : phase === 'expired' ? 'auth-expired' : ''}`}",
+                    "hidden": "{page !== 'account'}",
+                    "aria-live": "\"polite\""
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "id",
+                      "text": "\"auth-page\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{`key-heading ${waiting ? 'auth-waiting' : phase === 'expired' ? 'auth-expired' : ''}`}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "TemplateExpression",
+                        "text": "`key-heading ${waiting ? 'auth-waiting' : phase === 'expired' ? 'auth-expired' : ''}`",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "hidden",
+                      "text": "{page !== 'account'}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "BinaryExpression",
+                        "text": "page !== 'account'",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "aria-live",
+                      "text": "\"polite\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "h1",
+                      "props": {
+                        "id": "\"auth-status\""
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"auth-status\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "Identifier",
+                          "text": "title",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "p",
+                      "props": {
+                        "id": "\"auth-description\"",
+                        "hidden": "{!waiting && phase !== 'expired'}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"auth-description\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "hidden",
+                          "text": "{!waiting && phase !== 'expired'}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "BinaryExpression",
+                            "text": "!waiting && phase !== 'expired'",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "ConditionalExpression",
+                          "text": "waiting ? m.welcomeAuthWaitingDescription : m.welcomeAuthExpiredDescription",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "id": "\"auth-copy\"",
+                        "className": "\"copy-link\"",
+                        "type": "\"button\"",
+                        "hidden": "{!waiting}",
+                        "disabled": "{!waiting || (copyState === 'busy' || copyState === 'copied')}",
+                        "onClick": "{() => { void copyLink() }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"auth-copy\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"copy-link\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"button\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "hidden",
+                          "text": "{!waiting}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "PrefixUnaryExpression",
+                            "text": "!waiting",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "disabled",
+                          "text": "{!waiting || (copyState === 'busy' || copyState === 'copied')}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "BinaryExpression",
+                            "text": "!waiting || (copyState === 'busy' || copyState === 'copied')",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => { void copyLink() }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => { void copyLink() }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "ConditionalExpression",
+                          "text": "copyState === 'copied' ? m.welcomeAuthCopied : copyState === 'failed' ? m.welcomeAuthCopyFailed : m.welcomeAuthCopyLink",
+                          "jsx": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "id": "\"auth-actions\"",
+                    "className": "\"actions\"",
+                    "hidden": "{page !== 'account'}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "id",
+                      "text": "\"auth-actions\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "\"actions\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "hidden",
+                      "text": "{page !== 'account'}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "BinaryExpression",
+                        "text": "page !== 'account'",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "id": "\"auth-loading\"",
+                        "className": "\"primary\"",
+                        "type": "\"button\"",
+                        "hidden": "{failed}",
+                        "disabled": "true",
+                        "aria-label": "{m.welcomeAuthExchanging}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"auth-loading\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"primary\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"button\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "hidden",
+                          "text": "{failed}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "Identifier",
+                            "text": "failed",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "disabled",
+                          "text": "true",
+                          "valueKind": "true",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "aria-label",
+                          "text": "{m.welcomeAuthExchanging}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "PropertyAccessExpression",
+                            "text": "m.welcomeAuthExchanging",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "element",
+                          "tag": "StateDot",
+                          "props": {
+                            "state": "\"ongoing\"",
+                            "size": "{16}",
+                            "className": "\"welcome-loading\""
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "state",
+                              "text": "\"ongoing\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "size",
+                              "text": "{16}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "FirstLiteralToken",
+                                "text": "16",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "className",
+                              "text": "\"welcome-loading\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            }
+                          ],
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "id": "\"auth-retry\"",
+                        "className": "\"primary\"",
+                        "type": "\"button\"",
+                        "hidden": "{!failed}",
+                        "onClick": "{() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"auth-retry\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"primary\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"button\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "hidden",
+                          "text": "{!failed}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "PrefixUnaryExpression",
+                            "text": "!failed",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "m.welcomeAuthRetry",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "id": "\"auth-api-key\"",
+                        "className": "\"secondary\"",
+                        "type": "\"button\"",
+                        "hidden": "{!failed}",
+                        "onClick": "{() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"auth-api-key\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"secondary\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"button\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "hidden",
+                          "text": "{!failed}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "PrefixUnaryExpression",
+                            "text": "!failed",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "m.welcomeApiKey",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "id": "\"auth-cancel\"",
+                        "className": "\"secondary\"",
+                        "type": "\"button\"",
+                        "hidden": "{failed}",
+                        "disabled": "{cancelling || phase === 'committing' || phase === 'succeeded' || (phase === 'initializing' && !attempt?.id)}",
+                        "onClick": "{() => { void cancel() }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"auth-cancel\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"secondary\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"button\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "hidden",
+                          "text": "{failed}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "Identifier",
+                            "text": "failed",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "disabled",
+                          "text": "{cancelling || phase === 'committing' || phase === 'succeeded' || (phase === 'initializing' && !attempt?.id)}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "BinaryExpression",
+                            "text": "cancelling || phase === 'committing' || phase === 'succeeded' || (phase === 'initializing' && !attempt?.id)",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => { void cancel() }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => { void cancel() }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "m.welcomeAuthCancel",
+                          "jsx": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "id": "\"entry-actions\"",
+                    "className": "\"actions\"",
+                    "hidden": "{page !== 'entry'}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "id",
+                      "text": "\"entry-actions\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "\"actions\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "hidden",
+                      "text": "{page !== 'entry'}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "BinaryExpression",
+                        "text": "page !== 'entry'",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "id": "\"sign-in\"",
+                        "className": "\"primary\"",
+                        "type": "\"button\"",
+                        "onClick": "{() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"sign-in\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"primary\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"button\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "m.welcomeSignIn",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "ref": "{keyButton}",
+                        "id": "\"api-key\"",
+                        "className": "\"secondary\"",
+                        "type": "\"button\"",
+                        "onClick": "{() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "ref",
+                          "text": "{keyButton}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "Identifier",
+                            "text": "keyButton",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"api-key\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"secondary\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"button\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "m.welcomeApiKey",
+                          "jsx": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "id": "\"key-actions\"",
+                    "className": "\"actions\"",
+                    "hidden": "{page !== 'key'}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "id",
+                      "text": "\"key-actions\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "\"actions\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "hidden",
+                      "text": "{page !== 'key'}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "BinaryExpression",
+                        "text": "page !== 'key'",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "id": "\"save-key\"",
+                        "className": "\"primary\"",
+                        "type": "\"submit\"",
+                        "form": "\"key-form\"",
+                        "disabled": "{busy || draft.trim() === ''}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"save-key\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"primary\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"submit\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "form",
+                          "text": "\"key-form\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "disabled",
+                          "text": "{busy || draft.trim() === ''}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "BinaryExpression",
+                            "text": "busy || draft.trim() === ''",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "m.welcomeKeySave",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "id": "\"skip-key\"",
+                        "className": "\"secondary\"",
+                        "type": "\"button\"",
+                        "disabled": "{busy}",
+                        "onClick": "{() => { void skip() }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"skip-key\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"secondary\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"button\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "disabled",
+                          "text": "{busy}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "Identifier",
+                            "text": "busy",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => { void skip() }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => { void skip() }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "m.welcomeKeyLater",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "button",
+                      "props": {
+                        "id": "\"back-to-login\"",
+                        "className": "\"back\"",
+                        "type": "\"button\"",
+                        "disabled": "{busy}",
+                        "onClick": "{() => {\n          if (busyRef.current) return\n          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')\n        }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "\"back-to-login\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "\"back\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "type",
+                          "text": "\"button\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "disabled",
+                          "text": "{busy}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "Identifier",
+                            "text": "busy",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => {\n          if (busyRef.current) return\n          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')\n        }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => {\n          if (busyRef.current) return\n          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')\n        }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "m.welcomeKeyBack",
+                          "jsx": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

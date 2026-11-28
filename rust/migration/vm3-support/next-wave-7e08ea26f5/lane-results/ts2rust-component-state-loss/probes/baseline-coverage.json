@@ -1,0 +1,155 @@
+{
+  "schema": "dsh-ts2rust-ir-v2",
+  "functionsWithBodies": 8,
+  "allBodiesExactSubstrings": true,
+  "lexicalBehaviorCounts": {
+    "useState": 8,
+    "useEffect": 14,
+    "useMemo": 0,
+    "useCallback": 11,
+    "useRef": 10,
+    "timers": 9,
+    "listeners": 6,
+    "focus_scroll": 6
+  },
+  "structuredBehaviorEntries": 0,
+  "structuredCoverageRatio": 0.0,
+  "rows": [
+    {
+      "file": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+      "name": "pointerAnchor",
+      "bodyExactSubstring": true,
+      "bodySha256": "9fe59881aa555cca0baa24831a7c0b42e7ab7f5820812373d582be4c9550052d",
+      "lexicalBehaviorCounts": {
+        "useState": 0,
+        "useEffect": 0,
+        "useMemo": 0,
+        "useCallback": 0,
+        "useRef": 0,
+        "timers": 0,
+        "listeners": 0,
+        "focus_scroll": 0
+      },
+      "structuredBehaviorKeysPresent": []
+    },
+    {
+      "file": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+      "name": "fitWidthZoom",
+      "bodyExactSubstring": true,
+      "bodySha256": "516ca3430d9ac3166495a7987189f419488e137c59c16ccd7c114128f65502e3",
+      "lexicalBehaviorCounts": {
+        "useState": 0,
+        "useEffect": 0,
+        "useMemo": 0,
+        "useCallback": 0,
+        "useRef": 0,
+        "timers": 0,
+        "listeners": 0,
+        "focus_scroll": 0
+      },
+      "structuredBehaviorKeysPresent": []
+    },
+    {
+      "file": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+      "name": "ZoomViewport",
+      "bodyExactSubstring": true,
+      "bodySha256": "9e2f7b7f86feff9c8b9fbae0b99aad31cb22d1f50943812cf842eb0aeed5e078",
+      "lexicalBehaviorCounts": {
+        "useState": 2,
+        "useEffect": 3,
+        "useMemo": 0,
+        "useCallback": 11,
+        "useRef": 4,
+        "timers": 7,
+        "listeners": 4,
+        "focus_scroll": 2
+      },
+      "structuredBehaviorKeysPresent": []
+    },
+    {
+      "file": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+      "name": "TerminalBody",
+      "bodyExactSubstring": true,
+      "bodySha256": "db6816ef27ef48eb9d567e2a4de3f279a65912330b03f5dcd4503f4464651bb9",
+      "lexicalBehaviorCounts": {
+        "useState": 0,
+        "useEffect": 1,
+        "useMemo": 0,
+        "useCallback": 0,
+        "useRef": 0,
+        "timers": 0,
+        "listeners": 0,
+        "focus_scroll": 0
+      },
+      "structuredBehaviorKeysPresent": []
+    },
+    {
+      "file": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+      "name": "TerminalScreen",
+      "bodyExactSubstring": true,
+      "bodySha256": "5545b68bcb97b2aeaa938054c297c0c502c6b2f523e71b8f91062ad4c6fe663b",
+      "lexicalBehaviorCounts": {
+        "useState": 0,
+        "useEffect": 7,
+        "useMemo": 0,
+        "useCallback": 0,
+        "useRef": 2,
+        "timers": 0,
+        "listeners": 2,
+        "focus_scroll": 1
+      },
+      "structuredBehaviorKeysPresent": []
+    },
+    {
+      "file": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+      "name": "terminalFontFamily",
+      "bodyExactSubstring": true,
+      "bodySha256": "e0248277a294aa4f34abbb69298c11e415c5320edca31ca9155d518b04594e7e",
+      "lexicalBehaviorCounts": {
+        "useState": 0,
+        "useEffect": 0,
+        "useMemo": 0,
+        "useCallback": 0,
+        "useRef": 0,
+        "timers": 0,
+        "listeners": 0,
+        "focus_scroll": 0
+      },
+      "structuredBehaviorKeysPresent": []
+    },
+    {
+      "file": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+      "name": "fitScreen",
+      "bodyExactSubstring": true,
+      "bodySha256": "5469824b2e0eb9a4ff18dfb655dbc7c37e513c81fce0ab751c5c7ccd28d83499",
+      "lexicalBehaviorCounts": {
+        "useState": 0,
+        "useEffect": 0,
+        "useMemo": 0,
+        "useCallback": 0,
+        "useRef": 0,
+        "timers": 0,
+        "listeners": 0,
+        "focus_scroll": 0
+      },
+      "structuredBehaviorKeysPresent": []
+    },
+    {
+      "file": "apps/desktop/src/client/WelcomePage.tsx",
+      "name": "Welcome",
+      "bodyExactSubstring": true,
+      "bodySha256": "dd05acfd26a698219c8a80dca8e3c1292701c4eb5f77afe3c34c1a6e9b0c034c",
+      "lexicalBehaviorCounts": {
+        "useState": 6,
+        "useEffect": 3,
+        "useMemo": 0,
+        "useCallback": 0,
+        "useRef": 4,
+        "timers": 2,
+        "listeners": 0,
+        "focus_scroll": 3
+      },
+      "structuredBehaviorKeysPresent": []
+    }
+  ]
+}

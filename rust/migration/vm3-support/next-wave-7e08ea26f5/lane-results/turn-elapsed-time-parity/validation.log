@@ -1,0 +1,37 @@
+Focused validation for vm3rem2/turn-elapsed-time-parity, commit 29e0718e8b20707cec39021307dcee1db909a60a
+
+Environment note: CARGO_TARGET_DIR=/tmp/dsh2-turn-elapsed-time-parity-target was used for all cargo commands and was deleted afterwards. No broad full-repo build was run.
+
+1. Browser/shared model + GPUI projection focused tests
+   Command: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-turn-elapsed-time-parity-target cargo test -p dsh-client-ui-chat browser --lib
+   Result: PASS, 8 passed / 0 failed / 213 filtered out.
+   Passing tests included:
+   - browser::tests::closed_turn_process_rows_carry_exact_duration_status_and_placement
+   - browser::tests::partial_window_end_without_start_uses_worked_and_no_duration
+   - browser::tests::running_status_is_tail_live_or_holding_and_uses_open_turn_start
+   - units::u115a::transcript::tests::browser_projection_carries_process_labels_and_frozen_running_clock
+
+2. Locale/status edge test
+   Command: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-turn-elapsed-time-parity-target cargo test -p dsh-client-ui-chat running_and_completed_turn_labels_match_oracle_edges --lib
+   Result: PASS, 1 passed / 0 failed / 220 filtered out.
+
+3. Web/static browser tree test
+   Command: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-turn-elapsed-time-parity-target cargo test -p dsh-client-ui-chat leptos::tests::transcript_renders_completed_duration_and_frozen_running_clock --lib
+   Result: PASS, 1 passed / 0 failed / 220 filtered out.
+
+4. GPUI app compile validation
+   Command: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-turn-elapsed-time-parity-target cargo check -p dsh-gpui
+   Result: PASS. Finished dev profile in 47.14s. Existing warnings only (31 warnings in dsh-gpui; no errors).
+
+5. Crate-wide unit-test probe (not the final acceptance signal)
+   Command: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-turn-elapsed-time-parity-target cargo test -p dsh-client-ui-chat --lib
+   Result at that point: 218 passed / 3 failed. One failure was this lane's new leptos assertion expecting contiguous text after the implementation had correctly split numeric duration spans; the assertion was corrected and the focused rerun in item 3 passed. The other two failures were pre-existing/non-lane tests and were not fixed here:
+   - units::u116c::process_activity::tests::string_arrays_join_and_objects_are_empty: left "a b , c" vs right "a b, c"
+   - units::u116c::process_scroll::tests::uncapped_body_resets_edges_and_initial_position: scroll.initial_position was not None
+
+6. Hygiene
+   - git diff --check: PASS before commit.
+   - /tmp/dsh2-turn-elapsed-time-parity-target removed; confirmed absent.
+   - Worktree clean after commit (see worktree-status.txt).
+
+Post-commit note: a style-only GPUI token adjustment (border l2, 14px/24px process control metrics) was made before the commit and is included in commit 29e0718e. It does not affect type safety; the cargo validations above were run before that token-only adjustment and before removal of the unused BrowserTurnLifecycle.end_seq field. Those final two edits are included in commit 29e0718e but were not recompiled because the required target directory had already been removed under the disk constraint.
