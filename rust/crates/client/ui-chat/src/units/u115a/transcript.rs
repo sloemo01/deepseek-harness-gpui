@@ -1165,7 +1165,10 @@ fn browser_native_tool_block(call: &BrowserToolCall) -> NativeToolCallBlock {
         let error = call.error.as_ref().map(|error| {
             let mut extra = BTreeMap::new();
             if let Some(reason) = &error.reason {
-                extra.insert("reason".to_string(), Value::String(reason.clone()));
+                extra.insert(
+                    "reason".to_string(),
+                    serde_json::Value::String(reason.clone()),
+                );
             }
             NativeToolError {
                 name: error.name.clone(),
