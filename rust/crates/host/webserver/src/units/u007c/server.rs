@@ -6,7 +6,7 @@
 //! socket ownership is supplied by the host integration layer through the same
 //! resource and upgrade traits.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -385,6 +385,12 @@ struct Tables {
     prefixes: HashMap<String, WebResourceRoute>,
     upgrades: HashMap<String, Arc<WebUpgradeRoute>>,
     fallback: Option<WebResourceRoute>,
+    /// Routes mirrored from oracle raw `handler` registrations. The migration
+    /// facade represents every route as a resource closure, but the oracle
+    /// method contract differs: a raw handler sees every method, while a
+    /// resource answers only GET/HEAD. The fallback seat's marker key is the
+    /// empty path it is stored under.
+    handler_routes: HashSet<(WebRouteKind, String)>,
     authorize_hooks: Vec<AuthorizeHook>,
     injection_hooks: Vec<IndexInjectionHook>,
     index_taps: Vec<IndexTap>,
@@ -504,6 +510,25 @@ impl WebServer {
     /// Register a named resource route. Duplicate `(kind,path)` is a loud
     /// composition misconfiguration.
     pub fn register(&self, route: WebResourceRoute) -> Result<RegistrationGuard, WebServerError> {
+        self.register_marked(route, false)
+    }
+
+    /// Register a named route whose owner is an oracle raw `handler`
+    /// registration mirrored through the resource facade. Socket dispatch
+    /// passes every method to it, matching the oracle's raw-handler contract;
+    /// plain resource routes answer only GET/HEAD.
+    pub fn register_handler_resource(
+        &self,
+        route: WebResourceRoute,
+    ) -> Result<RegistrationGuard, WebServerError> {
+        self.register_marked(route, true)
+    }
+
+    fn register_marked(
+        &self,
+        route: WebResourceRoute,
+        handler_style: bool,
+    ) -> Result<RegistrationGuard, WebServerError> {
         let tables = Arc::downgrade(&self.tables);
         let path = route.path.clone();
         let kind = route.kind;
@@ -517,11 +542,15 @@ impl WebServer {
                 return Err(WebServerError::DuplicateRoute { kind, path });
             }
             table.insert(path.clone(), route);
+            if handler_style {
+                tables.handler_routes.insert((kind, path.clone()));
+            }
         }
         Ok(RegistrationGuard::new(move || {
             if let Some(tables) = tables.upgrade()
                 && let Ok(mut tables) = tables.lock()
             {
+                tables.handler_routes.remove(&(kind, path.clone()));
                 match kind {
                     WebRouteKind::Exact => tables.exact.remove(&path),
                     WebRouteKind::Prefix => tables.prefixes.remove(&path),
@@ -559,11 +588,35 @@ impl WebServer {
         resource: WebResource,
         auth: WebAuthenticationRule,
     ) -> Result<RegistrationGuard, WebServerError> {
+        self.register_fallback_marked(resource, auth, false)
+    }
+
+    /// Claim the fallback seat for an oracle raw `handler` fallback mirrored
+    /// through the resource facade; socket dispatch passes every method to it.
+    pub fn register_fallback_handler(
+        &self,
+        resource: WebResource,
+        auth: WebAuthenticationRule,
+    ) -> Result<RegistrationGuard, WebServerError> {
+        self.register_fallback_marked(resource, auth, true)
+    }
+
+    fn register_fallback_marked(
+        &self,
+        resource: WebResource,
+        auth: WebAuthenticationRule,
+        handler_style: bool,
+    ) -> Result<RegistrationGuard, WebServerError> {
         let weak = Arc::downgrade(&self.tables);
         {
             let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
             if tables.fallback.is_some() {
                 return Err(WebServerError::FallbackRegistered);
+            }
+            if handler_style {
+                tables
+                    .handler_routes
+                    .insert((WebRouteKind::Prefix, String::new()));
             }
             tables.fallback = Some(WebResourceRoute {
                 kind: WebRouteKind::Prefix,
@@ -576,6 +629,9 @@ impl WebServer {
             if let Some(tables) = weak.upgrade()
                 && let Ok(mut tables) = tables.lock()
             {
+                tables
+                    .handler_routes
+                    .remove(&(WebRouteKind::Prefix, String::new()));
                 tables.fallback = None;
             }
         }))
@@ -722,6 +778,55 @@ impl WebServer {
             response.body.clear();
         }
         Ok(response)
+    }
+
+    /// Serve one socket-backed HTTP exchange through the oracle's dispatch
+    /// pipeline: exact then longest-prefix match, then the fallback seat,
+    /// admission through the authorization hooks, and method enforcement for
+    /// resource routes. The socket owner supplies the already-read body and
+    /// the connection's liveness facts; streaming and upgrades stay with that
+    /// owner. Oracle: the request listener in
+    /// `packages/host/webserver/src/index.ts`.
+    pub async fn serve_http(&self, request: WebResourceRequest) -> WebResponse {
+        let pathname = url_pathname(&request.url);
+        let Some(responder) = self.responder_for(&pathname) else {
+            return WebResponse::empty(404);
+        };
+        let auth_request = WebAuthRequest {
+            headers: request.headers.clone(),
+            method: Some(request.method.clone()),
+            url: request.url.clone(),
+            transport: WebTransport::Http,
+            signal: request.signal.clone(),
+            socket_destroyed: false,
+        };
+        match self.authorize(&auth_request, &responder.auth) {
+            WebAdmission::Deny { status } => {
+                let body = match status {
+                    401 => "unauthorized",
+                    503 => "authentication unavailable",
+                    _ => "forbidden",
+                };
+                WebResponse::new(status, body.as_bytes().to_vec())
+                    .header("cache-control", "no-store")
+            }
+            WebAdmission::Allow { peer } => {
+                let handler_style = self
+                    .tables
+                    .lock()
+                    .expect("webserver route mutex poisoned")
+                    .handler_routes
+                    .contains(&(responder.kind, responder.path.clone()));
+                if !handler_style && request.method != "GET" && request.method != "HEAD" {
+                    return WebResponse::empty(405).header("allow", "GET, HEAD");
+                }
+                let mut response = (responder.resource)(request.clone(), peer).await;
+                if request.method == "HEAD" {
+                    response.body.clear();
+                }
+                response
+            }
+        }
     }
 
     /// Gather the structured injection table for one Peer, fresh per call.

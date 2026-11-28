@@ -480,10 +480,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "host integration compatibility admission pending its owning migration unit",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-jobs-local",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-llm-deepseek-account",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
@@ -685,10 +681,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-tool-goal",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-tool-jobs",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {

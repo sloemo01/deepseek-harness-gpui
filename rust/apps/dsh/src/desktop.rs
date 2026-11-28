@@ -238,7 +238,16 @@ pub async fn run(
         return Ok(ExitCode::FAILURE);
     }
     let router = router.with_gateway(gateway);
-    let state = Arc::new(HostState::new(router));
+    // Plugin routes registered on the composition's `webServer` service serve
+    // through the same listener, exactly as the oracle's single node server.
+    let host_webserver = runtime
+        .booted
+        .runtime
+        .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+    let state = Arc::new(match host_webserver {
+        Some(webserver) => HostState::new(router).with_webserver(webserver),
+        None => HostState::new(router),
+    });
     let (stop, stopped) = oneshot::channel::<()>();
     let server = tokio::spawn(serve_until(
         HostOptions::desktop(),
