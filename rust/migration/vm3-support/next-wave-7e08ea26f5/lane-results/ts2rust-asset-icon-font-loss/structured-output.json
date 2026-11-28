@@ -1,0 +1,24 @@
+{
+  "summary": "Confirmed TS2RUST had no visual-input manifest despite exact already-copied production assets. Implemented deterministic assets.generated.json extraction for TypeScript asset imports, stylesheet inputs, CSS url() references, package inventory, digests, byte counts, media types, and unresolved rows. Probe resolved 19/19 asset references and 8/8 stylesheet inputs with deterministic output; 25/25 mapped production asset pairs and 106/106 generated icons were exact.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-asset-icon-font-loss",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "TS2RUST asset/icon/font conversion loss: no assets.generated.json or visual-input manifest existed; 69 historical bundles had direct asset/stylesheet imports and 244 stylesheet inputs were invisible to extraction"
+  ],
+  "fixes_made": [
+    "rust/tools/ts2rust_bundle.py emits deterministic assets.generated.json with resolved digests/bytes/media types/inventory",
+    "rust/tools/ts2rust-skeleton.mjs and TS2RUST.md require byte-exact asset use and unresolved inventory decisions"
+  ],
+  "branch": "vm3rem2/ts2rust-asset-icon-font-loss",
+  "commit": "9f8be33038b7a1a4bf0e0ba6244fe3db7b9e3722",
+  "validation": [
+    "python3 -m py_compile rust/tools/ts2rust_bundle.py: passed",
+    "node --check rust/tools/ts2rust-skeleton.mjs: passed",
+    "git diff --check 7e08ea26f5..HEAD: passed",
+    "fixed probe: 19/19 references resolved, 8/8 stylesheet inputs resolved, deterministic repeated output hashes",
+    "production comparison: 25/25 asset pairs byte-identical; 106/106 generated icons exact; fish logo exact"
+  ],
+  "blockers": [
+    "No cargo validation needed because the change is limited to TS2RUST tooling and documentation"
+  ]
+}

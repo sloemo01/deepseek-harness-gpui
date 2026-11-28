@@ -1,0 +1,42 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/client/ui-primitives/src/Button.tsx",
+      "lines": 37,
+      "bytes": 1441,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-primitives/src/FileTypeIcon.tsx",
+      "lines": 286,
+      "bytes": 17036,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [],
+  "enums": [],
+  "typeAliases": [
+    "ButtonVariant",
+    "ButtonProps",
+    "FileType",
+    "FileTypeKind",
+    "ClassifiedFileType",
+    "TraditionalFileType",
+    "FileTypeIconProps"
+  ],
+  "classes": [],
+  "functions": [
+    "basename",
+    "fileExtension",
+    "classifyFileType",
+    "FileGlyph",
+    "FolderGlyph",
+    "SpreadsheetGlyph",
+    "glyph",
+    "assertNever",
+    "FileTypeIcon"
+  ],
+  "jsxRoots": 16,
+  "typeConversionNotes": 7
+}

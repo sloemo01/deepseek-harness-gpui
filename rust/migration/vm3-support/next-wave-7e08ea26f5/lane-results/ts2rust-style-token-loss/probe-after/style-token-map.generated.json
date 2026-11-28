@@ -1,0 +1,970 @@
+{
+  "schema": "dsh-ts2rust-style-token-map-v1",
+  "files": [
+    {
+      "source": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+      "styleImports": [
+        {
+          "module": "./ApprovalPanel.module.css",
+          "path": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "local": "css",
+          "kind": "default"
+        }
+      ],
+      "stylesheetReferences": [
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "root",
+          "text": "css.root",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 1,
+            "selectors": [
+              ".root"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "card",
+          "text": "css.card",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 8,
+            "selectors": [
+              ".card"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "card",
+          "text": "css.card",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 8,
+            "selectors": [
+              ".card"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "withSubject",
+          "text": "css.withSubject",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 198,
+            "selectors": [
+              ".withSubject .body",
+              ".withSubject .actionRow"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "strip",
+          "text": "css.strip",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 20,
+            "selectors": [
+              ".strip"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "body",
+          "text": "css.body",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 31,
+            "selectors": [
+              ".body",
+              ".withSubject .body"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "subject",
+          "text": "css.subject",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 178,
+            "selectors": [
+              ".subject",
+              ".subject img"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "heading",
+          "text": "css.heading",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 48,
+            "selectors": [
+              ".heading",
+              ".heading .warningTrigger:active:not(:disabled)",
+              ".heading .warningTrigger:hover:not(:disabled)"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "headline",
+          "text": "css.headline",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 41,
+            "selectors": [
+              ".headline"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "description",
+          "text": "css.description",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 191,
+            "selectors": [
+              ".description"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "command",
+          "text": "css.command",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 155,
+            "selectors": [
+              ".command"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "actionRow",
+          "text": "css.actionRow",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 163,
+            "selectors": [
+              ".actionRow",
+              ".withSubject .actionRow"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalFlow",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "reject",
+          "text": "css.reject",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 171,
+            "selectors": [
+              ".reject:hover:not(:disabled)"
+            ]
+          }
+        }
+      ],
+      "dynamicStylesheetReferences": [],
+      "classNameAttributes": [
+        {
+          "tag": "div",
+          "jsxPath": "$.div",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.root}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.root",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "root",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 1,
+                "selectors": [
+                  ".root"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "div",
+          "jsxPath": "$.div[0].div",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{subject === undefined ? css.card : `${css.card} ${css.withSubject}`}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "ConditionalExpression",
+          "expression": "subject === undefined ? css.card : `${css.card} ${css.withSubject}`",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "card",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 8,
+                "selectors": [
+                  ".card"
+                ]
+              }
+            },
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "card",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 8,
+                "selectors": [
+                  ".card"
+                ]
+              }
+            },
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "withSubject",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 198,
+                "selectors": [
+                  ".withSubject .body",
+                  ".withSubject .actionRow"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "div",
+          "jsxPath": "$.div[0].div[0].div",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.strip}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.strip",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "strip",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 20,
+                "selectors": [
+                  ".strip"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "div",
+          "jsxPath": "$.div[0].div[1].div",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.body}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.body",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "body",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 31,
+                "selectors": [
+                  ".body",
+                  ".withSubject .body"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "div",
+          "jsxPath": "$.div[0].div[1].div[0].jsx[0].div",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.subject}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.subject",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "subject",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 178,
+                "selectors": [
+                  ".subject",
+                  ".subject img"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "div",
+          "jsxPath": "$.div[0].div[1].div[1].div",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.heading}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.heading",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "heading",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 48,
+                "selectors": [
+                  ".heading",
+                  ".heading .warningTrigger:active:not(:disabled)",
+                  ".heading .warningTrigger:hover:not(:disabled)"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "div",
+          "jsxPath": "$.div[0].div[1].div[1].div[0].div",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.headline}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.headline",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "headline",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 41,
+                "selectors": [
+                  ".headline"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "p",
+          "jsxPath": "$.div[0].div[1].div[2].jsx[0].p",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.description}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.description",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "description",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 191,
+                "selectors": [
+                  ".description"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "div",
+          "jsxPath": "$.div[0].div[1].div[3].jsx[0].div",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.command}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.command",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "command",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 155,
+                "selectors": [
+                  ".command"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "div",
+          "jsxPath": "$.div[0].div[2].div",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.actionRow}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.actionRow",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "actionRow",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 163,
+                "selectors": [
+                  ".actionRow",
+                  ".withSubject .actionRow"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "Button",
+          "jsxPath": "$.div[0].div[2].div[0].Button",
+          "rootIndex": 1,
+          "attribute": "className",
+          "text": "{css.reject}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.reject",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "reject",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 171,
+                "selectors": [
+                  ".reject:hover:not(:disabled)"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        }
+      ],
+      "styleAttributes": [],
+      "measurementAttributes": [
+        {
+          "tag": "div",
+          "jsxPath": "$.div[0].div[1].div",
+          "rootIndex": 1,
+          "attribute": "tabIndex",
+          "text": "{0}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "FirstLiteralToken",
+          "expression": "0"
+        },
+        {
+          "tag": "img",
+          "jsxPath": "$.div[0].div[1].div[0].jsx[0].div[0].jsx[0].img",
+          "rootIndex": 1,
+          "attribute": "width",
+          "text": "{40}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "FirstLiteralToken",
+          "expression": "40"
+        },
+        {
+          "tag": "img",
+          "jsxPath": "$.div[0].div[1].div[0].jsx[0].div[0].jsx[0].img",
+          "rootIndex": 1,
+          "attribute": "height",
+          "text": "{40}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "FirstLiteralToken",
+          "expression": "40"
+        }
+      ]
+    },
+    {
+      "source": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+      "styleImports": [
+        {
+          "module": "./ApprovalPanel.module.css",
+          "path": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "local": "css",
+          "kind": "default"
+        }
+      ],
+      "stylesheetReferences": [
+        {
+          "declaration": "ApprovalWarning",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "warningTrigger",
+          "text": "css.warningTrigger",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 55,
+            "selectors": [
+              ".warningTrigger",
+              ".heading .warningTrigger:active:not(:disabled)",
+              ".heading .warningTrigger:hover:not(:disabled)",
+              ".warningTrigger:hover:not(:disabled) .warningTag",
+              ".warningTrigger:active:not(:disabled) .warningTag"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalWarning",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "warningTag",
+          "text": "css.warningTag",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 60,
+            "selectors": [
+              ".warningTag",
+              ".warningTrigger:hover:not(:disabled) .warningTag",
+              ".warningTrigger:active:not(:disabled) .warningTag"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalWarning",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "warningPopover",
+          "text": "css.warningPopover",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 76,
+            "selectors": [
+              ".warningPopover",
+              ".warningPopover p",
+              ".warningPopover p + p:last-child"
+            ]
+          }
+        },
+        {
+          "declaration": "ApprovalWarning",
+          "declarationKind": "FunctionDeclaration",
+          "access": "property",
+          "importAlias": "css",
+          "className": "warningTitle",
+          "text": "css.warningTitle",
+          "resolved": true,
+          "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+          "class": {
+            "line": 147,
+            "selectors": [
+              ".warningTitle"
+            ]
+          }
+        }
+      ],
+      "dynamicStylesheetReferences": [],
+      "classNameAttributes": [
+        {
+          "tag": "Button",
+          "jsxPath": "$[0].Button",
+          "rootIndex": 0,
+          "attribute": "className",
+          "text": "{css.warningTrigger}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.warningTrigger",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "warningTrigger",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 55,
+                "selectors": [
+                  ".warningTrigger",
+                  ".heading .warningTrigger:active:not(:disabled)",
+                  ".heading .warningTrigger:hover:not(:disabled)",
+                  ".warningTrigger:hover:not(:disabled) .warningTag",
+                  ".warningTrigger:active:not(:disabled) .warningTag"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "Tag",
+          "jsxPath": "$[0].Button[0].Tag",
+          "rootIndex": 0,
+          "attribute": "className",
+          "text": "{css.warningTag}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.warningTag",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "warningTag",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 60,
+                "selectors": [
+                  ".warningTag",
+                  ".warningTrigger:hover:not(:disabled) .warningTag",
+                  ".warningTrigger:active:not(:disabled) .warningTag"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "MenuSurface",
+          "jsxPath": "$[1].jsx[0].MenuSurface",
+          "rootIndex": 0,
+          "attribute": "className",
+          "text": "{css.warningPopover}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.warningPopover",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "warningPopover",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 76,
+                "selectors": [
+                  ".warningPopover",
+                  ".warningPopover p",
+                  ".warningPopover p + p:last-child"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        },
+        {
+          "tag": "h3",
+          "jsxPath": "$[1].jsx[0].MenuSurface[0].h3",
+          "rootIndex": 0,
+          "attribute": "className",
+          "text": "{css.warningTitle}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PropertyAccessExpression",
+          "expression": "css.warningTitle",
+          "references": [
+            {
+              "access": "property",
+              "importAlias": "css",
+              "className": "warningTitle",
+              "resolved": true,
+              "stylesheet": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+              "class": {
+                "line": 147,
+                "selectors": [
+                  ".warningTitle"
+                ]
+              }
+            }
+          ],
+          "dynamicReferences": [],
+          "literalClasses": [],
+          "resolution": "static"
+        }
+      ],
+      "styleAttributes": [
+        {
+          "tag": "Button",
+          "jsxPath": "$[0].Button",
+          "rootIndex": 0,
+          "attribute": "style",
+          "text": "{{ anchorName }}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "ObjectLiteralExpression",
+          "expression": "{ anchorName }"
+        },
+        {
+          "tag": "MenuSurface",
+          "jsxPath": "$[1].jsx[0].MenuSurface",
+          "rootIndex": 0,
+          "attribute": "style",
+          "text": "{{ positionAnchor: anchorName }}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "ObjectLiteralExpression",
+          "expression": "{ positionAnchor: anchorName }"
+        }
+      ],
+      "measurementAttributes": [
+        {
+          "tag": "MenuSurface",
+          "jsxPath": "$[1].jsx[0].MenuSurface",
+          "rootIndex": 0,
+          "attribute": "tabIndex",
+          "text": "{-1}",
+          "valueKind": "JsxExpression",
+          "expressionKind": "PrefixUnaryExpression",
+          "expression": "-1"
+        }
+      ]
+    }
+  ],
+  "stylesheets": [
+    {
+      "path": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+      "module": true,
+      "sha256": "1df467d7118bc5c630641e7ae4810698b9f2dd96b93b25366853edca1160216c",
+      "classes": [
+        "actionRow",
+        "body",
+        "card",
+        "command",
+        "description",
+        "heading",
+        "headline",
+        "reject",
+        "root",
+        "strip",
+        "subject",
+        "warningPopover",
+        "warningTag",
+        "warningTitle",
+        "warningTrigger",
+        "withSubject"
+      ],
+      "customPropertyNamesDefined": [
+        "--dsh-button-outline-color",
+        "--dsh-scrollbar-thumb",
+        "--dsh-scrollbar-thumb-hover",
+        "--dsh-warning-window-top"
+      ],
+      "customPropertyNamesReferenced": [
+        "--ds-font-family-code",
+        "--dsh-chat-content-width",
+        "--dsh-composer-side-clearance",
+        "--dsh-composer-text-max-height",
+        "--dsh-frame-overlay-top",
+        "--dsh-warning-window-top",
+        "--dsw-alias-border-l2",
+        "--dsw-alias-interactive-bg-hover-danger",
+        "--dsw-alias-label-primary",
+        "--dsw-alias-label-secondary",
+        "--dsw-alias-label-tertiary",
+        "--dsw-alias-scrollbar-bg-l2",
+        "--dsw-alias-scrollbar-hover-l2",
+        "--dsw-alias-state-error-primary",
+        "--dsw-alias-state-warn-primary",
+        "--dsw-alias-state-warn-secondary",
+        "--dsw-alias-state-warn-tertiary",
+        "--dsw-elevation-panel",
+        "--dsw-radius-xl",
+        "--dsw-shadow-lv2",
+        "--dsw-specific-input-major"
+      ],
+      "statePseudoClasses": {
+        "hover": 3,
+        "active": 2,
+        "disabled": 5,
+        "last-child": 1
+      },
+      "atRules": {
+        "media": 2,
+        "position-try": 5
+      },
+      "visualProperties": {
+        "--dsh-button-outline-color": 1,
+        "--dsh-scrollbar-thumb": 2,
+        "--dsh-scrollbar-thumb-hover": 2,
+        "--dsh-warning-window-top": 1,
+        "align-items": 4,
+        "background": 7,
+        "border": 2,
+        "border-radius": 1,
+        "bottom": 5,
+        "box-shadow": 2,
+        "box-sizing": 2,
+        "color": 9,
+        "display": 6,
+        "flex-direction": 2,
+        "font-family": 1,
+        "font-size": 7,
+        "font-weight": 3,
+        "gap": 6,
+        "height": 1,
+        "justify-content": 1,
+        "left": 1,
+        "line-height": 6,
+        "margin": 4,
+        "max-height": 2,
+        "max-width": 2,
+        "object-fit": 1,
+        "overflow": 1,
+        "overflow-y": 2,
+        "padding": 6,
+        "padding-top": 1,
+        "position": 1,
+        "right": 4,
+        "top": 5,
+        "width": 2,
+        "z-index": 1
+      }
+    }
+  ],
+  "totals": {
+    "sourceFilesWithStyleEvidence": 2,
+    "stylesheetImports": 2,
+    "stylesheetsExtracted": 1,
+    "staticClassReferences": 17,
+    "staticClassReferencesResolved": 17,
+    "staticClassReferencesMissingStylesheet": 0,
+    "staticClassReferencesMissingClass": 0,
+    "dynamicClassReferences": 0,
+    "classNameAttributes": 15,
+    "classNameAttributesWithStylesheetReference": 15,
+    "styleAttributes": 2,
+    "measurementAttributes": 4
+  },
+  "coverage": {
+    "staticClassResolutionRatio": 1.0,
+    "stylesheetExtractionRatio": 1.0,
+    "classNameAttributeEvidenceRatio": 1.0
+  }
+}

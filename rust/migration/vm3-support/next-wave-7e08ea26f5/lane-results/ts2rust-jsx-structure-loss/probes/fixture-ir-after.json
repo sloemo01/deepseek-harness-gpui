@@ -1,0 +1,344 @@
+{
+  "schema": "dsh-ts2rust-ir-v3",
+  "root": "/Users/devin/repos/deepseek-harness",
+  "fileCount": 1,
+  "files": [
+    {
+      "path": "../../dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-jsx-structure-loss/probes/jsx-structure-fixture.tsx",
+      "bytes": 511,
+      "lines": 17,
+      "parseDiagnostics": [],
+      "imports": [],
+      "exports": [
+        "JsxStructureFixture"
+      ],
+      "exportDetails": [
+        {
+          "name": "JsxStructureFixture",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "FunctionDeclaration",
+          "name": "JsxStructureFixture",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function JsxStructureFixture({ items, cond, Tag, props, onClick, fallback }: any) {\n  return (\n    <>\n      {cond ? (\n        <Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>\n      ) : fallback}\n      {cond && items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      })}\n      <section>{items.map((item: any) => <i key={item.id}>{item.label}</i>)}</section>\n    </>\n  )\n}",
+          "params": [
+            {
+              "name": "{ items, cond, Tag, props, onClick, fallback }",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  return (\n    <>\n      {cond ? (\n        <Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>\n      ) : fallback}\n      {cond && items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      })}\n      <section>{items.map((item: any) => <i key={item.id}>{item.label}</i>)}</section>\n    </>\n  )\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "fragment",
+          "children": [
+            {
+              "type": "expression",
+              "kind": "ConditionalExpression",
+              "text": "cond ? (\n        <Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>\n      ) : fallback",
+              "jsx": [],
+              "control": {
+                "type": "conditional",
+                "condition": {
+                  "kind": "Identifier",
+                  "text": "cond",
+                  "jsx": []
+                },
+                "whenTrue": {
+                  "kind": "ParenthesizedExpression",
+                  "text": "(\n        <Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>\n      )",
+                  "jsx": [],
+                  "control": {
+                    "type": "parenthesized",
+                    "expression": {
+                      "kind": "JsxElement",
+                      "text": "<Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>",
+                      "jsx": [
+                        {
+                          "type": "element",
+                          "tag": "Tag",
+                          "props": {
+                            "...props": "spread",
+                            "data-x": "\"a\"",
+                            "onClick": "{onClick}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "spread",
+                              "name": "...props",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "props",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "data-x",
+                              "text": "\"a\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "onClick",
+                              "text": "{onClick}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "onClick",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "text": "Hello",
+                              "rawText": "Hello "
+                            },
+                            {
+                              "type": "element",
+                              "tag": "b",
+                              "props": {},
+                              "orderedProps": [],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "text": "world",
+                                  "rawText": "world"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "!",
+                              "rawText": "!\n        "
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "whenFalse": {
+                  "kind": "Identifier",
+                  "text": "fallback",
+                  "jsx": []
+                }
+              }
+            },
+            {
+              "type": "expression",
+              "kind": "BinaryExpression",
+              "text": "cond && items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      })",
+              "jsx": [],
+              "control": {
+                "type": "logical",
+                "operator": "&&",
+                "operatorKind": "AmpersandAmpersandToken",
+                "left": {
+                  "kind": "Identifier",
+                  "text": "cond",
+                  "jsx": []
+                },
+                "right": {
+                  "kind": "CallExpression",
+                  "text": "items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      })",
+                  "jsx": [],
+                  "control": {
+                    "type": "map",
+                    "subject": {
+                      "kind": "Identifier",
+                      "text": "items",
+                      "jsx": []
+                    },
+                    "callback": {
+                      "kind": "ArrowFunction",
+                      "text": "(item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      }",
+                      "params": [
+                        {
+                          "name": "item",
+                          "type": "any",
+                          "optional": false,
+                          "variadic": false,
+                          "default": null
+                        },
+                        {
+                          "name": "index",
+                          "type": "number",
+                          "optional": false,
+                          "variadic": false,
+                          "default": null
+                        }
+                      ],
+                      "bodyKind": "Block",
+                      "bodyText": "{\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      }",
+                      "statements": [
+                        {
+                          "kind": "IfStatement",
+                          "text": "if (!item.visible) return null",
+                          "condition": {
+                            "kind": "PrefixUnaryExpression",
+                            "text": "!item.visible",
+                            "jsx": []
+                          },
+                          "thenStatement": {
+                            "kind": "ReturnStatement",
+                            "text": "return null",
+                            "expression": {
+                              "kind": "NullKeyword",
+                              "text": "null",
+                              "jsx": []
+                            }
+                          },
+                          "elseStatement": null
+                        },
+                        {
+                          "kind": "ReturnStatement",
+                          "text": "return <li key={item.id}>{index}: {item.label}</li>",
+                          "expression": {
+                            "kind": "JsxElement",
+                            "text": "<li key={item.id}>{index}: {item.label}</li>",
+                            "jsx": [
+                              {
+                                "type": "element",
+                                "tag": "li",
+                                "props": {
+                                  "key": "{item.id}"
+                                },
+                                "orderedProps": [
+                                  {
+                                    "type": "attribute",
+                                    "name": "key",
+                                    "text": "{item.id}",
+                                    "valueKind": "JsxExpression",
+                                    "expression": {
+                                      "kind": "PropertyAccessExpression",
+                                      "text": "item.id",
+                                      "jsx": []
+                                    }
+                                  }
+                                ],
+                                "children": [
+                                  {
+                                    "type": "expression",
+                                    "kind": "Identifier",
+                                    "text": "index",
+                                    "jsx": []
+                                  },
+                                  {
+                                    "type": "text",
+                                    "text": ":",
+                                    "rawText": ": "
+                                  },
+                                  {
+                                    "type": "expression",
+                                    "kind": "PropertyAccessExpression",
+                                    "text": "item.label",
+                                    "jsx": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "element",
+              "tag": "section",
+              "props": {},
+              "orderedProps": [],
+              "children": [
+                {
+                  "type": "expression",
+                  "kind": "CallExpression",
+                  "text": "items.map((item: any) => <i key={item.id}>{item.label}</i>)",
+                  "jsx": [],
+                  "control": {
+                    "type": "map",
+                    "subject": {
+                      "kind": "Identifier",
+                      "text": "items",
+                      "jsx": []
+                    },
+                    "callback": {
+                      "kind": "ArrowFunction",
+                      "text": "(item: any) => <i key={item.id}>{item.label}</i>",
+                      "params": [
+                        {
+                          "name": "item",
+                          "type": "any",
+                          "optional": false,
+                          "variadic": false,
+                          "default": null
+                        }
+                      ],
+                      "bodyKind": "JsxElement",
+                      "bodyText": "<i key={item.id}>{item.label}</i>",
+                      "expression": {
+                        "kind": "JsxElement",
+                        "text": "<i key={item.id}>{item.label}</i>",
+                        "jsx": [
+                          {
+                            "type": "element",
+                            "tag": "i",
+                            "props": {
+                              "key": "{item.id}"
+                            },
+                            "orderedProps": [
+                              {
+                                "type": "attribute",
+                                "name": "key",
+                                "text": "{item.id}",
+                                "valueKind": "JsxExpression",
+                                "expression": {
+                                  "kind": "PropertyAccessExpression",
+                                  "text": "item.id",
+                                  "jsx": []
+                                }
+                              }
+                            ],
+                            "children": [
+                              {
+                                "type": "expression",
+                                "kind": "PropertyAccessExpression",
+                                "text": "item.label",
+                                "jsx": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

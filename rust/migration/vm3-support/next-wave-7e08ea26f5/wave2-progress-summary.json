@@ -1,29 +1,24 @@
 {
   "baseline": "7e08ea26f5",
   "wave2Workflow": "wfr-0e512ff174044526b9fe45c0802e05a8",
+  "wave2Complete": true,
   "conversionLossWorkflow": "wfr-f88b03c6655e430eb3b737620e975ab0",
-  "completedStructuredOutputs": 7,
+  "conversionLossComplete": false,
   "statusCounts": {
-    "partial": 3,
+    "partial": 4,
     "fix-committed": 3,
     "partial-fix-validated": 1
   },
   "pushedBranches": [
     "vm3rem2/memory-budget-validation",
+    "vm3rem2/models-settings-provider-catalog",
     "vm3rem2/onboarding-sequence-parity",
+    "vm3rem2/preset-plugin-settings-parity",
     "vm3rem2/session-branching-fork-parity",
     "vm3rem2/shortcuts-editor-parity",
     "vm3rem2/stats-projection-wiring",
-    "vm3rem2/models-settings-provider-catalog",
-    "vm3rem2/preset-plugin-settings-parity"
-  ],
-  "runningAtSnapshot": [
-    "turn-elapsed-time-parity",
-    "ts2rust-jsx-structure-loss",
-    "ts2rust-style-token-loss",
-    "ts2rust-asset-icon-font-loss",
-    "ts2rust-locale-copy-loss",
-    "ts2rust-component-state-loss"
+    "vm3rem2/turn-elapsed-time-parity",
+    "vm3rem2/ts2rust-asset-icon-font-loss"
   ],
   "lanes": [
     {
@@ -159,11 +154,52 @@
       "blockers": [
         "Web backend host projection runtime composition remains centrally owned residual seam"
       ]
+    },
+    {
+      "lane": "ts2rust-asset-icon-font-loss",
+      "status": "fix-committed",
+      "branch": "vm3rem2/ts2rust-asset-icon-font-loss",
+      "commit": "9f8be33038b7a1a4bf0e0ba6244fe3db7b9e3722",
+      "summary": "Confirmed TS2RUST had no visual-input manifest despite exact already-copied production assets. Implemented deterministic assets.generated.json extraction for TypeScript asset imports, stylesheet inputs, CSS url() references, package inventory, digests, byte counts, media types, and unresolved rows. Probe resolved 19/19 asset references and 8/8 stylesheet inputs with deterministic output; 25/25 mapped production asset pairs and 106/106 generated icons were exact.",
+      "validation": [
+        "python3 -m py_compile rust/tools/ts2rust_bundle.py: passed",
+        "node --check rust/tools/ts2rust-skeleton.mjs: passed",
+        "git diff --check 7e08ea26f5..HEAD: passed",
+        "fixed probe: 19/19 references resolved, 8/8 stylesheet inputs resolved, deterministic repeated output hashes",
+        "production comparison: 25/25 asset pairs byte-identical; 106/106 generated icons exact; fish logo exact"
+      ],
+      "blockers": [
+        "No cargo validation needed because the change is limited to TS2RUST tooling and documentation"
+      ]
+    },
+    {
+      "lane": "turn-elapsed-time-parity",
+      "status": "partial",
+      "branch": "vm3rem2/turn-elapsed-time-parity",
+      "commit": "29e0718e8b20707cec39021307dcee1db909a60a",
+      "summary": "Confirmed production elapsed-time rows were absent from the Rust browser/GPUI/Web transcript path despite partial pure helpers. Committed a shared-model production fix on vm3rem2/turn-elapsed-time-parity covering running clocks, completed/stopped/failed statuses, partial windows, locale text, row placement, GPUI ticking, and Web static rendering. Status is partial rather than full parity because mandatory TS2RUST comparison found residual mechanical conversion defects: no interactive process disclosure/folding, no exact turn-tail replacement, proxy-only pause state, missing TextShimmer/whale fallback/conditional divider/tabular-number behavior, and a shell-lifetime rather than row-scoped timer.",
+      "validation": [
+        "PASS: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-turn-elapsed-time-parity-target cargo test -p dsh-client-ui-chat browser --lib (8 passed, 0 failed).",
+        "PASS: cargo test -p dsh-client-ui-chat running_and_completed_turn_labels_match_oracle_edges --lib (1 passed, 0 failed).",
+        "PASS: cargo test -p dsh-client-ui-chat leptos::tests::transcript_renders_completed_duration_and_frozen_running_clock --lib (1 passed, 0 failed).",
+        "PASS: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh2-turn-elapsed-time-parity-target cargo check -p dsh-gpui (finished dev profile; existing warnings only).",
+        "PASS: git diff --check before commit.",
+        "Probe only: full dsh-client-ui-chat --lib run had 218 passed and 3 failed at that point; one lane test assertion was fixed and rerun passed, while two unrelated u116c failures remained pre-existing/non-lane.",
+        "/tmp/dsh2-turn-elapsed-time-parity-target removed and confirmed absent.",
+        "parent follow-up: final commit 29e0718e cargo check -p dsh-gpui passed in 39.35s"
+      ],
+      "blockers": [
+        "Exact pause/reconnect semantics need a public Session/event-stream connection-state seam from dsh-api-session-controller or remote stream generation ownership; settings-RPC state is only a proxy.",
+        "Exact turn-process disclosure needs central conversation TurnLocation/fold owner integration and final-answer-aware process_spec rather than further browser-assembler approximation.",
+        "Exact tail no-shrink behavior needs BrowserTranscriptAssembler projection of the oracle turn-actions/tail row, which is outside this lane's current shared model.",
+        "Mechanical JSX/style parity needs the established TS2RUST component conversion path for TextShimmer, whale fallback, conditional divider, tabular numerals, reduced motion, focus/collapse interaction, and admission animation."
+      ]
     }
   ],
   "notes": [
-    "No PRs opened.",
-    "Stats branch was parent-validated and received follow-up compile fix commit 65a3ea122bd2a5a1668f8bc47b14e36d63d29d9f; cargo check -p dsh-gpui passed.",
-    "Conversion-loss lanes and elapsed-time lane are still running at this snapshot."
+    "All 8 wave-2 production branches were pushed; no PRs opened.",
+    "turn-elapsed-time-parity implements shared-model running/completed/stopped/failed elapsed behavior and final commit passed parent cargo check -p dsh-gpui.",
+    "stats-projection-wiring includes parent follow-up compile fix 65a3ea122bd2a5a1668f8bc47b14e36d63d29d9f and passed cargo check -p dsh-gpui.",
+    "Residual mechanical conversion defects are explicitly recorded per lane; conversion-loss workflow remains running."
   ]
 }

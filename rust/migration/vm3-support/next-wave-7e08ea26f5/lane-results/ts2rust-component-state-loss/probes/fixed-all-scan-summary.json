@@ -1,0 +1,571 @@
+{
+  "schema": "dsh-ts2rust-ir-v3",
+  "fileCount": 401,
+  "parseDiagnostics": 0,
+  "components": 653,
+  "filesWithComponents": 352,
+  "filesWithJsxNoComponent": [
+    "apps/desktop/src/client/welcome.tsx",
+    "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+    "packages/client/ui-chat/src/client/chat/ChatAside.tsx",
+    "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+    "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+    "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+    "packages/client/ui-chat/src/client/chat/CommandNodeView.tsx",
+    "packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx",
+    "packages/client/ui-chat/src/client/chat/CompactionItem.tsx",
+    "packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx",
+    "packages/client/ui-chat/src/client/chat/ReasoningContent.tsx",
+    "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+    "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+    "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+    "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+    "packages/client/ui-conversation/src/client/input/editor/chip-node.tsx",
+    "packages/client/ui-conversation/src/client/input/editor/command-chip-node.tsx",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "packages/client/ui-goal/src/client/GoalCommandInputView.tsx",
+    "packages/client/ui-primitives/src/AnimatedRows.tsx",
+    "packages/client/ui-primitives/src/Button.tsx",
+    "packages/client/ui-primitives/src/DisclosureRow.tsx",
+    "packages/client/ui-primitives/src/DraggableImage.tsx",
+    "packages/client/ui-primitives/src/Input.tsx",
+    "packages/client/ui-primitives/src/Marquee.tsx",
+    "packages/client/ui-primitives/src/MenuSurface.tsx",
+    "packages/client/ui-primitives/src/SiteGlyph.tsx",
+    "packages/client/ui-primitives/src/ZoomControls.tsx",
+    "packages/client/ui-primitives/src/icons/index.tsx",
+    "packages/client/ui-primitives/src/markdown/MarkdownText.tsx",
+    "packages/client/ui-primitives/src/markdown/katex.tsx",
+    "packages/client/ui-session/src/client/session-provider.tsx",
+    "packages/client/ui-tool/src/client/tool/toolviews/bash-sample.tsx",
+    "packages/client/ui-tool/src/client/tool/toolviews/read-family-row.tsx"
+  ],
+  "behaviorTotals": {
+    "refs": 298,
+    "timers": 84,
+    "subscriptions": 195,
+    "focusScroll": 123,
+    "nestedComponents": 0
+  },
+  "hookCounts": {
+    "useState": 407,
+    "useRef": 298,
+    "useEffect": 237,
+    "useStore": 41,
+    "useLoginLink": 2,
+    "useId": 59,
+    "useResource": 6,
+    "useApproval": 3,
+    "useRemoteConnection": 6,
+    "useNotices": 1,
+    "useMemo": 168,
+    "useProjection": 19,
+    "useBodies": 1,
+    "useCallback": 135,
+    "useCardSettings": 1,
+    "useSessions": 22,
+    "useAgentPresets": 2,
+    "useDeveloperTools": 3,
+    "useAgentPresetSeat": 1,
+    "useSessionRetainInfo": 1,
+    "useLayoutEffect": 69,
+    "useAgentPresetSection": 1,
+    "useDisableRequest": 1,
+    "useSession": 23,
+    "useDismissOnOutsidePointer": 8,
+    "usePointerGrace": 3,
+    "useContextMenu": 17,
+    "useGroupAction": 1,
+    "useChat": 3,
+    "useConversation": 4,
+    "usePresentation": 2,
+    "useChatScroll": 1,
+    "useInteractionIds": 1,
+    "useTextInteraction": 1,
+    "useCalendarDay": 1,
+    "useClipboardCopy": 4,
+    "useNotice": 1,
+    "useStatDialog": 2,
+    "useVirtualizer": 2,
+    "useImperativeHandle": 1,
+    "useLinkOpening": 1,
+    "useBrowserAvailable": 1,
+    "usePerformanceUsage": 1,
+    "useTranscriptView": 1,
+    "useCollapseTiming": 1,
+    "useFoldedReplies": 1,
+    "useSyncExternalStore": 12,
+    "useAnchoredMaxHeight": 2,
+    "useConnectorAccounts": 4,
+    "useAccountCommand": 2,
+    "useOpener": 1,
+    "useRegisteredKinds": 1,
+    "useCatalog": 9,
+    "useBusyEnter": 1,
+    "useFactorySlot": 3,
+    "useSessionStatus": 6,
+    "useInput": 1,
+    "useWorkspaces": 9,
+    "useComposerBlock": 1,
+    "useConversationViews": 2,
+    "useEntryPins": 3,
+    "useEntryActions": 3,
+    "useInspectCall": 1,
+    "useUserTextRevision": 1,
+    "useChangesDiff": 2,
+    "useShowCodeDiff": 1,
+    "usePresentedOpen": 2,
+    "usePresentedHost": 2,
+    "useChangesSummary": 2,
+    "useCodeHighlighter": 1,
+    "useTabInfo": 26,
+    "useGesture": 1,
+    "use": 1,
+    "useFloatGestures": 2,
+    "useStripScrollFades": 1,
+    "useActiveChipInView": 1,
+    "usePluginNavigation": 1,
+    "useFailure": 1,
+    "useGoalActivation": 1,
+    "useHoverMarquee": 2,
+    "useAccess": 3,
+    "useJobs": 3,
+    "usePanelInfo": 7,
+    "useFoldedLandscape": 1,
+    "useDialog": 1,
+    "useFeedback": 2,
+    "useFileApplications": 2,
+    "useOpenInAppApps": 1,
+    "useOpenInAppChoice": 1,
+    "useOpenInAppLaunch": 1,
+    "useShortcuts": 11,
+    "useOpenInAppDesktop": 1,
+    "useOpenTargetGesture": 1,
+    "useToast": 2,
+    "usePermission": 1,
+    "usePermissionCatalog": 1,
+    "usePlans": 1,
+    "useSidebarMounted": 1,
+    "useDetailDocumentLabels": 2,
+    "useInstallComposition": 2,
+    "useConfigurations": 1,
+    "usePluginManager": 2,
+    "useConfigLedger": 1,
+    "usePluginTabs": 1,
+    "useBundleDetails": 1,
+    "useLocale": 3,
+    "useClientSync": 1,
+    "useDiscover": 1,
+    "useDetails": 1,
+    "useContext": 4,
+    "useMenuSubmenu": 1,
+    "useModalLayer": 3,
+    "useViewportHighlighting": 2,
+    "useMarkdownDelegate": 5,
+    "useArtworkId": 4,
+    "usePathPresence": 2,
+    "useHost": 8,
+    "useScopeBinding": 4,
+    "useMaybeIncarnation": 2,
+    "useRootBinding": 1,
+    "useLocaleRevision": 3,
+    "useTaskTabTarget": 2,
+    "useTaskDetail": 2,
+    "useSessionScheduleFacts": 2,
+    "useRelativeClock": 2,
+    "useProbes": 1,
+    "useVisibility": 3,
+    "useSections": 2,
+    "useOverlayDismissal": 1,
+    "useFocusReturn": 1,
+    "useSectionReorder": 1,
+    "useDockable": 1,
+    "useAccount": 7,
+    "useTheme": 4,
+    "useApiKey": 1,
+    "usePage": 1,
+    "usePlatformPage": 1,
+    "useOnboarding": 1,
+    "useAgentLoopCard": 1,
+    "useChannel": 2,
+    "useDesktopUpdate": 2,
+    "useConnectionState": 2,
+    "useReleaseChange": 1,
+    "useSnapshot": 2,
+    "useOnboardingSteps": 1,
+    "useModelRows": 2,
+    "useAutomatic": 1,
+    "useModels": 1,
+    "useRowDragPreview": 3,
+    "useWelcome": 1,
+    "useUpload": 1,
+    "useMutation": 2,
+    "useShellCard": 1,
+    "useSubagentLimitsCard": 1,
+    "useSubagentModelSelectionCard": 1,
+    "useWebSearchCard": 1,
+    "useConfig": 2,
+    "useFixedCatalog": 2,
+    "useBrowserState": 1,
+    "useBrowserDraft": 1,
+    "useDocumentPreviews": 1,
+    "useInteractivePreview": 1,
+    "useRowWidth": 1,
+    "useCanOpen": 1,
+    "useSearchPreferences": 1,
+    "useViews": 2,
+    "useTabTypes": 2,
+    "useFlash": 1,
+    "useContextMenuTarget": 3,
+    "useGuideEntries": 1,
+    "useCloseFailures": 1,
+    "useTerminal": 4,
+    "useRemoteAccess": 2,
+    "usePanels": 1,
+    "useCatalogs": 3,
+    "useSessionDrag": 1,
+    "useHostInfo": 2,
+    "useDisclosure": 1,
+    "useTodoHistory": 1,
+    "useStableVirtualRowStructure": 1,
+    "useDuration": 1,
+    "useTrajectory": 1,
+    "useQuestionCard": 1,
+    "useDirectoryFlow": 2,
+    "useWorkspaceAccess": 2,
+    "useSessionAccess": 4,
+    "useNativeDragAcceptance": 2,
+    "useWorkspaceShortcuts": 1,
+    "useSectionScroller": 1,
+    "useWorkspaceActionRequest": 1,
+    "useArchived": 1,
+    "useArchiveRequest": 1,
+    "usePinState": 1,
+    "useRenameRequest": 1
+  },
+  "jsxSummaryTotals": {
+    "eventHandlers": 1271,
+    "refs": 157,
+    "controlledAttributes": 128,
+    "controlledElements": 95
+  },
+  "topExamples": [
+    {
+      "file": "apps/desktop/src/client/WelcomePage.tsx",
+      "component": "Welcome",
+      "hooks": 21,
+      "refs": 9,
+      "timers": 2,
+      "subscriptions": 0,
+      "focusScroll": 3,
+      "jsxSummary": {
+        "eventHandlers": 11,
+        "refs": 2,
+        "controlledAttributes": 1,
+        "controlledElements": 1,
+        "componentBoundaries": [
+          "Toast",
+          "StateDot"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/locale/src/client/LanguageRow.tsx",
+      "component": "LanguageRow",
+      "hooks": 3,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 2,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "Menu"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/remote-connection/src/client/LoginLinkToast.tsx",
+      "component": "LoginLinkToast",
+      "hooks": 1,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 1,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "Toast"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/remote-connection/src/client/PairingRequests.tsx",
+      "component": "PairingRequests",
+      "hooks": 4,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 3,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "IconWarningOutlineMedium",
+          "StateDot",
+          "Button"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/remote-connection/src/client/PairingRequests.tsx",
+      "component": "PairingToast",
+      "hooks": 1,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 1,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "Toast"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+      "component": "RemoteConnectionSection",
+      "hooks": 3,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 0,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "PairingRequests",
+          "StateDot",
+          "ConnectionNotice",
+          "AccessAddressCard",
+          "QrLoginCard"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+      "component": "ConnectionNotice",
+      "hooks": 1,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 0,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "IconWarningOutlineMedium"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+      "component": "QrLoginCard",
+      "hooks": 1,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 3,
+        "refs": 0,
+        "controlledAttributes": 1,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "Button",
+          "QRCodeSVG",
+          "StateDot",
+          "CredentialWarning",
+          "IconWarningOutlineMedium"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
+      "component": "AccessAddressCard",
+      "hooks": 3,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 2,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "Button",
+          "CredentialWarning"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/remote-connection/src/client/RemoteConnectionSettings.tsx",
+      "component": "RemoteConnectionSettings",
+      "hooks": 1,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 0,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": []
+      }
+    },
+    {
+      "file": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
+      "component": "AccountNotifications",
+      "hooks": 1,
+      "refs": 0,
+      "timers": 0,
+      "subscriptions": 0,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 4,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "AccountNoticeStack"
+        ]
+      }
+    },
+    {
+      "file": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
+      "component": "NoticeCard",
+      "hooks": 3,
+      "refs": 2,
+      "timers": 0,
+      "subscriptions": 5,
+      "focusScroll": 0,
+      "jsxSummary": {
+        "eventHandlers": 2,
+        "refs": 1,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "Button",
+          "IconCloseOutlineRegular"
+        ]
+      }
+    }
+  ],
+  "oracleRegexTotals": {
+    "useState": 263,
+    "useEffect": 267,
+    "useLayoutEffect": 74,
+    "useMemo": 191,
+    "useCallback": 151,
+    "useRef": 124,
+    "timers": 99,
+    "listeners_or_subscriptions": 138,
+    "focus_scroll": 128,
+    "jsx_event_props_or_nested_handlers": 1538,
+    "jsx_ref_props": 194,
+    "controlled_props": 475
+  },
+  "extractedStructuredTotals": {
+    "useState": 407,
+    "useEffect": 237,
+    "useLayoutEffect": 69,
+    "useMemo": 168,
+    "useCallback": 135,
+    "useRef": 298,
+    "timers": 84,
+    "listeners_or_subscriptions": 195,
+    "focus_scroll": 123,
+    "jsx_event_props_or_nested_handlers": 1271,
+    "jsx_ref_props": 157,
+    "controlled_props": 128
+  },
+  "coverageVsConservativeRegex": {
+    "useState": {
+      "oracle": 263,
+      "extracted": 407,
+      "ratio": 1.5475285171102662
+    },
+    "useEffect": {
+      "oracle": 267,
+      "extracted": 237,
+      "ratio": 0.8876404494382022
+    },
+    "useLayoutEffect": {
+      "oracle": 74,
+      "extracted": 69,
+      "ratio": 0.9324324324324325
+    },
+    "useMemo": {
+      "oracle": 191,
+      "extracted": 168,
+      "ratio": 0.8795811518324608
+    },
+    "useCallback": {
+      "oracle": 151,
+      "extracted": 135,
+      "ratio": 0.8940397350993378
+    },
+    "useRef": {
+      "oracle": 124,
+      "extracted": 298,
+      "ratio": 2.403225806451613
+    },
+    "timers": {
+      "oracle": 99,
+      "extracted": 84,
+      "ratio": 0.8484848484848485
+    },
+    "listeners_or_subscriptions": {
+      "oracle": 138,
+      "extracted": 195,
+      "ratio": 1.4130434782608696
+    },
+    "focus_scroll": {
+      "oracle": 128,
+      "extracted": 123,
+      "ratio": 0.9609375
+    },
+    "jsx_event_props_or_nested_handlers": {
+      "oracle": 1538,
+      "extracted": 1271,
+      "ratio": 0.8263979193758128
+    },
+    "jsx_ref_props": {
+      "oracle": 194,
+      "extracted": 157,
+      "ratio": 0.8092783505154639
+    },
+    "controlled_props": {
+      "oracle": 475,
+      "extracted": 128,
+      "ratio": 0.2694736842105263
+    }
+  }
+}

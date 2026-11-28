@@ -1,0 +1,1 @@
+locale parity ok: 25 keys across 8 locales

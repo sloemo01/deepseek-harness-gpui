@@ -1,0 +1,2600 @@
+{
+  "schema": "dsh-ts2rust-styles-v1",
+  "root": "/Users/devin/repos/deepseek-harness",
+  "fileCount": 1,
+  "files": [
+    {
+      "path": "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+      "bytes": 4673,
+      "lines": 200,
+      "sha256": "1df467d7118bc5c630641e7ae4810698b9f2dd96b93b25366853edca1160216c",
+      "module": true,
+      "raw": ".root {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  padding: 8px calc(var(--dsh-composer-side-clearance) + 16px) 12px;\n}\n\n.card {\n  overflow: hidden;\n  width: 100%;\n  max-width: var(--dsh-chat-content-width);\n  border: 1px solid var(--dsw-alias-state-warn-secondary);\n  border-radius: var(--dsw-radius-xl);\n  background: var(--dsw-specific-input-major);\n  box-shadow: var(--dsw-shadow-lv2);\n  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);\n  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);\n}\n\n.strip {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 10px 16px;\n  background: var(--dsw-alias-state-warn-tertiary);\n  color: var(--dsw-alias-state-warn-primary);\n  font-size: 13px;\n  line-height: 18px;\n}\n\n.body {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  box-sizing: border-box;\n  max-height: var(--dsh-composer-text-max-height);\n  overflow-y: auto;\n  padding: 12px 16px 0;\n}\n\n.headline {\n  color: var(--dsw-alias-label-primary);\n  font-size: 15px;\n  font-weight: 500;\n  line-height: 24px;\n}\n\n.heading {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 4px 8px;\n}\n\n.warningTrigger {\n  padding: 0;\n  flex-shrink: 0;\n}\n\n.warningTag { gap: 4px; }\n\n/* The tag supplies the fill; keep its larger button hit target transparent. */\n.heading .warningTrigger:active:not(:disabled) { background: transparent; }\n\n@media (hover: hover) {\n  .heading .warningTrigger:hover:not(:disabled) { background: transparent; }\n  .warningTrigger:hover:not(:disabled) .warningTag {\n    background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 18%, transparent);\n  }\n}\n\n.warningTrigger:active:not(:disabled) .warningTag {\n  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 22%, transparent);\n}\n\n.warningPopover {\n  --dsh-warning-window-top: max(12px, var(--dsh-frame-overlay-top, 12px));\n  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);\n  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);\n  border: 0;\n  box-shadow: var(--dsw-elevation-panel);\n  position: fixed;\n  position-area: none;\n  top: var(--dsh-warning-window-top);\n  bottom: max(12px, calc(anchor(top) + 8px));\n  left: 12px;\n  right: max(12px, anchor(right));\n  align-self: end;\n  justify-self: end;\n  margin: 0;\n  position-try-fallbacks: --dsh-warning-wide-above, --dsh-warning-below, --dsh-warning-wide-below, --dsh-warning-window, --dsh-warning-wide-window;\n  z-index: 1100;\n  box-sizing: border-box;\n  width: 420px;\n  max-width: calc(100vw - 24px);\n  height: fit-content;\n  max-height: calc(100dvh - 12px - var(--dsh-warning-window-top));\n  overflow-y: auto;\n  padding: 24px;\n  color: var(--dsw-alias-label-secondary);\n  font-size: 13px;\n  line-height: 20px;\n}\n\n@position-try --dsh-warning-wide-above {\n  right: 12px;\n  justify-self: safe end;\n}\n\n@position-try --dsh-warning-below {\n  top: max(var(--dsh-warning-window-top), calc(anchor(bottom) + 8px));\n  bottom: 12px;\n  align-self: start;\n}\n\n@position-try --dsh-warning-wide-below {\n  top: max(var(--dsh-warning-window-top), calc(anchor(bottom) + 8px));\n  bottom: 12px;\n  right: 12px;\n  align-self: start;\n  justify-self: safe end;\n}\n\n@position-try --dsh-warning-window {\n  top: var(--dsh-warning-window-top);\n  bottom: 12px;\n  align-self: safe start;\n}\n\n@position-try --dsh-warning-wide-window {\n  top: var(--dsh-warning-window-top);\n  bottom: 12px;\n  right: 12px;\n  align-self: safe start;\n  justify-self: safe end;\n}\n\n.warningPopover p { margin: 16px 0 0; }\n\n.warningPopover p + p:last-child {\n  border-top: 0.5px solid var(--dsw-alias-border-l2);\n  padding-top: 16px;\n  color: var(--dsw-alias-label-primary);\n  font-weight: 500;\n}\n\n.warningTitle {\n  margin: 0;\n  color: var(--dsw-alias-label-primary);\n  font-size: 15px;\n  line-height: 24px;\n  font-weight: 500;\n}\n\n.command {\n  color: var(--dsw-alias-label-tertiary);\n  font-family: var(--ds-font-family-code);\n  font-size: 13px;\n  line-height: 20px;\n  word-break: break-all;\n}\n\n.actionRow {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  padding: 14px 16px;\n}\n\n@media (hover: hover) {\n  .reject:hover:not(:disabled) {\n    background: var(--dsw-alias-interactive-bg-hover-danger);\n    color: var(--dsw-alias-state-error-primary);\n    --dsh-button-outline-color: transparent;\n  }\n}\n\n.subject {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  color: var(--dsw-alias-label-primary);\n  font-size: 16px;\n}\n\n.subject img {\n  flex-shrink: 0;\n  object-fit: contain;\n}\n\n.description {\n  margin: 0;\n  color: var(--dsw-alias-label-secondary);\n  font-size: 13px;\n  line-height: 20px;\n}\n\n.withSubject .body { text-align: left; }\n.withSubject .actionRow { flex-wrap: wrap; }\n",
+      "parse": {
+        "closed": true,
+        "diagnostics": [],
+        "nodes": [
+          {
+            "kind": "rule",
+            "startLine": 1,
+            "endLine": 6,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 2,
+                "endLine": 2,
+                "property": "display",
+                "value": "flex",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 3,
+                "endLine": 3,
+                "property": "flex-direction",
+                "value": "column",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 4,
+                "endLine": 4,
+                "property": "align-items",
+                "value": "center",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 5,
+                "endLine": 5,
+                "property": "padding",
+                "value": "8px calc(var(--dsh-composer-side-clearance) + 16px) 12px",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".root"
+          },
+          {
+            "kind": "rule",
+            "startLine": 8,
+            "endLine": 18,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 9,
+                "endLine": 9,
+                "property": "overflow",
+                "value": "hidden",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 10,
+                "endLine": 10,
+                "property": "width",
+                "value": "100%",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 11,
+                "endLine": 11,
+                "property": "max-width",
+                "value": "var(--dsh-chat-content-width)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 12,
+                "endLine": 12,
+                "property": "border",
+                "value": "1px solid var(--dsw-alias-state-warn-secondary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 13,
+                "endLine": 13,
+                "property": "border-radius",
+                "value": "var(--dsw-radius-xl)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 14,
+                "endLine": 14,
+                "property": "background",
+                "value": "var(--dsw-specific-input-major)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 15,
+                "endLine": 15,
+                "property": "box-shadow",
+                "value": "var(--dsw-shadow-lv2)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 16,
+                "endLine": 16,
+                "property": "--dsh-scrollbar-thumb",
+                "value": "var(--dsw-alias-scrollbar-bg-l2)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 17,
+                "endLine": 17,
+                "property": "--dsh-scrollbar-thumb-hover",
+                "value": "var(--dsw-alias-scrollbar-hover-l2)",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".card"
+          },
+          {
+            "kind": "rule",
+            "startLine": 20,
+            "endLine": 29,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 21,
+                "endLine": 21,
+                "property": "display",
+                "value": "flex",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 22,
+                "endLine": 22,
+                "property": "align-items",
+                "value": "center",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 23,
+                "endLine": 23,
+                "property": "gap",
+                "value": "8px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 24,
+                "endLine": 24,
+                "property": "padding",
+                "value": "10px 16px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 25,
+                "endLine": 25,
+                "property": "background",
+                "value": "var(--dsw-alias-state-warn-tertiary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 26,
+                "endLine": 26,
+                "property": "color",
+                "value": "var(--dsw-alias-state-warn-primary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 27,
+                "endLine": 27,
+                "property": "font-size",
+                "value": "13px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 28,
+                "endLine": 28,
+                "property": "line-height",
+                "value": "18px",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".strip"
+          },
+          {
+            "kind": "rule",
+            "startLine": 31,
+            "endLine": 39,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 32,
+                "endLine": 32,
+                "property": "display",
+                "value": "flex",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 33,
+                "endLine": 33,
+                "property": "flex-direction",
+                "value": "column",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 34,
+                "endLine": 34,
+                "property": "gap",
+                "value": "6px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 35,
+                "endLine": 35,
+                "property": "box-sizing",
+                "value": "border-box",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 36,
+                "endLine": 36,
+                "property": "max-height",
+                "value": "var(--dsh-composer-text-max-height)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 37,
+                "endLine": 37,
+                "property": "overflow-y",
+                "value": "auto",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 38,
+                "endLine": 38,
+                "property": "padding",
+                "value": "12px 16px 0",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".body"
+          },
+          {
+            "kind": "rule",
+            "startLine": 41,
+            "endLine": 46,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 42,
+                "endLine": 42,
+                "property": "color",
+                "value": "var(--dsw-alias-label-primary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 43,
+                "endLine": 43,
+                "property": "font-size",
+                "value": "15px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 44,
+                "endLine": 44,
+                "property": "font-weight",
+                "value": "500",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 45,
+                "endLine": 45,
+                "property": "line-height",
+                "value": "24px",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".headline"
+          },
+          {
+            "kind": "rule",
+            "startLine": 48,
+            "endLine": 53,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 49,
+                "endLine": 49,
+                "property": "display",
+                "value": "flex",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 50,
+                "endLine": 50,
+                "property": "align-items",
+                "value": "center",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 51,
+                "endLine": 51,
+                "property": "flex-wrap",
+                "value": "wrap",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 52,
+                "endLine": 52,
+                "property": "gap",
+                "value": "4px 8px",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".heading"
+          },
+          {
+            "kind": "rule",
+            "startLine": 55,
+            "endLine": 58,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 56,
+                "endLine": 56,
+                "property": "padding",
+                "value": "0",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 57,
+                "endLine": 57,
+                "property": "flex-shrink",
+                "value": "0",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".warningTrigger"
+          },
+          {
+            "kind": "rule",
+            "startLine": 60,
+            "endLine": 60,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 60,
+                "endLine": 60,
+                "property": "gap",
+                "value": "4px",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".warningTag"
+          },
+          {
+            "kind": "rule",
+            "startLine": 63,
+            "endLine": 63,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 63,
+                "endLine": 63,
+                "property": "background",
+                "value": "transparent",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".heading .warningTrigger:active:not(:disabled)"
+          },
+          {
+            "kind": "at-rule-block",
+            "startLine": 65,
+            "endLine": 70,
+            "children": [
+              {
+                "kind": "rule",
+                "startLine": 66,
+                "endLine": 66,
+                "children": [
+                  {
+                    "kind": "declaration",
+                    "startLine": 66,
+                    "endLine": 66,
+                    "property": "background",
+                    "value": "transparent",
+                    "important": false
+                  }
+                ],
+                "closed": true,
+                "selector": ".heading .warningTrigger:hover:not(:disabled)"
+              },
+              {
+                "kind": "rule",
+                "startLine": 67,
+                "endLine": 69,
+                "children": [
+                  {
+                    "kind": "declaration",
+                    "startLine": 68,
+                    "endLine": 68,
+                    "property": "background",
+                    "value": "color-mix(in srgb, var(--dsw-alias-state-warn-primary) 18%, transparent)",
+                    "important": false
+                  }
+                ],
+                "closed": true,
+                "selector": ".warningTrigger:hover:not(:disabled) .warningTag"
+              }
+            ],
+            "closed": true,
+            "name": "media",
+            "prelude": "@media (hover: hover)"
+          },
+          {
+            "kind": "rule",
+            "startLine": 72,
+            "endLine": 74,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 73,
+                "endLine": 73,
+                "property": "background",
+                "value": "color-mix(in srgb, var(--dsw-alias-state-warn-primary) 22%, transparent)",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".warningTrigger:active:not(:disabled) .warningTag"
+          },
+          {
+            "kind": "rule",
+            "startLine": 76,
+            "endLine": 103,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 77,
+                "endLine": 77,
+                "property": "--dsh-warning-window-top",
+                "value": "max(12px, var(--dsh-frame-overlay-top, 12px))",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 78,
+                "endLine": 78,
+                "property": "--dsh-scrollbar-thumb",
+                "value": "var(--dsw-alias-scrollbar-bg-l2)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 79,
+                "endLine": 79,
+                "property": "--dsh-scrollbar-thumb-hover",
+                "value": "var(--dsw-alias-scrollbar-hover-l2)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 80,
+                "endLine": 80,
+                "property": "border",
+                "value": "0",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 81,
+                "endLine": 81,
+                "property": "box-shadow",
+                "value": "var(--dsw-elevation-panel)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 82,
+                "endLine": 82,
+                "property": "position",
+                "value": "fixed",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 83,
+                "endLine": 83,
+                "property": "position-area",
+                "value": "none",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 84,
+                "endLine": 84,
+                "property": "top",
+                "value": "var(--dsh-warning-window-top)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 85,
+                "endLine": 85,
+                "property": "bottom",
+                "value": "max(12px, calc(anchor(top) + 8px))",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 86,
+                "endLine": 86,
+                "property": "left",
+                "value": "12px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 87,
+                "endLine": 87,
+                "property": "right",
+                "value": "max(12px, anchor(right))",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 88,
+                "endLine": 88,
+                "property": "align-self",
+                "value": "end",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 89,
+                "endLine": 89,
+                "property": "justify-self",
+                "value": "end",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 90,
+                "endLine": 90,
+                "property": "margin",
+                "value": "0",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 91,
+                "endLine": 91,
+                "property": "position-try-fallbacks",
+                "value": "--dsh-warning-wide-above, --dsh-warning-below, --dsh-warning-wide-below, --dsh-warning-window, --dsh-warning-wide-window",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 92,
+                "endLine": 92,
+                "property": "z-index",
+                "value": "1100",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 93,
+                "endLine": 93,
+                "property": "box-sizing",
+                "value": "border-box",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 94,
+                "endLine": 94,
+                "property": "width",
+                "value": "420px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 95,
+                "endLine": 95,
+                "property": "max-width",
+                "value": "calc(100vw - 24px)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 96,
+                "endLine": 96,
+                "property": "height",
+                "value": "fit-content",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 97,
+                "endLine": 97,
+                "property": "max-height",
+                "value": "calc(100dvh - 12px - var(--dsh-warning-window-top))",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 98,
+                "endLine": 98,
+                "property": "overflow-y",
+                "value": "auto",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 99,
+                "endLine": 99,
+                "property": "padding",
+                "value": "24px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 100,
+                "endLine": 100,
+                "property": "color",
+                "value": "var(--dsw-alias-label-secondary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 101,
+                "endLine": 101,
+                "property": "font-size",
+                "value": "13px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 102,
+                "endLine": 102,
+                "property": "line-height",
+                "value": "20px",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".warningPopover"
+          },
+          {
+            "kind": "at-rule-block",
+            "startLine": 105,
+            "endLine": 108,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 106,
+                "endLine": 106,
+                "property": "right",
+                "value": "12px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 107,
+                "endLine": 107,
+                "property": "justify-self",
+                "value": "safe end",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "name": "position-try",
+            "prelude": "@position-try --dsh-warning-wide-above"
+          },
+          {
+            "kind": "at-rule-block",
+            "startLine": 110,
+            "endLine": 114,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 111,
+                "endLine": 111,
+                "property": "top",
+                "value": "max(var(--dsh-warning-window-top), calc(anchor(bottom) + 8px))",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 112,
+                "endLine": 112,
+                "property": "bottom",
+                "value": "12px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 113,
+                "endLine": 113,
+                "property": "align-self",
+                "value": "start",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "name": "position-try",
+            "prelude": "@position-try --dsh-warning-below"
+          },
+          {
+            "kind": "at-rule-block",
+            "startLine": 116,
+            "endLine": 122,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 117,
+                "endLine": 117,
+                "property": "top",
+                "value": "max(var(--dsh-warning-window-top), calc(anchor(bottom) + 8px))",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 118,
+                "endLine": 118,
+                "property": "bottom",
+                "value": "12px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 119,
+                "endLine": 119,
+                "property": "right",
+                "value": "12px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 120,
+                "endLine": 120,
+                "property": "align-self",
+                "value": "start",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 121,
+                "endLine": 121,
+                "property": "justify-self",
+                "value": "safe end",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "name": "position-try",
+            "prelude": "@position-try --dsh-warning-wide-below"
+          },
+          {
+            "kind": "at-rule-block",
+            "startLine": 124,
+            "endLine": 128,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 125,
+                "endLine": 125,
+                "property": "top",
+                "value": "var(--dsh-warning-window-top)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 126,
+                "endLine": 126,
+                "property": "bottom",
+                "value": "12px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 127,
+                "endLine": 127,
+                "property": "align-self",
+                "value": "safe start",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "name": "position-try",
+            "prelude": "@position-try --dsh-warning-window"
+          },
+          {
+            "kind": "at-rule-block",
+            "startLine": 130,
+            "endLine": 136,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 131,
+                "endLine": 131,
+                "property": "top",
+                "value": "var(--dsh-warning-window-top)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 132,
+                "endLine": 132,
+                "property": "bottom",
+                "value": "12px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 133,
+                "endLine": 133,
+                "property": "right",
+                "value": "12px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 134,
+                "endLine": 134,
+                "property": "align-self",
+                "value": "safe start",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 135,
+                "endLine": 135,
+                "property": "justify-self",
+                "value": "safe end",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "name": "position-try",
+            "prelude": "@position-try --dsh-warning-wide-window"
+          },
+          {
+            "kind": "rule",
+            "startLine": 138,
+            "endLine": 138,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 138,
+                "endLine": 138,
+                "property": "margin",
+                "value": "16px 0 0",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".warningPopover p"
+          },
+          {
+            "kind": "rule",
+            "startLine": 140,
+            "endLine": 145,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 141,
+                "endLine": 141,
+                "property": "border-top",
+                "value": "0.5px solid var(--dsw-alias-border-l2)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 142,
+                "endLine": 142,
+                "property": "padding-top",
+                "value": "16px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 143,
+                "endLine": 143,
+                "property": "color",
+                "value": "var(--dsw-alias-label-primary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 144,
+                "endLine": 144,
+                "property": "font-weight",
+                "value": "500",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".warningPopover p + p:last-child"
+          },
+          {
+            "kind": "rule",
+            "startLine": 147,
+            "endLine": 153,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 148,
+                "endLine": 148,
+                "property": "margin",
+                "value": "0",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 149,
+                "endLine": 149,
+                "property": "color",
+                "value": "var(--dsw-alias-label-primary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 150,
+                "endLine": 150,
+                "property": "font-size",
+                "value": "15px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 151,
+                "endLine": 151,
+                "property": "line-height",
+                "value": "24px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 152,
+                "endLine": 152,
+                "property": "font-weight",
+                "value": "500",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".warningTitle"
+          },
+          {
+            "kind": "rule",
+            "startLine": 155,
+            "endLine": 161,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 156,
+                "endLine": 156,
+                "property": "color",
+                "value": "var(--dsw-alias-label-tertiary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 157,
+                "endLine": 157,
+                "property": "font-family",
+                "value": "var(--ds-font-family-code)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 158,
+                "endLine": 158,
+                "property": "font-size",
+                "value": "13px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 159,
+                "endLine": 159,
+                "property": "line-height",
+                "value": "20px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 160,
+                "endLine": 160,
+                "property": "word-break",
+                "value": "break-all",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".command"
+          },
+          {
+            "kind": "rule",
+            "startLine": 163,
+            "endLine": 168,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 164,
+                "endLine": 164,
+                "property": "display",
+                "value": "flex",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 165,
+                "endLine": 165,
+                "property": "justify-content",
+                "value": "flex-end",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 166,
+                "endLine": 166,
+                "property": "gap",
+                "value": "8px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 167,
+                "endLine": 167,
+                "property": "padding",
+                "value": "14px 16px",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".actionRow"
+          },
+          {
+            "kind": "at-rule-block",
+            "startLine": 170,
+            "endLine": 176,
+            "children": [
+              {
+                "kind": "rule",
+                "startLine": 171,
+                "endLine": 175,
+                "children": [
+                  {
+                    "kind": "declaration",
+                    "startLine": 172,
+                    "endLine": 172,
+                    "property": "background",
+                    "value": "var(--dsw-alias-interactive-bg-hover-danger)",
+                    "important": false
+                  },
+                  {
+                    "kind": "declaration",
+                    "startLine": 173,
+                    "endLine": 173,
+                    "property": "color",
+                    "value": "var(--dsw-alias-state-error-primary)",
+                    "important": false
+                  },
+                  {
+                    "kind": "declaration",
+                    "startLine": 174,
+                    "endLine": 174,
+                    "property": "--dsh-button-outline-color",
+                    "value": "transparent",
+                    "important": false
+                  }
+                ],
+                "closed": true,
+                "selector": ".reject:hover:not(:disabled)"
+              }
+            ],
+            "closed": true,
+            "name": "media",
+            "prelude": "@media (hover: hover)"
+          },
+          {
+            "kind": "rule",
+            "startLine": 178,
+            "endLine": 184,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 179,
+                "endLine": 179,
+                "property": "display",
+                "value": "flex",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 180,
+                "endLine": 180,
+                "property": "align-items",
+                "value": "center",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 181,
+                "endLine": 181,
+                "property": "gap",
+                "value": "12px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 182,
+                "endLine": 182,
+                "property": "color",
+                "value": "var(--dsw-alias-label-primary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 183,
+                "endLine": 183,
+                "property": "font-size",
+                "value": "16px",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".subject"
+          },
+          {
+            "kind": "rule",
+            "startLine": 186,
+            "endLine": 189,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 187,
+                "endLine": 187,
+                "property": "flex-shrink",
+                "value": "0",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 188,
+                "endLine": 188,
+                "property": "object-fit",
+                "value": "contain",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".subject img"
+          },
+          {
+            "kind": "rule",
+            "startLine": 191,
+            "endLine": 196,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 192,
+                "endLine": 192,
+                "property": "margin",
+                "value": "0",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 193,
+                "endLine": 193,
+                "property": "color",
+                "value": "var(--dsw-alias-label-secondary)",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 194,
+                "endLine": 194,
+                "property": "font-size",
+                "value": "13px",
+                "important": false
+              },
+              {
+                "kind": "declaration",
+                "startLine": 195,
+                "endLine": 195,
+                "property": "line-height",
+                "value": "20px",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".description"
+          },
+          {
+            "kind": "rule",
+            "startLine": 198,
+            "endLine": 198,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 198,
+                "endLine": 198,
+                "property": "text-align",
+                "value": "left",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".withSubject .body"
+          },
+          {
+            "kind": "rule",
+            "startLine": 199,
+            "endLine": 199,
+            "children": [
+              {
+                "kind": "declaration",
+                "startLine": 199,
+                "endLine": 199,
+                "property": "flex-wrap",
+                "value": "wrap",
+                "important": false
+              }
+            ],
+            "closed": true,
+            "selector": ".withSubject .actionRow"
+          }
+        ]
+      },
+      "classes": {
+        "actionRow": {
+          "line": 163,
+          "selectors": [
+            ".actionRow",
+            ".withSubject .actionRow"
+          ]
+        },
+        "body": {
+          "line": 31,
+          "selectors": [
+            ".body",
+            ".withSubject .body"
+          ]
+        },
+        "card": {
+          "line": 8,
+          "selectors": [
+            ".card"
+          ]
+        },
+        "command": {
+          "line": 155,
+          "selectors": [
+            ".command"
+          ]
+        },
+        "description": {
+          "line": 191,
+          "selectors": [
+            ".description"
+          ]
+        },
+        "heading": {
+          "line": 48,
+          "selectors": [
+            ".heading",
+            ".heading .warningTrigger:active:not(:disabled)",
+            ".heading .warningTrigger:hover:not(:disabled)"
+          ]
+        },
+        "headline": {
+          "line": 41,
+          "selectors": [
+            ".headline"
+          ]
+        },
+        "reject": {
+          "line": 171,
+          "selectors": [
+            ".reject:hover:not(:disabled)"
+          ]
+        },
+        "root": {
+          "line": 1,
+          "selectors": [
+            ".root"
+          ]
+        },
+        "strip": {
+          "line": 20,
+          "selectors": [
+            ".strip"
+          ]
+        },
+        "subject": {
+          "line": 178,
+          "selectors": [
+            ".subject",
+            ".subject img"
+          ]
+        },
+        "warningPopover": {
+          "line": 76,
+          "selectors": [
+            ".warningPopover",
+            ".warningPopover p",
+            ".warningPopover p + p:last-child"
+          ]
+        },
+        "warningTag": {
+          "line": 60,
+          "selectors": [
+            ".warningTag",
+            ".warningTrigger:hover:not(:disabled) .warningTag",
+            ".warningTrigger:active:not(:disabled) .warningTag"
+          ]
+        },
+        "warningTitle": {
+          "line": 147,
+          "selectors": [
+            ".warningTitle"
+          ]
+        },
+        "warningTrigger": {
+          "line": 55,
+          "selectors": [
+            ".warningTrigger",
+            ".heading .warningTrigger:active:not(:disabled)",
+            ".heading .warningTrigger:hover:not(:disabled)",
+            ".warningTrigger:hover:not(:disabled) .warningTag",
+            ".warningTrigger:active:not(:disabled) .warningTag"
+          ]
+        },
+        "withSubject": {
+          "line": 198,
+          "selectors": [
+            ".withSubject .body",
+            ".withSubject .actionRow"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "selector": ".root",
+          "line": 1,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "root"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "display",
+              "value": "flex",
+              "important": false,
+              "line": 2
+            },
+            {
+              "property": "flex-direction",
+              "value": "column",
+              "important": false,
+              "line": 3
+            },
+            {
+              "property": "align-items",
+              "value": "center",
+              "important": false,
+              "line": 4
+            },
+            {
+              "property": "padding",
+              "value": "8px calc(var(--dsh-composer-side-clearance) + 16px) 12px",
+              "important": false,
+              "line": 5
+            }
+          ]
+        },
+        {
+          "selector": ".card",
+          "line": 8,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "card"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "overflow",
+              "value": "hidden",
+              "important": false,
+              "line": 9
+            },
+            {
+              "property": "width",
+              "value": "100%",
+              "important": false,
+              "line": 10
+            },
+            {
+              "property": "max-width",
+              "value": "var(--dsh-chat-content-width)",
+              "important": false,
+              "line": 11
+            },
+            {
+              "property": "border",
+              "value": "1px solid var(--dsw-alias-state-warn-secondary)",
+              "important": false,
+              "line": 12
+            },
+            {
+              "property": "border-radius",
+              "value": "var(--dsw-radius-xl)",
+              "important": false,
+              "line": 13
+            },
+            {
+              "property": "background",
+              "value": "var(--dsw-specific-input-major)",
+              "important": false,
+              "line": 14
+            },
+            {
+              "property": "box-shadow",
+              "value": "var(--dsw-shadow-lv2)",
+              "important": false,
+              "line": 15
+            },
+            {
+              "property": "--dsh-scrollbar-thumb",
+              "value": "var(--dsw-alias-scrollbar-bg-l2)",
+              "important": false,
+              "line": 16
+            },
+            {
+              "property": "--dsh-scrollbar-thumb-hover",
+              "value": "var(--dsw-alias-scrollbar-hover-l2)",
+              "important": false,
+              "line": 17
+            }
+          ]
+        },
+        {
+          "selector": ".strip",
+          "line": 20,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "strip"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "display",
+              "value": "flex",
+              "important": false,
+              "line": 21
+            },
+            {
+              "property": "align-items",
+              "value": "center",
+              "important": false,
+              "line": 22
+            },
+            {
+              "property": "gap",
+              "value": "8px",
+              "important": false,
+              "line": 23
+            },
+            {
+              "property": "padding",
+              "value": "10px 16px",
+              "important": false,
+              "line": 24
+            },
+            {
+              "property": "background",
+              "value": "var(--dsw-alias-state-warn-tertiary)",
+              "important": false,
+              "line": 25
+            },
+            {
+              "property": "color",
+              "value": "var(--dsw-alias-state-warn-primary)",
+              "important": false,
+              "line": 26
+            },
+            {
+              "property": "font-size",
+              "value": "13px",
+              "important": false,
+              "line": 27
+            },
+            {
+              "property": "line-height",
+              "value": "18px",
+              "important": false,
+              "line": 28
+            }
+          ]
+        },
+        {
+          "selector": ".body",
+          "line": 31,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "body"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "display",
+              "value": "flex",
+              "important": false,
+              "line": 32
+            },
+            {
+              "property": "flex-direction",
+              "value": "column",
+              "important": false,
+              "line": 33
+            },
+            {
+              "property": "gap",
+              "value": "6px",
+              "important": false,
+              "line": 34
+            },
+            {
+              "property": "box-sizing",
+              "value": "border-box",
+              "important": false,
+              "line": 35
+            },
+            {
+              "property": "max-height",
+              "value": "var(--dsh-composer-text-max-height)",
+              "important": false,
+              "line": 36
+            },
+            {
+              "property": "overflow-y",
+              "value": "auto",
+              "important": false,
+              "line": 37
+            },
+            {
+              "property": "padding",
+              "value": "12px 16px 0",
+              "important": false,
+              "line": 38
+            }
+          ]
+        },
+        {
+          "selector": ".headline",
+          "line": 41,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "headline"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "color",
+              "value": "var(--dsw-alias-label-primary)",
+              "important": false,
+              "line": 42
+            },
+            {
+              "property": "font-size",
+              "value": "15px",
+              "important": false,
+              "line": 43
+            },
+            {
+              "property": "font-weight",
+              "value": "500",
+              "important": false,
+              "line": 44
+            },
+            {
+              "property": "line-height",
+              "value": "24px",
+              "important": false,
+              "line": 45
+            }
+          ]
+        },
+        {
+          "selector": ".heading",
+          "line": 48,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "heading"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "display",
+              "value": "flex",
+              "important": false,
+              "line": 49
+            },
+            {
+              "property": "align-items",
+              "value": "center",
+              "important": false,
+              "line": 50
+            },
+            {
+              "property": "flex-wrap",
+              "value": "wrap",
+              "important": false,
+              "line": 51
+            },
+            {
+              "property": "gap",
+              "value": "4px 8px",
+              "important": false,
+              "line": 52
+            }
+          ]
+        },
+        {
+          "selector": ".warningTrigger",
+          "line": 55,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "warningTrigger"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "padding",
+              "value": "0",
+              "important": false,
+              "line": 56
+            },
+            {
+              "property": "flex-shrink",
+              "value": "0",
+              "important": false,
+              "line": 57
+            }
+          ]
+        },
+        {
+          "selector": ".warningTag",
+          "line": 60,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "warningTag"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "gap",
+              "value": "4px",
+              "important": false,
+              "line": 60
+            }
+          ]
+        },
+        {
+          "selector": ".heading .warningTrigger:active:not(:disabled)",
+          "line": 63,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "heading",
+            "warningTrigger"
+          ],
+          "states": [
+            "active"
+          ],
+          "declarations": [
+            {
+              "property": "background",
+              "value": "transparent",
+              "important": false,
+              "line": 63
+            }
+          ]
+        },
+        {
+          "selector": ".heading .warningTrigger:hover:not(:disabled)",
+          "line": 66,
+          "atRules": [
+            "@media (hover: hover)"
+          ],
+          "parentSelectors": [],
+          "classes": [
+            "heading",
+            "warningTrigger"
+          ],
+          "states": [
+            "hover"
+          ],
+          "declarations": [
+            {
+              "property": "background",
+              "value": "transparent",
+              "important": false,
+              "line": 66
+            }
+          ]
+        },
+        {
+          "selector": ".warningTrigger:hover:not(:disabled) .warningTag",
+          "line": 67,
+          "atRules": [
+            "@media (hover: hover)"
+          ],
+          "parentSelectors": [],
+          "classes": [
+            "warningTag",
+            "warningTrigger"
+          ],
+          "states": [
+            "hover"
+          ],
+          "declarations": [
+            {
+              "property": "background",
+              "value": "color-mix(in srgb, var(--dsw-alias-state-warn-primary) 18%, transparent)",
+              "important": false,
+              "line": 68
+            }
+          ]
+        },
+        {
+          "selector": ".warningTrigger:active:not(:disabled) .warningTag",
+          "line": 72,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "warningTag",
+            "warningTrigger"
+          ],
+          "states": [
+            "active"
+          ],
+          "declarations": [
+            {
+              "property": "background",
+              "value": "color-mix(in srgb, var(--dsw-alias-state-warn-primary) 22%, transparent)",
+              "important": false,
+              "line": 73
+            }
+          ]
+        },
+        {
+          "selector": ".warningPopover",
+          "line": 76,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "warningPopover"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "--dsh-warning-window-top",
+              "value": "max(12px, var(--dsh-frame-overlay-top, 12px))",
+              "important": false,
+              "line": 77
+            },
+            {
+              "property": "--dsh-scrollbar-thumb",
+              "value": "var(--dsw-alias-scrollbar-bg-l2)",
+              "important": false,
+              "line": 78
+            },
+            {
+              "property": "--dsh-scrollbar-thumb-hover",
+              "value": "var(--dsw-alias-scrollbar-hover-l2)",
+              "important": false,
+              "line": 79
+            },
+            {
+              "property": "border",
+              "value": "0",
+              "important": false,
+              "line": 80
+            },
+            {
+              "property": "box-shadow",
+              "value": "var(--dsw-elevation-panel)",
+              "important": false,
+              "line": 81
+            },
+            {
+              "property": "position",
+              "value": "fixed",
+              "important": false,
+              "line": 82
+            },
+            {
+              "property": "position-area",
+              "value": "none",
+              "important": false,
+              "line": 83
+            },
+            {
+              "property": "top",
+              "value": "var(--dsh-warning-window-top)",
+              "important": false,
+              "line": 84
+            },
+            {
+              "property": "bottom",
+              "value": "max(12px, calc(anchor(top) + 8px))",
+              "important": false,
+              "line": 85
+            },
+            {
+              "property": "left",
+              "value": "12px",
+              "important": false,
+              "line": 86
+            },
+            {
+              "property": "right",
+              "value": "max(12px, anchor(right))",
+              "important": false,
+              "line": 87
+            },
+            {
+              "property": "align-self",
+              "value": "end",
+              "important": false,
+              "line": 88
+            },
+            {
+              "property": "justify-self",
+              "value": "end",
+              "important": false,
+              "line": 89
+            },
+            {
+              "property": "margin",
+              "value": "0",
+              "important": false,
+              "line": 90
+            },
+            {
+              "property": "position-try-fallbacks",
+              "value": "--dsh-warning-wide-above, --dsh-warning-below, --dsh-warning-wide-below, --dsh-warning-window, --dsh-warning-wide-window",
+              "important": false,
+              "line": 91
+            },
+            {
+              "property": "z-index",
+              "value": "1100",
+              "important": false,
+              "line": 92
+            },
+            {
+              "property": "box-sizing",
+              "value": "border-box",
+              "important": false,
+              "line": 93
+            },
+            {
+              "property": "width",
+              "value": "420px",
+              "important": false,
+              "line": 94
+            },
+            {
+              "property": "max-width",
+              "value": "calc(100vw - 24px)",
+              "important": false,
+              "line": 95
+            },
+            {
+              "property": "height",
+              "value": "fit-content",
+              "important": false,
+              "line": 96
+            },
+            {
+              "property": "max-height",
+              "value": "calc(100dvh - 12px - var(--dsh-warning-window-top))",
+              "important": false,
+              "line": 97
+            },
+            {
+              "property": "overflow-y",
+              "value": "auto",
+              "important": false,
+              "line": 98
+            },
+            {
+              "property": "padding",
+              "value": "24px",
+              "important": false,
+              "line": 99
+            },
+            {
+              "property": "color",
+              "value": "var(--dsw-alias-label-secondary)",
+              "important": false,
+              "line": 100
+            },
+            {
+              "property": "font-size",
+              "value": "13px",
+              "important": false,
+              "line": 101
+            },
+            {
+              "property": "line-height",
+              "value": "20px",
+              "important": false,
+              "line": 102
+            }
+          ]
+        },
+        {
+          "selector": ".warningPopover p",
+          "line": 138,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "warningPopover"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "margin",
+              "value": "16px 0 0",
+              "important": false,
+              "line": 138
+            }
+          ]
+        },
+        {
+          "selector": ".warningPopover p + p:last-child",
+          "line": 140,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "warningPopover"
+          ],
+          "states": [
+            "last-child"
+          ],
+          "declarations": [
+            {
+              "property": "border-top",
+              "value": "0.5px solid var(--dsw-alias-border-l2)",
+              "important": false,
+              "line": 141
+            },
+            {
+              "property": "padding-top",
+              "value": "16px",
+              "important": false,
+              "line": 142
+            },
+            {
+              "property": "color",
+              "value": "var(--dsw-alias-label-primary)",
+              "important": false,
+              "line": 143
+            },
+            {
+              "property": "font-weight",
+              "value": "500",
+              "important": false,
+              "line": 144
+            }
+          ]
+        },
+        {
+          "selector": ".warningTitle",
+          "line": 147,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "warningTitle"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "margin",
+              "value": "0",
+              "important": false,
+              "line": 148
+            },
+            {
+              "property": "color",
+              "value": "var(--dsw-alias-label-primary)",
+              "important": false,
+              "line": 149
+            },
+            {
+              "property": "font-size",
+              "value": "15px",
+              "important": false,
+              "line": 150
+            },
+            {
+              "property": "line-height",
+              "value": "24px",
+              "important": false,
+              "line": 151
+            },
+            {
+              "property": "font-weight",
+              "value": "500",
+              "important": false,
+              "line": 152
+            }
+          ]
+        },
+        {
+          "selector": ".command",
+          "line": 155,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "command"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "color",
+              "value": "var(--dsw-alias-label-tertiary)",
+              "important": false,
+              "line": 156
+            },
+            {
+              "property": "font-family",
+              "value": "var(--ds-font-family-code)",
+              "important": false,
+              "line": 157
+            },
+            {
+              "property": "font-size",
+              "value": "13px",
+              "important": false,
+              "line": 158
+            },
+            {
+              "property": "line-height",
+              "value": "20px",
+              "important": false,
+              "line": 159
+            },
+            {
+              "property": "word-break",
+              "value": "break-all",
+              "important": false,
+              "line": 160
+            }
+          ]
+        },
+        {
+          "selector": ".actionRow",
+          "line": 163,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "actionRow"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "display",
+              "value": "flex",
+              "important": false,
+              "line": 164
+            },
+            {
+              "property": "justify-content",
+              "value": "flex-end",
+              "important": false,
+              "line": 165
+            },
+            {
+              "property": "gap",
+              "value": "8px",
+              "important": false,
+              "line": 166
+            },
+            {
+              "property": "padding",
+              "value": "14px 16px",
+              "important": false,
+              "line": 167
+            }
+          ]
+        },
+        {
+          "selector": ".reject:hover:not(:disabled)",
+          "line": 171,
+          "atRules": [
+            "@media (hover: hover)"
+          ],
+          "parentSelectors": [],
+          "classes": [
+            "reject"
+          ],
+          "states": [
+            "hover"
+          ],
+          "declarations": [
+            {
+              "property": "background",
+              "value": "var(--dsw-alias-interactive-bg-hover-danger)",
+              "important": false,
+              "line": 172
+            },
+            {
+              "property": "color",
+              "value": "var(--dsw-alias-state-error-primary)",
+              "important": false,
+              "line": 173
+            },
+            {
+              "property": "--dsh-button-outline-color",
+              "value": "transparent",
+              "important": false,
+              "line": 174
+            }
+          ]
+        },
+        {
+          "selector": ".subject",
+          "line": 178,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "subject"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "display",
+              "value": "flex",
+              "important": false,
+              "line": 179
+            },
+            {
+              "property": "align-items",
+              "value": "center",
+              "important": false,
+              "line": 180
+            },
+            {
+              "property": "gap",
+              "value": "12px",
+              "important": false,
+              "line": 181
+            },
+            {
+              "property": "color",
+              "value": "var(--dsw-alias-label-primary)",
+              "important": false,
+              "line": 182
+            },
+            {
+              "property": "font-size",
+              "value": "16px",
+              "important": false,
+              "line": 183
+            }
+          ]
+        },
+        {
+          "selector": ".subject img",
+          "line": 186,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "subject"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "flex-shrink",
+              "value": "0",
+              "important": false,
+              "line": 187
+            },
+            {
+              "property": "object-fit",
+              "value": "contain",
+              "important": false,
+              "line": 188
+            }
+          ]
+        },
+        {
+          "selector": ".description",
+          "line": 191,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "description"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "margin",
+              "value": "0",
+              "important": false,
+              "line": 192
+            },
+            {
+              "property": "color",
+              "value": "var(--dsw-alias-label-secondary)",
+              "important": false,
+              "line": 193
+            },
+            {
+              "property": "font-size",
+              "value": "13px",
+              "important": false,
+              "line": 194
+            },
+            {
+              "property": "line-height",
+              "value": "20px",
+              "important": false,
+              "line": 195
+            }
+          ]
+        },
+        {
+          "selector": ".withSubject .body",
+          "line": 198,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "body",
+            "withSubject"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "text-align",
+              "value": "left",
+              "important": false,
+              "line": 198
+            }
+          ]
+        },
+        {
+          "selector": ".withSubject .actionRow",
+          "line": 199,
+          "atRules": [],
+          "parentSelectors": [],
+          "classes": [
+            "actionRow",
+            "withSubject"
+          ],
+          "states": [],
+          "declarations": [
+            {
+              "property": "flex-wrap",
+              "value": "wrap",
+              "important": false,
+              "line": 199
+            }
+          ]
+        }
+      ],
+      "atRuleBlocks": [
+        {
+          "prelude": "@media (hover: hover)",
+          "name": "media",
+          "line": 65,
+          "atRules": [],
+          "declarations": []
+        },
+        {
+          "prelude": "@position-try --dsh-warning-wide-above",
+          "name": "position-try",
+          "line": 105,
+          "atRules": [],
+          "declarations": [
+            {
+              "property": "right",
+              "value": "12px",
+              "important": false,
+              "line": 106
+            },
+            {
+              "property": "justify-self",
+              "value": "safe end",
+              "important": false,
+              "line": 107
+            }
+          ]
+        },
+        {
+          "prelude": "@position-try --dsh-warning-below",
+          "name": "position-try",
+          "line": 110,
+          "atRules": [],
+          "declarations": [
+            {
+              "property": "top",
+              "value": "max(var(--dsh-warning-window-top), calc(anchor(bottom) + 8px))",
+              "important": false,
+              "line": 111
+            },
+            {
+              "property": "bottom",
+              "value": "12px",
+              "important": false,
+              "line": 112
+            },
+            {
+              "property": "align-self",
+              "value": "start",
+              "important": false,
+              "line": 113
+            }
+          ]
+        },
+        {
+          "prelude": "@position-try --dsh-warning-wide-below",
+          "name": "position-try",
+          "line": 116,
+          "atRules": [],
+          "declarations": [
+            {
+              "property": "top",
+              "value": "max(var(--dsh-warning-window-top), calc(anchor(bottom) + 8px))",
+              "important": false,
+              "line": 117
+            },
+            {
+              "property": "bottom",
+              "value": "12px",
+              "important": false,
+              "line": 118
+            },
+            {
+              "property": "right",
+              "value": "12px",
+              "important": false,
+              "line": 119
+            },
+            {
+              "property": "align-self",
+              "value": "start",
+              "important": false,
+              "line": 120
+            },
+            {
+              "property": "justify-self",
+              "value": "safe end",
+              "important": false,
+              "line": 121
+            }
+          ]
+        },
+        {
+          "prelude": "@position-try --dsh-warning-window",
+          "name": "position-try",
+          "line": 124,
+          "atRules": [],
+          "declarations": [
+            {
+              "property": "top",
+              "value": "var(--dsh-warning-window-top)",
+              "important": false,
+              "line": 125
+            },
+            {
+              "property": "bottom",
+              "value": "12px",
+              "important": false,
+              "line": 126
+            },
+            {
+              "property": "align-self",
+              "value": "safe start",
+              "important": false,
+              "line": 127
+            }
+          ]
+        },
+        {
+          "prelude": "@position-try --dsh-warning-wide-window",
+          "name": "position-try",
+          "line": 130,
+          "atRules": [],
+          "declarations": [
+            {
+              "property": "top",
+              "value": "var(--dsh-warning-window-top)",
+              "important": false,
+              "line": 131
+            },
+            {
+              "property": "bottom",
+              "value": "12px",
+              "important": false,
+              "line": 132
+            },
+            {
+              "property": "right",
+              "value": "12px",
+              "important": false,
+              "line": 133
+            },
+            {
+              "property": "align-self",
+              "value": "safe start",
+              "important": false,
+              "line": 134
+            },
+            {
+              "property": "justify-self",
+              "value": "safe end",
+              "important": false,
+              "line": 135
+            }
+          ]
+        },
+        {
+          "prelude": "@media (hover: hover)",
+          "name": "media",
+          "line": 170,
+          "atRules": [],
+          "declarations": []
+        }
+      ],
+      "constructs": {
+        "customPropertyDefinitions": 6,
+        "customPropertyReferences": 34,
+        "customPropertyNamesDefined": [
+          "--dsh-button-outline-color",
+          "--dsh-scrollbar-thumb",
+          "--dsh-scrollbar-thumb-hover",
+          "--dsh-warning-window-top"
+        ],
+        "customPropertyNamesReferenced": [
+          "--ds-font-family-code",
+          "--dsh-chat-content-width",
+          "--dsh-composer-side-clearance",
+          "--dsh-composer-text-max-height",
+          "--dsh-frame-overlay-top",
+          "--dsh-warning-window-top",
+          "--dsw-alias-border-l2",
+          "--dsw-alias-interactive-bg-hover-danger",
+          "--dsw-alias-label-primary",
+          "--dsw-alias-label-secondary",
+          "--dsw-alias-label-tertiary",
+          "--dsw-alias-scrollbar-bg-l2",
+          "--dsw-alias-scrollbar-hover-l2",
+          "--dsw-alias-state-error-primary",
+          "--dsw-alias-state-warn-primary",
+          "--dsw-alias-state-warn-secondary",
+          "--dsw-alias-state-warn-tertiary",
+          "--dsw-elevation-panel",
+          "--dsw-radius-xl",
+          "--dsw-shadow-lv2",
+          "--dsw-specific-input-major"
+        ],
+        "statePseudoClasses": {
+          "hover": 3,
+          "active": 2,
+          "disabled": 5,
+          "last-child": 1
+        },
+        "atRules": {
+          "media": 2,
+          "position-try": 5
+        },
+        "visualProperties": {
+          "--dsh-button-outline-color": 1,
+          "--dsh-scrollbar-thumb": 2,
+          "--dsh-scrollbar-thumb-hover": 2,
+          "--dsh-warning-window-top": 1,
+          "align-items": 4,
+          "background": 7,
+          "border": 2,
+          "border-radius": 1,
+          "bottom": 5,
+          "box-shadow": 2,
+          "box-sizing": 2,
+          "color": 9,
+          "display": 6,
+          "flex-direction": 2,
+          "font-family": 1,
+          "font-size": 7,
+          "font-weight": 3,
+          "gap": 6,
+          "height": 1,
+          "justify-content": 1,
+          "left": 1,
+          "line-height": 6,
+          "margin": 4,
+          "max-height": 2,
+          "max-width": 2,
+          "object-fit": 1,
+          "overflow": 1,
+          "overflow-y": 2,
+          "padding": 6,
+          "padding-top": 1,
+          "position": 1,
+          "right": 4,
+          "top": 5,
+          "width": 2,
+          "z-index": 1
+        },
+        "functions": {
+          "var": 34,
+          "calc": 6,
+          "max": 5,
+          "color-mix": 2,
+          "anchor": 4
+        },
+        "themeSelectors": {
+          "darkDataAttribute": 0,
+          "lightDataAttribute": 0,
+          "prefersColorScheme": 0
+        }
+      }
+    }
+  ],
+  "totals": {
+    "files": 1,
+    "moduleFiles": 1,
+    "rules": 24,
+    "classes": 16,
+    "customPropertyDefinitions": 6,
+    "customPropertyReferences": 34,
+    "statePseudoClasses": 11,
+    "atRules": 7,
+    "parseDiagnostics": 0
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "lanes": [
+    {
+      "lane": "probe-ui-primitives-theme",
+      "packages": [
+        {
+          "source": "packages/client/ui-primitives",
+          "files": [
+            "packages/client/ui-primitives/src/Button.tsx",
+            "packages/client/ui-primitives/src/Button.module.css",
+            "packages/client/ui-primitives/src/FileTypeIcon.tsx",
+            "packages/client/ui-primitives/src/FileTypeIcon.module.css",
+            "packages/client/ui-theme/src/styles/design-platform.css",
+            "packages/client/ui-theme/src/styles/base.css",
+            "packages/client/ui-theme/src/styles/scrollbar.css"
+          ]
+        }
+      ],
+      "source_files": [
+        "packages/client/ui-primitives/src/Button.tsx",
+        "packages/client/ui-primitives/src/Button.module.css",
+        "packages/client/ui-primitives/src/FileTypeIcon.tsx",
+        "packages/client/ui-primitives/src/FileTypeIcon.module.css",
+        "packages/client/ui-theme/src/styles/design-platform.css",
+        "packages/client/ui-theme/src/styles/base.css",
+        "packages/client/ui-theme/src/styles/scrollbar.css"
+      ]
+    }
+  ]
+}

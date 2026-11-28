@@ -1,0 +1,1 @@
+../../dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-jsx-structure-loss/probes/jsx-structure-fixture.tsx

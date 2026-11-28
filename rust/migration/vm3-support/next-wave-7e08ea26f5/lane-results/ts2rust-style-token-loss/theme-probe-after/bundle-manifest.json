@@ -1,0 +1,27 @@
+{
+  "schema": "dsh-ts2rust-bundle-v3",
+  "lane": "probe-ui-primitives-theme",
+  "file_count": 7,
+  "typescript_file_count": 2,
+  "stylesheet_file_count": 5,
+  "files": [
+    "packages/client/ui-primitives/src/Button.module.css",
+    "packages/client/ui-primitives/src/Button.tsx",
+    "packages/client/ui-primitives/src/FileTypeIcon.module.css",
+    "packages/client/ui-primitives/src/FileTypeIcon.tsx",
+    "packages/client/ui-theme/src/styles/base.css",
+    "packages/client/ui-theme/src/styles/design-platform.css",
+    "packages/client/ui-theme/src/styles/scrollbar.css"
+  ],
+  "ir": "ts2rust-ir.json",
+  "skeletons": [
+    "types.generated.rs",
+    "functions.generated.rs",
+    "components.generated.jsxmap",
+    "skeleton-index.json",
+    "type-conversion-notes.json"
+  ],
+  "styles": "styles.generated.json",
+  "styleTokenMap": "style-token-map.generated.json",
+  "fixtures": "fixtures.generated.json"
+}

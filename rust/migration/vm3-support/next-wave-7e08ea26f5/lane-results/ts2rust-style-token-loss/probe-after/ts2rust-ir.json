@@ -1,0 +1,1517 @@
+{
+  "schema": "dsh-ts2rust-ir-v2",
+  "root": "/Users/devin/repos/deepseek-harness",
+  "fileCount": 3,
+  "files": [
+    {
+      "path": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+      "bytes": 4652,
+      "lines": 94,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "react",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "useEffect",
+                "local": "useEffect"
+              },
+              {
+                "imported": "useRef",
+                "local": "useRef"
+              },
+              {
+                "imported": "useState",
+                "local": "useState"
+              },
+              {
+                "imported": "KeyboardEvent",
+                "local": "KeyboardEvent"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-primitives",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Button",
+                "local": "Button"
+              },
+              {
+                "imported": "StateDot",
+                "local": "StateDot"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-slots",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "FactoryComponentPropsOf",
+                "local": "FactoryComponentPropsOf"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "./contract/slots.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "./ApprovalPanel.module.css",
+          "clause": {
+            "default": "css",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./ApprovalWarning.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ApprovalWarning",
+                "local": "ApprovalWarning"
+              }
+            ]
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "ApprovalCard"
+      ],
+      "exportDetails": [
+        {
+          "name": "ApprovalCard",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "FunctionDeclaration",
+          "name": "ApprovalCard",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function ApprovalCard(props: FactoryComponentPropsOf<'conversation.approval.card'>) {\n  return <ApprovalFlow key={props.requestKey} {...props} />\n}",
+          "params": [
+            {
+              "name": "props",
+              "type": "FactoryComponentPropsOf<'conversation.approval.card'>",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  return <ApprovalFlow key={props.requestKey} {...props} />\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "ApprovalFlow",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function ApprovalFlow(props: FactoryComponentPropsOf<'conversation.approval.card'>) {\n  const { requestKey, title, description, subject, warning, allowLabel, canAnswer, onAllow, onReject, onAlways, t } = props\n  const detail = props.callId === undefined ? null : props.renderSlot('conversation.approval.detail', { callId: props.callId })\n  const [answered, setAnswered] = useState(false)\n  const waiting = useRef(false)\n  const active = useRef(true)\n  const composing = useRef(false)\n  const compositionEnded = useRef(false)\n  useEffect(() => {\n    active.current = true\n    return () => { active.current = false }\n  }, [])\n  const answer = (send: () => Promise<void>): void => {\n    if (waiting.current || !canAnswer()) return\n    waiting.current = true\n    setAnswered(true)\n    void send().catch(() => {\n      if (!active.current || !canAnswer()) return\n      waiting.current = false\n      setAnswered(false)\n    })\n  }\n  const keydown = (event: KeyboardEvent<HTMLDivElement>): void => {\n    const element = event.target as Element\n    if (event.defaultPrevented || !event.currentTarget.contains(document.activeElement)\n      || element.closest('input, textarea, select, [contenteditable=\"true\"], [contenteditable=\"\"]') !== null) return\n    if (event.key !== 'Enter' && event.key !== 'Escape') return\n    if (event.key === 'Enter' && element.closest('button, a[href], [role=\"button\"]') !== null) return\n    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return\n    event.preventDefault()\n    event.stopPropagation()\n    // oxlint-disable-next-line typescript/no-deprecated -- IME 229 covers engines without isComposing.\n    if (event.repeat || composing.current || compositionEnded.current || event.nativeEvent.isComposing || event.keyCode === 229) return\n    answer(event.key === 'Enter' ? onAllow : onReject)\n  }\n  return (\n    <div className={css.root} data-approval-key={requestKey} aria-busy={answered}\n      onKeyDown={keydown}\n      onKeyUpCapture={() => { compositionEnded.current = false }}\n      onCompositionStartCapture={() => { composing.current = true }}\n      onCompositionEndCapture={() => { composing.current = false; compositionEnded.current = true }}>\n      <div className={subject === undefined ? css.card : `${css.card} ${css.withSubject}`}>\n        <div className={css.strip}><StateDot state={answered ? 'ongoing' : 'warning'} />{t('waiting')}</div>\n        <div\n          className={css.body}\n          data-approval-scroll=\"\"\n          tabIndex={0}\n          role=\"group\"\n          aria-label={t('detail.aria')}\n        >\n          {subject !== undefined && <div className={css.subject}>\n            {subject.icon !== undefined && <img src={subject.icon} alt=\"\" width={40} height={40} draggable={false} />}\n            <strong>{subject.name}</strong>\n          </div>}\n          <div className={css.heading}>\n            <div className={css.headline}>{title}</div>\n            {warning !== undefined && <ApprovalWarning warning={warning} />}\n          </div>\n          {description !== undefined && <p className={css.description}>{description}</p>}\n          {detail !== null && <div className={css.command}>{detail}</div>}\n        </div>\n        <div className={css.actionRow}>\n          <Button variant=\"outline\" className={css.reject} disabled={answered} onClick={() => { answer(onReject) }}>\n            {t('reject')}\n          </Button>\n          <Button variant={onAlways === undefined ? 'primary' : 'outline'} disabled={answered} onClick={() => { answer(onAllow) }}>\n            {allowLabel ?? t('allowOnce')}\n          </Button>\n          {onAlways !== undefined && <Button variant=\"primary\" disabled={answered} onClick={() => { answer(onAlways) }}>\n            {t('allowAlways')}\n          </Button>}\n        </div>\n      </div>\n    </div>\n  )\n}",
+          "params": [
+            {
+              "name": "props",
+              "type": "FactoryComponentPropsOf<'conversation.approval.card'>",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  const { requestKey, title, description, subject, warning, allowLabel, canAnswer, onAllow, onReject, onAlways, t } = props\n  const detail = props.callId === undefined ? null : props.renderSlot('conversation.approval.detail', { callId: props.callId })\n  const [answered, setAnswered] = useState(false)\n  const waiting = useRef(false)\n  const active = useRef(true)\n  const composing = useRef(false)\n  const compositionEnded = useRef(false)\n  useEffect(() => {\n    active.current = true\n    return () => { active.current = false }\n  }, [])\n  const answer = (send: () => Promise<void>): void => {\n    if (waiting.current || !canAnswer()) return\n    waiting.current = true\n    setAnswered(true)\n    void send().catch(() => {\n      if (!active.current || !canAnswer()) return\n      waiting.current = false\n      setAnswered(false)\n    })\n  }\n  const keydown = (event: KeyboardEvent<HTMLDivElement>): void => {\n    const element = event.target as Element\n    if (event.defaultPrevented || !event.currentTarget.contains(document.activeElement)\n      || element.closest('input, textarea, select, [contenteditable=\"true\"], [contenteditable=\"\"]') !== null) return\n    if (event.key !== 'Enter' && event.key !== 'Escape') return\n    if (event.key === 'Enter' && element.closest('button, a[href], [role=\"button\"]') !== null) return\n    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return\n    event.preventDefault()\n    event.stopPropagation()\n    // oxlint-disable-next-line typescript/no-deprecated -- IME 229 covers engines without isComposing.\n    if (event.repeat || composing.current || compositionEnded.current || event.nativeEvent.isComposing || event.keyCode === 229) return\n    answer(event.key === 'Enter' ? onAllow : onReject)\n  }\n  return (\n    <div className={css.root} data-approval-key={requestKey} aria-busy={answered}\n      onKeyDown={keydown}\n      onKeyUpCapture={() => { compositionEnded.current = false }}\n      onCompositionStartCapture={() => { composing.current = true }}\n      onCompositionEndCapture={() => { composing.current = false; compositionEnded.current = true }}>\n      <div className={subject === undefined ? css.card : `${css.card} ${css.withSubject}`}>\n        <div className={css.strip}><StateDot state={answered ? 'ongoing' : 'warning'} />{t('waiting')}</div>\n        <div\n          className={css.body}\n          data-approval-scroll=\"\"\n          tabIndex={0}\n          role=\"group\"\n          aria-label={t('detail.aria')}\n        >\n          {subject !== undefined && <div className={css.subject}>\n            {subject.icon !== undefined && <img src={subject.icon} alt=\"\" width={40} height={40} draggable={false} />}\n            <strong>{subject.name}</strong>\n          </div>}\n          <div className={css.heading}>\n            <div className={css.headline}>{title}</div>\n            {warning !== undefined && <ApprovalWarning warning={warning} />}\n          </div>\n          {description !== undefined && <p className={css.description}>{description}</p>}\n          {detail !== null && <div className={css.command}>{detail}</div>}\n        </div>\n        <div className={css.actionRow}>\n          <Button variant=\"outline\" className={css.reject} disabled={answered} onClick={() => { answer(onReject) }}>\n            {t('reject')}\n          </Button>\n          <Button variant={onAlways === undefined ? 'primary' : 'outline'} disabled={answered} onClick={() => { answer(onAllow) }}>\n            {allowLabel ?? t('allowOnce')}\n          </Button>\n          {onAlways !== undefined && <Button variant=\"primary\" disabled={answered} onClick={() => { answer(onAlways) }}>\n            {t('allowAlways')}\n          </Button>}\n        </div>\n      </div>\n    </div>\n  )\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "element",
+          "tag": "ApprovalFlow",
+          "props": {
+            "key": "{props.requestKey}",
+            "...props": "spread"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "key",
+              "text": "{props.requestKey}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "props.requestKey",
+                "jsx": []
+              }
+            },
+            {
+              "type": "spread",
+              "name": "...props",
+              "expression": {
+                "kind": "Identifier",
+                "text": "props",
+                "jsx": []
+              }
+            }
+          ],
+          "children": []
+        },
+        {
+          "type": "element",
+          "tag": "div",
+          "props": {
+            "className": "{css.root}",
+            "data-approval-key": "{requestKey}",
+            "aria-busy": "{answered}",
+            "onKeyDown": "{keydown}",
+            "onKeyUpCapture": "{() => { compositionEnded.current = false }}",
+            "onCompositionStartCapture": "{() => { composing.current = true }}",
+            "onCompositionEndCapture": "{() => { composing.current = false; compositionEnded.current = true }}"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "className",
+              "text": "{css.root}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "css.root",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "data-approval-key",
+              "text": "{requestKey}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "requestKey",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "aria-busy",
+              "text": "{answered}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "answered",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "onKeyDown",
+              "text": "{keydown}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "keydown",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "onKeyUpCapture",
+              "text": "{() => { compositionEnded.current = false }}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "ArrowFunction",
+                "text": "() => { compositionEnded.current = false }",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "onCompositionStartCapture",
+              "text": "{() => { composing.current = true }}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "ArrowFunction",
+                "text": "() => { composing.current = true }",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "onCompositionEndCapture",
+              "text": "{() => { composing.current = false; compositionEnded.current = true }}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "ArrowFunction",
+                "text": "() => { composing.current = false; compositionEnded.current = true }",
+                "jsx": []
+              }
+            }
+          ],
+          "children": [
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "className": "{subject === undefined ? css.card : `${css.card} ${css.withSubject}`}"
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{subject === undefined ? css.card : `${css.card} ${css.withSubject}`}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "ConditionalExpression",
+                    "text": "subject === undefined ? css.card : `${css.card} ${css.withSubject}`",
+                    "jsx": []
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "className": "{css.strip}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.strip}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.strip",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "StateDot",
+                      "props": {
+                        "state": "{answered ? 'ongoing' : 'warning'}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "state",
+                          "text": "{answered ? 'ongoing' : 'warning'}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ConditionalExpression",
+                            "text": "answered ? 'ongoing' : 'warning'",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": []
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "CallExpression",
+                      "text": "t('waiting')",
+                      "jsx": []
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "className": "{css.body}",
+                    "data-approval-scroll": "\"\"",
+                    "tabIndex": "{0}",
+                    "role": "\"group\"",
+                    "aria-label": "{t('detail.aria')}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.body}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.body",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "data-approval-scroll",
+                      "text": "\"\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "tabIndex",
+                      "text": "{0}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "FirstLiteralToken",
+                        "text": "0",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "role",
+                      "text": "\"group\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "aria-label",
+                      "text": "{t('detail.aria')}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "CallExpression",
+                        "text": "t('detail.aria')",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "expression",
+                      "kind": "BinaryExpression",
+                      "text": "subject !== undefined && <div className={css.subject}>\n            {subject.icon !== undefined && <img src={subject.icon} alt=\"\" width={40} height={40} draggable={false} />}\n            <strong>{subject.name}</strong>\n          </div>",
+                      "jsx": [
+                        {
+                          "type": "element",
+                          "tag": "div",
+                          "props": {
+                            "className": "{css.subject}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "className",
+                              "text": "{css.subject}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "PropertyAccessExpression",
+                                "text": "css.subject",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "BinaryExpression",
+                              "text": "subject.icon !== undefined && <img src={subject.icon} alt=\"\" width={40} height={40} draggable={false} />",
+                              "jsx": [
+                                {
+                                  "type": "element",
+                                  "tag": "img",
+                                  "props": {
+                                    "src": "{subject.icon}",
+                                    "alt": "\"\"",
+                                    "width": "{40}",
+                                    "height": "{40}",
+                                    "draggable": "{false}"
+                                  },
+                                  "orderedProps": [
+                                    {
+                                      "type": "attribute",
+                                      "name": "src",
+                                      "text": "{subject.icon}",
+                                      "valueKind": "JsxExpression",
+                                      "expression": {
+                                        "kind": "PropertyAccessExpression",
+                                        "text": "subject.icon",
+                                        "jsx": []
+                                      }
+                                    },
+                                    {
+                                      "type": "attribute",
+                                      "name": "alt",
+                                      "text": "\"\"",
+                                      "valueKind": "StringLiteral",
+                                      "expression": null
+                                    },
+                                    {
+                                      "type": "attribute",
+                                      "name": "width",
+                                      "text": "{40}",
+                                      "valueKind": "JsxExpression",
+                                      "expression": {
+                                        "kind": "FirstLiteralToken",
+                                        "text": "40",
+                                        "jsx": []
+                                      }
+                                    },
+                                    {
+                                      "type": "attribute",
+                                      "name": "height",
+                                      "text": "{40}",
+                                      "valueKind": "JsxExpression",
+                                      "expression": {
+                                        "kind": "FirstLiteralToken",
+                                        "text": "40",
+                                        "jsx": []
+                                      }
+                                    },
+                                    {
+                                      "type": "attribute",
+                                      "name": "draggable",
+                                      "text": "{false}",
+                                      "valueKind": "JsxExpression",
+                                      "expression": {
+                                        "kind": "FalseKeyword",
+                                        "text": "false",
+                                        "jsx": []
+                                      }
+                                    }
+                                  ],
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "type": "element",
+                              "tag": "strong",
+                              "props": {},
+                              "orderedProps": [],
+                              "children": [
+                                {
+                                  "type": "expression",
+                                  "kind": "PropertyAccessExpression",
+                                  "text": "subject.name",
+                                  "jsx": []
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "div",
+                      "props": {
+                        "className": "{css.heading}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "{css.heading}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "PropertyAccessExpression",
+                            "text": "css.heading",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "element",
+                          "tag": "div",
+                          "props": {
+                            "className": "{css.headline}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "className",
+                              "text": "{css.headline}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "PropertyAccessExpression",
+                                "text": "css.headline",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "Identifier",
+                              "text": "title",
+                              "jsx": []
+                            }
+                          ]
+                        },
+                        {
+                          "type": "expression",
+                          "kind": "BinaryExpression",
+                          "text": "warning !== undefined && <ApprovalWarning warning={warning} />",
+                          "jsx": [
+                            {
+                              "type": "element",
+                              "tag": "ApprovalWarning",
+                              "props": {
+                                "warning": "{warning}"
+                              },
+                              "orderedProps": [
+                                {
+                                  "type": "attribute",
+                                  "name": "warning",
+                                  "text": "{warning}",
+                                  "valueKind": "JsxExpression",
+                                  "expression": {
+                                    "kind": "Identifier",
+                                    "text": "warning",
+                                    "jsx": []
+                                  }
+                                }
+                              ],
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "BinaryExpression",
+                      "text": "description !== undefined && <p className={css.description}>{description}</p>",
+                      "jsx": [
+                        {
+                          "type": "element",
+                          "tag": "p",
+                          "props": {
+                            "className": "{css.description}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "className",
+                              "text": "{css.description}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "PropertyAccessExpression",
+                                "text": "css.description",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "Identifier",
+                              "text": "description",
+                              "jsx": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "BinaryExpression",
+                      "text": "detail !== null && <div className={css.command}>{detail}</div>",
+                      "jsx": [
+                        {
+                          "type": "element",
+                          "tag": "div",
+                          "props": {
+                            "className": "{css.command}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "className",
+                              "text": "{css.command}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "PropertyAccessExpression",
+                                "text": "css.command",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "Identifier",
+                              "text": "detail",
+                              "jsx": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "className": "{css.actionRow}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.actionRow}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.actionRow",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "Button",
+                      "props": {
+                        "variant": "\"outline\"",
+                        "className": "{css.reject}",
+                        "disabled": "{answered}",
+                        "onClick": "{() => { answer(onReject) }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "variant",
+                          "text": "\"outline\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "{css.reject}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "PropertyAccessExpression",
+                            "text": "css.reject",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "disabled",
+                          "text": "{answered}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "Identifier",
+                            "text": "answered",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => { answer(onReject) }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => { answer(onReject) }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "CallExpression",
+                          "text": "t('reject')",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "element",
+                      "tag": "Button",
+                      "props": {
+                        "variant": "{onAlways === undefined ? 'primary' : 'outline'}",
+                        "disabled": "{answered}",
+                        "onClick": "{() => { answer(onAllow) }}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "variant",
+                          "text": "{onAlways === undefined ? 'primary' : 'outline'}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ConditionalExpression",
+                            "text": "onAlways === undefined ? 'primary' : 'outline'",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "disabled",
+                          "text": "{answered}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "Identifier",
+                            "text": "answered",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "onClick",
+                          "text": "{() => { answer(onAllow) }}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "ArrowFunction",
+                            "text": "() => { answer(onAllow) }",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "BinaryExpression",
+                          "text": "allowLabel ?? t('allowOnce')",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "BinaryExpression",
+                      "text": "onAlways !== undefined && <Button variant=\"primary\" disabled={answered} onClick={() => { answer(onAlways) }}>\n            {t('allowAlways')}\n          </Button>",
+                      "jsx": [
+                        {
+                          "type": "element",
+                          "tag": "Button",
+                          "props": {
+                            "variant": "\"primary\"",
+                            "disabled": "{answered}",
+                            "onClick": "{() => { answer(onAlways) }}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "variant",
+                              "text": "\"primary\"",
+                              "valueKind": "StringLiteral",
+                              "expression": null
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "disabled",
+                              "text": "{answered}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "answered",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "onClick",
+                              "text": "{() => { answer(onAlways) }}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "ArrowFunction",
+                                "text": "() => { answer(onAlways) }",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "CallExpression",
+                              "text": "t('allowAlways')",
+                              "jsx": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+      "bytes": 937,
+      "lines": 21,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "./contract/slots.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ApprovalComposerProps",
+                "local": "ApprovalComposerProps"
+              }
+            ]
+          },
+          "typeOnly": true
+        }
+      ],
+      "exports": [
+        "ApprovalPanel"
+      ],
+      "exportDetails": [
+        {
+          "name": "ApprovalPanel",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "FunctionDeclaration",
+          "name": "ApprovalPanel",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function ApprovalPanel(props: ApprovalComposerProps) {\n  const approval = props.matched\n  const reason = approval.displayReason === undefined ? approval.reason : props.resolveReason(approval.displayReason)\n  return props.renderFactorySlot('conversation.approval.card', {\n    requestKey: approval.key,\n    title: reason ?? props.t('escalation', { toolName: approval.toolName }),\n    ...(approval.callId === undefined ? {} : { callId: approval.callId }),\n    canAnswer: () => approval.answerable,\n    onAllow: () => approval.answer('allowed-once'),\n    onReject: () => approval.answer('rejected'),\n  })\n}",
+          "params": [
+            {
+              "name": "props",
+              "type": "ApprovalComposerProps",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  const approval = props.matched\n  const reason = approval.displayReason === undefined ? approval.reason : props.resolveReason(approval.displayReason)\n  return props.renderFactorySlot('conversation.approval.card', {\n    requestKey: approval.key,\n    title: reason ?? props.t('escalation', { toolName: approval.toolName }),\n    ...(approval.callId === undefined ? {} : { callId: approval.callId }),\n    canAnswer: () => approval.answerable,\n    onAllow: () => approval.answer('allowed-once'),\n    onReject: () => approval.answer('rejected'),\n  })\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": []
+    },
+    {
+      "path": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+      "bytes": 4474,
+      "lines": 98,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "react",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "useEffect",
+                "local": "useEffect"
+              },
+              {
+                "imported": "useId",
+                "local": "useId"
+              },
+              {
+                "imported": "useRef",
+                "local": "useRef"
+              },
+              {
+                "imported": "useState",
+                "local": "useState"
+              },
+              {
+                "imported": "FocusEvent",
+                "local": "FocusEvent"
+              },
+              {
+                "imported": "PointerEvent",
+                "local": "PointerEvent"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "react-dom",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "createPortal",
+                "local": "createPortal"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-primitives",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Button",
+                "local": "Button"
+              },
+              {
+                "imported": "IconWarningOutlineRegular",
+                "local": "IconWarningOutlineRegular"
+              },
+              {
+                "imported": "MenuSurface",
+                "local": "MenuSurface"
+              },
+              {
+                "imported": "Tag",
+                "local": "Tag"
+              },
+              {
+                "imported": "isBehindModal",
+                "local": "isBehindModal"
+              },
+              {
+                "imported": "observeComposition",
+                "local": "observeComposition"
+              },
+              {
+                "imported": "useDismissOnOutsidePointer",
+                "local": "useDismissOnOutsidePointer"
+              },
+              {
+                "imported": "usePointerGrace",
+                "local": "usePointerGrace"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./contract/slots.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ApprovalCardInput",
+                "local": "ApprovalCardInput"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "./ApprovalPanel.module.css",
+          "clause": {
+            "default": "css",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "ApprovalWarning"
+      ],
+      "exportDetails": [
+        {
+          "name": "ApprovalWarning",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "FunctionDeclaration",
+          "name": "ApprovalWarning",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function ApprovalWarning({ warning }: {\n  warning: NonNullable<ApprovalCardInput['warning']>\n}) {\n  const [open, setOpen] = useState(false)\n  const anchor = useRef<HTMLButtonElement>(null)\n  const panel = useRef<HTMLDivElement>(null)\n  const id = useId()\n  const titleId = useId()\n  const anchorName = `--dsh-approval-warning-${id.replaceAll(':', '')}`\n  useDismissOnOutsidePointer(anchor, open, setOpen, panel)\n  const { arm: armClose, cancel: cancelClose } = usePointerGrace(() => {\n    if (anchor.current?.matches(':focus-visible')\n      || (panel.current?.contains(document.activeElement) && document.activeElement?.matches(':focus-visible'))) return\n    setOpen(false)\n  })\n  const show = () => {\n    if (isBehindModal(anchor.current)) return\n    cancelClose()\n    setOpen(true)\n  }\n  const enter = (event: PointerEvent<HTMLElement>) => {\n    if (event.pointerType === 'touch' || !window.matchMedia('(any-hover: hover)').matches) return\n    show()\n  }\n  const leave = (event: PointerEvent<HTMLElement>) => {\n    if (event.pointerType !== 'touch') armClose()\n  }\n  const blur = (event: FocusEvent<HTMLElement>) => {\n    const next = event.relatedTarget\n    if (next instanceof Node && (anchor.current?.contains(next) || panel.current?.contains(next))) return\n    cancelClose()\n    setOpen(false)\n  }\n  useEffect(() => {\n    if (!open) return\n    const composition = observeComposition(document)\n    const close = () => { cancelClose(); setOpen(false) }\n    const focusOutside = (event: Event) => {\n      if (event.target instanceof Node && !anchor.current?.contains(event.target) && !panel.current?.contains(event.target)) close()\n    }\n    const visibilityChanged = () => { if (document.visibilityState === 'hidden') close() }\n    const dismiss = (event: KeyboardEvent) => {\n      if (composition.guards(event) || isBehindModal(anchor.current) || event.defaultPrevented\n        || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.key !== 'Escape') return\n      event.preventDefault()\n      event.stopPropagation()\n      if (event.repeat) return\n      cancelClose()\n      if (panel.current?.contains(document.activeElement)) anchor.current?.focus()\n      setOpen(false)\n    }\n    document.addEventListener('keydown', dismiss, true)\n    document.addEventListener('focusin', focusOutside)\n    document.addEventListener('visibilitychange', visibilityChanged)\n    window.addEventListener('blur', close)\n    return () => {\n      document.removeEventListener('keydown', dismiss, true)\n      document.removeEventListener('focusin', focusOutside)\n      document.removeEventListener('visibilitychange', visibilityChanged)\n      window.removeEventListener('blur', close)\n      composition.dispose()\n    }\n  }, [open, cancelClose])\n  return <>\n    <Button ref={anchor} size=\"sm\" className={css.warningTrigger} style={{ anchorName }} aria-haspopup=\"dialog\"\n      aria-expanded={open} aria-controls={open ? id : undefined} onClick={show}\n      onPointerEnter={enter} onPointerLeave={leave}\n      onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) show() }} onBlur={blur}>\n      <Tag tone=\"warning\" className={css.warningTag}>\n        <IconWarningOutlineRegular size={12} />{warning.label}\n      </Tag>\n    </Button>\n    {open && createPortal(\n      <MenuSurface ref={panel} id={id} role=\"dialog\" aria-labelledby={titleId} tabIndex={-1}\n        className={css.warningPopover} style={{ positionAnchor: anchorName }}\n        onPointerEnter={enter} onPointerLeave={leave} onFocus={cancelClose} onBlur={blur}>\n        <h3 id={titleId} className={css.warningTitle}>{warning.title}</h3>\n        {warning.detail.split('\\n\\n').map(paragraph => <p key={paragraph}>{paragraph}</p>)}\n      </MenuSurface>, document.body,\n    )}\n  </>\n}",
+          "params": [
+            {
+              "name": "{ warning }",
+              "type": "{\n  warning: NonNullable<ApprovalCardInput['warning']>\n}",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  const [open, setOpen] = useState(false)\n  const anchor = useRef<HTMLButtonElement>(null)\n  const panel = useRef<HTMLDivElement>(null)\n  const id = useId()\n  const titleId = useId()\n  const anchorName = `--dsh-approval-warning-${id.replaceAll(':', '')}`\n  useDismissOnOutsidePointer(anchor, open, setOpen, panel)\n  const { arm: armClose, cancel: cancelClose } = usePointerGrace(() => {\n    if (anchor.current?.matches(':focus-visible')\n      || (panel.current?.contains(document.activeElement) && document.activeElement?.matches(':focus-visible'))) return\n    setOpen(false)\n  })\n  const show = () => {\n    if (isBehindModal(anchor.current)) return\n    cancelClose()\n    setOpen(true)\n  }\n  const enter = (event: PointerEvent<HTMLElement>) => {\n    if (event.pointerType === 'touch' || !window.matchMedia('(any-hover: hover)').matches) return\n    show()\n  }\n  const leave = (event: PointerEvent<HTMLElement>) => {\n    if (event.pointerType !== 'touch') armClose()\n  }\n  const blur = (event: FocusEvent<HTMLElement>) => {\n    const next = event.relatedTarget\n    if (next instanceof Node && (anchor.current?.contains(next) || panel.current?.contains(next))) return\n    cancelClose()\n    setOpen(false)\n  }\n  useEffect(() => {\n    if (!open) return\n    const composition = observeComposition(document)\n    const close = () => { cancelClose(); setOpen(false) }\n    const focusOutside = (event: Event) => {\n      if (event.target instanceof Node && !anchor.current?.contains(event.target) && !panel.current?.contains(event.target)) close()\n    }\n    const visibilityChanged = () => { if (document.visibilityState === 'hidden') close() }\n    const dismiss = (event: KeyboardEvent) => {\n      if (composition.guards(event) || isBehindModal(anchor.current) || event.defaultPrevented\n        || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.key !== 'Escape') return\n      event.preventDefault()\n      event.stopPropagation()\n      if (event.repeat) return\n      cancelClose()\n      if (panel.current?.contains(document.activeElement)) anchor.current?.focus()\n      setOpen(false)\n    }\n    document.addEventListener('keydown', dismiss, true)\n    document.addEventListener('focusin', focusOutside)\n    document.addEventListener('visibilitychange', visibilityChanged)\n    window.addEventListener('blur', close)\n    return () => {\n      document.removeEventListener('keydown', dismiss, true)\n      document.removeEventListener('focusin', focusOutside)\n      document.removeEventListener('visibilitychange', visibilityChanged)\n      window.removeEventListener('blur', close)\n      composition.dispose()\n    }\n  }, [open, cancelClose])\n  return <>\n    <Button ref={anchor} size=\"sm\" className={css.warningTrigger} style={{ anchorName }} aria-haspopup=\"dialog\"\n      aria-expanded={open} aria-controls={open ? id : undefined} onClick={show}\n      onPointerEnter={enter} onPointerLeave={leave}\n      onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) show() }} onBlur={blur}>\n      <Tag tone=\"warning\" className={css.warningTag}>\n        <IconWarningOutlineRegular size={12} />{warning.label}\n      </Tag>\n    </Button>\n    {open && createPortal(\n      <MenuSurface ref={panel} id={id} role=\"dialog\" aria-labelledby={titleId} tabIndex={-1}\n        className={css.warningPopover} style={{ positionAnchor: anchorName }}\n        onPointerEnter={enter} onPointerLeave={leave} onFocus={cancelClose} onBlur={blur}>\n        <h3 id={titleId} className={css.warningTitle}>{warning.title}</h3>\n        {warning.detail.split('\\n\\n').map(paragraph => <p key={paragraph}>{paragraph}</p>)}\n      </MenuSurface>, document.body,\n    )}\n  </>\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "fragment",
+          "children": [
+            {
+              "type": "element",
+              "tag": "Button",
+              "props": {
+                "ref": "{anchor}",
+                "size": "\"sm\"",
+                "className": "{css.warningTrigger}",
+                "style": "{{ anchorName }}",
+                "aria-haspopup": "\"dialog\"",
+                "aria-expanded": "{open}",
+                "aria-controls": "{open ? id : undefined}",
+                "onClick": "{show}",
+                "onPointerEnter": "{enter}",
+                "onPointerLeave": "{leave}",
+                "onFocus": "{(event) => { if (event.currentTarget.matches(':focus-visible')) show() }}",
+                "onBlur": "{blur}"
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "ref",
+                  "text": "{anchor}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "Identifier",
+                    "text": "anchor",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "size",
+                  "text": "\"sm\"",
+                  "valueKind": "StringLiteral",
+                  "expression": null
+                },
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{css.warningTrigger}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "css.warningTrigger",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "style",
+                  "text": "{{ anchorName }}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "ObjectLiteralExpression",
+                    "text": "{ anchorName }",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-haspopup",
+                  "text": "\"dialog\"",
+                  "valueKind": "StringLiteral",
+                  "expression": null
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-expanded",
+                  "text": "{open}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "Identifier",
+                    "text": "open",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-controls",
+                  "text": "{open ? id : undefined}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "ConditionalExpression",
+                    "text": "open ? id : undefined",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "onClick",
+                  "text": "{show}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "Identifier",
+                    "text": "show",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "onPointerEnter",
+                  "text": "{enter}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "Identifier",
+                    "text": "enter",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "onPointerLeave",
+                  "text": "{leave}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "Identifier",
+                    "text": "leave",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "onFocus",
+                  "text": "{(event) => { if (event.currentTarget.matches(':focus-visible')) show() }}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "ArrowFunction",
+                    "text": "(event) => { if (event.currentTarget.matches(':focus-visible')) show() }",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "onBlur",
+                  "text": "{blur}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "Identifier",
+                    "text": "blur",
+                    "jsx": []
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "type": "element",
+                  "tag": "Tag",
+                  "props": {
+                    "tone": "\"warning\"",
+                    "className": "{css.warningTag}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "tone",
+                      "text": "\"warning\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.warningTag}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.warningTag",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "IconWarningOutlineRegular",
+                      "props": {
+                        "size": "{12}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "size",
+                          "text": "{12}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "FirstLiteralToken",
+                            "text": "12",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": []
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "PropertyAccessExpression",
+                      "text": "warning.label",
+                      "jsx": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "expression",
+              "kind": "BinaryExpression",
+              "text": "open && createPortal(\n      <MenuSurface ref={panel} id={id} role=\"dialog\" aria-labelledby={titleId} tabIndex={-1}\n        className={css.warningPopover} style={{ positionAnchor: anchorName }}\n        onPointerEnter={enter} onPointerLeave={leave} onFocus={cancelClose} onBlur={blur}>\n        <h3 id={titleId} className={css.warningTitle}>{warning.title}</h3>\n        {warning.detail.split('\\n\\n').map(paragraph => <p key={paragraph}>{paragraph}</p>)}\n      </MenuSurface>, document.body,\n    )",
+              "jsx": [
+                {
+                  "type": "element",
+                  "tag": "MenuSurface",
+                  "props": {
+                    "ref": "{panel}",
+                    "id": "{id}",
+                    "role": "\"dialog\"",
+                    "aria-labelledby": "{titleId}",
+                    "tabIndex": "{-1}",
+                    "className": "{css.warningPopover}",
+                    "style": "{{ positionAnchor: anchorName }}",
+                    "onPointerEnter": "{enter}",
+                    "onPointerLeave": "{leave}",
+                    "onFocus": "{cancelClose}",
+                    "onBlur": "{blur}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "ref",
+                      "text": "{panel}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "panel",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "id",
+                      "text": "{id}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "id",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "role",
+                      "text": "\"dialog\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "aria-labelledby",
+                      "text": "{titleId}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "titleId",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "tabIndex",
+                      "text": "{-1}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PrefixUnaryExpression",
+                        "text": "-1",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.warningPopover}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.warningPopover",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "style",
+                      "text": "{{ positionAnchor: anchorName }}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "ObjectLiteralExpression",
+                        "text": "{ positionAnchor: anchorName }",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "onPointerEnter",
+                      "text": "{enter}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "enter",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "onPointerLeave",
+                      "text": "{leave}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "leave",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "onFocus",
+                      "text": "{cancelClose}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "cancelClose",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "onBlur",
+                      "text": "{blur}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "blur",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "h3",
+                      "props": {
+                        "id": "{titleId}",
+                        "className": "{css.warningTitle}"
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "id",
+                          "text": "{titleId}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "Identifier",
+                            "text": "titleId",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "{css.warningTitle}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "PropertyAccessExpression",
+                            "text": "css.warningTitle",
+                            "jsx": []
+                          }
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "PropertyAccessExpression",
+                          "text": "warning.title",
+                          "jsx": []
+                        }
+                      ]
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "CallExpression",
+                      "text": "warning.detail.split('\\n\\n').map(paragraph => <p key={paragraph}>{paragraph}</p>)",
+                      "jsx": [
+                        {
+                          "type": "element",
+                          "tag": "p",
+                          "props": {
+                            "key": "{paragraph}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "key",
+                              "text": "{paragraph}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "paragraph",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "Identifier",
+                              "text": "paragraph",
+                              "jsx": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

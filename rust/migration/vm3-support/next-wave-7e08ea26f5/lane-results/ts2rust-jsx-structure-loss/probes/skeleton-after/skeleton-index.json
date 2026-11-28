@@ -1,0 +1,125 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "lines": 357,
+      "bytes": 17077,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+      "lines": 101,
+      "bytes": 5364,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+      "lines": 437,
+      "bytes": 17529,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+      "lines": 760,
+      "bytes": 35123,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-models/src/client/ModelListEditor.tsx",
+      "lines": 458,
+      "bytes": 19556,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+      "lines": 126,
+      "bytes": 8027,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+      "lines": 179,
+      "bytes": 9787,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx",
+      "lines": 214,
+      "bytes": 8035,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "RetryCountdown",
+    "DecoratedRow",
+    "ModelsSectionInjected",
+    "ProviderIdentity",
+    "EditorTarget",
+    "AddableRow",
+    "CatalogDraft",
+    "ProviderEditorRenderProps",
+    "ProbeTarget",
+    "ModelListEditorProps",
+    "AgentPresetSectionInjected",
+    "PermissionSelectInjected"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "PendingInput",
+    "PendingInput",
+    "UserImage",
+    "UserFile",
+    "AddMode",
+    "ModelsChildSlots",
+    "ModelsRenderSlot",
+    "ModelsSectionProps",
+    "ModelsSectionFace",
+    "ModelDraft",
+    "AgentPresetSectionProps",
+    "PermissionSelectProps"
+  ],
+  "classes": [],
+  "functions": [
+    "openFailureMessage",
+    "observedInputs",
+    "ChatView",
+    "FileOpenErrorDialog",
+    "isLocalSubmission",
+    "isTranscriptEcho",
+    "contentParts",
+    "retrySeconds",
+    "failureMessage",
+    "ModelRetryItem",
+    "TurnErrorItem",
+    "TurnMaxTokensItem",
+    "NO_MESSAGE_SOURCE",
+    "UserStyleBubble",
+    "PendingSteeringBubble",
+    "PendingSubmissionBubble",
+    "renderProviderEditor",
+    "removeProviderProfile",
+    "needsSetup",
+    "keyConfiguredOf",
+    "targetOf",
+    "providerTargetLabel",
+    "providerCopy",
+    "ModelsSection",
+    "Loaded",
+    "textOf",
+    "numberOf",
+    "capacitySpelling",
+    "adopt",
+    "ModelListEditor",
+    "DesktopOnboarding",
+    "CardDescription",
+    "AgentPresetSection",
+    "permissionGlyph",
+    "permissionLabel",
+    "optionBadge",
+    "optionDescription",
+    "PermissionSelect"
+  ],
+  "jsxRoots": 45,
+  "typeConversionNotes": 60
+}

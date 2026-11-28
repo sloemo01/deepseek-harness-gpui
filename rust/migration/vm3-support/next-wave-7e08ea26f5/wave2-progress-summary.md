@@ -1,30 +1,26 @@
-# Wave 2 progress summary
+# Wave 2 verify/fix summary
 
 Baseline: `7e08ea26f5`
 
-Structured outputs complete: 7. Statuses: partial=3, fix-committed=3, partial-fix-validated=1
+Wave 2 complete: 8/8 lanes returned structured output; all 8 production branches pushed. No PRs opened.
 
-## Pushed branches
+| Lane | Status | Commit |
+| --- | --- | --- |
+| `memory-budget-validation` | partial | `fdfb1e567d47` |
+| `models-settings-provider-catalog` | fix-committed | `0fc8654654e2` |
+| `onboarding-sequence-parity` | partial-fix-validated | `c3d63f5a7201` |
+| `preset-plugin-settings-parity` | partial | `2407901fab78` |
+| `session-branching-fork-parity` | fix-committed | `1a8243451059` |
+| `shortcuts-editor-parity` | partial | `5868dfbf9bed` |
+| `stats-projection-wiring` | fix-committed | `65a3ea122bd2` |
+| `turn-elapsed-time-parity` | partial | `29e0718e8b20` |
 
-- `vm3rem2/memory-budget-validation`
-- `vm3rem2/onboarding-sequence-parity`
-- `vm3rem2/session-branching-fork-parity`
-- `vm3rem2/shortcuts-editor-parity`
-- `vm3rem2/stats-projection-wiring`
-- `vm3rem2/models-settings-provider-catalog`
-- `vm3rem2/preset-plugin-settings-parity`
+## Key validated priority outcomes
 
-## Still running at snapshot
+- `turn-elapsed-time-parity`: running/completed/stopped/failed elapsed behavior implemented across shared transcript model; final `cargo check -p dsh-gpui` passed.
+- `stats-projection-wiring`: StatsPills/ContextMeter projection transport and consumption wired; parent compile fix validated by `cargo check -p dsh-gpui`.
+- `memory-budget-validation`: WTB-002 polling supersession fixed; RSS evidence shows legacy Node bridge remains the main memory/composition blocker.
 
-- `turn-elapsed-time-parity`
-- `ts2rust-jsx-structure-loss`
-- `ts2rust-style-token-loss`
-- `ts2rust-asset-icon-font-loss`
-- `ts2rust-locale-copy-loss`
-- `ts2rust-component-state-loss`
+## Conversion-loss lanes
 
-## Notes
-
-- No PRs opened.
-- `vm3rem2/stats-projection-wiring` includes parent follow-up compile fix `65a3ea122bd2a5a1668f8bc47b14e36d63d29d9f`; `cargo check -p dsh-gpui` passed.
-- Conversion-loss lanes enforce Nehal’s requirement that hand-approximated UI is a defect when a TS/React oracle exists.
+`ts2rust-asset-icon-font-loss` is complete and pushed. The other four conversion-loss lanes are still running at this snapshot.

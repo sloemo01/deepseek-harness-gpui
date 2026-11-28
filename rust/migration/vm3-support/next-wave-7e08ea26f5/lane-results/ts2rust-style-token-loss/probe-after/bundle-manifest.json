@@ -1,0 +1,24 @@
+{
+  "schema": "dsh-ts2rust-bundle-v3",
+  "lane": "probe-ui-approval",
+  "file_count": 4,
+  "typescript_file_count": 3,
+  "stylesheet_file_count": 1,
+  "files": [
+    "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+    "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+    "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+    "packages/client/ui-approval/src/client/ApprovalWarning.tsx"
+  ],
+  "ir": "ts2rust-ir.json",
+  "skeletons": [
+    "types.generated.rs",
+    "functions.generated.rs",
+    "components.generated.jsxmap",
+    "skeleton-index.json",
+    "type-conversion-notes.json"
+  ],
+  "styles": "styles.generated.json",
+  "styleTokenMap": "style-token-map.generated.json",
+  "fixtures": "fixtures.generated.json"
+}

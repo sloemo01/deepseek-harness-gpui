@@ -1,0 +1,35 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+      "lines": 94,
+      "bytes": 4652,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+      "lines": 21,
+      "bytes": 937,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+      "lines": 98,
+      "bytes": 4474,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [],
+  "enums": [],
+  "typeAliases": [],
+  "classes": [],
+  "functions": [
+    "ApprovalCard",
+    "ApprovalFlow",
+    "ApprovalPanel",
+    "ApprovalWarning"
+  ],
+  "jsxRoots": 3,
+  "typeConversionNotes": 2
+}

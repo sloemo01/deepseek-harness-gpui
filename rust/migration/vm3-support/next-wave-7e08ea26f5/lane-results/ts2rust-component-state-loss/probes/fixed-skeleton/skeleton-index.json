@@ -1,0 +1,52 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v3",
+  "sources": [
+    {
+      "path": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+      "lines": 216,
+      "bytes": 10256,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+      "lines": 201,
+      "bytes": 10187,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "apps/desktop/src/client/WelcomePage.tsx",
+      "lines": 227,
+      "bytes": 11216,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "PointerAnchor",
+    "ZoomViewportProps"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "TerminalBodyProps",
+    "Page"
+  ],
+  "classes": [],
+  "functions": [
+    "pointerAnchor",
+    "fitWidthZoom",
+    "ZoomViewport",
+    "TerminalBody",
+    "TerminalScreen",
+    "terminalFontFamily",
+    "fitScreen",
+    "Welcome"
+  ],
+  "components": [
+    "ZoomViewport",
+    "TerminalBody",
+    "TerminalScreen",
+    "Welcome"
+  ],
+  "jsxRoots": 6,
+  "componentBehaviorEntries": 4,
+  "typeConversionNotes": 8
+}
