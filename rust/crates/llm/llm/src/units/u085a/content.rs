@@ -535,6 +535,6 @@ pub fn request_image_budget_failure(
         ),
         "IMAGE_OFFLOAD_REQUIRED",
     );
-    failure.offload_images = Some(offload_images as u64);
+    failure.offload_images = Some(offload_images as f64);
     Some(failure)
 }

@@ -60,7 +60,7 @@ impl LlmError {
         );
         if let Some(status) = failure.status {
             assert!(
-                (100..=599).contains(&status),
+                status.fract() == 0.0 && (100.0..=599.0).contains(&status),
                 "LlmError status must be an integer from 100 through 599"
             )
         }
@@ -82,7 +82,7 @@ impl LlmError {
         }
     }
 
-    pub fn status(mut self, status: u16) -> Self {
+    pub fn status(mut self, status: f64) -> Self {
         self.failure.status = Some(status);
         self
     }

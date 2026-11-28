@@ -8,7 +8,7 @@ use serde_json::Value;
 pub use crate::units::u085b::types::{
     LlmConfigurableProvider, LlmModelBadge, LlmModelBadgeTone, LlmModelDiscoveryRequest,
     LlmModelInfo, LlmModelReasoningInfo, LlmNativeAuth, LlmProviderInfo, LlmReasoningEffortInfo,
-    LocalizedText, ModelModality, ReplayEnvelope, ToolHistory, ToolHistoryUpdate, ToolSchema,
+    LlmFailure, LocalizedText, ModelModality, ReplayEnvelope, ToolHistory, ToolHistoryUpdate, ToolSchema,
     ToolUpdate,
 };
 
@@ -22,35 +22,6 @@ pub type ProviderRequestId = String;
 pub type LlmAttemptId = String;
 /// Adapter-owned identifier for one selectable reasoning effort.
 pub type ReasoningEffortId = String;
-
-/// Serializable provider or transport failure facts; policy decides retryability.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct LlmFailure {
-    pub message: String,
-    pub code: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub status: Option<u16>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub provider_retry_after_ms: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<ProviderRequestId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub offload_images: Option<u64>,
-}
-
-impl LlmFailure {
-    pub fn new(message: impl Into<String>, code: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-            code: code.into(),
-            status: None,
-            provider_retry_after_ms: None,
-            request_id: None,
-            offload_images: None,
-        }
-    }
-}
 
 /// Attachment identity contract: LLM content carries the attachment service's
 /// durable types unchanged. The oracle imports `FileAttachmentRef` and
