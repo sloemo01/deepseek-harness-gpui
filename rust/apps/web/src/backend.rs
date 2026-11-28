@@ -614,7 +614,7 @@ fn settings_defaults() -> Value {
     json!({
         "ui-settings-general": {"welcomeNoticeVersion": null},
         "ui-settings-models": {"credentialOnboarding": null},
-        "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": {"transcriptView": "compact", "performanceUsage": "compact"}, "developerTools": false},
+        "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": "compact", "developerTools": false},
         "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
         "ui-conversation": {"busyEnter": "queue"},
         "ui-settings": {"enabled": false},
