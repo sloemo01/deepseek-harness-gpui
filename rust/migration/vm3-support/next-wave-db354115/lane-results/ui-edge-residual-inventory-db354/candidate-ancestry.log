@@ -1,0 +1,20 @@
+$ python3 git merge-base --is-ancestor scan for wave13-15 candidate commits
+e40945dc not-in-db354
+84591ae3 not-in-db354
+1abe03bc not-in-db354
+d401e134 not-in-db354
+7ea6d355 not-in-db354
+b3fea87f not-in-db354
+30176394 not-in-db354
+b579299c not-in-db354
+36613982 not-in-db354
+3bcee555 not-in-db354
+bf248ce7 not-in-db354
+a1701907 not-in-db354
+334c73db not-in-db354
+e64a300d not-in-db354
+ab49916f not-in-db354
+cde22c24 not-in-db354
+daccf838 not-in-db354
+ebaf3a5e not-in-db354
+c2c6b387 not-in-db354

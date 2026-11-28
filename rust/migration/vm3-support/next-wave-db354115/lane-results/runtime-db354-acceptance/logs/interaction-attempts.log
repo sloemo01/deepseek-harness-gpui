@@ -1,0 +1,38 @@
+click preview Continue at global (994,761)
+0
+click Settings at global (210,978)
+0
+click Settings Appearance Dark at global (908,460)
+0
+
+--- settings.json after dark click ---
+{
+  "version": 1,
+  "namespaces": {
+    "ui-settings-general": {
+      "welcomeNoticeVersion": "2026-09-28.1"
+    }
+  }
+}click Work details dropdown at global (1125,644)
+0
+click Work details Detailed menu item at global (1053,765)
+0
+
+--- settings.json after work-details selection ---
+{
+  "version": 1,
+  "namespaces": {
+    "ui-settings-general": {
+      "welcomeNoticeVersion": "2026-09-28.1"
+    }
+  }
+}click Settings close at global (1175,289)
+0
+click composer and paste lightweight live prompt
+pressed Enter to submit prompt
+click completed-turn Usage pill at global (597,849)
+0
+submitted long-running prompt for streaming/cancel inspection
+submitted long-running prompt for streaming/cancel inspection
+hovered New Session at global (284,307)
+terminating root pid 25541

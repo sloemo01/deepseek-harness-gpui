@@ -1,0 +1,56 @@
+{
+  "artifact": "wave16-final-index",
+  "workflow": "wfr-a320c775dd5145b69cef2805b9945629",
+  "status": "complete; production branches pushed; no PRs",
+  "central": "db354115d3efc0d2b3d24f993323c0195cd8a73a",
+  "combined_validation": {
+    "branch": "devin/vm3-wave16-combined-validation-db354",
+    "head": "2d1e0934c367af1c9db2db6cd1687de637911a52",
+    "validation": "PASS cargo check -p dsh-gpui -p dsh -p dsh-app-web rc=0 (52.04s) after merging terminal composition; PASS cargo check of input/menu crates rc=0; diff-check clean"
+  },
+  "production_branches": {
+    "input-menu-forward-port": {
+      "branch": "vm3rem16/input-menu-forward-port",
+      "head": "9b44d035",
+      "validation": "parent-added PrimitiveHostFacts prerequisite; cargo check -p dsh-client-ui-conversation -p dsh-client-ui-primitives PASS rc=0"
+    },
+    "transcript-forward-rebase": {
+      "branch": "vm3rem16/transcript-forward-rebase",
+      "head": "c2f420106674946e43633157275bbb72b8681ec2",
+      "validation": "cargo check -p dsh-client-ui-chat --lib PASS; rustfmt/diff-check PASS"
+    },
+    "elapsed-clock-forward-rebase": {
+      "branch": "vm3rem16/elapsed-clock-forward-rebase",
+      "head": "3bd3058dcd67fabb67cdd41d61eaf79ac8d2cae7",
+      "validation": "cargo check -p dsh-gpui PASS; 18/18 static parity checks PASS"
+    },
+    "settings-terminal-central-validation": {
+      "branch": "vm3rem16/settings-terminal-central-validation",
+      "head": "f49cb98289305cf31aad74bd65c6f0476a81d7d3",
+      "validation": "cargo check -p dsh-app-web PASS before test-only additions; combined cargo check PASS after merge; focused terminal test disk-blocked"
+    }
+  },
+  "runtime_acceptance": {
+    "branch": "vm3rem16/runtime-db354-acceptance",
+    "status": "FAIL evidence-only; no production edits",
+    "passes": [
+      "native build/launch/backend Ready",
+      "Preview Notice durable acknowledgement",
+      "real model prompt submission/streaming/completion",
+      "TurnUsagePanel open with correct totals/provider/input/output",
+      "shell disconnected pill no longer stale after readiness"
+    ],
+    "failures": [
+      "terminal/shells absent on central, fixed by wave16 terminal composition branch pending runtime retest",
+      "Settings catalog/mutations incomplete; appearance/work-details clicks neither apply nor persist",
+      "production composer bypasses oracle InputBar and exposes no square stop/cancel control",
+      "transcript leaks raw mutation/request/status/usage JSON",
+      "reasoning/process/tool rows remain plain hand approximations",
+      "StatsPills absent at runtime",
+      "no positive tooltip evidence",
+      "process-tree RSS 178.25MiB base, 199.14MiB after first turn, 211.73MiB final; above 150MiB target"
+    ]
+  },
+  "inventory": "ui-edge-residual-inventory-db354.json contains exhaustive machine-readable P0/P1/P2 inventory and candidate branch ancestry",
+  "continuous_next": "wave17 runtime P0 lanes launched on 2d1e0934 as wfr-559a32ec94c8443c800ab54cc31a68dc"
+}

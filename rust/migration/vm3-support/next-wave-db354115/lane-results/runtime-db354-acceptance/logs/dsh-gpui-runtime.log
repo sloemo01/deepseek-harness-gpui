@@ -1,0 +1,7 @@
+command: DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh16-runtime-instance DSH_DESKTOP_PROJECT_DIR=/tmp/dsh16-runtime-project DSH_HOME=/tmp/dsh16-runtime-home /tmp/dsh16-runtime-target/debug/dsh-gpui
+workdir: /Users/devin/dsh16-lane-runtime-db354-acceptance/rust
+commit: db354115d3efc0d2b3d24f993323c0195cd8a73a
+started_utc: 2026-11-28T16:36:04Z
+note: DEEPSEEK_API_KEY/NVIDIA_NIM_API_KEY supplied through process environment, not logged
+dsh-gpui: backend Starting
+dsh-gpui: backend Ready

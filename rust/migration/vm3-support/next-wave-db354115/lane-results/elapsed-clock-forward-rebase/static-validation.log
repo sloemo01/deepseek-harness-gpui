@@ -1,0 +1,25 @@
+{
+  "passed": 18,
+  "total": 18,
+  "failed": [],
+  "checks": {
+    "oracle_running_state_uses_committed_now": true,
+    "oracle_running_pause_before_reset": true,
+    "oracle_connection_pause_mapping": true,
+    "oracle_completed_duration_event_end_minus_start": true,
+    "oracle_duration_interval_and_floor": true,
+    "oracle_behavioral_freeze_catchup_test": true,
+    "rust_seed_preserves_committed_now_while_paused": true,
+    "rust_initial_window_carries_pause_state": true,
+    "rust_watcher_window_carries_pause_state": true,
+    "rust_ticks_commit_only_unpaused_state": true,
+    "rust_session_observability_subscription": true,
+    "rust_open_state_transition_advances_clock": true,
+    "rust_row_uses_committed_clock": true,
+    "rust_no_duplicate_shell_clock": true,
+    "rust_completed_rows_use_event_end_minus_start": true,
+    "rust_terminal_replacements": true,
+    "rust_pause_seed_unit_test": true,
+    "rust_terminal_unit_test": true
+  }
+}

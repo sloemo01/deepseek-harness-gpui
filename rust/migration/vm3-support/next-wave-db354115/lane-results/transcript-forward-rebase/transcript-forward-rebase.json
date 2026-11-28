@@ -1,0 +1,153 @@
+{
+  "lane": "transcript-forward-rebase",
+  "status": "implemented-targeted-compile-passed-with-residual-exactness-gaps",
+  "base_commit": "db354115d3efc0d2b3d24f993323c0195cd8a73a",
+  "branch": "vm3rem16/transcript-forward-rebase",
+  "head": "c2f420106674946e43633157275bbb72b8681ec2",
+  "commit": "c2f420106674946e43633157275bbb72b8681ec2",
+  "worktree": "/Users/devin/dsh16-lane-transcript-forward-rebase",
+  "source_branches": [
+    "origin/vm3rem14/transcript-process-group-residual-deep",
+    "origin/vm3rem15/transcript-thinking-process-tool-actions (tip 7ea6d3553468b403f386732f10085022e7f875af)"
+  ],
+  "files_changed": [
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+    "rust/crates/client/ui-chat/Cargo.toml",
+    "rust/Cargo.lock"
+  ],
+  "ownership_note": "The two requested implementation files carry the semantic port. Cargo.toml/Cargo.lock each changed by one dependency edge because ui-chat must directly link dsh-client-ui-tool to use the owned assembler; without that edge Rust does not pass the crate as an extern and compilation fails. No implementation outside the two requested Rust source files was modified.",
+  "central_preservation": {
+    "evidence": "git show --stat HEAD lists only the two lane source files plus the one-line Cargo dependency edge/lock entry; no browser transport, web client, host composition, terminal, settings, TLS, cancellation, or live-streaming file was touched.",
+    "live_streaming": "central browser live-turn transport files were not modified; transcript.rs preserves BrowserTranscriptRow fractional ordering through browser_seq and handles open/interrupted Turn rows in browser_turn_end_reason/render_browser_turn_process_row.",
+    "central_memory_test": "db354115's ignored browser_tail_projection_memory_stays_bounded probe was re-applied over the ported file at rust/crates/client/ui-chat/src/units/u115a/transcript.rs:3026."
+  },
+  "implemented": [
+    {
+      "item": "exact thinking rows",
+      "evidence": [
+        "transcript.rs:1829 reasoning_summary implements newline-terminated latestCompletedParagraphFirstLine",
+        "transcript.rs:1888 render_legacy_reasoning_row renders keyed focusable markdown disclosure rows",
+        "transcript.rs:3337 regression test reasoning_summary_matches_oracle_streaming_and_settled_forms"
+      ],
+      "oracle": [
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:17 latestCompletedParagraphFirstLine"
+      ]
+    },
+    {
+      "item": "browser process groups and scrolling",
+      "evidence": [
+        "transcript.rs:1130 BrowserProcessGrouper reconstructs reasoning/tool/context process ranges and turn membership",
+        "transcript.rs:1388 browser_rows_uncapped routes every browser row through the grouper",
+        "transcript.rs:2401 render_browser_process_group_row; open member list max_h 400 and overflow_y_scroll at 2451-2456",
+        "transcript.rs:3247 regression test browser_process_group_reconstructs_reasoning_tool_range_before_reply"
+      ],
+      "oracle": [
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:1-220 process grouping/activity model"
+      ]
+    },
+    {
+      "item": "nested tool tree and duration/lifecycle accounting",
+      "evidence": [
+        "transcript.rs:2190 browser_native_tool_block preserves running/result edge state, call_time, result_time, result_seq, errors, meta, args_raw, and recursive sub_calls",
+        "transcript.rs:2257 render_browser_tool_tree recursively renders oracle-shaped nested bordered subcall containers",
+        "transcript.rs:2740 native_tool_conversion_preserves_argument_streaming_state",
+        "transcript.rs:2755 native_tool_conversion_preserves_exact_call_edge_state",
+        "transcript.rs:3149 browser_recursive_subcalls_stay_inside_the_root_tool_row"
+      ],
+      "oracle": [
+        "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84 recursive subCalls rendering"
+      ]
+    },
+    {
+      "item": "timed ask/tool action state details",
+      "evidence": [
+        "transcript.rs:497 browser_ask_question_inputs reconstructs answerable/settled state from browser rows",
+        "assembly.rs:45 assemble_tool_row_with_ask_inputs explicit projection-input seam",
+        "assembly.rs:65 ask_question_row_model applies pending/answered/cancelled/interrupted state machine",
+        "assembly.rs:151 state: ask state overrides generic state",
+        "transcript.rs:3194 browser_timed_question_inputs_track_pending_and_admitted_reply_states"
+      ],
+      "oracle": [
+        "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx:272-350",
+        "packages/interaction/user-questions/src/projection.ts"
+      ]
+    },
+    {
+      "item": "browser transcript behavior",
+      "evidence": [
+        "transcript.rs:61 Row gains key/call carrying Reasoning, Tool, ProcessGroup, and TurnProcess variants",
+        "transcript.rs:553 push_browser_tool anchors recursive root rows at lifecycle start rather than root result time",
+        "transcript.rs:832-930 turn facts/interleaved-input reconstruction",
+        "transcript.rs:2323 browser_turn_end_reason maps completed/aborted/interrupted/error/max-tokens"
+      ]
+    }
+  ],
+  "central_already_present_omitted": [
+    {
+      "item": "central ignored transcript memory probe",
+      "evidence": "db354115 transcript.rs differed from merge-base only by that 39-line probe; probe retained instead of duplicated"
+    },
+    {
+      "item": "central live browser session transport, cancellation, TLS/transport, host/settings/terminal composition",
+      "evidence": "outside owned files and untouched in this commit"
+    }
+  ],
+  "validation": "PASS: rustfmt --edition 2024 --check transcript.rs assembly.rs exit 0; CARGO_TARGET_DIR=/tmp/dsh16-lane-target cargo check -p dsh-client-ui-chat --lib exit 0; git diff --check exit 0; worktree clean after commit c2f420106674946e43633157275bbb72b8681ec2. cargo test was started but intentionally aborted before completion to protect shared-VM disk; no test failure observed. Temporary target deleted.",
+  "aborted_validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh16-lane-target cargo test -p dsh-client-ui-chat --lib units::u115a::transcript::tests -- --nocapture",
+      "result": "aborted intentionally before completion because cargo test began recompiling the GPUI dependency graph with codegen and temporary target growth reached about 3.9GiB while free disk fell below 5GiB; no test failure was observed. The lane instruction required avoiding broad builds, so targeted cargo check was retained as compile validation and the target directory was deleted."
+    }
+  ],
+  "defects": [
+    "Process grouping remains a high-confidence reconstruction over BrowserTranscriptRow order/anchors, not the oracle groupTree/order-position pipeline; BrowserTranscriptSnapshot does not carry exact group identity/reuse, presentation-policy mode, hidden nodes, or complete groupTree positions.",
+    "Timed ask_user_question detection uses timeout presence in arguments as a proxy because browser rows do not preserve the tool-schema timed fact; queued-but-unadmitted inbox replies cannot be represented and remain None.",
+    "The vm3rem15 render.rs integration for the question-outline glyph and boolean panel-review/reopen action is outside this lane's two-source-file ownership and was not ported. Consequently ask rows get exact state/transcript data through assembly.rs but central rendering still lacks the oracle panel action/button and question-specific glyph. This is a deliberate ownership-driven residual, not an oversight.",
+    "No real host question-panel, inspect, per-session cwd/home, or in-app markdown file-open provider is wired; transcript.rs retains environment cwd/home and file:// URL fallbacks.",
+    "Reasoning/tool disclosure state uses the lane's bounded process-global compatibility store rather than session/store-owned UI state; exact React identity/unmount semantics are not represented.",
+    "Presentation-policy compact/detailed/verbose selection is not threaded through this browser adapter; standard active reasoning preview behavior is used.",
+    "Unit tests were statically present but not executed because the shared VM disk constraint made cargo test's dependency codegen unsafe; parent should run focused tests in controlled validation."
+  ],
+  "screenshots": {
+    "captured": false,
+    "reason": "No application build/server restart was permitted on the shared VM; static and targeted compile evidence only."
+  },
+  "validation_details": [
+    {
+      "command": "rustfmt --edition 2024 rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+      "exit_code": 0,
+      "result": "format applied"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+      "exit_code": 0,
+      "log": "rustfmt-check.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh16-lane-target cargo check -p dsh-client-ui-chat --lib",
+      "exit_code": 0,
+      "log": "cargo-check-ui-chat.log",
+      "result": "Finished dev profile in 1.77s on incremental rerun; zero errors; no warnings attributed to transcript.rs or assembly.rs. warnings are pre-existing in other crates."
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "log": "git-diff-check.log"
+    },
+    {
+      "command": "git status --short --branch",
+      "exit_code": 0,
+      "result": "## vm3rem16/transcript-forward-rebase; clean after commit c2f420106674946e43633157275bbb72b8681ec2"
+    },
+    {
+      "command": "rm -rf /tmp/dsh16-lane-target",
+      "exit_code": 0,
+      "result": "temporary target directory deleted; free space restored to about 8.6GiB"
+    }
+  ],
+  "commits": [
+    "c2f420106674946e43633157275bbb72b8681ec2 Forward-port transcript process and tool parity"
+  ],
+  "evidence": "Machine-readable evidence and logs: /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-db354115/lane-results/transcript-forward-rebase/transcript-forward-rebase.json plus cargo-check-ui-chat.log, rustfmt-check.log, git-diff-check.log in the same directory. Key implementation lines: transcript.rs 497 ask reconstruction, 1130 BrowserProcessGrouper, 1829 reasoning_summary, 2190 native tool conversion, 2257 recursive tool tree, 2401 scrolling process group, 3026 central memory probe; assembly.rs 45/65/151 ask-input state assembly."
+}

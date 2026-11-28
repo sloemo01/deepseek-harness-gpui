@@ -1,0 +1,10 @@
+$ grep -RIn "draft_editor(" rust/crates rust/apps/dsh-gpui/src | grep -v "pub fn draft_editor"
+NO_MATCHES
+$ grep -nE "LoadEarlier|loadingHistory|openError|open_error|hasMore|loadingOlder" rust/apps/dsh-gpui/src/main.rs
+NO_MATCHES
+$ grep -nE "TurnNavigator|TextInteractionState|useTextInteraction" rust/apps/dsh-gpui/src/main.rs
+NO_MATCHES
+$ grep -RInE "reduced_motion|prefers-reduced-motion" rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src
+NO_MATCHES
+$ icon glyph scan
+{'generated': 109, 'used': 81, 'missing': ['external-link', 'file-outline', 'git-pull-request-outline', 'more-outline', 'puzzle-outline']}

@@ -1,0 +1,14 @@
+{
+  "lane": "settings-terminal-central-validation",
+  "status": "completed_with_disk_blocked_validation",
+  "branch": "vm3rem16/settings-terminal-central-validation",
+  "head": "f49cb98289305cf31aad74bd65c6f0476a81d7d3",
+  "commits": ["f49cb982 Integrate desktop terminal composition"],
+  "validation": "cargo check -p dsh-app-web: PASS before target deletion (production terminal composition compiled; finished dev profile in 52.11s). cargo fmt --all -- --check: PASS exit 0. git diff --check: PASS exit 0. Static oracle validation: settings uses ui-settings-general.welcomeNoticeVersion, settings/mutate is registered, desktop test uses exact TS acknowledgement version 2026-09-28.1; terminal unary endpoints are exposed at desktop_remote.rs:108-113 and gateway composition at backend.rs:2654-2806; wildcard rejection exact message remains at crates/host/src/lib.rs:194; portable-pty appears only in rust/apps/web/Cargo.toml and not in crates/client/web wasm32 dependencies. test ! -d rust/target: PASS after deleting exactly that directory; df showed 8.6GiB free and worktree du 389M. cargo test -p dsh-app-web terminal_dispatcher_supports_shells_create_attach_input_and_close -- --nocapture: DISK-BLOCKED/CANCELLED before test execution by shared-VM emergency; no runtime test result claimed.",
+  "defects": [
+    "Focused terminal lifecycle test is committed but unexecuted because the shared-VM disk emergency forced cancellation and deletion of rust/target; parent should rerun it when disk policy permits.",
+    "The dsh desktop binary package containing desktop_remote.rs was not cargo-checked because that would recreate a broad target directory; desktop endpoint registration remains compile-unvalidated.",
+    "No live GPUI/browser visual or websocket smoke was run; evidence is production cargo check for apps/web plus static oracle/wire validation."
+  ],
+  "evidence": "Central db354115 already had durable settings but no production TerminalHostRuntime or terminal endpoint composition, so terminal/shells would remain unmounted/404. Implemented narrow terminal composition in commit f49cb982: rust/apps/web/src/terminal.rs (LocalTerminalRuntime line 36, TerminalShellRuntime line 57, BrowserTerminalProcess line 387), rust/apps/web/src/backend.rs (terminal methods lines 1305/1389; registrations lines 2654-2806), desktop_remote.rs lines 108-113, plus terminal-controller preferred-first shell ordering at shells.rs:128-136 and detach mutex fix at terminal.rs:806-814. Preview Notice parity: desktop_settings.rs lines 33-40 schema/namespace, line 145 atomic persistence, line 432 settings/mutate, lines 523-553 reload/conflict tests; desktop_remote.rs lines 193-226 uses exact 2026-09-28.1 and terminal/shells. No push, no PR, canonical checkout untouched, target deleted."
+}

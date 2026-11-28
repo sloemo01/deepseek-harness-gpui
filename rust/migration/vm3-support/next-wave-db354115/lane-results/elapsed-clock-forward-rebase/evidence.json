@@ -1,0 +1,117 @@
+{
+  "lane": "elapsed-clock-forward-rebase",
+  "status": "completed_with_out_of_scope_residual",
+  "branch": "vm3rem16/elapsed-clock-forward-rebase",
+  "worktree": "/Users/devin/dsh16-lane-elapsed-clock-forward-rebase",
+  "base_commit": "db354115d3efc0d2b3d24f993323c0195cd8a73a",
+  "source_head": "3bcee555c6921a09337655fc808821d3aea2f7dd",
+  "commit": "3bd3058dcd67fabb67cdd41d61eaf79ac8d2cae7",
+  "production_files_changed": [
+    "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "oracle_evidence": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+      "lines": "25-35",
+      "fact": "RunningStatus initializes now with useState(Date.now); its effect returns before setNow when start is absent, paused, or holding; unpaused operation immediately resets now and then uses the 1000 ms interval. Resume therefore catches up to wall time rather than subtracting disconnected time."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+      "lines": "33-46,91-98",
+      "fact": "paused means connection state disconnected/connecting; holding means running=false while the latest Turn remains open; the keyed running row remains mounted but hidden until terminal rows replace it."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/tests/chat-view.client.spec.tsx",
+      "lines": "4009-4025",
+      "fact": "oracle behavioral coverage freezes the visible elapsed value through connecting/disconnected ticks and immediately catches up to wall time on connected."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+      "lines": "20-30",
+      "fact": "closed rows compute elapsed strictly as turn.end.time - turn.start.time clamped to one second; aborted/interrupted show Stopped and error shows Failed instead of elapsed time; other reasons retain duration."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/message-chrome.ts",
+      "lines": "13,54-64",
+      "fact": "live interval is 1000 ms and elapsed fragments floor whole seconds without leading zeroes."
+    }
+  ],
+  "forward_ported_changes": [
+    "rust/apps/dsh-gpui/src/main.rs:425-465 adds RunningClockBridge exactly matching the prior forward-port source: first seed captures wall time, paused reseeding never rebases a committed instant, paused advance is a no-op, and unpaused advance catches up to wall time.",
+    "rust/apps/dsh-gpui/src/main.rs:609,701-731 stores the bridge in ChatRuntime, seeds it during window replacement with an explicit clock_paused fact, and exposes advance_running_clock.",
+    "rust/apps/dsh-gpui/src/main.rs:831,845-864 passes paused=true for an empty/new session window and the actual Session OpenState for initial publication.",
+    "rust/apps/dsh-gpui/src/main.rs:888-968 subscribes to Session snapshot invalidation, watches OpenState/running transitions without refolding unchanged transcript windows, advances immediately on Open recovery, and unsubscribes the session listener.",
+    "rust/apps/dsh-gpui/src/main.rs:12275-12347 makes the single per-running-stretch interval commit ticks only while observable and repaint only when committed clock state advanced.",
+    "rust/apps/dsh-gpui/src/main.rs:12532-12539 renders Row::RunningStatus from the committed frozen now instead of constructing rows with direct chrono::Utc::now().",
+    "The duplicate always-on shell clock task was removed; the interval now exists only for the mounted running stretch, matching oracle component lifetime.",
+    "rust/apps/dsh-gpui/src/main.rs:13801-13905 adds unit-source coverage for freeze/resume, no paused rebasing, paused seed preservation, observability mapping, exact 48s completed elapsed time, Stopped/Failed replacement, and missing-start completed rows."
+  ],
+  "central_behavior_preservation": [
+    "HEAD is exactly one commit on db354115d3efc0d2b3d24f993323c0195cd8a73a.",
+    "git diff --name-only base..HEAD contains only rust/apps/dsh-gpui/src/main.rs.",
+    "No composer admission/cancellation, live streaming event assembly, settings/terminal composition, TLS/transport, host-composition, WASM dependency, wildcard-bind, or boot implementation was edited; the diff hunks are confined to clock state, Session observability wiring, row timestamp selection, removal of the duplicate clock task, and tests."
+  ],
+  "validation": [
+    {
+      "command": "cargo check -p dsh-gpui",
+      "cwd": "/Users/devin/dsh16-lane-elapsed-clock-forward-rebase/rust",
+      "exit": 0,
+      "result": "Finished dev profile in 1m 36s. This ran before the final cfg(test)-only completed-row test addition; production code was unchanged after that addition. Tail log copied to cargo-check-tail.log."
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs",
+      "cwd": "/Users/devin/dsh16-lane-elapsed-clock-forward-rebase",
+      "exit": 0,
+      "result": "final committed source parses and is formatted"
+    },
+    {
+      "command": "python3 validate_static_parity.py",
+      "cwd": "/Users/devin/dsh16-lane-elapsed-clock-forward-rebase",
+      "exit": 0,
+      "result": "18/18 oracle/Rust static parity checks passed; see static-validation.log and validate_static_parity.py"
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "/Users/devin/dsh16-lane-elapsed-clock-forward-rebase",
+      "exit": 0
+    },
+    {
+      "command": "git status --short --branch",
+      "cwd": "/Users/devin/dsh16-lane-elapsed-clock-forward-rebase",
+      "exit": 0,
+      "output": "## vm3rem16/elapsed-clock-forward-rebase"
+    },
+    {
+      "command": "test ! -d rust/target && df -h /Users/devin",
+      "cwd": "/Users/devin/dsh16-lane-elapsed-clock-forward-rebase",
+      "exit": 0,
+      "output": "TARGET_REMOVED; /dev/disk4s5 123Gi 96Gi 7.1Gi 94%"
+    }
+  ],
+  "not_run_or_incomplete": [
+    {
+      "command": "cargo test -p dsh-gpui running_clock --bin dsh-gpui",
+      "result": "started but deliberately terminated before completion because the shared VM dropped to about 2.6GiB free while test-profile compilation duplicated the already large check artifacts; rust/target was deleted afterwards and free space recovered to about 7.7GiB at that moment. Unit source coverage is present but the test binary was not executed."
+    },
+    {
+      "command": "application launch / screenshot",
+      "result": "not run; this is temporal clock-state behavior and the shared-VM instruction prefers targeted validation over broad builds. No screenshot artifact exists."
+    }
+  ],
+  "residual_defects": [
+    {
+      "severity": "material for complete disconnect/reconnect pause parity; outside the instructed main.rs-only production scope",
+      "paths": [
+        "rust/apps/dsh-gpui/src/remote.rs:672-699,850-877,889-916",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:1667-1685",
+        "rust/crates/api/session-controller/src/units/u003/service.rs:389-395"
+      ],
+      "finding": "central still stores StreamFailureListener in NativeSessionEventStream but never invokes it when the post-open session/follow carrier fails; follow() reports startup through the one-shot ready channel only. Consequently Session.fail_event_stream may never mark OpenState::Error after a real post-open carrier loss, so the new clock bridge may not learn that observability paused. service.rs also only opens once and no equivalent oracle-style automatic reconnect loop was found. remote.rs/service.rs were intentionally not edited in this lane."
+    }
+  ],
+  "artifacts": {
+    "static_validation_log": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-db354115/lane-results/elapsed-clock-forward-rebase/static-validation.log",
+    "static_validation_script": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-db354115/lane-results/elapsed-clock-forward-rebase/validate_static_parity.py",
+    "cargo_check_tail": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-db354115/lane-results/elapsed-clock-forward-rebase/cargo-check-tail.log"
+  }
+}

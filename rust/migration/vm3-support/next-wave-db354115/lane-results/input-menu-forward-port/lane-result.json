@@ -1,0 +1,162 @@
+{
+  "artifacts": {
+    "lane_result": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-db354115/lane-results/input-menu-forward-port/lane-result.json",
+    "static_validation_post_commit": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-db354115/lane-results/input-menu-forward-port/static-validation-post-commit.json",
+    "static_validation_pre_commit": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-db354115/lane-results/input-menu-forward-port/static-validation.json",
+    "validator": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-db354115/lane-results/input-menu-forward-port/validate_input_menu_forward_port.py"
+  },
+  "base_commit": "db354115d3efc0d2b3d24f993323c0195cd8a73a",
+  "branch": "vm3rem16/input-menu-forward-port",
+  "central_untouched_since_merge_base": {
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs": true
+  },
+  "commits": [
+    {
+      "hash": "d54d02075a6c12794e2dcdd9be1f743bf9f77262",
+      "subject": "Forward-port input and menu oracle parity"
+    }
+  ],
+  "disk": {
+    "lane_target_dir_created": false,
+    "reason": "shared VM had only about 5 GiB free; validation intentionally static"
+  },
+  "exact_copy": {
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs": true
+  },
+  "head": "d54d02075a6c12794e2dcdd9be1f743bf9f77262",
+  "head_blob_hashes": {
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "d6750b0c67f30aa3c84ba3ad6d5fc970ce0ff5dc",
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs": "2118611205d3521a12f0f659b8e55f041f583b6f",
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs": "4a172393fdf913359b8b4a68817f1842977d8c78",
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs": "a3677fe8e396af0d033999a5cf83048073b70349"
+  },
+  "integration_blockers": [
+    "Standalone central db354115 does not define pub struct PrimitiveHostFacts in rust/crates/client/ui-primitives/src/units/u131b/platform.rs, while the exact copied cumulative implementations import it. Because lane ownership forbids editing u131b, cargo compilation of this isolated branch is expected to fail with unresolved imports until that host-facts prerequisite is integrated by its owning lane/central.",
+    "InputBarFacts.reduced_motion is implemented and consumed inside the owned input bar unit, but no production owner currently constructs InputBarFacts in central, so platform reduced-motion wiring remains outside this lane rather than a regression caused by this port."
+  ],
+  "lane": "input-menu-forward-port",
+  "oracle_evidence": {
+    "input_bar": {
+      "css": "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css lines 433-445 (800ms linear infinite; reduced-motion 2400ms; rotate 360deg)",
+      "rust": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs lines 412-428, 611-789, 999-1008, 1211-1224, 1311-1396",
+      "tsx": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 535-580 (stop rect x=3 y=3 width=10 height=10 rx=3; spinner circle/arc; verbatim send arrow)"
+    },
+    "menu_tooltip_modal": {
+      "menu": "packages/client/ui-primitives/src/Menu.tsx line 592",
+      "menu_surface": "packages/client/ui-primitives/src/MenuSurface.tsx line 8 plus MenuSurface.module.css lines 53-66",
+      "modal": "packages/client/ui-primitives/src/Modal.module.css lines 28-57",
+      "rust": "u129b/tooltip.rs lines 527-575 and 653-760; u131a/render.rs lines 740-890 and 1068-1085; u133a/menu.rs lines 715-722, 846-865, 999-1016",
+      "tooltip": "packages/client/ui-primitives/src/Tooltip.module.css lines 25 and 63-66; Tooltip.tsx lines 478-585"
+    }
+  },
+  "owned_files": [
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs",
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs",
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs"
+  ],
+  "pushed": false,
+  "residual_defects": [
+    "compile-prerequisite: missing PrimitiveHostFacts in central u131b/platform.rs for the copied u129b/u131a/u133a imports (out-of-scope file; not fixed here)",
+    "end-to-end reduced-motion host propagation for InputBarFacts remains unwired because no central production InputBar owner exists yet"
+  ],
+  "schema_version": 1,
+  "source_branches": {
+    "input": "origin/vm3rem15/inputbar-action-glyph-exactness@e40945dc9f1c75db0897aafd7674f69cf940fed9",
+    "menu": "origin/vm3rem15/menu-surface-motion-host-parity@334c73dbdfd543a731859552688d510b3c1f9948 (includes a1701907d1e5e0adfecec8cb58061b493f004857)"
+  },
+  "static_validation": {
+    "central_untouched_since_merge_base": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+      "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs": true,
+      "rust/crates/client/ui-primitives/src/units/u131a/render.rs": true,
+      "rust/crates/client/ui-primitives/src/units/u133a/menu.rs": true
+    },
+    "checks": {
+      "central_did_not_touch_owned_files_since_merge_base": true,
+      "copied_cumulative_validated_file_bytes_exactly": true,
+      "menu_contextual_phase_and_animation_identity": true,
+      "menu_easing_and_reduced_motion_match_oracle": true,
+      "menu_opacity_only_oracle_keyframes": true,
+      "menu_transition_milliseconds_match_oracle": true,
+      "modal_motion_and_reduced_motion_oracle": true,
+      "no_hand_approximated_action_glyph_assets": true,
+      "oracle_send_arrow_constant_is_verbatim": true,
+      "oracle_sending_circle_and_arc_markup_verbatim": true,
+      "oracle_stop_markup_verbatim_in_rust": true,
+      "send_arrow_vector_parser_uses_absolute_oracle_path": true,
+      "spinner_exact_geometry_constants": true,
+      "spinner_oracle_duration_and_clockwise_rotation": true,
+      "stop_square_exact_numeric_geometry": true,
+      "tooltip_interaction_identity_host_facts": true,
+      "tooltip_motion_exact_and_reduced_motion_disabled": true
+    },
+    "copied_exactly": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+      "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs": true,
+      "rust/crates/client/ui-primitives/src/units/u131a/render.rs": true,
+      "rust/crates/client/ui-primitives/src/units/u133a/menu.rs": true
+    },
+    "integration": {
+      "primitive_host_facts_present_in_central_u131b": false,
+      "required_by_owned_files": true
+    },
+    "ok": true,
+    "oracle": {
+      "input_send_arrow_path": "M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z",
+      "input_sending_arc": "<path d=\"M8 2a6 6 0 0 1 6 6\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"2\" strokeLinecap=\"round\" />",
+      "input_sending_circle": "<circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"none\" stroke=\"currentColor\" strokeOpacity=\"0.35\" strokeWidth=\"2\" />",
+      "input_spin_ms": {
+        "normal": 800,
+        "reduced": 2400
+      },
+      "input_stop_rect": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\" />",
+      "menu_transition_ms": {
+        "dismiss": 80,
+        "enter": 40,
+        "prepare": 20,
+        "replace": 10
+      }
+    },
+    "owned_files": [
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs",
+      "rust/crates/client/ui-primitives/src/units/u131a/render.rs",
+      "rust/crates/client/ui-primitives/src/units/u133a/menu.rs"
+    ]
+  },
+  "status": "committed-local-static-validated-external-hostfacts-prerequisite",
+  "validation": [
+    {
+      "command": "python3 validate_input_menu_forward_port.py > static-validation-post-commit.json",
+      "result": "pass, exit 0; 17/17 owned-file oracle/static checks true"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check <four owned files>",
+      "result": "pass, exit 0"
+    },
+    {
+      "command": "git diff --check db354115d3efc0d2b3d24f993323c0195cd8a73a HEAD",
+      "result": "pass, exit 0"
+    },
+    {
+      "command": "git diff --name-only db354115d3efc0d2b3d24f993323c0195cd8a73a HEAD",
+      "result": "exactly the four owned files"
+    },
+    {
+      "command": "python3 -m py_compile validate_input_menu_forward_port.py",
+      "result": "pass, exit 0"
+    },
+    {
+      "command": "cargo check / cargo test",
+      "result": "not run, per lane instruction to avoid broad compilation on the shared VM; no lane target directory was created"
+    }
+  ],
+  "worktree": "/Users/devin/dsh16-lane-input-menu-forward-port"
+}

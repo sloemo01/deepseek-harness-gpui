@@ -1,0 +1,60 @@
+{
+  "central_untouched_since_merge_base": {
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs": true
+  },
+  "checks": {
+    "central_did_not_touch_owned_files_since_merge_base": true,
+    "copied_cumulative_validated_file_bytes_exactly": true,
+    "menu_contextual_phase_and_animation_identity": true,
+    "menu_easing_and_reduced_motion_match_oracle": true,
+    "menu_opacity_only_oracle_keyframes": true,
+    "menu_transition_milliseconds_match_oracle": true,
+    "modal_motion_and_reduced_motion_oracle": true,
+    "no_hand_approximated_action_glyph_assets": true,
+    "oracle_send_arrow_constant_is_verbatim": true,
+    "oracle_sending_circle_and_arc_markup_verbatim": true,
+    "oracle_stop_markup_verbatim_in_rust": true,
+    "send_arrow_vector_parser_uses_absolute_oracle_path": true,
+    "spinner_exact_geometry_constants": true,
+    "spinner_oracle_duration_and_clockwise_rotation": true,
+    "stop_square_exact_numeric_geometry": true,
+    "tooltip_interaction_identity_host_facts": true,
+    "tooltip_motion_exact_and_reduced_motion_disabled": true
+  },
+  "copied_exactly": {
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs": true,
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs": true
+  },
+  "integration": {
+    "primitive_host_facts_present_in_central_u131b": false,
+    "required_by_owned_files": true
+  },
+  "ok": true,
+  "oracle": {
+    "input_send_arrow_path": "M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z",
+    "input_sending_arc": "<path d=\"M8 2a6 6 0 0 1 6 6\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"2\" strokeLinecap=\"round\" />",
+    "input_sending_circle": "<circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"none\" stroke=\"currentColor\" strokeOpacity=\"0.35\" strokeWidth=\"2\" />",
+    "input_spin_ms": {
+      "normal": 800,
+      "reduced": 2400
+    },
+    "input_stop_rect": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\" />",
+    "menu_transition_ms": {
+      "dismiss": 80,
+      "enter": 40,
+      "prepare": 20,
+      "replace": 10
+    }
+  },
+  "owned_files": [
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs",
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs",
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs"
+  ]
+}

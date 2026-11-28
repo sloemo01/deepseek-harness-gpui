@@ -1,0 +1,1965 @@
+{
+  "artifact": "ui-edge-residual-inventory-db354",
+  "schema_version": 3,
+  "generated_at": "2026-11-28T16:38:52.950266Z",
+  "lane": "ui-edge-residual-inventory-db354",
+  "evidence_only": true,
+  "production_files_edited": false,
+  "base_requested": "db354115d3efc0d2b3d24f993323c0195cd8a73a",
+  "branch": "vm3rem16/ui-edge-residual-inventory-db354",
+  "worktree": "/Users/devin/dsh16-lane-ui-edge-residual-inventory-db354",
+  "head": "db354115d3efc0d2b3d24f993323c0195cd8a73a",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "fresh static validation-only inventory of active central GPUI render paths against the TypeScript oracle at the cited checkout; prior wave13-15 branches were inspected with git log/show to identify candidate fixes, then central was checked for existing integration before retaining each item",
+  "scope_notes": [
+    "The active product surface audited here is rust/apps/dsh-gpui/src/main.rs plus the units it mounts. Converted units that are not called by the active shell are evidence of candidate work, not parity.",
+    "The Leptos/WASM browser_app received central live-turn work, but it is not evidence that the native GPUI composer/cancel surface is fixed. WASM dependency isolation was not disturbed; no production files were edited.",
+    "No broad cargo build was run because this is validation-only and the shared VM has limited disk. Exact static positive and negative integration evidence is supplied instead.",
+    "Inventory is deduplicated by user-visible surface. Broad rows may list multiple missing substates when one owner seam must implement them together; separate P0/P1/P2 entries are used where ownership or severity differs."
+  ],
+  "commands_executed": [
+    "git -C /Users/devin/repos/deepseek-harness-gpui worktree add -b vm3rem16/ui-edge-residual-inventory-db354 /Users/devin/dsh16-lane-ui-edge-residual-inventory-db354 db354115d3efc0d2b3d24f993323c0195cd8a73a",
+    "git -C /Users/devin/dsh16-lane-ui-edge-residual-inventory-db354 rev-parse HEAD",
+    "git -C /Users/devin/repos/deepseek-harness rev-parse HEAD",
+    "grep -RIn 'draft_editor(' rust/crates rust/apps/dsh-gpui/src | grep -v 'pub fn draft_editor'",
+    "grep -nE 'LoadEarlier|loadingHistory|openError|open_error|hasMore|loadingOlder' rust/apps/dsh-gpui/src/main.rs",
+    "grep -nE 'TurnNavigator|TextInteractionState|useTextInteraction' rust/apps/dsh-gpui/src/main.rs",
+    "grep -RInE 'reduced_motion|prefers-reduced-motion' rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src",
+    "python3 static icon glyph scan comparing icon(\"...\") references with generated ICON_ARTWORK",
+    "git log/show inspections of vm3rem13/14/15 candidate branches and central db354115 history"
+  ],
+  "negative_scan_results": {
+    "draft_editor_active_callers": "none (grep exit 1 outside definition/exports)",
+    "history_chrome_symbols_in_main": "none for LoadEarlier/loadingHistory/openError/hasMore/loadingOlder",
+    "navigator_or_text_interaction_in_main": "none",
+    "reduced_motion_in_active_main_or_ui_prelude": "none",
+    "missing_icon_glyph_literals": [
+      "external-link",
+      "file-outline",
+      "git-pull-request-outline",
+      "more-outline",
+      "puzzle-outline"
+    ],
+    "icon_scan_counts": {
+      "generated_artwork_glyphs": 109,
+      "referenced_distinct_glyph_literals": 81,
+      "missing": 5
+    }
+  },
+  "inventory": [
+    {
+      "id": "UIEDGE-DB354-P0-001",
+      "priority": "P0",
+      "category": "stop/cancel control",
+      "title": "Active GPUI composer has no square stop/cancel branch: it always renders the send-outline control even while a session is running",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 366,
+          "line_end": 407,
+          "note": "oracle primaryStops/interruptible/retry/sending decision facts",
+          "expect_any": "primaryStops"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 548,
+          "line_end": 593,
+          "note": "oracle independent stop and primary square/spinner/retry/inline-arrow precedence",
+          "expect_any": "<rect x=\"3\" y=\"3\""
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 11986,
+          "line_end": 12006,
+          "note": "active round helper and send button always choose send-outline",
+          "expect_any": "send-outline"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12041,
+          "line_end": 12057,
+          "note": "active bottom row contains only plus and send",
+          "expect_any": "\"composer-add\""
+        }
+      ],
+      "evidence": "Central integrated live streaming, but the native GPUI render path has no stop visual or click path. This is not a small glyph mismatch: users cannot cancel from the composer.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "e40945dc",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "exact input glyphs plus inherited native stop/cancel and composer-contract conversion; partial, requires active-shell integration/forward-port"
+        },
+        {
+          "branch": "vm3rem13/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "d401e134",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "earlier generation of same candidate stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-002",
+      "priority": "P0",
+      "category": "Escape double-press cancellation",
+      "title": "Escape double-press cancellation is absent; native Escape is consumed as a generic drawer close",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/stop-sequence.ts",
+          "line_start": 15,
+          "line_end": 52,
+          "note": "two independent presses against same session/turn/generation/region",
+          "expect_any": "target.cancel()"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/stop-shortcut.ts",
+          "line_start": 31,
+          "line_end": 64,
+          "note": "fixed Escape routing filters repeat/composing/modal/terminal and watches invalidation",
+          "expect_any": "sequence.press"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 6283,
+          "line_end": 6292,
+          "note": "native shell handles Escape only by closing the drawer surface",
+          "expect_any": "close_drawer_surface"
+        }
+      ],
+      "evidence": "The oracle requires two non-repeated Escapes within the validated interval and invalidates the first press on turn/binding/region changes. Central main.rs contains no StopSequence equivalent.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "e40945dc",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "exact input glyphs plus inherited native stop/cancel and composer-contract conversion; partial, requires active-shell integration/forward-port"
+        },
+        {
+          "branch": "vm3rem13/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "d401e134",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "earlier generation of same candidate stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-003",
+      "priority": "P0",
+      "category": "composer rich-text composition",
+      "title": "Active composer bypasses DraftEditor: decorator chips, claim hints, placeholder chain, workspace-trigger keyboard surface, accessory and overlay slots are absent",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 467,
+          "line_end": 505,
+          "note": "oracle overlay/accessory/attachment/DraftEditor composition",
+          "expect_any": "<DraftEditor"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/editor/DraftEditor.tsx",
+          "line_start": 38,
+          "line_end": 69,
+          "note": "one editable scroll surface with placeholder/hint/decorator portals",
+          "expect_any": "DecoratorPortals"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 11971,
+          "line_end": 11985,
+          "note": "native input is a plain div containing ComposerInput only",
+          "expect_any": "child(self.composer.clone())"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u125b/draft_editor.rs",
+          "line_start": 90,
+          "line_end": 155,
+          "note": "converted draft editor exists but has no production caller found by grep",
+          "expect_any": "pub fn draft_editor"
+        }
+      ],
+      "evidence": "Repository grep still finds no production caller of draft_editor(. The active shell therefore cannot represent exact chip/caret/placeholder geometry.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "e40945dc",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "exact input glyphs plus inherited native stop/cancel and composer-contract conversion; partial, requires active-shell integration/forward-port"
+        },
+        {
+          "branch": "vm3rem13/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "d401e134",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "earlier generation of same candidate stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-004",
+      "priority": "P0",
+      "category": "composer attachments",
+      "title": "Attachment rail, picker, paste/drop intake, upload retry/removal, image-limit precheck and hidden file input are absent",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 241,
+          "line_end": 322,
+          "note": "oracle intake precheck, paste/drop registration and file picking",
+          "expect_any": "registerFileIntake"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 470,
+          "line_end": 529,
+          "note": "oracle attachment slot and hidden multiple file input",
+          "expect_any": "type=\"file\""
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 11971,
+          "line_end": 12057,
+          "note": "active composer card contains only input plus bottom row",
+          "expect_any": "composer-card"
+        }
+      ],
+      "evidence": "No attachment UI is mounted in the active composer, so a core oracle workflow is unreachable.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "e40945dc",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "exact input glyphs plus inherited native stop/cancel and composer-contract conversion; partial, requires active-shell integration/forward-port"
+        },
+        {
+          "branch": "vm3rem13/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "d401e134",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "earlier generation of same candidate stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-005",
+      "priority": "P0",
+      "category": "composer primary state machine",
+      "title": "Sending, retry/continue, queue-vs-steer labels, upload holds, access denial and exact state precedence are missing from the active primary action",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 376,
+          "line_end": 407,
+          "note": "oracle primaryStops/primaryRetries/disabled/label/action state machine",
+          "expect_any": "primaryRetries"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 564,
+          "line_end": 593,
+          "note": "oracle spinner, retry triangle and exact inline send arrow precedence",
+          "expect_any": "sendingSpinner"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 11999,
+          "line_end": 12006,
+          "note": "native primary is always send and merely fades when text is empty",
+          "expect_any": "composer-send"
+        }
+      ],
+      "evidence": "Wave input-glyph branches contain exact glyph geometry in a conversion unit, but central active main.rs neither mounts that unit nor implements the behavioral state machine.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "e40945dc",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "exact input glyphs plus inherited native stop/cancel and composer-contract conversion; partial, requires active-shell integration/forward-port"
+        },
+        {
+          "branch": "vm3rem13/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "d401e134",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "earlier generation of same candidate stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-006",
+      "priority": "P0",
+      "category": "composer slots/menus",
+      "title": "Permission, plan, left/right, model, activity and overlay extension seats are absent; the plus command control is decorative dead UI",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 506,
+          "line_end": 547,
+          "note": "oracle tools/modes/trailing/activity slot order and command button",
+          "expect_any": "renderSlot"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 346,
+          "line_end": 354,
+          "note": "command button focuses editor and toggles menu at caret span",
+          "expect_any": "onToggleCommandMenu"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12041,
+          "line_end": 12057,
+          "note": "active row renders composer-add without click handler or tooltip",
+          "expect_any": "\"composer-add\""
+        }
+      ],
+      "evidence": "Oracle-visible control seats have no render position in the active shell; users cannot open command, permission, plan, model, or activity UI from the composer.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "e40945dc",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "exact input glyphs plus inherited native stop/cancel and composer-contract conversion; partial, requires active-shell integration/forward-port"
+        },
+        {
+          "branch": "vm3rem13/inputbar-action-glyph-exactness",
+          "candidate_commits": [
+            "d401e134",
+            "84591ae3",
+            "1abe03bc"
+          ],
+          "coverage": "earlier generation of same candidate stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-007",
+      "priority": "P0",
+      "category": "composer focus/scroll edges",
+      "title": "Focus restoration, selection reveal, busy-focus recovery, restored-draft reveal, long-draft scrolling and wheel chaining are missing",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 183,
+          "line_end": 239,
+          "note": "oracle focus/reveal/busy recovery/wheel chaining effects",
+          "expect_any": "installDraftWheel"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 324,
+          "line_end": 344,
+          "note": "mousedown focus preservation and card hit rules",
+          "expect_any": "keepDraftFocus"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12032,
+          "line_end": 12039,
+          "note": "active card mouse-down only focuses ComposerInput",
+          "expect_any": "window.focus(&focus)"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 11971,
+          "line_end": 11985,
+          "note": "input wrapper has max height but no scrollport contract",
+          "expect_any": "max_h(px(cm::TEXT_MAX_HEIGHT))"
+        }
+      ],
+      "evidence": "No active equivalent of focusDraftEditor, revealDraftSelection, installDraftWheel, busyPhaseSeen, or keyboard dismissal exists. Long drafts and session switches will diverge visibly and interactively.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-008",
+      "priority": "P0",
+      "category": "tool rows/states",
+      "title": "Tool calls render as flattened phase/name/args/result text instead of keyed tool cards with disclosures, specialized bodies, state labels, nested-call chrome, file/link actions, inspect and context menus",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx",
+          "line_start": 19,
+          "line_end": 60,
+          "note": "oracle keyed atomic toolview dispatch",
+          "expect_any": "tool.call.toolview"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx",
+          "line_start": 149,
+          "line_end": 230,
+          "note": "oracle localized state/status/disclosure/card model",
+          "expect_any": "stateStatus"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line_start": 1218,
+          "line_end": 1247,
+          "note": "native renderer joins phase, name, raw args, result and metadata into one plain text blob",
+          "expect_any": "args_raw"
+        }
+      ],
+      "evidence": "Central improved projection facts, but the product renderer discards their oracle presentation by serializing them into plain lines. Specialized read/diff/search/terminal/web/question cards are entirely absent.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/transcript-thinking-process-tool-actions",
+          "candidate_commits": [
+            "7ea6d355"
+          ],
+          "coverage": "browser transcript tool/reasoning projection improvements; partial because active GPUI renderer remains plain text"
+        },
+        {
+          "branch": "vm3rem13/transcript-thinking-process-tool-actions",
+          "candidate_commits": [
+            "b3fea87f",
+            "30176394"
+          ],
+          "coverage": "earlier reasoning/tool-row candidate stack"
+        },
+        {
+          "branch": "vm3rem14/transcript-process-group-residual-deep",
+          "candidate_commits": [
+            "b579299c",
+            "36613982"
+          ],
+          "coverage": "process-group reconstruction and scroll-state candidate"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-009",
+      "priority": "P0",
+      "category": "thinking rows",
+      "title": "Reasoning rows are plain secondary text; oracle disclosure, think icon, streaming shimmer/preview, expandable markdown body slot, state data and accessible running announcement are absent",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+          "line_start": 49,
+          "line_end": 103,
+          "note": "oracle reasoning disclosure composition",
+          "expect_any": "DisclosureRow"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+          "line_start": 63,
+          "line_end": 83,
+          "note": "streaming first-line summary and TextShimmer",
+          "expect_any": "TextShimmer"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line_start": 1208,
+          "line_end": 1212,
+          "note": "native reasoning row is only text_size/color plus raw text",
+          "expect_any": "Row::Reasoning"
+        }
+      ],
+      "evidence": "The conversion branch improved projection but not the active row presentation. Hidden/redacted reasoning handling and expanded body slot behavior are also missing.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/transcript-thinking-process-tool-actions",
+          "candidate_commits": [
+            "7ea6d355"
+          ],
+          "coverage": "browser transcript tool/reasoning projection improvements; partial because active GPUI renderer remains plain text"
+        },
+        {
+          "branch": "vm3rem13/transcript-thinking-process-tool-actions",
+          "candidate_commits": [
+            "b3fea87f",
+            "30176394"
+          ],
+          "coverage": "earlier reasoning/tool-row candidate stack"
+        },
+        {
+          "branch": "vm3rem14/transcript-process-group-residual-deep",
+          "candidate_commits": [
+            "b579299c",
+            "36613982"
+          ],
+          "coverage": "process-group reconstruction and scroll-state candidate"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-010",
+      "priority": "P0",
+      "category": "process group rows",
+      "title": "Turn process/worked rows are plain text; oracle settled duration, stop/failure labels, foldability, chevron, content-aware disabled state, accessible live announcement and process scrolling are absent",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+          "line_start": 10,
+          "line_end": 60,
+          "note": "oracle process button state/duration/chevron composition",
+          "expect_any": "formatRunDuration"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line_start": 1213,
+          "line_end": 1217,
+          "note": "native process row emits only running or title text",
+          "expect_any": "Row::Process"
+        }
+      ],
+      "evidence": "Wave14 reconstructs process-group data in candidate branches, but central active render still cannot collapse/expand or present the exact terminal state.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/transcript-thinking-process-tool-actions",
+          "candidate_commits": [
+            "7ea6d355"
+          ],
+          "coverage": "browser transcript tool/reasoning projection improvements; partial because active GPUI renderer remains plain text"
+        },
+        {
+          "branch": "vm3rem13/transcript-thinking-process-tool-actions",
+          "candidate_commits": [
+            "b3fea87f",
+            "30176394"
+          ],
+          "coverage": "earlier reasoning/tool-row candidate stack"
+        },
+        {
+          "branch": "vm3rem14/transcript-process-group-residual-deep",
+          "candidate_commits": [
+            "b579299c",
+            "36613982"
+          ],
+          "coverage": "process-group reconstruction and scroll-state candidate"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-011",
+      "priority": "P0",
+      "category": "assistant markdown/content",
+      "title": "Assistant content is unformatted plain text; oracle Markdown, code fences, math/assets, file/link gestures, copy actions, interaction sources and slot delegates are absent",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+          "line_start": 19,
+          "line_end": 70,
+          "note": "oracle markdown destination/file handling",
+          "expect_any": "Markdown"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "line_start": 250,
+          "line_end": 360,
+          "note": "oracle assistant actions and markdown/message chrome",
+          "expect_any": "MessageIconActions"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line_start": 1195,
+          "line_end": 1207,
+          "note": "native assistant row prints text plus raw metadata JSON lines",
+          "expect_any": "metadata.clone()"
+        }
+      ],
+      "evidence": "This is a central parity defect, not a styling difference: structured markdown and provider/tool metadata are exposed as raw text rather than oracle UI.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-012",
+      "priority": "P0",
+      "category": "live/queued input projection",
+      "title": "Pending submissions, queued/steering inbox inputs and their visible pending rows are not projected into the active transcript",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 180,
+          "line_end": 216,
+          "note": "oracle inbox steering/pending input projection",
+          "expect_any": "pendingInputs"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 280,
+          "line_end": 310,
+          "note": "oracle renders pending input waits without double rendering",
+          "expect_any": "conversation.chat.flow"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12441,
+          "line_end": 12458,
+          "note": "native transcript uses only browser rows, terminal rows and one running status",
+          "expect_any": "browser_rows_tail_within"
+        }
+      ],
+      "evidence": "Live streaming exists centrally, but the UI does not show the oracle queue/steering states that explain what will happen while a turn is busy.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-013",
+      "priority": "P0",
+      "category": "history loading/error states",
+      "title": "Session loading-history, open-error, partial-history and load-earlier controls are absent from active transcript chrome",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 139,
+          "line_end": 145,
+          "note": "oracle openState/openError/hasMore/loadingOlder/history status subscriptions",
+          "expect_any": "openError"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 252,
+          "line_end": 278,
+          "note": "oracle loading/open-error rows and width-stable older-history control",
+          "expect_any": "chat.loadingHistory"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12589,
+          "line_end": 12732,
+          "note": "active list goes directly into rows with no history/open-state chrome",
+          "expect_any": "gpui::list"
+        }
+      ],
+      "evidence": "Negative grep on central main.rs found no LoadEarlier/loadingHistory/openError render path. Backend open state may exist, but users receive no visible loading/failure/pagination UI.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-014",
+      "priority": "P0",
+      "category": "settings effects on chat",
+      "title": "Transcript-view, collapse-timing and folded-replies settings are editable but have no effect on the active transcript render",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx",
+          "line_start": 57,
+          "line_end": 94,
+          "note": "oracle independent work-details/collapse/folded-replies selectors",
+          "expect_any": "setCollapseTiming"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 83,
+          "line_end": 95,
+          "note": "oracle ChatView subscribes to presentation mode/collapse policy",
+          "expect_any": "transcriptView"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 4656,
+          "line_end": 4683,
+          "note": "native settings rows are synchronized from Host values",
+          "expect_any": "sync_chat_preference_rows"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12572,
+          "line_end": 12589,
+          "note": "active transcript reads only performanceUsage before rendering rows",
+          "expect_any": "performanceUsage"
+        }
+      ],
+      "evidence": "The active conversation never reads transcriptView, collapseTiming or foldedReplies when projecting/rendering rows. This is a user-visible no-op setting, worse than a copy mismatch.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem14/settings-general-copy-order-parity",
+          "candidate_commits": [
+            "ebaf3a5e",
+            "c2c6b387"
+          ],
+          "coverage": "settings row ordering/copy/color projection only; does not implement chat behavior effects"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-015",
+      "priority": "P0",
+      "category": "sidebar workspace session rows",
+      "title": "Workspace/session browser lacks oracle row action slots, context menus, hover/pin/archive/rename flows, watermarks, drag ordering, reveal semantics and animated row insertion",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line_start": 253,
+          "line_end": 324,
+          "note": "oracle SessionTree owner includes row slots, access, rename, reveal, watermarks and drag state",
+          "expect_any": "function SessionTree"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line_start": 55,
+          "line_end": 106,
+          "note": "oracle watermark/required-watermark model",
+          "expect_any": "SESSION_WATERMARK_BASE"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+          "line_start": 395,
+          "line_end": 458,
+          "note": "native projects static NavigationRow trees and mounts NavigationList directly",
+          "expect_any": "browser_rows"
+        }
+      ],
+      "evidence": "The converted NavigationList may render basic rows, but central has no oracle workspace-row interaction surface. This is a broad behavioral hole in the most-used sidebar surface.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-016",
+      "priority": "P0",
+      "category": "sidebar workspace header/search/view options",
+      "title": "Workspace browser header uses the wrong controls and omits grouping/order/archive view-options menu and exact expanding search behavior",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line_start": 142,
+          "line_end": 203,
+          "note": "oracle view options menu items/selection/portal/tooltip",
+          "expect_any": "function ViewOptionsMenu"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line_start": 1232,
+          "line_end": 1325,
+          "note": "oracle section header search and project-add buttons",
+          "expect_any": "IconProjectAddOutlineRegular"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+          "line_start": 422,
+          "line_end": 493,
+          "note": "native header is a label plus New/Add buttons, then a simple search field",
+          "expect_any": "children([new, add])"
+        }
+      ],
+      "evidence": "There is no control to switch workspace/tree/flat grouping, manual/updated ordering, or archived filtering; the visible iconography also diverges.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P0-017",
+      "priority": "P0",
+      "category": "terminal composition",
+      "title": "Terminal panel is a hand-drawn grid approximation rather than oracle terminal surface semantics",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "medium-high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+          "line_start": 1,
+          "line_end": 120,
+          "note": "oracle xterm-backed terminal surface",
+          "expect_any": "xterm"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar-terminal/src/client/TerminalTitle.tsx",
+          "line_start": 1,
+          "line_end": 100,
+          "note": "oracle terminal title/control surface",
+          "expect_any": "TerminalTitle"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 9631,
+          "line_end": 9668,
+          "note": "native derives cell width/line height manually and resizes host grid",
+          "expect_any": "terminal_cell_width"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 9691,
+          "line_end": 9807,
+          "note": "native hand-builds tab strip and close/new controls",
+          "expect_any": "terminal-tab"
+        }
+      ],
+      "evidence": "Central preserves a terminal composition of some kind, but exact terminal rendering/copy/scrollback/selection/tab behavior is not oracle-derived. This needs a dedicated deep terminal parity lane rather than cosmetic patching.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-000",
+      "priority": "P1",
+      "category": "settings options affecting chat",
+      "title": "Oracle busy-state Enter preference row is absent from active Settings even though submission code can consume a persisted busyEnter value",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+          "line_start": 39,
+          "line_end": 78,
+          "note": "oracle busyEnter selector with queue/steer shared Menu",
+          "expect_any": "selectedId"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 11268,
+          "line_end": 11277,
+          "note": "active General settings composition jumps from language/appearance/font directly to transcript preferences",
+          "expect_any": "transcript_preferences"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs",
+          "line_start": 34,
+          "line_end": 94,
+          "note": "converted EnterBehaviorRow exists but is not referenced by active main.rs",
+          "expect_any": "pub struct EnterBehaviorRow"
+        }
+      ],
+      "evidence": "Central submission logic reads ui-conversation.busyEnter, but users cannot discover or change the preference in the active Settings UI. This is separate from the missing queued-input transcript projection.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem14/settings-general-copy-order-parity",
+          "candidate_commits": [
+            "ebaf3a5e",
+            "c2c6b387"
+          ],
+          "coverage": "settings row ordering/copy/color projection only; does not implement chat behavior effects"
+        },
+        {
+          "branch": "vm3rem15/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "a1701907",
+            "334c73db"
+          ],
+          "coverage": "menu/tooltip surface animation and host fact seams"
+        },
+        {
+          "branch": "vm3rem13/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "e64a300d",
+            "ab49916f",
+            "cde22c24"
+          ],
+          "coverage": "earlier primitive menu/overlay/motion stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-001",
+      "priority": "P1",
+      "category": "turn usage/actions popover",
+      "title": "TurnUsagePanel is close in data projection but uses a local absolute panel without oracle portal anchoring, fallback placement, outside/Escape ownership or action hover reveal semantics",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+          "line_start": 31,
+          "line_end": 100,
+          "note": "oracle trigger plus portaled anchored dialog",
+          "expect_any": "positionAnchor"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+          "line_start": 195,
+          "line_end": 252,
+          "note": "native deferred panel fixed bottom-left",
+          "expect_any": "bottom(px(36.0))"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12641,
+          "line_end": 12683,
+          "note": "shell toggles usage state but has no dialog dismissal integration",
+          "expect_any": "usage_toggle"
+        }
+      ],
+      "evidence": "Data rows are mostly projected, but viewport clipping/focus/dismissal/hover visibility remain divergent. Main close_stats_popover_on_escape only handles composer stats, not turn usage panels.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-002",
+      "priority": "P1",
+      "category": "StatsPills dialogs/tooltips",
+      "title": "StatsPills dialogs and tooltips ignore oracle anchoring fallbacks, viewport clamps, scrolling/backdrop, clipped-only tooltip behavior and content font-size settings",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "line_start": 174,
+          "line_end": 242,
+          "note": "oracle clipped tooltip and portaled anchored dialog",
+          "expect_any": "onlyWhenClipped"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/stat-dialog.module.css",
+          "line_start": 3,
+          "line_end": 40,
+          "note": "oracle viewport/max-height/overflow/backdrop/position-try contract",
+          "expect_any": "position-try-fallbacks"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+          "line_start": 660,
+          "line_end": 708,
+          "note": "native fixed above-left dialog/tooltip without clamping/scrolling/backdrop",
+          "expect_any": "bottom(relative(1.0))"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+          "line_start": 729,
+          "line_end": 784,
+          "note": "native fixed 12px/20px pill and unconditional tooltip",
+          "expect_any": "text_size(px(12.0))"
+        }
+      ],
+      "evidence": "This prior-wave finding remains open at db354115 with updated line references. Narrow/short viewports can clip dialogs and content-font adjustments do not affect pills.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "a1701907",
+            "334c73db"
+          ],
+          "coverage": "menu/tooltip surface animation and host fact seams"
+        },
+        {
+          "branch": "vm3rem13/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "e64a300d",
+            "ab49916f",
+            "cde22c24"
+          ],
+          "coverage": "earlier primitive menu/overlay/motion stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-003",
+      "priority": "P1",
+      "category": "turn navigation/scroll policy",
+      "title": "TurnNavigator rail, active/busy/preview/focus/click turn marks, unloaded-turn paging and oracle scroll-follow policy are not surfaced",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 219,
+          "line_end": 245,
+          "note": "oracle useChatScroll and TurnNavigator composition",
+          "expect_any": "TurnNavigator"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line_start": 81,
+          "line_end": 145,
+          "note": "oracle virtualized interactive turn rail",
+          "expect_any": "onNavigate"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12589,
+          "line_end": 12732,
+          "note": "active transcript is only a virtual list inside list_scroll_area",
+          "expect_any": "list_scroll_area"
+        }
+      ],
+      "evidence": "Central contains converted navigator model code in ui-chat, but main.rs has no TurnNavigator reference. Users cannot scan/jump turns as in the oracle.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-004",
+      "priority": "P1",
+      "category": "text selection interaction",
+      "title": "Transcript text-selection interaction surface/gesture dispatch is absent",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 230,
+          "line_end": 233,
+          "note": "oracle interaction surface and useTextInteraction binding",
+          "expect_any": "useTextInteraction"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/text-interaction.ts",
+          "line_start": 89,
+          "line_end": 180,
+          "note": "oracle selection geometry/placement/dispatch",
+          "expect_any": "dispatchInteraction"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12687,
+          "line_end": 12718,
+          "note": "active rows render without an interaction surface wrapper",
+          "expect_any": "render_row_with_interactions"
+        }
+      ],
+      "evidence": "Selection-dependent plugin surfaces cannot appear. The function name render_row_with_interactions is compaction/turn-tail interaction plumbing, not oracle text-selection interaction.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-005",
+      "priority": "P1",
+      "category": "running status accessibility/motion",
+      "title": "Running whale uses the raster animation unconditionally; oracle capability/reduced-motion static SVG fallback and motion tail policy are not integrated",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx",
+          "line_start": 10,
+          "line_end": 18,
+          "note": "oracle animated mask plus static SVG fallback",
+          "expect_any": "runningWhaleStill"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+          "line_start": 281,
+          "line_end": 316,
+          "note": "oracle reduced-motion/capability selectors",
+          "expect_any": "prefers-reduced-motion"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+          "line_start": 27,
+          "line_end": 38,
+          "note": "native always images the APNG asset",
+          "expect_any": "img(RUNNING_WHALE_ASSET)"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+          "line_start": 41,
+          "line_end": 84,
+          "note": "native running status has no reduced-motion branch",
+          "expect_any": "render_running_status"
+        }
+      ],
+      "evidence": "The exported rest path is not used by an active fallback. Paused-clock branches contain candidate timing fixes, but not the platform reduced-motion feed.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/elapsed-paused-clock-parity",
+          "candidate_commits": [
+            "3bcee555"
+          ],
+          "coverage": "paused running-clock seeds"
+        },
+        {
+          "branch": "vm3rem13/elapsed-paused-clock-parity",
+          "candidate_commits": [
+            "bf248ce7"
+          ],
+          "coverage": "earlier paused-clock candidate"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-006",
+      "priority": "P1",
+      "category": "reduced motion host feed",
+      "title": "Reduced-motion is a dead converted input across transcript, hero, toast, menus and scroll behavior",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/flow-motion.ts",
+          "line_start": 88,
+          "line_end": 100,
+          "note": "oracle motionEnabled consults prefers-reduced-motion",
+          "expect_any": "prefers-reduced-motion"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts",
+          "line_start": 145,
+          "line_end": 152,
+          "note": "oracle scroll follow consults reduced motion",
+          "expect_any": "prefers-reduced-motion"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u120c/motion.rs",
+          "line_start": 60,
+          "line_end": 75,
+          "note": "converted surface trait requires reduced_motion input",
+          "expect_any": "reduced_motion"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 11957,
+          "line_end": 12123,
+          "note": "active composer render has no reduced-motion branch",
+          "expect_any": "fn composer"
+        }
+      ],
+      "evidence": "Negative central grep found no reduced_motion/prefers-reduced-motion in main.rs or ui-prelude active integration. Future native animations will be inaccessible unless this feed is implemented first.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "a1701907",
+            "334c73db"
+          ],
+          "coverage": "menu/tooltip surface animation and host fact seams"
+        },
+        {
+          "branch": "vm3rem13/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "e64a300d",
+            "ab49916f",
+            "cde22c24"
+          ],
+          "coverage": "earlier primitive menu/overlay/motion stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-007",
+      "priority": "P1",
+      "category": "hero empty state",
+      "title": "Blank-session hero fish is static and workspace chip/picker miss oracle hover, swim morph, pointer-type and reduced-motion behavior",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line_start": 76,
+          "line_end": 154,
+          "note": "oracle generated swim morph and reduced-motion/pointer gates",
+          "expect_any": "HERO_SWIM_UP_PATH"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css",
+          "line_start": 97,
+          "line_end": 177,
+          "note": "oracle swim keyframes and workspace hover fill",
+          "expect_any": "workspace:not(:disabled):hover"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12358,
+          "line_end": 12430,
+          "note": "active blank hero inserts FishLogo and chip/picker statically",
+          "expect_any": "FishLogo::new(34.0)"
+        }
+      ],
+      "evidence": "A recognizable hero exists centrally, but oracle motion and interactive chip feedback do not. This remains visual parity defect even though it is not a core workflow blocker.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-008",
+      "priority": "P1",
+      "category": "workspace picker popover",
+      "title": "Hero workspace picker is fixed absolute content rather than oracle flow/menu: direct-add, loading status, adoption-error modal, anchoring, measurement and viewport clamping are missing",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "line_start": 180,
+          "line_end": 259,
+          "note": "oracle direct action, Menu, loading row and folder-error modal",
+          "expect_any": "folderError.retry"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12412,
+          "line_end": 12427,
+          "note": "active picker is absolute at fixed top/left",
+          "expect_any": "absolute().top(px(30.0))"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+          "line_start": 536,
+          "line_end": 806,
+          "note": "native picker content has no flow-state modal ownership",
+          "expect_any": "WorkspacePicker"
+        }
+      ],
+      "evidence": "The oracle recovery and error states are flattened. This is especially visible on first-run/blank sessions.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-009",
+      "priority": "P1",
+      "category": "composer toast/menu motion",
+      "title": "Composer error toast and menu surfaces lack oracle phaseful entry/exit motion, anchor measurement, delay/placement/disabled-close tooltip contracts and reduced-motion variants",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/Toast.tsx",
+          "line_start": 7,
+          "line_end": 83,
+          "note": "oracle toast lifecycle/portal/anchor measurement",
+          "expect_any": "getBoundingClientRect"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 508,
+          "line_end": 565,
+          "note": "oracle 500ms portal/top tooltips with shortcut and disabled behavior",
+          "expect_any": "delayMs={500}"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12041,
+          "line_end": 12057,
+          "note": "command control has no tooltip; primary controls are hand-composed",
+          "expect_any": "composer-add"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs",
+          "line_start": 1,
+          "line_end": 120,
+          "note": "converted tooltip primitive exists but active main does not express oracle consumer contract",
+          "expect_any": "Tooltip"
+        }
+      ],
+      "evidence": "Wave menu/motion branches contain primitive candidates, but central integration does not mount/express them at composer consumers.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "a1701907",
+            "334c73db"
+          ],
+          "coverage": "menu/tooltip surface animation and host fact seams"
+        },
+        {
+          "branch": "vm3rem13/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "e64a300d",
+            "ab49916f",
+            "cde22c24"
+          ],
+          "coverage": "earlier primitive menu/overlay/motion stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-010",
+      "priority": "P1",
+      "category": "sidebar shell slots/chrome",
+      "title": "Sidebar shell misses oracle brand-as-new-session/copy-version behavior, panel tooltips, panel trailing factories, footer action slots, new-session shortcut echo and exact collapse fade sequencing",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line_start": 239,
+          "line_end": 376,
+          "note": "oracle brand/local-build/new-session/shortcut composition",
+          "expect_any": "localBuildVersion"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line_start": 66,
+          "line_end": 108,
+          "note": "oracle panel row factory icon/trailing/unpin tooltip composition",
+          "expect_any": "sidebar.panel.icon"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 9076,
+          "line_end": 9094,
+          "note": "native brand is static FishLogo plus text",
+          "expect_any": "fn brand"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 9128,
+          "line_end": 9204,
+          "note": "native manually paints panel rows with metadata glyph and no trailing factory/tooltip",
+          "expect_any": "sidebar-panel-row"
+        }
+      ],
+      "evidence": "Main duplicates pieces of the converted sidebar rather than composing the oracle slot/factory surface. Candidate fixes should extend the central u168b adapter instead of adding more hand-built rows.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-011",
+      "priority": "P1",
+      "category": "sidebar scrolling geometry",
+      "title": "Sidebar wheel handoff, momentum, drag-edge autoscroll, quiet scrollbar fade and scroll fade mask are not integrated",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line_start": 379,
+          "line_end": 430,
+          "note": "oracle scroll region/workspace slot/scroll fade",
+          "expect_any": "scrollFade"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line_start": 209,
+          "line_end": 237,
+          "note": "oracle pointer-box quiet scrollbar tracking",
+          "expect_any": "quietBars"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/scroll-handoff.ts",
+          "line_start": 108,
+          "line_end": 190,
+          "note": "oracle scroll handoff implementation",
+          "expect_any": "bindViewport"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 9574,
+          "line_end": 9593,
+          "note": "active wide sidebar directly mounts workspace browser without handoff/quiet state",
+          "expect_any": "workspace_browser"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs",
+          "line_start": 273,
+          "line_end": 391,
+          "note": "converted wheel/drag model exists but is not wired in active shell",
+          "expect_any": "handle_wheel"
+        }
+      ],
+      "evidence": "This prior-wave finding remains valid. It affects every long workspace/session list and makes scrollbar visibility/geometry visibly divergent.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-012",
+      "priority": "P1",
+      "category": "global scrollbars",
+      "title": "Shared native scrollbar thumbs are painted overlays without oracle UA-operable hit/drag/hover behavior",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-theme/src/styles/scrollbar.css",
+          "line_start": 71,
+          "line_end": 105,
+          "note": "oracle thin/native scrollbar and hover thumb pseudo-element",
+          "expect_any": "webkit-scrollbar-thumb:hover"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/ui-prelude/src/components.rs",
+          "line_start": 155,
+          "line_end": 214,
+          "note": "scroll_area paints thumb overlay over separate scrolling region",
+          "expect_any": "thumb_color"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/ui-prelude/src/components.rs",
+          "line_start": 220,
+          "line_end": 252,
+          "note": "list_scroll_area repeats visual-only thumb",
+          "expect_any": "list_scroll_area"
+        }
+      ],
+      "evidence": "Every scroll consumer inherits this mismatch. A color-only fix would still be a defect because hit testing and drag behavior are absent.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-013",
+      "priority": "P1",
+      "category": "locale copy",
+      "title": "Visible English-only hardcoded copy remains in workspace file/status surfaces and structured turn notices instead of locale dictionaries",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/locales.ts",
+          "line_start": 145,
+          "line_end": 278,
+          "note": "oracle workspace English dictionary is complete localizable copy",
+          "expect_any": "en"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/locale.ts",
+          "line_start": 1,
+          "line_end": 120,
+          "note": "oracle chat locale dictionary",
+          "expect_any": "settings.performance.title"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 11775,
+          "line_end": 11820,
+          "note": "native workspace file operation labels are hardcoded English",
+          "expect_any": "New file"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 11942,
+          "line_end": 11953,
+          "note": "native truncation/drop hint strings are hardcoded English",
+          "expect_any": "Drop files here"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line_start": 520,
+          "line_end": 526,
+          "note": "native turn notice interpolates hardcoded English",
+          "expect_any": "Turn {}"
+        }
+      ],
+      "evidence": "Locale switching cannot affect these user-visible strings. This is a copy-source defect, not merely missing translation entries.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem14/settings-general-copy-order-parity",
+          "candidate_commits": [
+            "ebaf3a5e",
+            "c2c6b387"
+          ],
+          "coverage": "settings row ordering/copy/color projection only; does not implement chat behavior effects"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-014",
+      "priority": "P1",
+      "category": "assets/icons/fonts",
+      "title": "Five Rust icon glyph references are absent from generated ICON_ARTWORK, so those controls render blank or debug-assert; markdown/math font pipelines are also absent with markdown",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/icons/artwork.ts",
+          "line_start": 1,
+          "line_end": 24,
+          "note": "oracle publishes every glyph/weight in one sprite artwork table",
+          "expect_any": "ICON_ARTWORK"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/ui-prelude/src/icons.rs",
+          "line_start": 60,
+          "line_end": 83,
+          "note": "native artwork lookup and debug assertion",
+          "expect_any": "pub fn artwork"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u126a/user_content.rs",
+          "line_start": 150,
+          "line_end": 160,
+          "note": "file-outline consumer missing from generated artwork",
+          "expect_any": "file-outline"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-approval/src/units/u124a/card.rs",
+          "line_start": 292,
+          "line_end": 300,
+          "note": "puzzle-outline consumer missing from generated artwork",
+          "expect_any": "puzzle-outline"
+        }
+      ],
+      "evidence": "Static scan: generated artwork has 109 glyphs; Rust references 81 distinct glyph literals, of which external-link, file-outline, git-pull-request-outline, more-outline and puzzle-outline are absent. Montserrat/running-whale/onboarding assets are present, but icon coverage is incomplete.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P1-015",
+      "priority": "P1",
+      "category": "message action visibility/copy",
+      "title": "Turn-tail actions are always composed in a static row without oracle hover/always reveal semantics, exact async clipboard interaction or plugin assistant-actions chain",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+          "line_start": 55,
+          "line_end": 86,
+          "note": "oracle data-actions-reveal hover/always and slot composition",
+          "expect_any": "data-actions-reveal"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx",
+          "line_start": 1,
+          "line_end": 180,
+          "note": "oracle message action/copy/branch/clock composition",
+          "expect_any": "useClipboardCopy"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u116b/message_actions.rs",
+          "line_start": 191,
+          "line_end": 280,
+          "note": "native static action row",
+          "expect_any": "render_message_icon_actions"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12614,
+          "line_end": 12683,
+          "note": "shell supplies only copy/branch/usage callbacks; no assistant-actions chain",
+          "expect_any": "copy_action"
+        }
+      ],
+      "evidence": "Usage facts are projected, but the oracle interaction chrome remains divergent. Interrupted partials and plugin actions need exact identity rules.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P2-001",
+      "priority": "P2",
+      "category": "composer menu/tooltips microstates",
+      "title": "Command/panel/sidebar buttons lack exact tooltip delay/side/portal/disabled semantics and aria-equivalent expanded/haspopup state exposure",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 508,
+          "line_end": 520,
+          "note": "oracle commands tooltip listbox state",
+          "expect_any": "aria-haspopup=\"listbox\""
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line_start": 71,
+          "line_end": 108,
+          "note": "oracle panel row and unpin tooltip behavior",
+          "expect_any": "delayMs={500}"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 9128,
+          "line_end": 9251,
+          "note": "native panel/more rows have click/hover but no tooltip state",
+          "expect_any": "sidebar-more"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12050,
+          "line_end": 12056,
+          "note": "native command control has no handler/tooltip",
+          "expect_any": "composer-add"
+        }
+      ],
+      "evidence": "This is grouped as P2 only where the underlying control exists; the dead command control itself remains P0 in UIEDGE-DB354-P0-006.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem15/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "a1701907",
+            "334c73db"
+          ],
+          "coverage": "menu/tooltip surface animation and host fact seams"
+        },
+        {
+          "branch": "vm3rem13/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "e64a300d",
+            "ab49916f",
+            "cde22c24"
+          ],
+          "coverage": "earlier primitive menu/overlay/motion stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P2-002",
+      "priority": "P2",
+      "category": "workspace/search microstates",
+      "title": "Workspace search lacks exact expansion animation, outside-dismissal timing, remote debounce/hasMore rendering and rail expansion handoff details",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line_start": 1087,
+          "line_end": 1210,
+          "note": "oracle search expansion, debounce and remote state",
+          "expect_any": "searchExpanded"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+          "line_start": 328,
+          "line_end": 369,
+          "note": "native render_search is a simple input row",
+          "expect_any": "fn render_search"
+        }
+      ],
+      "evidence": "Basic search exists centrally, so this is not grouped with the P0 missing header/view-options surface; exact gesture/motion/remote states remain open.",
+      "candidate_fix_branches": [],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    },
+    {
+      "id": "UIEDGE-DB354-P2-003",
+      "priority": "P2",
+      "category": "settings selector menu primitive",
+      "title": "Transcript preference selector/menu remains hand-rolled relative to oracle shared Menu selected-check/focus/keyboard behavior even though wave14 corrected copy/order",
+      "status": "residual-open-on-central-db354115",
+      "confidence": "high",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx",
+          "line_start": 22,
+          "line_end": 56,
+          "note": "oracle shared Menu with selectedId/focus restoration",
+          "expect_any": "selectedId"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/MenuRow.tsx",
+          "line_start": 36,
+          "line_end": 52,
+          "note": "oracle selected trailing check",
+          "expect_any": "selected"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+          "line_start": 170,
+          "line_end": 274,
+          "note": "native manual selector/popup rows",
+          "expect_any": "is_selected"
+        }
+      ],
+      "evidence": "Wave14 fixed copy/order/color, not the shared menu interaction primitive. The visible delta is smaller than the no-op transcript settings defect tracked as P0-014.",
+      "candidate_fix_branches": [
+        {
+          "branch": "vm3rem14/settings-general-copy-order-parity",
+          "candidate_commits": [
+            "ebaf3a5e",
+            "c2c6b387"
+          ],
+          "coverage": "settings row ordering/copy/color projection only; does not implement chat behavior effects"
+        },
+        {
+          "branch": "vm3rem15/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "a1701907",
+            "334c73db"
+          ],
+          "coverage": "menu/tooltip surface animation and host fact seams"
+        },
+        {
+          "branch": "vm3rem13/menu-surface-motion-host-parity",
+          "candidate_commits": [
+            "e64a300d",
+            "ab49916f",
+            "cde22c24"
+          ],
+          "coverage": "earlier primitive menu/overlay/motion stack"
+        }
+      ],
+      "central_duplication_check": "Central db354115 was inspected first; no active production integration already supplies the oracle behavior at the cited render path. Do not duplicate central-owned implementations; forward-port/integrate the cited candidate only after reconciling central drift."
+    }
+  ],
+  "counts": {
+    "total": 36,
+    "P0": 17,
+    "P1": 16,
+    "P2": 3
+  },
+  "screenshots": [],
+  "screenshot_note": "No screenshots captured: validation-only shared-VM lane; launching Oracle/Rust applications would violate the no-broad-validation constraint and risk the shared host. File/line evidence is exact and current.",
+  "validation": [
+    {
+      "command": "git -C /Users/devin/dsh16-lane-ui-edge-residual-inventory-db354 rev-parse HEAD && git status --short --branch",
+      "result": "HEAD db354115d3efc0d2b3d24f993323c0195cd8a73a; status only '## vm3rem16/ui-edge-residual-inventory-db354' (clean worktree; no production edits)"
+    },
+    {
+      "command": "git -C /Users/devin/repos/deepseek-harness rev-parse HEAD",
+      "result": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+    },
+    {
+      "command": "python3 -m json.tool ui-edge-residual-inventory-db354.json >/dev/null",
+      "result": "exit 0; JSON parses"
+    },
+    {
+      "command": "python3 validate_inventory.py",
+      "result": "exit 0; ok=true; errors=[]; items=36; counts={total:36,P0:17,P1:16,P2:3}; every oracle/rust file exists, every cited line range contains its expected oracle/native token, ids deduplicated, priority order P0/P1/P2"
+    },
+    {
+      "command": "negative integration scans recorded in negative-scans.log",
+      "result": "no active draft_editor( caller; no history chrome symbols in main.rs; no TurnNavigator/TextInteractionState/useTextInteraction in main.rs; no reduced_motion/prefers-reduced-motion in main.rs or ui-prelude; icon scan generated=109 used=81 missing=5"
+    },
+    {
+      "command": "git merge-base --is-ancestor scan recorded in candidate-ancestry.log",
+      "result": "all inspected wave13-15 candidate commits are not ancestors of db354115; central content was nevertheless inspected directly and partially overlapping central-owned implementations were not counted as fixed unless active render paths show the oracle behavior"
+    },
+    {
+      "command": "cargo build/test/check",
+      "result": "not run by design: validation-only shared-VM lane and user prohibited broad workspace builds; no target directory was created"
+    }
+  ],
+  "evidence_files": [
+    "ui-edge-residual-inventory-db354.json",
+    "build_inventory.py",
+    "validate_inventory.py",
+    "validation.log",
+    "negative-scans.log",
+    "candidate-ancestry.log"
+  ]
+}

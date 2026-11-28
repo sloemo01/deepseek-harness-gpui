@@ -1,0 +1,157 @@
+{
+  "lane": "runtime-db354-acceptance",
+  "generated_at_utc": "2026-11-28T16:43:34Z",
+  "baseline": "db354115d3efc0d2b3d24f993323c0195cd8a73a",
+  "worktree": "/Users/devin/dsh16-lane-runtime-db354-acceptance",
+  "branch": "vm3rem16/runtime-db354-acceptance",
+  "production_edits": false,
+  "overall_status": "FAIL",
+  "cleanup": {
+    "processes": "PASS: no dsh-gpui, desktop-host, or Node bridge processes remained after kill 25541",
+    "target_directory": "PASS: /tmp/dsh16-runtime-target deleted after validation; /tmp free space reported 11Gi",
+    "git_status": "PASS: git status --short --branch reports only ## vm3rem16/runtime-db354-acceptance; no production edits"
+  },
+  "commands": [
+    {
+      "name": "targeted build",
+      "cwd": "/Users/devin/dsh16-lane-runtime-db354-acceptance/rust",
+      "command": "CARGO_TARGET_DIR=/tmp/dsh16-runtime-target cargo build -p dsh -p dsh-gpui",
+      "result": "exit 0; produced /tmp/dsh16-runtime-target/debug/dsh and /tmp/dsh16-runtime-target/debug/dsh-gpui",
+      "evidence": "logs/cargo-build-dsh-and-gpui.log, logs/cargo-build.exit, logs/build-artifact-facts.txt"
+    },
+    {
+      "name": "single native launch",
+      "cwd": "/Users/devin/dsh16-lane-runtime-db354-acceptance/rust",
+      "command": "DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh16-runtime-instance DSH_DESKTOP_PROJECT_DIR=/tmp/dsh16-runtime-project DSH_HOME=/tmp/dsh16-runtime-home /tmp/dsh16-runtime-target/debug/dsh-gpui",
+      "result": "launched once; runtime log shows backend Starting then backend Ready",
+      "evidence": "logs/dsh-gpui-runtime.log, screenshots/01-native-gpui-initial.png"
+    },
+    {
+      "name": "process-tree RSS",
+      "command": "python3 measure_process_tree.py --pid 25541 measurements/<capture>.json",
+      "result": "baseline 178.25 MiB; after first turn 199.14 MiB; final before shutdown 211.73 MiB; all exceed the 150 MiB target",
+      "evidence": "measurements/01-base-process-tree-rss.json, measurements/02-post-turn-process-tree-rss.json, measurements/03-final-before-shutdown-process-tree-rss.json"
+    },
+    {
+      "name": "shutdown",
+      "command": "kill 25541; sleep 2; ps -axo pid=,ppid=,rss=,comm=,args= | awk '/dsh-gpui|dsh desktop-host|dsh-host-node/ && !/awk/'",
+      "result": "no matching dsh-gpui, desktop-host, or node bridge processes remained",
+      "evidence": "logs/shutdown.log"
+    }
+  ],
+  "surfaces": {
+    "preview_notice_acknowledgement_and_settings_mutation": {
+      "status": "PASS_WITH_RESIDUAL_UX_DEFECT",
+      "evidence": "screenshots/01-native-gpui-initial.png, screenshots/02-after-preview-continue.png, /tmp/dsh16-runtime-project/settings.json",
+      "result": "Clicking Continue closed the notice and durably wrote ui-settings-general.welcomeNoticeVersion=2026-09-28.1. The prior hard persistence blocker is fixed for the manual happy path.",
+      "residual": "The initial screen already showed a red acknowledgement error before the click, indicating the automatic acknowledgement raced/failed and was not retried cleanly."
+    },
+    "terminal_shells_endpoint": {
+      "status": "FAIL",
+      "evidence": "screenshots/01-native-gpui-initial.png through screenshots/13-hover-new-session-tooltip.png; rust/apps/dsh/src/desktop_remote.rs lines 94-117",
+      "result": "Runtime terminal panel shows 'No shells available' and 'terminal/shells failed with HTTP 404 Not Found'. desktop_remote.rs registers workspace/session endpoints and settings endpoints but no terminal/* endpoints."
+    },
+    "shell_disconnected_state": {
+      "status": "PASS",
+      "evidence": "screenshots/01-native-gpui-initial.png, screenshots/07-after-settings-close.png, screenshots/09-prompt-after-2s.png",
+      "result": "The initial bottom-left Disconnected pill was no longer visible after backend Ready/settings acknowledgement and during live session interaction. This specific stale-disconnected blocker appears fixed."
+    },
+    "composer_submission": {
+      "status": "PASS",
+      "evidence": "screenshots/08-composer-before-submit.png, screenshots/09-prompt-after-2s.png, screenshots/11-long-prompt-running-1s.png, screenshots/13-hover-new-session-tooltip.png",
+      "result": "A real lightweight prompt was pasted and submitted. The shell created/used the Untitled session, inserted the user turn, streamed a second long response while Turn 2 was open, and completed both turns using nvidia-nim/nvidia/nemotron-3.5-bolt-e4b."
+    },
+    "square_stop_cancel_control": {
+      "status": "FAIL",
+      "evidence": "screenshots/11-long-prompt-running-1s.png; rust/apps/dsh-gpui/src/main.rs lines 11986-12006 and 12041-12056; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs lines 755-765",
+      "result": "While Turn 2 was open and streaming, the integrated shell composer still showed only the disabled circular send arrow and no square stop control. The oracle-derived InputBar implementation contains stop logic, but the production shell uses a hand-written send row and does not integrate InputBar. Cancellation was therefore not runtime-validated. The generated stop-fill geometry is also not the oracle's rounded 10x10 square."
+    },
+    "thinking_rows": {
+      "status": "FAIL_STATIC_NOT_LIVE_VALIDATED",
+      "evidence": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 1208-1212; oracle packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+      "result": "The selected live model emitted no reasoning stream, so reasoning disclosure behavior was not live-validated. Static renderer parity is still failing: reasoning is plain 13px secondary text rather than the oracle Think disclosure row with icon, running spinner/state, expansion, collapsed preview, and markdown content."
+    },
+    "tool_activity_rows": {
+      "status": "FAIL_STATIC_AND_PARTIAL_RUNTIME",
+      "evidence": "screenshots/09-prompt-after-2s.png, screenshots/11-long-prompt-running-1s.png; rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 1213-1247",
+      "result": "The live model did not invoke a tool despite the shell-tool prompt (Turn 1 reported 0 tools), so rich tool rows were not live-validated. Runtime process/activity text and raw JSON metadata were visible. Static rendering remains hand-approximated plain text: process rows are one secondary text line and tool rows concatenate phase/name, raw args, raw result, and raw metadata rather than oracle disclosure/activity rows."
+    },
+    "stats_pills": {
+      "status": "FAIL_RUNTIME",
+      "evidence": "screenshots/09-prompt-after-2s.png, screenshots/13-hover-new-session-tooltip.png; rust/apps/dsh-gpui/src/main.rs lines 12058-12100",
+      "result": "No composer-dock Activity/Usage StatsPills were visible after completed turns or while streaming. Implementation hooks exist, but runtime projections/settings did not produce the oracle-visible pills."
+    },
+    "turn_usage_panel": {
+      "status": "PASS",
+      "evidence": "screenshots/09-prompt-after-2s.png, screenshots/10-turn-usage-panel.png, screenshots/13-hover-new-session-tooltip.png",
+      "result": "The completed-turn Usage pill appeared. Clicking Usage 32 tok opened a Turn usage panel with total 32 tok, provider/model, uncached input 26 tok, and output 6 tok. The second turn later showed Usage 2.3K tok."
+    },
+    "settings_interactions": {
+      "status": "FAIL",
+      "evidence": "screenshots/03-settings-click.png, screenshots/04-settings-after-dark-click.png, screenshots/05-settings-work-details-dropdown.png, screenshots/06-settings-after-work-details-selection.png, logs/interaction-attempts.log, /tmp/dsh16-runtime-project/settings.json",
+      "result": "The Settings modal opened and rows rendered, but clicking Dark produced no visual or durable change. Opening the Work details menu worked visually, but clicking Detailed left the button at Standard and did not mutate settings.json. Several row labels render as literal ellipses. rust/apps/dsh/src/desktop_settings.rs lines 33-53 expose only ui-settings-general.welcomeNoticeVersion, so ui-chat and other settings namespaces are absent from the desktop catalog."
+    },
+    "menus": {
+      "status": "FAIL",
+      "evidence": "screenshots/05-settings-work-details-dropdown.png, screenshots/06-settings-after-work-details-selection.png",
+      "result": "The Work details menu opened, but the popup was clipped at the right edge of the settings panel and the Detailed item overlapped/underlaid following rows; selecting Detailed did not apply."
+    },
+    "tooltips": {
+      "status": "FAIL_OR_NOT_OBSERVABLE",
+      "evidence": "screenshots/13-hover-new-session-tooltip.png",
+      "result": "A synthetic 1.4s hover over New Session produced no visible tooltip. This may partly reflect synthetic-hover limitations, but no positive runtime tooltip evidence exists."
+    },
+    "raw_transcript_json_leakage": {
+      "status": "FAIL",
+      "evidence": "screenshots/09-prompt-after-2s.png, screenshots/11-long-prompt-running-1s.png, screenshots/13-hover-new-session-tooltip.png; rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 1195-1207",
+      "result": "User mutation payloads, assistant request headers, running status JSON, and settled usage/timing JSON are rendered directly in the transcript. This is a major exact-parity defect."
+    },
+    "memory_rss": {
+      "status": "FAIL",
+      "evidence": "measurements/01-base-process-tree-rss.json, measurements/02-post-turn-process-tree-rss.json, measurements/03-final-before-shutdown-process-tree-rss.json",
+      "result": "Process tree was 178.25 MiB at baseline, 199.14 MiB after the first completed turn, and 211.73 MiB before shutdown. All exceed 150 MiB. These are dev-profile binaries and include a Node plugin bridge child; this is not a release-memory certification."
+    }
+  },
+  "live_validation": {
+    "credentials": "DEEPSEEK_API_KEY and NVIDIA_NIM_API_KEY were supplied only in the launch environment and were not logged or written.",
+    "validated_live": [
+      "native launch and backend readiness",
+      "preview acknowledgement durable mutation",
+      "session creation/composer admission",
+      "real model completion and streaming",
+      "turn usage footer and disclosure panel",
+      "terminal endpoint failure",
+      "settings interaction failure",
+      "process-tree RSS"
+    ],
+    "not_live_validated": [
+      "reasoning/thinking rows: selected nvidia-nim model emitted no reasoning stream",
+      "tool-specific rich rows: selected model did not invoke a tool despite the shell-tool prompt",
+      "actual cancellation behavior: no square stop control was exposed during streaming",
+      "native OS menu bars or pointer-native tooltip behavior beyond synthetic hover"
+    ]
+  },
+  "static_preservation_checks": {
+    "wasm_dependency_isolation": "PASS static: rust/crates/client/web/Cargo.toml keeps browser/WASM dependencies under cfg(target_arch=wasm32) and host/native dependencies under cfg(not(target_arch=wasm32)); no portable-pty in the WASM client graph.",
+    "wildcard_bind_rejection": "PASS static: rust/crates/host/src/lib.rs rejects unspecified/wildcard bind addresses.",
+    "tls_host_fence": "PASS static only: TLS configuration is loaded before host serving; no TLS runtime endpoint was exercised in this validation lane."
+  },
+  "residual_defects": [
+    "terminal/shells endpoint absent from desktop_remote endpoint registration; runtime HTTP 404",
+    "desktop settings catalog exposes only welcomeNoticeVersion; Appearance/Work details and other settings mutations do not persist or apply",
+    "settings labels render as literal ellipses in multiple rows",
+    "settings popup is clipped and selection does not apply",
+    "production composer bypasses oracle-derived InputBar and exposes no square stop/cancel control while running",
+    "transcript leaks raw mutation/request/status/usage JSON into user-visible rows",
+    "reasoning/process/tool rows remain hand-approximated plain text rather than exact oracle disclosure/activity rows",
+    "StatsPills absent at runtime despite implementation hooks",
+    "tooltip not observed during synthetic hover",
+    "process-tree RSS exceeds 150 MiB in dev-profile measurement",
+    "initial preview acknowledgement error appears before manual Continue succeeds"
+  ],
+  "artifact_files": {
+    "screenshots": "screenshots/01-native-gpui-initial.png through screenshots/13-hover-new-session-tooltip.png",
+    "logs": "logs/cargo-build-dsh-and-gpui.log, logs/cargo-build.exit, logs/dsh-gpui-runtime.log, logs/interaction-attempts.log, logs/measure-01.log, logs/measure-02.log, logs/measure-03-final.log, logs/shutdown.log, logs/build-artifact-facts.txt",
+    "measurements": "measurements/01-base-process-tree-rss.json, measurements/02-post-turn-process-tree-rss.json, measurements/03-final-before-shutdown-process-tree-rss.json"
+  }
+}

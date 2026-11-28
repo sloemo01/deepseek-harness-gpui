@@ -1,0 +1,80 @@
+   --> apps/dsh-gpui/src/resilience.rs:54:12
+    |
+ 53 | impl<T> BoundedResidentHistory<T> {
+    | --------------------------------- associated items in this implementation
+ 54 |     pub fn new(limits: ResidencyLimits) -> Self {
+    |            ^^^
+...
+ 72 |     pub fn push(&mut self, value: T, bytes: usize) {
+    |            ^^^^
+...
+ 91 |     pub fn clear(&mut self) {
+    |            ^^^^^
+...
+ 97 |     pub fn is_empty(&self) -> bool {
+    |            ^^^^^^^^
+...
+101 |     pub fn iter(&self) -> impl Iterator<Item = &T> {
+    |            ^^^^
+...
+105 |     pub fn len(&self) -> usize {
+    |            ^^^
+...
+109 |     pub fn resident_bytes(&self) -> usize {
+    |            ^^^^^^^^^^^^^^
+...
+113 |     pub fn max_item_bytes(&self) -> usize {
+    |            ^^^^^^^^^^^^^^
+...
+117 |     pub fn evicted(&self) -> EvictionStats {
+    |            ^^^^^^^
+
+warning: function `append_limited` is never used
+   --> apps/dsh-gpui/src/resilience.rs:124:8
+    |
+124 | pub fn append_limited(target: &mut String, input: &str, max_bytes: usize) -> bool {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `binding` is never used
+   --> apps/dsh-gpui/src/shortcuts.rs:184:4
+    |
+184 | fn binding(code: &str) -> ShortcutBinding {
+    |    ^^^^^^^
+
+warning: constant `MAX_COLS` is never used
+  --> apps/dsh-gpui/src/terminal.rs:28:11
+   |
+28 | pub const MAX_COLS: u16 = 256;
+   |           ^^^^^^^^
+
+warning: constant `MAX_ROWS` is never used
+  --> apps/dsh-gpui/src/terminal.rs:30:11
+   |
+30 | pub const MAX_ROWS: u16 = 128;
+   |           ^^^^^^^^
+
+warning: method `cursor` is never used
+   --> apps/dsh-gpui/src/terminal.rs:395:12
+    |
+251 | impl TerminalPresentation {
+    | ------------------------- method in this implementation
+...
+395 |     pub fn cursor(&self) -> (usize, usize, bool) {
+    |            ^^^^^^
+
+warning: methods `workspace_relative` and `exists` are never used
+   --> apps/dsh-gpui/src/workspace_files.rs:167:12
+    |
+ 62 | impl WorkspaceBackend {
+    | --------------------- methods in this implementation
+...
+167 |     pub fn workspace_relative(&self, path: &str) -> Option<String> {
+    |            ^^^^^^^^^^^^^^^^^^
+...
+401 |     pub fn exists(&self, workspace_path: &str) -> bool {
+    |            ^^^^^^
+
+warning: `dsh-gpui` (bin "dsh-gpui") generated 67 warnings (run `cargo fix --bin "dsh-gpui" -p dsh-gpui` to apply 19 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 36s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
