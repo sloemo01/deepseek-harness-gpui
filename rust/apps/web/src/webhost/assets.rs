@@ -21,6 +21,7 @@ use dsh_host_webserver::units::u007c::{
     IndexInjection, IndexInjectionPlacement, RegistrationGuard, WebAuthPolicy,
     WebAuthenticationRule, WebPeer, WebResourceRequest, WebServer, resource,
 };
+use dsh_prelude::async_trait;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -52,13 +53,14 @@ struct WebIndexRenderer {
     webserver: Arc<WebServer>,
 }
 
+#[async_trait]
 impl IndexRenderer<StaticPeer> for WebIndexRenderer {
-    fn render_index(
+    async fn render_index(
         &self,
         html: &str,
         peer: &StaticPeer,
     ) -> Result<String, dsh_prelude::anyhow::Error> {
-        Ok(self.webserver.render_index(html, &peer.0))
+        self.webserver.render_index(html, &peer.0).await
     }
 }
 
