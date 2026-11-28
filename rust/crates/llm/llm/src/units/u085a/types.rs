@@ -3,6 +3,15 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+// Compile-time dedup: types wire-identical to the canonical u085b data plane
+// are single-owned there and re-exported here only for legacy consumer paths.
+pub use crate::units::u085b::types::{
+    LlmConfigurableProvider, LlmModelBadge, LlmModelBadgeTone, LlmModelDiscoveryRequest,
+    LlmModelInfo, LlmModelReasoningInfo, LlmNativeAuth, LlmProviderInfo, LlmReasoningEffortInfo,
+    LocalizedText, ModelModality, ReplayEnvelope, ToolHistory, ToolHistoryUpdate, ToolSchema,
+    ToolUpdate,
+};
+
 /// Stable identity carried by one message across inbox, log, and model-request boundaries.
 pub type MessageId = String;
 /// Correlates a model-issued tool call with its result.
@@ -326,71 +335,6 @@ pub struct LlmImageRequestPrice {
     pub text: String,
 }
 
-/// Display metadata for one registered provider route.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct LlmProviderInfo {
-    pub id: String,
-    pub name: String,
-}
-
-/// Provider model modality.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[serde(rename_all = "lowercase")]
-pub enum ModelModality {
-    Text,
-    Image,
-}
-
-impl ModelModality {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Text => "text",
-            Self::Image => "image",
-        }
-    }
-}
-
-/// Authentication a provider route performs without a credential reference.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub struct LlmNativeAuth {
-    pub env: Vec<String>,
-    pub oauth: bool,
-}
-
-/// One provider route an adapter plugin can activate through configuration.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct LlmConfigurableProvider {
-    pub provider: String,
-    pub display_name: String,
-    pub settings_ns: String,
-    pub settings_path: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub declared: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none", rename = "defaultBaseURL")]
-    pub default_base_url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", rename = "baseURLEnv")]
-    pub base_url_env: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub native_auth: Option<LlmNativeAuth>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
-
-/// Draft endpoint interrogation.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct LlmModelDiscoveryRequest {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub provider: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", rename = "baseURL")]
-    pub base_url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub api: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub api_key: Option<String>,
-}
-
 /// One model an endpoint reports about itself.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -404,44 +348,6 @@ pub struct LlmDiscoveredModel {
     pub max_tokens: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input_modalities: Option<Vec<ModelModality>>,
-}
-
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum LlmModelBadgeTone {
-    Neutral,
-    Info,
-    Success,
-    Warning,
-}
-
-/// Localized text: either one literal or a lowercase-language map requiring `en`.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(untagged)]
-pub enum LocalizedText {
-    Literal(String),
-    Map(std::collections::BTreeMap<String, String>),
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub struct LlmModelBadge {
-    pub text: LocalizedText,
-    pub tone: LlmModelBadgeTone,
-}
-
-/// One adapter-discovered model.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct LlmModelInfo {
-    pub provider: String,
-    pub id: String,
-    pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub input_modalities: Option<Vec<ModelModality>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub badge: Option<LlmModelBadge>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -472,41 +378,9 @@ pub enum ImageBudgetRepresentation {
     Base64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub struct LlmReasoningEffortInfo {
-    pub id: ReasoningEffortId,
-    pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct LlmModelReasoningInfo {
-    pub efforts: Vec<LlmReasoningEffortInfo>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub default_effort: Option<ReasoningEffortId>,
-}
-
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename = "in-history")]
 pub struct SystemPromptUpdateInHistory;
-
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum ToolUpdate {
-    InHistory,
-    AdditionOnly,
-}
-
-impl ToolUpdate {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::InHistory => "in-history",
-            Self::AdditionOnly => "addition-only",
-        }
-    }
-}
 
 /// Exact-route model metadata resolved by its owning adapter.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -531,14 +405,6 @@ pub struct LlmResolvedModelInfo {
     pub system_prompt_update: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_update: Option<ToolUpdate>,
-}
-
-/// Adapter-private replay state.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub struct ReplayEnvelope {
-    pub response: Value,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub blocks: Option<Vec<Value>>,
 }
 
 /// Raw streaming protocol emitted by adapters.
@@ -590,27 +456,3 @@ impl StreamChunk {
     }
 }
 
-/// JSON-schema description of a tool, as sent to the model.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolSchema {
-    #[serde(skip_serializing_if = "Option::is_none", rename = "deferLoading")]
-    pub defer_loading: Option<bool>,
-    pub name: String,
-    pub description: String,
-    pub parameters: serde_json::Map<String, Value>,
-}
-
-/// Ordered tool history since the last declaration reset.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-pub struct ToolHistory {
-    pub tools: Vec<ToolSchema>,
-    pub updates: Vec<ToolHistoryUpdate>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolHistoryUpdate {
-    pub message_id: MessageId,
-    pub additions: Vec<ToolSchema>,
-}
