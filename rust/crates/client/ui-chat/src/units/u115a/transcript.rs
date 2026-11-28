@@ -14,7 +14,7 @@ use dsh_client_ui_conversation::units::u117a::records::{
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{App, Window};
 use dsh_ui_prelude::locale::Catalog;
-use dsh_ui_prelude::{ActiveTheme, Locale, div, gpui, px};
+use dsh_ui_prelude::{ActiveTheme, Locale, div, gpui, icon, px};
 
 use crate::browser::{
     BrowserAssistantBlock, BrowserSurfaceRow, BrowserToolCall, BrowserTranscriptRow,
@@ -25,10 +25,12 @@ use super::compaction_preview::{CompactionInteractionState, render_compaction_it
 use super::format::RunDurationPart;
 use super::l10n::t;
 use super::locale::t as locale_t;
+use super::markdown_view::markdown_document;
 use super::model::{
-    AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode, TurnTailChatData,
+    AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode, ProcessActivity,
+    TurnTailChatData,
 };
-use super::process::{process_title, running_title, summarize};
+use super::process::{activity, process_title, running_title, summarize};
 use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
@@ -61,12 +63,14 @@ pub enum Row {
     Reasoning {
         seq: u64,
         text: String,
+        language: String,
     },
     Process {
         seq: u64,
         title: String,
         running: Option<String>,
         calls: usize,
+        activity: ProcessActivity,
     },
     Tool {
         seq: u64,
@@ -200,18 +204,29 @@ impl<'a> Group<'a> {
             title: process_title(&summary, lang),
             running: running_title(&summary, lang),
             calls: self.calls.len(),
+            activity: summary
+                .running
+                .or_else(|| summary.counts.first().map(|count| count.kind))
+                .unwrap_or(ProcessActivity::Tools),
         });
         self.calls.clear();
         self.contexts = 0;
     }
 }
 
-fn push_blocks(rows: &mut Vec<Row>, seq: u64, blocks: &[AssistantBlock], streaming: bool) {
+fn push_blocks(
+    rows: &mut Vec<Row>,
+    seq: u64,
+    blocks: &[AssistantBlock],
+    streaming: bool,
+    lang: &str,
+) {
     for b in blocks {
         match b {
             AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
                 seq,
                 text: r.clone(),
+                language: lang.to_owned(),
             }),
             AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
                 seq,
@@ -246,7 +261,7 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
                 if has_prose {
                     group.flush(&mut out, lang);
                 }
-                push_blocks(&mut out, seq, blocks, false);
+                push_blocks(&mut out, seq, blocks, false, lang);
             }
             other => {
                 group.flush(&mut out, lang);
@@ -347,7 +362,7 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
     }
     group.flush(&mut out, lang);
     if let Some(p) = &snapshot.streaming {
-        push_blocks(&mut out, u64::MAX, &p.blocks, true);
+        push_blocks(&mut out, u64::MAX, &p.blocks, true, lang);
     }
     out
 }
@@ -502,6 +517,7 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                         out(Row::Reasoning {
                             seq: browser_seq(row.anchor_seq),
                             text: text.clone(),
+                            language: lang.to_owned(),
                         });
                     }
                     _ => {}
@@ -517,13 +533,11 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
             }
         }
         BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
-        BrowserTranscriptRow::Turn(row) => out(Row::Notice {
-            seq: browser_seq(row.anchor_seq),
-            text: format!(
-                "Turn {} · {} · {} tools · {} messages",
-                row.turn, row.status, row.tool_call_count, row.message_count
-            ),
-        }),
+        // Turn chrome is composed by the shell from exact turn evidence so it
+        // can coalesce open/holding/closed states without emitting a second
+        // footer from the lossless row mirror. Browser SSR renders this row
+        // directly through `leptos::turn_component_locale`.
+        BrowserTranscriptRow::Turn(_) => {}
         BrowserTranscriptRow::Surface(row) => {
             let seq = browser_seq(row.seq);
             match row.kind.as_str() {
@@ -866,9 +880,8 @@ pub fn row_resident_bytes(row: &Row) -> usize {
         Row::Assistant { text, metadata, .. } => {
             text.len() + metadata.as_ref().map_or(0, String::len)
         }
-        Row::Reasoning { text, .. } | Row::Notice { text, .. } | Row::Error { text, .. } => {
-            text.len()
-        }
+        Row::Reasoning { text, language, .. } => text.len() + language.len(),
+        Row::Notice { text, .. } | Row::Error { text, .. } => text.len(),
         Row::Process { title, running, .. } => {
             title.len() + running.as_ref().map_or(0, String::len)
         }
@@ -1144,8 +1157,26 @@ pub fn retain_rows_tail_within(rows: &mut Vec<Row>, max_items: usize, max_bytes:
     }
 }
 
-/// Render one row with the chat column geometry (16px gaps, 12px bubble padding).
-/// Interactive turn tails require the shell-owned interaction state.
+fn process_icon(activity_kind: ProcessActivity) -> &'static str {
+    match activity_kind {
+        ProcessActivity::Read | ProcessActivity::ReadImage | ProcessActivity::WebFetch => {
+            "browse-outline"
+        }
+        ProcessActivity::Search => "search-outline",
+        ProcessActivity::Write | ProcessActivity::Edit => "edit-outline",
+        ProcessActivity::Commands => "api-outline",
+        ProcessActivity::Code => "code-outline",
+        ProcessActivity::WebSearch => "globe-outline",
+        ProcessActivity::Subagents => "agent-preset-outline",
+        ProcessActivity::Plan => "plan-outline",
+        ProcessActivity::Questions => "question-outline",
+        ProcessActivity::Context => "context-injection-outline",
+        ProcessActivity::Tools => "sparkle",
+    }
+}
+
+/// Render one row with the oracle transcript geometry. Interactive turn tails
+/// require the shell-owned interaction state.
 pub fn render_row(
     row: &Row,
     interaction: Option<&TurnTailInteraction>,
@@ -1172,32 +1203,69 @@ pub fn render_row(
         }
         Row::User {
             text, attachments, ..
-        } => div()
-            .flex()
-            .justify_end()
-            .child(
-                div()
-                    .max_w(px(560.))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(px(dsh_ui_prelude::metrics::radius::XL))
-                    .bg(c.alias_card_fill)
-                    .text_color(c.alias_label_primary)
-                    .child(text.clone())
-                    .children(attachments.iter().map(|attachment| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(c.alias_label_secondary)
-                            .child(attachment.clone())
-                    })),
-            )
-            .into_any_element(),
+        } => {
+            let mut stack = div()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(8.0))
+                .max_w(px(525.0));
+            if !attachments.is_empty() {
+                stack = stack.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .justify_end()
+                        .gap(px(8.0))
+                        .children(attachments.iter().map(|attachment| {
+                            div()
+                                .w(px(240.0))
+                                .min_h(px(64.0))
+                                .px(px(12.0))
+                                .py(px(8.0))
+                                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+                                .border(px(0.5))
+                                .border_color(c.alias_border_l2)
+                                .bg(c.specific_input_major)
+                                .text_size(px(14.0))
+                                .line_height(px(22.0))
+                                .text_color(c.alias_label_primary)
+                                .child(attachment.clone())
+                        })),
+                );
+            }
+            if !text.is_empty() {
+                stack = stack.child(
+                    div()
+                        .max_w_full()
+                        .px(px(16.0))
+                        .py(px(10.0))
+                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+                        .bg(c.specific_bubble)
+                        .text_color(c.alias_label_primary)
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .child(text.clone()),
+                );
+            }
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(6.0))
+                .child(stack)
+                .into_any_element()
+        }
         Row::Assistant { text, metadata, .. } => div()
             .flex()
             .flex_col()
-            .gap(px(4.))
+            .gap(px(16.0))
+            .min_w_0()
             .text_color(c.alias_label_primary)
-            .child(text.clone())
+            .text_size(px(14.0))
+            .line_height(px(24.0))
+            .child(markdown_document(text, None, cx))
             .children(metadata.iter().map(|metadata| {
                 div()
                     .text_size(px(11.))
@@ -1205,47 +1273,87 @@ pub fn render_row(
                     .child(metadata.clone())
             }))
             .into_any_element(),
-        Row::Reasoning { text, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
-            .child(text.clone())
-            .into_any_element(),
-        Row::Process { title, running, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
-            .child(running.clone().unwrap_or_else(|| title.clone()))
+        Row::Reasoning { text, language, .. } => {
+            let preview = text
+                .lines()
+                .next()
+                .unwrap_or("")
+                .chars()
+                .take(160)
+                .collect::<String>();
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(6.0))
+                .h(px(24.0))
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .text_color(c.alias_label_secondary)
+                .child(icon("think-outline").size(14.0))
+                .child(t(language, "message.think", &[]))
+                .child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_color(c.alias_label_tertiary)
+                        .child(preview),
+                )
+                .into_any_element()
+        }
+        Row::Process {
+            title,
+            running,
+            activity: process_activity,
+            ..
+        } => div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(6.0))
+            .h(px(24.0))
+            .text_size(px(14.0))
+            .line_height(px(24.0))
+            .text_color(if running.is_some() {
+                c.alias_label_deep_diving
+            } else {
+                c.alias_label_tertiary
+            })
+            .child(icon(process_icon(*process_activity)).size(14.0))
+            .child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(running.clone().unwrap_or_else(|| title.clone())),
+            )
             .into_any_element(),
         Row::Tool {
             name,
             phase,
             depth,
-            args_raw,
-            result_text,
             is_error,
-            metadata,
             ..
-        } => {
-            let mut lines = vec![format!("{} · {}", phase, name)];
-            if !args_raw.is_empty() {
-                lines.push(format!("args: {args_raw}"));
-            }
-            if !result_text.is_empty() {
-                lines.push(result_text.clone());
-            }
-            if let Some(metadata) = metadata {
-                lines.push(metadata.clone());
-            }
-            div()
-                .pl(px((*depth as f32) * 16.))
-                .text_size(px(13.))
-                .text_color(if *is_error {
-                    c.alias_state_warn_primary
-                } else {
-                    c.alias_label_secondary
-                })
-                .child(lines.join("\n"))
-                .into_any_element()
-        }
+        } => div()
+            .pl(px((*depth as f32) * 16.0 + 22.0))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(6.0))
+            .h(px(24.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(if *is_error {
+                c.alias_state_error_primary
+            } else {
+                c.alias_label_secondary
+            })
+            .child(icon(process_icon(activity(name))).size(14.0))
+            .child(format!("{phase} · {name}"))
+            .into_any_element(),
         Row::Command {
             title,
             summary,
@@ -1255,8 +1363,10 @@ pub fn render_row(
         } => render_command_status_row(title, summary, state, body.as_deref(), cx),
         Row::Compaction { .. } => render_compaction_row(row, None, cx),
         Row::Notice { text, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
+            .py(px(2.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(c.alias_label_tertiary)
             .child(text.clone())
             .into_any_element(),
         Row::RunningStatus {
@@ -1267,9 +1377,14 @@ pub fn render_row(
         Row::TurnStatus {
             label, duration, ..
         } => {
+            let mut duration_font =
+                dsh_ui_prelude::gpui::font(cx.theme().typography.code_family.clone());
+            duration_font.features =
+                dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
             let mut content = div()
                 .flex()
                 .flex_row()
+                .items_center()
                 .min_w_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
@@ -1278,27 +1393,28 @@ pub fn render_row(
             for part in duration {
                 let fragment = div().child(part.text.clone());
                 content = content.child(if part.numeric {
-                    fragment
-                        .font_family("ui-monospace, SFMono-Regular, Menlo, Consolas, monospace")
-                        .into_any_element()
+                    fragment.font(duration_font.clone()).into_any_element()
                 } else {
                     fragment.into_any_element()
                 });
             }
             div()
-                .h(px(33.))
-                .pb(px(8.))
+                .w_full()
+                .h(px(33.0))
+                .pb(px(8.0))
                 .border_b(px(0.5))
                 .border_color(c.alias_border_l2)
-                .text_size(px(13.))
-                .line_height(px(24.))
+                .text_size(px(14.0))
+                .line_height(px(24.0))
                 .text_color(c.alias_label_tertiary)
                 .child(content)
                 .into_any_element()
         }
         Row::Error { text, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_state_warn_primary)
+            .py(px(2.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(c.alias_state_error_primary)
             .child(text.clone())
             .into_any_element(),
     }
@@ -1606,6 +1722,20 @@ mod tests {
         assert!(matches!(&r[2], Row::Assistant { text, .. } if text == "done"));
     }
 
+    #[test]
+    fn reasoning_rows_retain_the_projection_language_for_rendered_chrome() {
+        let assembled = ConversationAssembler::load([ev(
+            1,
+            "assistant/message",
+            json!({"turn": 1, "step": 1, "message": {"id": "a1", "content": [{"type": "reasoning", "text": "思考"}]}}),
+        )]);
+        let projected = rows(&assembled.snapshot(), "zh");
+        assert!(
+            matches!(&projected[0], Row::Reasoning { language, .. } if language == "zh"),
+            "reasoning row did not retain zh: {projected:?}"
+        );
+    }
+
     fn browser_user_row(seq: f64, text: &str) -> BrowserTranscriptRow {
         BrowserTranscriptRow::Surface(BrowserSurfaceRow {
             key: format!("user:{seq}"),
@@ -1629,6 +1759,7 @@ mod tests {
             running: false,
             revision: 32,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         let rows = browser_rows_tail_within(&snapshot, "en", 64 * 1024, 5, usize::MAX);
         let texts: Vec<&str> = rows

@@ -353,19 +353,20 @@ pub fn render_turn_process_footer(
         .flex_row()
         .items_center()
         .h_full()
-        .gap(px(6.0))
         .text_size(px(14.0))
         .line_height(px(24.0))
         .text_color(p.alias_label_tertiary)
         .child(label);
     if content.can_collapse {
         row = row.child(
-            icon(if open {
-                "chevron-down-outline"
-            } else {
-                "chevron-right-outline"
-            })
-            .size(14.0),
+            div().ml(px(4.0)).flex_none().child(
+                icon(if open {
+                    "chevron-down-outline"
+                } else {
+                    "chevron-right-outline"
+                })
+                .size(14.0),
+            ),
         );
     }
     let row: AnyElement = if content.can_collapse {
