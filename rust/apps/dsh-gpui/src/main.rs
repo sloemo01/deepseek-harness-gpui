@@ -210,7 +210,8 @@ use dsh_client_ui_sidebar_files::units::u162a::{
     EntryKind as FileEntryKind, FilesController, FilesNavigatorView, WorkspaceEntry, files_copy,
 };
 use dsh_client_ui_sidebar_right::units::u161a::{
-    SidebarRightController, SidebarRightLayout, SidebarRightView, SidebarTabState, close_tab,
+    SidebarPaneKind, SidebarPaneState, SidebarRightController, SidebarRightLayout,
+    SidebarRightView, SidebarTabState, clamp_floating_position, clamp_split_ratio, close_tab,
     occurrence_key, open_tab, sidebar_copy,
 };
 use dsh_client_ui_sidebar_terminal::units::u168c::{
@@ -257,9 +258,9 @@ use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
     self, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity, ExternalPaths,
     FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent, ListAlignment,
-    ListState, MouseButton, MouseMoveEvent, ScrollHandle, SharedString, Subscription, Task, Timer,
-    Window, actions, anchored, deferred, div, linear_color_stop, linear_gradient, point,
-    prelude::*, px, relative,
+    ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollHandle,
+    SharedString, Subscription, Task, Timer, Window, actions, anchored, deferred, div,
+    linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
 use dsh_ui_prelude::layout::{self, SidebarPresentation};
 use dsh_ui_prelude::locale::ns;
@@ -847,6 +848,7 @@ const GUIDE_FILES_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0
 
 /// Oracle `GuideArtworkBrowser`, converted as SVG bytes rather than redrawn with native shapes.
 const GUIDE_BROWSER_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.9995 28.1465C23.6034 28.1465 28.1461 23.6038 28.1461 18C28.1461 12.3963 23.6034 7.85352 17.9995 7.85352C12.3958 7.85352 7.85303 12.3963 7.85303 18C7.85303 23.6038 12.3958 28.1465 17.9995 28.1465Z" stroke="#539CFA" stroke-width="2"/><path d="M8.57764 18H27.4211" stroke="#539CFA" stroke-width="2" stroke-linecap="square"/><path d="M17.999 28.1467C20.0576 28.1467 21.6228 23.6039 21.6228 18C21.6228 12.3963 20.0576 7.85352 17.999 7.85352" stroke="#539CFA" stroke-width="2"/><path d="M17.9992 28.1467C15.9407 28.1467 14.3755 23.6039 14.3755 18C14.3755 12.3963 15.9407 7.85352 17.9992 7.85352" stroke="#539CFA" stroke-width="2"/></svg>"##;
+const GUIDE_MORE_ARTWORK_SVG: &str = r##"<svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="#A6B2C7" stroke-width="1.38181"><path d="M5.45873 5.04102H7.90157C8.57615 5.04102 9.123 5.58787 9.123 6.26244V8.70528C9.123 9.37986 8.57615 9.92671 7.90157 9.92671H5.45873C4.78415 9.92671 4.2373 9.37986 4.2373 8.70528V6.26244C4.2373 5.58787 4.78415 5.04102 5.45873 5.04102Z"/><path d="M5.45873 12.9805H7.90157C8.57615 12.9805 9.123 13.5273 9.123 14.2019V16.6447C9.123 17.3193 8.57615 17.8662 7.90157 17.8662H5.45873C4.78415 17.8662 4.2373 17.3193 4.2373 16.6447V14.2019C4.2373 13.5273 4.78415 12.9805 5.45873 12.9805Z"/><path d="M13.3992 12.9805H15.842C16.5166 12.9805 17.0634 13.5273 17.0634 14.2019V16.6447C17.0634 17.3193 16.5166 17.8662 15.842 17.8662H13.3992C12.7246 17.8662 12.1777 17.3193 12.1777 16.6447V14.2019C12.1777 13.5273 12.7246 12.9805 13.3992 12.9805Z"/><path d="M15.0692 3.86523V6.91879M15.0692 6.91879V9.97235M15.0692 6.91879H12.0156M15.0692 6.91879H18.1227"/></svg>"##;
 
 /// Shell choices are Host-provided wire data displayed in one transient menu.
 /// The count and complete retained text stay bounded even if a malformed Host
@@ -2578,6 +2580,28 @@ enum SidebarPanelActionsOccupant {
 const MANUAL_FILE_WORKSPACE_KEY: &str = "manual";
 const UNRESOLVED_FILE_WORKSPACE_KEY: &str = "unresolved";
 
+#[derive(Clone, Debug)]
+struct RightFloatDrag {
+    pane_id: String,
+    origin_x: f32,
+    origin_y: f32,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    resize: bool,
+}
+
+#[derive(Clone, Debug)]
+struct RightTabDrag {
+    key: String,
+    pane_id: String,
+    origin_x: f32,
+    origin_y: f32,
+    x: f32,
+    y: f32,
+}
+
 struct HarnessShell {
     sidebar_open: bool,
     sidebar_state: SidebarState,
@@ -2689,6 +2713,10 @@ struct HarnessShell {
     action_cards_enabled: bool,
     sidebar_width: f32,
     sidebar_drag: Option<(f32, f32)>,
+    right_split_drag: Option<(f32, f32)>,
+    right_float_drag: Option<RightFloatDrag>,
+    right_tab_drag: Option<RightTabDrag>,
+    right_strip_scrolls: HashMap<String, ScrollHandle>,
     last_viewport: f32,
     composer: Entity<ComposerInput>,
     composer_stats_open: ComposerStatsOpen,
@@ -3892,6 +3920,10 @@ impl HarnessShell {
             action_cards_enabled: false,
             sidebar_width: layout::SIDEBAR_DEFAULT,
             sidebar_drag: None,
+            right_split_drag: None,
+            right_float_drag: None,
+            right_tab_drag: None,
+            right_strip_scrolls: HashMap::new(),
             last_viewport: f32::from(window.viewport_size().width),
             composer,
             composer_stats_open: ComposerStatsOpen::default(),
@@ -7519,6 +7551,14 @@ impl HarnessShell {
         self.start_session_with_options(Some("cordis".to_owned()), Some(prompt.to_owned()), cx);
     }
 
+    fn start_rightbar_creator_draft(&mut self, cx: &mut Context<Self>) {
+        let prompt = entry_customization::creator_prompt(
+            EntryRegion::Rightbar,
+            cx.global::<Catalog>().locale(),
+        );
+        self.start_session_with_options(Some("cordis".to_owned()), Some(prompt.to_owned()), cx);
+    }
+
     /// Shared workspace-session starter. `draft_prompt` models
     /// `startSession(undefined, { prompt, whenDraftExists: 'append' })`: the
     /// current text is retained and the localized Creator instructions are
@@ -8924,14 +8964,38 @@ impl HarnessShell {
             })
     }
 
-    fn active_terminal(&mut self) -> Option<(String, Arc<TerminalView>)> {
-        let tab = self.active_right_tab()?;
+    fn right_pane(&self, pane_id: &str) -> Option<SidebarPaneState> {
+        if self.terminal_sidebar.layout.primary.id == pane_id {
+            return Some(self.terminal_sidebar.layout.primary.clone());
+        }
+        if let Some(secondary) = &self.terminal_sidebar.layout.secondary
+            && secondary.id == pane_id
+        {
+            return Some(secondary.clone());
+        }
+        self.terminal_sidebar.layout.floating.get(pane_id).cloned()
+    }
+
+    fn right_tab_in_pane(&self, pane: &SidebarPaneState) -> Option<SidebarTabState> {
+        pane.active
+            .as_deref()
+            .and_then(|key| pane.tabs.iter().find(|tab| occurrence_key(tab) == key))
+            .cloned()
+    }
+
+    fn terminal_for_key(&mut self, key: &str) -> Option<(String, Arc<TerminalView>)> {
+        let tab = self.right_tab(key)?;
         if tab.id != "terminal" && tab.page != "terminal" {
             return None;
         }
+        let view = self.ensure_terminal_view(key)?;
+        Some((key.to_owned(), view))
+    }
+
+    fn active_terminal(&mut self) -> Option<(String, Arc<TerminalView>)> {
+        let tab = self.active_right_tab()?;
         let key = occurrence_key(&tab);
-        let view = self.ensure_terminal_view(&key)?;
-        Some((key, view))
+        self.terminal_for_key(&key)
     }
 
     fn open_dock_page(&mut self, kind: &str, title: String) -> String {
@@ -9954,6 +10018,8 @@ impl HarnessShell {
         root.child(content)
     }
 
+    /// Complete right-dock surface: simultaneous docked panes, the oracle's
+    /// zero-layout-room split divider, and floating panes layered above it.
     fn terminal_sidebar(
         &mut self,
         width: f32,
@@ -9961,11 +10027,284 @@ impl HarnessShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let layout = self.terminal_sidebar.layout.clone();
+        let ratio = clamp_split_ratio(layout.split_ratio);
+        let has_secondary = layout.secondary.is_some();
+        let primary_width = if has_secondary {
+            (width * ratio).max(1.0)
+        } else {
+            width
+        };
+        let secondary_width = if has_secondary {
+            (width - primary_width).max(1.0)
+        } else {
+            0.0
+        };
+        let chrome_in_primary = !has_secondary;
+        let viewport_width = f32::from(window.viewport_size().width);
+        let viewport_height = f32::from(window.viewport_size().height);
+        let surface_left = viewport_width - width;
+        let p = cx.theme().palette;
+        let mut surface = div()
+            .id("right-dock-surface")
+            .relative()
+            .flex()
+            .flex_none()
+            .w(px(width))
+            .h_full()
+            .text_color(p.alias_label_primary);
+        let primary = self.terminal_pane(
+            &layout.primary.id,
+            primary_width,
+            height,
+            chrome_in_primary,
+            false,
+            window,
+            cx,
+        );
+        let mut docked = div().flex().flex_row().flex_1().min_w_0().h_full().child(
+            div()
+                .flex_none()
+                .w(px(primary_width))
+                .h_full()
+                .child(primary),
+        );
+        if let Some(secondary) = layout.secondary.clone() {
+            let drag_width = width;
+            let divider_hit = div()
+                .id("right-dock-split-divider-hit")
+                .absolute()
+                .left(px(-4.0))
+                .top_0()
+                .bottom_0()
+                .w(px(8.0))
+                .cursor(CursorStyle::ResizeLeftRight)
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                        this.right_split_drag = Some((
+                            f32::from(event.position.x),
+                            this.terminal_sidebar.layout.split_ratio,
+                        ));
+                        let _ = drag_width;
+                        cx.stop_propagation();
+                    }),
+                );
+            docked = docked
+                .child(
+                    div()
+                        .id("right-dock-split-divider")
+                        .relative()
+                        .flex_none()
+                        .w(px(0.0))
+                        .h_full()
+                        .child(
+                            div()
+                                .absolute()
+                                .left(px(-0.25))
+                                .top_0()
+                                .bottom_0()
+                                .w(px(0.5))
+                                .bg(p.alias_border_l4),
+                        )
+                        .child(divider_hit),
+                )
+                .child(div().flex_none().w(px(secondary_width)).h_full().child(
+                    self.terminal_pane(
+                        &secondary.id,
+                        secondary_width,
+                        height,
+                        true,
+                        false,
+                        window,
+                        cx,
+                    ),
+                ));
+        }
+        surface = surface.child(docked);
+
+        let mut floating: Vec<_> = layout.floating.values().cloned().collect();
+        floating.sort_by_key(|pane| pane.z);
+        for pane in floating {
+            let raw_x = pane.x.unwrap_or(72.0);
+            let raw_y = pane.y.unwrap_or(72.0);
+            let pane_width = pane.width.max(220.0);
+            let pane_height = pane.height.unwrap_or(300.0).max(140.0);
+            let (clamped_x, clamped_y) = clamp_floating_position(
+                raw_x,
+                raw_y,
+                pane_width,
+                pane_height,
+                viewport_width,
+                viewport_height,
+            );
+            let local_x = clamped_x - surface_left;
+            let pane_id = pane.id.clone();
+            let move_state = RightFloatDrag {
+                pane_id: pane_id.clone(),
+                origin_x: 0.0,
+                origin_y: 0.0,
+                x: clamped_x,
+                y: clamped_y,
+                width: pane_width,
+                height: pane_height,
+                resize: false,
+            };
+            let resize_state = RightFloatDrag {
+                resize: true,
+                ..move_state.clone()
+            };
+            let dock_pane_id = pane_id.clone();
+            let close_pane_id = pane_id.clone();
+            let raise_pane_id = pane_id.clone();
+            let body =
+                self.terminal_pane(&pane.id, pane_width, pane_height, false, true, window, cx);
+            surface = surface.child(
+                div()
+                    .id(SharedString::from(format!("right-float-{pane_id}")))
+                    .absolute()
+                    .left(px(local_x))
+                    .top(px(clamped_y))
+                    .w(px(pane_width))
+                    .h(px(pane_height))
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .rounded(px(radius::LG))
+                    .border(px(0.5))
+                    .border_color(p.alias_border_l2)
+                    .bg(p.alias_bg_layer_2)
+                    .shadow_lg()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            let _ = this.terminal_sidebar.raise_floating(&raise_pane_id);
+                            cx.notify();
+                        }),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("right-float-grip-{pane_id}")))
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .right_0()
+                            .h(px(38.0))
+                            .cursor(CursorStyle::OpenHand)
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                                    let mut drag = move_state.clone();
+                                    drag.origin_x = f32::from(event.position.x);
+                                    drag.origin_y = f32::from(event.position.y);
+                                    this.right_float_drag = Some(drag);
+                                    cx.stop_propagation();
+                                }),
+                            ),
+                    )
+                    .child(body)
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("right-float-dock-{pane_id}")))
+                            .absolute()
+                            .top(px(14.0))
+                            .right(px(34.0))
+                            .size(px(28.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(6.0))
+                            .cursor_pointer()
+                            .text_color(p.alias_label_secondary)
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let _ = this.terminal_sidebar.dock(&dock_pane_id);
+                                cx.stop_propagation();
+                                cx.notify();
+                            }))
+                            .child(icon("panel-left-outline").size(15.0)),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("right-float-close-{pane_id}")))
+                            .absolute()
+                            .top(px(14.0))
+                            .right(px(6.0))
+                            .size(px(28.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(6.0))
+                            .cursor_pointer()
+                            .text_color(p.alias_label_secondary)
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(pane) =
+                                    this.terminal_sidebar.layout.floating.get(&close_pane_id)
+                                    && let Some(active) = pane.active.clone()
+                                {
+                                    this.close_terminal_tab(&active);
+                                }
+                                cx.stop_propagation();
+                                cx.notify();
+                            }))
+                            .child(icon("close-outline").size(15.0)),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("right-float-resize-{pane_id}")))
+                            .absolute()
+                            .right_0()
+                            .bottom_0()
+                            .size(px(20.0))
+                            .cursor(CursorStyle::ResizeUpRightDownLeft)
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                                    let mut drag = resize_state.clone();
+                                    drag.origin_x = f32::from(event.position.x);
+                                    drag.origin_y = f32::from(event.position.y);
+                                    this.right_float_drag = Some(drag);
+                                    cx.stop_propagation();
+                                }),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .right(px(4.0))
+                                    .bottom(px(4.0))
+                                    .w(px(8.0))
+                                    .h(px(8.0))
+                                    .border_r(px(1.5))
+                                    .border_b(px(1.5))
+                                    .border_color(p.alias_label_caption)
+                                    .rounded_br(px(4.0))
+                                    .opacity(0.75),
+                            ),
+                    ),
+            );
+        }
+        surface
+    }
+
+    fn terminal_pane(
+        &mut self,
+        pane_id: &str,
+        width: f32,
+        height: f32,
+        chrome: bool,
+        floating: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let pane = self
+            .right_pane(pane_id)
+            .unwrap_or_else(|| SidebarPaneState::new(pane_id, SidebarPaneKind::Primary));
         let theme = cx.theme();
         let p = theme.palette;
         let title = terminal_copy(cx, "title", &[]);
         let new_label = terminal_copy(cx, "new", &[]);
-        let active_tab = self.active_right_tab();
+        let active_tab = self.right_tab_in_pane(&pane);
         let active_tab_key = active_tab.as_ref().map(occurrence_key);
         let active_tab_kind = active_tab.as_ref().map(|tab| tab.id.clone());
         let body_height = (height - 38.0).max(80.0);
@@ -9977,46 +10316,49 @@ impl HarnessShell {
             self.theme_snapshot.font_families.get(FontRole::Terminal),
             "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
         );
-        let active = self.active_terminal().map(|(key, view)| {
-            let session = self.terminal_sidebar.session_id.clone();
-            let host_state = view.state.get_snapshot();
-            let cache_key = (session.clone(), key.clone());
-            let scroll = self
-                .terminal_scrolls
-                .entry((session, key.clone()))
-                .or_insert_with(ScrollHandle::new)
-                .clone();
-            let scroll_top = -f32::from(scroll.offset().y);
-            let scroll_bottom = f32::from(scroll.max_offset().height);
-            let presentation = self.terminal_presentations.entry(cache_key).or_default();
-            presentation.mount(&view);
-            presentation.observe_scroll(scroll_top, scroll_bottom);
-            presentation.apply_render(view.as_ref(), &host_state);
-            let projected = presentation.view_state(&host_state);
-            if projected.writable
-                && let Some((cols, rows)) = fit_grid(
-                    width - 16.0,
-                    body_height,
-                    terminal_cell_width,
-                    terminal_line_height,
-                    projected.max_cols,
-                    projected.max_rows,
-                )
-                && (projected.cols != cols || projected.rows != rows)
-                && presentation.resize_pending() != Some((cols as usize, rows as usize))
-            {
-                presentation.resize_host(cols as usize, rows as usize);
-                view.resize(cols as usize, rows as usize);
-            }
-            let projected = presentation.view_state(&host_state);
-            let cursor = (
-                projected.styled_screen.cursor_row,
-                projected.styled_screen.cursor_col,
-                projected.styled_screen.cursor_hidden,
-            );
-            let follow = presentation.follows_scroll_bottom();
-            (key, view, projected, cursor, scroll, follow)
-        });
+        let active = active_tab_key
+            .as_deref()
+            .and_then(|key| self.terminal_for_key(key))
+            .map(|(key, view)| {
+                let session = self.terminal_sidebar.session_id.clone();
+                let host_state = view.state.get_snapshot();
+                let cache_key = (session.clone(), key.clone());
+                let scroll = self
+                    .terminal_scrolls
+                    .entry((session, key.clone()))
+                    .or_insert_with(ScrollHandle::new)
+                    .clone();
+                let scroll_top = -f32::from(scroll.offset().y);
+                let scroll_bottom = f32::from(scroll.max_offset().height);
+                let presentation = self.terminal_presentations.entry(cache_key).or_default();
+                presentation.mount(&view);
+                presentation.observe_scroll(scroll_top, scroll_bottom);
+                presentation.apply_render(view.as_ref(), &host_state);
+                let projected = presentation.view_state(&host_state);
+                if projected.writable
+                    && let Some((cols, rows)) = fit_grid(
+                        width - 16.0,
+                        body_height,
+                        terminal_cell_width,
+                        terminal_line_height,
+                        projected.max_cols,
+                        projected.max_rows,
+                    )
+                    && (projected.cols != cols || projected.rows != rows)
+                    && presentation.resize_pending() != Some((cols as usize, rows as usize))
+                {
+                    presentation.resize_host(cols as usize, rows as usize);
+                    view.resize(cols as usize, rows as usize);
+                }
+                let projected = presentation.view_state(&host_state);
+                let cursor = (
+                    projected.styled_screen.cursor_row,
+                    projected.styled_screen.cursor_col,
+                    projected.styled_screen.cursor_hidden,
+                );
+                let follow = presentation.follows_scroll_bottom();
+                (key, view, projected, cursor, scroll, follow)
+            });
         if let Some((_, _, _, _, scroll, true)) = active.as_ref() {
             scroll.scroll_to_bottom();
         }
@@ -10031,10 +10373,21 @@ impl HarnessShell {
             .pr(px(6.0))
             .gap(px(4.0))
             .overflow_hidden();
-        for tab in self.terminal_sidebar.layout.primary.tabs.clone() {
+        let strip_scroll = self
+            .right_strip_scrolls
+            .entry(pane_id.to_owned())
+            .or_insert_with(ScrollHandle::new)
+            .clone();
+        let mut chips = div()
+            .id(SharedString::from(format!("right-strip-tabs-{pane_id}")))
+            .flex()
+            .items_center()
+            .min_w_0()
+            .overflow_x_scroll()
+            .track_scroll(&strip_scroll);
+        for tab in pane.tabs.clone() {
             let key = occurrence_key(&tab);
-            let active_key =
-                self.terminal_sidebar.layout.primary.active.as_deref() == Some(key.as_str());
+            let active_key = pane.active.as_deref() == Some(key.as_str());
             let view_key = (self.terminal_sidebar.session_id.clone(), key.clone());
             let host_info = self
                 .terminal_views
@@ -10058,7 +10411,9 @@ impl HarnessShell {
             let select_key = key.clone();
             let close_key = key.clone();
             let menu_key = key.clone();
-            strip = strip.child(
+            let drag_key = key.clone();
+            let drag_pane_id = pane.id.clone();
+            chips = chips.child(
                 div()
                     .id(SharedString::from(format!("terminal-tab-{key}")))
                     .flex()
@@ -10076,6 +10431,26 @@ impl HarnessShell {
                     } else {
                         p.alias_label_secondary
                     })
+                    .when(
+                        self.right_tab_drag
+                            .as_ref()
+                            .is_some_and(|drag| drag.key == key),
+                        |this| this.opacity(0.4),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                            this.right_tab_drag = Some(RightTabDrag {
+                                key: drag_key.clone(),
+                                pane_id: drag_pane_id.clone(),
+                                origin_x: f32::from(event.position.x),
+                                origin_y: f32::from(event.position.y),
+                                x: f32::from(event.position.x),
+                                y: f32::from(event.position.y),
+                            });
+                            cx.notify();
+                        }),
+                    )
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |this, _, _, cx| {
@@ -10135,6 +10510,7 @@ impl HarnessShell {
                     ),
             );
         }
+        strip = strip.child(chips);
         strip = strip.child(
             div()
                 .id("terminal-new-tab")
@@ -10156,7 +10532,7 @@ impl HarnessShell {
                 .child(icon("plus-outline").size(15.0).color(p.alias_label_primary)),
         );
         strip = strip.child(div().flex_1().min_w_0());
-        if let Some(split_key) = self.terminal_sidebar.layout.primary.active.clone() {
+        if !floating && let Some(split_key) = pane.active.clone() {
             strip = strip.child(
                 div()
                     .id("terminal-split-pane")
@@ -10181,46 +10557,48 @@ impl HarnessShell {
             );
         }
         let fullscreen = self.terminal_sidebar.layout.fullscreen;
-        strip = strip.child(
-            div()
-                .id("terminal-toggle-fullscreen")
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(28.0))
-                .rounded(px(6.0))
-                .cursor_pointer()
-                .text_color(p.alias_label_secondary)
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.terminal_sidebar.toggle_fullscreen();
-                    cx.notify();
-                }))
-                .child(
-                    icon(if fullscreen {
-                        "sidebar-right-exit-fullscreen"
-                    } else {
-                        "sidebar-right-fullscreen"
-                    })
-                    .size(15.0),
-                ),
-        );
-        strip = strip.child(
-            div()
-                .id("terminal-sidebar-collapse")
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(28.0))
-                .rounded(px(6.0))
-                .cursor_pointer()
-                .text_color(p.alias_label_secondary)
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.toggle_terminal(&ToggleTerminal, window, cx)
-                }))
-                .child(icon("panel-left-outline").size(15.0)),
-        );
+        if chrome {
+            strip = strip.child(
+                div()
+                    .id("terminal-toggle-fullscreen")
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(28.0))
+                    .rounded(px(6.0))
+                    .cursor_pointer()
+                    .text_color(p.alias_label_secondary)
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.terminal_sidebar.toggle_fullscreen();
+                        cx.notify();
+                    }))
+                    .child(
+                        icon(if fullscreen {
+                            "sidebar-right-exit-fullscreen"
+                        } else {
+                            "sidebar-right-fullscreen"
+                        })
+                        .size(15.0),
+                    ),
+            );
+            strip = strip.child(
+                div()
+                    .id("terminal-sidebar-collapse")
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(28.0))
+                    .rounded(px(6.0))
+                    .cursor_pointer()
+                    .text_color(p.alias_label_secondary)
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.toggle_terminal(&ToggleTerminal, window, cx)
+                    }))
+                    .child(icon("panel-left-outline").size(15.0)),
+            );
+        }
 
         let mut body = div()
             .flex()
@@ -10918,6 +11296,127 @@ impl HarnessShell {
                         ),
                 );
             }
+            let mut more_card = div()
+                .id("guide-entry-more-tools")
+                .relative()
+                .flex()
+                .items_center()
+                .gap(px(14.0))
+                .w(px(380.0))
+                .max_w_full()
+                .min_h(px(56.0))
+                .px(px(20.0))
+                .py(px(14.0))
+                .overflow_hidden()
+                .rounded(px(12.0))
+                .border(px(0.5))
+                .border_color(p.alias_border_l3)
+                .bg(if self.right_more_menu_open {
+                    p.alias_interactive_bg_hover
+                } else {
+                    p.alias_bg_layer_1
+                })
+                .cursor_pointer()
+                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.right_more_menu_open = !this.right_more_menu_open;
+                    cx.notify();
+                }))
+                .child(
+                    div()
+                        .flex_none()
+                        .w(px(26.0))
+                        .h(px(26.0))
+                        .items_center()
+                        .justify_center()
+                        .child(inline_svg(GUIDE_MORE_ARTWORK_SVG, 22.0)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(3.0))
+                        .child(
+                            div()
+                                .text_size(px(14.0))
+                                .line_height(px(19.6))
+                                .text_color(p.alias_label_primary)
+                                .truncate()
+                                .child(sidebar_copy(cx, "tab.guide.more", &[])),
+                        ),
+                );
+            if self.right_more_menu_open {
+                let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+                let shell = cx.entity();
+                let menu_action: entry_customization::MenuAction =
+                    Rc::new(move |_, action, window, cx| {
+                        let _ = shell.update(cx, |this, cx| {
+                            this.right_more_menu_open = false;
+                            match action {
+                                entry_customization::Action::Open(id) => {
+                                    if id.starts_with("terminal:") {
+                                        this.open_terminal(None, window, cx);
+                                    } else if id.starts_with("browser:") {
+                                        this.open_browser_page();
+                                    }
+                                }
+                                entry_customization::Action::Pin(id) => {
+                                    this.right_unpinned_guide_entries.remove(id);
+                                }
+                                entry_customization::Action::Browse => {
+                                    this.sidebar_state
+                                        .select_panel(sidebar_shell::FIXED_PANEL_ID);
+                                }
+                                entry_customization::Action::Create => {
+                                    this.start_rightbar_creator_draft(cx);
+                                }
+                            }
+                            cx.notify();
+                        });
+                    });
+                let secondary_ink = p.alias_label_secondary;
+                let entry_icon = move |request: EntryIconRequest<'_>| {
+                    icon("plugin-pinwheel-outline")
+                        .size(request.size as f32)
+                        .color(secondary_ink)
+                        .into_any_element()
+                };
+                let content = entry_customization::menu_content(
+                    EntryRegion::Rightbar,
+                    &menu_entries,
+                    true,
+                    cx.global::<Catalog>().locale(),
+                    &entry_icon,
+                    menu_action,
+                    cx,
+                );
+                more_card = more_card.child(gpui::deferred(
+                    div()
+                        .id("right-guide-more-menu")
+                        .absolute()
+                        .top(relative(1.0))
+                        .right_0()
+                        .mt(px(4.0))
+                        .child(
+                            div()
+                                .min_w(px(380.0))
+                                .max_w(px(480.0))
+                                .p(px(4.0))
+                                .rounded(px(radius::LG))
+                                .bg(p.specific_menu)
+                                .shadow_lg()
+                                .child(content),
+                        )
+                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                            this.right_more_menu_open = false;
+                            cx.notify();
+                        })),
+                ));
+            }
+            guide = guide.child(more_card);
             if self.terminal_shells_requested {
                 guide = guide.child(
                     div()
@@ -10967,8 +11466,8 @@ impl HarnessShell {
             .relative()
             .flex()
             .flex_col()
-            .flex_none()
-            .w(px(width))
+            .flex_1()
+            .min_w_0()
             .h_full()
             .bg(p.alias_bg_base)
             .border_l(px(0.5))
@@ -10977,15 +11476,79 @@ impl HarnessShell {
             .text_size(px(13.0))
             .child(strip)
             .child(body);
-        if let Some(menu_key) = self.right_tab_menu.clone() {
-            let keys: Vec<String> = self
-                .terminal_sidebar
-                .layout
-                .primary
-                .tabs
-                .iter()
-                .map(occurrence_key)
-                .collect();
+        if self.right_tab_drag.is_some() && !floating {
+            surface = surface
+                .child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(px(38.0))
+                        .bottom_0()
+                        .bg(p.alias_bg_base)
+                        .opacity(0.72),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(px(38.0))
+                        .bottom_0()
+                        .w(relative(0.5))
+                        .p(px(8.0))
+                        .pr(px(4.0))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .h_full()
+                                .items_center()
+                                .justify_center()
+                                .gap(px(8.0))
+                                .p(px(12.0))
+                                .rounded(px(radius::LG))
+                                .border(px(1.5))
+                                .border_dashed()
+                                .border_color(p.alias_border_l2)
+                                .text_color(p.alias_label_tertiary)
+                                .child(icon("compare-split-outline").size(20.0))
+                                .child(sidebar_copy(cx, "dock.drop.left", &[])),
+                        ),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .right_0()
+                        .top(px(38.0))
+                        .bottom_0()
+                        .w(relative(0.5))
+                        .p(px(8.0))
+                        .pl(px(4.0))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .h_full()
+                                .items_center()
+                                .justify_center()
+                                .gap(px(8.0))
+                                .p(px(12.0))
+                                .rounded(px(radius::LG))
+                                .border(px(1.5))
+                                .border_dashed()
+                                .border_color(p.alias_border_l2)
+                                .text_color(p.alias_label_tertiary)
+                                .child(icon("compare-split-outline").size(20.0))
+                                .child(sidebar_copy(cx, "dock.drop.right", &[])),
+                        ),
+                );
+        }
+        if let Some(menu_key) = self.right_tab_menu.clone()
+            && pane.tabs.iter().any(|tab| occurrence_key(tab) == menu_key)
+        {
+            let keys: Vec<String> = pane.tabs.iter().map(occurrence_key).collect();
             let position = keys.iter().position(|key| key == &menu_key).unwrap_or(0);
             let other_keys: Vec<String> = keys
                 .iter()
@@ -11067,7 +11630,7 @@ impl HarnessShell {
             }
             surface = surface.child(menu);
         }
-        surface
+        surface.into_any_element()
     }
 
     fn cycle_locale(&mut self, cx: &mut Context<Self>) {
@@ -13539,12 +14102,19 @@ impl Render for HarnessShell {
                 expanded && (controller.layout.fullscreen || viewport < 768.0),
             )
         };
-        let terminal_width = if session_present && self.terminal_sidebar.is_expanded() {
+        let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
+        let terminal_fullscreen = terminal_expanded && self.terminal_sidebar.layout.fullscreen;
+        let terminal_track_width = if terminal_expanded {
             self.terminal_sidebar.layout.width
         } else {
             0.0
         };
-        let rightbar = right_sidebar_width + terminal_width;
+        let terminal_draw_width = if terminal_fullscreen {
+            viewport + 1.0
+        } else {
+            terminal_track_width
+        };
+        let rightbar = right_sidebar_width + terminal_track_width;
         let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
         let theme = cx.theme();
         let p = theme.palette;
@@ -13622,21 +14192,121 @@ impl Render for HarnessShell {
             .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
             .on_mouse_up(
                 MouseButton::Left,
-                cx.listener(|this, _, _, _| {
+                cx.listener(|this, event: &MouseUpEvent, window, cx| {
                     this.sidebar_drag = None;
+                    this.right_split_drag = None;
+                    this.right_float_drag = None;
+                    if let Some(drag) = this.right_tab_drag.take() {
+                        let x = f32::from(event.position.x);
+                        let y = f32::from(event.position.y);
+                        let moved = (x - drag.origin_x).abs() + (y - drag.origin_y).abs();
+                        if moved >= 6.0 {
+                            let viewport = f32::from(window.viewport_size().width);
+                            let terminal_width = if this.terminal_sidebar.layout.fullscreen {
+                                viewport + 1.0
+                            } else {
+                                this.terminal_sidebar.layout.width
+                            };
+                            let start = (viewport - terminal_width).min(viewport).max(0.0);
+                            let local_x = x - start;
+                            let ratio = clamp_split_ratio(this.terminal_sidebar.layout.split_ratio);
+                            let primary_width = if this.terminal_sidebar.layout.secondary.is_some()
+                            {
+                                terminal_width * ratio
+                            } else {
+                                terminal_width
+                            };
+                            let target_pane = if this.terminal_sidebar.layout.secondary.is_some()
+                                && local_x >= primary_width
+                            {
+                                "secondary"
+                            } else {
+                                "primary"
+                            };
+                            if y <= 38.0 {
+                                let target_start = if target_pane == "secondary" {
+                                    primary_width
+                                } else {
+                                    0.0
+                                };
+                                let width_estimate = 90.0;
+                                let index = ((local_x - target_start - 10.0) / width_estimate)
+                                    .floor()
+                                    .max(0.0) as usize;
+                                let _ = this.terminal_sidebar.place(&drag.key, target_pane, index);
+                            } else if target_pane != drag.pane_id {
+                                let index = if target_pane == "secondary" {
+                                    this.terminal_sidebar
+                                        .layout
+                                        .secondary
+                                        .as_ref()
+                                        .map(|pane| pane.tabs.len())
+                                        .unwrap_or(0)
+                                } else {
+                                    this.terminal_sidebar.layout.primary.tabs.len()
+                                };
+                                let _ = this.terminal_sidebar.place(&drag.key, target_pane, index);
+                            } else if this.terminal_sidebar.layout.secondary.is_none()
+                                && local_x > terminal_width * 0.6
+                            {
+                                let _ = this.terminal_sidebar.split(&drag.key);
+                            }
+                            cx.notify();
+                        }
+                    }
                 }),
             )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
                 if !event.dragging() {
                     this.sidebar_drag = None;
+                    this.right_split_drag = None;
+                    this.right_float_drag = None;
+                    this.right_tab_drag = None;
                     return;
+                }
+                let x = f32::from(event.position.x);
+                let y = f32::from(event.position.y);
+                if let Some(drag) = this.right_tab_drag.as_mut() {
+                    drag.x = x;
+                    drag.y = y;
+                    cx.notify();
                 }
                 if let Some((origin, width)) = this.sidebar_drag {
                     this.sidebar_width = layout::clamp_width(
-                        width + f32::from(event.position.x) - origin,
+                        width + x - origin,
                         layout::SIDEBAR_MIN,
                         layout::SIDEBAR_MAX,
                     );
+                    cx.notify();
+                }
+                if let Some((origin, start_ratio)) = this.right_split_drag {
+                    let width = this.terminal_sidebar.layout.width.max(1.0);
+                    this.terminal_sidebar
+                        .resize_split(start_ratio + (x - origin) / width);
+                    cx.notify();
+                }
+                if let Some(drag) = this.right_float_drag.clone() {
+                    let viewport_width = f32::from(window.viewport_size().width);
+                    let viewport_height = f32::from(window.viewport_size().height);
+                    if drag.resize {
+                        let width = drag.width + x - drag.origin_x;
+                        let height = drag.height + y - drag.origin_y;
+                        this.terminal_sidebar
+                            .resize_floating(&drag.pane_id, width, height);
+                    } else {
+                        let width = drag.width;
+                        let height = drag.height;
+                        let (next_x, next_y) = clamp_floating_position(
+                            drag.x + x - drag.origin_x,
+                            drag.y + y - drag.origin_y,
+                            width,
+                            height,
+                            viewport_width,
+                            viewport_height,
+                        );
+                        this.terminal_sidebar
+                            .move_floating(&drag.pane_id, next_x, next_y);
+                    }
                     cx.notify();
                 }
             }));
@@ -13653,9 +14323,9 @@ impl Render for HarnessShell {
         if right_sidebar_width > 0.0 && !right_fullscreen {
             root = root.child(self.right_sidebar.clone());
         }
-        if terminal_width > 0.0 {
+        if terminal_draw_width > 0.0 && !terminal_fullscreen {
             let height = f32::from(window.viewport_size().height);
-            root = root.child(self.terminal_sidebar(terminal_width, height, window, cx));
+            root = root.child(self.terminal_sidebar(terminal_draw_width, height, window, cx));
         }
         // Workspace files render as a tab inside the unified right dock surface.
         if !drawer && self.sidebar_open {
@@ -13704,6 +14374,19 @@ impl Render for HarnessShell {
                     .bottom_0()
                     .w(px(viewport + 1.0))
                     .child(self.right_sidebar.clone()),
+            );
+        }
+        if terminal_fullscreen {
+            let height = f32::from(window.viewport_size().height);
+            root = root.child(
+                div()
+                    .id("right-dock-fullscreen-layer")
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bottom_0()
+                    .w(px(viewport + 1.0))
+                    .child(self.terminal_sidebar(terminal_draw_width, height, window, cx)),
             );
         }
         root = root.child(self.open_toast.clone());
