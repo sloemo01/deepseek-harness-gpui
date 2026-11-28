@@ -12,6 +12,7 @@ pub mod discovery;
 pub mod image_policy;
 pub mod index;
 pub mod login;
+pub mod plugin;
 
 pub use config::*;
 pub use context::*;
@@ -19,3 +20,4 @@ pub use discovery::*;
 pub use image_policy::*;
 pub use index::*;
 pub use login::*;
+pub use plugin::*;

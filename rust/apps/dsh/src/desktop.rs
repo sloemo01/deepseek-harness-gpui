@@ -9,6 +9,8 @@ use crate::desktop_remote::{install_desktop_remote, install_plugin_manager_remot
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
+use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_host::{
     HostOptions, HostState,
     authentication::DesktopAdmission,
@@ -162,7 +164,20 @@ pub async fn run(
 
     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
     let mut router = RpcRouter::new(Arc::new(admission));
-    let gateway = match install_desktop_remote(&mut router, &backend_state_root).await {
+    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+    let default_model = runtime
+        .booted
+        .runtime
+        .get::<AgentDefaultModelConfig>("agentDefaultModel")
+        .map(|service| service.current_selection());
+    let gateway = match install_desktop_remote(
+        &mut router,
+        &backend_state_root,
+        llm_runtime,
+        default_model,
+    )
+    .await
+    {
         Ok(gateway) => gateway,
         Err(error) => {
             runtime.mark_transport_failed();
