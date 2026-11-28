@@ -106,6 +106,7 @@ mod tests {
             output_schema: json!({ "type": "string" }),
             render: Arc::new(|_args, value| {
                 Ok(vec![ContentBlock::Text {
+                    extra: Default::default(),
                     text: value.as_str().expect("validated string").to_owned(),
                 }])
             }),

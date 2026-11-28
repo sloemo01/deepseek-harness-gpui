@@ -1003,7 +1003,7 @@ fn failure_message_from_content(content: &[ContentBlock]) -> String {
     let text = content
         .iter()
         .map(|block| match block {
-            ContentBlock::Text { text } => text.clone(),
+            ContentBlock::Text { text, .. } => text.clone(),
             ContentBlock::Reasoning { .. } => "[reasoning content]".to_owned(),
             ContentBlock::Image { .. } => "[image content]".to_owned(),
             ContentBlock::File { .. } => "[file content]".to_owned(),
@@ -1182,6 +1182,7 @@ mod tests {
                 schema: json!({"type":"string"}),
                 render: Arc::new(|_args, value| {
                     Ok(vec![ContentBlock::Text {
+                        extra: Default::default(),
                         text: value.as_str().unwrap_or_default().to_owned(),
                     }])
                 }),
