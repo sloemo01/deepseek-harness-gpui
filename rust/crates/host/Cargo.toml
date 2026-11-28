@@ -9,7 +9,7 @@ publish = false
 default = ["server"]
 # The HTTP Host. Without it the crate carries only the shell-side lifecycle:
 # control protocol, child supervision, and shutdown escalation.
-server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:tokio-tungstenite", "dep:dsh-core", "dep:dsh-api-gateway", "dep:dsh-client-connection-trust", "dep:futures", "dep:rustls", "dep:rustls-pemfile", "dep:tokio-rustls"]
+server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:tokio-tungstenite", "dep:dsh-core", "dep:dsh-api-gateway", "dep:dsh-client-connection-trust", "dep:dsh-host-webserver", "dep:futures", "dep:rustls", "dep:rustls-pemfile", "dep:tokio-rustls"]
 
 [dependencies]
 dsh-prelude = { path = "../prelude" }
@@ -17,6 +17,7 @@ dsh-util-byte-queue = { path = "../util/byte-queue" }
 dsh-core = { path = "../core", optional = true }
 dsh-api-gateway = { path = "../api/gateway", optional = true }
 dsh-client-connection-trust = { path = "../client/connection-trust", optional = true }
+dsh-host-webserver = { path = "webserver", optional = true }
 axum = { workspace = true, optional = true, features = ["ws"] }
 futures = { workspace = true, optional = true }
 rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "logging", "std", "tls12"] }

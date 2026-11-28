@@ -218,7 +218,16 @@ async fn serve_web(
     }
 
     let (stop, stopped) = oneshot::channel::<()>();
-    let state = Arc::new(HostState::default());
+    // Plugin routes registered on the composition's `webServer` service serve
+    // through the same listener, exactly as the oracle's single node server.
+    let host_webserver = runtime
+        .booted
+        .runtime
+        .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+    let state = Arc::new(match host_webserver {
+        Some(webserver) => HostState::default().with_webserver(webserver),
+        None => HostState::default(),
+    });
     let options = listen.options;
     let lifecycle = state.lifecycle().subscribe();
     let mut server = tokio::spawn(serve_until(options, state, async move {
