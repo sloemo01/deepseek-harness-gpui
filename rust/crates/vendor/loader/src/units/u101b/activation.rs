@@ -395,13 +395,70 @@ pub async fn activate_with(
     required_ids: &[String],
     providers: &[&dyn Plugin],
 ) -> Result<Booted> {
+    activate_with_bridge_provider(
+        entries,
+        registry,
+        bridge,
+        base_scope,
+        required_ids,
+        providers,
+        BridgeProviderLifetime::Owned,
+    )
+    .await
+}
+
+/// Mount a nested loader realm sharing a bridge owned by its containing runtime.
+///
+/// The scoped realm still receives the facade service and disposes every plugin
+/// activation it mounted, but tearing down the realm must not shut down the
+/// worker process. Worker service objects are process-wide in the oracle and
+/// in this compatibility backend; destroying them with one preset realm makes
+/// later root-realm activations observe only their sanitized `null` service
+/// projections.
+pub async fn activate_scoped_with(
+    entries: Vec<Value>,
+    registry: &Registry,
+    bridge: Arc<dyn JsBridge>,
+    base_scope: EvalScope,
+    required_ids: &[String],
+    providers: &[&dyn Plugin],
+) -> Result<Booted> {
+    activate_with_bridge_provider(
+        entries,
+        registry,
+        bridge,
+        base_scope,
+        required_ids,
+        providers,
+        BridgeProviderLifetime::Shared,
+    )
+    .await
+}
+
+enum BridgeProviderLifetime {
+    Owned,
+    Shared,
+}
+
+async fn activate_with_bridge_provider(
+    entries: Vec<Value>,
+    registry: &Registry,
+    bridge: Arc<dyn JsBridge>,
+    base_scope: EvalScope,
+    required_ids: &[String],
+    providers: &[&dyn Plugin],
+    bridge_lifetime: BridgeProviderLifetime,
+) -> Result<Booted> {
     let rows: Vec<Row> = entries.into_iter().map(Row::parse).collect::<Result<_>>()?;
     let mut ids = HashSet::new();
     for row in &rows {
         row.validate_ids(&mut ids)?;
     }
     let mut runtime = Runtime::new();
-    let provider = JsBridgeProvider::new(bridge.clone());
+    let provider = match bridge_lifetime {
+        BridgeProviderLifetime::Owned => JsBridgeProvider::new(bridge.clone()),
+        BridgeProviderLifetime::Shared => JsBridgeProvider::shared(bridge.clone()),
+    };
     let reader = ScopeReader(OnceLock::new());
     runtime.mount(&reader).await?;
     let loader_service = LoaderService::install(flatten_loader_entries(&rows));
@@ -681,5 +738,85 @@ mod tests {
         assert_eq!(boot.activations[1].kind, ActivationKind::Group);
         assert_eq!(boot.warnings[0].id, "optional");
         boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn scoped_realm_disposal_preserves_shared_worker_service_projections() {
+        use dsh_cordis::js_bridge::{
+            JsBridgePlugin, JsBridgeProvider, JsPluginSpec, JsServiceValue, NodeJsBridge,
+        };
+
+        let dir =
+            std::env::temp_dir().join(format!("dsh-loader-scoped-bridge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("settings.mjs"),
+            r#"
+class Settings {
+  configure() { return () => {}; }
+}
+export function apply(ctx) {
+  ctx.provide('settings', new Settings());
+}
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("consumer.mjs"),
+            r#"
+export function apply(ctx) {
+  ctx.inject(['settings'], (child) => {
+    child.settings.configure({ auto: false }, ctx.fiber);
+    let seen = false;
+    child.on('web/providers-changed', () => { seen = true; });
+    const listeners = child.events.dispatch('emit', ['web/providers-changed']);
+    if (listeners.length !== 1) throw new Error('events.dispatch did not enumerate the listener');
+    listeners[0]();
+    if (!seen) throw new Error('events.dispatch listener did not execute');
+    child.provide('settingsProjected', 'live');
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = Arc::new(NodeJsBridge::default());
+        let mut root = Runtime::new();
+        root.mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        let base_url = dir.to_string_lossy().into_owned();
+        root.mount(&JsBridgePlugin::new(
+            JsPluginSpec::new("settings", "./settings.mjs").with_base_url(base_url.clone()),
+        ))
+        .await
+        .unwrap();
+
+        let scoped = activate_scoped_with(
+            vec![],
+            &Registry::default(),
+            bridge,
+            EvalScope::default(),
+            &[],
+            &[],
+        )
+        .await
+        .unwrap();
+        scoped.runtime.shutdown().await;
+
+        root.mount(&JsBridgePlugin::new(
+            JsPluginSpec::new("consumer", "./consumer.mjs").with_base_url(base_url),
+        ))
+        .await
+        .unwrap();
+        assert_eq!(
+            root.get_str::<JsServiceValue>("settingsProjected")
+                .unwrap()
+                .0,
+            json!("live")
+        );
+        root.shutdown().await;
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
