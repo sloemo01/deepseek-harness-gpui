@@ -469,9 +469,9 @@ mod fixture_tool_turn {
             .boxed()
         });
         tool.finalize_content = Some(Arc::new(|_context, _result| {
-            Ok(Some(vec![ContentBlock::Text {
-                text: "redacted tool failure".into(),
-            }]))
+            Ok(Some(vec![ContentBlock::text_block(
+                "redacted tool failure",
+            )]))
         }));
         tool
     }
@@ -799,13 +799,9 @@ mod fixture_tool_turn {
             output: ToolOutputDefinition {
                 schema: json!({ "type": "object" }),
                 render: Arc::new(|_arguments, value| {
-                    Ok(vec![ContentBlock::Text {
-                        text: value
-                            .get("text")
-                            .and_then(Value::as_str)
-                            .unwrap_or("")
-                            .into(),
-                    }])
+                    Ok(vec![ContentBlock::text_block(
+                        value.get("text").and_then(Value::as_str).unwrap_or(""),
+                    )])
                 }),
                 presentation_meta: None,
             },
