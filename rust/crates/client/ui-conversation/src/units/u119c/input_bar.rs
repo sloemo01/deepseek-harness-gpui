@@ -564,14 +564,14 @@ impl InputBar {
     /// fill=currentColor>` inside the 16px view box — a centered 10px square
     /// with a 3px corner radius painted in the button's label colour. The
     /// `stop-fill` icon artwork is a different glyph and must not stand in.
-    fn stop_glyph(color: dsh_ui_prelude::gpui::Hsla) -> Div {
+    fn stop_glyph(color: impl Into<dsh_ui_prelude::gpui::Hsla>) -> Div {
         div()
             .size(px(16.0))
             .flex()
             .flex_none()
             .items_center()
             .justify_center()
-            .child(div().size(px(10.0)).rounded(px(3.0)).bg(color))
+            .child(div().size(px(10.0)).rounded(px(3.0)).bg(color.into()))
     }
 
     fn render_slot(&self, slot: InputBarSlot, locked: bool) -> Option<AnyElement> {
