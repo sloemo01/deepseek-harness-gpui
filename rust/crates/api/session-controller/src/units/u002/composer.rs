@@ -29,7 +29,7 @@ use dsh_core_system_prompt::units::u042a::{
     SystemPrompt, SystemPromptSectionState, assemble_system_admission, fold_section_admissions,
     interpolate_prompt_text, render_context_sections,
 };
-use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_core_tools::units::u022a::{ToolExecutorRegistration, ToolRegistry};
 use dsh_core_tools::units::u022b::{
     ResolvedToolSet, TOOL_ABORTED, TOOL_ABORTED_BEFORE_DISPATCH, ToolBatchError, ToolBatchInput,
     ToolBatchLog, ToolBatchResult, ToolCallBlock, ToolExecutionInput, ToolExecutionResult,
@@ -2112,14 +2112,20 @@ pub struct TurnCompositionServices {
     pub model: Arc<dyn ModelAdapter>,
     pub tool_registry: Arc<ToolRegistry>,
     pub system_prompt: Arc<SystemPrompt>,
+    default_executor: Option<Arc<ToolExecutorRegistration>>,
 }
 
 impl TurnCompositionServices {
     pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+        let default_executor =
+            dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+                .ok()
+                .map(Arc::new);
         Self {
             model,
             tool_registry,
             system_prompt: Arc::new(SystemPrompt::new()),
+            default_executor,
         }
     }
 
@@ -2145,6 +2151,7 @@ pub struct AgentTurnComposer {
     session: Arc<LiveAgentTurnSession>,
     hooks: Arc<AgentHookDispatcher>,
     _retry_registration: HookRegistration,
+    _default_executor: Option<Arc<ToolExecutorRegistration>>,
     driving: AtomicBool,
     last_error: Mutex<Option<String>>,
 }
@@ -2186,6 +2193,7 @@ impl AgentTurnComposer {
             session,
             hooks,
             _retry_registration: retry_registration,
+            _default_executor: services.default_executor,
             driving: AtomicBool::new(false),
             last_error: Mutex::new(None),
         });
