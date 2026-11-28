@@ -1086,6 +1086,119 @@ mod tests {
     }
 
     #[test]
+    fn enter_busy_queue_menu_upload_and_lock_matrix_matches_oracle() {
+        let effect = |f: &InputBarFacts, accelerated: bool| {
+            let decision = derive_input_bar(f);
+            enter_submission_effect(f, &decision, accelerated)
+        };
+        let mut f = facts();
+        f.draft = "hello".into();
+
+        // Idle and non-continuable sessions degrade every gesture to queue.
+        f.busy_enter = InputSubmitMode::Steer;
+        assert_eq!(
+            effect(&f, false),
+            EnterSubmissionEffect::Submit {
+                mode: InputSubmitMode::Queue
+            }
+        );
+        f.running = true;
+        f.subagent = true;
+        f.continuable_subagent = false;
+        assert_eq!(
+            effect(&f, true),
+            EnterSubmissionEffect::Submit {
+                mode: InputSubmitMode::Queue
+            }
+        );
+
+        // Running steer-capable plain Enter follows the preference; accelerated
+        // Enter chooses the opposite. This applies equally to continuable children.
+        for subagent in [false, true] {
+            f.subagent = subagent;
+            f.continuable_subagent = subagent;
+            f.busy_enter = InputSubmitMode::Steer;
+            assert_eq!(
+                effect(&f, false),
+                EnterSubmissionEffect::Submit {
+                    mode: InputSubmitMode::Steer
+                }
+            );
+            assert_eq!(
+                effect(&f, true),
+                EnterSubmissionEffect::Submit {
+                    mode: InputSubmitMode::Queue
+                }
+            );
+            f.busy_enter = InputSubmitMode::Queue;
+            assert_eq!(
+                effect(&f, false),
+                EnterSubmissionEffect::Submit {
+                    mode: InputSubmitMode::Queue
+                }
+            );
+            assert_eq!(
+                effect(&f, true),
+                EnterSubmissionEffect::Submit {
+                    mode: InputSubmitMode::Steer
+                }
+            );
+        }
+
+        // Frozen machine phases and blocked/removed composers refuse Enter. A
+        // blocked running ordinary composer still keeps Stop as primary even
+        // with a retained draft.
+        f.subagent = false;
+        f.continuable_subagent = false;
+        f.phase = InputPhase::Sending;
+        assert!(derive_input_bar(&f).interruptible);
+        assert_eq!(effect(&f, false), EnterSubmissionEffect::Ignore);
+        f.phase = InputPhase::Plain;
+        assert!(!derive_input_bar(&f).interruptible);
+        f.subagent = true;
+        f.continuable_subagent = true;
+        assert!(derive_input_bar(&f).interruptible);
+        f.subagent = false;
+        f.continuable_subagent = false;
+        f.blocked = true;
+        let decision = derive_input_bar(&f);
+        assert!(decision.primary_stops);
+        assert_eq!(effect(&f, false), EnterSubmissionEffect::Ignore);
+        f.blocked = false;
+
+        // Pending or failed uploads explain the hold before any delivery-mode
+        // resolution; menu-open state removes only the whole-queue chord.
+        f.uploads_pending = true;
+        assert_eq!(effect(&f, false), EnterSubmissionEffect::UploadsHeld);
+        f.uploads_pending = false;
+        f.draft.clear();
+        f.queue_len = 2;
+        assert_eq!(effect(&f, true), EnterSubmissionEffect::SteerQueue);
+        f.command_menu_open = true;
+        assert_eq!(
+            effect(&f, true),
+            EnterSubmissionEffect::Submit {
+                mode: InputSubmitMode::Steer
+            }
+        );
+    }
+
+    #[test]
+    fn whitespace_and_attachments_drive_stop_send_and_machine_semantics() {
+        let mut f = facts();
+        f.running = true;
+        f.draft = "   ".into();
+        let decision = derive_input_bar(&f);
+        assert!(decision.empty);
+        assert!(decision.primary_stops);
+        f.attachment_count = 1;
+        let decision = derive_input_bar(&f);
+        assert!(!decision.empty);
+        assert!(!decision.primary_stops);
+        assert_eq!(decision.primary_label_key, "input.send.queue");
+    }
+
+    #[test]
     fn retry_and_drop_require_their_owner_capabilities() {
         let mut f = facts();
         f.retryable_failure = true;
