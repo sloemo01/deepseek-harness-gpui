@@ -653,7 +653,6 @@ impl RemoteStreamMuxClient {
         } else {
             remote_stream_carrier_error("api gateway: Remote stream WebSocket failed to open")
         };
-        let mut retry = false;
         if let Ok(mut state) = self.state.lock() {
             if state
                 .connecting
@@ -677,12 +676,11 @@ impl RemoteStreamMuxClient {
                         let _ = waiter.sender.send(Err(failure.clone()));
                     }
                 }
-                retry = self.wait_for_reconnect;
             }
         }
-        if retry {
-            self.maintain();
-        }
+        // Physical replacement timing belongs to Connection. Both the oracle
+        // and this mux answer an open failure by recording/rejecting it; only
+        // an explicit `reconnect()` starts another attempt.
     }
 
     async fn wait_for_socket(
@@ -817,39 +815,35 @@ impl RemoteStreamMuxClient {
     }
 
     fn lost(&self, connection_id: u64, error: RemoteFailure) {
-        let lost = {
-            let Ok(mut state) = self.state.lock() else {
-                return;
-            };
-            if state
-                .socket
-                .as_ref()
-                .is_none_or(|socket| socket.id != connection_id)
-            {
-                return;
-            }
-            state.socket = None;
-            if !self.wait_for_reconnect {
-                state.failure = Some(error.clone());
-            }
-            for stream in state.streams.values() {
-                stream.inbox.fail(error.clone());
-                if let Ok(stop) = stream.stop_uplink.lock() {
-                    if let Some(stop) = stop.as_ref() {
-                        stop.cancel("Remote stream socket lost");
-                    }
-                }
-            }
-            if !self.wait_for_reconnect {
-                for (_, waiter) in state.waiters.drain() {
-                    let _ = waiter.sender.send(Err(error.clone()));
-                }
-            }
-            state.running && !state.disposed && self.wait_for_reconnect
+        let Ok(mut state) = self.state.lock() else {
+            return;
         };
-        if lost {
-            self.maintain();
+        if state
+            .socket
+            .as_ref()
+            .is_none_or(|socket| socket.id != connection_id)
+        {
+            return;
         }
+        state.socket = None;
+        if !self.wait_for_reconnect {
+            state.failure = Some(error.clone());
+        }
+        for stream in state.streams.values() {
+            stream.inbox.fail(error.clone());
+            if let Ok(stop) = stream.stop_uplink.lock() {
+                if let Some(stop) = stop.as_ref() {
+                    stop.cancel("Remote stream socket lost");
+                }
+            }
+        }
+        if !self.wait_for_reconnect {
+            for (_, waiter) in state.waiters.drain() {
+                let _ = waiter.sender.send(Err(error.clone()));
+            }
+        }
+        // Do not open the replacement here. Connection owns physical retry
+        // timing and calls `reconnect()` when its backoff generation is due.
     }
 
     fn fail_all(&self, error: RemoteFailure) {

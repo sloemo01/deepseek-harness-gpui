@@ -88,7 +88,6 @@ mod browser {
         running: bool,
         disposed: bool,
         connecting: bool,
-        established_once: bool,
         wait_for_reconnect: bool,
         next_socket_id: u64,
         registration: Option<SocketRegistration>,
@@ -227,11 +226,15 @@ mod browser {
                     },
                 );
             }
-            self.send_frame(&RemoteStreamClientFrame::Open {
+            let open = self.send_frame(&RemoteStreamClientFrame::Open {
                 stream_id: stream_id.clone(),
                 endpoint,
                 payload,
-            })?;
+            });
+            if let Err(error) = open {
+                self.state.borrow_mut().streams.remove(&stream_id);
+                return Err(error);
+            }
             Ok(LogicalRemoteStream {
                 stream_id,
                 receiver,
@@ -289,9 +292,10 @@ mod browser {
                     let mut state = self.state.borrow_mut();
                     let failure =
                         MuxError::carrier_lost(format!("WebSocket failed to open: {error:?}"));
-                    if !self.wait_for_reconnect || !state.established_once {
-                        state.failure = Some(failure.clone());
-                    }
+                    // A failure before the opening handshake rejects both
+                    // answering and passive clients in the oracle. Waiting for
+                    // reconnect applies only after a socket had opened.
+                    state.failure = Some(failure.clone());
                     for waiter in state.waiters.drain(..) {
                         let _ = waiter.send(Err(failure.clone()));
                     }
@@ -370,7 +374,6 @@ mod browser {
                     registration.alive = true;
                 }
                 state.connecting = false;
-                state.established_once = true;
                 state.failure = None;
                 waiters.append(&mut state.waiters);
             }
@@ -437,13 +440,13 @@ mod browser {
             if !Self::current_registration(&state, id) {
                 return;
             }
-            let active_attempt = {
+            let (active_attempt, was_open) = {
                 let state = state.borrow();
-                state.connecting
-                    || state
-                        .registration
-                        .as_ref()
-                        .is_some_and(|registration| registration.alive)
+                let was_open = state
+                    .registration
+                    .as_ref()
+                    .is_some_and(|registration| registration.alive);
+                (state.connecting || was_open, was_open)
             };
             if !active_attempt {
                 return;
@@ -452,7 +455,11 @@ mod browser {
             let failure = MuxError::carrier_lost(message);
             Self::fail_all_state(&state, &failure);
             let mut state = state.borrow_mut();
-            if !state.established_once || !state.wait_for_reconnect {
+            // Connection-attempt failure is terminal for current and later
+            // opens until an explicit reconnect. Loss of an already-open
+            // answering-client socket instead leaves waiters parked for
+            // Connection-owned replacement.
+            if !was_open || !state.wait_for_reconnect {
                 state.failure = Some(failure.clone());
                 for waiter in state.waiters.drain(..) {
                     let _ = waiter.send(Err(failure.clone()));
