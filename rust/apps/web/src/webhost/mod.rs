@@ -10,6 +10,7 @@ pub mod assets;
 pub mod remote_mux;
 pub mod security;
 pub mod unary_api;
+pub mod upload_api;
 
 use std::future::Future;
 use std::io;
@@ -21,6 +22,7 @@ use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
 use dsh_api_gateway::units::u001::stream_server::RemoteStreamMuxServerOptions;
 use dsh_bundle_web_app::units::u099c::{WebAppConfig, WebServerFacts, validate_web_mount};
 use dsh_client_connection::units::u139a::assert_trusted_authority;
+use dsh_client_file_upload::units::u167a::{FILE_UPLOAD_PATH, FileUploadIntake};
 use dsh_host::Lifecycle;
 use dsh_host_authentication_token::units::u010c::{
     CapturedResponse, Config as AuthenticationConfig, CredentialProviderFacade, ProcessOwner,
@@ -167,6 +169,7 @@ pub struct WebHostState {
     webserver: Arc<WebServer>,
     admission: Option<Arc<AdmissionController>>,
     gateway: Option<Arc<TypertGatewayRuntime>>,
+    file_uploads: Option<Arc<dyn FileUploadIntake>>,
     assets: Option<Arc<AssetService>>,
     _static_seat: tokio::sync::Mutex<Option<RegistrationGuard>>,
     _boot_config_seat: Option<RegistrationGuard>,
@@ -177,7 +180,7 @@ impl WebHostState {
     /// Construct the isolated shell used to prove the router composition seam
     /// before product routes are installed.
     pub fn isolated(config: WebHostConfig) -> Result<Arc<Self>, WebHostError> {
-        Self::compose(config, None, None).map(|(state, _)| state)
+        Self::compose(config, None, None, None).map(|(state, _)| state)
     }
 
     /// Construct the browser host around its canonical Gateway runtime and
@@ -190,7 +193,7 @@ impl WebHostState {
         credentials: &dyn CredentialProviderFacade,
     ) -> Result<Arc<Self>, WebHostError> {
         let admission = AdmissionController::create(&config, process_owner, credentials).await?;
-        Self::compose(config, Some(gateway), Some(admission)).map(|(state, _)| state)
+        Self::compose(config, Some(gateway), Some(admission), None).map(|(state, _)| state)
     }
 
     /// Construct with an existing admission owner; integration tests use this
@@ -201,13 +204,26 @@ impl WebHostState {
         gateway: Option<Arc<TypertGatewayRuntime>>,
         admission: Option<Arc<AdmissionController>>,
     ) -> Result<Arc<Self>, WebHostError> {
-        Self::compose(config, gateway, admission).map(|(state, _)| state)
+        Self::compose(config, gateway, admission, None).map(|(state, _)| state)
+    }
+
+    /// Construct with the canonical upload intake seat installed. The upload
+    /// service owner supplies the implementation; the web host owns only its
+    /// authenticated exact transport route.
+    pub fn with_admission_and_uploads(
+        config: WebHostConfig,
+        gateway: Option<Arc<TypertGatewayRuntime>>,
+        admission: Option<Arc<AdmissionController>>,
+        file_uploads: Option<Arc<dyn FileUploadIntake>>,
+    ) -> Result<Arc<Self>, WebHostError> {
+        Self::compose(config, gateway, admission, file_uploads).map(|(state, _)| state)
     }
 
     fn compose(
         config: WebHostConfig,
         gateway: Option<Arc<TypertGatewayRuntime>>,
         admission: Option<Arc<AdmissionController>>,
+        file_uploads: Option<Arc<dyn FileUploadIntake>>,
     ) -> Result<(Arc<Self>, Option<Arc<AssetService>>), WebHostError> {
         config.validate()?;
         let webserver = WebServer::new(config.webserver_config())?;
@@ -235,6 +251,7 @@ impl WebHostState {
             webserver,
             admission,
             gateway,
+            file_uploads,
             assets: assets.clone(),
             _static_seat: tokio::sync::Mutex::new(static_seat),
             _boot_config_seat: boot_config_seat,
@@ -267,6 +284,10 @@ impl WebHostState {
         self.gateway.as_ref()
     }
 
+    pub(crate) fn file_uploads(&self) -> Option<&Arc<dyn FileUploadIntake>> {
+        self.file_uploads.as_ref()
+    }
+
     pub(crate) fn assets(&self) -> Option<&Arc<AssetService>> {
         self.assets.as_ref()
     }
@@ -286,6 +307,9 @@ pub fn router(state: Arc<WebHostState>) -> Router {
     let mut router = Router::new().route("/health", get(health));
     if state.admission().is_some() {
         router = router.route("/connect", get(admission::handle_connect));
+    }
+    if state.admission().is_some() && state.file_uploads().is_some() {
+        router = router.route(FILE_UPLOAD_PATH, axum::routing::any(upload_api::handle));
     }
     if state.admission().is_some() && state.gateway().is_some() {
         router = router
