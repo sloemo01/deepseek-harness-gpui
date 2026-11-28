@@ -42,7 +42,19 @@ impl Default for SubmenuState {
     }
 }
 
-pub const SUBMENU_POINTER_GRACE_MS: u64 = 400;
+pub const SUBMENU_POINTER_GRACE_MS: u64 = 200;
+/// Gap between parent and child menu cards (`SUBMENU_GAP`).
+pub const SUBMENU_GAP: f32 = 4.0;
+/// Layout viewport margin shared by menu cards (`SUBMENU_MARGIN`).
+pub const SUBMENU_MARGIN: f32 = 12.0;
+
+/// True when neither side of the parent card can hold the child card.
+/// This is the exact width-based decision from `menu-submenu-position.ts`.
+pub fn submenu_needs_page(parent: Rect, width: f32, viewport_width: f32) -> bool {
+    let right = parent.right + SUBMENU_GAP + width <= viewport_width - SUBMENU_MARGIN;
+    let left = parent.left - SUBMENU_GAP - width >= SUBMENU_MARGIN;
+    !right && !left
+}
 
 impl SubmenuState {
     pub fn open_child(&mut self, key: impl Into<String>) {
@@ -56,9 +68,10 @@ impl SubmenuState {
         self.page = 0;
     }
 
-    /// `needsPage` when measured submenu height overflows the available viewport.
-    pub fn measure(&mut self, content_height: f32, viewport_height: f32, page_capacity: usize) {
-        self.needs_page = content_height > viewport_height && page_capacity > 0;
+    /// Measure whether the child must replace its parent as one page. The
+    /// oracle decides this from horizontal side-card fit, never child height.
+    pub fn measure(&mut self, parent: Rect, width: f32, viewport_width: f32) {
+        self.needs_page = submenu_needs_page(parent, width, viewport_width);
         if !self.needs_page {
             self.page = 0;
         }
@@ -94,12 +107,20 @@ impl SubmenuState {
 }
 
 pub const MENU_POPUP_SELECTOR: &str = "[data-menu-popup], [role=\"menu\"]";
-pub const MODAL_SELECTOR: &str = "[role=\"dialog\"], [data-modal]";
+pub const MODAL_SELECTOR: &str =
+    "[role=\"dialog\"][aria-modal=\"true\"], [data-menu-popup], [role=\"menu\"]";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LayerKind {
     Modal,
     Menu,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModalTabTarget {
+    None,
+    Dialog,
+    Focusable(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -132,10 +153,18 @@ impl ModalLayerModel {
     }
 
     pub fn unregister(&mut self, id: u64) -> Option<u64> {
-        let restore = self
-            .focused_before
-            .remove(&id)
-            .or_else(|| self.focused_inside.remove(&id));
+        let was_top = self.stack.last().is_some_and(|entry| entry.id == id);
+        let restore = was_top
+            .then(|| {
+                self.focused_before
+                    .remove(&id)
+                    .or_else(|| self.focused_inside.remove(&id))
+            })
+            .flatten();
+        if !was_top {
+            self.focused_before.remove(&id);
+            self.focused_inside.remove(&id);
+        }
         self.stack.retain(|entry| entry.id != id);
         restore
     }
@@ -196,22 +225,29 @@ impl ModalLayerModel {
     }
 
     /// Focus-trap Tab cycling across the ordered focusables supplied by the host.
+    /// This compatibility form cannot represent the dialog fallback used when
+    /// the dialog contains no focusable controls; prefer [`Self::trap_tab_target`].
     pub fn trap_tab(current: Option<usize>, count: usize, shift: bool) -> Option<usize> {
-        if count == 0 {
-            return None;
+        match Self::trap_tab_target(current, count, shift) {
+            ModalTabTarget::None => None,
+            ModalTabTarget::Dialog => None,
+            ModalTabTarget::Focusable(index) => Some(index),
         }
-        Some(match current {
-            None if shift => count - 1,
-            None => 0,
-            Some(index) if shift => {
-                if index == 0 {
-                    count - 1
-                } else {
-                    index - 1
-                }
-            }
-            Some(index) => (index + 1) % count,
-        })
+    }
+
+    /// Exact Tab target. A control-free dialog traps focus on the dialog itself
+    /// instead of allowing focus to escape the modal layer.
+    pub fn trap_tab_target(current: Option<usize>, count: usize, shift: bool) -> ModalTabTarget {
+        if count == 0 {
+            return ModalTabTarget::Dialog;
+        }
+        match current {
+            None if shift => ModalTabTarget::Focusable(count - 1),
+            None => ModalTabTarget::Focusable(0),
+            Some(0) if shift => ModalTabTarget::Focusable(count - 1),
+            Some(index) if !shift && index + 1 == count => ModalTabTarget::Focusable(0),
+            _ => ModalTabTarget::None,
+        }
     }
 }
 
@@ -244,7 +280,41 @@ mod tests {
         state.open_child("child");
         state.set_pointer(10.0, 10.0, 100);
         assert!(!state.collapse_from(1.0, 1.0, 200, true, false));
-        assert!(state.collapse_from(1.0, 1.0, 501, true, false));
+        assert!(state.collapse_from(1.0, 1.0, 301, true, false));
         assert_eq!(state.open_key, None);
+    }
+
+    #[test]
+    fn submenu_page_measurement_is_horizontal_side_fit() {
+        let parent = Rect {
+            left: 100.0,
+            right: 300.0,
+            top: 0.0,
+            bottom: 100.0,
+        };
+        assert!(!submenu_needs_page(parent, 200.0, 800.0));
+        assert!(submenu_needs_page(parent, 700.0, 800.0));
+        let mut state = SubmenuState::default();
+        state.measure(parent, 700.0, 800.0);
+        assert!(state.needs_page);
+    }
+
+    #[test]
+    fn control_free_modal_traps_tab_on_the_dialog_and_restore_is_top_only() {
+        assert_eq!(
+            ModalLayerModel::trap_tab_target(None, 0, false),
+            ModalTabTarget::Dialog
+        );
+        assert_eq!(
+            ModalLayerModel::trap_tab_target(Some(0), 0, true),
+            ModalTabTarget::Dialog
+        );
+        let mut model = ModalLayerModel::default();
+        let first = model.register(LayerKind::Modal);
+        let second = model.register(LayerKind::Modal);
+        model.remember_previous_focus(first, 10);
+        model.remember_previous_focus(second, 20);
+        assert_eq!(model.unregister(first), None);
+        assert_eq!(model.unregister(second), Some(20));
     }
 }

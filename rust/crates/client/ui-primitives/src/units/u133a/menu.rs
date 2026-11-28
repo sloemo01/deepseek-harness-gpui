@@ -21,7 +21,7 @@ use dsh_ui_prelude::{
     px,
 };
 
-use crate::units::u129a::styles::{menu as geometry, shadow_lv3};
+use crate::units::u129a::styles::menu as geometry;
 use crate::units::u133b::icons::{IconCheckOutlineRegular, IconChevronRightOutlineRegular};
 
 /// Effective key binding supplied by a command owner.
@@ -188,9 +188,19 @@ pub struct MenuKeyboardModel {
     pub selecting_with_tab: bool,
 }
 
+/// Which part of the search accessory currently has focus.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MenuSearchFocus {
+    #[default]
+    NotSearch,
+    Input,
+    ClearButton,
+}
+
 impl MenuKeyboardModel {
     /// Resolve ArrowDown/ArrowUp/Home/End. `focused` is the row index when the
     /// focused element is a menu row; `from_search` suppresses Home/End interception.
+    /// This compatibility form treats every search-area focus as the input.
     pub fn step(
         &mut self,
         key: &str,
@@ -198,13 +208,39 @@ impl MenuKeyboardModel {
         focused: Option<usize>,
         from_search: bool,
     ) -> Option<usize> {
+        self.step_with_search_focus(
+            key,
+            button_count,
+            focused,
+            if from_search {
+                MenuSearchFocus::Input
+            } else {
+                MenuSearchFocus::NotSearch
+            },
+        )
+    }
+
+    /// Exact search-input/search-clear split from the document listener. Only
+    /// the input keeps native Home/End caret behavior; the clear button joins
+    /// the menu walk for those keys just like a row or trigger.
+    pub fn step_with_search_focus(
+        &mut self,
+        key: &str,
+        button_count: usize,
+        focused: Option<usize>,
+        search_focus: MenuSearchFocus,
+    ) -> Option<usize> {
         if button_count == 0 {
             return None;
         }
-        if from_search && matches!(key, "home" | "end") {
+        if search_focus == MenuSearchFocus::Input && matches!(key, "home" | "end") {
             return None;
         }
-        let from = focused.or(if from_search { None } else { self.walk_index });
+        let from = focused.or(if search_focus == MenuSearchFocus::NotSearch {
+            self.walk_index
+        } else {
+            None
+        });
         let next = match key {
             "home" => 0,
             "end" => button_count - 1,
@@ -251,6 +287,20 @@ pub enum MenuTabAction {
     FocusFirstRow,
 }
 
+/// Unmodified, non-repeated Escape presses are the only menu-close keystrokes.
+/// GPUI does not expose the browser composition guard on its key event, so the
+/// caller still owns that host fact.
+pub fn menu_escape_closes(
+    key: &str,
+    shift: bool,
+    ctrl: bool,
+    alt: bool,
+    platform: bool,
+    repeat: bool,
+) -> bool {
+    key == "escape" && !shift && !ctrl && !alt && !platform && !repeat
+}
+
 /// Mark rows that reserve an icon column, split into separator-delimited groups.
 /// Only contextual menus align icons this way (`menuIconColumns` in `MenuRow.tsx`).
 pub fn menu_icon_columns(entries: &[MenuEntry], contextual: bool) -> HashSet<String> {
@@ -283,20 +333,37 @@ fn shortcut_text(shortcut: &MenuShortcut) -> String {
     shortcut.keys.join(" ")
 }
 
-fn decoration(entry: &MenuEntry, compact: bool, cx: &App) -> Option<AnyElement> {
+fn decoration(entry: &MenuEntry, compact: bool, dense: bool, cx: &App) -> Option<AnyElement> {
     let p = cx.theme().palette;
     match entry {
         MenuEntry::Separator(_) => Some(
             div()
                 .h(px(geometry::SEPARATOR_HEIGHT))
-                .mx(px(geometry::SEPARATOR_MARGIN_X))
-                .my(px(geometry::SEPARATOR_MARGIN_Y))
+                .mx(px(if compact {
+                    6.0
+                } else {
+                    geometry::SEPARATOR_MARGIN_X
+                }))
+                .my(px(if compact {
+                    2.0
+                } else {
+                    geometry::SEPARATOR_MARGIN_Y
+                }))
                 .bg(p.alias_border_l2)
                 .into_any_element(),
         ),
         MenuEntry::Label(label) => Some(
             div()
-                .px(px(geometry::ITEM_PADDING_X))
+                .px(px(if compact {
+                    6.0
+                } else {
+                    geometry::ITEM_PADDING_X
+                }))
+                .py(px(if compact || dense {
+                    3.0
+                } else {
+                    geometry::ITEM_PADDING_Y
+                }))
                 .text_size(px(if compact {
                     geometry::COMPACT_LABEL_FONT_SIZE
                 } else {
@@ -321,12 +388,15 @@ fn row_element(
     selected: bool,
     selection: MenuSelection,
     compact: bool,
+    dense: bool,
     on_select: Option<Rc<dyn Fn(&str, &mut Window, &mut App) + 'static>>,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let density = if compact {
         geometry::Density::Compact
+    } else if dense {
+        geometry::Density::Dense
     } else {
         geometry::Density::Regular
     };
@@ -345,13 +415,18 @@ fn row_element(
     };
     let selected_fill = selection == MenuSelection::Fill && selected;
     let mut row = div()
+        .id(ElementId::Name(format!("menu-item-{}", item.id).into()))
         .flex()
         .items_center()
-        .gap(px(geometry::ITEM_GAP))
+        .gap(px(if compact { 5.0 } else { geometry::ITEM_GAP }))
         .w_full()
         .min_h(px(density.row_height()))
-        .px(px(geometry::ITEM_PADDING_X))
-        .rounded(px(radius::SM))
+        .px(px(if compact {
+            6.0
+        } else {
+            geometry::ITEM_PADDING_X
+        }))
+        .rounded(px(if compact { radius::SM } else { radius::MD }))
         .text_size(px(if compact {
             geometry::COMPACT_FONT_SIZE
         } else {
@@ -363,14 +438,19 @@ fn row_element(
             geometry::LINE_HEIGHT
         }))
         .text_color(text_color)
-        .when(selected_fill, |row| row.bg(p.alias_interactive_bg_hover))
-        .when(item.disabled && item.disabled_reason.is_none(), |row| {
-            row.opacity(0.55)
-        });
-    if !item.disabled || item.disabled_reason.is_some() {
+        .when(selected_fill, |row| row.bg(p.alias_interactive_bg_hover));
+    if item.disabled {
+        row = row.opacity(0.4).cursor_not_allowed();
+        if item.disabled_reason.is_some() {
+            row = row.focusable().tab_index(0);
+        }
+    } else {
         row = row
             .cursor_pointer()
-            .hover(move |style| style.bg(hover_fill));
+            .focusable()
+            .tab_index(0)
+            .hover(move |style| style.bg(hover_fill))
+            .focus(move |style| style.bg(hover_fill));
     }
     if item.icon.is_some() || reserve_icon {
         row = row.child(
@@ -383,7 +463,11 @@ fn row_element(
                 .children(item.icon.map(|glyph| {
                     dsh_ui_prelude::icon(glyph)
                         .size(density.icon_size())
-                        .color(text_color)
+                        .color(if item.danger {
+                            text_color
+                        } else {
+                            p.alias_menu_icon
+                        })
                         .into_any_element()
                 })),
         );
@@ -403,7 +487,7 @@ fn row_element(
                 .flex_none()
                 .text_size(px(geometry::SHORTCUT_FONT_SIZE))
                 .line_height(px(geometry::SHORTCUT_LINE_HEIGHT))
-                .text_color(p.alias_label_tertiary)
+                .text_color(p.alias_label_caption)
                 .child(shortcut_text(shortcut)),
         );
     }
@@ -413,6 +497,18 @@ fn row_element(
     if has_submenu {
         row = row.child(IconChevronRightOutlineRegular(density.icon_size()));
     }
+    if !item.disabled
+        && let Some(callback) = on_select.as_ref()
+    {
+        let key_id = item.id.clone();
+        let key_callback = callback.clone();
+        row = row.on_key_down(move |event, window, cx| {
+            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                cx.stop_propagation();
+                key_callback(&key_id, window, cx);
+            }
+        });
+    }
     let id = item.id.clone();
     let activate = on_select.map(|callback| {
         let id = id.clone();
@@ -420,12 +516,7 @@ fn row_element(
             callback(&id, window, cx);
         }
     });
-    let mut element = div()
-        .id(ElementId::Name(
-            format!("menu-item-wrap-{}", item.id).into(),
-        ))
-        .w_full()
-        .child(row);
+    let mut element = div().w_full().child(row);
     if let Some(activate) = activate.filter(|_| !item.disabled) {
         element = element.on_click(activate);
     }
@@ -437,6 +528,7 @@ fn entries_elements(
     selected_ids: &HashSet<String>,
     selection: MenuSelection,
     compact: bool,
+    dense: bool,
     contextual: bool,
     on_select: &Option<Rc<dyn Fn(&str, &mut Window, &mut App) + 'static>>,
     cx: &App,
@@ -451,10 +543,11 @@ fn entries_elements(
                 selected_ids.contains(&item.id),
                 selection,
                 compact,
+                dense,
                 on_select.clone(),
                 cx,
             )),
-            _ => decoration(entry, compact, cx),
+            _ => decoration(entry, compact, dense, cx),
         })
         .collect()
 }
@@ -465,7 +558,11 @@ pub fn enabled_menu_item_ids(entries: &[MenuEntry]) -> Vec<String> {
     entries
         .iter()
         .filter_map(|entry| match entry {
-            MenuEntry::Item(item) if !item.disabled => Some(item.id.clone()),
+            // Explained disabled rows use aria-disabled in the browser rather than
+            // the native disabled attribute, so they remain in the keyboard walk.
+            MenuEntry::Item(item) if !item.disabled || item.disabled_reason.is_some() => {
+                Some(item.id.clone())
+            }
             _ => None,
         })
         .collect()
@@ -557,6 +654,7 @@ impl RenderOnce for MenuItemButton {
             false,
             false,
             MenuSelection::Check,
+            false,
             false,
             Some(Rc::new(move |_, window, cx| action(window, cx))),
             cx,
@@ -744,6 +842,7 @@ impl RenderOnce for Menu {
             &self.selected_ids,
             self.selection,
             self.compact,
+            self.dense,
             self.contextual,
             &self.on_select,
             cx,
@@ -754,6 +853,7 @@ impl RenderOnce for Menu {
             &self.selected_ids,
             self.selection,
             self.compact,
+            self.dense,
             self.contextual,
             &self.on_select,
             cx,
@@ -777,15 +877,12 @@ impl RenderOnce for Menu {
             })))
             .max_w(px(geometry::MAX_WIDTH))
             .p(px(geometry::CARD_PADDING))
-            .rounded(px(radius::MD))
+            .rounded(px(if self.compact { radius::MD } else { radius::LG }))
             .border(px(0.5))
             .border_color(p.alias_border_l1)
             .bg(p.alias_bg_layer_1)
             .text_color(p.alias_label_primary)
-            .shadow(shadow_lv3());
-        if max_height.is_finite() {
-            body = body.max_h(px(max_height + geometry::CARD_PADDING * 2.0));
-        }
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1));
         if let Some(search) = &self.search {
             let value = search.value.clone();
             body = body.child(
@@ -813,31 +910,36 @@ impl RenderOnce for Menu {
                 if let Some(empty) = &search.empty_message {
                     body = body.child(
                         div()
+                            .flex()
+                            .items_center()
+                            .min_h(px(density.row_height()))
                             .px(px(geometry::ITEM_PADDING_X))
                             .py(px(6.))
-                            .text_size(px(12.))
-                            .text_color(p.alias_label_tertiary)
+                            .text_size(px(13.))
+                            .line_height(px(20.))
+                            .text_color(p.alias_label_secondary)
                             .child(empty.clone()),
                     );
                 }
             }
         }
-        body = body.child(
-            div()
-                .flex()
-                .flex_col()
-                .min_h_0()
-                .overflow_hidden()
-                .children(rows),
-        );
+        let mut viewport = div().flex().flex_col().min_h_0().children(rows);
+        if max_height.is_finite() {
+            viewport = viewport.max_h(px(max_height));
+        }
+        body = body.child(viewport.overflow_y_scroll());
         if !footer_rows.is_empty() {
-            body = body.child(
-                div()
-                    .flex_none()
+            let contextual_leading_separator =
+                self.contextual && matches!(self.footer.first(), Some(MenuEntry::Separator(_)));
+            let mut footer = div().flex_none().children(footer_rows);
+            if !contextual_leading_separator {
+                footer = footer
+                    .mt(px(3.0))
+                    .pt(px(3.0))
                     .border_t(px(geometry::FOOTER_BORDER_WIDTH))
-                    .border_color(p.alias_border_l2)
-                    .children(footer_rows),
-            );
+                    .border_color(p.alias_border_l2);
+            }
+            body = body.child(footer);
         }
         let close = self.on_close.clone();
         let mut popup = div()
@@ -871,7 +973,14 @@ impl RenderOnce for Menu {
             .relative()
             .flex()
             .on_key_down(move |event, window, cx| {
-                if event.keystroke.key == "escape" && !event.is_held {
+                let modifiers = event.keystroke.modifiers;
+                if event.keystroke.key == "escape"
+                    && !event.is_held
+                    && !modifiers.shift
+                    && !modifiers.control
+                    && !modifiers.alt
+                    && !modifiers.platform
+                {
                     if let Some(close) = &close_on_key {
                         window.prevent_default();
                         cx.stop_propagation();
@@ -935,5 +1044,54 @@ mod tests {
         keys.finish_tab_selection();
         assert_eq!(keys.tab(false, Some(false)), MenuTabAction::CloseAndRefocus);
         assert_eq!(keys.tab(false, None), MenuTabAction::FocusFirstRow);
+    }
+
+    #[test]
+    fn explained_disabled_rows_join_the_walk_and_clear_button_home_end_is_menu_owned() {
+        let entries = vec![
+            MenuEntry::Item(MenuItem {
+                disabled: true,
+                disabled_reason: Some("Unavailable".into()),
+                ..MenuItem::new("explained", "Explained")
+            }),
+            MenuEntry::Item(MenuItem {
+                disabled: true,
+                ..MenuItem::new("plain-disabled", "Plain")
+            }),
+            MenuEntry::item("enabled", "Enabled"),
+        ];
+        assert_eq!(enabled_menu_item_ids(&entries), ["explained", "enabled"]);
+
+        let mut keys = MenuKeyboardModel::default();
+        assert_eq!(
+            keys.step_with_search_focus("home", 2, None, MenuSearchFocus::Input),
+            None
+        );
+        assert_eq!(
+            keys.step_with_search_focus("home", 2, None, MenuSearchFocus::ClearButton),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn escape_rejects_modifiers_and_repeats_like_the_browser_listener() {
+        assert!(menu_escape_closes(
+            "escape", false, false, false, false, false
+        ));
+        assert!(!menu_escape_closes(
+            "escape", true, false, false, false, false
+        ));
+        assert!(!menu_escape_closes(
+            "escape", false, true, false, false, false
+        ));
+        assert!(!menu_escape_closes(
+            "escape", false, false, true, false, false
+        ));
+        assert!(!menu_escape_closes(
+            "escape", false, false, false, true, false
+        ));
+        assert!(!menu_escape_closes(
+            "escape", false, false, false, false, true
+        ));
     }
 }

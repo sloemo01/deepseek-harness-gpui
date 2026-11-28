@@ -5,11 +5,11 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 use dsh_ui_prelude::{
     ActiveTheme, div,
     gpui::{
-        self, AnyElement, App, Bounds, Context, Display, Element, ElementId, GlobalElementId,
-        InspectorElementId, IntoElement, LayoutId, MouseButton, Pixels, Position, Render, Style,
-        Timer, Window, point, prelude::*, px, relative, size,
+        self, Animation, AnimationExt, AnyElement, App, Bounds, Context, Display, Element,
+        ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, MouseButton, Pixels,
+        Position, Render, Style, Timer, Window, point, prelude::*, px, relative, size,
     },
-    metrics::radius,
+    metrics::{motion, radius},
 };
 
 /// Bubble placement relative to the anchor.
@@ -482,6 +482,7 @@ pub struct TooltipView {
     clipped: Option<Rc<dyn Fn() -> bool>>,
     suppression: Option<TooltipSuppression>,
     show_generation: u64,
+    reduced_motion: bool,
 }
 
 impl TooltipView {
@@ -517,7 +518,15 @@ impl TooltipView {
             clipped: None,
             suppression: None,
             show_generation: 0,
+            reduced_motion: false,
         }
+    }
+
+    /// Supply the platform's reduced-motion preference. The browser oracle
+    /// removes `tooltip-in` entirely under `prefers-reduced-motion: reduce`.
+    pub fn reduced_motion(mut self, reduced_motion: bool) -> Self {
+        self.reduced_motion = reduced_motion;
+        self
     }
 
     pub fn with_shortcut_keys(mut self, keys: impl Into<Vec<String>>) -> Self {
@@ -660,9 +669,10 @@ impl Render for TooltipView {
                 cx.notify();
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                if matches!(event.keystroke.key.as_str(), "escape" | "tab")
-                    && this.escape_or_tab(cx)
-                {
+                let key = event.keystroke.key.as_str();
+                if matches!(key, "escape" | "tab") && this.escape_or_tab(cx) && key == "escape" {
+                    // Tab dismisses the pinned explanation but keeps its native
+                    // traversal; Escape alone is consumed in the oracle.
                     cx.stop_propagation();
                 }
             }));
@@ -687,7 +697,6 @@ impl Render for TooltipView {
                 .max_h(px(
                     (f32::from(window.viewport_size().height) - 24.0).max(0.0)
                 ))
-                .overflow_y_scroll()
                 .px(px(if self.shortcut_keys.is_empty() || has_label {
                     7.0
                 } else {
@@ -709,6 +718,25 @@ impl Render for TooltipView {
             if !self.shortcut_keys.is_empty() {
                 bubble = bubble.child(shortcut_keys(&self.shortcut_keys, cx));
             }
+            bubble = if self.model.pinned {
+                bubble.overflow_y_scroll()
+            } else {
+                // Unpinned bubbles are pointer-transparent in the browser, so
+                // their overflow is clipped rather than user-scrollable.
+                bubble.overflow_hidden()
+            };
+            let bubble = if self.reduced_motion {
+                bubble.into_any_element()
+            } else {
+                bubble
+                    .with_animation(
+                        ElementId::Name("tooltip-in".into()),
+                        Animation::new(Duration::from_millis(150))
+                            .with_easing(|t| motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), t)),
+                        |bubble, delta| bubble.opacity(delta),
+                    )
+                    .into_any_element()
+            };
             let anchored = ExactTooltipAnchored::new(bubble, self.side, self.align, self.gap);
             let element = if self.portal {
                 gpui::deferred(anchored).into_any_element()
@@ -784,5 +812,20 @@ mod tests {
         model.set_disabled(true);
         assert!(!model.pinned);
         assert!(!model.visible);
+    }
+
+    #[test]
+    fn tiny_viewport_fallback_stays_at_the_viewport_margin() {
+        let tiny = TooltipPlacementInput {
+            viewport_width: 30.0,
+            viewport_height: 30.0,
+            width: 80.0,
+            height: 30.0,
+            ..input(TooltipSide::Right)
+        };
+        let placement = place_tooltip(tiny);
+        assert!(placement.overflow);
+        assert_eq!(placement.left, 12.0);
+        assert_eq!(placement.top, 12.0);
     }
 }

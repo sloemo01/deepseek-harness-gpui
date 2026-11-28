@@ -92,8 +92,11 @@ pub fn place_tooltip(input: PlacementInput) -> TooltipPlacement {
     let max_height = (viewport_height - margin * 2.0).max(0.0);
     let width = input.width.min(max_width);
     let height = input.height.min(max_height);
-    let clamp_x = |x: f64| x.max(margin).min(viewport_width - margin - width);
-    let clamp_y = |y: f64| y.max(margin).min(viewport_height - margin - height);
+    // The oracle applies min-then-max. Reversing those operations would place
+    // an oversized bubble at a negative coordinate whenever the usable width or
+    // height is smaller than the two 12px viewport margins.
+    let clamp_x = |x: f64| x.min(viewport_width - margin - width).max(margin);
+    let clamp_y = |y: f64| y.min(viewport_height - margin - height).max(margin);
     let horizontal = matches!(side, TooltipSide::Right | TooltipSide::Left);
     let mut candidates = [side, side.opposite(), TooltipSide::Bottom, TooltipSide::Top];
     if horizontal {
@@ -661,6 +664,19 @@ mod tests {
                 overflow: true,
             }
         );
+    }
+
+    #[test]
+    fn tiny_viewport_fallback_uses_oracle_min_then_max_clamps() {
+        let tiny = PlacementInput {
+            viewport_width: 30.0,
+            viewport_height: 30.0,
+            ..input()
+        };
+        let placement = place_tooltip(tiny);
+        assert!(placement.overflow);
+        assert_eq!(placement.left, 12.0);
+        assert_eq!(placement.top, 12.0);
     }
 
     #[test]
