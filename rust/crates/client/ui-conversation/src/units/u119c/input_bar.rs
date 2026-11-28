@@ -5,11 +5,12 @@
 //! presentation, pointer/keyboard gestures, slot invocation, localized copy,
 //! and exact InputBar/ConversationRoot geometry.
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    Animation, AnimationExt, AnyElement, Context, Div, EventEmitter, Focusable, Render,
+    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, Focusable, Render,
     SharedString, Stateful, Subscription, Transformation, Window, div, prelude::*, px, radians,
     svg,
 };
@@ -22,6 +23,10 @@ use super::super::u117a::input_machine::{
 };
 use super::super::u117a::l10n;
 use super::layout::{ConversationPresentation, conversation_width_axis};
+use crate::units::u117c::PopoverViewport;
+use crate::units::u117c::context_meter::{
+    ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
+};
 
 /// Composer bar presentation variant.
 pub type InputBarVariant = ConversationPresentation;
@@ -67,7 +72,10 @@ pub struct InputBarFacts {
     pub column_width: f32,
     pub user_width: Option<f32>,
     pub activity_expanded: bool,
-    pub context_used_percent: Option<f32>,
+    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
 }
 
 /// Notice level of the input machine.
@@ -407,7 +415,8 @@ pub enum InputBarSlot {
 
 /// Renderer bridge supplied by the slot integration layer. It is called during
 /// render with the slot and whether that seat is locked.
-pub type InputBarSlotRenderer = Box<dyn Fn(InputBarSlot, bool) -> Option<AnyElement>>;
+pub type InputBarSlotRenderer =
+    Box<dyn Fn(InputBarSlot, bool, PopoverViewport, &App) -> Option<AnyElement>>;
 
 /// User-visible events emitted by the native composer.
 #[derive(Clone, Debug, PartialEq)]
@@ -439,6 +448,7 @@ pub struct InputBar {
     editor: EntityInput,
     subscription: Subscription,
     applied_draft_rev: u64,
+    context_meter: ContextMeterState,
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
@@ -479,11 +489,14 @@ impl InputBar {
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
+        let mut context_meter = ContextMeterState::default();
+        context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
         Self {
             props,
             editor,
             subscription,
             applied_draft_rev,
+            context_meter,
         }
     }
 
@@ -506,6 +519,8 @@ impl InputBar {
             }
         });
         self.applied_draft_rev = props.facts.draft_rev;
+        self.context_meter
+            .update(props.facts.context_pressure, props.facts.context_breakdown);
         self.props = props;
         cx.notify();
     }
@@ -533,6 +548,7 @@ impl InputBar {
         id: &'static str,
         label: String,
         disabled: bool,
+        primary: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let palette = cx.theme().palette;
@@ -545,31 +561,49 @@ impl InputBar {
             .items_center()
             .justify_center()
             .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
-            .bg(if disabled {
-                palette.alias_button_primary_dimmed
+            .bg(if primary {
+                if disabled {
+                    palette.alias_button_primary_dimmed
+                } else {
+                    palette.alias_button_primary_fill
+                }
             } else {
-                palette.alias_button_primary_fill
+                palette.specific_selector
             })
-            .text_color(palette.alias_label_on_color)
+            .text_color(if primary {
+                palette.alias_label_on_color
+            } else {
+                palette.alias_label_primary
+            })
             .when(disabled, |button| button.opacity(0.55))
             .when(!disabled, |button| {
-                button
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(palette.alias_button_primary_hover))
+                button.cursor_pointer().hover(move |style| {
+                    style.bg(if primary {
+                        palette.alias_button_primary_hover
+                    } else {
+                        palette.alias_interactive_bg_hover_solid
+                    })
+                })
             })
             .child(div().hidden().child(label))
     }
 
-    fn render_slot(&self, slot: InputBarSlot, locked: bool) -> Option<AnyElement> {
+    fn render_slot(
+        &self,
+        slot: InputBarSlot,
+        locked: bool,
+        viewport: PopoverViewport,
+        cx: &App,
+    ) -> Option<AnyElement> {
         self.props
             .render_slot
             .as_ref()
-            .and_then(|render| render(slot, locked))
+            .and_then(|render| render(slot, locked, viewport, cx))
     }
 }
 
 impl Render for InputBar {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let facts = &self.props.facts;
         let decision = derive_input_bar(facts);
         let language = self.props.language.to_string();
@@ -580,6 +614,10 @@ impl Render for InputBar {
             self.props.variant == ConversationPresentation::Embedded,
         );
         let hero = self.props.variant == ConversationPresentation::Hero;
+        let popover_viewport = PopoverViewport::new(
+            f32::from(window.viewport_size().width),
+            f32::from(window.viewport_size().height),
+        );
         let placeholder = input_placeholder(&language, facts, &decision);
         let hint = claim_hint(&language, facts);
         let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
@@ -634,9 +672,15 @@ impl Render for InputBar {
             );
         }
 
-        let overlay = self.render_slot(InputBarSlot::Overlay, decision.locked);
+        let overlay =
+            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx);
         let accessory: Option<AnyElement> = None;
-        let attachments = self.render_slot(InputBarSlot::Attachments, decision.locked);
+        let attachments = self.render_slot(
+            InputBarSlot::Attachments,
+            decision.locked,
+            popover_viewport,
+            cx,
+        );
 
         let mut input_surface = div()
             .w_full()
@@ -678,9 +722,9 @@ impl Render for InputBar {
             .gap(px(composer_metrics::CARD_GAP))
             .pt(px(composer_metrics::CARD_PADDING_TOP))
             .rounded(px(composer_metrics::CARD_RADIUS))
-            .border_1()
+            .border(px(0.5))
             .border_color(palette.alias_border_l2)
-            .bg(palette.alias_bg_layer_1)
+            .bg(palette.specific_input_major)
             .shadow(cx.theme().elevation_panel(palette.alias_border_l2))
             .when(decision.workspace_trigger, |card| card.cursor_pointer())
             .when(!decision.workspace_trigger, |card| {
@@ -709,15 +753,31 @@ impl Render for InputBar {
         }
         card = card.child(input_surface);
 
-        let permission = self.render_slot(InputBarSlot::Permission, decision.locked);
-        let plan = self.render_slot(InputBarSlot::Plan, decision.locked);
-        let left = self.render_slot(InputBarSlot::Left, decision.locked);
-        let right = self.render_slot(InputBarSlot::Right, decision.locked);
-        let model = self.render_slot(InputBarSlot::Model, decision.model_seat_locked);
-        let activity = self.render_slot(InputBarSlot::Activity, decision.locked);
+        let permission = self.render_slot(
+            InputBarSlot::Permission,
+            decision.locked,
+            popover_viewport,
+            cx,
+        );
+        let plan = self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx);
+        let left = self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx);
+        let right = self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx);
+        let model = self.render_slot(
+            InputBarSlot::Model,
+            decision.model_seat_locked,
+            popover_viewport,
+            cx,
+        );
+        let activity = self.render_slot(
+            InputBarSlot::Activity,
+            decision.locked,
+            popover_viewport,
+            cx,
+        );
 
-        let mut add = Self::circular_button("composer-add", command_label, decision.locked, cx)
-            .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+        let mut add =
+            Self::circular_button("composer-add", command_label, decision.locked, false, cx)
+                .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
         if !decision.locked {
             add = add.on_click(cx.listener(|_, _, _, cx| {
                 cx.emit(InputBarEvent::ToggleCommandMenu);
@@ -741,7 +801,12 @@ impl Render for InputBar {
             tools = tools.child(left);
         }
 
-        let mut trailing = div().flex().items_center().gap(px(8.0));
+        let mut trailing = div()
+            .flex()
+            .flex_none()
+            .ml_auto()
+            .items_center()
+            .gap(px(12.0));
         if let Some(right) = right {
             trailing = trailing.child(right);
         }
@@ -753,9 +818,14 @@ impl Render for InputBar {
         }
 
         if decision.interruptible && !facts.cancel_denied {
-            let mut stop =
-                Self::circular_button("composer-independent-stop", stop_label.clone(), false, cx)
-                    .child(icon("stop-fill").size(14.0));
+            let mut stop = Self::circular_button(
+                "composer-independent-stop",
+                stop_label.clone(),
+                false,
+                true,
+                cx,
+            )
+            .child(icon("stop-fill").size(14.0));
             stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
             trailing = trailing.child(stop);
         }
@@ -786,6 +856,7 @@ impl Render for InputBar {
                 "composer-primary",
                 primary_label,
                 decision.primary_disabled,
+                true,
                 cx,
             )
             .child(icon_element);
@@ -809,7 +880,7 @@ impl Render for InputBar {
         root = root.child(card);
 
         let dock = if self.props.variant == ConversationPresentation::Docked {
-            self.render_slot(InputBarSlot::Dock, decision.locked)
+            self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
         } else {
             None
         };
@@ -817,30 +888,35 @@ impl Render for InputBar {
             .w_full()
             .max_w(px(axis.content_width))
             .mx_auto()
-            .pt(px(0.0))
-            .pb(px(4.0))
+            .pt(px(4.0))
             .flex()
             .items_center()
-            .justify_end()
-            .min_h(px(20.0));
+            .justify_center()
+            .gap(px(12.0))
+            .min_h(px(22.0));
         if let Some(dock) = dock {
             dock_row = dock_row.child(dock);
         }
-        if let Some(percent) = facts.context_used_percent
-            && !facts.activity_expanded
-        {
-            dock_row = dock_row.child(
-                div()
-                    .ml(px(8.0))
-                    .text_size(px(11.0))
-                    .line_height(px(16.0))
-                    .text_color(palette.alias_label_tertiary)
-                    .child(l10n::t(
-                        &language,
-                        "context.aria",
-                        &[("percent", &format!("{percent:.0}%"))],
-                    )),
-            );
+        if !facts.activity_expanded {
+            let entity = cx.entity();
+            let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+                let _ = entity.update(cx, |this, cx| {
+                    match gesture {
+                        ContextMeterGesture::Toggle => this.context_meter.toggle(),
+                        ContextMeterGesture::Close => this.context_meter.close(),
+                    }
+                    cx.notify();
+                });
+            });
+            if let Some(meter) = render_context_meter(
+                &self.context_meter,
+                &language,
+                &dispatch,
+                popover_viewport,
+                cx,
+            ) {
+                dock_row = dock_row.child(meter);
+            }
         }
         root.child(dock_row)
     }

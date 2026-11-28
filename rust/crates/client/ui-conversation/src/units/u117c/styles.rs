@@ -5,6 +5,58 @@
 //! the native rewrite they are typed constants/functions so GPUI renderers and
 //! integration tests share one source of truth.
 
+/// Shared anchored-popover viewport constraints used by the oracle's CSS
+/// anchor-positioned dialogs. The values are CSS pixels; `frame_overlay_top`
+/// is the same frame-overlay custom property fallback the oracle supplies.
+pub mod popover {
+    pub const VIEWPORT_MARGIN: f32 = 12.0;
+    pub const DEFAULT_FRAME_OVERLAY_TOP: f32 = 12.0;
+
+    /// Measured host viewport supplied by a render adapter.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct PopoverViewport {
+        pub width: f32,
+        pub height: f32,
+        pub frame_overlay_top: f32,
+    }
+
+    impl PopoverViewport {
+        pub fn new(width: f32, height: f32) -> Self {
+            Self {
+                width,
+                height,
+                frame_overlay_top: DEFAULT_FRAME_OVERLAY_TOP,
+            }
+        }
+    }
+
+    /// `calc(100vw - 24px)`, floored at zero for a host smaller than the margins.
+    pub fn available_width(viewport_width: f32) -> f32 {
+        (viewport_width - 2.0 * VIEWPORT_MARGIN).max(0.0)
+    }
+
+    /// `min(preferred, calc(100vw - 24px))`.
+    pub fn clamped_width(preferred: f32, viewport_width: f32) -> f32 {
+        preferred.min(available_width(viewport_width))
+    }
+
+    /// Independent min/max preferred widths after the oracle viewport yield.
+    pub fn clamped_width_bounds(
+        preferred_min: f32,
+        preferred_max: f32,
+        viewport_width: f32,
+    ) -> (f32, f32) {
+        let available = available_width(viewport_width);
+        (preferred_min.min(available), preferred_max.min(available))
+    }
+
+    /// `calc(100dvh - 12px - max(12px, frame-overlay-top))`, floored at zero.
+    pub fn max_height(viewport: PopoverViewport) -> f32 {
+        (viewport.height - VIEWPORT_MARGIN - VIEWPORT_MARGIN.max(viewport.frame_overlay_top))
+            .max(0.0)
+    }
+}
+
 /// `--dsh-composer-*` fallback geometry used by the docked composer.
 pub mod composer {
     /// Main composer card width is content width + 32px.
