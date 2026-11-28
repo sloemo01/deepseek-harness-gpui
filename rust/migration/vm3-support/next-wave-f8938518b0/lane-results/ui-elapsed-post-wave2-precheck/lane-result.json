@@ -1,0 +1,40 @@
+{
+  "lane": "ui-elapsed-post-wave2-precheck",
+  "branch": "vm3rem5/ui-elapsed-post-wave2-precheck",
+  "commit": "57abd0d41a365a15195b9a7b914cd90920c5dc08",
+  "base_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "worktree": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck",
+  "worktree_clean": true,
+  "status": "fixed-with-static-validation",
+  "artifacts": [
+    "asset-frame-evidence.json",
+    "current-f893-gap-report.json",
+    "lane-result.json",
+    "oracle-hook-inventory.json",
+    "validation-summary.json",
+    "visual-defect-and-fix-evidence.json",
+    "wave2-integration-acceptance-checks.json",
+    "visual-assets/oracle-gray-alpha-first-frame.png",
+    "visual-assets/rust-dark-tinted-first-frame.png",
+    "visual-assets/rust-light-tinted-first-frame.png"
+  ],
+  "defects_confirmed": [
+    "f893 browser transcript row union has only Assistant/Tool/Surface and no running/turn-process integration rows, so wave-2 elapsed behavior has no integrated surface until orchestrator integration lands.",
+    "f893 shell computes now_ms once per render and lacks clock_now_ms/run_clock_paused/start_run_clock recurring oracle-equivalent clock hooks.",
+    "f893 running status painted the gray+alpha oracle mask asset directly and omitted TextShimmer, an independently confirmed visual conversion defect."
+  ],
+  "fixes_made": [
+    "Added deterministic APNG tinting tool and generated 60-frame light/dark derivatives preserving alpha/timing exactly.",
+    "Registered themed animated PNG and reduced-motion SVG derivatives as embedded static assets.",
+    "Running status now selects themed APNG/SVG, uses deep-diving shimmer tint, and exposes motion-aware render seams while retaining prior default signatures.",
+    "Added focused Rust unit assertions for asset selection and retained label clamp behavior."
+  ],
+  "validation_files": {
+    "oracle_inventory": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/oracle-hook-inventory.json",
+    "gap_report": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/current-f893-gap-report.json",
+    "acceptance_checks": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/wave2-integration-acceptance-checks.json",
+    "asset_frame_evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/asset-frame-evidence.json",
+    "visual_fix_evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/visual-defect-and-fix-evidence.json",
+    "validation_summary": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/validation-summary.json"
+  }
+}

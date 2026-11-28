@@ -1,0 +1,95 @@
+{
+  "backend_first_seen": null,
+  "final_before_sigterm": {
+    "elapsed_ms": 12024.579,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/tmp/dsh5-visual-parity-post-wave1-target/debug/dsh-gpui",
+        "pgid": 6065,
+        "pid": 6065,
+        "ppid": 6064,
+        "rss_mib": 86.359
+      }
+    ],
+    "total_rss_mib": 86.359,
+    "type": "sample"
+  },
+  "first_sample": {
+    "elapsed_ms": 42.477,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/tmp/dsh5-visual-parity-post-wave1-target/debug/dsh-gpui",
+        "pgid": 6065,
+        "pid": 6065,
+        "ppid": 6064,
+        "rss_mib": 7.641
+      }
+    ],
+    "total_rss_mib": 7.641,
+    "type": "sample"
+  },
+  "idle_10s": {
+    "elapsed_ms": 9884.214,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/tmp/dsh5-visual-parity-post-wave1-target/debug/dsh-gpui",
+        "pgid": 6065,
+        "pid": 6065,
+        "ppid": 6064,
+        "rss_mib": 86.359
+      }
+    ],
+    "total_rss_mib": 86.359,
+    "type": "sample"
+  },
+  "launch_2s": {
+    "elapsed_ms": 1925.078,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/tmp/dsh5-visual-parity-post-wave1-target/debug/dsh-gpui",
+        "pgid": 6065,
+        "pid": 6065,
+        "ppid": 6064,
+        "rss_mib": 86.406
+      }
+    ],
+    "total_rss_mib": 86.406,
+    "type": "sample"
+  },
+  "node_bridge_first_seen": null,
+  "peak_sample": {
+    "elapsed_ms": 1356.001,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/tmp/dsh5-visual-parity-post-wave1-target/debug/dsh-gpui",
+        "pgid": 6065,
+        "pid": 6065,
+        "ppid": 6064,
+        "rss_mib": 86.406
+      }
+    ],
+    "total_rss_mib": 86.406,
+    "type": "sample"
+  },
+  "peak_total": 86.406
+}

@@ -1,0 +1,39 @@
+{
+  "summary": "Captured baseline f8938518b0 and post-fix vm3rem5 Rust GPUI evidence at 1440x900; verified and fixed two concrete oracle-backed first-paint defects (closed utility/right panes and signed-out Account settings visibility), committed locally, and produced capture-manifest.json, screenshot-index.json, mismatch-register.json, and verification-report.json. Confirmed remaining mechanical-conversion defects for Remote connection settings, Models editor/provider composition, General rows, hero workspace/mode/composer chips, onboarding, and host-dependent transcript parity. No push or PR.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/visual-parity-post-wave1",
+  "status": "completed-with-confirmed-fixes-and-open-parity-defects",
+  "defects_confirmed": [
+    "VP-001-right-utility-panes-open-on-first-paint \u2014 fixed-in-branch; oracle ui-dockkit initial.ts has expanded:false; baseline main.rs files_open:true and u161a expanded:true; baseline/post-fix hero screenshots prove fix",
+    "VP-002A-account-section-unconditional-and-default \u2014 fixed-in-branch; oracle ui-settings-account registers Account only for credential-stored; post-fix unsigned capture defaults to General",
+    "VP-002B-remote-connection-settings-row-absent \u2014 open; oracle remote-connection registers settings.section order 25, Rust browser_settings_manifest_rows lacks it",
+    "VP-003-models-panel-not-mechanically-converted \u2014 open; Rust uses generic local provider projection/loading state rather than oracle provider cards, Edit/Remove, catalog/custom add editor",
+    "VP-004-general-settings-content-incomplete \u2014 open; sparse/ellipsized/incomplete rows and hostless Failed to load vs oracle full inventory",
+    "VP-005-hero-composition-incomplete \u2014 open; lacks workspace and Standard-mode dropdown row plus composer access/model chips despite correct pane closure",
+    "VP-006-onboarding-visual-path-absent \u2014 open; Rust state machinery exists but no mounted reachable onboarding surface",
+    "VP-007-transcript-host-unconnected \u2014 open launch-blocking evidence; sibling dsh host binary absent so Enter reaches Host session is not connected"
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs: files_open initial state changed true -> false",
+    "rust/crates/client/ui-sidebar-right/src/units/u161a/model.rs: SidebarRightLayout::default expanded true -> false plus oracle regression test initial_layout_is_collapsed_like_the_dockkit_oracle",
+    "rust/apps/dsh-gpui/src/main.rs: settings row generation skips account unless account_state.status == credential-stored",
+    "rust/crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs: focused-test Vec type annotation fixed E0283 compile ambiguity"
+  ],
+  "branch": "vm3rem5/visual-parity-post-wave1",
+  "commit": "f1e0bb8481eb4481be8e181d00081d1f98917a55",
+  "validation": [
+    "baseline cargo build initially failed ENOSPC (logs/cargo-build-dsh-gpui-baseline.log); rebuilt successfully with CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 in 3m01s (logs/cargo-build-dsh-gpui-baseline-nodebug.log)",
+    "baseline capture harness produced six 1440x900 PNGs under rust-baseline (logs/capture-baseline.log; capture-manifest.json hashes)",
+    "fixed dsh-gpui build passed after cargo clean -p dsh-gpui -p dsh-client-ui-sidebar-right (logs/cargo-build-dsh-gpui-fixed-nodebug.log)",
+    "fixed capture harness produced six 1440x900 PNGs under rust-fixed with GENERAL_Y_OVERRIDE=304 MODELS_Y_OVERRIDE=348 COMPOSER_X_OVERRIDE=800 (logs/capture-fixed.log)",
+    "focused cargo test initial_layout_is_collapsed_like_the_dockkit_oracle passed: 1 passed, 14 filtered out (logs/cargo-test-sidebar-right.log)",
+    "git diff --check passed before local commit (logs/git-commit.log)",
+    "static oracle/post-fix assertions passed and are recorded in logs/static-validation.log",
+    "capture-manifest.json, screenshot-index.json, mismatch-register.json, verification-report.json parse as valid JSON",
+    "/tmp/dsh5-visual-parity-post-wave1-target deleted; test -e reports no; worktree is clean on vm3rem5/visual-parity-post-wave1"
+  ],
+  "blockers": [
+    "Rust transcript/Models host data not runnable: dsh-gpui launch.rs requires DSH_DESKTOP_HOST or sibling executable named dsh beside dsh-gpui, but only dsh-gpui was built; visible result Host session is not connected / Loading\u2026",
+    "Oracle live recapture blocked because packages/client/ui-directory-picker-browse/lib/client.js is missing and oracle checkout is read-only in this lane; existing oracle screenshots were copied as evidence",
+    "No further hand-approximated UI was added for missing hero/settings/models surfaces because task requires mechanical conversion fidelity; those remain explicitly registered defects"
+  ]
+}

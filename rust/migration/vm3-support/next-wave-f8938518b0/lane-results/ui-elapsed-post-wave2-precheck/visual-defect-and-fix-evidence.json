@@ -1,0 +1,22 @@
+{
+  "defect": "direct gray raster paint and absent TextShimmer in running status are hand-approximated/incomplete relative to oracle mask+shimmer behavior",
+  "fix_files": [
+    "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+    "rust/crates/client/ui-core/src/theme/assets.rs",
+    "rust/crates/client/ui-primitives/src/units/u131b/controls.rs",
+    "rust/crates/ui-prelude/src/assets.rs",
+    "rust/tools/tint_running_whale_apng.py"
+  ],
+  "fix_lines": {
+    "running.rs": "lines 35-64 select themed asset/still; lines 66-126 expose motion-aware running status and use text_shimmer_with_tint",
+    "controls.rs": "text_shimmer_with_tint starts line 558; animation is 1500ms repeated",
+    "assets.rs": "themed constants and STATIC_ASSET_PATHS entries"
+  },
+  "known_remaining_approximation": "GPUI has no CSS alpha-mask/sweep equivalent in this unit. text_shimmer_with_tint preserves text content/tint and 1.5s repeated overlay cadence but uses opacity rather than exact opposing translate/mask geometry; reduced-motion OS preference is exposed as a seam but no shell-wide preference source exists yet.",
+  "asset_evidence_file": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/asset-frame-evidence.json",
+  "visual_first_frame_pngs": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/visual-assets/oracle-gray-alpha-first-frame.png",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/visual-assets/rust-light-tinted-first-frame.png",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/visual-assets/rust-dark-tinted-first-frame.png"
+  ]
+}

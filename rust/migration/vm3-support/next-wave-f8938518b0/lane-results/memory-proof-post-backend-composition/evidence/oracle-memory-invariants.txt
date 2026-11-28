@@ -1,0 +1,293 @@
+=== /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/control.ts:34-55 :: control stream queue removal in finally
+34:     }, 'session-controller.control')
+35:   }
+36: 
+37:   /**
+38:    * Open one generation of Host-wide live control state.
+39:    * @param signal - Remote stream cancellation.
+40:    * @returns one complete baseline followed by live replacement frames.
+41:    */
+42:   async *control(signal: AbortSignal): AsyncIterable<SessionControlFrame> {
+43:     signal.throwIfAborted()
+44:     const queue = new ControlQueue()
+45:     this.streams.add(queue)
+46:     try {
+47:       yield { type: 'baseline', value: this.baseline() }
+48:       yield* queue.iterate(signal)
+49:     } finally {
+50:       this.streams.delete(queue)
+51:       queue.end()
+52:     }
+53:   }
+54: 
+55:   private baseline(): SessionControlBaseline {
+
+=== /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/control.ts:104-120 :: control close frame drains all queues
+104:     const onAbort = (): void => { this.end() }
+105:     signal.addEventListener('abort', onAbort, { once: true })
+106:     try {
+107:       while (!this.done && !signal.aborted) {
+108:         const frame = this.buffer.popFront()
+109:         if (frame !== undefined) {
+110:           yield frame
+111:           continue
+112:         }
+113:         await new Promise<void>((resolve) => { this.wake = resolve })
+114:       }
+115:       while (this.buffer.size > 0 && !signal.aborted) yield this.buffer.popFront() as SessionControlFrame
+116:     } finally {
+117:       signal.removeEventListener('abort', onAbort)
+118:       this.end()
+119:     }
+120:   }
+
+=== /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/state/listener.ts:72-104 :: listener buffer disposal in finally/AsyncDisposable
+72:         if (lastRevision === this.revision) {
+73:           if (refreshMs === undefined) {
+74:             await this.resolver.promise
+75:           } else {
+76:             let timer: ReturnType<typeof setTimeout> | undefined
+77:             try {
+78:               await Promise.race([
+79:                 this.resolver.promise,
+80:                 new Promise<void>((resolve) => { timer = setTimeout(resolve, refreshMs) }),
+81:               ])
+82:             } finally {
+83:               clearTimeout(timer)
+84:             }
+85:             if (this.isCurrent(lastRevision)) {
+86:               this.revision++
+87:               const resolver = this.resolver
+88:               this.resolver = createDeferredSignal()
+89:               resolver.resolve()
+90:             }
+91:           }
+92:         }
+93:         if (!this.isCurrent(this.revision)) return
+94:         lastRevision = this.revision
+95:         const state = await this.readState(this.signal)
+96:         if (this.isCurrent(lastRevision)) yield { state, revision: lastRevision }
+97:       }
+98:     } finally {
+99:       this[Symbol.dispose]()
+100:     }
+101:   }
+102: 
+103:   [Symbol.dispose](): void {
+104:     if (this.closed) return
+
+=== /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/manager.ts:315-386 :: projection listener subscription and iteration finally
+315:   }
+316: 
+317:   /** Resident per-session projection store (create-on-demand; outlives instantiation). */
+318:   private projectionStore(sessionId: SessionId): ProjectionValueStore {
+319:     let store = this.projectionStores.get(sessionId)
+320:     if (store === undefined) {
+321:       store = new ProjectionValueStore()
+322:       const projections = store
+323:       store.subscribeAny(() => {
+324:         // Newer history or control metadata corrects a resident Session's stale list hint.
+325:         if (projections.values().sessionListMetadata?.blank === false) {
+326:           this.sessions.get(sessionId)?.handleBlank(false)
+327:         }
+328:         this.notifier.markDirty()
+329:       })
+330:       this.projectionStores.set(sessionId, store)
+331:     }
+332:     return store
+333:   }
+334: 
+335:   /**
+336:    * Read projections without starting migration; retry failed or migration-deferred reads.
+337:    * @param sessionId - Session to inspect without opening its conversation.
+338:    * @returns completion of the current or newly started read.
+339:    */
+340:   refreshProjections(sessionId: SessionId): Promise<void> {
+341:     const existing = this.projectionInflight.get(sessionId)
+342:     if (existing !== undefined) return existing.promise
+343:     if (this.projectionLoads.get(sessionId)?.state === 'ready') return Promise.resolve()
+344:     const controller = new AbortController()
+345:     const store = this.projectionStore(sessionId)
+346:     const initialValues = store.values()
+347:     this.projectionLoads.set(sessionId, { state: 'loading', error: null })
+348:     this.notifier.markDirty()
+349:     const operation = (async () => {
+350:       try {
+351:         const result = await this.remote.session.projections({ sessionId }, controller.signal)
+352:         if (controller.signal.aborted) return
+353:         if (result.ok) {
+354:           const value = result.value
+355:           if (value !== null) {
+356:             switch (value.kind) {
+357:               case 'sequenced':
+358:                 store.seed({ values: value.values, asOfSeq: sessionSeqCursor(value.asOfSeq) })
+359:                 break
+360:               case 'migration-required':
+361:                 store.applyCached(value.values)
+362:                 break
+363:               default:
+364:                 assertNever(value, 'session projections result')
+365:             }
+366:           } else if (store.values() === initialValues) {
+367:             // A later frame proves existence independently of an earlier missing read.
+368:             store.clear()
+369:           }
+370:           this.projectionLoads.set(sessionId, {
+371:             state: value?.kind === 'migration-required' ? 'migration-required' : 'ready',
+372:             error: null,
+373:           })
+374:         } else {
+375:           this.projectionLoads.set(sessionId, { state: 'error', error: result.error })
+376:         }
+377:       } catch (error: unknown) {
+378:         if (controller.signal.aborted) return
+379:         if (!isRemoteFailure(error)) throw error
+380:         this.projectionLoads.set(sessionId, { state: 'error', error })
+381:       } finally {
+382:         if (!controller.signal.aborted) {
+383:           this.projectionInflight.delete(sessionId)
+384:           this.notifier.markDirty()
+385:         }
+386:       }
+
+=== /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/manager.ts:575-657 :: manager dispose and removal unsubscribe/dispose
+575:    * Local create/fork placeholders only fill metadata on an existing row.
+576:    */
+577:   private mergeSummary(summary: SessionSummary): void {
+578:     this.recordMutation({ kind: 'upsert', summary })
+579:   }
+580: 
+581:   /** Apply immediately and retain for replay when a list response is in flight. */
+582:   private recordMutation(mutation: SessionListMutation): void {
+583:     if (this.disposed) return
+584:     this.listMutations?.push(mutation)
+585:     this.summaries = applyMutation(this.summaries, mutation)
+586:     this.notifier.markDirty()
+587:   }
+588: 
+589:   // ---- Subscription API (for useSessionList) ----
+590: 
+591:   /**
+592:    * uSES subscription entry for useSessionList.
+593:    * @param listener - change callback.
+594:    * @returns the unsubscribe function.
+595:    */
+596:   subscribe(listener: () => void): () => void {
+597:     return this.notifier.subscribe(listener)
+598:   }
+599: 
+600:   /**
+601:    * Cached list snapshot (rebuilt lazily when dirty with no listeners).
+602:    * @returns the cached reference (stable until the next flush).
+603:    */
+604:   getListSnapshot(): SessionListSnapshot {
+605:     this.notifier.ensureFresh()
+606:     return this.listSnapshotCache
+607:   }
+608: 
+609:   /**
+610:    * Read cached projection values for a Session that may exist only in a loaded subagent catalog.
+611:    * @param sessionId - Session whose control or history baseline supplied projections.
+612:    * @returns current values, or undefined before any projection store exists.
+613:    */
+614:   projectionValues(sessionId: SessionId): Readonly<Partial<SessionProjectionMap>> | undefined {
+615:     return this.projectionStores.get(sessionId)?.values()
+616:   }
+617: 
+618:   // ---- Live control and Host-event sinks ----
+619: 
+620:   /**
+621:    * Apply a complete control baseline or one later per-event projection frame.
+622:    * @param frame - baseline or live per-event projection change from Session Controller.
+623:    */
+624:   handleControlFrame(frame: SessionControlFrame): void {
+625:     if (frame.type === 'baseline') {
+626:       this.replaceControlBaseline(frame.value)
+627:       return
+628:     }
+629:     const store = this.projectionStore(frame.sessionId)
+630:     const seq = SessionSeq(frame.seq)
+631:     for (const change of frame.changes) store.apply(change.key, change.val, seq)
+632:     this.notifier.markDirty()
+633:   }
+634: 
+635:   private replaceControlBaseline(baseline: SessionControlBaseline): void {
+636: 
+637:     for (const [sessionId, block] of Object.entries(baseline.projections)) {
+638:       const store = this.projectionStore(sessionId as SessionId)
+639:       const asOfSeq = sessionSeqCursor(block.asOfSeq)
+640:       store.seed({ ...block, asOfSeq })
+641:     }
+642:     this.notifier.markDirty()
+643:   }
+644: 
+645:   /**
+646:    * Apply one Session-list addition forwarded through `ctx.remote.$on`.
+647:    * @param summary - current Host summary for the added Session.
+648:    */
+649:   handleSessionAdded(summary: SessionSummary): void {
+650:     this.mergeSummary(summary)
+651:     if (!this.disposed && summary.running) this.engagedSessions.add(summary.sessionId)
+652:     this.sessions.get(summary.sessionId)?.handleBlank(this.effectiveBlank(summary))
+653:     if (summary.projections !== undefined) this.applyListBlock(summary.sessionId, summary.projections)
+654:   }
+655: 
+656:   /**
+657:    * Merge one list-surface projection block by the sequence space it declares.
+
+=== /Users/devin/repos/deepseek-harness/apps/desktop/src/host-process.ts:245-280 :: desktop host process kill tree behavior
+245:     child.on('message', (message: unknown) => {
+246:       if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'plugin-operation') {
+247:         const record = 'record' in message ? parsePluginOperationRecord(message.record) : undefined
+248:         if (record !== undefined && record.runId === this.runId) {
+249:           try { this.onPluginOperation?.(record) }
+250:           catch (_error) {
+251:             // Diagnostic persistence cannot invalidate the Host's business IPC channel.
+252:             console.error('desktop plugin operation diagnostic sink failed')
+253:           }
+254:         }
+255:         return
+256:       }
+257:       if (!isDesktopHostEvent(message)) {
+258:         this.fail(new Error('dsh desktop host sent an invalid IPC event'))
+259:         child.kill('SIGTERM')
+260:         return
+261:       }
+262:       if (message.type === 'starting') {
+263:         if (this.runId === undefined && !this.failureReported && !this.stopping) {
+264:           this.runId = message.runId
+265:           void this.#authentication.deliver(child).catch((error: unknown) => {
+266:             this.fail(error instanceof Error ? error : new Error(String(error)))
+267:             child.kill('SIGTERM')
+268:           })
+269:         }
+270:       }
+271:       else if (message.type === 'ready') {
+272:         void this.#authentication.readyCookie().then((authenticationCookie) => {
+273:           if (this.failureReported || this.stopping) return
+274:           this.readyResolve({ url: message.url, injections: message.injections, authenticationCookie })
+275:         }, (error: unknown) => {
+276:           this.fail(error instanceof Error ? error : new Error(String(error)))
+277:           child.kill('SIGTERM')
+278:         })
+279:       }
+280:       else if (message.type === 'platform-session') this.onPlatformSession?.(message.session)
+
+=== /Users/devin/repos/deepseek-harness/apps/desktop/src/host-process.ts:380-395 :: desktop host stop kill behavior
+380:     const child = this.child
+381:     if (child === undefined) return
+382:     this.stopping = true
+383:     this.onPlatformSession?.(null)
+384:     if (child.connected) child.send({ type: 'shutdown' }, (error) => { if (error !== null) this.fail(error) })
+385:     const exited = this.exitPromise ?? Promise.resolve()
+386:     const graceful = await exitsWithin(exited, 10_000)
+387:     if (!graceful) child.kill('SIGTERM')
+388:     if (!await exitsWithin(exited, 5_000)) {
+389:       child.kill('SIGKILL')
+390:       if (!await exitsWithin(exited, 5_000)) {
+391:         throw new Error('dsh desktop host did not exit after SIGKILL')
+392:       }
+393:     }
+394:     this.child = undefined
+395:     if (requireGraceful && (!graceful || child.exitCode !== 0 || !this.shutdownCompleted)) {
+

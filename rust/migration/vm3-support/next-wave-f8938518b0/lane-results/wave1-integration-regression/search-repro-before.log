@@ -1,0 +1,17 @@
+
+running 1 test
+
+thread 'oracle_regressions_in_f893_baseline' (2363533) panicked at /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/wave1-integration-regression/search_repro.rs:12:5:
+assertion `left == right` failed
+  left: []
+ right: ["FooBar"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test oracle_regressions_in_f893_baseline ... FAILED
+
+failures:
+
+failures:
+    oracle_regressions_in_f893_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+

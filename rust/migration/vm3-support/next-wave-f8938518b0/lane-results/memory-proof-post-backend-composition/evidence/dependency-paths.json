@@ -1,0 +1,43 @@
+{
+  "baseline_f8938518b0": {
+    "contains_client_store": true,
+    "contains_gpui": true,
+    "contains_ui_prelude": true,
+    "interesting_paths": [
+      "dsh-api-session-controller -> dsh-preset-agent-preset-registry -> dsh-session-session-projection -> dsh-experimental-timeline",
+      "dsh-api-session-controller -> dsh-preset-agent-preset-registry -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store",
+      "dsh-api-session-controller -> dsh-preset-agent-preset-registry -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store -> dsh-ui-prelude",
+      "dsh-api-session-controller -> dsh-preset-agent-preset-registry -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store -> dsh-ui-prelude -> dsh-client-ui-core",
+      "dsh-api-session-controller -> dsh-preset-agent-preset-registry -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store -> dsh-ui-prelude -> gpui",
+      "dsh-api-session-controller -> dsh-preset-agent-preset-registry -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude",
+      "dsh-api-session-controller -> dsh-preset-agent-preset-registry -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude -> dsh-client-ui-core",
+      "dsh-api-session-controller -> dsh-preset-agent-preset-registry -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude -> gpui",
+      "dsh-api-session-controller -> dsh-session-session-persistence -> dsh-session-session-projection -> dsh-experimental-timeline",
+      "dsh-api-session-controller -> dsh-session-session-persistence -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store",
+      "dsh-api-session-controller -> dsh-session-session-persistence -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store -> dsh-ui-prelude",
+      "dsh-api-session-controller -> dsh-session-session-persistence -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store -> dsh-ui-prelude -> dsh-client-ui-core",
+      "dsh-api-session-controller -> dsh-session-session-persistence -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store -> dsh-ui-prelude -> gpui",
+      "dsh-api-session-controller -> dsh-session-session-persistence -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude",
+      "dsh-api-session-controller -> dsh-session-session-persistence -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude -> dsh-client-ui-core",
+      "dsh-api-session-controller -> dsh-session-session-persistence -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude -> gpui",
+      "dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline",
+      "dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store",
+      "dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store -> dsh-ui-prelude",
+      "dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store -> dsh-ui-prelude -> dsh-client-ui-core",
+      "dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-client-store -> dsh-ui-prelude -> gpui",
+      "dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude",
+      "dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude -> dsh-client-ui-core",
+      "dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude -> gpui"
+    ]
+  },
+  "patched_lane": {
+    "contains_client_store": false,
+    "contains_gpui": false,
+    "contains_ui_prelude": false,
+    "interesting_paths": [
+      "dsh-api-session-controller -> dsh-preset-agent-preset-registry -> dsh-session-session-projection -> dsh-experimental-timeline",
+      "dsh-api-session-controller -> dsh-session-session-persistence -> dsh-session-session-projection -> dsh-experimental-timeline",
+      "dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline"
+    ]
+  }
+}

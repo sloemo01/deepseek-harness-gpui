@@ -1,0 +1,45 @@
+{
+  "commands": [
+    {
+      "command": "python3 -m py_compile rust/tools/tint_running_whale_apng.py",
+      "cwd": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck",
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck",
+      "result": "pass"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh5-ui-elapsed-post-wave2-precheck-target cargo check -p dsh-client-ui-chat",
+      "cwd": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck/rust",
+      "result": "pass in 38.40s before whitespace-only rustfmt; warnings pre-existing/general, no errors"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh5-ui-elapsed-post-wave2-precheck-target cargo test -p dsh-client-ui-chat running::tests",
+      "cwd": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck/rust",
+      "result": "not completed: shared VM exhausted disk while compiling test-only rlibs; no product/test assertion failure observed"
+    },
+    {
+      "command": "rm -rf /tmp/dsh5-ui-elapsed-post-wave2-precheck-target",
+      "result": "pass; required target cleanup completed"
+    },
+    {
+      "command": "rustfmt --edition 2024 targeted changed Rust files",
+      "result": "pass"
+    }
+  ],
+  "static_assertions": {
+    "alpha_animation_exact": {
+      "light": true,
+      "dark": true,
+      "frame_count": 60
+    },
+    "oracle_and_rust_copy_identical_sha256": true,
+    "output_frame_shape": "28x28, 60 fcTL frames, 1 IDAT + 59 fdAT, delay 1/20, infinite plays for each APNG"
+  },
+  "cargo_target_dir_absent": true,
+  "disk_note": "Shared VM free space fell to under 1GiB during test harness linking; target directory was deleted immediately, restoring about 2.1GiB free.",
+  "final_commit": "57abd0d41a365a15195b9a7b914cd90920c5dc08",
+  "worktree_clean": true
+}

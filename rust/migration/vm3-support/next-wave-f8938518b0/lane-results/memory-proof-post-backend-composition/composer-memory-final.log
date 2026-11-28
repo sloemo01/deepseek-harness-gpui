@@ -1,0 +1,25 @@
+   Compiling dsh-api-session-controller v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/api/session-controller)
+    Finished `test` profile [unoptimized] target(s) in 5.17s
+     Running tests/composer_memory.rs (/tmp/dsh5-memory-proof-post-backend-composition-target/debug/deps/composer_memory-e65c9bfdd3c8e1c4)
+
+running 2 tests
+memsample composed mib=Some(8.046875)
+memsample-lifecycle start mib=Some(8.046875)
+memsample-lifecycle cycle=8 mib=Some(10.75)
+memsample-lifecycle cycle=16 mib=Some(11.21875)
+memsample turn=25 events=201 mib=Some(11.34375)
+memsample-lifecycle cycle=24 mib=Some(11.5)
+memsample-lifecycle cycle=32 mib=Some(11.75)
+memsample-lifecycle cycle=40 mib=Some(11.90625)
+memsample-lifecycle final mib=Some(11.90625)
+test composer_session_lifecycle_reclamation_profile ... ok
+memsample turn=50 events=401 mib=Some(12.109375)
+memsample turn=75 events=601 mib=Some(13.15625)
+memsample turn=100 events=801 mib=Some(14.421875)
+memsample turn=125 events=1001 mib=Some(14.984375)
+memsample turn=150 events=1201 mib=Some(16.15625)
+memsample final events=1201 mib=Some(16.15625) elapsed_ms=4718
+test composer_turn_memory_growth_profile ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.72s
+

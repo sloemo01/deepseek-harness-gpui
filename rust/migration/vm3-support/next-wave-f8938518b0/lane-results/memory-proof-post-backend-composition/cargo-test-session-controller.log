@@ -1,0 +1,257 @@
+   Compiling memchr v2.8.3
+   Compiling pin-project-lite v0.2.18
+   Compiling smallvec v1.16.6
+   Compiling futures-core v0.3.34
+   Compiling bytes v1.12.2
+   Compiling scopeguard v1.2.0
+   Compiling futures-sink v0.3.34
+   Compiling core-foundation-sys v0.8.7
+   Compiling slab v0.4.12
+   Compiling errno v0.3.15
+   Compiling futures-io v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling lock_api v0.4.14
+   Compiling socket2 v0.6.5
+   Compiling futures-channel v0.3.34
+   Compiling parking_lot_core v0.9.12
+   Compiling mio v1.2.5
+   Compiling once_cell v1.21.4
+   Compiling indexmap v2.14.2
+   Compiling serde_core v1.0.229
+   Compiling simdutf8 v0.1.5
+   Compiling signal-hook-registry v1.4.8
+   Compiling thiserror v2.0.21
+   Compiling encoding_rs v0.8.44
+   Compiling parking_lot v0.12.5
+   Compiling futures-util v0.3.34
+   Compiling tracing-core v0.1.36
+   Compiling num-traits v0.2.19
+   Compiling hashlink v0.10.0
+   Compiling iana-time-zone v0.1.65
+   Compiling arraydeque v0.5.1
+   Compiling anyhow v1.0.105
+   Compiling tokio v1.54.1
+   Compiling zerofrom v0.1.8
+   Compiling stable_deref_trait v1.2.1
+   Compiling utf_types v1.0.0
+   Compiling litemap v0.8.3
+   Compiling yoke v0.8.4
+   Compiling writeable v0.6.4
+   Compiling tracing v0.1.44
+   Compiling zerovec v0.11.9
+   Compiling utf8_iter v1.1.0
+   Compiling zerotrie v0.2.5
+   Compiling http v1.5.0
+   Compiling percent-encoding v2.3.2
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling aho-corasick v1.1.5
+   Compiling regex-syntax v0.8.12
+   Compiling httparse v1.10.1
+   Compiling rustix v1.1.6
+   Compiling form_urlencoded v1.2.3
+   Compiling getrandom v0.3.4
+   Compiling zerocopy v0.8.66
+   Compiling core-foundation v0.10.0
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling yaml-rust2 v0.10.4
+   Compiling icu_locale_core v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling http-body v1.1.0
+   Compiling rand_core v0.9.5
+   Compiling security-framework-sys v2.17.0
+   Compiling fnv v1.0.7
+   Compiling typenum v1.20.1
+   Compiling atomic-waker v1.1.2
+   Compiling tower-service v0.3.3
+   Compiling tempfile v3.27.0
+   Compiling try-lock v0.2.5
+   Compiling icu_provider v2.4.0
+   Compiling want v0.3.2
+   Compiling security-framework v3.7.0
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling uuid v1.29.3
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling system-configuration-sys v0.6.0
+   Compiling core-foundation v0.9.4
+   Compiling sync_wrapper v1.0.2
+   Compiling generic-array v0.14.7
+   Compiling system-configuration v0.7.0
+   Compiling base64 v0.23.1
+   Compiling tower-layer v0.3.3
+   Compiling chrono v0.4.45
+   Compiling ipnet v2.12.2
+   Compiling http-body-util v0.1.5
+   Compiling regex-automata v0.4.19
+   Compiling zeroize v1.9.2
+   Compiling crypto-common v0.1.7
+   Compiling futures-executor v0.3.34
+   Compiling native-tls v0.2.18
+   Compiling block-buffer v0.10.4
+   Compiling ryu v1.0.23
+   Compiling futures v0.3.34
+   Compiling idna_adapter v1.2.2
+   Compiling mime_guess v2.0.5
+   Compiling serde_urlencoded v0.7.1
+   Compiling digest v0.10.7
+   Compiling nom v7.1.3
+   Compiling rustls-pki-types v1.16.0
+   Compiling cpufeatures v0.2.17
+   Compiling idna v1.1.0
+   Compiling base64 v0.22.1
+   Compiling async-stream v0.3.6
+   Compiling httpdate v1.0.3
+   Compiling sha2 v0.10.9
+   Compiling bstr v1.14.0
+   Compiling text-size v1.1.1
+   Compiling rustc-hash v1.1.0
+   Compiling url v2.5.9
+   Compiling hashbrown v0.14.5
+   Compiling countme v3.0.1
+   Compiling sha1 v0.10.7
+   Compiling data-encoding v2.11.1
+   Compiling utf-8 v0.7.6
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling hex v0.4.3
+   Compiling zstd-safe v7.4.2
+   Compiling rowan v0.16.1
+   Compiling zstd v0.13.6
+   Compiling ppv-lite86 v0.2.21
+   Compiling eventsource-stream v0.2.3
+   Compiling regex v1.13.2
+   Compiling globset v0.4.22
+   Compiling yaml-edit v0.3.6
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/prelude)
+   Compiling tokio-util v0.7.20
+   Compiling tower v0.5.3
+   Compiling tokio-native-tls v0.3.1
+   Compiling dsh-cordis v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/cordis)
+   Compiling dsh-core v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core)
+   Compiling dsh-vendor-cosmokit v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/vendor/cosmokit)
+   Compiling dsh-attachment-attachment v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/attachment/attachment)
+   Compiling dsh-core-scope v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/scope)
+   Compiling dsh-experimental-timeline v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/experimental/timeline)
+   Compiling dsh-util-atomic-write v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/util/atomic-write)
+   Compiling dsh-vendor-schemastery v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/vendor/schemastery)
+   Compiling tungstenite v0.27.0
+   Compiling tower-http v0.6.11
+   Compiling dsh-session-session-format v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format)
+   Compiling h2 v0.4.21
+   Compiling tokio-tungstenite v0.27.0
+   Compiling dsh-session-session-format-v1-to-v2 v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-v1-to-v2)
+   Compiling dsh-api-gateway v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/api/gateway)
+   Compiling dsh-session-session-format-v3-to-v4 v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-v3-to-v4)
+   Compiling dsh-session-session-format-v2-to-v3 v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-v2-to-v3)
+   Compiling dsh-session-session-format-v0-to-v1 v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-v0-to-v1)
+   Compiling dsh-session-session-turn-outline v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-turn-outline)
+   Compiling dsh-boot-cmdline v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/boot/cmdline)
+   Compiling dsh-vendor-loader v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/vendor/loader)
+   Compiling dsh-boot-hmr v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/boot/hmr)
+   Compiling dsh-vendor-include v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/vendor/include)
+   Compiling dsh-session-session-format-catalog v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-catalog)
+   Compiling dsh-boot-config-editor v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/boot/config-editor)
+   Compiling hyper v1.13.0
+   Compiling dsh-settings-settings v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/settings/settings)
+   Compiling hyper-util v0.1.21
+   Compiling hyper-tls v0.6.0
+   Compiling reqwest v0.12.28
+   Compiling dsh-llm-llm v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/llm/llm)
+   Compiling dsh-core-session v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/session)
+   Compiling dsh-session-session-stats v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-stats)
+   Compiling dsh-llm-token-meter v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/llm/token-meter)
+   Compiling dsh-fs-fs v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/fs/fs)
+   Compiling dsh-core-agent v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/agent)
+   Compiling dsh-session-query-session-query v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session-query/session-query)
+   Compiling dsh-core-tools v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/tools)
+   Compiling dsh-core-agent-loop v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/agent-loop)
+   Compiling dsh-todo-tool-todo v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/todo/tool-todo)
+   Compiling dsh-session-session-projection v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-projection)
+   Compiling dsh-session-session-persistence v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-persistence)
+   Compiling dsh-preset-agent-preset-registry v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/preset/agent-preset-registry)
+   Compiling dsh-session-session-persistence-jsonl v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-persistence-jsonl)
+   Compiling dsh-api-session-controller v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/api/session-controller)
+    Finished `test` profile [unoptimized] target(s) in 18.28s
+     Running unittests src/lib.rs (/tmp/dsh5-memory-proof-post-backend-composition-target/debug/deps/dsh_api_session_controller-ab8987061803d913)
+
+running 50 tests
+test units::u002::composition::tests::prompt_source_serializes_oracle_message_source_shape ... ok
+test units::u002::control::tests::dropping_control_stream_unregisters_without_waiting_for_broadcast ... ok
+test units::u002::control::tests::close_streams_still_closes_live_receivers ... ok
+test units::u002::listeners::tests::dropping_buffer_closes_inputs_and_runs_cleanup_once ... ok
+test units::u002::live::tests::absent_filesystem_preserves_requested_spelling_and_model_provider_is_live ... ok
+test units::u002::live::tests::resume_missing_session_is_not_found ... ok
+test units::u002::live::tests::duplicate_activation_maps_to_writer_held ... ok
+test units::u002::live::tests::create_agent_preserves_identity_header_events_and_blankness ... ok
+test units::u002::live::tests::invalid_inbox_history_fails_resume_loudly_without_attachment ... ok
+test units::u002::live::tests::controller_create_and_resolve_share_one_facade_object ... ok
+test units::u002::live::tests::turn_start_makes_agent_non_blank ... ok
+test units::u002::live::tests::seeded_creation_preserves_inherited_cut_and_parent_lineage ... ok
+test units::u010b::archived_session_gate::tests::walks_only_subagent_parentage_and_detects_missing_archived_parent ... ok
+test units::u010b::archived_session_gate::tests::fork_parentage_does_not_inherit_archive ... ok
+test units::u002::live::tests::cold_observation_projects_exact_agent_preset_and_resume_recovers_inbox ... ok
+test units::u002::live::tests::preset_integration_binds_activation_and_selects_blank_sessions ... ok
+test units::u010b::continuation::tests::offers_manual_continuation_only_after_admitted_input_attempt_and_continuable_error ... ok
+test units::u010b::continuation::tests::retry_admission_requires_empty_content ... ok
+test units::u010b::continuation::tests::view_schema_is_nullable_nonnegative_integer ... ok
+test units::u010b::baseline::tests::removes_absent_rows_and_appends_unanchored_rows_in_baseline_order ... ok
+test units::u010b::facets::tests::counts_sources_facets_and_connections_to_zero ... ok
+test units::u010b::baseline::tests::preserves_visible_order_and_anchors_new_rows_before_following_known_rows ... ok
+test units::u010b::lineage::tests::keeps_input_order_and_nests_direct_subagent_children ... ok
+test units::u010b::file_references::tests::delegates_agent_query_and_cancellation_unchanged ... ok
+test units::u010b::lineage::tests::orphan_subagent_degrades_to_root ... ok
+test units::u010b::media_references::tests::query_pairs_decode_and_versioned_location_preserves_order ... ok
+test units::u010b::notifier::tests::collapses_dirty_marks_into_one_rebuild_then_notify ... ok
+test units::u010b::notifier::tests::notify_now_flushes_synchronously ... ok
+test units::u002::projection_publication::tests::detach_removes_facade_and_projection_state ... ok
+test units::u010b::pages::tests::cuts_at_latest_turn_satisfying_both_minima ... ok
+test units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds ... FAILED
+test units::u010b::notifier::tests::zero_listeners_stays_lazy_until_ensure_fresh ... ok
+test units::u010b::scope::tests::routes_same_generation_and_untagged_listeners_but_not_foreign_scopes ... ok
+test units::u010b::scope::tests::same_session_replacement_is_a_distinct_generation_and_disposal_removes_it ... ok
+test units::u010b::scope::tests::subjectless_root_dispatch_is_unfiltered_and_bail_uses_first_answer ... ok
+test units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values ... FAILED
+test units::u010b::session_resource::tests::subagent_address_uses_child_session ... ok
+test units::u010b::session_resource::tests::conflicting_identity_members_fail_loudly ... ok
+test units::u010b::session_resource::tests::top_level_session_id_wins ... ok
+test units::u010b::media_references::tests::rejects_malformed_missing_directory_and_head_has_null_body ... ok
+test units::u010b::snapshot::tests::attachment_wire_shape_is_tag_value_pair ... ok
+test units::u010b::wire_event::tests::accepts_surface_append_event ... ok
+test units::u010b::wire_event::tests::enforces_surface_metadata_and_event_local_payload_rules ... ok
+test units::u010b::media_references::tests::redirects_then_serves_versioned_file_with_protections ... ok
+test units::u002::composition::tests::duplicate_prompt_request_id_is_idempotent_across_wire_planes ... ok
+test units::u010b::wire_event::tests::rejects_unexpected_fields_and_invalid_envelopes ... ok
+test units::u002::composition::tests::host_port_prompt_drives_real_composed_turn ... ok
+test units::u002::live::tests::persistence_runtime_resume_repairs_interrupted_tail_before_activation ... ok
+test units::u002::live::tests::persistence_runtime_seeded_create_stores_parent_source_through_jsonl ... ok
+test units::u002::live::tests::persistence_runtime_create_observe_resume_roundtrip_through_jsonl ... ok
+
+failures:
+
+---- units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds stdout ----
+
+thread 'units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds' (2402058) panicked at crates/api/session-controller/src/units/u002/projection_publication.rs:478:9:
+assertion `left == right` failed
+  left: ["todos", "turnOutline", "sessionStats", "timeline", "tokenMeasurement", "tokenUsage", "contextPressure", "contextBreakdown", "sessionListMetadata"]
+ right: ["todos", "turnOutline", "sessionStats", "timeline", "tokenUsage", "sessionListMetadata"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values stdout ----
+
+thread 'units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values' (2402056) panicked at crates/api/session-controller/src/units/u002/projection_publication.rs:548:9:
+assertion `left == right` failed
+  left: Number(1795864800754)
+ right: Number(2000)
+
+
+failures:
+    units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values
+    units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds
+
+test result: FAILED. 48 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+error: test failed, to rerun pass `-p dsh-api-session-controller --lib`

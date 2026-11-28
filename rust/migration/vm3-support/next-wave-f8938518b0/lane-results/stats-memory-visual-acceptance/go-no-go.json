@@ -1,0 +1,51 @@
+{
+  "schema": "dsh-vm3-stats-memory-visual-acceptance-go-no-go/v1",
+  "generated_at": "2026-11-28T11:17:51Z",
+  "base_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "branch": "vm3rem5/stats-memory-visual-acceptance",
+  "commit": "fc5860408473682e7494b49f9f85f20d8c0ca998",
+  "baseline": {
+    "stats_projection": "go-static-and-focused-test",
+    "memory_boundedness": "no-go-two-defects-or-unproven-runtime",
+    "visual_parity": "no-go-initial-right-panes-open",
+    "failing_static_checks": [
+      "memory.projection-catchup-allocation.static",
+      "visual.initial-right-panes-collapsed.static"
+    ]
+  },
+  "fixed_branch": {
+    "stats_projection": "go-static-and-focused-test",
+    "memory_boundedness": "static-go-focused-go-runtime-no-go-unproven",
+    "visual_parity": "static-go-runtime-no-go-unproven",
+    "passing_static_checks": [
+      "stats.projection.static-parity",
+      "memory.renderer-residency.static",
+      "memory.projection-catchup-allocation.static",
+      "memory.session-window-fold.static",
+      "visual.initial-right-panes-collapsed.static"
+    ]
+  },
+  "release_decision": "NO-GO for runtime acceptance: static and focused tests pass on the branch, but no current-commit GPUI screenshot or RSS soak exists. This is an evidence no-go, not a newly observed post-fix product failure.",
+  "machine_readable_inputs": [
+    "static-baseline-f8938518b0.json",
+    "static-fixed-worktree.json",
+    "execution-results.json",
+    "acceptance-plan.json",
+    "projection-cargo-disk-failure-excerpt.log",
+    "capture-visual-acceptance.sh"
+  ],
+  "visual_evidence": {
+    "oracle_paths": [
+      "/Users/devin/repos/deepseek-harness/packages/client/ui-dockkit/src/engine/initial.ts",
+      "oracle-settings-general-1440x900.png",
+      "oracle-settings-models-1440x900.png"
+    ],
+    "rust_paths": [
+      "/Users/devin/dsh5-lane-stats-memory-visual-acceptance/rust/apps/dsh-gpui/src/main.rs",
+      "/Users/devin/dsh5-lane-stats-memory-visual-acceptance/rust/crates/client/ui-sidebar-right/src/units/u161a/model.rs"
+    ],
+    "viewport": "1440x900 CSS px, DPR 2 oracle convention",
+    "current_commit_screenshot": "not captured; exact launch-blocking evidence in launch-blocking-evidence.txt",
+    "mismatch_notes": "baseline first paint incorrectly allocated right-side width through expanded dock and files_open; fixed statically. Settings screenshots are oracle references only, not current-commit Rust captures."
+  }
+}

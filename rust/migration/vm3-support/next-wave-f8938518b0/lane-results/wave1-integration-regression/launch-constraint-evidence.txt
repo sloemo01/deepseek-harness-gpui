@@ -1,0 +1,8 @@
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk4s5   123Gi   102Gi   590Mi   100%    4.1M  6.0M   41%   /System/Volumes/Data
+/dev/disk4s5   123Gi   102Gi   590Mi   100%    4.1M  6.0M   41%   /System/Volumes/Data
+large shared cargo targets:
+885M	/tmp/dsh5-memory-proof-post-backend-composition-target
+2.5G	/tmp/dsh5-visual-parity-post-wave1-target
+565M	/tmp/dsh5-wave1-integration-regression-target
+322M	/tmp/dsh-visual-oracle-home

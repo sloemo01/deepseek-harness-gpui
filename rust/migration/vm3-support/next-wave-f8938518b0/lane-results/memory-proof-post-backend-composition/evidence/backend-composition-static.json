@@ -1,0 +1,32 @@
+{
+  "inventory": {
+    "first_legacy_admission_lines": [
+      14,
+      21,
+      22,
+      26,
+      30,
+      34,
+      38,
+      42,
+      46,
+      50
+    ],
+    "legacy_admission_entry_count": 216,
+    "legacy_admission_occurrences": 218
+  },
+  "runtime_boot": {
+    "NodeJsBridge::new": [
+      457
+    ],
+    "fn bridge": [
+      452
+    ],
+    "register_builtin_factories": [
+      497
+    ],
+    "set_legacy_resolver": [
+      508
+    ]
+  }
+}

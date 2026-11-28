@@ -1,0 +1,33 @@
+{
+  "summary": "Wave-5 acceptance lane completed as a local fix lane on vm3rem5/stats-memory-visual-acceptance. Stats projection had no oracle mismatch in focused/static checks. Two isolated defects were confirmed and fixed: projection catch-up repeatedly materialized event suffixes, and the first Rust visual frame allocated right-side width because the right dock model and files pane defaulted open. The branch is locally committed at fc5860408473682e7494b49f9f85f20d8c0ca998. Machine-readable acceptance artifacts distinguish the fixed static/focused GO evidence from the still-blocking runtime screenshot/RSS evidence.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/stats-memory-visual-acceptance",
+  "status": "fixed-local-commit-runtime-acceptance-blocked",
+  "defects_confirmed": [
+    "Baseline memory defect: rust/crates/session/session-projection/src/units/u038a/mod.rs:1159 looped event_at for each missing seq; the compatibility event_at implementation at line 1326 materialized events_since(seq), producing repeated O(n) suffix copies and O(n^2) allocation behavior during catch-up.",
+    "Baseline visual-parity defect: rust/crates/client/ui-sidebar-right/src/units/u161a/model.rs:114 defaulted expanded:true while oracle createInitialState uses expanded:false at packages/client/ui-dockkit/src/engine/initial.ts:70; rust/apps/dsh-gpui/src/main.rs:1472 also defaulted files_open:true. Static geometry therefore differed from the 1440x900 oracle expectation of sidebar 280px, center 1160px, rightbar 0px on first paint."
+  ],
+  "fixes_made": [
+    "Changed session projection catch-up to read the missing contiguous suffix once with snapshot_events(start,end), preserve exact seq-contiguity errors, and advance incrementally; added catching_up_a_cell_reads_the_missing_suffix_once proving a five-event catch-up uses zero event_at reads and one snapshot_events read.",
+    "Changed SidebarRightLayout::default to expanded:false and added a regression test matching oracle initial dock state.",
+    "Changed GPUI shell initial files_open to false so neither files, terminal, nor right sidebar contributes width on first paint."
+  ],
+  "branch": "vm3rem5/stats-memory-visual-acceptance",
+  "commit": "fc5860408473682e7494b49f9f85f20d8c0ca998",
+  "validation": [
+    "Focused stats projection cargo test: 15 passed, 0 failed.",
+    "Stripped exact u038a serde-only projection harness: 27 passed, 0 failed, including the new catch-up read-count regression; log projection-u038a-stripped-test.log.",
+    "Stripped exact sidebar-right model harness: 3 passed, 0 failed, including collapsed initial layout regression; log sidebar-model-stripped-test.log.",
+    "Standalone resilience.rs rustc test: 2 passed, 0 failed.",
+    "rustfmt --edition 2024 --check passed for all four changed Rust files.",
+    "git diff --check before commit and git show --check HEAD passed.",
+    "Static baseline artifact static-baseline-f8938518b0.json records projection-catchup and initial-visual failures; static-fixed-worktree.json records all five static checks passing at commit fc5860408473682e7494b49f9f85f20d8c0ca998.",
+    "Temporary cargo and stripped-harness directories were deleted; all /tmp/dsh5-* target/check paths are absent at finish."
+  ],
+  "blockers": [
+    "Runtime visual screenshot and runtime RSS soak are evidence-no-go, not observed product failures: no dsh-gpui binary exists in baseline or worktree.",
+    "The focused full cargo test of session-projection could not compile because the transitive GPUI dependency graph hit OS error 28 No space left on device; /tmp/dsh5-stats-memory-visual-acceptance-target reached about 1.9GiB and was deleted. Exact excerpt: projection-cargo-disk-failure-excerpt.log.",
+    "Shared disk remained approximately 1.1-1.2GiB free, so no broad GPUI build or 250k-event soak was safe in this lane.",
+    "Terminal client transport still uses tokio unbounded channels at rust/apps/dsh-gpui/src/remote.rs:1004 and :1230; this is a documented unresolved boundedness concern rather than a fixed defect because byte-based flow control crosses transport/model contracts.",
+    "Other previously reported visual parity defects (settings composition/order, models panel, onboarding, transcript backend connectivity) remain outside this lane."
+  ]
+}

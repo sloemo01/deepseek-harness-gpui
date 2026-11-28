@@ -1,0 +1,15 @@
+{
+  "wrote": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/p0-backend-composition-inventory/backend-composition-inventory.json",
+  "claims": 8,
+  "missing_endpoints": [
+    "pluginInventory/list",
+    "session/fork",
+    "session/search",
+    "session/modelCatalog",
+    "session/events",
+    "workspace/follow",
+    "session/follow",
+    "session/control"
+  ],
+  "native_session_composition_external_uses": []
+}

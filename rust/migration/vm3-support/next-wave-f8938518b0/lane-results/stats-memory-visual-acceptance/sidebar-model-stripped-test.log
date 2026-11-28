@@ -1,0 +1,24 @@
+    Updating crates.io index
+     Locking 11 packages to highest Rust 1.99.0 compatible versions
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.3
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.229
+   Compiling dsh5-sidebar-model-check v0.0.0 (/private/tmp/dsh5-sidebar-model-check)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.09s
+     Running unittests src/lib.rs (/tmp/dsh5-sidebar-model-target/debug/deps/dsh5_sidebar_model_check-cd73c76b08dfb975)
+
+running 3 tests
+test tests::initial_layout_is_collapsed_like_the_oracle_dock_state ... ok
+test tests::guide_cannot_leave_primary ... ok
+test tests::split_float_and_dock_preserve_occurrences ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

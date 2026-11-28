@@ -1,0 +1,91 @@
+{
+  "schema": "dsh-vm3-stats-memory-visual-acceptance-static/v1",
+  "label": "baseline-f8938518b0",
+  "generated_at": "2026-11-28T11:14:34Z",
+  "rust_root": "/Users/devin/dsh-main-f893",
+  "rust_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "central_baseline": "/Users/devin/dsh-main-f893",
+  "checks": [
+    {
+      "id": "stats.projection.static-parity",
+      "status": "pass",
+      "kind": "static-oracle-diff",
+      "oracle": "packages/session/session-stats/src/projection.ts",
+      "rust": "rust/crates/session/session-stats/src/units/u028c/mod.rs",
+      "evidence": {
+        "oracle_schema_has_exact_keys": true,
+        "rust_view_projects_exact_keys": true,
+        "step_end_is_counted_in_both": true,
+        "tool_pairs_call_id_in_both": true,
+        "first_token_stream_in_both": true
+      }
+    },
+    {
+      "id": "memory.renderer-residency.static",
+      "status": "pass",
+      "kind": "static",
+      "rust": "rust/apps/dsh-gpui/src/resilience.rs; rust/apps/dsh-gpui/src/main.rs",
+      "evidence": {
+        "renderer_limit_defaults": {
+          "max_items": 256,
+          "max_bytes_1mib": true,
+          "max_item_bytes_64kib": true
+        },
+        "render_tail_budget_applied": true,
+        "session_tail_fold_exists": true,
+        "projection_frame_fixed_keys": true,
+        "terminal_input_accounting_exists": true,
+        "projection_catchup_reads_suffix_once": false,
+        "terminal_transport_unbounded_channel_lines": [
+          1004,
+          1230
+        ]
+      }
+    },
+    {
+      "id": "memory.projection-catchup-allocation.static",
+      "status": "fail",
+      "kind": "static-oracle-diff",
+      "oracle": "packages/session/session-projection/src/index.ts (oracle reads indexed events without materializing suffixes per step)",
+      "rust": "rust/crates/session/session-projection/src/units/u038a/mod.rs",
+      "evidence": {
+        "batched_suffix_read": false
+      }
+    },
+    {
+      "id": "memory.session-window-fold.static",
+      "status": "pass",
+      "kind": "static",
+      "oracle": "packages/api/session-controller/src/client/sessions/session.ts:686-705",
+      "rust": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "evidence": {
+        "buffer_older_line": 1069,
+        "tail_page_start_line": 1745
+      }
+    },
+    {
+      "id": "visual.initial-right-panes-collapsed.static",
+      "status": "fail",
+      "kind": "static-oracle-diff",
+      "oracle_evidence": {
+        "createInitialState_expanded_false_line": 70,
+        "layout_store_rightbar_shown_false_line": 87,
+        "columns_rightbar_zero_rule_line": 60
+      },
+      "rust_evidence": {
+        "sidebar_default_expanded_line": 114,
+        "sidebar_default_expanded_false": false,
+        "files_open_initial": "true",
+        "files_open_line": 1472
+      },
+      "expectation": "1440x900 initial frame matches oracle: sidebar 280px, center 1160px, rightbar 0px; no files/terminal/right panes on first paint"
+    }
+  ],
+  "go_no_go": {
+    "static_go": false,
+    "runtime_visual_go": "blocked-not-run",
+    "runtime_rss_go": "blocked-not-run"
+  }
+}

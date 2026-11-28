@@ -1,0 +1,89 @@
+{
+  "rust/crates/api/session-controller/src/units/u002/control.rs": {
+    "fn dropping_control_stream_unregisters": [
+      171
+    ],
+    "pub fn control": [
+      85
+    ],
+    "pub struct SessionControlStream": [
+      51
+    ],
+    "struct StreamRegistration": [
+      31
+    ]
+  },
+  "rust/crates/api/session-controller/src/units/u002/listeners.rs": {
+    "fn dropping_buffer_closes_inputs": [
+      413
+    ],
+    "impl<T> Drop for ListenerBuffer<T>": [
+      306
+    ]
+  },
+  "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+    "if let Some(unsubscribe)": [
+      850
+    ],
+    "let subscription = store.subscribe_any": [
+      406
+    ],
+    "pub async fn dispose": [
+      361
+    ]
+  },
+  "rust/crates/experimental/timeline/Cargo.toml": {
+    "[features]": [
+      8
+    ],
+    "dsh-client-store": [
+      10,
+      20
+    ],
+    "dsh-ui-prelude": [
+      10,
+      14
+    ],
+    "ui = [": [
+      10
+    ]
+  },
+  "rust/crates/experimental/timeline/src/units/mod.rs": {
+    "#[cfg(feature = \"ui\")]": [
+      3,
+      6,
+      8,
+      10
+    ],
+    "pub mod u053a": [
+      1
+    ],
+    "pub mod u053b": [
+      2
+    ],
+    "pub mod u057a": [
+      5
+    ]
+  },
+  "rust/crates/experimental/timeline/src/units/u053b/mod.rs": {
+    "#[cfg(feature = \"ui\")]": [
+      43
+    ],
+    "pub mod schedule": [
+      44
+    ]
+  },
+  "rust/crates/host/src/supervisor.rs": {
+    "fn dropping_host_process_kills_unstopped_child": [
+      1145
+    ],
+    "impl Drop for HostProcess": [
+      468
+    ]
+  },
+  "rust/crates/session/session-projection/Cargo.toml": {
+    "dsh-experimental-timeline": [
+      13
+    ]
+  }
+}

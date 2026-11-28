@@ -1,0 +1,354 @@
+{
+  "schema": "dsh.visual-parity-mismatch-register/v1",
+  "generated_at": "2026-11-28T11:17:40Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/visual-parity-post-wave1",
+  "commits": {
+    "rust_baseline": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+    "rust_lane_head": "f1e0bb8481eb4481be8e181d00081d1f98917a55",
+    "typescript_oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "x": 80,
+    "y": 170,
+    "units": "CSS/logical px; macOS screen capture rectangle"
+  },
+  "defects_confirmed": [
+    {
+      "id": "VP-001-right-utility-panes-open-on-first-paint",
+      "severity": "visual-parity",
+      "status": "fixed-in-branch",
+      "summary": "Baseline Rust opened terminal/right-sidebar/workspace-files panes on first paint, compressing the hero center column; oracle initial dock state is collapsed.",
+      "baseline_evidence": [
+        {
+          "path": "rust-baseline/hero.png",
+          "sha256": "46ad43ca5c16692b968a6362daba8eec4199b423cfd4a864be0643763c0fd76a",
+          "bytes": 230803,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "postfix_evidence": [
+        {
+          "path": "rust-fixed/hero.png",
+          "sha256": "39fe2a49c1e324cc5f60c485278b97e82f67c53c0fed9013873df3bb5cf2439a",
+          "bytes": 172597,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_source": [
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-dockkit/src/engine/initial.ts:38-46 documents collapsed start; line 70 expanded: false",
+        "/Users/devin/dsh-main-f893/rust/migration/fusion/ui-visual-audit.md:57-60 closed rightbar shows only the open affordance"
+      ],
+      "rust_baseline_source": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs:1472 files_open: true",
+        "/Users/devin/dsh-main-f893/rust/crates/client/ui-sidebar-right/src/units/u161a/model.rs:114 expanded: true"
+      ],
+      "fix": {
+        "commit": "f1e0bb8481eb4481be8e181d00081d1f98917a55",
+        "paths": [
+          "rust/apps/dsh-gpui/src/main.rs:1472 files_open: false",
+          "rust/crates/client/ui-sidebar-right/src/units/u161a/model.rs:114 expanded: false"
+        ]
+      },
+      "remaining_note": "The frame is now closed as oracle requires, but hero content itself still has VP-005 composition gaps."
+    },
+    {
+      "id": "VP-002A-account-section-unconditional-and-default",
+      "severity": "visual-parity",
+      "status": "fixed-in-branch",
+      "summary": "Baseline Rust showed Account even when signed out, making it first/default; oracle registers Account only for credential-stored state, so General is first/default in the captured signed-out configuration.",
+      "baseline_evidence": [
+        {
+          "path": "rust-baseline/settings-default.png",
+          "sha256": "ef95d217adffdfd62e8396ee6a5cb794c6a20cdc7e6a4d16a89254e6af22d48e",
+          "bytes": 175343,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "postfix_evidence": [
+        {
+          "path": "rust-fixed/settings-default.png",
+          "sha256": "baa274208952b79dcffeaeb5ec2fb20a0118451aa3b37afb8925b68aeec37da1",
+          "bytes": 170077,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "oracle/settings-general-1440x900.png",
+          "sha256": "b77f06e25af13a8945a0a161543ba53d43032e485231cabec3976c68d6e82692",
+          "bytes": 166702,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_source": [
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-account/src/client/index.ts:322-338 conditional registration only when snapshot.view.status == credential-stored"
+      ],
+      "rust_baseline_source": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs:5091-5122 unconditional static rows",
+        "/Users/devin/dsh-main-f893/rust/crates/client/web/src/units/u143c/composition.rs:517 account row always in static manifest"
+      ],
+      "fix": {
+        "commit": "f1e0bb8481eb4481be8e181d00081d1f98917a55",
+        "paths": [
+          "rust/apps/dsh-gpui/src/main.rs:5106-5115 filter account unless host state is credential-stored"
+        ]
+      },
+      "remaining_note": "The static manifest still carries Account unconditionally; native filtering reproduces the visible oracle rule but a future composition-plane implementation should model the conditional registration itself."
+    },
+    {
+      "id": "VP-002B-remote-connection-settings-row-absent",
+      "severity": "visual-parity",
+      "status": "open",
+      "summary": "Oracle settings nav includes Remote connection at order 25; baseline and post-fix Rust nav end at Agent presets.",
+      "baseline_evidence": [
+        {
+          "path": "rust-baseline/settings-default.png",
+          "sha256": "ef95d217adffdfd62e8396ee6a5cb794c6a20cdc7e6a4d16a89254e6af22d48e",
+          "bytes": 175343,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "postfix_evidence": [
+        {
+          "path": "rust-fixed/settings-default.png",
+          "sha256": "baa274208952b79dcffeaeb5ec2fb20a0118451aa3b37afb8925b68aeec37da1",
+          "bytes": 170077,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "oracle/settings-general-1440x900.png",
+          "sha256": "b77f06e25af13a8945a0a161543ba53d43032e485231cabec3976c68d6e82692",
+          "bytes": 166702,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_source": [
+        "/Users/devin/repos/deepseek-harness/packages/client/remote-connection/src/client/index.ts:75-83 registers settings.section id remote-connection order 25",
+        "/Users/devin/dsh-main-f893/rust/migration/fusion/ui-visual-audit.md:209-214 nav inventory General, Models, Plugins, Agent presets, Remote connection"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh-main-f893/rust/crates/client/web/src/units/u143c/composition.rs:515-528 static rows contain account/general/models/plugins/agent-presets only"
+      ],
+      "mismatch_note": "Not fixed because adding a hand-drawn placeholder panel would violate the mechanical-conversion requirement; the remote-connection feature seam must be converted or wired."
+    },
+    {
+      "id": "VP-003-models-panel-not-mechanically-converted",
+      "severity": "visual-parity",
+      "status": "open",
+      "summary": "Rust Models is a local generic redacted projection rather than the oracle provider card/editor/add composition; at runtime it also cannot leave Loading without the Host.",
+      "baseline_evidence": [
+        {
+          "path": "rust-baseline/settings-models.png",
+          "sha256": "75b3dd002940f42b8b1574a4bea41a719da017182825a661029e6494381cca43",
+          "bytes": 173307,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "postfix_evidence": [
+        {
+          "path": "rust-fixed/settings-models.png",
+          "sha256": "6fada8d54ac37a8490371560b110ee1c572c6cb900b9c9d4491a7a7d5059bee9",
+          "bytes": 152794,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "oracle/settings-models-1440x900.png",
+          "sha256": "3c90313a0c2318b14f5ced6d382a264acea0e8db8f9c0801d648fb8e61ece510",
+          "bytes": 98240,
+          "png_width": 1440,
+          "png_height": 900
+        },
+        {
+          "path": "oracle/settings-models-edit-1440x900.png",
+          "sha256": "263e1506c9c1972c0c045478fd6f4fcb1a11e4df0225a36460b91cb9725d3751",
+          "bytes": 139051,
+          "png_width": 1440,
+          "png_height": 900
+        },
+        {
+          "path": "oracle/settings-models-add-1440x900.png",
+          "sha256": "45ba6ccd13131fed786dc7a26d615b0d6f526a688eacdc6283efb71dbcb5069b",
+          "bytes": 160992,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_source": [
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/ModelsSection.tsx:505-565 provider rows/actions",
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/ModelsSection.tsx:570-665 catalog/custom add-editor composition"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs:5410-5525 local generic provider facts/cards",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs:5731-5752 settings_section_body selects local models_settings_body"
+      ],
+      "mismatch_note": "Converted Rust model-section units exist under rust/crates/client/ui-settings-models/src/units/u150b-u155c, but dsh-gpui does not wire that mechanically converted section into the modal."
+    },
+    {
+      "id": "VP-004-general-settings-content-incomplete",
+      "severity": "visual-parity",
+      "status": "open",
+      "summary": "Rust General lacks most oracle rows and shows sparse/ellipsized labels, wrong row ordering, no nested shortcut editor, and version 0.0.0 in the hostless capture.",
+      "baseline_evidence": [
+        {
+          "path": "rust-baseline/settings-general.png",
+          "sha256": "81b381252c4ebef637efa75d3a14d55acc38ef09f62ac60bc203f5b89ddb4c0b",
+          "bytes": 188302,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "postfix_evidence": [
+        {
+          "path": "rust-fixed/settings-general.png",
+          "sha256": "8e22273824456ae536cfac8a3eda849044f04bd4f0d93660ec370961e15cd532",
+          "bytes": 170162,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "oracle/settings-general-1440x900.png",
+          "sha256": "b77f06e25af13a8945a0a161543ba53d43032e485231cabec3976c68d6e82692",
+          "bytes": 166702,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_source": [
+        "/Users/devin/dsh-main-f893/rust/migration/fusion/ui-visual-audit.md:216-231 exact General rows/control states"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs:5160-5357 local general_settings_body sparse row implementation"
+      ],
+      "mismatch_note": "Part of the capture is host-blocked (Failed to load), but the static row inventory is independently much smaller than the oracle inventory."
+    },
+    {
+      "id": "VP-005-hero-composition-incomplete",
+      "severity": "visual-parity",
+      "status": "open",
+      "summary": "Post-fix hero is correctly wide, but it lacks the oracle workspace and Standard mode dropdown row above the composer and the access/model chips inside the composer footer.",
+      "postfix_evidence": [
+        {
+          "path": "rust-fixed/hero.png",
+          "sha256": "39fe2a49c1e324cc5f60c485278b97e82f67c53c0fed9013873df3bb5cf2439a",
+          "bytes": 172597,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "oracle/settings-general-1440x900.png",
+          "sha256": "b77f06e25af13a8945a0a161543ba53d43032e485231cabec3976c68d6e82692",
+          "bytes": 166702,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_source": [
+        "/Users/devin/dsh-main-f893/rust/migration/fusion/ui-visual-audit.md:50-55 exact hero workspace/mode dropdowns, composer dimensions, footer chips",
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:178-184 renders HeroShell, heroWorkspaceRow, dock, and inputBar together"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs:6280-6325 local hero renders headline then self.composer only"
+      ],
+      "mismatch_note": "Not fixed here because wiring the real slot/workspace/preset/composer-seat behavior is larger than a safe wave-5 isolated fix; fabricating static chips would be hand approximation."
+    },
+    {
+      "id": "VP-006-onboarding-visual-path-absent",
+      "severity": "missing-surface",
+      "status": "open",
+      "summary": "Oracle has a sign-in onboarding surface; dsh-gpui still has no reachable onboarding render path.",
+      "postfix_evidence": [
+        {
+          "path": "rust-fixed/hero.png",
+          "sha256": "39fe2a49c1e324cc5f60c485278b97e82f67c53c0fed9013873df3bb5cf2439a",
+          "bytes": 172597,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "path": "oracle/onboarding-sign-in-1440x900.png",
+          "sha256": "100252bf89e6f237123b72550bf8ddf06cae8e27f671e21ca3f6e459e71671e8",
+          "bytes": 96021,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_source": [
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/OnboardingModal.tsx",
+        "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.tsx"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs account onboarding command variants are ignored in handle_account_command",
+        "/Users/devin/dsh-main-f893/rust/crates/client/ui-settings-account/src/units/u152c/onboarding.rs state machinery exists but is not mounted by main.rs"
+      ],
+      "mismatch_note": "No Rust onboarding screenshot was fabricated; absence is the evidence."
+    },
+    {
+      "id": "VP-007-transcript-host-unconnected",
+      "severity": "launch-blocking",
+      "status": "open-launch-blocked",
+      "summary": "The composer accepts real input and Enter leaves the hero, but the attempted transcript is blocked at Host session is not connected.",
+      "baseline_evidence": [
+        {
+          "path": "rust-baseline/transcript-composer-filled.png",
+          "sha256": "bf68fdc5c5f34b81a18d18a315df19ffcd88c9fc4f5f6f3e002ff443d72c999a",
+          "bytes": 227157,
+          "png_width": 1440,
+          "png_height": 900
+        },
+        {
+          "path": "rust-baseline/transcript-attempt.png",
+          "sha256": "d2330004814a91ab60e5fdca8b70254a590125646c67072dc7b97e7281f3132b",
+          "bytes": 227916,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "postfix_evidence": [
+        {
+          "path": "rust-fixed/transcript-composer-filled.png",
+          "sha256": "69a6f69d1e5c9a5716f8c8e373d7511206beafa62c3b826c998eed01212733b4",
+          "bytes": 170996,
+          "png_width": 1440,
+          "png_height": 900
+        },
+        {
+          "path": "rust-fixed/transcript-attempt.png",
+          "sha256": "5493f76d3e48a0b078457c0b3638f7375ddb2216104ce34f2fea6c17851e5ea5",
+          "bytes": 168571,
+          "png_width": 1440,
+          "png_height": 900
+        }
+      ],
+      "oracle_source": [
+        "/Users/devin/dsh-main-f893/rust/migration/fusion/ui-visual-audit.md:72-82 oracle failed-turn transcript anatomy (live oracle also lacked a valid model key)"
+      ],
+      "rust_source": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/launch.rs:147-169 sibling dsh host discovery",
+        "/tmp/dsh5-visual-parity-post-wave1-target/debug/dsh absent during capture"
+      ],
+      "mismatch_note": "This is exact launch-blocking evidence rather than transcript parity. Building only -p dsh-gpui does not produce the sibling dsh executable the launcher requires."
+    }
+  ]
+}

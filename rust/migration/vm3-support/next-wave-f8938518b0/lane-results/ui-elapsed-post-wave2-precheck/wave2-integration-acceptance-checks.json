@@ -1,0 +1,96 @@
+{
+  "wave2_branch": "vm3rem2/turn-elapsed-time-parity",
+  "wave2_commit": "29e0718e8b20707cec39021307dcee1db909a60a",
+  "lane_policy": "evidence/acceptance inventory only; no merge, cherry-pick, or branch reuse",
+  "acceptance_checks": [
+    {
+      "id": "rows-exist",
+      "file": "rust/crates/client/ui-chat/src/browser.rs",
+      "must_define": [
+        "BrowserTurnProcessRow",
+        "BrowserRunningStatusRow"
+      ],
+      "must_include_fields": {
+        "BrowserTurnProcessRow": [
+          "start_time",
+          "end_time",
+          "end_reason_kind"
+        ],
+        "BrowserRunningStatusRow": [
+          "start_time",
+          "holding"
+        ]
+      }
+    },
+    {
+      "id": "projection-exactness",
+      "file": "rust/crates/client/ui-chat/src/browser.rs",
+      "must_define": [
+        "fold_turn_lifecycle",
+        "latest_open_turn",
+        "running_status_row",
+        "snapshot_with_running"
+      ],
+      "oracle": "ChatFlow.tsx lines 36-46"
+    },
+    {
+      "id": "clock-exactness",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "must_define": [
+        "clock_now_ms",
+        "run_clock_paused",
+        "start_run_clock"
+      ],
+      "expected_interval_ms": 1000,
+      "pause_states": [
+        "Connecting",
+        "Disconnected"
+      ],
+      "oracle": "RunningStatus.tsx lines 25-32 and ChatFlow.tsx line 34"
+    },
+    {
+      "id": "elapsed-label",
+      "file": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+      "must_define": [
+        "running_status_label"
+      ],
+      "cases": [
+        {
+          "start": null,
+          "expected_key": "chat.deepDiving"
+        },
+        {
+          "now_minus_start_ms": 0,
+          "minimum_visible_ms": 1000
+        },
+        {
+          "negative_elapsed": "clamped; no leading minus"
+        }
+      ]
+    },
+    {
+      "id": "closed-turn-text",
+      "file": "rust/crates/client/ui-chat/src/units/u116b/chrome.rs",
+      "must_define": [
+        "turn_process_status_text"
+      ],
+      "oracle": "TurnProcessNodeView.tsx lines 21-30"
+    },
+    {
+      "id": "holding-slot",
+      "file": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+      "expected": "holding preserves 32px slot with opacity 0",
+      "oracle": "ChatView.module.css lines 232-235"
+    },
+    {
+      "id": "visual-color",
+      "file": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+      "expected": "uses themed pre-tinted APNG derivatives or SVG rest paths rather than direct gray raster; see lane fix commit for mechanical asset evidence"
+    },
+    {
+      "id": "reduced-motion",
+      "file": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+      "expected": "motion-aware seam selects static SVG fallback; integration must supply the platform/user reduced-motion preference when one becomes available"
+    }
+  ]
+}

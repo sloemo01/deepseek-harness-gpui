@@ -1,0 +1,24 @@
+{
+  "status": "launch-blocked-by-shared-vm-disk-capacity",
+  "baseline_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "attempted_command": "CARGO_TARGET_DIR=/tmp/dsh5-web-backend-composition-validation-target cargo test -p dsh-api-gateway --lib --no-fail-fast",
+  "attempted_workdir": "/Users/devin/dsh5-lane-web-backend-composition-validation/rust",
+  "observed_error": "repeated rustc/compiler artifact write failures: No space left on device (os error 28), before crate tests could compile or execute",
+  "target_cleanup": "/tmp/dsh5-web-backend-composition-validation-target was deleted; it does not exist at artifact generation time",
+  "disk_evidence": {
+    "command": "df -h / /tmp /Users/devin; du -sh /Users/devin/dsh5-lane-web-backend-composition-validation; ls -ld /tmp/dsh5-web-backend-composition-validation-target",
+    "root": "/dev/disk4s1s1 123Gi total, 153Mi available, 99% capacity",
+    "data_volume": "/dev/disk4s5 123Gi total, 103Gi used, 153Mi available, 100% capacity",
+    "worktree_size": "366M",
+    "target_dir": "No such file or directory"
+  },
+  "static_launch_path_evidence": [
+    "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/apps/web/src/bin/dsh-web.rs:197 composes backend dispatcher",
+    "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/apps/web/src/bin/dsh-web.rs:198-201 constructs TypertGatewayRuntime",
+    "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/apps/web/src/bin/dsh-web.rs:206 starts serve_until",
+    "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/apps/web/src/bin/dsh-web.rs:214-215 print launch URL and stop hint",
+    "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/apps/web/src/webhost/mod.rs:297-345 binds concrete TCP address and calls axum::serve",
+    "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/apps/web/src/webhost/mod.rs:309 rejects wildcard bind addresses"
+  ],
+  "interpretation": "No runtime launch success can be claimed in this lane. The only executable cargo validation attempted was blocked before compilation by shared VM capacity, so validation is static plus rustfmt parsing. This is launch-blocking environmental evidence, not evidence of a product runtime defect."
+}

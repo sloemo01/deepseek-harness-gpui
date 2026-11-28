@@ -1,0 +1,39 @@
+{
+  "summary": "Committed five isolated memory/boundedness fixes on the lane branch. The smallest composer/session-controller RSS harness now compiles and passes: 8.046875 MiB baseline, 16.15625 MiB after 150 turns/1201 events (+8.109375 MiB), and 11.90625 MiB after 40 lifecycle cycles (+3.859375 MiB), all far below 150 MiB. A complete shell+backend launch/idle process-tree proof remains blocked; only non-acceptance shell-only indicative evidence exists (one dsh-gpui process, 86.406 MiB peak, no backend/Node observed).",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/memory-proof-post-backend-composition",
+  "status": "partial_fixes_committed_composer_rss_validated_full_process_tree_blocked",
+  "defects_confirmed": [
+    "MEM-CONTROL-STREAM-DROP: control() returned a bare receiver and strong senders stayed registered until broadcast pruning, unlike oracle control.ts finally queue removal.",
+    "MEM-LISTENER-BUFFER-DROP: ListenerBuffer had dispose() but no Rust Drop bridge for oracle finally/Symbol.dispose cleanup.",
+    "MEM-PROJECTION-LISTENER-CYCLE: projection listener strong-store capture plus retained subscriptions created a Rust Arc reclaimability hazard; removal did not invoke unsubscribe.",
+    "MEM-HOST-CHILD-ABANDONMENT: Child was moved into the exit monitor, so kill_on_drop(true) could not fire when HostProcess owner was dropped.",
+    "MEM-BACKEND-GPUI-DEPENDENCY: dsh-api-session-controller dependency graph reached dsh-ui-prelude/gpui through session-projection/experimental-timeline, making even the smallest backend memory harness compile desktop UI and contributing to baseline disk-exhaustion build failure."
+  ],
+  "fixes_made": [
+    "rust/crates/api/session-controller/src/units/u002/control.rs: added StreamRegistration and SessionControlStream so receiver drop immediately unregisters the sender; added regression tests.",
+    "rust/crates/api/session-controller/src/units/u002/listeners.rs: implemented Drop for ListenerBuffer by calling dispose(); added regression test.",
+    "rust/crates/api/session-controller/src/units/u003/manager.rs: weakened projection listener capture, invoked unsubscribe on session removal, and cleared/disposed projection lifecycle state in dispose().",
+    "rust/crates/host/src/supervisor.rs: implemented HostProcess Drop to send Kill through the monitor when owner is dropped before observed exit; added Unix regression test.",
+    "rust/crates/experimental/timeline/Cargo.toml, units/mod.rs, u053b/mod.rs, rust/crates/session/session-projection/Cargo.toml: split default ui feature, cfg-gated only UI-only modules, and made session-projection use default-features=false so backend projection no longer depends on GPUI."
+  ],
+  "branch": "vm3rem5/memory-proof-post-backend-composition",
+  "commit": "1777c65f4e1374daa69f2d4c9407fffb77823b11",
+  "validation": [
+    "PASS cargo check -p dsh-experimental-timeline --no-default-features -p dsh-api-session-controller -p dsh-host --tests (cargo-check-final.log)",
+    "PASS cargo test -p dsh-api-session-controller --test composer_memory -- --ignored --nocapture: 2/2; RSS evidence in composer-memory-final.log and evidence/composer-memory-summary.json",
+    "PASS cargo test -p dsh-host --lib supervisor::tests::dropping_host_process_kills_unstopped_child -- --nocapture: 1/1",
+    "PASS cargo check -p dsh-experimental-timeline --no-default-features",
+    "PASS cargo test -p dsh-experimental-timeline --no-default-features --lib: 25/25",
+    "PASS rustfmt --edition 2024 --check on all changed Rust files",
+    "PARTIAL cargo test -p dsh-api-session-controller --lib: new control/listener regression tests passed; overall 48 passed, 2 unrelated unchanged projection_publication assertions failed",
+    "PASS dependency proof: evidence/dependency-paths.json shows baseline gpui/ui-prelude/client-store paths and patched dsh-api-session-controller contains none",
+    "PASS cleanup: /tmp/dsh5-memory-proof-post-backend-composition-target removed after validation (about 1.7 GiB)"
+  ],
+  "blockers": [
+    "No honest complete launch/idle/backend process-tree RSS acceptance measurement exists. The only process-tree sample is shell-only, transient-binary, indicative evidence: one dsh-gpui process at 86.406 MiB peak / 86.359 MiB idle, no backend/Node observed.",
+    "apps/dsh is not a smallest safe harness because evidence/dsh-dependency-ui-paths.json shows the backend binary still normal-depends on broad web/GPUI client composition through dsh-app-web and dsh-boot-app-boot; untangling this is broad composition/vm4 ownership.",
+    "Backend runtime still contains NodeJsBridge compatibility wiring (runtime_boot.rs lines 452-508) and 216 LegacyAdmission entries; runtime Node use could not be established because full backend launch is blocked.",
+    "Baseline composer-memory harness initially failed before linking with os error 28 no space left on device; broad full-repo builds remain prohibited and shared VM disk pressure persists.",
+    "Two unchanged projection_publication tests fail independently of this lane and were not expanded into scope."
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "schema": "dsh.vm3.wave5.validation.v1",
+  "all_ok": true,
+  "checks": [
+    {
+      "name": "remote stop sender is generation-scoped",
+      "ok": true,
+      "detail": "field type in fixed worktree"
+    },
+    {
+      "name": "restart installs fresh false channel",
+      "ok": true,
+      "detail": "fixed restart replaces sender before subscribing follow task"
+    },
+    {
+      "name": "restart no longer subscribes to pre-closed sender",
+      "ok": true,
+      "detail": "no self.stop.subscribe inside restart body"
+    },
+    {
+      "name": "restart aborts prior follow task",
+      "ok": true,
+      "detail": "prevents overlapping old/new follow generations"
+    },
+    {
+      "name": "cfg(test) module names unique",
+      "ok": true,
+      "detail": "cfg(test) modules: ['tests', 'core_service_chain_tests']"
+    },
+    {
+      "name": "rustfmt rust/apps/dsh-gpui/src/remote.rs",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "rustfmt rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "ok": true,
+      "detail": "clean"
+    }
+  ],
+  "cargo": "focused cargo build -p dsh succeeded with exit 0 in the required isolated target; backend_runtime_probe.py then launched the real desktop-host child on fd 3; the target directory was deleted before finishing",
+  "backend_runtime_probe": {
+    "control_events": [
+      "starting"
+    ],
+    "ready": false,
+    "exitcode": 1,
+    "blocking_error": "Error: required profile entries failed [tool-executor-native: package @deepseek-ai/dsh-tool-executor-native entry /Users/devin/repos/deepseek-harness/packages/core/agent-tool-presentation/node_modules/@deepseek-ai/dsh-tool-executor-native/lib/index.js does not exist]"
+  }
+}

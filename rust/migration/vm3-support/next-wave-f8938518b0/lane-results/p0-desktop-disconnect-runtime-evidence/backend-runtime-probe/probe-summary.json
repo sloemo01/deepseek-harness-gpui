@@ -1,0 +1,15 @@
+{
+  "pid": 13151,
+  "exitcode": 1,
+  "ready": null,
+  "events": [
+    {
+      "type": "starting",
+      "runId": "9e0f60f0-6f2b-48f0-ab76-a830ea605917"
+    }
+  ],
+  "probe_count": 0,
+  "binary": "/tmp/dsh5-p0-desktop-disconnect-runtime-evidence-target/debug/dsh",
+  "runtime_dir": "/Users/devin/repos/deepseek-harness",
+  "project_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/p0-desktop-disconnect-runtime-evidence/backend-project"
+}

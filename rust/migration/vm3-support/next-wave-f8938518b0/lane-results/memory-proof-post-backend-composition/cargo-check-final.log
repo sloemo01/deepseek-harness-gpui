@@ -1,0 +1,108 @@
+    Checking smallvec v1.16.6
+    Checking futures-io v0.3.34
+    Checking libc v0.2.191
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling syn v2.0.119
+    Checking indexmap v2.14.2
+   Compiling num-traits v0.2.19
+   Compiling serde_json v1.0.154
+    Checking log v0.4.35
+   Compiling zerocopy v0.8.66
+    Checking typenum v1.20.1
+    Checking futures-util v0.3.34
+    Checking icu_normalizer v2.4.0
+    Checking globset v0.4.22
+    Checking generic-array v0.14.7
+    Checking errno v0.3.15
+    Checking parking_lot_core v0.9.12
+    Checking socket2 v0.6.5
+    Checking mio v1.2.5
+    Checking signal-hook-registry v1.4.8
+    Checking getrandom v0.4.3
+    Checking parking_lot v0.12.5
+    Checking rustix v1.1.6
+    Checking getrandom v0.3.4
+    Checking security-framework-sys v2.17.0
+    Checking core-foundation v0.10.0
+    Checking tokio v1.54.1
+    Checking rand_core v0.9.5
+    Checking system-configuration-sys v0.6.0
+    Checking core-foundation v0.9.4
+    Checking block-buffer v0.10.4
+    Checking crypto-common v0.1.7
+    Checking security-framework v3.7.0
+    Checking cpufeatures v0.2.17
+    Checking digest v0.10.7
+    Checking idna_adapter v1.2.2
+    Checking system-configuration v0.7.0
+    Checking sha2 v0.10.9
+    Checking sha1 v0.10.7
+    Checking idna v1.1.0
+    Checking url v2.5.9
+    Checking tempfile v3.27.0
+    Checking uuid v1.29.3
+    Checking native-tls v0.2.18
+    Checking chrono v0.4.45
+    Checking serde_urlencoded v0.7.1
+    Checking futures-executor v0.3.34
+    Checking futures v0.3.34
+   Compiling tracing-attributes v0.1.31
+   Compiling async-stream-impl v0.3.6
+    Checking ppv-lite86 v0.2.21
+    Checking rand_chacha v0.9.0
+    Checking async-stream v0.3.6
+    Checking rand v0.9.5
+    Checking tokio-util v0.7.20
+    Checking tower v0.5.3
+    Checking tokio-native-tls v0.3.1
+    Checking dsh-util-byte-queue v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/util/byte-queue)
+    Checking tracing v0.1.44
+    Checking tungstenite v0.27.0
+    Checking tower-http v0.6.11
+    Checking dsh-prelude v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/prelude)
+    Checking h2 v0.4.21
+    Checking dsh-cordis v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/cordis)
+    Checking dsh-vendor-cosmokit v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/vendor/cosmokit)
+    Checking dsh-core v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core)
+    Checking dsh-attachment-attachment v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/attachment/attachment)
+    Checking dsh-core-scope v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/scope)
+    Checking dsh-experimental-timeline v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/experimental/timeline)
+    Checking dsh-util-atomic-write v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/util/atomic-write)
+    Checking dsh-host v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/host)
+    Checking dsh-vendor-schemastery v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/vendor/schemastery)
+    Checking tokio-tungstenite v0.27.0
+    Checking dsh-session-session-format v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format)
+    Checking dsh-api-gateway v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/api/gateway)
+    Checking dsh-session-session-turn-outline v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-turn-outline)
+    Checking dsh-boot-cmdline v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/boot/cmdline)
+    Checking dsh-session-session-format-v1-to-v2 v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-v1-to-v2)
+    Checking dsh-boot-hmr v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/boot/hmr)
+    Checking dsh-vendor-loader v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/vendor/loader)
+    Checking dsh-session-session-format-v0-to-v1 v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-v0-to-v1)
+    Checking dsh-session-session-format-v3-to-v4 v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-v3-to-v4)
+    Checking dsh-session-session-format-v2-to-v3 v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-v2-to-v3)
+    Checking dsh-vendor-include v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/vendor/include)
+    Checking hyper v1.13.0
+    Checking dsh-boot-config-editor v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/boot/config-editor)
+    Checking dsh-session-session-format-catalog v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-format-catalog)
+    Checking hyper-util v0.1.21
+    Checking dsh-settings-settings v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/settings/settings)
+    Checking hyper-tls v0.6.0
+    Checking reqwest v0.12.28
+    Checking dsh-llm-llm v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/llm/llm)
+    Checking dsh-core-session v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/session)
+    Checking dsh-session-session-stats v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-stats)
+    Checking dsh-llm-token-meter v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/llm/token-meter)
+    Checking dsh-fs-fs v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/fs/fs)
+    Checking dsh-core-agent v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/agent)
+    Checking dsh-session-query-session-query v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session-query/session-query)
+    Checking dsh-core-tools v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/tools)
+    Checking dsh-core-agent-loop v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/core/agent-loop)
+    Checking dsh-todo-tool-todo v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/todo/tool-todo)
+    Checking dsh-session-session-projection v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-projection)
+    Checking dsh-session-session-persistence v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-persistence)
+    Checking dsh-preset-agent-preset-registry v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/preset/agent-preset-registry)
+    Checking dsh-session-session-persistence-jsonl v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/session/session-persistence-jsonl)
+    Checking dsh-api-session-controller v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/api/session-controller)
+    Finished `dev` profile [unoptimized] target(s) in 14.57s

@@ -1,0 +1,565 @@
+{
+  "schema": "dsh.vm3.wave5.gpui-remote-surface-matrix.v1",
+  "baseline_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "sources": {
+    "desktop_unary_registration": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/desktop_remote.rs:95-133",
+    "gateway_dispatcher_registration": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs:1235-1421",
+    "gpui_call_sites": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/*.rs"
+  },
+  "registered_desktop_unary": [
+    "session/cancel",
+    "session/create",
+    "session/list",
+    "session/projections",
+    "session/prompt",
+    "session/rename",
+    "settings/describe",
+    "workspace/archiveSession",
+    "workspace/create",
+    "workspace/initializeDefault",
+    "workspace/pinSession",
+    "workspace/rename",
+    "workspace/unarchiveSession",
+    "workspace/unpinSession"
+  ],
+  "registered_gateway_unary": [
+    "session/cancel",
+    "session/create",
+    "session/list",
+    "session/prompt",
+    "session/rename",
+    "workspace/create",
+    "workspace/initializeDefault",
+    "workspace/rename"
+  ],
+  "registered_mux_streams": [
+    "session/control",
+    "session/follow",
+    "workspace/follow"
+  ],
+  "endpoints": [
+    {
+      "endpoint": "account/cancelSignIn",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "account/getBalance",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "account/getProfile",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "account/getState",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "account/hasRunningAccountTasks",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "account/signOut",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "account/startSignIn",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "llm/discoverModels",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_host.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_settings.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/settings_integrations.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "llm/listConfigurableProviders",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_host.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_settings.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/settings_integrations.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "llm/listProviders",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_host.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_settings.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/settings_integrations.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "pluginInventory/list",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/plugin_manager.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "session/attachment",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "session/cancel",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": true,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "session/control",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": true,
+      "gateway_unary_registered": false,
+      "surface_state": "mux_stream_only"
+    },
+    {
+      "endpoint": "session/create",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": true,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "session/events",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "session/follow",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": true,
+      "gateway_unary_registered": false,
+      "surface_state": "mux_stream_only"
+    },
+    {
+      "endpoint": "session/fork",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "session/list",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": true,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "session/modelCatalog",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_host.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_settings.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/settings_integrations.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "session/projections",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "session/prompt",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": true,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "session/rename",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": true,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "session/search",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "session/updateQueue",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "settings/conflict",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_host.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_settings.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/settings_integrations.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "settings/describe",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_host.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_settings.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/settings_integrations.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "settings/mutate",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_host.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/models_settings.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/settings_integrations.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "settings/openSettingsDocument",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "settings/update",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/agent_presets.rs",
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/settings_integrations.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "terminal/attach",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "terminal/close",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "terminal/create",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "terminal/environment",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "terminal/list",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "terminal/rename",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "terminal/retain",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "terminal/shells",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "terminal/watch",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "workspace/archiveSession",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "workspace/create",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": true,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "workspace/delete",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "workspace/follow",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": true,
+      "gateway_unary_registered": false,
+      "surface_state": "mux_stream_only"
+    },
+    {
+      "endpoint": "workspace/initializeDefault",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": true,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "workspace/insertBefore",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "workspace/insertSessionBefore",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": false,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "missing_from_desktop_remote"
+    },
+    {
+      "endpoint": "workspace/pinSession",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "workspace/rename",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": true,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "workspace/unarchiveSession",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "available_unary"
+    },
+    {
+      "endpoint": "workspace/unpinSession",
+      "gpui_files": [
+        "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "desktop_unary_registered": true,
+      "mux_stream_registered": false,
+      "gateway_unary_registered": false,
+      "surface_state": "available_unary"
+    }
+  ],
+  "counts": {
+    "gpui_observed": 50,
+    "available_unary": 14,
+    "mux_stream_only": 3,
+    "missing": 33
+  }
+}

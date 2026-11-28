@@ -1,0 +1,101 @@
+   Compiling dsh-client-ui-sidebar-right v0.0.0 (/Users/devin/dsh5-lane-visual-parity-post-wave1/rust/crates/client/ui-sidebar-right)
+warning: unused import: `Weak`
+ --> crates/client/ui-sidebar-right/src/units/u161b/session_views.rs:5:19
+  |
+5 | use std::rc::{Rc, Weak};
+  |                   ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Weak`
+ --> crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:9:19
+  |
+9 | use std::rc::{Rc, Weak};
+  |                   ^^^^
+
+warning: unused import: `TabRecord`
+  --> crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:12:43
+   |
+12 |     LayoutState, PaneHost, PaneId, TabId, TabRecord, find_tab_pane,
+   |                                           ^^^^^^^^^
+
+warning: unused import: `SidebarRightTabOpenResourceOptions`
+  --> crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:19:5
+   |
+19 |     SidebarRightTabOpenResourceOptions, SidebarRightTabPlacement,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused boxed `Fn` trait object that must be used
+   --> crates/client/ui-sidebar-right/src/units/u161b/registry.rs:738:9
+    |
+738 | /         registry
+739 | |             .register(definition(
+740 | |                 "text",
+741 | |                 &["dsh-resource://file/**"],
+742 | |                 Some(SidebarRightTabPriority::Fallback),
+743 | |             ))
+744 | |             .unwrap();
+    | |_____________________^
+    |
+    = note: closures are lazy and do nothing unless called
+    = note: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused boxed `Fn` trait object that must be used
+   --> crates/client/ui-sidebar-right/src/units/u161b/registry.rs:745:9
+    |
+745 | /         registry
+746 | |             .register(definition(
+747 | |                 "markdown",
+748 | |                 &["*.md"],
+749 | |                 Some(SidebarRightTabPriority::Builtin),
+750 | |             ))
+751 | |             .unwrap();
+    | |_____________________^
+    |
+    = note: closures are lazy and do nothing unless called
+
+warning: unused boxed `Fn` trait object that must be used
+   --> crates/client/ui-sidebar-right/src/units/u161b/registry.rs:752:9
+    |
+752 | /         registry
+753 | |             .register(definition("third", &["*.md"], None))
+754 | |             .unwrap();
+    | |_____________________^
+    |
+    = note: closures are lazy and do nothing unless called
+
+warning: unused boxed `Fn` trait object that must be used
+   --> crates/client/ui-sidebar-right/src/units/u161b/registry.rs:773:9
+    |
+773 | /         registry
+774 | |             .register(definition(
+775 | |                 "text",
+776 | |                 &["dsh-resource://file/**"],
+777 | |                 Some(SidebarRightTabPriority::Builtin),
+778 | |             ))
+779 | |             .unwrap();
+    | |_____________________^
+    |
+    = note: closures are lazy and do nothing unless called
+
+warning: unused boxed `Fn` trait object that must be used
+   --> crates/client/ui-sidebar-right/src/units/u161b/registry.rs:803:9
+    |
+803 | /         registry
+804 | |             .register(definition("image", &["*.png"], None))
+805 | |             .unwrap();
+    | |_____________________^
+    |
+    = note: closures are lazy and do nothing unless called
+
+warning: `dsh-client-ui-sidebar-right` (lib test) generated 9 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-right --tests` to apply 4 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 1.37s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (/tmp/dsh5-visual-parity-post-wave1-target/debug/deps/dsh_client_ui_sidebar_right-dee37e01b99848f3)
+
+running 1 test
+test units::u161a::model::tests::initial_layout_is_collapsed_like_the_dockkit_oracle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.00s
+

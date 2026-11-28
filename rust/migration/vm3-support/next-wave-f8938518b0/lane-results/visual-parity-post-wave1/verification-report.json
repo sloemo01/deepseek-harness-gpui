@@ -1,0 +1,80 @@
+{
+  "schema": "dsh.visual-parity-verification/v1",
+  "generated_at": "2026-11-28T11:17:40Z",
+  "branch": "vm3rem5/visual-parity-post-wave1",
+  "commit": "f1e0bb8481eb4481be8e181d00081d1f98917a55",
+  "base": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "commands": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh5-visual-parity-post-wave1-target cargo build --manifest-path /Users/devin/dsh-main-f893/rust/Cargo.toml -p dsh-gpui",
+      "result": "failed first: rustc LLVM IO failure, no space left on device with default debuginfo/incremental artifacts",
+      "log": "logs/cargo-build-dsh-gpui-baseline.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh5-visual-parity-post-wave1-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo build -j2 --manifest-path /Users/devin/dsh-main-f893/rust/Cargo.toml -p dsh-gpui",
+      "result": "passed in 3m01s",
+      "log": "logs/cargo-build-dsh-gpui-baseline-nodebug.log"
+    },
+    {
+      "command": "scripts/capture_gpui_visual_parity.sh <baseline dsh-gpui> rust-baseline",
+      "result": "passed; six 1440x900 PNGs",
+      "log": "logs/capture-baseline.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh5-visual-parity-post-wave1-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo build -j2 --manifest-path /Users/devin/dsh5-lane-visual-parity-post-wave1/rust/Cargo.toml -p dsh-gpui",
+      "result": "passed in 11.28s after cargo clean -p dsh-gpui -p dsh-client-ui-sidebar-right",
+      "log": "logs/cargo-build-dsh-gpui-fixed-nodebug.log"
+    },
+    {
+      "command": "GENERAL_Y_OVERRIDE=304 MODELS_Y_OVERRIDE=348 COMPOSER_X_OVERRIDE=800 scripts/capture_gpui_visual_parity.sh <fixed dsh-gpui> rust-fixed",
+      "result": "passed; six 1440x900 PNGs",
+      "log": "logs/capture-fixed.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh5-visual-parity-post-wave1-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo test -j2 --manifest-path /Users/devin/dsh5-lane-visual-parity-post-wave1/rust/Cargo.toml -p dsh-client-ui-sidebar-right initial_layout_is_collapsed_like_the_dockkit_oracle",
+      "result": "passed; 1 passed, 14 filtered out",
+      "log": "logs/cargo-test-sidebar-right.log"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed with no output before commit",
+      "log": "logs/git-commit.log"
+    },
+    {
+      "command": "static oracle/post-fix grep assertions",
+      "result": "passed; anchors recorded",
+      "log": "logs/static-validation.log"
+    }
+  ],
+  "visual_verdicts": [
+    {
+      "surface": "hero frame",
+      "baseline": "mismatch: terminal/files/right panes open",
+      "postfix": "fixed for first-paint pane state; remaining hero content gaps VP-005"
+    },
+    {
+      "surface": "settings default/nav",
+      "baseline": "mismatch: Account first/default and Remote connection absent",
+      "postfix": "Account/default fixed; Remote connection still absent VP-002B"
+    },
+    {
+      "surface": "settings general",
+      "baseline": "mismatch",
+      "postfix": "still mismatch VP-004"
+    },
+    {
+      "surface": "settings models",
+      "baseline": "mismatch/loading",
+      "postfix": "still mismatch/loading VP-003"
+    },
+    {
+      "surface": "transcript",
+      "baseline": "launch-blocked",
+      "postfix": "still launch-blocked VP-007"
+    }
+  ],
+  "notes": [
+    "A first fixed capture used a stale cargo fingerprint because package IDs collided across same-named path workspaces; the lane then ran cargo clean -p dsh-gpui -p dsh-client-ui-sidebar-right, rebuilt, and recaptured. The current rust-fixed images are from the corrected binary.",
+    "Shared VM disk pressure required CARGO_PROFILE_DEV_DEBUG=0 and CARGO_INCREMENTAL=0; target directory is deleted after artifact generation."
+  ]
+}

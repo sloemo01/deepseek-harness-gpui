@@ -1,0 +1,5 @@
+commit fc5860408473682e7494b49f9f85f20d8c0ca998
+Author: Nehal K <sloemodzn@gmail.com>
+
+    Fix projection catchup and initial right-pane parity
+

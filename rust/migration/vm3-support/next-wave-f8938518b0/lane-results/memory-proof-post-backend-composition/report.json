@@ -1,0 +1,138 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/memory-proof-post-backend-composition",
+  "artifact_files": [
+    "README.md",
+    "baseline-composer-memory.log",
+    "cargo-check-final.log",
+    "cargo-check-timeline-no-ui.log",
+    "cargo-check.log",
+    "cargo-test-host-drop.log",
+    "cargo-test-session-controller.log",
+    "cargo-test-timeline-no-ui.log",
+    "composer-memory-final.log",
+    "evidence/backend-composition-static.json",
+    "evidence/composer-memory-summary.json",
+    "evidence/dependency-paths.json",
+    "evidence/dsh-dependency-ui-paths.json",
+    "evidence/final-line-index.json",
+    "evidence/indicative-shell-only-launch.harness-stderr",
+    "evidence/indicative-shell-only-launch.harness-stdout",
+    "evidence/indicative-shell-only-launch.jsonl",
+    "evidence/indicative-shell-only-launch.stderr.log",
+    "evidence/indicative-shell-only-launch.stdout.log",
+    "evidence/indicative-shell-only-launch.summary.json",
+    "evidence/oracle-memory-invariants.txt",
+    "git-commit.log",
+    "measure_process_tree_rss.py",
+    "report.json",
+    "rustfmt-check-before.log",
+    "rustfmt-check.log",
+    "rustfmt-final.log"
+  ],
+  "base_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "blockers": [
+    "A complete launch/idle/backend process-tree memory proof still has no honest measurement. Building/running apps/dsh is not a smallest safe harness because evidence/dsh-dependency-ui-paths.json shows the backend binary still normal-depends on the web/GPUI client graph through dsh-app-web and dsh-boot-app-boot. Untangling that broad composition belongs to the composition owner/vm4 rather than this isolated lane.",
+    "The baseline composer-memory cargo harness initially failed before linking with os error 28 (No space left on device); after the dependency-topology fix and a constrained nonincremental check/test target it compiled and passed. Broad full-repo builds remain prohibited.",
+    "Backend runtime still contains a NodeJsBridge compatibility boundary: runtime_boot.rs lines 452-508 constructs NodeJsBridge and installs a legacy resolver, while inventory.rs has 216 LegacyAdmission entries. Static evidence cannot establish whether a minimal boot spawns Node because the full backend launch is blocked; no runtime Node process was seen in the shell-only measurement."
+  ],
+  "branch": "vm3rem5/memory-proof-post-backend-composition",
+  "commit": "1777c65f4e1374daa69f2d4c9407fffb77823b11",
+  "defects_confirmed": [
+    {
+      "baseline": "control() returned a bare UnboundedReceiver; the strong sender stayed registered until a later broadcast prune, unlike oracle control.ts lines 42-52 which deletes the queue in finally.",
+      "fix": "rust/crates/api/session-controller/src/units/u002/control.rs lines 31-63 and 85-102 add a drop registration returned with SessionControlStream.",
+      "id": "MEM-CONTROL-STREAM-DROP",
+      "test": "dropping_control_stream_unregisters_without_waiting_for_broadcast passed in cargo-test-session-controller.log"
+    },
+    {
+      "baseline": "ListenerBuffer had dispose() but no Drop bridge; Rust consumer cancellation did not run the oracle state/listener.ts finally disposal path.",
+      "fix": "rust/crates/api/session-controller/src/units/u002/listeners.rs lines 306-312 implement Drop by calling dispose().",
+      "id": "MEM-LISTENER-BUFFER-DROP",
+      "test": "dropping_buffer_closes_inputs_and_runs_cleanup_once passed in cargo-test-session-controller.log"
+    },
+    {
+      "baseline": "the projection listener captured a strong ProjectionValueStore clone and manager state retained both store and unsubscribe closure; unlike JavaScript GC, Rust Arc cycles do not reclaim unreachable ownership.",
+      "fix": "rust/crates/api/session-controller/src/units/u003/manager.rs lines 361-386, 403-427, and 847-853 weakly capture the manager, look up the store per callback, invoke unsubscribe on removal, and clear lifecycle maps in dispose().",
+      "id": "MEM-PROJECTION-LISTENER-CYCLE",
+      "test": "cargo check passed; no dedicated public unit seam exists for the private manager cycle, but the composer lifecycle RSS harness completed with final 11.90625 MiB."
+    },
+    {
+      "baseline": "HostProcess spawned with kill_on_drop(true), then moved Child into a detached monitor; dropping the owner could not kill the child because tokio no longer observed a Child drop.",
+      "fix": "rust/crates/host/src/supervisor.rs lines 468-480 implement owner Drop to send Kill when no exit has been observed.",
+      "id": "MEM-HOST-CHILD-ABANDONMENT",
+      "test": "dropping_host_process_kills_unstopped_child passed in cargo-test-host-drop.log"
+    },
+    {
+      "baseline": "cargo tree showed dsh-api-session-controller -> dsh-session-session-projection -> dsh-experimental-timeline -> dsh-ui-prelude -> gpui; the smallest backend memory harness therefore compiled desktop UI/GPUI and hit shared disk exhaustion before linking at baseline.",
+      "fix": "rust/crates/experimental/timeline/Cargo.toml lines 8-20 add a default ui feature; no-UI backend consumers disable it; only UI-only modules are cfg-gated in units/mod.rs and u053b/mod.rs; session-projection uses default-features=false.",
+      "id": "MEM-BACKEND-GPUI-DEPENDENCY",
+      "test": "dependency-paths.json shows no gpui/ui-prelude/client-store under patched dsh-api-session-controller; cargo-check-timeline-no-ui.log and cargo-test-timeline-no-ui.log passed."
+    }
+  ],
+  "lane": "memory-proof-post-backend-composition",
+  "memory_result": {
+    "budget_mib": 150,
+    "composer_memory_summary": "evidence/composer-memory-summary.json",
+    "lifecycle_final_mib": 11.90625,
+    "lifecycle_growth_mib": 3.859375,
+    "scope_limit": "validates smallest composer/session-controller harness only; not complete desktop shell plus backend launch/idle process tree",
+    "turn_final_mib": 16.15625,
+    "turn_growth_mib": 8.109375
+  },
+  "pre_existing_unfixed_test_failures": [
+    "units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds: expected tokenMeasurement/contextPressure/contextBreakdown folds absent; file unchanged by this lane",
+    "units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values: expected timestamp 2000 but observed current epoch ms; file unchanged by this lane"
+  ],
+  "process_tree_evidence": {
+    "backend_first_seen": null,
+    "harness": "measure_process_tree_rss.py",
+    "indicative_shell_only_summary": "evidence/indicative-shell-only-launch.summary.json",
+    "node_bridge_first_seen": null,
+    "provenance_warning": "The measured /tmp/dsh5-visual-parity-post-wave1-target/debug/dsh-gpui binary was produced by another lane and later disappeared; this is indicative shell-only evidence, not acceptance evidence.",
+    "shell_only_idle_10s_mib": 86.359,
+    "shell_only_peak_mib": 86.406
+  },
+  "schema": "dsh-memory-proof-lane-report/v1",
+  "status": "partial_fixes_committed_composer_rss_validated_full_process_tree_blocked",
+  "validation": [
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh5-memory-proof-post-backend-composition-target cargo check -p dsh-experimental-timeline --no-default-features -p dsh-api-session-controller -p dsh-host --tests",
+      "log": "cargo-check-final.log",
+      "status": "passed"
+    },
+    {
+      "command": "cargo test -p dsh-api-session-controller --lib",
+      "log": "cargo-test-session-controller.log",
+      "status": "48 passed; 2 unrelated projection_publication assertions failed in unchanged pre-existing composition tests"
+    },
+    {
+      "command": "cargo test -p dsh-api-session-controller --test composer_memory -- --ignored --nocapture",
+      "log": "composer-memory-final.log",
+      "status": "passed 2/2"
+    },
+    {
+      "command": "cargo test -p dsh-host --lib supervisor::tests::dropping_host_process_kills_unstopped_child -- --nocapture",
+      "log": "cargo-test-host-drop.log",
+      "status": "passed 1/1"
+    },
+    {
+      "command": "cargo check -p dsh-experimental-timeline --no-default-features",
+      "log": "cargo-check-timeline-no-ui.log",
+      "status": "passed"
+    },
+    {
+      "command": "cargo test -p dsh-experimental-timeline --no-default-features --lib",
+      "log": "cargo-test-timeline-no-ui.log",
+      "status": "passed 25/25"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check <changed rust files>",
+      "log": "rustfmt-final.log",
+      "status": "passed"
+    },
+    {
+      "command": "rm -rf /tmp/dsh5-memory-proof-post-backend-composition-target",
+      "status": "passed; target_removed, freeing about 1.7 GiB"
+    }
+  ]
+}

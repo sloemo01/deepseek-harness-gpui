@@ -1,0 +1,6 @@
+rustfmt --edition 2024 --check rust/crates/api/gateway/src/units/u001/client_stream.rs rust/crates/client/web/src/webclient/transport/websocket.rs
+exit=0
+CARGO_TARGET_DIR=/tmp/dsh5-web-backend-composition-validation-target cargo metadata --no-deps --format-version 1
+exit=0
+cargo test -p dsh-api-gateway --lib --no-fail-fast
+blocked: No space left on device (os error 28), target deleted

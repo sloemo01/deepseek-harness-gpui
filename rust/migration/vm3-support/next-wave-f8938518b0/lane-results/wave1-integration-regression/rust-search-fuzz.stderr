@@ -1,0 +1,3 @@
+   Compiling dsh-client-ui-core v0.0.0 (/Users/devin/dsh5-lane-wave1-integration-regression/rust/crates/client/ui-core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.56s
+     Running `/tmp/dsh5-wave1-integration-regression-target/debug/examples/search_fuzz /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/wave1-integration-regression/search-fuzz-cases.json`

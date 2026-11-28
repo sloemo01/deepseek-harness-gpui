@@ -1,0 +1,615 @@
+{
+  "baseline": {
+    "commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "rust_checkout": "/Users/devin/dsh-main-f893"
+  },
+  "claims": [
+    {
+      "evidence": [
+        {
+          "line": 82,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+          "text": "- id: agent"
+        },
+        {
+          "line": 727,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "\"@deepseek-ai/dsh-agent\","
+        },
+        {
+          "line": 374,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "ctx.provide(\"agents\", Arc::new(self.registry.clone()))?;"
+        },
+        {
+          "line": 86,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/desktop_remote.rs",
+          "text": "let backend = dsh_app_web::backend::BrowserBackend::open(state_root)"
+        },
+        {
+          "line": 1149,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "\"session/agent-unavailable\","
+        },
+        {
+          "line": 111,
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/index.ts",
+          "text": "'agents',"
+        },
+        {
+          "line": 167,
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/commands.ts",
+          "text": "const agent = await this.resolveAgent(request.sessionId)"
+        }
+      ],
+      "id": "agents",
+      "lane_sized_remediation_scope": "Do not invent a second agent registry in the Remote bridge. A small next slice can pass a backend composition context into install_desktop_remote and fail loudly when agents/session command ports are absent; actual production agent-loop wiring is vm4 backend architecture.",
+      "notes": "NativeSessionComposition exists but has no production use outside its defining crate. The current BrowserBackend never receives ctx.agents.",
+      "oracle_integration_order": [
+        "0. Loader installs the `loader` service before profile entries; launcher supplies cmdlineArgs/profileContext.",
+        "1. Persistence/projection substrate activates first (`sessionPersistence`, then `sessionProjections` as injected).",
+        "2. `sessions` and `agents` activate; `systemPrompt` and `tools` activate in injection order; LLM/tool executors/providers complete the agent-turn seam.",
+        "3. `agent-loop` activates last among core rows and consumes agents/sessions/llm/tools/systemPrompt/sessionProjections.",
+        "4. Web startup parses flags, then `webServer` is constructed; Connection/API controllers register routes on that same webServer; the HTTP listener serves the same route table.",
+        "5. Session/workspace controllers expose Typert Remote endpoints backed by the same live ctx services; the desktop/GPUI shell consumes those endpoints."
+      ],
+      "owning_crates_or_packages": [
+        "dsh-core-agent (registry/live agent owner)",
+        "dsh-core-agent-loop (turn driver owner)",
+        "dsh-api-session-controller (Remote command owner)",
+        "dsh-boot-app-boot (profile factory owner)",
+        "dsh-app-web backend / apps/dsh desktop_remote (current disconnected composition)"
+      ],
+      "service_or_surface": "agents / live AgentRegistry",
+      "verdict": "CONFIRMED: service exists in the Cordis tree, but desktop Remote execution is disconnected and prompt execution is unavailable"
+    },
+    {
+      "evidence": [
+        {
+          "line": 40,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+          "text": "- id: session"
+        },
+        {
+          "line": 721,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "registry.register_default(\"@deepseek-ai/dsh-session\", Arc::new(SessionStoreFactory));"
+        },
+        {
+          "line": 344,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "ctx.provide(\"sessions\", Arc::new(self.store.clone()))?;"
+        },
+        {
+          "line": 452,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "persistence: JsonlSessionPersistence,"
+        },
+        {
+          "line": 86,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/desktop_remote.rs",
+          "text": "let backend = dsh_app_web::backend::BrowserBackend::open(state_root)"
+        },
+        {
+          "line": 117,
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/index.ts",
+          "text": "'sessions',"
+        }
+      ],
+      "id": "sessions",
+      "lane_sized_remediation_scope": "Inventory/contract tests can assert one authoritative session store/persistence adapter per Host generation. Replacing BrowserBackend persistence with the composed session/persistence seam is backend architecture and must stay vm4-owned.",
+      "notes": "The file-backed BrowserBackend may list durable sessions, so absence is architectural identity/sharing rather than a total endpoint absence.",
+      "oracle_integration_order": [
+        "0. Loader installs the `loader` service before profile entries; launcher supplies cmdlineArgs/profileContext.",
+        "1. Persistence/projection substrate activates first (`sessionPersistence`, then `sessionProjections` as injected).",
+        "2. `sessions` and `agents` activate; `systemPrompt` and `tools` activate in injection order; LLM/tool executors/providers complete the agent-turn seam.",
+        "3. `agent-loop` activates last among core rows and consumes agents/sessions/llm/tools/systemPrompt/sessionProjections.",
+        "4. Web startup parses flags, then `webServer` is constructed; Connection/API controllers register routes on that same webServer; the HTTP listener serves the same route table.",
+        "5. Session/workspace controllers expose Typert Remote endpoints backed by the same live ctx services; the desktop/GPUI shell consumes those endpoints."
+      ],
+      "owning_crates_or_packages": [
+        "dsh-core-session",
+        "dsh-session-session-persistence-jsonl",
+        "dsh-api-session-controller",
+        "dsh-app-web backend",
+        "apps/dsh desktop_remote"
+      ],
+      "service_or_surface": "sessions / live SessionStore",
+      "verdict": "CONFIRMED: service exists in Cordis, but desktop endpoints use an independent JsonlSessionPersistence/MemorySessionCatalog plane"
+    },
+    {
+      "evidence": [
+        {
+          "line": 527,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+          "text": "- id: tools"
+        },
+        {
+          "line": 735,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "\"@deepseek-ai/dsh-tools\","
+        },
+        {
+          "line": 531,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "ctx.provide(\"tools\", self.registry.clone())?;"
+        },
+        {
+          "line": 1129,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "async fn session_prompt(&self, request: SessionPromptRequest) -> Result<Value, RemoteFailure> {"
+        },
+        {
+          "line": 1149,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "\"session/agent-unavailable\","
+        }
+      ],
+      "id": "tools",
+      "lane_sized_remediation_scope": "No lane-local tool implementation. The correct small validation is a composition contract test proving the command-plane TurnCompositionServices receives the profile ToolRegistry; production wiring is vm4.",
+      "notes": "The registry factory is real, but because there is no production agent execution in BrowserBackend, tools are user-visibly inert for desktop prompts.",
+      "oracle_integration_order": [
+        "0. Loader installs the `loader` service before profile entries; launcher supplies cmdlineArgs/profileContext.",
+        "1. Persistence/projection substrate activates first (`sessionPersistence`, then `sessionProjections` as injected).",
+        "2. `sessions` and `agents` activate; `systemPrompt` and `tools` activate in injection order; LLM/tool executors/providers complete the agent-turn seam.",
+        "3. `agent-loop` activates last among core rows and consumes agents/sessions/llm/tools/systemPrompt/sessionProjections.",
+        "4. Web startup parses flags, then `webServer` is constructed; Connection/API controllers register routes on that same webServer; the HTTP listener serves the same route table.",
+        "5. Session/workspace controllers expose Typert Remote endpoints backed by the same live ctx services; the desktop/GPUI shell consumes those endpoints."
+      ],
+      "owning_crates_or_packages": [
+        "dsh-core-tools",
+        "dsh-core-tool-executor-native",
+        "dsh-core-tool-executor-ptc",
+        "dsh-core-agent-loop",
+        "dsh-api-session-controller"
+      ],
+      "service_or_surface": "tools / ToolRegistry",
+      "verdict": "CONFIRMED: service exists in Cordis but no BrowserBackend prompt path consumes it"
+    },
+    {
+      "evidence": [
+        {
+          "line": 539,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+          "text": "- id: system-prompt"
+        },
+        {
+          "line": 731,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "\"@deepseek-ai/dsh-system-prompt\","
+        },
+        {
+          "line": 463,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "ctx.provide(\"systemPrompt\", Arc::new(self.service.clone()))?;"
+        },
+        {
+          "line": 1129,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "async fn session_prompt(&self, request: SessionPromptRequest) -> Result<Value, RemoteFailure> {"
+        },
+        {
+          "line": 1149,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "\"session/agent-unavailable\","
+        }
+      ],
+      "id": "systemPrompt",
+      "lane_sized_remediation_scope": "Keep scope to proving the future composition consumes the existing systemPrompt service rather than constructing prompt text in the API/backend layer. Do not hand-write prompt assembly in the bridge.",
+      "notes": "Oracle prompt admission resolves a live Agent; the Rust BrowserBackend returns before any model request exists.",
+      "oracle_integration_order": [
+        "0. Loader installs the `loader` service before profile entries; launcher supplies cmdlineArgs/profileContext.",
+        "1. Persistence/projection substrate activates first (`sessionPersistence`, then `sessionProjections` as injected).",
+        "2. `sessions` and `agents` activate; `systemPrompt` and `tools` activate in injection order; LLM/tool executors/providers complete the agent-turn seam.",
+        "3. `agent-loop` activates last among core rows and consumes agents/sessions/llm/tools/systemPrompt/sessionProjections.",
+        "4. Web startup parses flags, then `webServer` is constructed; Connection/API controllers register routes on that same webServer; the HTTP listener serves the same route table.",
+        "5. Session/workspace controllers expose Typert Remote endpoints backed by the same live ctx services; the desktop/GPUI shell consumes those endpoints."
+      ],
+      "owning_crates_or_packages": [
+        "dsh-core-system-prompt",
+        "dsh-core-agent-loop",
+        "dsh-api-session-controller",
+        "dsh-boot-app-boot"
+      ],
+      "service_or_surface": "systemPrompt / SystemPrompt",
+      "verdict": "CONFIRMED: service exists in Cordis but desktop backend never assembles or submits prompts through it"
+    },
+    {
+      "evidence": [
+        {
+          "line": 173,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+          "text": "- id: session-projection"
+        },
+        {
+          "line": 723,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "\"@deepseek-ai/dsh-session-projection\","
+        },
+        {
+          "line": 404,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "ctx.provide(\"sessionProjections\", self.service.clone())?;"
+        },
+        {
+          "line": 458,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "projections: Arc<SessionProjectionRuntime>,"
+        },
+        {
+          "line": 496,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "let projections = SessionProjectionRuntime::new();"
+        },
+        {
+          "line": 118,
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/index.ts",
+          "text": "'sessionProjections',"
+        }
+      ],
+      "id": "sessionProjections",
+      "lane_sized_remediation_scope": "Small next validation: one-process identity test that cold and live projection reads come from the profile registry or an explicitly owned adapter. Unifying runtime ownership is vm4 architecture.",
+      "notes": "Because both runtimes use the same projection units, some cold values may match; that does not make them the same composition.",
+      "oracle_integration_order": [
+        "0. Loader installs the `loader` service before profile entries; launcher supplies cmdlineArgs/profileContext.",
+        "1. Persistence/projection substrate activates first (`sessionPersistence`, then `sessionProjections` as injected).",
+        "2. `sessions` and `agents` activate; `systemPrompt` and `tools` activate in injection order; LLM/tool executors/providers complete the agent-turn seam.",
+        "3. `agent-loop` activates last among core rows and consumes agents/sessions/llm/tools/systemPrompt/sessionProjections.",
+        "4. Web startup parses flags, then `webServer` is constructed; Connection/API controllers register routes on that same webServer; the HTTP listener serves the same route table.",
+        "5. Session/workspace controllers expose Typert Remote endpoints backed by the same live ctx services; the desktop/GPUI shell consumes those endpoints."
+      ],
+      "owning_crates_or_packages": [
+        "dsh-session-session-projection",
+        "dsh-session-session-turn-outline",
+        "dsh-session-session-stats",
+        "dsh-api-session-controller",
+        "dsh-app-web backend"
+      ],
+      "service_or_surface": "sessionProjections / projection registry",
+      "verdict": "CONFIRMED: service exists in Cordis, but desktop backend creates a second independent SessionProjectionRuntime"
+    },
+    {
+      "evidence": [
+        {
+          "line": 149,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/vendor/loader/src/units/u101b/activation.rs",
+          "text": "pub struct LoaderService {"
+        },
+        {
+          "line": 199,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/vendor/loader/src/units/u101b/activation.rs",
+          "text": "ctx.provide(\"loader\", Arc::new(self.service.clone()))?;"
+        },
+        {
+          "line": 408,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/vendor/loader/src/units/u101b/activation.rs",
+          "text": "let loader_service = LoaderService::install(flatten_loader_entries(&rows));"
+        },
+        {
+          "line": 125,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/host/plugin-inventory/src/units/u008c/mod.rs",
+          "text": "pub fn project_plugin_inventory("
+        },
+        {
+          "line": 131,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/plugin_manager.rs",
+          "text": "self.call(\"pluginInventory/list\", json!({}));"
+        },
+        {
+          "line": 95,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/desktop_remote.rs",
+          "text": "const ENDPOINTS: &[&str] = &["
+        },
+        {
+          "line": 52,
+          "path": "/Users/devin/repos/deepseek-harness/packages/host/plugin-inventory/src/index.ts",
+          "text": "static inject = ['loader']"
+        }
+      ],
+      "id": "loader",
+      "lane_sized_remediation_scope": "This is lane-sized after the service seam exists: adapt LoaderService/loader entry snapshots to project_plugin_inventory and register pluginInventory/list. It must read the live loader, not a copied composition manifest.",
+      "notes": "GPUI already calls pluginInventory/list; desktop_remote registers no such endpoint.",
+      "oracle_integration_order": [
+        "0. Loader installs the `loader` service before profile entries; launcher supplies cmdlineArgs/profileContext.",
+        "1. Persistence/projection substrate activates first (`sessionPersistence`, then `sessionProjections` as injected).",
+        "2. `sessions` and `agents` activate; `systemPrompt` and `tools` activate in injection order; LLM/tool executors/providers complete the agent-turn seam.",
+        "3. `agent-loop` activates last among core rows and consumes agents/sessions/llm/tools/systemPrompt/sessionProjections.",
+        "4. Web startup parses flags, then `webServer` is constructed; Connection/API controllers register routes on that same webServer; the HTTP listener serves the same route table.",
+        "5. Session/workspace controllers expose Typert Remote endpoints backed by the same live ctx services; the desktop/GPUI shell consumes those endpoints."
+      ],
+      "owning_crates_or_packages": [
+        "dsh-vendor-loader",
+        "dsh-host-plugin-inventory",
+        "dsh-api-gateway or owning Remote controller",
+        "apps/dsh desktop_remote",
+        "dsh-app-desktop GPUI client"
+      ],
+      "service_or_surface": "loader / plugin inventory",
+      "verdict": "CONFIRMED: loader is internally composed, but its trusted read-only inventory is not exposed on desktop Remote"
+    },
+    {
+      "evidence": [
+        {
+          "line": 194,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+          "text": "- id: webserver"
+        },
+        {
+          "line": 774,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "\"@deepseek-ai/dsh-host-webserver\","
+        },
+        {
+          "line": 75,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "ctx.provide(\"webServer\", server)?;"
+        },
+        {
+          "line": 446,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/host/webserver/src/units/u007c/server.rs",
+          "text": "pub fn new(config: WebServerConfig) -> Result<Arc<Self>, WebServerError> {"
+        },
+        {
+          "line": 463,
+          "path": "/Users/devin/dsh-main-f893/rust/crates/host/webserver/src/units/u007c/server.rs",
+          "text": "pub fn set_listened_port(&self, port: u16) {"
+        },
+        {
+          "line": 198,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/desktop.rs",
+          "text": "webserver.set_listened_port(address.port());"
+        },
+        {
+          "line": 210,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/webhost/mod.rs",
+          "text": "let webserver = WebServer::new(config.webserver_config())?;"
+        },
+        {
+          "line": 277,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/webhost/mod.rs",
+          "text": ".route(\"/api/remote.mux\", get(remote_mux::handle))"
+        },
+        {
+          "line": 134,
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/connection/src/index.ts",
+          "text": "webCtx.effect(() => webCtx.webServer.register(route), 'client-connection: /api route')"
+        },
+        {
+          "line": 207,
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/connection/src/rpc-host.ts",
+          "text": "if (webServer === undefined) throw new Error('connection: RPC channels require a WebServer')"
+        },
+        {
+          "line": 165,
+          "path": "/Users/devin/repos/deepseek-harness/apps/desktop-host/src/index.ts",
+          "text": "const url = `${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}/`"
+        }
+      ],
+      "id": "webServer",
+      "lane_sized_remediation_scope": "Do not patch endpoints one by one around the facade. vm4 must choose one carrier integration: either serve the composed WebServer route table or make dsh_host delegate to it. A P0 lane can only add fail-fast evidence/tests.",
+      "notes": "apps/web/webhost shows the integrated shape, but apps/dsh desktop-host does not use it; WebServer itself has route/resource logic and no listener owner in the desktop path.",
+      "oracle_integration_order": [
+        "0. Loader installs the `loader` service before profile entries; launcher supplies cmdlineArgs/profileContext.",
+        "1. Persistence/projection substrate activates first (`sessionPersistence`, then `sessionProjections` as injected).",
+        "2. `sessions` and `agents` activate; `systemPrompt` and `tools` activate in injection order; LLM/tool executors/providers complete the agent-turn seam.",
+        "3. `agent-loop` activates last among core rows and consumes agents/sessions/llm/tools/systemPrompt/sessionProjections.",
+        "4. Web startup parses flags, then `webServer` is constructed; Connection/API controllers register routes on that same webServer; the HTTP listener serves the same route table.",
+        "5. Session/workspace controllers expose Typert Remote endpoints backed by the same live ctx services; the desktop/GPUI shell consumes those endpoints."
+      ],
+      "owning_crates_or_packages": [
+        "dsh-host-webserver",
+        "dsh-client-connection host half",
+        "dsh-app-web webhost",
+        "dsh-host generic supervised server",
+        "apps/dsh desktop host",
+        "dsh-boot-app-boot"
+      ],
+      "service_or_surface": "webServer / HTTP route carrier",
+      "verdict": "CONFIRMED: webServer service exists, but the desktop HTTP listener is a separate dsh_host server and only copies its bound port back into the facade"
+    },
+    {
+      "evidence": [
+        {
+          "line": 1129,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "async fn session_prompt(&self, request: SessionPromptRequest) -> Result<Value, RemoteFailure> {"
+        },
+        {
+          "line": 1149,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "\"session/agent-unavailable\","
+        },
+        {
+          "line": 1156,
+          "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+          "text": "// No agent runtime is composed yet. Cancellation is therefore a real"
+        },
+        {
+          "line": 167,
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/commands.ts",
+          "text": "const agent = await this.resolveAgent(request.sessionId)"
+        },
+        {
+          "line": 367,
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/commands.ts",
+          "text": "if (this.ctx.agents.get(agent.id) !== agent) {"
+        }
+      ],
+      "id": "agentLoopExecution",
+      "lane_sized_remediation_scope": "Out of scope for this inventory lane by directive. The minimum correct implementation is NativeSessionComposition backed by production facades, not a BrowserBackend-local mock or hand-written loop.",
+      "notes": "This is the clearest static production-path proof that \u201ccomposed internally\u201d does not mean connected to the desktop product backend.",
+      "oracle_integration_order": [
+        "0. Loader installs the `loader` service before profile entries; launcher supplies cmdlineArgs/profileContext.",
+        "1. Persistence/projection substrate activates first (`sessionPersistence`, then `sessionProjections` as injected).",
+        "2. `sessions` and `agents` activate; `systemPrompt` and `tools` activate in injection order; LLM/tool executors/providers complete the agent-turn seam.",
+        "3. `agent-loop` activates last among core rows and consumes agents/sessions/llm/tools/systemPrompt/sessionProjections.",
+        "4. Web startup parses flags, then `webServer` is constructed; Connection/API controllers register routes on that same webServer; the HTTP listener serves the same route table.",
+        "5. Session/workspace controllers expose Typert Remote endpoints backed by the same live ctx services; the desktop/GPUI shell consumes those endpoints."
+      ],
+      "owning_crates_or_packages": [
+        "dsh-core-agent-loop",
+        "dsh-api-session-controller",
+        "dsh-llm-llm and provider crates",
+        "dsh-core-tools",
+        "dsh-core-system-prompt",
+        "dsh-app-web backend"
+      ],
+      "service_or_surface": "agent-loop/model execution through session/prompt",
+      "verdict": "CONFIRMED P0 launch-blocking behavioral gap: session/prompt deterministically fails before execution"
+    }
+  ],
+  "integration_order_summary": [
+    "0. Loader installs the `loader` service before profile entries; launcher supplies cmdlineArgs/profileContext.",
+    "1. Persistence/projection substrate activates first (`sessionPersistence`, then `sessionProjections` as injected).",
+    "2. `sessions` and `agents` activate; `systemPrompt` and `tools` activate in injection order; LLM/tool executors/providers complete the agent-turn seam.",
+    "3. `agent-loop` activates last among core rows and consumes agents/sessions/llm/tools/systemPrompt/sessionProjections.",
+    "4. Web startup parses flags, then `webServer` is constructed; Connection/API controllers register routes on that same webServer; the HTTP listener serves the same route table.",
+    "5. Session/workspace controllers expose Typert Remote endpoints backed by the same live ctx services; the desktop/GPUI shell consumes those endpoints."
+  ],
+  "method": "Static oracle-to-Rust composition tracing plus focused rustc/rustfmt/cargo-metadata probes. No broad cargo build because shared VM disk is constrained.",
+  "oracle_baseline_evidence": {
+    "base_patch_rows": {
+      "base.agent": {
+        "line": 82,
+        "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+        "text": "- id: agent"
+      },
+      "base.agentLoop": {
+        "line": 546,
+        "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+        "text": "- id: agent-loop"
+      },
+      "base.session": {
+        "line": 40,
+        "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+        "text": "- id: session"
+      },
+      "base.sessionProjection": {
+        "line": 173,
+        "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+        "text": "- id: session-projection"
+      },
+      "base.systemPrompt": {
+        "line": 539,
+        "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+        "text": "- id: system-prompt"
+      },
+      "base.tools": {
+        "line": 527,
+        "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/base/oracle/cordis.patch.yml",
+        "text": "- id: tools"
+      }
+    },
+    "oracle_base_patch": "/Users/devin/repos/deepseek-harness/packages/bundle/base/cordis.patch.yml",
+    "oracle_web_patch": "/Users/devin/repos/deepseek-harness/packages/bundle/web-app/cordis.patch.yml",
+    "web_patch_webserver": {
+      "line": 194,
+      "path": "/Users/devin/dsh-main-f893/rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+      "text": "- id: webserver"
+    }
+  },
+  "owning_crate_map": {
+    "api_surface": [
+      "rust/crates/api/session-controller",
+      "rust/crates/api/workspace-controller",
+      "rust/crates/api/gateway"
+    ],
+    "composition_root": [
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "rust/apps/dsh/src/runtime_boot.rs",
+      "rust/apps/dsh/src/desktop.rs"
+    ],
+    "core_services": [
+      "rust/crates/core/session",
+      "rust/crates/core/agent",
+      "rust/crates/core/tools",
+      "rust/crates/core/system-prompt",
+      "rust/crates/core/agent-loop"
+    ],
+    "loader_inventory": [
+      "rust/crates/vendor/loader",
+      "rust/crates/host/plugin-inventory"
+    ],
+    "projection_services": [
+      "rust/crates/session/session-projection",
+      "rust/crates/session/session-turn-outline",
+      "rust/crates/session/session-stats"
+    ],
+    "remote_bridge_current": [
+      "rust/apps/dsh/src/desktop_remote.rs",
+      "rust/apps/web/src/backend.rs"
+    ],
+    "transport": [
+      "rust/crates/host/webserver",
+      "rust/crates/client/connection",
+      "rust/apps/web/src/webhost",
+      "rust/crates/host"
+    ]
+  },
+  "p0_remediation_boundary": {
+    "explicitly_out_of_scope": [
+      "production backend architecture",
+      "mock/hand-written agent loop",
+      "rewriting BrowserBackend into a parallel implementation",
+      "pushing or opening a PR"
+    ],
+    "in_scope_for_this_lane": [
+      "machine-readable evidence",
+      "minimal compile/test-harness repair that blocks composition validation",
+      "recommendations and ownership matrix"
+    ],
+    "recommended_first_vm4_slice": "Make install_desktop_remote consume an explicit backend composition context and wire NativeSessionComposition plus canonical webServer/connection carriers; then delete duplicated BrowserBackend state rather than wrapping it."
+  },
+  "schema": "dsh.vm3.wave5.p0-backend-composition-inventory.v1",
+  "static_facts": {
+    "baseline_duplicate_test_modules": 2,
+    "gpui_missing_endpoint_count": 33,
+    "gpui_stream_only_endpoints": [
+      "session/control",
+      "session/follow",
+      "workspace/follow"
+    ],
+    "gpui_surface_matrix": "gpui-remote-surface-matrix.json",
+    "native_session_composition_use_outside_owning_crate": [],
+    "registered_desktop_remote_endpoints": [
+      "workspace/initializeDefault",
+      "workspace/create",
+      "workspace/rename",
+      "workspace/archiveSession",
+      "workspace/unarchiveSession",
+      "workspace/pinSession",
+      "workspace/unpinSession",
+      "session/list",
+      "session/create",
+      "session/rename",
+      "session/prompt",
+      "session/cancel",
+      "session/projections"
+    ],
+    "registered_gateway_unary": [
+      "session/cancel",
+      "session/create",
+      "session/list",
+      "session/prompt",
+      "session/rename",
+      "workspace/create",
+      "workspace/initializeDefault",
+      "workspace/rename"
+    ],
+    "registered_mux_streams": [
+      "session/control",
+      "session/follow",
+      "workspace/follow"
+    ],
+    "rustc_post_E0428_count": 0,
+    "rustc_pre_E0428_count": 3,
+    "worktree_duplicate_test_modules": 1
+  },
+  "worktree": {
+    "branch": "vm3rem5/p0-backend-composition-inventory",
+    "commit_before_fix": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+    "fix_commit": "00da8bdb95844f3812995f51337d4b27f53f5261",
+    "path": "/Users/devin/dsh5-lane-p0-backend-composition-inventory"
+  }
+}

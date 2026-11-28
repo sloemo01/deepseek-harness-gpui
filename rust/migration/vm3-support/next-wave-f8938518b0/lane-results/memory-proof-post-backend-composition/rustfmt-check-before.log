@@ -1,0 +1,64 @@
+Diff in /Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/api/session-controller/src/units/u002/listeners.rs:426:
+         assert_eq!(cleanups.load(Ordering::SeqCst), 1);
+         assert!(input.core.state.lock().expect("buffer state").closed);
+         input.append("after-drop".to_owned());
+-        assert!(input.core.state.lock().expect("buffer state").inputs.is_empty());
++        assert!(
++            input
++                .core
++                .state
++                .lock()
++                .expect("buffer state")
++                .inputs
++                .is_empty()
++        );
+         assert_eq!(cleanups.load(Ordering::SeqCst), 1);
+     }
+ }
+Diff in /Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/api/session-controller/src/units/u002/control.rs:60:
+     }
+ 
+     /// Dequeue one already buffered frame without waiting.
+-    pub fn try_recv(
+-        &mut self,
+-    ) -> Result<SessionControlFrame, mpsc::error::TryRecvError> {
++    pub fn try_recv(&mut self) -> Result<SessionControlFrame, mpsc::error::TryRecvError> {
+         self.receiver.try_recv()
+     }
+ }
+Diff in /Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/api/session-controller/src/units/u003/manager.rs:414:
+                     state.sessions.get(&watched).cloned(),
+                 )
+             };
+-            let blank_false = store
+-                .as_ref()
+-                .and_then(|store| {
+-                    store
+-                        .values()
+-                        .get("sessionListMetadata")
+-                        .and_then(|metadata| metadata.get("blank"))
+-                        .and_then(Value::as_bool)
+-                })
+-                == Some(false);
++            let blank_false = store.as_ref().and_then(|store| {
++                store
++                    .values()
++                    .get("sessionListMetadata")
++                    .and_then(|metadata| metadata.get("blank"))
++                    .and_then(Value::as_bool)
++            }) == Some(false);
+             if blank_false && let Some(session) = session {
+                 session.handle_blank(false);
+             }
+Diff in /Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/host/src/supervisor.rs:1172:
+                 {
+                     break pid;
+                 }
+-                assert!(std::time::Instant::now() < deadline, "child pid was not written");
++                assert!(
++                    std::time::Instant::now() < deadline,
++                    "child pid was not written"
++                );
+                 tokio::time::sleep(Duration::from_millis(10)).await;
+             }
+         };

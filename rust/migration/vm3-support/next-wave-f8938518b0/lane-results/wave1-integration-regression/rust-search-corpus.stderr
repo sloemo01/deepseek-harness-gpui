@@ -1,0 +1,3 @@
+   Compiling dsh-client-ui-core v0.0.0 (/Users/devin/dsh5-lane-wave1-integration-regression/rust/crates/client/ui-core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.06s
+     Running `/tmp/dsh5-wave1-integration-regression-target/debug/examples/search_probe`

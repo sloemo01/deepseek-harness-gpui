@@ -1,0 +1,35 @@
+   Compiling dsh5-projection-u038a-check v0.0.0 (/private/tmp/dsh5-projection-u038a-check)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s
+     Running unittests src/lib.rs (/tmp/dsh5-projection-u038a-target/debug/deps/dsh5_projection_u038a_check-c2b8639f7c23756b)
+
+running 27 tests
+test tests::cursor_before_zero_is_minus_one ... ok
+test tests::duplicate_key_rejects_summary_mismatch ... ok
+test tests::duplicate_key_rejects_stateversion_mismatch_with_typescript_error_text ... ok
+test tests::duplicate_key_shares_one_unit_and_counts_references ... ok
+test tests::drop_session_clears_watermark_cells ... ok
+test tests::does_not_compute_a_view_while_no_change_listener_exists ... ok
+test tests::cached_snapshot_reflects_only_materialized_cells ... ok
+test tests::handle_reads_survive_release_and_still_fold_new_events ... ok
+test tests::checkpoint_includes_released_predecessor_cells_but_restore_omits_them ... ok
+test tests::drives_a_registered_unit_over_committed_events_and_snapshots_the_current_value ... ok
+test tests::incremental_fold_skips_already_applied_seqs ... ok
+test tests::checkpoint_rows_carry_ver_seq_val_and_restore_floor_anchors_one_below ... ok
+test tests::catching_up_a_cell_reads_the_missing_suffix_once ... ok
+test tests::builds_the_cell_lazily_from_the_full_log_for_a_unit_registered_after_events_flowed ... ok
+test tests::hydrate_installs_restored_cells_that_live_reads_reuse ... ok
+test tests::listeners_unsubscribe_by_token ... ok
+test tests::notifies_on_changed_with_the_validated_view_and_the_causing_seq_and_skips_equal_states ... ok
+test tests::notifies_on_event_changed_once_per_event_with_every_changed_key ... ok
+test tests::publishes_the_first_view_after_an_unobserved_state_change ... ok
+test tests::restore_rejects_a_gap_in_the_supplied_tail ... ok
+test tests::restore_rejects_an_unusable_row_when_base_seq_is_positive ... ok
+test tests::restore_seeds_from_a_usable_row_and_refreshes_the_checkpoint ... ok
+test tests::serves_init_derived_state_and_asofseq_minus_one_for_an_empty_log ... ok
+test tests::snapshot_key_selection_computes_only_selected_units ... ok
+test tests::summary_keys_exclude_host_only_and_summary_false_units ... ok
+test tests::supplies_the_exact_inherited_cut_to_projection_initialization ... ok
+test tests::view_checkpoint_serves_validated_views_without_log_reads ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

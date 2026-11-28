@@ -1,0 +1,480 @@
+error[E0433]: cannot find module or crate `dsh_client_modules` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:10:5
+   |
+10 | use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
+   |     ^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_client_modules`
+   |
+   = help: you might be missing a crate named `dsh_client_modules`
+
+error[E0432]: unresolved import `dsh_cordis`
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:11:5
+   |
+11 | use dsh_cordis::{Context, Plugin};
+   |     ^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_cordis`
+   |
+   = help: you might be missing a crate named `dsh_cordis`
+
+error[E0433]: cannot find module or crate `dsh_core_agent_loop` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:13:5
+   |
+13 | use dsh_core_agent_loop::units::u029a::{
+   |     ^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_core_agent_loop`
+   |
+   = help: you might be missing a crate named `dsh_core_agent_loop`
+
+error[E0433]: cannot find module or crate `dsh_core_session` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:17:5
+   |
+17 | use dsh_core_session::units::u023a::SessionStore;
+   |     ^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_core_session`
+   |
+   = help: you might be missing a crate named `dsh_core_session`
+
+error[E0432]: unresolved import `dsh_core_agent`
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:12:5
+   |
+12 | use dsh_core_agent::LiveAgentRegistry;
+   |     ^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_core_agent`
+   |
+   = help: you might be missing a crate named `dsh_core_agent`
+
+error[E0433]: cannot find module or crate `dsh_core_system_prompt` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:19:5
+   |
+19 | use dsh_core_system_prompt::units::u042a::{
+   |     ^^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_core_system_prompt`
+   |
+   = help: you might be missing a crate named `dsh_core_system_prompt`
+
+error[E0433]: cannot find module or crate `dsh_core_tools` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:26:5
+   |
+26 | use dsh_core_tools::units::u022a::ToolRegistry;
+   |     ^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_core_tools`
+   |
+   = help: you might be missing a crate named `dsh_core_tools`
+
+error[E0433]: cannot find module or crate `dsh_extensions_tool_cordis` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:27:5
+   |
+27 | use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_extensions_tool_cordis`
+   |
+   = help: you might be missing a crate named `dsh_extensions_tool_cordis`
+
+error[E0433]: cannot find module or crate `dsh_host_webserver` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:28:5
+   |
+28 | use dsh_host_webserver::units::u007c::{WebServer, WebServerConfig};
+   |     ^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_host_webserver`
+   |
+   = help: you might be missing a crate named `dsh_host_webserver`
+
+error[E0433]: cannot find module or crate `dsh_interaction_user_approval` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:29:5
+   |
+29 | use dsh_interaction_user_approval::units::u009c::{ApprovalConfig, ApprovalPlugin};
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_interaction_user_approval`
+   |
+   = help: you might be missing a crate named `dsh_interaction_user_approval`
+
+error[E0433]: cannot find module or crate `dsh_llm_llm` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:30:5
+   |
+30 | use dsh_llm_llm::units::u085c::{LlmRuntime, LlmServicePlugin};
+   |     ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_llm_llm`
+   |
+   = help: you might be missing a crate named `dsh_llm_llm`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:31:5
+   |
+31 | use dsh_prelude::{
+   |     ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+   |
+   = help: you might be missing a crate named `dsh_prelude`
+
+error[E0432]: unresolved import `dsh_core_session`
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:18:5
+   |
+18 | use dsh_core_session::{SESSION_FORMAT_VERSION, SessionHeader};
+   |     ^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_core_session`
+   |
+   = help: you might be missing a crate named `dsh_core_session`
+
+error[E0433]: cannot find module or crate `dsh_session_session_checkpoint_policy` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:36:5
+   |
+36 | use dsh_session_session_checkpoint_policy::units::u038a::SessionCheckpointPolicyPlugin;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_session_session_checkpoint_policy`
+   |
+   = help: you might be missing a crate named `dsh_session_session_checkpoint_policy`
+
+error[E0433]: cannot find module or crate `dsh_session_session_projection` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:37:5
+   |
+37 | use dsh_session_session_projection::integration::{
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_session_session_projection`
+   |
+   = help: you might be missing a crate named `dsh_session_session_projection`
+
+error[E0433]: cannot find module or crate `dsh_session_session_telemetry_otel` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:40:5
+   |
+40 | use dsh_session_session_telemetry_otel::units::u036a::{
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_session_session_telemetry_otel`
+   |
+   = help: you might be missing a crate named `dsh_session_session_telemetry_otel`
+
+error[E0433]: cannot find module or crate `dsh_session_session_turn_outline` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:44:5
+   |
+44 | use dsh_session_session_turn_outline::units::u032b::TurnOutlinePlugin;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_session_session_turn_outline`
+   |
+   = help: you might be missing a crate named `dsh_session_session_turn_outline`
+
+error[E0433]: cannot find module or crate `dsh_spill_spill` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:45:5
+   |
+45 | use dsh_spill_spill::units::u029b::{self as spill, SpillStore};
+   |     ^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_spill_spill`
+   |
+   = help: you might be missing a crate named `dsh_spill_spill`
+
+error[E0433]: cannot find module or crate `dsh_spill_spill_local` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:46:5
+   |
+46 | use dsh_spill_spill_local::units::u038b::{Config as SpillConfig, LocalSpillStore};
+   |     ^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_spill_spill_local`
+   |
+   = help: you might be missing a crate named `dsh_spill_spill_local`
+
+error[E0433]: cannot find module or crate `dsh_vendor_loader` in this scope
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:47:5
+   |
+47 | use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
+   |     ^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_vendor_loader`
+   |
+   = help: you might be missing a crate named `dsh_vendor_loader`
+
+error[E0433]: cannot find module or crate `dsh_cordis` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:794:9
+    |
+794 |     use dsh_cordis::js_bridge::DisabledJsBridge;
+    |         ^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_cordis`
+    |
+    = help: you might be missing a crate named `dsh_cordis`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:795:9
+    |
+795 |     use dsh_prelude::serde_json::json;
+    |         ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+    |
+    = help: you might be missing a crate named `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_cordis` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:896:9
+    |
+896 |     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+    |         ^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_cordis`
+    |
+    = help: you might be missing a crate named `dsh_cordis`
+
+error[E0433]: cannot find module or crate `dsh_session_session_turn_outline` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:897:9
+    |
+897 |     use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_session_session_turn_outline`
+    |
+    = help: you might be missing a crate named `dsh_session_session_turn_outline`
+
+error[E0433]: cannot find module or crate `dsh_vendor_loader` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:898:9
+    |
+898 |     use dsh_vendor_loader::units::u101b::{LoaderService, activate};
+    |         ^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_vendor_loader`
+    |
+    = help: you might be missing a crate named `dsh_vendor_loader`
+
+error[E0432]: unresolved import `dsh_prelude`
+  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:31:5
+   |
+31 | use dsh_prelude::{
+   |     ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+   |
+   = help: you might be missing a crate named `dsh_prelude`
+
+error[E0433]: cannot find module or crate `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:101:24
+    |
+101 | #[derive(Clone, Debug, serde::Deserialize)]
+    |                        ^^^^^ use of unresolved module or unlinked crate `serde`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:303:21
+    |
+303 |                     dsh_prelude::tracing::warn!("spill-local cleanup: {message}");
+    |                     ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:308:21
+    |
+308 |                     dsh_prelude::tracing::warn!(
+    |                     ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:427:17
+    |
+427 | #[derive(Debug, dsh_prelude::serde::Deserialize)]
+    |                 ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:550:33
+    |
+550 | #[derive(Debug, Clone, Default, dsh_prelude::serde::Deserialize)]
+    |                                 ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:557:24
+    |
+557 | #[derive(Debug, Clone, dsh_prelude::serde::Deserialize)]
+    |                        ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:620:13
+    |
+620 |             dsh_prelude::anyhow::anyhow!("agent-loop requires injected service agents")
+    |             ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:623:13
+    |
+623 |             dsh_prelude::anyhow::anyhow!("agent-loop requires injected service sessions")
+    |             ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:641:32
+    |
+641 |                     return Err(dsh_prelude::anyhow::anyhow!(
+    |                                ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:645:28
+    |
+645 |                 return Err(dsh_prelude::anyhow::anyhow!(
+    |                            ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:670:34
+    |
+670 |                 .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
+    |                                  ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:680:34
+    |
+680 |                 .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
+    |                                  ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:706:24
+    |
+706 |             return Err(dsh_prelude::anyhow::anyhow!(
+    |                        ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error[E0433]: cannot find module or crate `tokio` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:811:7
+    |
+811 |     #[tokio::test]
+    |       ^^^^^ use of unresolved module or unlinked crate `tokio`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:900:7
+    |
+900 |     #[dsh_prelude::tokio::test]
+    |       ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:102:3
+    |
+102 | #[serde(rename_all = "camelCase")]
+    |   ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:104:7
+    |
+104 |     #[serde(default)]
+    |       ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:106:7
+    |
+106 |     #[serde(default = "default_true")]
+    |       ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:108:7
+    |
+108 |     #[serde(default = "default_true")]
+    |       ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:110:7
+    |
+110 |     #[serde(default = "default_true")]
+    |       ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:428:3
+    |
+428 | #[serde(rename_all = "camelCase")]
+    |   ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:430:7
+    |
+430 |     #[serde(default = "default_true")]
+    |       ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:432:7
+    |
+432 |     #[serde(default = "default_true")]
+    |       ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:434:7
+    |
+434 |     #[serde(default)]
+    |       ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:436:7
+    |
+436 |     #[serde(default)]
+    |       ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:551:3
+    |
+551 | #[serde(rename_all = "camelCase", default)]
+    |   ^^^^^
+
+error: cannot find attribute `serde` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:558:3
+    |
+558 | #[serde(rename_all = "camelCase", default)]
+    |   ^^^^^
+
+error[E0433]: cannot find module or crate `dsh_client_connection` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:195:9
+    |
+195 |         dsh_client_connection::units::u139b::service::apply(ctx, None)
+    |         ^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_client_connection`
+    |
+    = help: you might be missing a crate named `dsh_client_connection`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:301:25
+    |
+301 |             let sweep = dsh_prelude::tokio::task::spawn_blocking(move || {
+    |                         ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+    |
+    = help: you might be missing a crate named `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_session_session_turn_outline` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:394:18
+    |
+394 |     service: Arc<dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService>,
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_session_session_turn_outline`
+    |
+    = help: you might be missing a crate named `dsh_session_session_turn_outline`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:653:21
+    |
+653 |                     dsh_prelude::uuid::Uuid::new_v4()
+    |                     ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+    |
+    = help: you might be missing a crate named `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:659:29
+    |
+659 |                 created_at: dsh_prelude::chrono::Utc::now().timestamp_millis().max(0) as u64,
+    |                             ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+    |
+    = help: you might be missing a crate named `dsh_prelude`
+
+error[E0433]: cannot find module or crate `dsh_core_agent` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:671:27
+    |
+671 |             let options = dsh_core_agent::units::u031b::AgentOptions {
+    |                           ^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_core_agent`
+    |
+    = help: you might be missing a crate named `dsh_core_agent`
+
+error[E0433]: cannot find module or crate `dsh_vendor_include` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:849:20
+    |
+849 |         let tree = dsh_vendor_include::units::u102a::compose(entries, Vec::new(), |_, _| {})
+    |                    ^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_vendor_include`
+    |
+    = help: you might be missing a crate named `dsh_vendor_include`
+
+error[E0433]: too many leading `super` keywords within `crate::tests`
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:852:34
+    |
+852 |         let composition = super::super::Composition {
+    |                                  ^^^^^ this `super` would go above the crate root
+
+error[E0433]: too many leading `super` keywords within `crate::tests`
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:860:34
+    |
+860 |         let environment = super::super::environment(root.path(), root.path(), Vec::new(), |_| {})
+    |                                  ^^^^^ this `super` would go above the crate root
+
+error[E0433]: too many leading `super` keywords within `crate::tests`
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:862:29
+    |
+862 |         let booted = super::super::boot_with(
+    |                             ^^^^^ this `super` would go above the crate root
+
+error[E0433]: cannot find module or crate `dsh_prelude` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:420:22
+    |
+420 |             .map_err(dsh_prelude::anyhow::Error::msg)?;
+    |                      ^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_prelude`
+    |
+    = help: you might be missing a crate named `dsh_prelude`
+help: consider importing one of these items
+    |
+  8 + use std::error::Error;
+    |
+  8 + use std::fmt::Error;
+    |
+  8 + use std::io::Error;
+    |
+  8 + use core::error::Error;
+    |
+    = and 1 other candidate
+help: if you import `Error`, refer to it directly
+    |
+420 -             .map_err(dsh_prelude::anyhow::Error::msg)?;
+420 +             .map_err(Error::msg)?;
+    |
+
+error[E0433]: cannot find module or crate `tempfile` in this scope
+   --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:851:20
+    |
+851 |         let root = tempfile::tempdir().unwrap();
+    |                    ^^^^^^^^ use of unresolved module or unlinked crate `tempfile`
+    |
+    = help: you might be missing a crate named `tempfile`
+
+error: aborting due to 65 previous errors
+
+Some errors have detailed explanations: E0432, E0433.
+For more information about an error, try `rustc --explain E0432`.

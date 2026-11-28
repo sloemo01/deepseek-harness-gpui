@@ -1,0 +1,78 @@
+{
+  "budget_mib": 150,
+  "commit_base": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "harness": "rust/crates/api/session-controller/tests/composer_memory.rs (ignored explicit composer RSS harness)",
+  "lifecycle_profile": {
+    "final_mib": 11.90625,
+    "growth_mib": 3.859375,
+    "samples": [
+      {
+        "cycle": 8,
+        "mib": 10.75
+      },
+      {
+        "cycle": 16,
+        "mib": 11.21875
+      },
+      {
+        "cycle": 24,
+        "mib": 11.5
+      },
+      {
+        "cycle": 32,
+        "mib": 11.75
+      },
+      {
+        "cycle": 40,
+        "mib": 11.90625
+      }
+    ],
+    "start_mib": 8.046875,
+    "within_150_mib": true
+  },
+  "log_sha256": "7fba02a730e470f7529f0e998c42fd0b4714851cd304965cec1f68330494c50a",
+  "measurement_scope": "single in-process composer session-controller test process; not full desktop shell/backend process tree",
+  "platform": "darwin-arm64",
+  "turn_profile": {
+    "baseline_mib": 8.046875,
+    "final": {
+      "elapsed_ms": 4718,
+      "events": 1201,
+      "mib": 16.15625
+    },
+    "growth_mib": 8.109375,
+    "samples": [
+      {
+        "events": 201,
+        "mib": 11.34375,
+        "turn": 25
+      },
+      {
+        "events": 401,
+        "mib": 12.109375,
+        "turn": 50
+      },
+      {
+        "events": 601,
+        "mib": 13.15625,
+        "turn": 75
+      },
+      {
+        "events": 801,
+        "mib": 14.421875,
+        "turn": 100
+      },
+      {
+        "events": 1001,
+        "mib": 14.984375,
+        "turn": 125
+      },
+      {
+        "events": 1201,
+        "mib": 16.15625,
+        "turn": 150
+      }
+    ],
+    "within_150_mib": true
+  }
+}

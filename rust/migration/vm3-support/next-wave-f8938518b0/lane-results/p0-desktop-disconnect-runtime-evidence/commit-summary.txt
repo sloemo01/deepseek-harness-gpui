@@ -1,0 +1,4 @@
+e2926e09 (HEAD -> vm3rem5/p0-desktop-disconnect-runtime-evidence) Fix desktop disconnect recovery evidence defects
+ rust/apps/dsh-gpui/src/remote.rs                   | 37 +++++++++++++++-------
+ .../boot/app-boot/src/units/u093a/factories.rs     |  2 +-
+ 2 files changed, 26 insertions(+), 13 deletions(-)

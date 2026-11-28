@@ -1,0 +1,123 @@
+{
+  "schema": "dsh.vm3.wave5.validation-report.v1",
+  "baseline_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "branch": "vm3rem5/p0-backend-composition-inventory",
+  "commit": "00da8bdb95844f3812995f51337d4b27f53f5261",
+  "worktree": "/Users/devin/dsh5-lane-p0-backend-composition-inventory",
+  "commands": [
+    {
+      "command": "CARGO_PKG_VERSION=0.0.0 rustc --edition=2024 --cfg test --crate-type lib /Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "exit": 1,
+      "result": "expected nonzero in direct dependency-free probe; first error is E0428 duplicate `tests` modules at factories.rs:792 and :894",
+      "key_output": "error[E0428]: the name `tests` is defined multiple times\n   --> /Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs:894:1\n    |\n792 | mod tests {\n    | --------- previous definition of the module `tests` here\n...\n894 | mod tests {\n    | ^^^^^^^^^ `tests` redefined here\n    |\n    = note: `tests` must be defined only once in the type namespace of this module"
+    },
+    {
+      "command": "CARGO_PKG_VERSION=0.0.0 rustc --edition=2024 --cfg test --crate-type lib /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "exit": 1,
+      "result": "still nonzero only because this intentionally dependency-free rustc probe cannot link workspace crates; E0428 count is zero, so the duplicate-module defect is eliminated",
+      "e0428_count": 0,
+      "first_error": "error[E0433]: cannot find module or crate `dsh_client_modules` in this scope\n  --> /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust/crates/boot/app-boot/src/units/u093a/factories.rs:10:5\n   |\n10 | use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};\n   |     ^^^^^^^^^^^^^^^^^^ use of unresolved module or unlinked crate `dsh_client_modules`\n   |\n   = help: you might be missing a crate named `dsh_client_modules`"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/boot/app-boot/src/units/u093a/factories.rs rust/crates/api/session-controller/src/units/u002/composition.rs",
+      "exit": 0,
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "result": "pass"
+    },
+    {
+      "command": "cd /Users/devin/dsh5-lane-p0-backend-composition-inventory/rust && cargo metadata --no-deps --format-version 1",
+      "exit": 0,
+      "result": "pass; workspace metadata parses without building dependencies"
+    },
+    {
+      "command": "python3 collect_inventory.py",
+      "exit": 0,
+      "result": "pass; generated backend-composition-inventory.json with 8 service claims, exact file/line evidence, owning crates, oracle order, and remediation boundaries"
+    },
+    {
+      "command": "Python regex scan of apps/dsh-gpui/src/*.rs versus desktop_remote.rs and apps/web/src/backend.rs dispatcher registrations",
+      "exit": 0,
+      "result": {
+        "gpui_observed": 50,
+        "available_unary": 14,
+        "mux_stream_only": 3,
+        "missing": 33
+      },
+      "missing_endpoints": [
+        "account/cancelSignIn",
+        "account/getBalance",
+        "account/getProfile",
+        "account/getState",
+        "account/hasRunningAccountTasks",
+        "account/signOut",
+        "account/startSignIn",
+        "llm/discoverModels",
+        "llm/listConfigurableProviders",
+        "llm/listProviders",
+        "pluginInventory/list",
+        "session/attachment",
+        "session/events",
+        "session/fork",
+        "session/modelCatalog",
+        "session/search",
+        "session/updateQueue",
+        "settings/conflict",
+        "settings/mutate",
+        "settings/openSettingsDocument",
+        "settings/update",
+        "terminal/attach",
+        "terminal/close",
+        "terminal/create",
+        "terminal/environment",
+        "terminal/list",
+        "terminal/rename",
+        "terminal/retain",
+        "terminal/shells",
+        "terminal/watch",
+        "workspace/delete",
+        "workspace/insertBefore",
+        "workspace/insertSessionBefore"
+      ]
+    }
+  ],
+  "not_run": [
+    {
+      "check": "cargo check/test or full desktop runtime launch",
+      "reason": "shared VM disk fell to about 1 GiB free after required worktree creation; user directed cargo-independent/static validation and no broad builds. No lane cargo target was created."
+    },
+    {
+      "check": "visual screenshot/recording",
+      "reason": "not a UI-visual lane; exact launch-blocking backend evidence is the deterministic session/agent-unavailable prompt path and missing Remote endpoint matrix."
+    }
+  ],
+  "artifact_files": [
+    "backend-composition-inventory.json",
+    "cargo-metadata-no-deps.exit",
+    "cargo-metadata-no-deps.json",
+    "cargo-metadata-no-deps.stderr",
+    "collect-inventory.log",
+    "collect_inventory.py",
+    "git-commit.exit",
+    "git-commit.log",
+    "git-diff-check.exit",
+    "git-diff-check.log",
+    "gpui-remote-surface-matrix.json",
+    "rustc-post-duplicate-probe.exit",
+    "rustc-post-duplicate-probe.log",
+    "rustc-pre-duplicate-probe.exit",
+    "rustc-pre-duplicate-probe.log",
+    "rustfmt-check.exit",
+    "rustfmt-check.log",
+    "validation-report.json"
+  ],
+  "cleanliness": {
+    "git_status_short_entries": 0,
+    "cargo_target_exists": false,
+    "pushed": false,
+    "pr_opened": false
+  }
+}

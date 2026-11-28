@@ -1,0 +1,42 @@
+{
+  "central_repo": "/Users/devin/dsh-main-f893",
+  "central_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "launch_blocking_or_behavior_blocking_evidence": {
+    "browser_transcript_row_line": 361,
+    "browser_transcript_row_variants": [
+      "Assistant",
+      "Tool",
+      "Surface"
+    ],
+    "missing_browser_hooks": [
+      "BrowserTurnProcessRow",
+      "BrowserRunningStatusRow",
+      "fold_turn_lifecycle",
+      "latest_open_turn",
+      "running_status_row",
+      "snapshot_with_running"
+    ],
+    "browser_hooks_present": {
+      "BrowserTurnProcessRow": false,
+      "BrowserRunningStatusRow": false,
+      "fold_turn_lifecycle": false,
+      "latest_open_turn": false,
+      "running_status_row": false,
+      "snapshot_with_running": false
+    },
+    "main_clock_once_line": 6364,
+    "main_clock_hooks_present": {
+      "clock_now_ms": false,
+      "run_clock_paused": false,
+      "start_run_clock": false
+    },
+    "effect": "At f893 the browser row union cannot emit either the open-turn running row or closed turn-process row, and the shell computes now_ms once per render rather than on the oracle 1s live clock. There is therefore no integrated Rust elapsed-time surface to screenshot before wave-2 integration."
+  },
+  "preexisting_visual_defect_independent_of_wave2": {
+    "path": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+    "before_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+    "direct_asset_used": true,
+    "text_shimmer_used_before": false,
+    "effect": "The original gray+alpha APNG was painted directly as dark gray pixels instead of being an alpha mask filled with alias_label_deep_diving/currentColor; the label was plain text rather than the oracle TextShimmer treatment. Wave-2 integration hooks would inherit this visual defect unless separately fixed."
+  }
+}

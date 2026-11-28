@@ -1,0 +1,41 @@
+{
+  "baseline": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "branch": "vm3rem5/wave1-integration-regression",
+  "commit": "c597c48eb50a34c1a17ac8e64ce67bf16036d08d",
+  "status": "fix-committed",
+  "validated_surfaces": {
+    "settings_shell": "confirmed integrated: oracle section orders, modal toggle behavior, keyed current-version renderer, and invalid-key regression coverage are present",
+    "workspace_actions_search": "Host-backed u165c actions/search integration confirmed; fuzzy search conversion defect confirmed and fixed",
+    "terminal_rendering": "confirmed integrated: styled rows, per-terminal scroll state, scrollback-aware cursor wiring, and wrap-line ownership fix are present",
+    "localization": "confirmed integrated: canonical generated catalog plus narrow prelude re-export, settings-key fallback/regression coverage, and chat locale_data re-export are present",
+    "memory_transcript_boundedness": "confirmed for render projection: production uses browser_rows_tail_within and reapplies retain_rows_tail_within after turn-tail merge; broader runtime event retention remains a documented residual",
+    "tool_ask_user_parity": "confirmed integrated: ToolArgsError and ToolContextUnavailableError display contracts match oracle"
+  },
+  "defect_fix": {
+    "defect": "f893 baseline workspace fuzzy search dropped camel-hump word-start matches (example query br over FooBar), lacked oracle Unicode normalization, and substituted a hand approximation for fuzzysort ranking",
+    "oracle_evidence": "oracle-search-probe.log, oracle-search-corpus.out, oracle-search-fuzz.out",
+    "baseline_reproduction": "search-repro-before.log exit 101: left [] vs right [FooBar] for br",
+    "fix": "mechanical fuzzysort.single scoring port using UTF-16 positions, oracle word starts, NFKD/NFKC normalization, and focused oracle regression tests",
+    "files": [
+      "rust/Cargo.lock",
+      "rust/crates/client/ui-core/Cargo.toml",
+      "rust/crates/client/ui-core/src/workspace/text_search.rs"
+    ]
+  },
+  "validation": [
+    "python3 static_wave1_validation.py: 21 passed / 0 failed (static-wave1-validation.json)",
+    "baseline rustc harness: search-repro-before.exit 101, demonstrating pre-fix defect",
+    "CARGO_TARGET_DIR=/tmp/dsh5-wave1-integration-regression-target cargo test -p dsh-client-ui-core workspace::text_search --lib -j2: 6 passed / 0 failed",
+    "CARGO_TARGET_DIR=/tmp/dsh5-wave1-integration-regression-target cargo test -p dsh-client-ui-core --lib -j2: 98 passed / 0 failed",
+    "16-case oracle/Rust corpus diff: empty diff, exit 0",
+    "133-query deterministic fuzz corpus diff against TypeScript oracle: empty diff, exit 0",
+    "cargo fmt --check -p dsh-client-ui-core: exit 0",
+    "git diff --check: exit 0",
+    "temporary cargo target deleted; cargo-target-cleanup.exit 0"
+  ],
+  "launch_evidence": "No GUI screenshot/launch was produced: this was a static/focused verification lane under the no-broad-build constraint; launch-constraint-evidence.txt records shared disk pressure and multi-GB concurrent Cargo targets.",
+  "residuals": [
+    "ChatRuntime.entries, BrowserTranscriptAssembler state, and central workflow inputs still retain session-scale data outside the render-row budget; the render projection is bounded but whole-application transcript memory boundedness remains a broader owner-level issue.",
+    "Additional handwritten fuzzy-search copies exist outside the workspace production path (for example util/text-search and shortcut/plugin-manager search modules); they were not expanded into this isolated wave-1 regression fix."
+  ]
+}

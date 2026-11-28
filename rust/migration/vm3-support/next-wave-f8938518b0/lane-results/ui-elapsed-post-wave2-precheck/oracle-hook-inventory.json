@@ -1,0 +1,73 @@
+{
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "required_hooks": [
+    {
+      "hook": "run-clock effect",
+      "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+      "lines": "25-32",
+      "exact_behavior": "startTime undefined, paused, or holding returns without a timer; otherwise immediately setNow(Date.now()), install setInterval at LIVE_RUN_CLOCK_INTERVAL_MS, and clearInterval on cleanup/deps change."
+    },
+    {
+      "hook": "clock interval",
+      "path": "packages/client/ui-chat/src/client/chat/message-chrome.ts",
+      "line": 13,
+      "exact_value_ms": 1000
+    },
+    {
+      "hook": "elapsed label",
+      "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+      "lines": "33-36",
+      "exact_behavior": "no startTime => chat.deepDiving; otherwise chat.deepDivingFor with formatRunDuration(Math.max(1000, now-startTime)); negative elapsed clamps and never renders a leading minus."
+    },
+    {
+      "hook": "duration formatting",
+      "path": "packages/client/ui-chat/src/client/chat/message-chrome.ts",
+      "lines": "54-72",
+      "exact_behavior": "floor milliseconds/1000, clamp nonnegative, report hours/minutes/seconds with localized parts."
+    },
+    {
+      "hook": "running state and paused wiring",
+      "path": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+      "lines": "33-35,96",
+      "exact_behavior": "running from useSession; disconnected is connection state disconnected or connecting and becomes RunningStatus paused."
+    },
+    {
+      "hook": "start time projection",
+      "path": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+      "lines": "36-41",
+      "exact_behavior": "latestTurnAnchor location kind turn/step and open status supplies turn.start.time; otherwise undefined."
+    },
+    {
+      "hook": "holding projection",
+      "path": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+      "lines": "42-46,96",
+      "exact_behavior": "holding = !running && latestTurnOpen; render RunningStatus when running or holding."
+    },
+    {
+      "hook": "holding layout",
+      "path": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+      "lines": "232-235",
+      "exact_behavior": "data-holding keeps the row slot in layout but visibility:hidden and opacity:0."
+    },
+    {
+      "hook": "closed turn duration",
+      "path": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+      "lines": "21-30",
+      "exact_behavior": "elapsed ms is max(1000,end-start); stopped/error suppress duration; successful duration uses message.turnProcess.took, otherwise worked."
+    },
+    {
+      "hook": "running whale mask",
+      "path": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+      "lines": "300-310",
+      "exact_behavior": "normal motion uses running-whale@2x.png as alpha mask filled by currentColor; reduced-motion/forced-colors uses inline SVG REST_PATH fallback."
+    },
+    {
+      "hook": "text shimmer timing",
+      "path": "packages/client/ui-primitives/src/TextShimmer.module.css",
+      "lines": "34-77",
+      "exact_behavior": "inert overlay sweep uses 105deg alpha mask, opposing translations, 1.5s duration, 0.3s delay, steps(48,end), infinite; reduced motion hides decoration."
+    }
+  ],
+  "oracle_tests": "packages/client/ui-chat/tests/running-status.client.spec.tsx covers no timer before start, timer allocation after start, preserved mounted indicator across turn change, no negative duration, paused freeze/resume from turn start."
+}

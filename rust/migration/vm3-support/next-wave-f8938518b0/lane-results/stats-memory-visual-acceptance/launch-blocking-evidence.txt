@@ -1,0 +1,6 @@
+visual launch probes
+missing executable: /Users/devin/dsh5-lane-stats-memory-visual-acceptance/rust/target/debug/dsh-gpui
+missing executable: /Users/devin/dsh-main-f893/rust/target/debug/dsh-gpui
+missing executable: /tmp/dsh5-stats-memory-visual-acceptance-target/debug/dsh-gpui
+/dev/disk4s5   123Gi   102Gi   1.2Gi    99%    4.1M   12M   26%   /System/Volumes/Data
+focused cargo evidence: session-projection compile attempt reached the transitive GPUI dependency graph and failed with OS error 28 No space left on device; target was 1.9GiB before deletion

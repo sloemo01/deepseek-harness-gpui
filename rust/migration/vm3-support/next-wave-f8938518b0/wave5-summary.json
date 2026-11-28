@@ -1,0 +1,48 @@
+{
+  "baseline": "f8938518b0",
+  "workflow": "wfr-211dcf2203b64912bda45a387408eb0d",
+  "complete": true,
+  "noPRs": true,
+  "branches": [
+    {
+      "lane": "memory-proof-post-backend-composition",
+      "branch": "vm3rem5/memory-proof-post-backend-composition",
+      "head": "1777c65f4e1374daa69f2d4c9407fffb77823b11"
+    },
+    {
+      "lane": "p0-backend-composition-inventory",
+      "branch": "vm3rem5/p0-backend-composition-inventory",
+      "head": "00da8bdb95844f3812995f51337d4b27f53f5261"
+    },
+    {
+      "lane": "p0-desktop-disconnect-runtime-evidence",
+      "branch": "vm3rem5/p0-desktop-disconnect-runtime-evidence",
+      "head": "e2926e0916ea8324af5b57a740050436f1825b6f"
+    },
+    {
+      "lane": "stats-memory-visual-acceptance",
+      "branch": "vm3rem5/stats-memory-visual-acceptance",
+      "head": "fc5860408473682e7494b49f9f85f20d8c0ca998"
+    },
+    {
+      "lane": "ui-elapsed-post-wave2-precheck",
+      "branch": "vm3rem5/ui-elapsed-post-wave2-precheck",
+      "head": "57abd0d41a365a15195b9a7b914cd90920c5dc08"
+    },
+    {
+      "lane": "visual-parity-post-wave1",
+      "branch": "vm3rem5/visual-parity-post-wave1",
+      "head": "f1e0bb8481eb4481be8e181d00081d1f98917a55"
+    },
+    {
+      "lane": "wave1-integration-regression",
+      "branch": "vm3rem5/wave1-integration-regression",
+      "head": "c597c48eb50a34c1a17ac8e64ce67bf16036d08d"
+    },
+    {
+      "lane": "web-backend-composition-validation",
+      "branch": "vm3rem5/web-backend-composition-validation",
+      "head": "adb7b2c94232f0c1895b198adef712c34f5759d6"
+    }
+  ]
+}

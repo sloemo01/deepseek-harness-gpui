@@ -1,0 +1,161 @@
+{
+  "baseline": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "rust_root": "/Users/devin/dsh-main-f893",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "checks": [
+    {
+      "name": "settings manifest uses oracle plugin order 15",
+      "path": "/Users/devin/dsh-main-f893/rust/crates/client/web/src/units/u143c/composition.rs",
+      "needle": "(\"plugins\", 15, SETTINGS_PLUGINS_PANEL_SLOT, false)",
+      "line": 520,
+      "pass": true
+    },
+    {
+      "name": "settings manifest uses oracle agent preset order 20",
+      "path": "/Users/devin/dsh-main-f893/rust/crates/client/web/src/units/u143c/composition.rs",
+      "needle": "\"agent-presets\",",
+      "line": 522,
+      "pass": true
+    },
+    {
+      "name": "settings open action toggles closed when already open",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "if self.settings_state.open {\n            self.unmount_agent_preset_section(window, cx);\n            self.settings_state.close();",
+      "line": 2173,
+      "pass": true
+    },
+    {
+      "name": "settings version row uses oracle keyed renderer",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "render_current_version_row",
+      "line": 5377,
+      "pass": true
+    },
+    {
+      "name": "workspace shell mounts u165c browser",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "WorkspaceBrowserEvent::OpenSession",
+      "line": 1097,
+      "pass": true
+    },
+    {
+      "name": "workspace search calls host ClientSessions search",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "sessions.search(query.clone(), cancel).await",
+      "line": 3237,
+      "pass": true
+    },
+    {
+      "name": "workspace archive mutation wired",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "fn archive_session_row",
+      "line": 3260,
+      "pass": true
+    },
+    {
+      "name": "workspace pin mutation wired",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "fn pin_session_row",
+      "line": 3349,
+      "pass": true
+    },
+    {
+      "name": "workspace rename mutation wired",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "fn rename_session_row",
+      "line": 3416,
+      "pass": true
+    },
+    {
+      "name": "terminal styled rows are rendered",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "terminal_row_styled_text(",
+      "line": 4850,
+      "pass": true
+    },
+    {
+      "name": "terminal scroll state keyed per session and terminal",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "terminal_scrolls: HashMap<(String, String), TerminalScrollState>",
+      "line": 972,
+      "pass": true
+    },
+    {
+      "name": "terminal wrap marker follows linefeed",
+      "path": "/Users/devin/dsh-main-f893/rust/crates/api/terminal-controller/src/units/u004b/screen.rs",
+      "needle": "fn wrap_linefeed(&mut self) {\n        self.linefeed();",
+      "line": 665,
+      "pass": true
+    },
+    {
+      "name": "locale prelude is canonical reexport not duplicate catalog",
+      "path": "/Users/devin/dsh-main-f893/rust/crates/ui-prelude/src/generated/locales.rs",
+      "needle": "pub use dsh_client_ui_core::locale::{MESSAGES, NAMESPACES};",
+      "line": 5,
+      "pass": true
+    },
+    {
+      "name": "chat locale_data compatibility module declared",
+      "path": "/Users/devin/dsh-main-f893/rust/crates/client/ui-chat/src/units/u115a/mod.rs",
+      "needle": "pub mod locale_data;",
+      "line": 15,
+      "pass": true
+    },
+    {
+      "name": "memory transcript uses bounded tail projection in production",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "browser_rows_tail_within(",
+      "line": 6323,
+      "pass": true
+    },
+    {
+      "name": "memory merged rows rebounded after turn-tail merge",
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "needle": "retain_rows_tail_within(",
+      "line": 6340,
+      "pass": true
+    },
+    {
+      "name": "ask-user ToolArgsError oracle message",
+      "path": "/Users/devin/dsh-main-f893/rust/crates/interaction/tool-ask-user/src/units/u008c/facade.rs",
+      "needle": "write!(f, \"invalid arguments: {}\", self.0.join(\"; \"))",
+      "line": 120,
+      "pass": true
+    },
+    {
+      "name": "ask-user context error verbatim",
+      "path": "/Users/devin/dsh-main-f893/rust/crates/interaction/tool-ask-user/src/units/u008c/facade.rs",
+      "needle": "f.write_str(&self.0)",
+      "line": 55,
+      "pass": true
+    },
+    {
+      "name": "oracle plugins settings order is 15",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-plugin-manager/src/client/index.ts",
+      "needle": "order: 15",
+      "line": 179,
+      "pass": true
+    },
+    {
+      "name": "oracle text search uses fuzzysort",
+      "path": "/Users/devin/repos/deepseek-harness/packages/util/text-search/src/index.ts",
+      "needle": "import fuzzysort from 'fuzzysort'",
+      "line": 24,
+      "pass": true
+    },
+    {
+      "name": "legacy invalid settings keys absent from production",
+      "path": "/Users/devin/dsh-main-f893/rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+      "needle": "desktopChannel./developerTools.label/hostRelease.body/version.label",
+      "line": null,
+      "pass": true,
+      "found": []
+    }
+  ],
+  "locale_file_bytes": {
+    "/Users/devin/dsh-main-f893/rust/crates/client/ui-core/src/locale/generated.rs": 2843070,
+    "/Users/devin/dsh-main-f893/rust/crates/ui-prelude/src/generated/locales.rs": 183
+  },
+  "passed": 21,
+  "failed": 0
+}

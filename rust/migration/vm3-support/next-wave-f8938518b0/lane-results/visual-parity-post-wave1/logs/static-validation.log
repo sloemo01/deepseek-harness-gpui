@@ -1,0 +1,11 @@
+post-fix static assertions
+1472:            files_open: false,
+114:            expanded: false,
+1824:        let signed_in = state.get("status").and_then(Value::as_str) == Some("credential-stored");
+5112:                        != Some("credential-stored")
+424:    fn initial_layout_is_collapsed_like_the_dockkit_oracle() {
+oracle anchors
+70:    expanded: false,
+70:    if (snapshot.view?.status !== 'credential-stored') return Promise.resolve()
+135:        const initialize = view.status === 'credential-stored' && view.attempt?.phase === 'succeeded'
+76:      name: 'settings.section', id: 'remote-connection', order: 25,

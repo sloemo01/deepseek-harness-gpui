@@ -1,0 +1,66 @@
+{
+  "schema": "dsh-vm3-stats-memory-visual-acceptance-execution/v1",
+  "generated_at": "2026-11-28T11:17:51Z",
+  "commands": [
+    {
+      "command": "python3 acceptance_checks.py --rust-root /Users/devin/dsh-main-f893 --label baseline-f8938518b0 --output static-baseline-f8938518b0.json",
+      "result": "completed",
+      "evidence": "static-baseline-f8938518b0.json",
+      "summary": "stats pass; renderer/session memory static pass; projection catchup fail; visual initial panes fail"
+    },
+    {
+      "command": "cd /Users/devin/dsh5-lane-stats-memory-visual-acceptance/rust && CARGO_TARGET_DIR=/tmp/dsh5-stats-memory-visual-acceptance-target cargo test -p dsh-session-session-stats --lib",
+      "result": "pass",
+      "summary": "15 passed; 0 failed; target dir 724MiB then deleted"
+    },
+    {
+      "command": "rustc --edition 2024 --test rust/apps/dsh-gpui/src/resilience.rs -o /tmp/dsh5-resilience-test && /tmp/dsh5-resilience-test",
+      "result": "pass",
+      "summary": "2 passed; 0 failed"
+    },
+    {
+      "command": "cd /Users/devin/dsh5-lane-stats-memory-visual-acceptance/rust && CARGO_TARGET_DIR=/tmp/dsh5-stats-memory-visual-acceptance-target cargo test -p dsh-session-session-projection --lib",
+      "result": "environmental-failure",
+      "summary": "OS error 28 No space left on device in the transitive GPUI dependency graph; target 1.9GiB; deleted; not a product test failure",
+      "evidence": "projection-cargo-disk-failure-excerpt.log"
+    },
+    {
+      "command": "temporary stripped exact u038a serde-only harness: cargo test --lib",
+      "result": "pass",
+      "evidence": "projection-u038a-stripped-test.log",
+      "summary": "27 passed; 0 failed including catching_up_a_cell_reads_the_missing_suffix_once"
+    },
+    {
+      "command": "temporary stripped exact sidebar-right model serde-only harness: cargo test --lib",
+      "result": "pass",
+      "evidence": "sidebar-model-stripped-test.log",
+      "summary": "3 passed; 0 failed including initial_layout_is_collapsed_like_the_oracle_dock_state"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check <four changed Rust files>",
+      "result": "pass",
+      "summary": "no output"
+    },
+    {
+      "command": "git -C /Users/devin/dsh5-lane-stats-memory-visual-acceptance diff --check",
+      "result": "pass",
+      "summary": "no output before commit"
+    },
+    {
+      "command": "git -C /Users/devin/dsh5-lane-stats-memory-visual-acceptance show --check --format=short HEAD",
+      "result": "pass",
+      "evidence": "git-show-check.log"
+    },
+    {
+      "command": "python3 acceptance_checks.py --rust-root /Users/devin/dsh5-lane-stats-memory-visual-acceptance --label fixed-worktree-fc586040 --output static-fixed-worktree.json",
+      "result": "completed",
+      "evidence": "static-fixed-worktree.json",
+      "summary": "all five static checks pass"
+    },
+    {
+      "command": "rm -rf /tmp/dsh5-stats-memory-visual-acceptance-target /tmp/dsh5-projection-u038a-check /tmp/dsh5-projection-u038a-target /tmp/dsh5-sidebar-model-check /tmp/dsh5-sidebar-model-target",
+      "result": "pass",
+      "summary": "all temporary cargo/stripped target paths removed"
+    }
+  ]
+}

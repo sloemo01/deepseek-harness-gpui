@@ -1,0 +1,13 @@
+warning: method `update` is never used
+   --> /Users/devin/dsh-main-f893/rust/crates/client/ui-core/src/workspace/text_search.rs:186:12
+    |
+157 | impl<T: Clone> TextSearchIndex<T> {
+    | --------------------------------- method in this implementation
+...
+186 |     pub fn update(&self, items: Vec<T>, keys: impl Fn(&T) -> SearchKeys) -> Self {
+    |            ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: 1 warning emitted
+

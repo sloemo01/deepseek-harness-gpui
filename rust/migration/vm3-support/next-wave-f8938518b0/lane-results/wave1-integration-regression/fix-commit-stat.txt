@@ -1,0 +1,14 @@
+commit c597c48eb50a34c1a17ac8e64ce67bf16036d08d
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 03:14:50 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 03:14:50 2026 -0800
+
+    Fix workspace fuzzy search oracle parity
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+
+ rust/Cargo.lock                                    |   1 +
+ rust/crates/client/ui-core/Cargo.toml              |   1 +
+ .../client/ui-core/src/workspace/text_search.rs    | 750 ++++++++++++++++++---
+ 3 files changed, 670 insertions(+), 82 deletions(-)

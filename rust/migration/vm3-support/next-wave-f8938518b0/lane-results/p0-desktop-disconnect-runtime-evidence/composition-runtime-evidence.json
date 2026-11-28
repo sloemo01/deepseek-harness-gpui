@@ -1,0 +1,338 @@
+{
+  "schema": "dsh.vm3.wave5.p0-desktop-disconnect-runtime-evidence.v1",
+  "baseline_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/p0-desktop-disconnect-runtime-evidence",
+  "runtime_capture": {
+    "command": "bash capture_gpui_visual_parity.sh /tmp/dsh5-visual-parity-post-wave1-target/debug/dsh-gpui runtime-capture-baseline",
+    "harness": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/p0-desktop-disconnect-runtime-evidence/capture_gpui_visual_parity.sh",
+    "binary": "/tmp/dsh5-visual-parity-post-wave1-target/debug/dsh-gpui",
+    "binary_note": "Reused the already-built exact-f893 dsh-gpui binary produced by the concurrent visual-parity lane because shared VM disk was at 99-100%; no broad full-repo build was started by this lane.",
+    "missing_backend_sibling": "/tmp/dsh5-visual-parity-post-wave1-target/debug/dsh",
+    "screenshots": {
+      "hero.png": {
+        "path": "runtime-capture-baseline/hero.png",
+        "sha256": "c63c29ed9ecfccfd69ce70833e77fdd3c1a54e267842d862c6d6968ff78bf715",
+        "width": 1440,
+        "height": 900
+      },
+      "settings-default.png": {
+        "path": "runtime-capture-baseline/settings-default.png",
+        "sha256": "ed4028e90fd4f47d55ae05208d7db7cebf0d9c8448dbc11fc01d94a4ff4c4920",
+        "width": 1440,
+        "height": 900
+      },
+      "settings-general.png": {
+        "path": "runtime-capture-baseline/settings-general.png",
+        "sha256": "39b6dc78c53f117ada099b06e63a61fa6f0794f557809d515e4470f04faac83c",
+        "width": 1440,
+        "height": 900
+      },
+      "settings-models.png": {
+        "path": "runtime-capture-baseline/settings-models.png",
+        "sha256": "406f1cc9cea6557f9db39dd6f04f13266b0e3891b936aa7d89a489f8c1dcfa49",
+        "width": 1440,
+        "height": 900
+      },
+      "transcript-attempt.png": {
+        "path": "runtime-capture-baseline/transcript-attempt.png",
+        "sha256": "58f545218e05ef421cd65971273182b84b599aed9a528ce0c0fcfe39c1d58839",
+        "width": 1440,
+        "height": 900
+      },
+      "transcript-composer-filled.png": {
+        "path": "runtime-capture-baseline/transcript-composer-filled.png",
+        "sha256": "18d4f2c15532ea4945cff4a7fced3737831459625c9607cb0c720f4f8a04e8f8",
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "capture_manifest": {
+      "harness": "rust/tools/capture_gpui_visual_parity.sh",
+      "process": "dsh-gpui",
+      "binary": "/tmp/dsh5-visual-parity-post-wave1-target/debug/dsh-gpui",
+      "pid": 1867,
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "x": 80,
+        "y": 170
+      },
+      "captures": [
+        {
+          "surface": "hero",
+          "path": "hero.png"
+        },
+        {
+          "surface": "settings-default",
+          "path": "settings-default.png"
+        },
+        {
+          "surface": "settings-general",
+          "path": "settings-general.png",
+          "click": {
+            "x": 436,
+            "y": 354
+          }
+        },
+        {
+          "surface": "settings-models",
+          "path": "settings-models.png",
+          "click": {
+            "x": 436,
+            "y": 398
+          }
+        },
+        {
+          "surface": "transcript-composer-filled",
+          "path": "transcript-composer-filled.png",
+          "click": {
+            "x": 456,
+            "y": 680
+          }
+        },
+        {
+          "surface": "transcript-attempt",
+          "path": "transcript-attempt.png",
+          "click": {
+            "x": 456,
+            "y": 680
+          },
+          "note": "composer send attempt; backend availability determines whether this is a real transcript or blocking evidence"
+        }
+      ]
+    },
+    "observed": [
+      "transcript-composer-filled.png shows real typed text \u201cReply with a short markdown sample\u201d in the native composer.",
+      "transcript-attempt.png shows the exact UI error \u201cHost session is not connected\u201d after pressing Enter.",
+      "The status footer reads \u201cDisconnected\u201d; terminal surface reads \u201cNo shells available\u201d.",
+      "runtime-capture-baseline/dsh-gpui.launch.log is zero bytes because no Host child was ever discovered or spawned."
+    ]
+  },
+  "launch_chain": {
+    "tokio_shell": {
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/launch.rs",
+      "lines": "60-65",
+      "fact": "dsh-gpui creates a 2-worker multi-thread Tokio runtime named dsh-launch."
+    },
+    "host_discovery": {
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/launch.rs",
+      "lines": "146-173",
+      "fact": "DSH_DESKTOP_HOST or a sibling executable named dsh is required; without either the shell runs with no BackendController."
+    },
+    "backend_ready_connect": {
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "lines": "6878-6941",
+      "fact": "Only BackendState::Ready creates HostUnaryClient, ClientSessions, ClientTerminals, follows workspace/session control, initializes default workspace, creates/connects a session, then calls install_session_runtime."
+    },
+    "error_surface": {
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs",
+      "line": 331,
+      "fact": "ChatRuntime::send_text reports exactly \u201cHost session is not connected\u201d when install_session_runtime never installed a session."
+    },
+    "tokio_host": {
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/main.rs",
+      "line": 19,
+      "fact": "the Rust dsh CLI entrypoint is #[tokio::main], so a launched desktop-host backend would execute inside Tokio; no Tokio runtime panic is implicated by the captured failure."
+    }
+  },
+  "composition_gap": {
+    "boot_composition_exists": [
+      {
+        "service": "webServer",
+        "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+        "line": 75
+      },
+      {
+        "service": "sessions",
+        "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+        "line": 344
+      },
+      {
+        "service": "agents",
+        "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+        "line": 374
+      },
+      {
+        "service": "sessionProjections",
+        "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+        "line": 404
+      },
+      {
+        "service": "systemPrompt",
+        "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+        "line": 463
+      },
+      {
+        "service": "tools",
+        "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+        "line": 531
+      },
+      {
+        "service": "llm",
+        "path": "/Users/devin/dsh-main-f893/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+        "line": 749,
+        "note": "registered as @deepseek-ai/dsh-llm and required by the agent-loop factory dependency list at lines 737-747"
+      }
+    ],
+    "booted_but_bypassed": [
+      {
+        "path": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/desktop.rs",
+        "lines": "153-165",
+        "fact": "desktop-host boots the Cordis profile and separately installs desktop_remote."
+      },
+      {
+        "path": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/desktop.rs",
+        "lines": "193-198",
+        "fact": "webServer is only consulted to record the listened port."
+      },
+      {
+        "path": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/desktop_remote.rs",
+        "lines": "86-90",
+        "fact": "install_desktop_remote constructs a separate BrowserBackend and compose_dispatcher_with_backend; it does not consume booted runtime services agents/sessions/tools/systemPrompt/sessionProjections/llm/loader."
+      }
+    ],
+    "browser_backend_truth": [
+      {
+        "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+        "lines": "769-773",
+        "quote": "no agent runtime activates sessions here yet"
+      },
+      {
+        "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+        "lines": "1147-1151",
+        "quote": "session/prompt always ends in session/agent-unavailable: no production agent-loop/model adapter is composed for browser prompt execution yet"
+      },
+      {
+        "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+        "lines": "1154-1158",
+        "quote": "session/cancel is explicitly a no-op because no agent runtime is composed yet"
+      }
+    ],
+    "desktop_remote_endpoints": {
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh/src/desktop_remote.rs",
+      "lines": "95-108",
+      "registered": [
+        "workspace/initializeDefault",
+        "workspace/create",
+        "workspace/rename",
+        "workspace/archiveSession",
+        "workspace/unarchiveSession",
+        "workspace/pinSession",
+        "workspace/unpinSession",
+        "session/list",
+        "session/create",
+        "session/rename",
+        "session/prompt",
+        "session/cancel",
+        "session/projections"
+      ],
+      "not_registered_but_client_calls": [
+        {
+          "endpoint": "session/events",
+          "client_path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/remote.rs",
+          "line": 721
+        }
+      ],
+      "stream_note": "session/follow and session/control are opened through /api/remote.mux gateway streams rather than unary ENDPOINTS."
+    },
+    "assessment": "Even if a dsh Host binary were present and the shell connected, the current desktop Host data plane is a parallel BrowserBackend with persistence/projection facades but no production agent loop or model adapter. Prompt execution cannot reach the booted llm/tools/agents/services composition."
+  },
+  "confirmed_defects": [
+    {
+      "id": "P0-001-no-host-discovery",
+      "severity": "launch-blocking",
+      "evidence": [
+        "runtime-capture-baseline/transcript-composer-filled.png",
+        "runtime-capture-baseline/transcript-attempt.png"
+      ],
+      "fact": "Smallest real f893 dsh-gpui launch runs disconnected because host discovery requires DSH_DESKTOP_HOST or sibling dsh and the only built binary was dsh-gpui. This is environmental for this capture, but the code path intentionally has no backend rather than surfacing a diagnostic."
+    },
+    {
+      "id": "P0-002-agent-model-plane-disconnected",
+      "severity": "product-blocking",
+      "evidence": [
+        "composition source references above"
+      ],
+      "fact": "desktop remote BrowserBackend does not consume booted agents/sessions/tools/systemPrompt/sessionProjections/llm composition and session/prompt unconditionally returns session/agent-unavailable."
+    },
+    {
+      "id": "P0-003-session-events-endpoint-missing",
+      "severity": "backend-contract-gap",
+      "evidence": [
+        "rust/apps/dsh/src/desktop_remote.rs lines 95-108",
+        "rust/apps/dsh-gpui/src/remote.rs line 721"
+      ],
+      "fact": "the shell history paging client invokes unary session/events but desktop_remote registers no session/events unary endpoint."
+    },
+    {
+      "id": "P0-004-session-follow-restart-self-stops",
+      "severity": "disconnect-recovery-defect",
+      "evidence": [
+        "baseline rust/apps/dsh-gpui/src/remote.rs lines 899-916"
+      ],
+      "fact": "restart sent true on the single stop channel and then subscribed the replacement task to the same channel, so the replacement generation immediately observed stop=true."
+    },
+    {
+      "id": "P0-005-duplicate-test-module",
+      "severity": "test-compile-defect",
+      "evidence": [
+        "baseline rust/crates/boot/app-boot/src/units/u093a/factories.rs lines 791 and 893"
+      ],
+      "fact": "two sibling #[cfg(test)] mod tests blocks in one Rust module produce a duplicate module definition whenever tests are compiled."
+    },
+    {
+      "id": "P0-006-required-startup-entry-still-legacy",
+      "severity": "backend-launch-blocking-in-source-runtime",
+      "evidence": [
+        "backend-runtime-probe/desktop-host.stderr.log",
+        "backend-runtime-probe/control-events.json"
+      ],
+      "fact": "The real Rust desktop-host child starts under Tokio and emits starting, but exits before Ready because required profile entry tool-executor-native resolves only to a missing TypeScript lib artifact. Native core factories for agents/sessions/tools/systemPrompt/sessionProjections exist, but this required startup executor remains outside native composition."
+    }
+  ],
+  "fixes_in_branch": [
+    {
+      "defect": "P0-004-session-follow-restart-self-stops",
+      "path": "rust/apps/dsh-gpui/src/remote.rs",
+      "change": "stop is now a per-generation watch sender behind a mutex; restart closes the old generation, aborts its task, installs a fresh false-valued generation channel, and subscribes the new follow task to that fresh receiver."
+    },
+    {
+      "defect": "P0-005-duplicate-test-module",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "change": "renamed the second sibling test module to core_service_chain_tests so both test modules can compile."
+    }
+  ],
+  "fix_branch": "vm3rem5/p0-desktop-disconnect-runtime-evidence",
+  "fix_commit": "e2926e0916ea8324af5b57a740050436f1825b6f",
+  "fix_worktree": "/Users/devin/dsh5-lane-p0-desktop-disconnect-runtime-evidence",
+  "backend_build_attempt": {
+    "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh5-p0-desktop-disconnect-runtime-evidence-target cargo build -p dsh -j2 --manifest-path /Users/devin/dsh-main-f893/rust/Cargo.toml",
+    "log": "logs/cargo-build-dsh.log",
+    "exitcode": "0",
+    "outcome": "focused dsh backend build succeeded in 2m29s; target directory was deleted before finishing as required",
+    "target_deleted": true
+  },
+  "backend_runtime_probe": {
+    "command": "python3 backend_runtime_probe.py /tmp/dsh5-p0-desktop-disconnect-runtime-evidence-target/debug/dsh /Users/devin/repos/deepseek-harness backend-project backend-runtime-probe",
+    "harness": "backend_runtime_probe.py",
+    "binary_sha256": "2f25dfbb1e9af411fd3eb558a58c77bfd2f4dba53de0483c13e2efdf4efbb19f",
+    "binary_size_bytes": null,
+    "build_log": "logs/cargo-build-dsh.log",
+    "build_exitcode": "0",
+    "cargo_target_deleted": true,
+    "control_events": [
+      {
+        "type": "starting",
+        "runId": "9e0f60f0-6f2b-48f0-ab76-a830ea605917"
+      }
+    ],
+    "exitcode": 1,
+    "ready": null,
+    "stderr_log": "backend-runtime-probe/desktop-host.stderr.log",
+    "startup_failure": "Error: required profile entries failed [tool-executor-native: package @deepseek-ai/dsh-tool-executor-native entry /Users/devin/repos/deepseek-harness/packages/core/agent-tool-presentation/node_modules/@deepseek-ai/dsh-tool-executor-native/lib/index.js does not exist]",
+    "agent_preset_warning_count": 4,
+    "tokio_state": "The corrected fd-3 control harness reached HostEvent::starting under the real #[tokio::main] child. The first probe Tokio bad-file-descriptor abort was a harness inheritance bug fixed in backend_runtime_probe.py, not product evidence. The final run did not panic in Tokio; it exited during required profile boot.",
+    "llm_state": "Boot did not reach Ready, so no live llm service could be probed. Static composition shows LlmFactory registration, but the desktop remote BrowserBackend does not consume it and session/prompt has an unconditional no-production-agent-loop/model-adapter failure.",
+    "direct_http_probes": "none completed because desktop-host exited before HostEvent::ready"
+  }
+}

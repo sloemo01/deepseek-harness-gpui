@@ -1,0 +1,121 @@
+{
+  "oracle_sha256_matches_rust_copy": true,
+  "oracle_asset_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+  "rust_copy_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+  "alpha_preserved_all_60_frames": {
+    "light": true,
+    "dark": true,
+    "frame_count": 60
+  },
+  "tint_constants": {
+    "light": "#345eba",
+    "dark": "#7d9ade"
+  },
+  "inspection": [
+    {
+      "path": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck/rust/crates/ui-prelude/assets/ui-chat/running-whale@2x.png",
+      "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+      "bytes": 21631,
+      "width": 28,
+      "height": 28,
+      "color_type": 4,
+      "actl_num_frames": 60,
+      "actl_num_plays": 0,
+      "fctl_count": 60,
+      "idat_count": 1,
+      "fdat_count": 59,
+      "first_fctl": [
+        0,
+        28,
+        28,
+        0,
+        0,
+        1,
+        20,
+        0,
+        0
+      ]
+    },
+    {
+      "path": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck/rust/crates/ui-prelude/assets/ui-chat/running-whale-light@2x.png",
+      "sha256": "b3b151a0271ce3755f4eb2f820e7d5be8ae36066093056a1253add1d851c637f",
+      "bytes": 23591,
+      "width": 28,
+      "height": 28,
+      "color_type": 6,
+      "actl_num_frames": 60,
+      "actl_num_plays": 0,
+      "fctl_count": 60,
+      "idat_count": 1,
+      "fdat_count": 59,
+      "first_fctl": [
+        0,
+        28,
+        28,
+        0,
+        0,
+        1,
+        20,
+        0,
+        0
+      ]
+    },
+    {
+      "path": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck/rust/crates/ui-prelude/assets/ui-chat/running-whale-dark@2x.png",
+      "sha256": "076bf60e80e8db1f8fe4be216a1e0d5bfab384b1336af35f88712dc1ecba2462",
+      "bytes": 23588,
+      "width": 28,
+      "height": 28,
+      "color_type": 6,
+      "actl_num_frames": 60,
+      "actl_num_plays": 0,
+      "fctl_count": 60,
+      "idat_count": 1,
+      "fdat_count": 59,
+      "first_fctl": [
+        0,
+        28,
+        28,
+        0,
+        0,
+        1,
+        20,
+        0,
+        0
+      ]
+    }
+  ],
+  "first_frame_pngs": [
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/visual-assets/oracle-gray-alpha-first-frame.png",
+      "sha256": "d1dc9cde914d44ac043915a8f7857495da4fcecf936b0a8d26075973c6a5837d",
+      "bytes": 450
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/visual-assets/rust-light-tinted-first-frame.png",
+      "sha256": "b3123bc7936f3bded476449f9db5071a9661dee2a7518fbe87d82d476d769b05",
+      "bytes": 522
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/ui-elapsed-post-wave2-precheck/visual-assets/rust-dark-tinted-first-frame.png",
+      "sha256": "24319060786c7d0ec874aefaa2d983ca8815013f493333a06705dc9130ea016b",
+      "bytes": 523
+    }
+  ],
+  "svg": {
+    "light": {
+      "path": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck/rust/crates/ui-prelude/assets/ui-chat/running-whale-light.svg",
+      "sha256": "a3da5e5b3a7b6367ff1865cd4e7d576563c1e449630f801af0dcfb29ab5b942e",
+      "contains_rest_path": true,
+      "stroke": "#345eba",
+      "explicit_stroke_width_1": true
+    },
+    "dark": {
+      "path": "/Users/devin/dsh5-lane-ui-elapsed-post-wave2-precheck/rust/crates/ui-prelude/assets/ui-chat/running-whale-dark.svg",
+      "sha256": "3d4f9d4050e8c6f3f6651d3c218fa7bf471d83dbe0c964039dfe50f878555588",
+      "contains_rest_path": true,
+      "stroke": "#7d9ade",
+      "explicit_stroke_width_1": true
+    }
+  }
+}

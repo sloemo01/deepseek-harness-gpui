@@ -1,0 +1,356 @@
+{
+  "baseline_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "central_rust_checkout": "/Users/devin/dsh-main-f893",
+  "patched_worktree": "/Users/devin/dsh5-lane-web-backend-composition-validation",
+  "typed_transport": {
+    "oracle_mux_lost_lines": [
+      372,
+      386
+    ],
+    "oracle_lost_omits_self_maintain": true,
+    "central_native_mux_self_maintains_after_open_failure": true,
+    "central_native_mux_self_maintains_after_loss": true,
+    "patched_native_mux_connection_failure_self_maintain_removed": true,
+    "patched_native_mux_loss_self_maintain_removed": true,
+    "central_browser_open_frame_failure_leaks_stream_registration": true,
+    "patched_browser_open_frame_failure_removes_stream_registration": true,
+    "central_browser_uses_lifetime_established_once_for_attempt_failure": true,
+    "patched_browser_distinguishes_current_attempt_from_open_socket_loss": true,
+    "transport_symbols_referenced_outside_transport_modules": {
+      "BrowserWebSocketMux": [],
+      "BrowserFetchUnary": [],
+      "BrowserRecoveryDriver": []
+    },
+    "oracle_client_composition_reconnect_hook": "/Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/index.ts:181-183 calls streams.reconnect() from onReconnectRequested when the mux carrier is in use",
+    "rust_client_remote_invoker_construction_sites": [],
+    "rust_on_reconnect_requested_consumer_sites": []
+  },
+  "api_coverage": {
+    "rust_backend_registrations": [
+      "session/cancel",
+      "session/control",
+      "session/create",
+      "session/follow",
+      "session/list",
+      "session/projections",
+      "session/prompt",
+      "session/rename",
+      "workspace/archiveSession",
+      "workspace/create",
+      "workspace/follow",
+      "workspace/initializeDefault",
+      "workspace/pinSession",
+      "workspace/rename",
+      "workspace/unarchiveSession",
+      "workspace/unpinSession"
+    ],
+    "session_oracle_count": 25,
+    "session_implemented_count": 8,
+    "session_missing": [
+      "session/attachment",
+      "session/canOpenWorkspacePath",
+      "session/events",
+      "session/fork",
+      "session/initializeDefaultModel",
+      "session/modelCatalog",
+      "session/observeEvent",
+      "session/observeProjections",
+      "session/observeState",
+      "session/openWorkspacePath",
+      "session/page",
+      "session/search",
+      "session/selectModel",
+      "session/state",
+      "session/updateQueue",
+      "session/wait",
+      "session/workspacePathApplications"
+    ],
+    "workspace_oracle_count": 11,
+    "workspace_implemented_count": 8,
+    "workspace_missing": [
+      "workspace/delete",
+      "workspace/insertBefore",
+      "workspace/insertSessionBefore"
+    ],
+    "session_detail": [
+      {
+        "wire": "list",
+        "implementation": "list",
+        "line": 254,
+        "method": "session/list",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "search",
+        "implementation": "search",
+        "line": 268,
+        "method": "session/search",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "create",
+        "implementation": "create",
+        "line": 279,
+        "method": "session/create",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "selectModel",
+        "implementation": "selectModel",
+        "line": 289,
+        "method": "session/selectModel",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "initializeDefaultModel",
+        "implementation": "initializeDefaultModel",
+        "line": 298,
+        "method": "session/initializeDefaultModel",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "modelCatalog",
+        "implementation": "modelCatalog",
+        "line": 317,
+        "method": "session/modelCatalog",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "canOpenWorkspacePath",
+        "implementation": "canOpenWorkspacePath",
+        "line": 326,
+        "method": "session/canOpenWorkspacePath",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "openWorkspacePath",
+        "implementation": "openWorkspacePath",
+        "line": 347,
+        "method": "session/openWorkspacePath",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "workspacePathApplications",
+        "implementation": "workspacePathApplications",
+        "line": 377,
+        "method": "session/workspacePathApplications",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "rename",
+        "implementation": "rename",
+        "line": 410,
+        "method": "session/rename",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "fork",
+        "implementation": "fork",
+        "line": 422,
+        "method": "session/fork",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "prompt",
+        "implementation": "prompt",
+        "line": 441,
+        "method": "session/prompt",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "attachment",
+        "implementation": "attachment",
+        "line": 473,
+        "method": "session/attachment",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "updateQueue",
+        "implementation": "updateQueue",
+        "line": 483,
+        "method": "session/updateQueue",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "cancel",
+        "implementation": "cancel",
+        "line": 493,
+        "method": "session/cancel",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "page",
+        "implementation": "page",
+        "line": 505,
+        "method": "session/page",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "events",
+        "implementation": "events",
+        "line": 516,
+        "method": "session/events",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "observeEvent",
+        "implementation": "observeEvent",
+        "line": 527,
+        "method": "session/observeEvent",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "observeProjections",
+        "implementation": "observeProjections",
+        "line": 538,
+        "method": "session/observeProjections",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "state",
+        "implementation": "state",
+        "line": 549,
+        "method": "session/state",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "observeState",
+        "implementation": "observeState",
+        "line": 560,
+        "method": "session/observeState",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "wait",
+        "implementation": "wait",
+        "line": 571,
+        "method": "session/wait",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "follow",
+        "implementation": "follow",
+        "line": 583,
+        "method": "session/follow",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "projections",
+        "implementation": "projections",
+        "line": 594,
+        "method": "session/projections",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "control",
+        "implementation": "control",
+        "line": 604,
+        "method": "session/control",
+        "implemented_in_rust_backend": true
+      }
+    ],
+    "workspace_detail": [
+      {
+        "wire": "create",
+        "implementation": "create",
+        "line": 90,
+        "method": "workspace/create",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "initializeDefault",
+        "implementation": "initializeDefault",
+        "line": 103,
+        "method": "workspace/initializeDefault",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "rename",
+        "implementation": "rename",
+        "line": 119,
+        "method": "workspace/rename",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "delete",
+        "implementation": "delete",
+        "line": 129,
+        "method": "workspace/delete",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "insertBefore",
+        "implementation": "insertBefore",
+        "line": 139,
+        "method": "workspace/insertBefore",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "insertSessionBefore",
+        "implementation": "insertSessionBefore",
+        "line": 149,
+        "method": "workspace/insertSessionBefore",
+        "implemented_in_rust_backend": false
+      },
+      {
+        "wire": "archiveSession",
+        "implementation": "archiveSession",
+        "line": 159,
+        "method": "workspace/archiveSession",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "unarchiveSession",
+        "implementation": "unarchiveSession",
+        "line": 169,
+        "method": "workspace/unarchiveSession",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "pinSession",
+        "implementation": "pinSession",
+        "line": 179,
+        "method": "workspace/pinSession",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "unpinSession",
+        "implementation": "unpinSession",
+        "line": 189,
+        "method": "workspace/unpinSession",
+        "implemented_in_rust_backend": true
+      },
+      {
+        "wire": "follow",
+        "implementation": "follow",
+        "line": 205,
+        "method": "workspace/follow",
+        "implemented_in_rust_backend": true
+      }
+    ]
+  },
+  "webserver_composition": {
+    "rust_webhost_routes": {
+      "health": true,
+      "connect": true,
+      "remote_mux": true,
+      "unary_api": true
+    },
+    "generic_webserver_facade_exists": true,
+    "generic_webserver_has_config_surface": true,
+    "generic_webserver_has_no_socket_listener_implementation": true,
+    "integrated_axum_host_tls_is_none_only": true,
+    "integrated_axum_host_rejects_websocket_compression_config": true
+  },
+  "paths": {
+    "ts_mux": "/Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/stream-client.ts",
+    "native_mux_central": "/Users/devin/dsh-main-f893/rust/crates/api/gateway/src/units/u001/client_stream.rs",
+    "native_mux_patch": "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/crates/api/gateway/src/units/u001/client_stream.rs",
+    "browser_mux_central": "/Users/devin/dsh-main-f893/rust/crates/client/web/src/webclient/transport/websocket.rs",
+    "browser_mux_patch": "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/crates/client/web/src/webclient/transport/websocket.rs",
+    "rust_backend": "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/apps/web/src/backend.rs",
+    "rust_webhost": "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/apps/web/src/webhost/mod.rs",
+    "rust_webserver_facade": "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/crates/host/webserver/src/units/u007c/server.rs"
+  }
+}

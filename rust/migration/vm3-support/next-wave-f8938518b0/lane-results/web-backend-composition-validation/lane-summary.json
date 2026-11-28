@@ -1,0 +1,32 @@
+{
+  "lane": "web-backend-composition-validation",
+  "status": "fixes-committed-with-static-validation-runtime-blocked-by-disk",
+  "baseline_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "branch": "vm3rem5/web-backend-composition-validation",
+  "commit": "adb7b2c94232f0c1895b198adef712c34f5759d6",
+  "worktree": "/Users/devin/dsh5-lane-web-backend-composition-validation",
+  "fixed_files": [
+    "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/crates/api/gateway/src/units/u001/client_stream.rs",
+    "/Users/devin/dsh5-lane-web-backend-composition-validation/rust/crates/client/web/src/webclient/transport/websocket.rs"
+  ],
+  "artifacts": {
+    "machine_validation": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/web-backend-composition-validation/web-backend-composition-validation.json",
+    "markdown_validation": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/web-backend-composition-validation/web-backend-composition-validation.md",
+    "validation_script": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/web-backend-composition-validation/validate_web_backend.py",
+    "diff": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/web-backend-composition-validation/client-transport-fixes.diff",
+    "commands": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/web-backend-composition-validation/command-evidence.txt",
+    "runtime_launch_evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/web-backend-composition-validation/runtime-launch-evidence.json"
+  },
+  "confirmed_defects": [
+    "native RemoteStreamMuxClient auto-called maintain() after carrier loss/open failure when wait_for_reconnect=true, duplicating Connection-owned physical retry timing contrary to the oracle",
+    "browser BrowserWebSocketMux retained a logical stream registration when sending its initial Open frame failed, while the oracle always removes the stream in finally",
+    "browser BrowserWebSocketMux used lifetime established_once rather than current-socket open state, so a failed post-reconnect handshake could be misclassified as loss of an established socket"
+  ],
+  "documented_unfixed_composition_gaps": [
+    "Session API 8/25 oracle methods registered in integrated backend; 17 missing",
+    "Workspace API 8/11 oracle methods registered; delete/insertBefore/insertSessionBefore missing",
+    "Rust ClientRemoteInvoker and BrowserWebSocketMux/BrowserFetchUnary/BrowserRecoveryDriver have no production composition references outside their own modules",
+    "No Rust consumer currently wires connection on_reconnect_requested to Gateway streams.reconnect(), while oracle client/index.ts lines 181-183 does",
+    "generic Rust webserver facade has config/resource/index-injection surfaces but no socket listener implementation; integrated Axum webhost is TLS None and rejects WebSocket compression configuration"
+  ]
+}

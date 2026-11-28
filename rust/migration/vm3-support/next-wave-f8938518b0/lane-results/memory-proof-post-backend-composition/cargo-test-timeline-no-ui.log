@@ -1,0 +1,50 @@
+   Compiling futures-core v0.3.34
+   Compiling serde_core v1.0.229
+   Compiling smallvec v1.16.6
+   Compiling tracing v0.1.44
+   Compiling thiserror v2.0.21
+   Compiling futures-channel v0.3.34
+   Compiling parking_lot_core v0.9.12
+   Compiling futures-util v0.3.34
+   Compiling parking_lot v0.12.5
+   Compiling tokio v1.54.1
+   Compiling serde v1.0.229
+   Compiling uuid v1.29.3
+   Compiling serde_json v1.0.154
+   Compiling chrono v0.4.45
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/prelude)
+   Compiling dsh-experimental-timeline v0.0.0 (/Users/devin/dsh5-lane-memory-proof-post-backend-composition/rust/crates/experimental/timeline)
+    Finished `test` profile [unoptimized] target(s) in 4.01s
+     Running unittests src/lib.rs (/tmp/dsh5-memory-proof-post-backend-composition-target/debug/deps/dsh_experimental_timeline-5cf57844027baea3)
+
+running 25 tests
+test units::u057a::guidance::tests::todo_guard_exact_copy ... ok
+test units::u057a::guidance::tests::planning_section_exact_text ... ok
+test units::u057a::guidance::tests::answered_or_replied_notes_are_not_open ... ok
+test units::u057a::config::tests::volatile_readers_are_re_read_and_vectors_copied ... ok
+test units::u057a::config::tests::fractional_rollup_factors_are_supported_but_unreachable_periods_are_not ... ok
+test units::u057a::config::tests::schema_defaults_match_the_oracle ... ok
+test units::u057a::guidance::tests::turn_context_is_empty_without_plan_or_open_notes ... ok
+test units::u057a::guidance::tests::open_annotation_adds_exact_suffix_and_requested_action ... ok
+test units::u057a::checkpoint::tests::trims_schema_text_before_validation ... ok
+test units::u057a::checkpoint::tests::empty_plan_preserves_tree_discussions_and_default_clocks ... ok
+test units::u057a::projection::tests::explicit_null_receipt_is_distinct_from_an_absent_receipt ... ok
+test units::u057a::guidance::tests::turn_context_contains_compact_ordered_plan ... ok
+test units::u057a::checkpoint::tests::rejects_damaged_checkpoint_before_restore ... ok
+test units::u057a::projection::tests::turn_brackets_do_not_count_downtime_and_inherited_inbox_is_skipped ... ok
+test units::u057a::projection::tests::invalid_records_are_noops_and_valid_tree_selects_active_plan ... ok
+test units::u057a::projection::tests::prepared_import_validates_annotations_before_staging ... ok
+test units::u057a::projection::tests::report_validation_bounds_timestamps_but_allows_empty_interval ... ok
+test units::u057a::tasks::tests::former_leaf_group_tracks_derived_child_status ... ok
+test units::u057a::tasks::tests::new_task_with_empty_details_does_not_invent_history ... ok
+test units::u057a::checkpoint::tests::fixture_restores_hierarchy_priorities_progress_and_discussions ... ok
+test units::u057a::tasks::tests::whitespace_note_is_not_a_reason ... ok
+test units::u057a::tasks::tests::infers_completion_and_rejects_conflicting_patches_atomically ... ok
+test units::u057a::tasks::tests::partitions_nested_relative_weights_and_counts_leaves ... ok
+test units::u057a::tasks::tests::splitting_a_task_preserves_sibling_share ... ok
+test units::u057a::checkpoint::tests::export_roundtrip_omits_inert_metadata_but_serializes_descriptive_metadata ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
