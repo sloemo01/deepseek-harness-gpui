@@ -643,7 +643,10 @@ mod tests {
             ))
             .expect("append");
         session
-            .append(input("turn/end", json!({ "turn": 1 })))
+            .append(input(
+                "turn/end",
+                json!({ "turn": 1, "reason": { "kind": "completed" } }),
+            ))
             .expect("append");
 
         let snapshot = runtime
@@ -682,7 +685,10 @@ mod tests {
             ))
             .expect("append");
         session
-            .append(input("turn/end", json!({ "turn": 1 })))
+            .append(input(
+                "turn/end",
+                json!({ "turn": 1, "reason": { "kind": "completed" } }),
+            ))
             .expect("append");
         // Next turn start clears the standing todo list.
         session
@@ -714,7 +720,10 @@ mod tests {
             ))
             .expect("append");
         source
-            .append(input("turn/end", json!({ "turn": 1 })))
+            .append(input(
+                "turn/end",
+                json!({ "turn": 1, "reason": { "kind": "completed" } }),
+            ))
             .expect("append");
 
         let fork = source
@@ -756,7 +765,10 @@ mod tests {
             .append(input("turn/start", json!({ "turn": 1 })))
             .expect("append");
         session
-            .append(input("tool/call", json!({ "callId": "c1" })))
+            .append(input(
+                "tool/call",
+                json!({ "turn": 1, "step": 1, "callId": "c1", "name": "read", "arguments": "{}" }),
+            ))
             .expect("append");
 
         let state = reader.state_of(id);
@@ -779,13 +791,18 @@ mod tests {
             .append(surface_input(
                 "user/message",
                 json!({
+                    "id": "user-1",
+                    "role": "user",
                     "source": { "kind": "user" },
                     "content": [{ "type": "text", "text": "hello outline" }],
                 }),
             ))
             .expect("append");
         session
-            .append(input("turn/end", json!({ "turn": 1 })))
+            .append(input(
+                "turn/end",
+                json!({ "turn": 1, "reason": { "kind": "completed" } }),
+            ))
             .expect("append");
 
         let snapshot = runtime
@@ -846,7 +863,10 @@ mod tests {
 
         cordis.shutdown().await;
         session
-            .append(input("turn/end", json!({ "turn": 1 })))
+            .append(input(
+                "turn/end",
+                json!({ "turn": 1, "reason": { "kind": "completed" } }),
+            ))
             .expect("append");
         let snapshot = runtime
             .registry()
