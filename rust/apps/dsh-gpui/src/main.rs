@@ -1733,6 +1733,50 @@ impl HarnessShell {
         {
             self.session_log_upload = enabled;
         }
+
+        if let Some(progress) = self.settings_values.get("ui-settings-account") {
+            use dsh_client_ui_settings_account::units::u152b as account_ui_model;
+            let value = progress.get("value").cloned().unwrap_or_else(|| json!({}));
+            let step = match value.get("step").and_then(Value::as_str) {
+                Some("credit") => account_ui_model::Step::Credit,
+                Some("purpose") => account_ui_model::Step::Purpose,
+                Some("process") => account_ui_model::Step::Process,
+                Some("done") => account_ui_model::Step::Done,
+                _ => account_ui_model::Step::Welcome,
+            };
+            let purpose = match value.get("purpose").and_then(Value::as_str) {
+                Some("office") => Some(account_ui_model::Purpose::Office),
+                Some("development") => Some(account_ui_model::Purpose::Development),
+                Some("both") => Some(account_ui_model::Purpose::Both),
+                _ => None,
+            };
+            let process = match value.get("process").and_then(Value::as_str) {
+                Some("standard") => Some(account_ui_model::Process::Standard),
+                Some("detailed") => Some(account_ui_model::Process::Detailed),
+                Some("compact") => Some(account_ui_model::Process::Compact),
+                _ => None,
+            };
+            let signed_in = self
+                .account_state
+                .as_ref()
+                .and_then(|state| state.get("status"))
+                .and_then(Value::as_str)
+                == Some("credential-stored");
+            self.account_ui.update(cx, |ui, cx| {
+                ui.set_onboarding(
+                    account_ui_model::Onboarding {
+                        visible: signed_in && step != account_ui_model::Step::Done,
+                        status: account_ui_model::Status::Ready,
+                        settings_error: false,
+                        step,
+                        purpose,
+                        process,
+                        credit_funded: false,
+                    },
+                    cx,
+                );
+            });
+        }
         let revision = self
             .settings_values
             .get("agent-preset-registry")
@@ -1999,12 +2043,64 @@ impl HarnessShell {
                 self.settings_state.open();
                 self.settings_state.select("models".to_owned());
             }
-            AccountCommand::SetLoginVisible(_) => {}
+            AccountCommand::SetLoginVisible(visible) => {
+                self.account_ui.update(cx, |ui, cx| {
+                    ui.set_login_visible(visible, cx);
+                });
+            }
+            AccountCommand::Onboarding(change) => {
+                use dsh_client_ui_settings_account::units::u152b as account_ui_model;
+                let patch = match change {
+                    account_ui_model::OnboardingChange::Step(step) => json!({"step": match step {
+                        account_ui_model::Step::Welcome => "welcome",
+                        account_ui_model::Step::Credit => "credit",
+                        account_ui_model::Step::Purpose => "purpose",
+                        account_ui_model::Step::Process => "process",
+                        account_ui_model::Step::Done => "done",
+                    }}),
+                    account_ui_model::OnboardingChange::Purpose(purpose) => {
+                        json!({"purpose": purpose.map(|purpose| match purpose {
+                            account_ui_model::Purpose::Office => "office",
+                            account_ui_model::Purpose::Development => "development",
+                            account_ui_model::Purpose::Both => "both",
+                        })})
+                    }
+                    account_ui_model::OnboardingChange::Process(process) => {
+                        json!({"process": match process {
+                            account_ui_model::Process::Compact => "compact",
+                            account_ui_model::Process::Standard => "standard",
+                            account_ui_model::Process::Detailed => "detailed",
+                        }})
+                    }
+                    account_ui_model::OnboardingChange::Complete => {
+                        json!({"step":"done","completion":{"outcome":"completed","time":0}})
+                    }
+                    account_ui_model::OnboardingChange::Skip => {
+                        json!({"step":"done","completion":{"outcome":"skipped","time":0}})
+                    }
+                    account_ui_model::OnboardingChange::Retry => json!({}),
+                };
+                let revision = self
+                    .settings_values
+                    .get("ui-settings-account")
+                    .and_then(|row| row.get("revision"))
+                    .and_then(Value::as_u64);
+                let mut args = vec![json!("ui-settings-account"), patch];
+                if let Some(revision) = revision {
+                    args.push(json!(revision));
+                }
+                self.host_bridge
+                    .spawn_rpc("settings/update", args, self.host_events.clone());
+                self.request_settings_describe();
+            }
+            AccountCommand::CompleteModelOnboarding => {
+                self.persist_setting("ui-settings-account", "modelOnboarding", json!(false));
+            }
+            AccountCommand::Contact => {
+                cx.open_url("https://platform.deepseek.com/");
+            }
             AccountCommand::AvatarFailed { .. }
-            | AccountCommand::Contact
             | AccountCommand::SetModelOnboarding(_)
-            | AccountCommand::CompleteModelOnboarding
-            | AccountCommand::Onboarding(_)
             | AccountCommand::OnboardingVisible(_)
             | AccountCommand::OnboardingWindowActive(_)
             | AccountCommand::OpenPlatform { .. }
@@ -4528,13 +4624,10 @@ impl HarnessShell {
                         .items_center()
                         .gap(px(4.0))
                         .child(
-                            div()
-                                .flex()
-                                .flex_1()
-                                .min_w_0()
-                                .child(self.account_ui.update(cx, |ui, cx| {
-                                    ui.render_menu(window, cx)
-                                })),
+                            div().flex().flex_1().min_w_0().child(
+                                self.account_ui
+                                    .update(cx, |ui, cx| ui.render_menu(window, cx)),
+                            ),
                         )
                         .child(self.settings_trigger(true, cx)),
                 )
@@ -4559,9 +4652,10 @@ impl HarnessShell {
                 .child(self.panel_navigation(false, cx))
                 .child(div().flex_1())
                 .child(self.account_ui.read(cx).render_notices())
-                .child(self.account_ui.update(cx, |ui, cx| {
-                    ui.render_menu(window, cx)
-                }))
+                .child(
+                    self.account_ui
+                        .update(cx, |ui, cx| ui.render_menu(window, cx)),
+                )
                 .child(self.settings_trigger(false, cx))
         };
         root.child(content)
@@ -6703,9 +6797,10 @@ impl Render for HarnessShell {
                 cx,
             ));
         }
-        root = root.child(self.account_ui.update(cx, |ui, cx| {
-            ui.render_shell_overlay(window, cx)
-        }));
+        root = root.child(
+            self.account_ui
+                .update(cx, |ui, cx| ui.render_shell_overlay(window, cx)),
+        );
         if drawer && self.sidebar_open {
             let width = layout::SIDEBAR_DEFAULT.min(viewport);
             root = root
