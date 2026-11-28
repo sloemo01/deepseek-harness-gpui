@@ -1,12 +1,17 @@
+use super::presets::{PRESET_ROUTING_SCOPE_SERVICE, PresetRoutingScope};
 use super::{NativeFactory, Registry};
-use dsh_cordis::{Context, Plugin};
+use dsh_cordis::{Context, Plugin, WeakServices};
 use dsh_core::ids::SessionId as CoreSessionId;
-use dsh_core_agent::live::{Agent, AgentLifecycleEdge, LiveAgentRegistry, UserMessage};
+use dsh_core_agent::live::{
+    Agent, AgentLifecycleEdge, InboxNotification, LiveAgentRegistry, UserMessage,
+};
+use dsh_core_session::units::u023a::SessionEventPublication;
 use dsh_core_system_prompt::units::u042a::{PromptSection, SystemPrompt};
 use dsh_core_tools::units::u022b::{ContentBlock, HarnessError, ToolDefinition, tool_args_error};
 use dsh_jobs_jobs_local::units::u039c::{
     self as jobs_local, Config as JobsConfig, JobEvent as LocalEvent, JobEventFilter, JobHooks,
-    JobId, JobOwner, JobSpec, LocalJobRegistry, ScopeGraph, ScopeKey, SessionId,
+    JobId, JobOwner, JobSpec, LocalJobRegistry, ScopeGraph, ScopeKey, ScopeParentResolver,
+    SessionId,
 };
 use dsh_jobs_tool_jobs::units::u037b::{
     self as tj, AgentToken, Config as ToolConfig, JobChannel, JobChunk, JobOutputCoords, JobRead,
@@ -20,15 +25,46 @@ use dsh_prelude::{
     tokio,
     uuid::Uuid,
 };
+use dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
+
+type InboxClaimedCallback = Arc<dyn Fn(AgentToken, bool) + Send + Sync>;
+
+struct InboxClaimedObserver {
+    scope: Option<ScopeKey>,
+    callback: InboxClaimedCallback,
+}
+
+static NEXT_INBOX_CLAIMED_OBSERVER: AtomicU64 = AtomicU64::new(1);
+
+/// Exact registration returned for one wake-budget observer.
+pub struct InboxClaimedSubscription {
+    observers: Arc<Mutex<HashMap<u64, Arc<InboxClaimedObserver>>>>,
+    id: u64,
+    active: AtomicBool,
+}
+
+impl InboxClaimedSubscription {
+    pub fn dispose(&self) {
+        if self.active.swap(false, Ordering::SeqCst) {
+            self.observers
+                .lock()
+                .expect("inbox claimed observers poisoned")
+                .remove(&self.id);
+        }
+    }
+}
 
 /// `ctx.jobs`: the oracle-local registry plus the exact live-agent owner
 /// adapter. Jobs state itself is never copied into this adapter.
 pub struct JobsService {
     registry: LocalJobRegistry,
     agents: Option<Arc<LiveAgentRegistry>>,
+    services: Option<WeakServices>,
     owners: Mutex<HashMap<String, JobOwner>>,
+    inbox_claimed_observers: Arc<Mutex<HashMap<u64, Arc<InboxClaimedObserver>>>>,
 }
 
 impl std::fmt::Debug for JobsService {
@@ -41,6 +77,7 @@ impl JobsService {
     fn new(
         config: JobsConfig,
         agents: Option<Arc<LiveAgentRegistry>>,
+        services: Option<WeakServices>,
     ) -> std::result::Result<Self, jobs_local::JobError> {
         Ok(Self {
             registry: LocalJobRegistry::with_owner_directory(
@@ -50,8 +87,37 @@ impl JobsService {
                 Arc::new(|message| dsh_prelude::tracing::warn!("{message}")),
             )?,
             agents,
+            services,
             owners: Mutex::new(HashMap::new()),
+            inbox_claimed_observers: Arc::new(Mutex::new(HashMap::new())),
         })
+    }
+
+    /// Subscribe to exact-agent inbox claims under `scope` (`None` for an
+    /// unscoped/global listener). The adapter owns one agent-local fanout per
+    /// live agent; each plugin registration remains independently disposable
+    /// even though the agent observer itself is agent-lifetime.
+    pub fn observe_inbox_claimed(
+        &self,
+        scope: Option<ScopeKey>,
+        observer: impl Fn(AgentToken, bool) + Send + Sync + 'static,
+    ) -> InboxClaimedSubscription {
+        let id = NEXT_INBOX_CLAIMED_OBSERVER.fetch_add(1, Ordering::Relaxed);
+        self.inbox_claimed_observers
+            .lock()
+            .expect("inbox claimed observers poisoned")
+            .insert(
+                id,
+                Arc::new(InboxClaimedObserver {
+                    scope,
+                    callback: Arc::new(observer),
+                }),
+            );
+        InboxClaimedSubscription {
+            observers: self.inbox_claimed_observers.clone(),
+            id,
+            active: AtomicBool::new(true),
+        }
     }
 
     fn bind_agents(self: &Arc<Self>) {
@@ -66,6 +132,10 @@ impl JobsService {
                     service.register_agent(agent);
                 }
                 AgentLifecycleEdge::Disposed => {
+                    service
+                        .registry
+                        .scope_graph()
+                        .unbind_scope_parent(ScopeKey::from_raw(agent.scope_key().id()));
                     let owner = service
                         .owners
                         .lock()
@@ -88,10 +158,47 @@ impl JobsService {
         if let Some(owner) = self.owners.lock().expect("jobs owners poisoned").get(&key) {
             return Some(owner.clone());
         }
+        let raw_scope = agent.scope_key().id();
+        let owner_scope = ScopeKey::from_raw(raw_scope);
+        if let Some(services) = &self.services {
+            let services = services.clone();
+            let resolve_parent: ScopeParentResolver = Arc::new(move || {
+                services
+                    .get::<AgentPresetRegistry>("agentPresets")
+                    .and_then(|presets| presets.generation_key_for_scope(raw_scope))
+                    .map(ScopeKey::from_raw)
+            });
+            self.registry
+                .scope_graph()
+                .bind_dynamic_scope_parent(owner_scope, resolve_parent)
+                .expect("agent execution scopes are unique and bind exactly once");
+        }
+        let observers = self.inbox_claimed_observers.clone();
+        let graph = self.registry.scope_graph();
+        let agent_token = AgentToken(raw_scope);
+        agent.observe_inbox(move |notification| {
+            let InboxNotification::Claimed { message, .. } = notification else {
+                return;
+            };
+            let source_is_user = message.as_value()["source"]["kind"].as_str() == Some("user");
+            let observers: Vec<Arc<InboxClaimedObserver>> = observers
+                .lock()
+                .expect("inbox claimed observers poisoned")
+                .values()
+                .cloned()
+                .collect();
+            let chain = graph.scope_chain_of(Some(owner_scope));
+            for observer in observers {
+                if observer.scope.is_some_and(|scope| !chain.contains(&scope)) {
+                    continue;
+                }
+                (observer.callback)(agent_token, source_is_user);
+            }
+        });
         let append_agent = agent.clone();
         let owner = JobOwner::new(
             SessionId::from(agent.session().id().as_str()),
-            Some(ScopeKey::from_raw(agent.scope_key().id())),
+            Some(owner_scope),
             Arc::new(move |kind, data| {
                 append_agent
                     .append_event(&kind, data)
@@ -318,8 +425,10 @@ impl Plugin for JobsLocalPlugin {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         let agents = ctx.get::<LiveAgentRegistry>("agents");
-        let service =
-            Arc::new(JobsService::new(self.0, agents).map_err(|error| anyhow!(error.message))?);
+        let service = Arc::new(
+            JobsService::new(self.0, agents, Some(ctx.weak_services()))
+                .map_err(|error| anyhow!(error.message))?,
+        );
         service.bind_agents();
         ctx.provide("jobs", service.clone())?;
         ctx.effect(move || async move {
@@ -366,12 +475,12 @@ impl Plugin for ToolJobsPlugin {
             .get::<SystemPrompt>("systemPrompt")
             .ok_or_else(|| anyhow!("systemPrompt service is unavailable"))?;
 
-        // Cordis allocation keys cannot reconstruct semantic parentage across
-        // independently rooted preset runtimes. Composition therefore registers
-        // the controller in the global jobs layer, preserving the production
-        // base composition exactly; scoped-parent routing remains a documented
-        // scope-integration decision in the lane report.
-        let controller_registration = jobs.registry.attach_controller(None, tj::CONTROLLER_NAME);
+        let routing_scope = ctx
+            .get::<PresetRoutingScope>(PRESET_ROUTING_SCOPE_SERVICE)
+            .map(|scope| ScopeKey::from_raw(scope.key()));
+        let controller_registration = jobs
+            .registry
+            .attach_controller(routing_scope, tj::CONTROLLER_NAME);
         ctx.effect(move || async move {
             controller_registration.dispose();
         })?;
@@ -389,8 +498,46 @@ impl Plugin for ToolJobsPlugin {
             .map_err(|error| anyhow!(error.to_string()))?;
 
         let shared: tj::SharedController = Arc::new(Mutex::new(ToolJobsController::new(self.0)));
+        let inbox_claimed = jobs.observe_inbox_claimed(routing_scope, {
+            let shared = shared.clone();
+            move |agent, source_is_user| {
+                shared
+                    .lock()
+                    .expect("jobs controller poisoned")
+                    .on_inbox_claimed(agent, source_is_user);
+            }
+        });
+        ctx.effect(move || async move {
+            inbox_claimed.dispose();
+        })?;
+        if let Some(plane) = ctx.get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
+        {
+            plane
+                .event::<SessionEventPublication>("session/event")
+                .on(ctx, false, {
+                    let shared = shared.clone();
+                    move |publication: &SessionEventPublication| {
+                        if publication.event.kind != "user/message"
+                            || publication.event.data["source"]["kind"].as_str()
+                                != Some("tool-jobs")
+                        {
+                            return Ok(());
+                        }
+                        if let Some(message_id) = publication.event.data["id"].as_str() {
+                            shared
+                                .lock()
+                                .expect("jobs controller poisoned")
+                                .on_user_message_logged(
+                                    publication.session.id().as_str(),
+                                    message_id,
+                                );
+                        }
+                        Ok(())
+                    }
+                })?;
+        }
         let subscription = jobs.registry.subscribe(
-            None,
+            routing_scope,
             JobEventFilter::OwnersScope,
             Arc::new({
                 let jobs = jobs.clone();
@@ -738,8 +885,64 @@ mod tests {
     use std::time::Duration;
 
     #[tokio::test]
+    async fn inbox_claim_observer_is_scoped_exactly_and_disposable() {
+        use dsh_core::session_header::SessionHeader;
+        use dsh_core_agent::live::InboxTarget;
+        use dsh_core_agent::units::u031b::AgentOptions;
+
+        let agents = Arc::new(LiveAgentRegistry::new());
+        let service =
+            Arc::new(JobsService::new(Default::default(), Some(agents.clone()), None).unwrap());
+        service.bind_agents();
+        let execution_scope = dsh_core_scope::units::u041a::ScopeKey::new();
+        let session = dsh_core_session::units::u023a::LiveSession::new(
+            SessionHeader::new(CoreSessionId::from("agent-a"), 1),
+            vec![],
+        )
+        .unwrap();
+        let agent = agents
+            .activate_with_scope(session, AgentOptions::default(), execution_scope)
+            .unwrap();
+        let exact = ScopeKey::from_raw(execution_scope.id());
+        let foreign = ScopeKey::new();
+        let exact_hits = Arc::new(Mutex::new(Vec::new()));
+        let foreign_hits = Arc::new(Mutex::new(0usize));
+        let exact_writer = exact_hits.clone();
+        let subscription = service.observe_inbox_claimed(Some(exact), move |token, is_user| {
+            exact_writer.lock().unwrap().push((token, is_user));
+        });
+        let foreign_writer = foreign_hits.clone();
+        let _foreign_subscription = service.observe_inbox_claimed(Some(foreign), move |_, _| {
+            *foreign_writer.lock().unwrap() += 1;
+        });
+
+        agent
+            .inbox_append(
+                InboxTarget::NextStep,
+                UserMessage::new_text("hello", "user"),
+            )
+            .unwrap();
+        agent.claim_inbox(InboxTarget::NextTurn, 1).unwrap();
+        assert_eq!(
+            exact_hits.lock().unwrap().as_slice(),
+            &[(AgentToken(execution_scope.id()), true)]
+        );
+        assert_eq!(*foreign_hits.lock().unwrap(), 0);
+
+        subscription.dispose();
+        agent
+            .inbox_append(
+                InboxTarget::NextStep,
+                UserMessage::new_text("again", "user"),
+            )
+            .unwrap();
+        agent.claim_inbox(InboxTarget::NextTurn, 2).unwrap();
+        assert_eq!(exact_hits.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
     async fn composed_registry_starts_collects_waits_and_removes_a_job() {
-        let service = Arc::new(JobsService::new(Default::default(), None).unwrap());
+        let service = Arc::new(JobsService::new(Default::default(), None, None).unwrap());
         let registration = service.registry.attach_controller(None, "tool-jobs");
         let id = service
             .start(JobSpec::new("test", "observable job", move |handle| {

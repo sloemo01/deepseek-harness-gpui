@@ -1068,6 +1068,118 @@ const serviceRegistry = Object.create(null);
 const serviceOwners = new Map();
 const pendingInjects = [];
 const lifecycleListeners = new Map();
+const CORDIS_ROOT_SYMBOL = Symbol.for('cordis.root');
+const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
+const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
+const CORDIS_FILTER_SYMBOL = Symbol.for('cordis.filter');
+
+function isBailed(value) {
+  return value !== null && value !== false && value !== undefined;
+}
+
+function normalizeListenerOptions(options) {
+  if (options && typeof options === 'object') return options;
+  return { prepend: options };
+}
+
+function resolveEventDispatch(type, args) {
+  const thisArg = typeof args[0] === 'object' || typeof args[0] === 'function' ? args.shift() : null;
+  const name = args.shift();
+  if ((typeof name !== 'string' || !name.startsWith('internal/')) && lifecycleListeners.get('internal/dispatch')?.length) {
+    workerEvents.emit('internal/dispatch', type, name, args, thisArg);
+  }
+  const filter = thisArg?.[CORDIS_FILTER_SYMBOL];
+  const callbacks = [...(lifecycleListeners.get(name) ?? [])]
+    .filter((hook) => hook.global || !filter || filter.call(thisArg, hook.ctx))
+    .map((hook) => hook.callback);
+  return [thisArg, callbacks, name];
+}
+
+function registerEventListener(name, listener, options, ctx) {
+  if (typeof listener !== 'function') return () => false;
+  const normalized = normalizeListenerOptions(options);
+  const hook = { ctx, callback: listener, ...normalized };
+  const hooks = lifecycleListeners.get(name) ?? [];
+  if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
+  if (normalized.prepend) hooks.unshift(hook);
+  else hooks.push(hook);
+  return () => {
+    const current = lifecycleListeners.get(name);
+    if (!current) return false;
+    const index = current.indexOf(hook);
+    if (index < 0) return false;
+    current.splice(index, 1);
+    if (current.length === 0) lifecycleListeners.delete(name);
+    return true;
+  };
+}
+
+const workerEvents = {
+  dispatch(type, args) {
+    const [thisArg, callbacks] = resolveEventDispatch(type, args);
+    return callbacks.map((callback) => callback.bind(thisArg));
+  },
+  async parallel(...args) {
+    const [thisArg, callbacks, name] = resolveEventDispatch('parallel', args);
+    const results = await Promise.allSettled(callbacks.map(async (callback) => Reflect.apply(callback, thisArg, args)));
+    const errors = results.filter((result) => result.status === 'rejected');
+    if (!errors.length) return;
+    const label = typeof name === 'symbol' ? String(name) : `"${name}"`;
+    throw new AggregateError(errors.map((error) => error.reason), `one or more listeners of event ${label} failed`);
+  },
+  emit(...args) {
+    const [thisArg, callbacks] = resolveEventDispatch('emit', args);
+    for (const callback of callbacks) Reflect.apply(callback, thisArg, args);
+  },
+  async serial(...args) {
+    const [thisArg, callbacks] = resolveEventDispatch('serial', args);
+    for (const callback of callbacks) {
+      const result = await Reflect.apply(callback, thisArg, args);
+      if (isBailed(result)) return result;
+    }
+    return undefined;
+  },
+  bail(...args) {
+    const [thisArg, callbacks] = resolveEventDispatch('bail', args);
+    for (const callback of callbacks) {
+      const result = Reflect.apply(callback, thisArg, args);
+      if (isBailed(result)) return result;
+    }
+    return undefined;
+  },
+  waterfall(...args) {
+    const [thisArg, callbacks] = resolveEventDispatch('waterfall', args);
+    const inner = args.pop() ?? (() => undefined);
+    const pending = [...callbacks];
+    const dispatch = () => {
+      const callback = pending.shift();
+      if (!callback) return inner();
+      let called = false;
+      const next = () => {
+        if (called) throw new Error('next() called multiple times');
+        called = true;
+        return dispatch();
+      };
+      return Reflect.apply(callback, thisArg, [...args, next]);
+    };
+    return dispatch();
+  },
+  on(name, listener, options) {
+    const dispose = registerEventListener(name, listener, options, currentActivation?.ctx ?? null);
+    if (currentActivation) currentActivation.disposers.push(dispose);
+    return dispose;
+  },
+  once(name, listener, options) {
+    let dispose = () => false;
+    dispose = this.on(name, function (...args) {
+      dispose();
+      return listener.apply(this, args);
+    }, options);
+    return dispose;
+  },
+};
+serviceRegistry.events = workerEvents;
+serviceOwners.set('events', 'cordis-core');
 
 function servicePresent(name, scopeServices, serviceNames) {
   if (serviceRegistry[name] !== undefined) return true;
@@ -1086,18 +1198,6 @@ function firePendingInjects() {
       } catch (error) {
         writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
       }
-    }
-  }
-}
-
-function emitLifecycle(event, args) {
-  const listeners = lifecycleListeners.get(event);
-  if (!listeners) return;
-  for (const listener of [...listeners]) {
-    try {
-      listener(...args);
-    } catch (error) {
-      writeErr(`cordis listener for ${event} failed: ${error?.message ?? error}`);
     }
   }
 }
@@ -1455,9 +1555,6 @@ function makeApprovalProjection() {
 // implementation and its patch-file locking/reconciliation path.
 // ---------------------------------------------------------------------------
 
-const CORDIS_ROOT_SYMBOL = Symbol.for('cordis.root');
-const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
-const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
 const FIBER_STATE = Object.freeze({
   PENDING: 0,
   LOADING: 1,
@@ -1598,14 +1695,14 @@ function getWorkerRootContext() {
   Object.assign(root, {
     loader: makeBridgeLoaderProjection(),
     logger: rootLogger,
-    events: { dispatch: () => [] },
+    events: workerEvents,
     registry: { counter: 0 },
     baseUrl: '',
     get(name) {
       return serviceRegistry[name];
     },
     emit(event, ...args) {
-      emitLifecycle(event, args);
+      workerEvents.emit(event, ...args);
       notifyHost(event, args);
     },
   });
@@ -1966,56 +2063,41 @@ async function handleActivate(params) {
       }
       return () => {};
     },
-    on(event, listener) {
+    on(event, listener, options) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       if (event === 'dispose' && typeof listener === 'function') {
         registerDisposer(listener);
-        return () => {};
+        return () => false;
       }
-      if (typeof listener !== 'function') return () => {};
-      if (!lifecycleListeners.has(event)) lifecycleListeners.set(event, []);
-      const listeners = lifecycleListeners.get(event);
-      listeners.push(listener);
-      const unsubscribe = () => {
-        const index = listeners.indexOf(listener);
-        if (index >= 0) listeners.splice(index, 1);
-      };
+      const unsubscribe = registerEventListener(event, listener, options, serviceHostCtx ?? pluginCtx);
       registerDisposer(unsubscribe);
       return unsubscribe;
     },
-    emit(event, ...args) {
-      emitLifecycle(event, args);
-      notifyHost(event, args);
+    once(event, listener, options) {
+      if (!activation.active) throw new Error('INACTIVE_EFFECT');
+      let dispose = () => false;
+      dispose = pluginCtx.on(event, function (...args) {
+        dispose();
+        return listener.apply(this, args);
+      }, options);
+      return dispose;
     },
-    waterfall(event, ...args) {
-      // Mirrors vendor/cordis waterfall dispatch: listeners wrap the final
-      // continuation, either short-circuiting with a value or deferring
-      // through next().
-      const final = typeof args[args.length - 1] === 'function' ? args.pop() : () => undefined;
-      const listeners = [...(lifecycleListeners.get(event) ?? [])];
-      const run = (index) => {
-        if (index >= listeners.length) return final(...args);
-        return listeners[index](...args, () => run(index + 1));
-      };
-      return run(0);
+    emit(...args) {
+      workerEvents.emit(...args);
+      const name = typeof args[0] === 'object' || typeof args[0] === 'function' ? args[1] : args[0];
+      notifyHost(name, args.slice(typeof args[0] === 'object' || typeof args[0] === 'function' ? 2 : 1));
     },
-    async parallel(event, ...args) {
-      const listeners = [...(lifecycleListeners.get(event) ?? [])];
-      await Promise.all(listeners.map((listener) => listener(...args)));
+    waterfall(...args) {
+      return workerEvents.waterfall(...args);
     },
-    async serial(event, ...args) {
-      const listeners = [...(lifecycleListeners.get(event) ?? [])];
-      for (const listener of listeners) {
-        await listener(...args);
-      }
+    async parallel(...args) {
+      return workerEvents.parallel(...args);
     },
-    async bail(event, ...args) {
-      const listeners = [...(lifecycleListeners.get(event) ?? [])];
-      for (const listener of listeners) {
-        const result = await listener(...args);
-        if (result !== undefined) return result;
-      }
-      return undefined;
+    async serial(...args) {
+      return workerEvents.serial(...args);
+    },
+    bail(...args) {
+      return workerEvents.bail(...args);
     },
     reflect: {
       // cordis Service-class constructors register through ctx.reflect.provide;
@@ -2037,7 +2119,7 @@ async function handleActivate(params) {
   // provided live inside the worker must never be shadowed by the sanitized
   // JSON projection of the same service republished through the native scope.
   const ctxMethodNames = new Set([
-    'provide', 'effect', 'inject', 'on', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
+    'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
     'get', 'ctx', 'dshHomePath', 'dshPath',
   ]);
   const proxiedCtx = new Proxy(pluginCtx, {

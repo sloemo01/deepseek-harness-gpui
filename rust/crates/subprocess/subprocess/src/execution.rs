@@ -135,10 +135,17 @@ pub struct ProcessOutcome {
 
 pub type ProcessWait = Pin<Box<dyn Future<Output = io::Result<ProcessOutcome>> + Send>>;
 
+pub trait ProcessOutputHandle: Send + Sync {
+    fn read_output(&self, stream: OutputStream, offset: u64) -> OutputRead;
+}
+
 pub trait RunningProcess: Send {
     fn id(&self) -> Option<u32>;
     fn kill(&self);
     fn read_output(&self, stream: OutputStream, offset: u64) -> OutputRead;
+    fn output_handle(&self) -> Option<std::sync::Arc<dyn ProcessOutputHandle>> {
+        None
+    }
     /// One bounded live listener. On lag, resync using the streams' byte offsets.
     fn take_events(&mut self) -> Option<broadcast::Receiver<OutputChunk>>;
     fn wait(self: Box<Self>) -> ProcessWait;
