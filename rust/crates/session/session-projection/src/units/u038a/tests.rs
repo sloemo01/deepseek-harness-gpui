@@ -6,6 +6,7 @@
 use super::*;
 use dsh_prelude::serde_json::json;
 use std::sync::Mutex as StdMutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// In-memory `SessionView` harness standing in for the TypeScript `Session`.
 struct MemorySession {
@@ -13,6 +14,8 @@ struct MemorySession {
     header: Value,
     inherited_event_count: SessionLogOffset,
     events: StdMutex<Vec<ProjectionEvent>>,
+    event_at_calls: AtomicUsize,
+    snapshot_events_calls: AtomicUsize,
 }
 
 impl MemorySession {
@@ -22,6 +25,8 @@ impl MemorySession {
             header: json!({ "version": 7, "id": key, "createdAt": 0, "isSeeded": false }),
             inherited_event_count: 0,
             events: StdMutex::new(Vec::new()),
+            event_at_calls: AtomicUsize::new(0),
+            snapshot_events_calls: AtomicUsize::new(0),
         }
     }
 
@@ -57,6 +62,7 @@ impl SessionView for MemorySession {
         self.events.lock().unwrap().len() as u64
     }
     fn event_at(&self, seq: u64) -> Option<ProjectionEvent> {
+        self.event_at_calls.fetch_add(1, Ordering::SeqCst);
         self.events.lock().unwrap().get(seq as usize).cloned()
     }
     fn snapshot_events(
@@ -64,6 +70,7 @@ impl SessionView for MemorySession {
         start: SessionLogOffset,
         end: SessionLogOffset,
     ) -> Vec<ProjectionEvent> {
+        self.snapshot_events_calls.fetch_add(1, Ordering::SeqCst);
         let events = self.events.lock().unwrap();
         events[start as usize..end.min(events.len() as u64) as usize].to_vec()
     }
@@ -655,6 +662,23 @@ fn checkpoint_includes_released_predecessor_cells_but_restore_omits_them() {
         .unwrap();
     assert!(snapshot.values.is_empty());
     assert!(refreshed.is_empty());
+}
+
+#[test]
+fn catching_up_a_cell_reads_the_missing_suffix_once() {
+    let registry = registry();
+    let _marks = registry.register(Arc::new(MarksUnit)).unwrap();
+    let session = MemorySession::new("s1");
+    registry.notify_session_created(&session);
+    for seq in 0..5u64 {
+        session.push("test/mark", json!({ "marks": [seq.to_string()] }));
+    }
+
+    let snapshot = registry.snapshot(&session, None).unwrap();
+
+    assert_eq!(snapshot.values["test/marks"], json!({ "marks": ["4"] }));
+    assert_eq!(session.event_at_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(session.snapshot_events_calls.load(Ordering::SeqCst), 1);
 }
 
 #[test]

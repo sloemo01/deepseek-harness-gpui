@@ -1022,6 +1022,22 @@ impl ProjectionRegistry {
         }
     }
 
+    #[cfg(test)]
+    fn cell_count(&self) -> usize {
+        let inner = self.lock();
+        inner
+            .registrations
+            .values()
+            .map(|registration| {
+                registration
+                    .lock()
+                    .expect("projection registration lock poisoned")
+                    .cells
+                    .len()
+            })
+            .sum()
+    }
+
     /// Look up a live registration's unit by key.
     pub fn get(&self, id: &str) -> Option<Arc<dyn SessionProjection>> {
         let inner = self.lock();
@@ -1137,26 +1153,36 @@ fn advance_cell(
     if cell.observed_seq >= through_seq {
         return Ok(());
     }
-    for seq in (cell.observed_seq + 1)..=through_seq {
-        let event = session.event_at(seq as u64);
-        match event {
-            Some(event) if event.seq == seq as u64 => {
-                let next = def.apply(&cell.state, &event);
-                if next != cell.state {
-                    cell.views[0] = cell.views[1].take();
-                    cell.views[1] = None;
-                }
-                cell.state = next;
-                cell.observed_seq = seq;
-            }
-            _ => {
-                return Err(ProjectionError(format!(
-                    "session projection {} cannot advance across missing seq {}",
-                    quoted(def.id()),
-                    seq,
-                )));
-            }
+    let start = cell.observed_seq + 1;
+    let end = through_seq + 1;
+    // Read the missing suffix in one shot. SessionView implementations over
+    // shared in-memory logs commonly materialize a range; per-event reads here
+    // would turn an O(n) replay into O(n²) copied events.
+    let events = session.snapshot_events(start as u64, end as u64);
+    let expected_len = (end - start) as usize;
+    if events.len() != expected_len {
+        return Err(ProjectionError(format!(
+            "session projection {} cannot advance across missing seq {}",
+            quoted(def.id()),
+            start + (events.len() as SessionSeqCursor),
+        )));
+    }
+    for (offset, event) in events.iter().enumerate() {
+        let seq = start + (offset as SessionSeqCursor);
+        if event.seq != seq as u64 {
+            return Err(ProjectionError(format!(
+                "session projection {} cannot advance across missing seq {}",
+                quoted(def.id()),
+                seq,
+            )));
         }
+        let next = def.apply(&cell.state, event);
+        if next != cell.state {
+            cell.views[0] = cell.views[1].take();
+            cell.views[1] = None;
+        }
+        cell.state = next;
+        cell.observed_seq = seq;
     }
     Ok(())
 }
@@ -1388,6 +1414,18 @@ impl SessionProjectionRegistry {
             .get_mut(key)
             .and_then(Vec::pop);
         drop(handle);
+    }
+
+    /// Drop every unit's cell for one compatibility session key. This is the
+    /// integration owner's explicit ephemeron edge; ordinary callers use live
+    /// reads rather than touching the cache directly.
+    pub(crate) fn drop_session_key(&self, session_key: &str) {
+        self.inner.drop_session(session_key);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cell_count(&self) -> usize {
+        self.inner.cell_count()
     }
 
     /// Seed a fresh session's cells at creation.

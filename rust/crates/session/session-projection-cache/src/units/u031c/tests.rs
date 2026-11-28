@@ -422,6 +422,33 @@ async fn count_trigger_uses_write_behind_and_event_path_is_fail_soft() {
 }
 
 #[dsh_prelude::tokio::test]
+async fn disposal_evicts_dirty_bookkeeping_and_cancels_its_timer() {
+    let root = TempRoot::new("dispose-dirty");
+    let (cache, _) = harness(&root).await;
+    let session = live("disposed-dirty");
+    cache.session_event(session.clone(), &event("test/mark", 0));
+    let key = dirty_key(&session);
+    assert!(
+        cache
+            .dirty
+            .lock()
+            .expect("projection cache dirty lock poisoned")
+            .get(&key)
+            .is_some_and(|state| state.timer.is_some())
+    );
+
+    cache.session_disposed(session);
+
+    assert!(
+        !cache
+            .dirty
+            .lock()
+            .expect("projection cache dirty lock poisoned")
+            .contains_key(&key)
+    );
+}
+
+#[dsh_prelude::tokio::test]
 async fn cold_snapshot_returns_cut_and_writes_back_refreshed_checkpoint() {
     let root = TempRoot::new("cold");
     let (cache, _) = harness(&root).await;

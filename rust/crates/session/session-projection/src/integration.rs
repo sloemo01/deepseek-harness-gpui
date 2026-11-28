@@ -24,7 +24,6 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use dsh_core::events::EventEnvelope;
@@ -61,14 +60,34 @@ pub fn projection_event(event: &EventEnvelope) -> ProjectionEvent {
 
 /// [`ProjectionSession`] facade over the canonical in-memory Session.
 ///
-/// The token is an opaque runtime-assigned integer; object identity of one
-/// attachment corresponds to exactly one token, matching the TypeScript
-/// seam's Session-object keying. The header is exposed as the camelCase JSON
-/// record of the durable Session v4 header, exactly as TypeScript folds read
-/// it.
+/// The token is the exact live Session object identity; clones of one
+/// `LiveSession` share it, matching the TypeScript seam's `WeakMap<Session>`
+/// keying. The header is exposed as the camelCase JSON record of the durable
+/// Session v4 header, exactly as TypeScript folds read it.
 pub struct LiveProjectionSession {
     token: u64,
     session: LiveSession,
+    runtime: Weak<SessionProjectionRuntime>,
+}
+
+impl Drop for LiveProjectionSession {
+    fn drop(&mut self) {
+        let Some(runtime) = self.runtime.upgrade() else {
+            return;
+        };
+        // Projection cells are keyed by this facade token. Rust has no WeakMap
+        // ephemeron, so the facade's last strong owner performs the eviction
+        // the JavaScript garbage collector performs for the oracle.
+        runtime.registry.drop_session_key(&self.token.to_string());
+        let id = self.session.id();
+        let mut sessions = runtime.sessions.lock().expect("poisoned");
+        if sessions
+            .get(&id)
+            .is_some_and(|slot| slot.token == self.token)
+        {
+            sessions.remove(&id);
+        }
+    }
 }
 
 impl std::fmt::Debug for LiveProjectionSession {
@@ -134,12 +153,16 @@ impl Drop for AttachedSession {
     }
 }
 
-/// The integration owner: one registry, token allocation, live-session
-/// attachments, and the registration records of every wired unit.
+struct FacadeSlot {
+    facade: Weak<LiveProjectionSession>,
+    token: u64,
+}
+
+/// The integration owner: one registry, live-session attachments, and the
+/// registration records of every wired unit.
 pub struct SessionProjectionRuntime {
     registry: Arc<SessionProjectionRegistry>,
-    next_token: AtomicU64,
-    sessions: Mutex<HashMap<SessionId, Weak<LiveProjectionSession>>>,
+    sessions: Mutex<HashMap<SessionId, FacadeSlot>>,
     registrations: Mutex<Vec<ProjectionRegistration>>,
 }
 
@@ -148,7 +171,6 @@ impl SessionProjectionRuntime {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             registry: SessionProjectionRegistry::new(),
-            next_token: AtomicU64::new(1),
             sessions: Mutex::new(HashMap::new()),
             registrations: Mutex::new(Vec::new()),
         })
@@ -199,15 +221,32 @@ impl SessionProjectionRuntime {
     /// non-empty logs and the first driven event lazily folds the backlog in
     /// commit order before the live event, exactly the oracle's catch-up.
     pub fn attach(self: &Arc<Self>, session: &LiveSession) -> AttachedSession {
-        let token = self.next_token.fetch_add(1, Ordering::Relaxed);
-        let facade = Arc::new(LiveProjectionSession {
-            token,
-            session: session.clone(),
-        });
-        self.sessions
-            .lock()
-            .expect("poisoned")
-            .insert(session.id(), Arc::downgrade(&facade));
+        let token = session.object_id();
+        let session_id = session.id();
+        let facade = {
+            let mut sessions = self.sessions.lock().expect("poisoned");
+            let existing = sessions
+                .get(&session_id)
+                .and_then(|slot| slot.facade.upgrade())
+                .filter(|facade| facade.token == token);
+            if let Some(existing) = existing {
+                existing
+            } else {
+                let facade = Arc::new(LiveProjectionSession {
+                    token,
+                    session: session.clone(),
+                    runtime: Arc::downgrade(self),
+                });
+                sessions.insert(
+                    session_id.clone(),
+                    FacadeSlot {
+                        facade: Arc::downgrade(&facade),
+                        token,
+                    },
+                );
+                facade
+            }
+        };
         self.registry.session_created(facade.as_ref());
         let registry = Arc::clone(&self.registry);
         let weak = Arc::downgrade(&facade);
@@ -230,7 +269,7 @@ impl SessionProjectionRuntime {
             .lock()
             .expect("poisoned")
             .get(id)
-            .and_then(Weak::upgrade)
+            .and_then(|slot| slot.facade.upgrade())
     }
 }
 
@@ -737,6 +776,69 @@ mod tests {
         let checkpoint = runtime.registry().checkpoint(attached.facade().as_ref());
         assert!(checkpoint.contains_key("todos"));
         assert!(checkpoint["todos"].seq >= 0);
+    }
+
+    #[test]
+    fn facade_drop_evicts_projection_cells_and_runtime_slot() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e77"), Vec::new())
+            .expect("session");
+        let id = session.id();
+        let attached = runtime.attach(&session);
+        session
+            .append(input("turn/start", json!({ "turn": 1 })))
+            .expect("append");
+        assert!(runtime.registry().cell_count() > 0);
+        assert!(runtime.facade_of(&id).is_some());
+
+        drop(attached);
+
+        assert_eq!(runtime.registry().cell_count(), 0);
+        assert!(runtime.facade_of(&id).is_none());
+        assert!(runtime.sessions.lock().expect("poisoned").is_empty());
+    }
+
+    #[test]
+    fn duplicate_attachments_of_one_live_session_share_one_projection_cell_set() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e79"), Vec::new())
+            .expect("session");
+        let first = runtime.attach(&session);
+        let second = runtime.attach(&session);
+        assert!(Arc::ptr_eq(first.facade(), second.facade()));
+        session
+            .append(input("turn/start", json!({ "turn": 1 })))
+            .expect("append");
+        let cells = runtime.registry().cell_count();
+        assert!(cells > 0);
+
+        drop(first);
+        assert_eq!(runtime.registry().cell_count(), cells);
+        drop(second);
+        assert_eq!(runtime.registry().cell_count(), 0);
+    }
+
+    #[test]
+    fn retained_facade_keeps_cells_until_its_last_owner_drops() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e78"), Vec::new())
+            .expect("session");
+        let attached = runtime.attach(&session);
+        session
+            .append(input("turn/start", json!({ "turn": 1 })))
+            .expect("append");
+        let retained = Arc::clone(attached.facade());
+        let before = runtime.registry().cell_count();
+        assert!(before > 0);
+
+        drop(attached);
+        assert_eq!(runtime.registry().cell_count(), before);
+
+        drop(retained);
+        assert_eq!(runtime.registry().cell_count(), 0);
     }
 
     #[test]
