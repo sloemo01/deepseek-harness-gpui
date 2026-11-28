@@ -183,24 +183,35 @@ pub fn render_turn_process_footer(
     };
     let p = cx.theme().palette;
     let row_body = || {
-        div()
+        let mut body = div()
             .flex()
             .flex_row()
             .items_center()
             .h(px(33.0))
-            .gap(px(6.0))
-            .text_size(px(13.0))
-            .line_height(px(20.0))
+            .text_size(px(14.0))
+            .line_height(px(24.0))
             .text_color(p.alias_label_tertiary)
             .child(
-                icon(if open {
-                    "chevron-down-outline"
-                } else {
-                    "chevron-right-outline"
-                })
-                .size(14.0),
-            )
-            .child(label)
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(label.clone()),
+            );
+        if can_collapse {
+            body = body.child(
+                div().ml(px(4.0)).flex_none().child(
+                    icon(if open {
+                        "chevron-down-outline"
+                    } else {
+                        "chevron-right-outline"
+                    })
+                    .size(14.0),
+                ),
+            );
+        }
+        body
     };
     let row: AnyElement = if can_collapse {
         if let Some(action) = on_toggle {
@@ -220,7 +231,7 @@ pub fn render_turn_process_footer(
     div()
         .pb(px(8.0))
         .border_b(px(0.5))
-        .border_color(p.alias_border_l1)
+        .border_color(p.alias_border_l2)
         .child(row)
         .into_any_element()
 }
