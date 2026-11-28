@@ -472,9 +472,9 @@ fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
 }
 
 #[derive(Clone)]
-struct SettingsBackend {
+pub(crate) struct SettingsBackend {
     file: Arc<PathBuf>,
-    state: Arc<SyncMutex<Value>>,
+    pub(crate) state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
 }
 
@@ -658,7 +658,7 @@ impl SettingsBackend {
         Ok(Self::namespace_row(&namespace, &value, revision))
     }
 
-    async fn update(
+    pub(crate) async fn update(
         &self,
         ns: String,
         patch: Value,
@@ -746,8 +746,16 @@ struct CredentialsBackend {
     provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
 }
 
-struct BackendModelApiKeyResolver {
+pub(crate) struct BackendModelApiKeyResolver {
     provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+}
+
+impl BackendModelApiKeyResolver {
+    pub(crate) fn new(
+        provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+    ) -> Self {
+        Self { provider }
+    }
 }
 
 #[async_trait]
@@ -998,6 +1006,9 @@ impl BrowserBackend {
         projections
             .register_ready_units()
             .map_err(|error| format!("projection unit registration failed: {error}"))?;
+        projections
+            .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
+            .map_err(|error| format!("continuation projection registration failed: {error}"))?;
         let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
             Arc::new(SyncMutex::new(HashMap::new()));
         {
@@ -1034,7 +1045,6 @@ impl BrowserBackend {
         let cwd = std::env::current_dir()
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| "/".to_owned());
-        let settings = SettingsBackend::open(state_root).await?;
         let credentials = CredentialsBackend::open(state_root).await?;
         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
         let default_model = AgentModelSelection {
@@ -1044,19 +1054,38 @@ impl BrowserBackend {
                 .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
             reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
         };
-        let api_key_resolver = Arc::new(BackendModelApiKeyResolver {
-            provider: credentials.provider.clone(),
-        });
-        let agent_host = LiveAgentHost::with_persistence_runtime(
-            runtime.clone(),
-            Arc::new(StaticDefaultModel(default_model.clone())),
-            None,
-        )
-        .with_turn_composition(TurnCompositionServices::nvidia_nim_with_api_key_resolver(
-            Arc::new(ToolRegistry::new()),
-            api_key_resolver,
+        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+            credentials.provider.clone(),
         ));
-        Ok(Arc::new(Self {
+        let attachments = crate::command_plane::open_attachment_store(state_root);
+        let (services, shared) = crate::command_plane::command_plane_services(
+            workspace.clone(),
+            projections.clone(),
+            settings.clone(),
+            api_key_resolver.clone(),
+            attachments,
+            runtime.clone(),
+            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+                Arc::new(ToolRegistry::new()),
+                api_key_resolver,
+            ),
+            crate::command_plane::ComposedModelRoute {
+                provider: default_model.provider.clone(),
+                model: default_model.model.clone(),
+            },
+            cwd.clone(),
+        );
+        runtime.install_projection_runtime(projections.clone());
+        let composition =
+            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+                services,
+            );
+        // The fork-query and upload facades late-bind exactly this one host;
+        // composition is fully assembled before any command can execute.
+        let _ = shared.host.set(composition.host.clone());
+        let agent_host = composition.host.clone();
+        let command_port = composition.command_port.clone();
+        let backend = Arc::new(Self {
             workspace,
             persistence,
             runtime,
@@ -1077,7 +1106,9 @@ impl BrowserBackend {
             credentials,
             home,
             cwd,
-        }))
+        });
+        backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+        Ok(backend)
     }
 
     /// Install the production Session command-plane serving adapter. When a
@@ -1833,10 +1864,12 @@ impl BrowserBackend {
                 }
                 None => None,
             };
+            let session_id = request.session_id.as_str().to_owned();
             let value = serving
                 .prompt(request, &signal, principal)
                 .await
                 .map_err(serving_failure)?;
+            self.forward_live_session_events(&session_id);
             return encode(value);
         }
         let text = request
@@ -3122,10 +3155,173 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// Fork has no standalone durable-write implementation outside the command
-    /// plane; without that plane it keeps its explicit unavailable failure.
+    /// End-to-end production composition proof driven through the real unary
+    /// carrier: prompt admission executes a real (failing, offline) turn whose
+    /// durable boundary then forks a real child session; image admission
+    /// normalizes and stores real bytes that `session/attachment` reads back;
+    /// queue mutation executes against the real live-agent inbox.
     #[tokio::test]
-    async fn fork_fails_loudly_without_command_port() {
+    async fn production_command_plane_executes_fork_attachment_and_queue_through_real_carrier() {
+        use base64::Engine as _;
+        let (backend, session_id, root) = backend_with_session().await;
+
+        // 1. A text prompt is admitted through the real command plane.
+        let prompt = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": {
+                "requestId": "receipt-live-1",
+                "sessionId": session_id.as_str(),
+                "mode": "queue",
+                "content": [{ "type": "text", "text": "hello composition" }],
+            } }),
+        )
+        .await
+        .expect("text prompt is admitted");
+        assert_eq!(prompt["accepted"], json!(true));
+
+        // The offline deployment's turn settles quickly; wait for its durable end.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let mut boundary = None;
+        while std::time::Instant::now() < deadline {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            if let Some(event) = events.iter().find(|event| event.kind == "turn/end") {
+                boundary = Some(event.seq.get());
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        let boundary = boundary.expect("turn settles even without network");
+
+        // 2. Fork at the completed boundary executes a real seeded child.
+        let fork = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/fork",
+            json!({ "request": { "sessionId": session_id.as_str(), "atSeq": boundary } }),
+        )
+        .await
+        .expect("fork executes through the production command plane");
+        let child_id = fork["sessionId"].as_str().expect("child id").to_owned();
+        assert_ne!(child_id, session_id);
+        let (child_header, child_events) = backend
+            .read_session(&child_id)
+            .await
+            .expect("forked child is durable");
+        assert!(child_header.is_seeded);
+        let kinds = child_events
+            .iter()
+            .map(|event| event.kind.as_str())
+            .collect::<Vec<_>>();
+        assert!(
+            kinds.contains(&"session/end-seed"),
+            "fork seed marker missing from {kinds:?}"
+        );
+        assert!(
+            kinds.contains(&"user/message"),
+            "inherited prompt missing from {kinds:?}"
+        );
+
+        // 3. Image admission stores real normalized bytes; the attachment
+        // endpoint reads them back through the canonical reference.
+        let png = {
+            let mut buffer = std::io::Cursor::new(Vec::new());
+            let image = image::RgbImage::from_pixel(4, 4, image::Rgb([10, 200, 30]));
+            image
+                .write_to(&mut buffer, image::ImageFormat::Png)
+                .expect("encode png");
+            base64::engine::general_purpose::STANDARD.encode(buffer.into_inner())
+        };
+        let image_prompt = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": {
+                "requestId": "receipt-live-2",
+                "sessionId": session_id.as_str(),
+                "mode": "queue",
+                "content": [{ "type": "image", "mediaType": "image/png", "data": png }],
+            } }),
+        )
+        .await
+        .expect("image prompt is admitted");
+        assert_eq!(image_prompt["accepted"], json!(true));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut reference = None;
+        while std::time::Instant::now() < deadline {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            reference = events
+                .iter()
+                .filter(|event| event.kind == "user/message")
+                .find_map(|event| {
+                    event
+                        .data
+                        .get("content")?
+                        .as_array()?
+                        .iter()
+                        .find_map(|part| {
+                            (part.get("type")?.as_str()? == "image")
+                                .then(|| part.get("attachment").cloned())
+                                .flatten()
+                        })
+                });
+            if reference.is_some() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        let reference = reference.expect("admitted image reference reaches the durable log");
+        assert!(
+            reference["attachmentId"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("sha256:")),
+            "reference carries content-addressed identity: {reference}"
+        );
+        let read = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/attachment",
+            json!({ "request": { "sessionId": session_id.as_str(), "attachment": reference } }),
+        )
+        .await
+        .expect("attachment read executes through the production store");
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(read["data"].as_str().expect("base64 data"))
+            .expect("attachment data is base64");
+        assert_eq!(
+            bytes.len() as u64,
+            read["attachment"]["bytes"].as_u64().expect("byte length"),
+            "read bytes match the verified reference length"
+        );
+        image::load_from_memory(&bytes).expect("stored bytes are a decodable image");
+
+        // 4. Queue mutation executes against the real live inbox: nothing is
+        // pending after the turn settled, so the oracle's exact not-found
+        // vocabulary surfaces rather than a plane failure.
+        let missing = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/updateQueue",
+            json!({ "request": {
+                "sessionId": session_id.as_str(),
+                "itemId": "message-does-not-exist",
+                "action": { "kind": "remove" },
+            } }),
+        )
+        .await
+        .expect_err("no queue item is pending");
+        assert_eq!(missing.code, "session/queue-item-not-found");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The production composition always installs the command plane, so fork
+    /// executes for real: a session without a completed turn rejects with the
+    /// oracle's exact `session/fork-unavailable` rather than an availability
+    /// failure of the plane itself.
+    #[tokio::test]
+    async fn fork_without_completed_turn_fails_with_oracle_contract() {
         let (backend, session_id, root) = backend_with_session().await;
         let fork = carrier_call(
             compose_dispatcher_with_backend(backend),
@@ -3133,8 +3329,8 @@ mod tests {
             json!({ "request": { "sessionId": session_id.as_str() } }),
         )
         .await
-        .expect_err("fork without composition fails loudly");
-        assert_eq!(fork.code, "session/agent-unavailable");
+        .expect_err("a turnless session has no fork boundary");
+        assert_eq!(fork.code, "session/fork-unavailable");
         let _ = std::fs::remove_dir_all(root);
     }
 }

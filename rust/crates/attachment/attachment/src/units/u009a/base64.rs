@@ -71,12 +71,16 @@ pub fn decode(data: &str) -> Result<Vec<u8>, ()> {
                 n = (n << 6) | value(*byte).ok_or(())?;
             }
         }
-        out.push((n >> 10) as u8);
-        if pad < 2 {
-            out.push((n >> 2) as u8);
+        // The chunk carries 6 bits per non-padding character; byte extraction
+        // is relative to the most significant bit actually present, so a
+        // `==`-terminated chunk (12 bits) yields exactly its leading byte.
+        let bits = 6 * (4 - pad) as u32;
+        out.push((n >> (bits - 8)) as u8);
+        if bits >= 16 {
+            out.push((n >> (bits - 16)) as u8);
         }
-        if pad < 1 {
-            out.push((n << 6) as u8);
+        if bits == 24 {
+            out.push((n & 0xff) as u8);
         }
     }
     Ok(out)
@@ -121,6 +125,16 @@ mod tests {
         assert_eq!(encode(b"fo"), "Zm8=");
         assert_eq!(encode(b"foo"), "Zm9v");
         assert_eq!(decode("Zm9v"), Ok(b"foo".to_vec()));
+        assert_eq!(decode("Zg=="), Ok(b"f".to_vec()));
+        assert_eq!(decode("Zm8="), Ok(b"fo".to_vec()));
+        assert_eq!(
+            decode_canonical("Zg==", false, "INVALID_IMAGE_BASE64").as_deref(),
+            Ok(b"f".as_slice())
+        );
+        assert_eq!(
+            decode_canonical("Zm8=", false, "INVALID_IMAGE_BASE64").as_deref(),
+            Ok(b"fo".as_slice())
+        );
         assert!(decode_canonical("Zm9v", false, "INVALID_IMAGE_BASE64").is_ok());
         assert!(decode_canonical("Zm9v\n", false, "INVALID_IMAGE_BASE64").is_err());
         assert!(decode_canonical("", false, "INVALID_IMAGE_BASE64").is_err());
