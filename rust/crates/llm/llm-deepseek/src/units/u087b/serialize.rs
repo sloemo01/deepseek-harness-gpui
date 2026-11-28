@@ -447,6 +447,7 @@ pub fn serialize(
         stream: true,
         max_tokens: options
             .max_tokens
+            .map(|value| value as u64)
             .or_else(|| model.and_then(|entry| entry.max_tokens))
             .unwrap_or(connection.max_tokens),
         messages,
@@ -513,9 +514,10 @@ mod tests {
     use super::*;
     use crate::units::u087b::types::{DeepSeekFilePolicy, RequestDefaults};
     use dsh_llm_llm::units::u085a::{
-        Message, MessageSource, RequestUserInput, ResolvedRetryPolicy, RetryMode,
-        create_assistant_message, create_tool_result_message,
+        Message, MessageSource, RequestUserInput, create_assistant_message,
+        create_tool_result_message,
     };
+    use dsh_llm_llm::units::u085b::retry_policy::ResolvedRetryPolicy;
 
     fn connection() -> DeepSeekConnectionOptions {
         DeepSeekConnectionOptions {
@@ -541,13 +543,12 @@ mod tests {
                 upload_max_retries: 1,
                 upload_retry_delay_ms: 1,
             },
-            retry_policy: ResolvedRetryPolicy {
-                max_retries: 1,
-                initial_delay_ms: 1,
-                max_delay_ms: 1,
+            retry_policy: ResolvedRetryPolicy::Normal {
+                max_retries: 1.0,
+                initial_delay_ms: 1.0,
+                max_delay_ms: 1.0,
                 jitter_ratio: 0.0,
                 retryable_codes: vec![],
-                mode: RetryMode::Normal,
             },
         }
     }

@@ -584,9 +584,14 @@ pub fn serialize_messages_request_body(
     let mut body = Map::new();
     body.insert("model".into(), json!(options.model));
     body.insert("stream".into(), json!(true));
+    let max_tokens_wire = options.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS as f64);
     body.insert(
         "max_tokens".into(),
-        json!(options.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS)),
+        if max_tokens_wire.is_finite() && max_tokens_wire.fract() == 0.0 {
+            json!(max_tokens_wire as i64)
+        } else {
+            json!(max_tokens_wire)
+        },
     );
     body.insert("messages".into(), json!(messages));
     body.insert(
@@ -1631,7 +1636,7 @@ fn legacy_generate_options(
             "canonical generate options cannot enter DeepSeek serialization: {error}"
         ))
     })?;
-    legacy.max_tokens = max_tokens;
+    legacy.max_tokens = max_tokens.map(|value| value as f64);
     legacy.signal = options.signal.clone();
     Ok(legacy)
 }
