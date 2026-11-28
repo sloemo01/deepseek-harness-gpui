@@ -1512,7 +1512,6 @@ impl HostBridge {
             let _ = events.send(HostEvent { method, result });
         });
     }
-
     /// Positional generated-Remote call bridged from the Host Tokio runtime
     /// into a local future. GPUI feature controllers may await it without a
     /// Tokio reactor in their own executor context.
@@ -7368,6 +7367,7 @@ impl HarnessShell {
         draft_prompt: Option<String>,
         cx: &mut Context<Self>,
     ) {
+        self.sidebar_state.active_panel_id = None;
         self.usage_open_turns.clear();
         self.copied_turn = None;
         let previous_draft = if draft_prompt.is_some() {
