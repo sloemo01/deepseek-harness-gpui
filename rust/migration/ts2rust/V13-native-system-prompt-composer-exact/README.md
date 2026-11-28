@@ -34,3 +34,7 @@ The system-prompt focused tests pass: typed durable projection, typed native pro
 ## Composer scope status
 
 No production composer behavior was changed in this checkpoint. The repository already contains substantial exact-model Rust machinery in `ui-conversation` (`u119b`, `u119c`, `u121a`, `u121b`, `u125a`) and `ui-input-trigger`, but the GPUI shell still renders a manual composer in `rust/apps/dsh-gpui/src/main.rs`. Live slash/typeahead rendering/adjudication, attachment upload admission, composer-block overlays, and full queue-dock integration remain unresolved and are explicitly not claimed here.
+
+## Sidebar bottom-left account launcher correction
+
+Additional user-reported oracle defect: the visible bottom-left sidebar launcher must be the account launcher (`More` while signed out), not a direct `Settings` row. Oracle evidence: `ui-settings-account/src/client/index.ts` registers `AccountMenu` into `settings.launcher`; `AccountMenu.tsx` renders signed-out `IconEllipsisOutlineMedium` plus localized `more`, with Settings/Contact/Sign-in rows inside the menu. The native Rust account launcher already implemented that row/menu, but the shell also mounted the fallback settings trigger beside it. The shell now mounts only the account launcher in the sidebar foot in both wide and rail modes; Settings remains reachable through the account menu and the existing settings shortcut.

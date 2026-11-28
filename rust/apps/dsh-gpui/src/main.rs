@@ -10574,18 +10574,12 @@ impl HarnessShell {
                 )
                 .child(self.account_ui.read(cx).render_notices())
                 .child(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .gap(px(4.0))
-                        .child(
-                            div().flex().flex_1().min_w_0().child(
-                                self.account_ui
-                                    .update(cx, |ui, cx| ui.render_menu(window, cx)),
-                            ),
-                        )
-                        .child(self.settings_trigger(true, cx)),
+                    div().flex().flex_none().items_center().gap(px(4.0)).child(
+                        div().flex().flex_1().min_w_0().child(
+                            self.account_ui
+                                .update(cx, |ui, cx| ui.render_menu(window, cx)),
+                        ),
+                    ),
                 )
         } else {
             div()
@@ -10612,7 +10606,6 @@ impl HarnessShell {
                     self.account_ui
                         .update(cx, |ui, cx| ui.render_menu(window, cx)),
                 )
-                .child(self.settings_trigger(false, cx))
         };
         root.child(content)
     }
