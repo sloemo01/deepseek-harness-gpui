@@ -1,0 +1,8 @@
+
+running 3 tests
+test tests::does_not_combine_across_target_identity_changes ... ok
+test tests::requires_two_independent_presses_inside_interval ... ok
+test tests::expires_first_press_and_rereads_interval ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

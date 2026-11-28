@@ -1,0 +1,109 @@
+{"action": "seed_settings", "t": 1795909356.751557, "target": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-0d485d72/lane-results/runtime-live-acceptance-0d485/isolated-home/profiles/desktop/desktop-backend/settings.json"}
+{"action": "launch", "binary": "/tmp/dsh23-rta0d485-target/debug/dsh-gpui", "pid": 24589, "t": 1795909356.755032, "tag": "initial"}
+{"action": "screenshot", "bytes": 1406857, "file": "01-initial-connecting.png", "sha256": "c2635a56312567cfbb2123a6bf2f506026db13f10dec1c2b47b8b32db8e061f0", "t": 1795909358.258228}
+{"action": "screenshot", "bytes": 1408430, "file": "02-initial-ready.png", "sha256": "0425b875e0995e5450afb41e5df793dab6232283d8eb73456a4007bae155125c", "t": 1795909374.561952}
+{"action": "backend_ready", "exit": null, "ready": true, "t": 1795909374.8012412, "tag": "initial"}
+{"action": "memory", "label": "base", "processes": [[24589, "/tmp/dsh23-rta0d", 106208], [24590, "/tmp/dsh23-rta0d", 65808], [24686, "node", 137232]], "t": 1795909374.886013, "total_rss_kib": 309248, "total_rss_mib": 302.0}
+{"action": "key", "code": 12, "mods": ["command down"], "t": 1795909377.547885}
+{"action": "quit", "clean": true, "label": "initial-relaunch-check", "t": 1795909377.9762838}
+{"action": "launch", "binary": "/tmp/dsh23-rta0d485-target/debug/dsh-gpui", "pid": 24733, "t": 1795909379.031224, "tag": "relaunch"}
+{"action": "screenshot", "bytes": 1406659, "file": "01-relaunch-connecting.png", "sha256": "0f99f0d5168542932a9709211f1462d3214aa67b118d4c9904b03d126ec287f5", "t": 1795909382.090027}
+{"action": "screenshot", "bytes": 1408231, "file": "02-relaunch-ready.png", "sha256": "6465212185b0cfb7707cdaa17236e263b2076630bd19da7df5101c5a99056d9f", "t": 1795909388.372948}
+{"action": "backend_ready", "exit": null, "ready": true, "t": 1795909390.364788, "tag": "relaunch"}
+{"action": "memory", "label": "relaunch-base", "processes": [[24733, "/tmp/dsh23-rta0d", 105888], [24735, "/tmp/dsh23-rta0d", 66048], [24780, "node", 135552]], "t": 1795909390.502302, "total_rss_kib": 307488, "total_rss_mib": 300.281}
+{"action": "move", "name": "workspace-row-hover", "rx": 0.11, "ry": 0.385, "t": 1795909392.5496519, "x": 301, "y": 506}
+{"action": "move", "name": "session-row-hover", "rx": 0.11, "ry": 0.435, "t": 1795909396.440382, "x": 301, "y": 547}
+{"action": "move", "name": "workspace-header-hover", "rx": 0.18, "ry": 0.328, "t": 1795909402.7987251, "x": 390, "y": 459}
+{"action": "screenshot", "bytes": 1412561, "file": "03-hover-workspace-rows.png", "sha256": "139c20f79de46e2f8c38945535d48eaf426659582ed3e699910f3a3ad7fe2811", "t": 1795909409.962708}
+{"action": "hover_process_alive", "alive": true, "t": 1795909409.962965}
+{"action": "click", "name": "sidebar-workspace-search-icon", "rx": 0.143, "ry": 0.328, "t": 1795909435.484183, "x": 343, "y": 459}
+{"action": "screenshot", "bytes": 1410724, "file": "04-sidebar-workspace-search-empty.png", "sha256": "135db9ef7b7796c46f7e9a2de81f53da32ed780916c33c85b65c0f424227e9ae", "t": 1795909437.152013}
+{"action": "screenshot-region", "bytes": 15455, "file": "zoom-04-sidebar-workspace-search-placeholder.png", "rect": [0.025, 0.29, 0.25, 0.16], "sha256": "5377b26e9d785e795e8b40ba1c5df080b395eb0714f67786fe26d6b1bf35c0b4", "t": 1795909437.968672}
+{"action": "type", "chars": 19, "t": 1795909437.96909, "text": "zz-no-session-match"}
+{"action": "screenshot", "bytes": 1409767, "file": "05-sidebar-workspace-search-query.png", "sha256": "3ec95b34e7b96eb3f518be1682f0666668bd2f744b6e526c6b8e99485164fa89", "t": 1795909440.987722}
+{"action": "key", "code": 53, "mods": [], "t": 1795909440.988169}
+{"action": "click", "name": "hero-composer-for-slash", "rx": 0.47, "ry": 0.5, "t": 1795909444.379531, "x": 762, "y": 600}
+{"action": "type", "chars": 1, "t": 1795909444.86674, "text": "/"}
+{"action": "screenshot", "bytes": 1431945, "file": "06-slash-catalog.png", "sha256": "c9e188042d973408739b003e6758ac70d79710446a5c397269d45b74abc7b102", "t": 1795909446.288394}
+{"action": "screenshot-region", "bytes": 14046, "file": "zoom-06-slash-catalog.png", "rect": [0.28, 0.42, 0.44, 0.32], "sha256": "c15583916a4f2167716c8a157a58d4e5abcca0c76bf364ff6f13e74d18d3f9fe", "t": 1795909446.9823282}
+{"action": "key", "code": 53, "mods": [], "t": 1795909446.9825249}
+{"action": "key", "code": 0, "mods": ["command down"], "t": 1795909447.5723782}
+{"action": "key", "code": 51, "mods": [], "t": 1795909447.82882}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.5, "t": 1795909470.3849988, "x": 762, "y": 600}
+{"action": "type", "chars": 69, "t": 1795909470.6831622, "text": "Count from 1 to 200 with one number per line and no extra commentary."}
+{"action": "key", "code": 36, "mods": [], "t": 1795909470.828367}
+{"action": "screenshot", "bytes": 1408873, "file": "10-turn1-running.png", "sha256": "ab584403bc2adff89f38b0904acc414d8b4fb2504101682f4f2063e2b88b0312", "t": 1795909473.239093}
+{"action": "screenshot-region", "bytes": 16069, "file": "zoom-10-composer-stop.png", "rect": [0.3, 0.82, 0.62, 0.16], "sha256": "e09ef9f1761912c17acfbe8e0f5579b86364582b0ac5cb26625d397d3b31127e", "t": 1795909476.0425029}
+{"action": "screenshot", "bytes": 1431570, "file": "11-turn1-streaming.png", "sha256": "0aa37ec14adaf8dbb1569f29354b71b360c1a43a689f5cdad590172740cfc041", "t": 1795909478.438671}
+{"action": "screenshot-region", "bytes": 16069, "file": "zoom-11-composer-stop.png", "rect": [0.3, 0.82, 0.62, 0.16], "sha256": "e09ef9f1761912c17acfbe8e0f5579b86364582b0ac5cb26625d397d3b31127e", "t": 1795909480.3678179}
+{"action": "key", "code": 53, "mods": [], "t": 1795909480.368007}
+{"action": "key", "code": 53, "mods": [], "t": 1795909480.710539}
+{"action": "screenshot", "bytes": 1412184, "file": "12-turn1-after-double-escape-800ms.png", "sha256": "8dd2b0e0c75c81fd4143279eb4f2475132156bdfef45f110ba2fd0d14b6003b1", "t": 1795909481.877032}
+{"action": "screenshot", "bytes": 1412245, "file": "13-turn1-stopped-state.png", "sha256": "b5bccc6f62d75c48e9e57ad8fb6277515ead10c50509fe1832f87d710b829792", "t": 1795909484.0576022}
+{"action": "screenshot-region", "bytes": 7888, "file": "zoom-13-session-title.png", "rect": [0.025, 0.34, 0.25, 0.14], "sha256": "97cbcf796e1c7038d3542d096b77250752524cac4c0edd9e0e95a13cc618ad18", "t": 1795909484.8662}
+{"action": "memory", "label": "after-first-turn", "processes": [[24733, "/tmp/dsh23-rta0d", 122240], [24735, "/tmp/dsh23-rta0d", 71088], [24780, "node", 135536]], "t": 1795909484.941824, "total_rss_kib": 328864, "total_rss_mib": 321.156}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.84, "t": 1795909507.243681, "x": 762, "y": 879}
+{"action": "type", "chars": 69, "t": 1795909507.536899, "text": "Count from 1 to 160 with one number per line and no extra commentary."}
+{"action": "key", "code": 36, "mods": [], "t": 1795909508.4124959}
+{"action": "screenshot", "bytes": 1434466, "file": "16-stopclick-running.png", "sha256": "ba80468bf08a9c289735d48fb96f8518d6138204dff104e9b5cdc0f545fcd906", "t": 1795909515.747552}
+{"action": "screenshot-region", "bytes": 6187, "file": "zoom-16-stopclick-button-before.png", "rect": [0.76, 0.84, 0.2, 0.13], "sha256": "f6fbc91955796f721a027cbda60f8e1c9bbcf23aa7741dce633dc9a911030276", "t": 1795909525.2988741}
+{"action": "click", "name": "composer-stop-button", "rx": 0.868, "ry": 0.928, "t": 1795909526.402525, "x": 1271, "y": 951}
+{"action": "screenshot", "bytes": 1422439, "file": "17-stopclick-after-click-800ms.png", "sha256": "c567e3393ceea460263ecec7b2cc6035da6957d7771b3b432f969f5d4abc0291", "t": 1795909529.611766}
+{"action": "screenshot-region", "bytes": 6187, "file": "zoom-17-stopclick-button-after.png", "rect": [0.76, 0.84, 0.2, 0.13], "sha256": "f6fbc91955796f721a027cbda60f8e1c9bbcf23aa7741dce633dc9a911030276", "t": 1795909531.363379}
+{"action": "screenshot", "bytes": 1422439, "file": "18-stopclick-stopped-state.png", "sha256": "c567e3393ceea460263ecec7b2cc6035da6957d7771b3b432f969f5d4abc0291", "t": 1795909534.8270772}
+{"action": "memory", "label": "after-stop-click", "processes": [[24733, "/tmp/dsh23-rta0d", 128512], [24735, "/tmp/dsh23-rta0d", 71568], [24780, "node", 120992]], "t": 1795909535.285142, "total_rss_kib": 321072, "total_rss_mib": 313.547}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.84, "t": 1795909582.8604538, "x": 762, "y": 879}
+{"action": "type", "chars": 94, "t": 1795909583.152813, "text": "Without using any tools, count from 1 to 500 with one number per line and no extra commentary."}
+{"action": "key", "code": 36, "mods": [], "t": 1795909583.350826}
+{"action": "click", "name": "composer-stop-button-fastregression", "rx": 0.868, "ry": 0.928, "t": 1795909585.8598452, "x": 1271, "y": 951}
+{"action": "screenshot", "bytes": 1426753, "file": "40-stopclick-fast-after-click.png", "sha256": "45b075b7652b434759a7359d172e2a2c9f52e28cdd7fb248b9b39f9027849390", "t": 1795909586.993506}
+{"action": "screenshot", "bytes": 1426835, "file": "41-stopclick-fast-stopped-state.png", "sha256": "43d33b39b4fbf7c402909a80ac30b5f355a1b478b0f39317aa3a45e59ae5b52f", "t": 1795909588.980391}
+{"action": "memory", "label": "after-stopclick-fast", "processes": [[24733, "/tmp/dsh23-rta0d", 130416], [24735, "/tmp/dsh23-rta0d", 71600], [24780, "node", 120992]], "t": 1795909589.049875, "total_rss_kib": 323008, "total_rss_mib": 315.438}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.84, "t": 1795909595.319499, "x": 762, "y": 879}
+{"action": "type", "chars": 86, "t": 1795909595.620429, "text": "Use the bash tool exactly once to run printf TOOL_OK and then reply exactly TOOL_DONE."}
+{"action": "key", "code": 36, "mods": [], "t": 1795909595.775435}
+{"action": "screenshot", "bytes": 1435879, "file": "19-tool-turn-3s.png", "sha256": "df6b358213df22f83f68b45285f49c94fe52477f93de6ec1239fcd386b2109ae", "t": 1795909604.938539}
+{"action": "screenshot", "bytes": 1435879, "file": "20-tool-turn-7s.png", "sha256": "df6b358213df22f83f68b45285f49c94fe52477f93de6ec1239fcd386b2109ae", "t": 1795909609.174237}
+{"action": "screenshot", "bytes": 1435879, "file": "21-tool-turn-13s.png", "sha256": "df6b358213df22f83f68b45285f49c94fe52477f93de6ec1239fcd386b2109ae", "t": 1795909615.5027971}
+{"action": "memory", "label": "after-tool-turn", "processes": [[24733, "/tmp/dsh23-rta0d", 133872], [24735, "/tmp/dsh23-rta0d", 72048], [24780, "node", 120064]], "t": 1795909615.572178, "total_rss_kib": 325984, "total_rss_mib": 318.344}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.84, "t": 1795909641.854458, "x": 762, "y": 879}
+{"action": "type", "chars": 7, "t": 1795909642.1678872, "text": "Say OK."}
+{"action": "key", "code": 36, "mods": [], "t": 1795909642.3572989}
+{"action": "screenshot", "bytes": 1432755, "file": "22-simple-turn-complete.png", "sha256": "c6f724c5c6a942e3a5ba796fe0fdcb7219f273634ddda589921e22a99de97b17", "t": 1795909649.661212}
+{"action": "memory", "label": "after-simple-turn", "processes": [[24733, "/tmp/dsh23-rta0d", 134288], [24735, "/tmp/dsh23-rta0d", 72256], [24780, "node", 120064]], "t": 1795909649.731161, "total_rss_kib": 326608, "total_rss_mib": 318.953}
+{"action": "click", "name": "stats-pills-correct-hit", "rx": 0.55, "ry": 0.968, "t": 1795909683.6222908, "x": 864, "y": 984}
+{"action": "screenshot", "bytes": 1452038, "file": "23-stats-pills-panel.png", "sha256": "a922675e0731b6ca29f4c208ab572449b202bde93350c735df9c60744c0e567e", "t": 1795909685.186295}
+{"action": "key", "code": 53, "mods": [], "t": 1795909685.186458}
+{"action": "click", "name": "usage-pill-correct-hit", "rx": 0.47, "ry": 0.799, "t": 1795909685.774509, "x": 762, "y": 845}
+{"action": "screenshot", "bytes": 1451370, "file": "24-turn-usage-panel.png", "sha256": "4b0d8537c8c8679be6dc6de5c75046fea5f9e348f75ab675f54dc9adbae0ef90", "t": 1795909687.521954}
+{"action": "key", "code": 53, "mods": [], "t": 1795909687.5221}
+{"action": "key", "code": 50, "mods": ["control down"], "t": 1795909698.813022}
+{"action": "screenshot", "bytes": 1434210, "file": "25-terminal-created.png", "sha256": "3528088623b594316e91407379de254ffae9f35d8ea5442f7d7b1acdbe315b07", "t": 1795909701.0803251}
+{"action": "click", "name": "terminal-screen", "rx": 0.86, "ry": 0.3, "t": 1795909702.194176, "x": 1261, "y": 436}
+{"action": "type", "chars": 12, "t": 1795909702.333915, "text": "echo TERM_OK"}
+{"action": "key", "code": 36, "mods": [], "t": 1795909702.4517992}
+{"action": "screenshot", "bytes": 1441399, "file": "26-terminal-input-output.png", "sha256": "f45d545bac5a0a15517c463dcdc627b108d99374e027567d8482a4d9f91cfbd3", "t": 1795909704.200193}
+{"action": "click", "name": "terminal-tab-close-x", "rx": 0.81, "ry": 0.029, "t": 1795909705.318936, "x": 1197, "y": 214}
+{"action": "screenshot", "bytes": 1468166, "file": "27-terminal-after-close.png", "sha256": "652a3326d23d0787642465e5cfaffdbe7d419ca96c95408b14fd13bbf1cdc116", "t": 1795909706.631243}
+{"action": "click", "name": "workspace-files-row", "rx": 0.857, "ry": 0.412, "t": 1795909731.64478, "x": 1257, "y": 528}
+{"action": "screenshot", "bytes": 1446339, "file": "28-workspace-files-panel.png", "sha256": "6a88690c103e91587e3fefd51a2cbc1555653784648aa02ec1b012cfc30d5826", "t": 1795909738.594319}
+{"action": "screenshot-region", "bytes": 24671, "file": "zoom-28-workspace-search-placeholder.png", "rect": [0.74, 0.07, 0.25, 0.14], "sha256": "72c7358d6741f2f525195aaac5dc20e81eb71d6a29950f926030e54ff3d944f3", "t": 1795909741.361403}
+{"action": "click", "name": "workspace-files-search-field", "rx": 0.84, "ry": 0.12, "t": 1795909743.963176, "x": 1235, "y": 288}
+{"action": "type", "chars": 21, "t": 1795909744.249084, "text": "zz-no-such-file-0d485"}
+{"action": "screenshot", "bytes": 1448235, "file": "29-workspace-files-search-empty.png", "sha256": "a00616f70104ca6bfb2ea82e5c28a6d8c8bb31c43e5406c51aefcada3e98fd4a", "t": 1795909748.9600341}
+{"action": "screenshot-region", "bytes": 29977, "file": "zoom-29-workspace-search-empty.png", "rect": [0.74, 0.07, 0.25, 0.25], "sha256": "47dd2cab497b233fa93c3bb61ac260ac9de43a86ce3a6065eded10713052c353", "t": 1795909749.889952}
+{"action": "key", "code": 53, "mods": [], "t": 1795909749.890141}
+{"action": "key", "code": 43, "mods": ["command down"], "t": 1795909760.066113}
+{"action": "screenshot", "bytes": 1460332, "file": "30-settings-open-permission-catalog.png", "sha256": "a29cceb59613d0159bbd6e0c0e16a0381293605cae83071490c0575be96bd06e", "t": 1795909761.966398}
+{"action": "screenshot-region", "bytes": 45773, "file": "zoom-30-settings-permission-catalog.png", "rect": [0.12, 0.16, 0.58, 0.55], "sha256": "0e2dfa4da2820f51ca35bf86e2dd13508f72ea2e732059c2101291b87d26a618", "t": 1795909763.038856}
+{"action": "click", "name": "settings-theme-dark", "rx": 0.581, "ry": 0.465, "t": 1795909764.097153, "x": 904, "y": 571}
+{"action": "screenshot", "bytes": 1424910, "file": "31-settings-dark.png", "sha256": "ce24b594b3ad459017e6eacf372dde15fb373404268bb0e0c38fe651224e65b7", "t": 1795909765.316019}
+{"action": "click", "name": "settings-theme-system", "rx": 0.723, "ry": 0.465, "t": 1795909766.493819, "x": 1085, "y": 571}
+{"action": "screenshot", "bytes": 1461248, "file": "32-settings-system-roundtrip.png", "sha256": "f83ddc43d591a9330a8feb36ccdee9e32fa772affe7b35bb7b72a1f79459e7f7", "t": 1795909767.620401}
+{"action": "key", "code": 53, "mods": [], "t": 1795909767.621307}
+{"action": "screenshot", "bytes": 1448291, "file": "33-settings-closed.png", "sha256": "9c399f0b756780118116388cbcfbcca1754271eb1e8373dd1f925192c25de17a", "t": 1795909768.497178}
+{"action": "memory", "label": "final", "processes": [[24733, "/tmp/dsh23-rta0d", 139760], [24735, "/tmp/dsh23-rta0d", 72864], [24780, "node", 120064]], "t": 1795909787.2388601, "total_rss_kib": 332688, "total_rss_mib": 324.891}
+{"action": "key", "code": 12, "mods": ["command down"], "t": 1795909788.5871701}
+{"action": "quit", "clean": true, "label": "final", "t": 1795909791.2374258}
+{"action": "screenshot", "bytes": 2052998, "file": "34-final-screen-after-quit.png", "sha256": "9f0a0471f8477eabac362792fd95df3d8a217e3329f70351cdbb73362252be0b", "t": 1795909796.434456}
+{"action": "finish", "t": 1795909796.43463}

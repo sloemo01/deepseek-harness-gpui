@@ -1,0 +1,123 @@
+{
+  "lane": "wave23-integration-validation",
+  "status": "integrated-validated-pushed",
+  "branch": "vm3rem23/wave23-integration-validation",
+  "head": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "remoteHead": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "worktree": "/Users/devin/dsh23-lane-wave23-integration-validation",
+  "worktreeClean": true,
+  "baseline": {
+    "commit": "0d485d723387af45a290a23138f627a5205a4014",
+    "subject": "Fix legacy payload boot report transport",
+    "ancestorOfHead": true
+  },
+  "central": {
+    "launchCentral": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+    "launchCentralAncestorOfBaseline": true,
+    "updatedOriginGpuiRustRewrite": "c0494799ca754e0698c9bc2f3d90e82e104a957b",
+    "updatedCentralSubject": "Merge vm5 visual parity lanes",
+    "launchCentralAncestorOfUpdatedCentral": true,
+    "updatedCentralAncestorOfHead": true,
+    "mergeCommit": "638ae29c4f16e1e661b6ab54c6e679152c407dba"
+  },
+  "commits": [
+    "638ae29c4f16e1e661b6ab54c6e679152c407dba Merge central gpui rust rewrite c0494799 into wave23 validation",
+    "88b65ac954a8729324f052c5969a8692cf7d72e2 Close locale and stats usage popover residuals",
+    "9eb56d5cc8efdbdbd11986b93e695a562409271d Implement Host commands list endpoint",
+    "afe3ff014ab16d30c137e44079589fcc8fbaed3a memory: activate empty browser host entries natively",
+    "49176d58fdd29601db5feb24e7e599ac66457210 Fix GPUI double-Escape stop routing"
+  ],
+  "inputsIntegrated": {
+    "commands-list-endpoint-critical": {
+      "sourceBranch": "vm3rem23/commands-list-endpoint-critical",
+      "sourceHead": "d6dbab96111fe3afa9726e2e3f670618df088298",
+      "integratedAs": "9eb56d5cc8efdbdbd11986b93e695a562409271d",
+      "method": "cherry-pick"
+    },
+    "escape-cancel-identity-critical": {
+      "sourceBranch": "vm3rem23/escape-cancel-identity-critical",
+      "sourceHead": "c4bd9a54d46f05724210f9c3edff7f1e018d0f6c",
+      "integratedAs": "49176d58fdd29601db5feb24e7e599ac66457210",
+      "method": "cherry-pick"
+    },
+    "locale-stats-usage-residuals": {
+      "sourceBranch": "vm3rem23/locale-stats-usage-residuals",
+      "sourceHead": "e94f116cb04fb50259660788c11df9aa491b2a97",
+      "integratedAs": "88b65ac954a8729324f052c5969a8692cf7d72e2",
+      "method": "cherry-pick after merging its central parent c0494799ca754e0698c9bc2f3d90e82e104a957b"
+    },
+    "memory-node-residency-deep": {
+      "sourceBranch": "vm3rem23/memory-node-residency-deep",
+      "sourceHead": "40b457f23371f8444deec9368f93962648ecfd90",
+      "integratedAs": "afe3ff014ab16d30c137e44079589fcc8fbaed3a",
+      "method": "cherry-pick"
+    }
+  },
+  "conflictResolution": [
+    {
+      "file": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+      "resolution": "central c049 workspace menu pointer anchoring adopted inside the wave22 hover/menu-open action-strip ownership; duplicated pre-central action block removed so hover row display lifecycle remains owned only in active render state"
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "resolution": "wave22/wave23 escape capture, surface-close, running-turn identity, and cancellation routing retained; locale branch popover suppression cleanup integrated by routing first Escape through close_stats_popover_on_escape before cancellation"
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+      "resolution": "locale branch exact pointer-position suppression selected; it subsumes the earlier boolean same-click suppression while preserving oracle plain/dialog pill behavior"
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+      "resolution": "locale branch exact per-turn pointer-position suppression selected, with wave22 visual dialog parity retained (16px radius and 0.5px alias_border_l2 border)"
+    }
+  ],
+  "validation": {
+    "cargoFmtCheckAll": {
+      "command": "cd rust && cargo fmt --check --all",
+      "exitCode": 0,
+      "validatedAtHead": "49176d58fdd29601db5feb24e7e599ac66457210"
+    },
+    "gitDiffCheck": {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "validatedAtHead": "49176d58fdd29601db5feb24e7e599ac66457210"
+    },
+    "cargoCheck": {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh23-lane-wave23-integration-validation/rust/target-wave23-check CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "workingDirectory": "/Users/devin/dsh23-lane-wave23-integration-validation/rust",
+      "exitCode": 0,
+      "finished": "dev profile [unoptimized] target(s) in 43.83s",
+      "errors": 0,
+      "warningsObserved": true,
+      "warningNote": "dsh-gpui emitted 76 dead-code/unused warnings; cargo check completed successfully",
+      "temporaryTargetDeleted": true
+    },
+    "staticMarkers": {
+      "escapeCaptureRouting": "capture_key_down(cx.listener(Self::shortcut_key_down)) present; bubble on_key_down escape fallback absent; escape_close_surface_open and double escape matched trace present in rust/apps/dsh-gpui/src/main.rs",
+      "commandsListEndpoint": "commands/list routes present in rust/apps/dsh/src/desktop_remote.rs and rust/apps/web/src/backend.rs",
+      "memoryActivation": "browser-only empty Host entries activate natively in rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "localeSearchEmpty": "search.empty resolves in every locale and files view uses search.placeholder/search.empty rather than searchPlaceholder/searchEmpty",
+      "usagePopover": "usage_toggle_suppressions and CloseOutside pointer-position gestures present"
+    }
+  },
+  "netDiffFromBaseline": {
+    "files": 21,
+    "insertions": 1509,
+    "deletions": 421,
+    "nameStatusCommand": "git diff --name-status 0d485d723387af45a290a23138f627a5205a4014 HEAD"
+  },
+  "push": {
+    "attempted": true,
+    "succeeded": true,
+    "remote": "origin",
+    "remoteBranch": "vm3rem23/wave23-integration-validation",
+    "newRemoteBranch": true,
+    "force": false
+  },
+  "residuals": [
+    "No live GPUI runtime acceptance was run in this integration lane; double-Escape cancellation remains statically integrated but runtime-unproven, matching its input status.",
+    "StatsPills/Usage click behavior, localized file-search rendering, memory residency, and commands/list availability were not browser/runtime reverified after integration.",
+    "Input branches marked with residuals retain those residuals; this lane did not claim oracle file-tool composition, full oracle bash parity, or memory reduction acceptance.",
+    "cargo check passes but does not execute unit, snapshot, e2e, TLS/transport, WASM isolation, streaming/cancellation, or boot runtime tests."
+  ]
+}

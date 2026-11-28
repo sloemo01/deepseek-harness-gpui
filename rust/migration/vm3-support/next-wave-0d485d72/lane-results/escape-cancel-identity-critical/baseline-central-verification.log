@@ -1,0 +1,6 @@
+baseline_head=0d485d723387af45a290a23138f627a5205a4014
+central_ancestor_exit=0
+c049_input_workspace_delta:
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+rust/crates/client/ui-workspace/src/units/u165c/view.rs
+rust/crates/client/web/src/browser_app.rs

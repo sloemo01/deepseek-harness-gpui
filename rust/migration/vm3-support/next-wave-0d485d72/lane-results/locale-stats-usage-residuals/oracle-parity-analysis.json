@@ -1,0 +1,369 @@
+{
+  "lane": "locale-stats-usage-residuals",
+  "base": {
+    "central_head_at_lane_start": "c0494799ca754e0698c9bc2f3d90e82e104a957b",
+    "validation_baseline": "0d485d723387af45a290a23138f627a5205a4014",
+    "validation_baseline_ancestor_of_2caf49b0": false,
+    "stale_risk": "none for these files: worktree was created directly at current central c0494799c and central delta did not overlap the owned files"
+  },
+  "oracle_mechanical_comparison": {
+    "workspace_file_search": {
+      "canonical_keys": [
+        "search.placeholder",
+        "search.empty"
+      ],
+      "observed_defect": "Rust call sites used camel-case searchPlaceholder/searchEmpty; copy() intentionally falls back to the missing key, so raw searchEmpty was visible",
+      "oracle_line_hits": {
+        "'search.placeholder'": [
+          45,
+          105,
+          162,
+          219,
+          276,
+          333,
+          390,
+          447
+        ],
+        "'search.empty'": [
+          50,
+          110,
+          167,
+          224,
+          281,
+          338,
+          395,
+          452
+        ]
+      },
+      "implementation_line_hits": {
+        "search.placeholder": [
+          108
+        ],
+        "search.empty": [
+          148
+        ]
+      }
+    },
+    "stats_pills": {
+      "trigger": "detailed activity/usage pills are buttons; compact readings are PlainPill/noninteractive; detailed pills open one anchored dialog",
+      "dismissal": "oracle closes on Escape and capture-phase outside click/pointerdown, treating trigger root and portaled panel as inside",
+      "oracle_line_hits": {
+        "useDismissOnOutsidePointer": [
+          6,
+          33
+        ],
+        "document.addEventListener": [
+          46,
+          47
+        ],
+        "Escape": [
+          32,
+          37
+        ],
+        "PlainPill": [
+          182,
+          256,
+          262,
+          307
+        ],
+        "DialogPill": [
+          201,
+          265,
+          292,
+          313,
+          346
+        ],
+        "compact": [
+          46,
+          93,
+          95,
+          163,
+          256,
+          306
+        ],
+        "setOpen": [
+          206,
+          217
+        ]
+      },
+      "implementation_line_hits": {
+        "StatsPillToggleSuppression": [
+          553,
+          563,
+          626,
+          645
+        ],
+        "CloseOutside": [
+          606,
+          641,
+          778,
+          818,
+          1130,
+          1166
+        ],
+        "click_mouse_down_position": [
+          31,
+          881,
+          897
+        ],
+        "begin_pointer_sequence": [
+          569,
+          1127,
+          1144,
+          1163
+        ],
+        "outside_close_suppresses_only_the_same_click_sequence": [
+          1115
+        ],
+        "outside_close_does_not_suppress_sibling_activation": [
+          1156
+        ]
+      }
+    },
+    "turn_usage_panel": {
+      "trigger": "button with aria-haspopup dialog/aria-expanded; click toggles; panel is portaled role=dialog",
+      "dismissal": "Escape and outside pointerdown/click close; instances are independent per turn",
+      "oracle_line_hits": {
+        "useDismissOnOutsidePointer": [
+          6,
+          33
+        ],
+        "document.addEventListener": [
+          46,
+          47
+        ],
+        "Escape": [
+          32,
+          37
+        ],
+        "aria-haspopup": [
+          45
+        ],
+        "aria-expanded": [
+          46
+        ],
+        "setOpen": [
+          32,
+          47
+        ],
+        "createPortal": [
+          3,
+          52
+        ],
+        "role=\"dialog\"": [
+          56
+        ]
+      },
+      "implementation_line_hits": {
+        "TurnUsageGesture": [
+          130,
+          141,
+          151,
+          154,
+          168,
+          305,
+          325,
+          382,
+          393,
+          399
+        ],
+        "CloseOutside": [
+          137,
+          168,
+          325,
+          393,
+          427
+        ],
+        "click_mouse_down_position": [
+          16,
+          306
+        ],
+        "gpui::deferred(panel).with_priority(1)": [
+          332
+        ],
+        "outside_close_suppresses_only_the_same_trigger_click_sequence": [
+          374
+        ],
+        "independent_turn_usage_popovers_keep_independent_suppressions": [
+          418
+        ]
+      }
+    }
+  },
+  "prior_panel_click_classification": {
+    "classification": "harness coordinate/stale-geometry error, not proven implementation defect",
+    "facts": [
+      "prior runtime matrix already marked panel interaction unproven rather than defective",
+      "prior correct-position stats click opened the Session statistics panel (prior-stats-correct-hit-opened.png)",
+      "later relative clicks x=1235 y=953/984 were right of the visible StatsPills hitboxes (prior-stats-coordinate-miss.png)",
+      "turn usage click x=710 y=845 was stale/misaligned relative to actual usage-row geometry (prior-turn-usage-coordinate-miss.png)"
+    ],
+    "copied_screenshots": [
+      "prior-stats-correct-hit-opened.png",
+      "prior-stats-coordinate-miss.png",
+      "prior-turn-usage-coordinate-miss.png"
+    ]
+  },
+  "implemented_residuals": [
+    "correct dotted file-search locale call-site keys",
+    "global Escape closes composer stats and open turn usage popovers",
+    "outside pointer-down closes stats/usage popovers",
+    "capture/bubble same-pointer trigger reopening is suppressed using the ClickEvent original mouse-down position",
+    "next pointer sequence clears stale suppressions at the root capture listener before popover outside-close listeners run",
+    "turn usage panels retain independent per-turn open/suppression state"
+  ],
+  "implementation_line_hits": {
+    "sidebar view": {
+      "search.placeholder": [
+        108
+      ],
+      "search.empty": [
+        148
+      ]
+    },
+    "sidebar locale tests": {
+      "oracle_search_copy_keys_resolve_in_every_locale": [
+        995
+      ]
+    },
+    "stats reducer/render": {
+      "StatsPillToggleSuppression": [
+        553,
+        563,
+        626,
+        645
+      ],
+      "CloseOutside": [
+        606,
+        641,
+        778,
+        818,
+        1130,
+        1166
+      ],
+      "click_mouse_down_position": [
+        31,
+        881,
+        897
+      ],
+      "begin_pointer_sequence": [
+        569,
+        1127,
+        1144,
+        1163
+      ],
+      "outside_close_suppresses_only_the_same_click_sequence": [
+        1115
+      ],
+      "outside_close_does_not_suppress_sibling_activation": [
+        1156
+      ]
+    },
+    "usage reducer/render": {
+      "TurnUsageGesture": [
+        130,
+        141,
+        151,
+        154,
+        168,
+        305,
+        325,
+        382,
+        393,
+        399
+      ],
+      "CloseOutside": [
+        137,
+        168,
+        325,
+        393,
+        427
+      ],
+      "click_mouse_down_position": [
+        16,
+        306
+      ],
+      "gpui::deferred(panel).with_priority(1)": [
+        332
+      ],
+      "outside_close_suppresses_only_the_same_trigger_click_sequence": [
+        374
+      ],
+      "independent_turn_usage_popovers_keep_independent_suppressions": [
+        418
+      ]
+    },
+    "controls": {
+      "ClickRowCallback": [
+        18,
+        43
+      ],
+      "click_mouse_down_position": [
+        22
+      ],
+      "mouse_down_position": [
+        22,
+        34
+      ],
+      "action_control_with_click": [
+        40,
+        70
+      ]
+    },
+    "main shell wiring": {
+      "usage_toggle_suppressions": [
+        3196,
+        4539,
+        5712,
+        8419,
+        9579,
+        15809,
+        15818,
+        15959,
+        16087
+      ],
+      "close_stats_popover_on_escape": [
+        5700,
+        7458
+      ],
+      "begin_pointer_sequence": [
+        16086
+      ],
+      "apply_turn_usage_gesture": [
+        96,
+        15807
+      ],
+      "capture_any_mouse_down": [
+        16085
+      ]
+    }
+  },
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh23-lane-check-target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui",
+      "status": "pass",
+      "notes": "full native app typecheck; existing warnings only"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-chat --lib stats_pills::tests -- --nocapture",
+      "status": "pass",
+      "tests": "9 passed, 0 failed (filter includes existing stats pill projection/dialog tests plus new same-pointer suppression and sibling activation tests)"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-chat --lib u116b::usage::tests -- --nocapture",
+      "status": "pass",
+      "tests": "5 passed, 0 failed"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-sidebar-files --lib locales::tests -- --nocapture",
+      "status": "pass",
+      "tests": "3 passed, 0 failed"
+    },
+    {
+      "command": "git diff --check",
+      "status": "pass"
+    }
+  ],
+  "implementation_head": "e94f116cb04fb50259660788c11df9aa491b2a97",
+  "validation_file": "validation.json"
+}

@@ -1,0 +1,13 @@
+{
+  "lane": "locale-stats-usage-residuals",
+  "status": "completed",
+  "branch": "vm3rem23/locale-stats-usage-residuals",
+  "head": "e94f116cb04fb50259660788c11df9aa491b2a97",
+  "commits": ["e94f116cb04fb50259660788c11df9aa491b2a97 Close locale and stats usage popover residuals"],
+  "validation": "PASS: cargo check -p dsh-gpui with CARGO_INCREMENTAL=0/CARGO_PROFILE_DEV_DEBUG=0; PASS: cargo test -p dsh-client-ui-chat --lib stats_pills::tests (9 passed); PASS: cargo test -p dsh-client-ui-chat --lib u116b::usage::tests (5 passed); PASS: cargo test -p dsh-client-ui-sidebar-files --lib locales::tests (3 passed); PASS: git diff --check. Branch pushed to origin. Temporary target directories removed.",
+  "defects": [
+    "No fresh runtime relaunch was performed; prior runtime screenshots were used to classify the click failure as stale/harness-coordinate error, and new dismissal behavior is validated by reducer tests plus app typecheck/static wiring.",
+    "The supplied validation baseline 0d485d723387af45a290a23138f627a5205a4014 is not an ancestor of central 2caf49b03823b5c3c24e6bac5e76fb21bef83823; this lane was therefore based directly on current central c0494799ca754e0698c9bc2f3d90e82e104a957b, so no stale overlapping UI-crate evidence remains."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-0d485d72/lane-results/locale-stats-usage-residuals/ (oracle-parity-analysis.json, validation.json, prior-stats-correct-hit-opened.png, prior-stats-coordinate-miss.png, prior-turn-usage-coordinate-miss.png)"
+}

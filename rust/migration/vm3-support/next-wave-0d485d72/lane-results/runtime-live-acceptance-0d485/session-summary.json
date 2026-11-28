@@ -1,0 +1,176 @@
+{
+  "assistant_text_lengths": [
+    531,
+    9,
+    2
+  ],
+  "assistant_text_tail": [
+    "\n111\n112\n113\n114\n115\n116\n117\n118\n119\n120\n121\n122\n123\n124\n125\n126\n127\n128\n129\n130\n131\n132\n133\n134\n135\n136\n137\n138\n139\n140\n141\n142\n143\n144\n145\n146\n147\n148\n149\n150\n151\n152\n153\n154\n155\n156\n157\n158\n159\n160",
+    "TOOL_DONE",
+    "OK"
+  ],
+  "assistant_usage": [
+    {
+      "inputTokens": 378,
+      "outputTokens": 97,
+      "totalTokens": 475
+    },
+    {
+      "inputTokens": 1238,
+      "outputTokens": 95,
+      "totalTokens": 1333
+    },
+    {
+      "inputTokens": 1879,
+      "outputTokens": 573,
+      "totalTokens": 2452
+    },
+    {
+      "inputTokens": 2584,
+      "outputTokens": 77,
+      "totalTokens": 2661
+    },
+    {
+      "inputTokens": 2679,
+      "outputTokens": 51,
+      "totalTokens": 2730
+    },
+    {
+      "inputTokens": 2744,
+      "outputTokens": 18,
+      "totalTokens": 2762
+    }
+  ],
+  "cancel_events": [],
+  "cancel_events_present": false,
+  "decompressed_copy": "session.v4.jsonl",
+  "event_count": 58,
+  "event_counts": {
+    "agent/inbox/spliced": 10,
+    "assistant/message": 8,
+    "request/header": 1,
+    "session": 1,
+    "step/end": 8,
+    "step/start": 8,
+    "system/message": 1,
+    "tool/call": 3,
+    "tool/result": 3,
+    "turn/end": 5,
+    "turn/start": 5,
+    "user/message": 5
+  },
+  "reasoning_count": 8,
+  "reasoning_texts": [
+    "The user wants me to count from 1 to 200 with one number per line and no extra commentary. I can use a simple bash loop to do this.",
+    "The user asked me to count from 1 to 200 with one number per line and no extra commentary. The",
+    "The user wants me to count from 1 to 160 with one number per line and no extra commentary. I'll use a bash loop for this.",
+    "The user asked me to count from 1 to 160 with one number per line and no extra commentary. The bash command produced the output correctly. I've provided exactly what was requested.",
+    "The user wants me to count from 1 to 500 with one number per line and no extra commentary, but without using any tools. This means I need to output this directly in my response.\n\nHowever, outputting 500 lines of numbers would be extremely long and might hit token limits. Let",
+    "The user wants me to use the bash tool exactly once to run `printf TOOL_OK` and then reply exactly `TOOL_DONE`. This is a simple instruction.",
+    "The user asked me to use the bash tool exactly once to run printf TOOL_OK and then reply exactly TOOL_DONE. I've done the bash tool part, now I need to reply exactly TOOL_DONE.",
+    "The user wants me to say \"OK\". This is a simple request."
+  ],
+  "request_headers": [
+    {
+      "header": {
+        "config": {
+          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "provider": "nvidia-nim"
+        },
+        "tools": [
+          {
+            "description": "Run a bash command in the shell and return its output.",
+            "name": "bash",
+            "parameters": {
+              "properties": {
+                "command": {
+                  "description": "The bash command to execute.",
+                  "type": "string"
+                },
+                "description": {
+                  "description": "Clear, concise description of what this command does in active voice, 5-10 words.",
+                  "type": "string"
+                },
+                "timeoutMs": {
+                  "description": "Timeout in milliseconds.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "description",
+                "command"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "reason": "initial"
+    }
+  ],
+  "source": "profiles/desktop/desktop-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-085f7723-87cc-494e-ae7e-267885c07934/session.v4.jsonl.zstd",
+  "stop_trace_events": [],
+  "stream_chunk_event_count": 10,
+  "tool_event_count": 6,
+  "tool_events": [
+    {
+      "data": {
+        "name": "bash"
+      },
+      "time": 1795909473195,
+      "type": "tool/call"
+    },
+    {
+      "data": {},
+      "time": 1795909473217,
+      "type": "tool/result"
+    },
+    {
+      "data": {
+        "name": "bash"
+      },
+      "time": 1795909511804,
+      "type": "tool/call"
+    },
+    {
+      "data": {},
+      "time": 1795909513175,
+      "type": "tool/result"
+    },
+    {
+      "data": {
+        "name": "bash"
+      },
+      "time": 1795909598216,
+      "type": "tool/call"
+    },
+    {
+      "data": {},
+      "time": 1795909598760,
+      "type": "tool/result"
+    }
+  ],
+  "turn_end_reasons": [
+    {
+      "kind": "aborted",
+      "reason": {
+        "kind": "user"
+      }
+    },
+    {
+      "kind": "completed"
+    },
+    {
+      "kind": "aborted",
+      "reason": {
+        "kind": "user"
+      }
+    },
+    {
+      "kind": "completed"
+    },
+    {
+      "kind": "completed"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lane": "commands-list-endpoint-critical",
+  "status": "implemented-validated-pushed-with-residuals",
+  "branch": "vm3rem23/commands-list-endpoint-critical",
+  "head": "d6dbab96111fe3afa9726e2e3f670618df088298",
+  "commits": [
+    "d6dbab96111fe3afa9726e2e3f670618df088298 Implement Host commands list endpoint"
+  ],
+  "validation": "PASS: cargo test -p dsh-app-web commands_dispatcher_lists_oracle_catalog_for_resolved_session (exact six-command oracle catalog; missing agentId => gateway/arguments-invalid; unknown session => session/not-found). PASS: cargo check -p dsh --quiet. PASS: cargo check -p dsh --tests --quiet. PASS: cargo test -p dsh desktop_remote_commands_list_resolves_through_host_unary (POST /api/commands/list returned HTTP 200/ok=true and exact names compact/export/feedback/goal/permission/plan). PASS: cargo fmt --all --check. Temporary /tmp/dsh23-lane-target deleted; evidence JSON parses. An initial host-test build hit No space left on device; recovered by deleting the temporary target and rerunning with CARGO_INCREMENTAL=0, debug=0, codegen-units=256.",
+  "defects": [
+    "commands/execute remains absent; this lane intentionally implemented discovery/catalog only, so execution lanes still own real command handlers and command execution composition.",
+    "goal/plan/compact are oracle-scoped preset contributions, but Rust preset/command plugin scoped recomposition is not present in BrowserBackend; this lane installs the standard first-party catalog globally, so minimal/custom preset visibility is not oracle-complete.",
+    "The Typert parameter codec remains migration-wide SrcJson rather than a generated strict codec; non-string agentId values reach lookup resolution instead of generated-type input validation.",
+    "Catalog registrations use deliberately failing placeholder handlers because execution is out of scope; they are unreachable through commands/list but must be replaced by the owning command-execution lanes before exposing commands/execute."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-0d485d72/lane-results/commands-list-endpoint-critical/evidence.json"
+}

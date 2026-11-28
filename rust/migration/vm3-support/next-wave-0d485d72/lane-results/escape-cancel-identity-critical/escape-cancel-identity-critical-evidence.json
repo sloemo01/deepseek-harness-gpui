@@ -1,0 +1,122 @@
+{
+  "baseline": "0d485d723387af45a290a23138f627a5205a4014",
+  "branch": "vm3rem23/escape-cancel-identity-critical",
+  "central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+  "central_verification": {
+    "c049_inspection": "c049 input/workspace delta contains InputBar artwork/size changes, workspace menu/hover positioning, and browser draft-row/session creation changes. No Escape, capture-key, focus-routing, cancellation, or main.rs keyboard-dispatch change was present; the lane branch was not merged forward and remains based on 0d485d72, so later c049 integration is a stale-risk only.",
+    "central_is_ancestor_of_baseline": true,
+    "log": "baseline-central-verification.log"
+  },
+  "changes": [
+    {
+      "lines": "915-922, 3204-3205, 4557-4563, 5797-5803",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "summary": "Host shortcuts.stopSequenceMs is read through the synced settings namespace with schema bounds/default and stored in an atomic consumed by StopSequence on each press."
+    },
+    {
+      "lines": "7554-7703",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "summary": "Escape capture routing now preserves oracle surface ownership: open shell menus/drawers close before arming cancellation; terminal Escape resets the stop sequence without consumption; target resolution/press tracing and backend cancellation handoff remain intact."
+    },
+    {
+      "lines": "16882-16959",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "summary": "Startup keymap is extracted with Escape deliberately absent, removing the action that preempted capture routing; CloseDrawer remains an action for explicit dispatch and close-drawer fallback remains in escape_key_down."
+    },
+    {
+      "lines": "18414-18444",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "summary": "Focused regression tests cover configured interval bounds/default and assert no startup key binding contains escape."
+    }
+  ],
+  "commits": [
+    "c4bd9a54d46f05724210f9c3edff7f1e018d0f6c"
+  ],
+  "defects": [
+    "No new live-runtime double-Escape cancellation probe was run: the baseline binary was deleted and shared disk fell as low as about 3.7 GiB during concurrent lane work, so a full dsh-gpui link/build was intentionally avoided under the no-broad-build constraint. Runtime closure still requires DSH_TRACE_STOP=1 set before launch and a session-log check for turn/end aborted/user.",
+    "The two new main.rs regression tests were typechecked through cargo check --tests but not executed because linking the full GPUI test binary was unsafe under the shared-disk constraint; the standalone stop_sequence tests were executed and passed.",
+    "uiSession.pendingInteractions suppression/invalidation is not composed in the production GPUI shell; oracle approval/question pending interactions therefore remain a stop-shortcut parity gap.",
+    "Exact DOM occurrence/region/defaultPrevented identity cannot be represented literally in GPUI. Shell surfaces and terminal pass-through are explicit approximations; composer slash-menu default-prevention is not fully modeled.",
+    "Branch is based on wave22 validation head 0d485d72 and does not merge post-launch central c049; inspection found no keyboard-routing conflict, but integration remains required.",
+    "Other wave22 critical/major residuals (commands/list 404, memory residency, raw searchEmpty, stats/usage click coordinates, oracle file-tool composition) are outside this lane and unchanged."
+  ],
+  "evidence": "Machine-readable evidence and logs: /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-0d485d72/lane-results/escape-cancel-identity-critical/escape-cancel-identity-critical-evidence.json; root cause: startup Escape keybinding invoked CloseDrawer as a gpui action before key listeners, so escape_key_down never ran. Removed keybinding, preserved close surfaces, terminal pass-through, stop click path, and synced stopSequenceMs.",
+  "evidence_files": [
+    "baseline-central-verification.log",
+    "cargo-check-final.exitcode",
+    "cargo-check-final.log",
+    "cargo-check-tests-final.exitcode",
+    "cargo-check-tests-final.log",
+    "cargo-check-tests.exitcode",
+    "cargo-check-tests.log",
+    "cargo-check.exitcode",
+    "cargo-check.log",
+    "escape-cancel-identity-critical-evidence.json",
+    "git-commit.exitcode",
+    "git-commit.log",
+    "git-push.exitcode",
+    "git-push.log",
+    "static-validation.exitcode",
+    "static-validation.log",
+    "stop-sequence-rustc-test.exitcode",
+    "stop-sequence-rustc-test.log"
+  ],
+  "generated_at_epoch": 1795907769,
+  "head": "c4bd9a54d46f05724210f9c3edff7f1e018d0f6c",
+  "lane": "escape-cancel-identity-critical",
+  "oracle_comparison": {
+    "apply_ts": "packages/client/ui-conversation/src/client/apply.ts lines 286-291 installs installStopShortcut as fixed input and registers response.stop as Esc Esc; cancellation calls scopedConversation(sessionId).cancel().",
+    "not_closed": "uiSession.pendingInteractions and exact DOM occurrence/region/defaultPrevented identity remain residuals because the production GPUI shell does not compose the ui-session pending-interaction service or DOM target chain.",
+    "rust_mapping": "Rust retains capture routing, session/turn/session-generation/region identity, fresh target resolution, reset on ineligible input, and backend cancel dispatch. Host shortcuts.stopSequenceMs is now synchronized into the interval closure. GPUI has no DOM Element or defaultPrevented object; shell menu/dialog ownership is represented explicitly and terminal Escape is left unconsumed.",
+    "stop_sequence_ts": "stop-sequence.ts lines 38-51 clears the prior press before either cancel or re-arming, requires session/turn/generation/region identity equality within the current interval, and rereads interval for each first press.",
+    "stop_shortcut_ts": "stop-shortcut.ts lines 34-56 reject repeat/composition/defaultPrevented/modifiers/modal/terminal/non-conversation/approval iframe/xterm/inert targets, resolve session binding plus open turn freshly, consume eligible input, and press StopSequence with sessionId/turn/binding identity/region identity."
+  },
+  "push": {
+    "attempted": true,
+    "branch": "vm3rem23/escape-cancel-identity-critical",
+    "exit": 0,
+    "log": "git-push.log"
+  },
+  "residuals": [
+    "No new live-runtime double-Escape cancellation probe was run: the baseline binary was deleted and shared disk fell as low as about 3.7 GiB during concurrent lane work, so a full dsh-gpui link/build was intentionally avoided under the no-broad-build constraint. Runtime closure still requires DSH_TRACE_STOP=1 set before launch and a session-log check for turn/end aborted/user.",
+    "The two new main.rs regression tests were typechecked through cargo check --tests but not executed because linking the full GPUI test binary was unsafe under the shared-disk constraint; the standalone stop_sequence tests were executed and passed.",
+    "uiSession.pendingInteractions suppression/invalidation is not composed in the production GPUI shell; oracle approval/question pending interactions therefore remain a stop-shortcut parity gap.",
+    "Exact DOM occurrence/region/defaultPrevented identity cannot be represented literally in GPUI. Shell surfaces and terminal pass-through are explicit approximations; composer slash-menu default-prevention is not fully modeled.",
+    "Branch is based on wave22 validation head 0d485d72 and does not merge post-launch central c049; inspection found no keyboard-routing conflict, but integration remains required.",
+    "Other wave22 critical/major residuals (commands/list 404, memory residency, raw searchEmpty, stats/usage click coordinates, oracle file-tool composition) are outside this lane and unchanged."
+  ],
+  "root_cause": {
+    "defect": "The startup keymap bound plain Escape to CloseDrawer with no context. gpui dispatches matching key bindings before key-event listeners; bubble action listeners set propagate_event=false by default. CloseDrawer is installed on the shell root, so every unmodified Escape was consumed as an action before capture_key_down/escape_key_down could run. Thus no stop press, sequence match, or cancellation request was ever emitted, while Stop click bypassed keyboard routing and worked.",
+    "gpui_evidence": [
+      {
+        "fact": "match_result.bindings dispatch actions before finish_dispatch_key_event",
+        "lines": "3834-3848",
+        "path": "gpui-0.2.2/src/window.rs"
+      },
+      {
+        "fact": "finish_dispatch_key_event is where key down/up listeners run",
+        "lines": "3852-3859",
+        "path": "gpui-0.2.2/src/window.rs"
+      },
+      {
+        "fact": "bubble action listeners stop propagation by default",
+        "line": 4056,
+        "path": "gpui-0.2.2/src/window.rs"
+      }
+    ],
+    "removed_preexisting_source": "rust/apps/dsh-gpui/src/main.rs formerly contained KeyBinding::new(\"escape\", CloseDrawer, None) in the startup keymap."
+  },
+  "runtime_artifact_analysis": {
+    "trace_gap": "targeted_validation.py lines 4-6 calls spawn before setting DSH_TRACE_STOP and comments that the environment cannot retroactively apply; targeted runtime stderr/stdout logs consequently contain no escape/stop trace lines.",
+    "wave21_static_instrumentation": "next-wave-b22f89a8 native-shell-critical-defects evidence reported capture routing and turn retention were instrumented but backend acceptance runtime-unproven.",
+    "wave22_first_turn": "session-first-turn-summary.json: turn 1 ended kind=completed, cancel_events=[] after Escape key presses at runtime-driver actions t=1795905985.305 and t=1795905985.576.",
+    "wave22_second_turn_stop_click": "session-first-turn-summary.json: turn 2 ended kind=aborted reason kind=user after composer Stop click, proving backend cancel dispatch and session cancellation path can work."
+  },
+  "status": "complete-statically-validated-runtime-unproven",
+  "target_cleanup": {
+    "deleted": true,
+    "path": "/Users/devin/dsh23-lane-escape-target"
+  },
+  "validation": "PASS: rustc stop_sequence tests 3/3; cargo check -p dsh-gpui exit 0; final cargo check -p dsh-gpui --tests exit 0; static validation all true; cargo fmt; git diff --check. Temporary target deleted. Runtime cancellation not rerun because full link/build was unsafe on shared disk.",
+  "worktree": "/Users/devin/dsh23-lane-escape-cancel-identity-critical"
+}

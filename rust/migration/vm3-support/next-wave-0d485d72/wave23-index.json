@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-11-28T23:55:04.239081+00:00",
+  "workflow": "wfr-de21d35d011f4b24832e42d100232058",
+  "baseline": "0d485d723387af45a290a23138f627a5205a4014",
+  "central": "c0494799c",
+  "integration_branch": "vm3rem23/wave23-integration-validation",
+  "integration_head": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "lane_heads": {
+    "escape-cancel-identity-critical": "c4bd9a54d46f05724210f9c3edff7f1e018d0f6c",
+    "commands-list-endpoint-critical": "d6dbab96111fe3afa9726e2e3f670618df088298",
+    "memory-node-residency-deep": "40b457f23371f8444deec9368f93962648ecfd90",
+    "locale-stats-usage-residuals": "e94f116cb04fb50259660788c11df9aa491b2a97"
+  },
+  "runtime_pass": [
+    "startup/relaunch/hover no paint abort",
+    "exact square Stop",
+    "double-Escape cancel visible Stopped and aborted/user",
+    "Stop click regression",
+    "slash catalog no 404/populated",
+    "streaming/reasoning/autoscroll",
+    "StatsPills click",
+    "TurnUsagePanel click",
+    "terminal lifecycle",
+    "settings permission catalog/theme",
+    "localized workspace file No matches",
+    "durable bash tool/call+result"
+  ],
+  "remaining_major": [
+    "memory 302.0 base, 300.281 relaunch, 321.156 after first, 324.891 final MiB; legacy Node 117-134MiB",
+    "oracle file tools absent from production desktop command plane",
+    "built-in bash lacks full oracle shell/background lifecycle parity"
+  ]
+}

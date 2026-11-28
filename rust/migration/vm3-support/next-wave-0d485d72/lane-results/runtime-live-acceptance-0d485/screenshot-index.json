@@ -1,0 +1,217 @@
+[
+  {
+    "file": "01-initial-connecting.png",
+    "bytes": 1406857,
+    "sha256": "c2635a56312567cfbb2123a6bf2f506026db13f10dec1c2b47b8b32db8e061f0"
+  },
+  {
+    "file": "01-relaunch-connecting.png",
+    "bytes": 1406659,
+    "sha256": "0f99f0d5168542932a9709211f1462d3214aa67b118d4c9904b03d126ec287f5"
+  },
+  {
+    "file": "02-initial-ready.png",
+    "bytes": 1408430,
+    "sha256": "0425b875e0995e5450afb41e5df793dab6232283d8eb73456a4007bae155125c"
+  },
+  {
+    "file": "02-relaunch-ready.png",
+    "bytes": 1408231,
+    "sha256": "6465212185b0cfb7707cdaa17236e263b2076630bd19da7df5101c5a99056d9f"
+  },
+  {
+    "file": "03-hover-workspace-rows.png",
+    "bytes": 1412561,
+    "sha256": "139c20f79de46e2f8c38945535d48eaf426659582ed3e699910f3a3ad7fe2811"
+  },
+  {
+    "file": "04-sidebar-workspace-search-empty.png",
+    "bytes": 1410724,
+    "sha256": "135db9ef7b7796c46f7e9a2de81f53da32ed780916c33c85b65c0f424227e9ae"
+  },
+  {
+    "file": "05-sidebar-workspace-search-query.png",
+    "bytes": 1409767,
+    "sha256": "3ec95b34e7b96eb3f518be1682f0666668bd2f744b6e526c6b8e99485164fa89"
+  },
+  {
+    "file": "06-slash-catalog.png",
+    "bytes": 1431945,
+    "sha256": "c9e188042d973408739b003e6758ac70d79710446a5c397269d45b74abc7b102"
+  },
+  {
+    "file": "10-turn1-running.png",
+    "bytes": 1408873,
+    "sha256": "ab584403bc2adff89f38b0904acc414d8b4fb2504101682f4f2063e2b88b0312"
+  },
+  {
+    "file": "11-turn1-streaming.png",
+    "bytes": 1431570,
+    "sha256": "0aa37ec14adaf8dbb1569f29354b71b360c1a43a689f5cdad590172740cfc041"
+  },
+  {
+    "file": "12-turn1-after-double-escape-800ms.png",
+    "bytes": 1412184,
+    "sha256": "8dd2b0e0c75c81fd4143279eb4f2475132156bdfef45f110ba2fd0d14b6003b1"
+  },
+  {
+    "file": "13-turn1-stopped-state.png",
+    "bytes": 1412245,
+    "sha256": "b5bccc6f62d75c48e9e57ad8fb6277515ead10c50509fe1832f87d710b829792"
+  },
+  {
+    "file": "16-stopclick-running.png",
+    "bytes": 1434466,
+    "sha256": "ba80468bf08a9c289735d48fb96f8518d6138204dff104e9b5cdc0f545fcd906"
+  },
+  {
+    "file": "17-stopclick-after-click-800ms.png",
+    "bytes": 1422439,
+    "sha256": "c567e3393ceea460263ecec7b2cc6035da6957d7771b3b432f969f5d4abc0291"
+  },
+  {
+    "file": "18-stopclick-stopped-state.png",
+    "bytes": 1422439,
+    "sha256": "c567e3393ceea460263ecec7b2cc6035da6957d7771b3b432f969f5d4abc0291"
+  },
+  {
+    "file": "19-tool-turn-3s.png",
+    "bytes": 1435879,
+    "sha256": "df6b358213df22f83f68b45285f49c94fe52477f93de6ec1239fcd386b2109ae"
+  },
+  {
+    "file": "20-tool-turn-7s.png",
+    "bytes": 1435879,
+    "sha256": "df6b358213df22f83f68b45285f49c94fe52477f93de6ec1239fcd386b2109ae"
+  },
+  {
+    "file": "21-tool-turn-13s.png",
+    "bytes": 1435879,
+    "sha256": "df6b358213df22f83f68b45285f49c94fe52477f93de6ec1239fcd386b2109ae"
+  },
+  {
+    "file": "22-simple-turn-complete.png",
+    "bytes": 1432755,
+    "sha256": "c6f724c5c6a942e3a5ba796fe0fdcb7219f273634ddda589921e22a99de97b17"
+  },
+  {
+    "file": "23-stats-pills-panel.png",
+    "bytes": 1452038,
+    "sha256": "a922675e0731b6ca29f4c208ab572449b202bde93350c735df9c60744c0e567e"
+  },
+  {
+    "file": "24-turn-usage-panel.png",
+    "bytes": 1451370,
+    "sha256": "4b0d8537c8c8679be6dc6de5c75046fea5f9e348f75ab675f54dc9adbae0ef90"
+  },
+  {
+    "file": "25-terminal-created.png",
+    "bytes": 1434210,
+    "sha256": "3528088623b594316e91407379de254ffae9f35d8ea5442f7d7b1acdbe315b07"
+  },
+  {
+    "file": "26-terminal-input-output.png",
+    "bytes": 1441399,
+    "sha256": "f45d545bac5a0a15517c463dcdc627b108d99374e027567d8482a4d9f91cfbd3"
+  },
+  {
+    "file": "27-terminal-after-close.png",
+    "bytes": 1468166,
+    "sha256": "652a3326d23d0787642465e5cfaffdbe7d419ca96c95408b14fd13bbf1cdc116"
+  },
+  {
+    "file": "28-workspace-files-panel.png",
+    "bytes": 1446339,
+    "sha256": "6a88690c103e91587e3fefd51a2cbc1555653784648aa02ec1b012cfc30d5826"
+  },
+  {
+    "file": "29-workspace-files-search-empty.png",
+    "bytes": 1448235,
+    "sha256": "a00616f70104ca6bfb2ea82e5c28a6d8c8bb31c43e5406c51aefcada3e98fd4a"
+  },
+  {
+    "file": "30-settings-open-permission-catalog.png",
+    "bytes": 1460332,
+    "sha256": "a29cceb59613d0159bbd6e0c0e16a0381293605cae83071490c0575be96bd06e"
+  },
+  {
+    "file": "31-settings-dark.png",
+    "bytes": 1424910,
+    "sha256": "ce24b594b3ad459017e6eacf372dde15fb373404268bb0e0c38fe651224e65b7"
+  },
+  {
+    "file": "32-settings-system-roundtrip.png",
+    "bytes": 1461248,
+    "sha256": "f83ddc43d591a9330a8feb36ccdee9e32fa772affe7b35bb7b72a1f79459e7f7"
+  },
+  {
+    "file": "33-settings-closed.png",
+    "bytes": 1448291,
+    "sha256": "9c399f0b756780118116388cbcfbcca1754271eb1e8373dd1f925192c25de17a"
+  },
+  {
+    "file": "34-final-screen-after-quit.png",
+    "bytes": 2052998,
+    "sha256": "9f0a0471f8477eabac362792fd95df3d8a217e3329f70351cdbb73362252be0b"
+  },
+  {
+    "file": "40-stopclick-fast-after-click.png",
+    "bytes": 1426753,
+    "sha256": "45b075b7652b434759a7359d172e2a2c9f52e28cdd7fb248b9b39f9027849390"
+  },
+  {
+    "file": "41-stopclick-fast-stopped-state.png",
+    "bytes": 1426835,
+    "sha256": "43d33b39b4fbf7c402909a80ac30b5f355a1b478b0f39317aa3a45e59ae5b52f"
+  },
+  {
+    "file": "zoom-04-sidebar-workspace-search-placeholder.png",
+    "bytes": 15455,
+    "sha256": "5377b26e9d785e795e8b40ba1c5df080b395eb0714f67786fe26d6b1bf35c0b4"
+  },
+  {
+    "file": "zoom-06-slash-catalog.png",
+    "bytes": 14046,
+    "sha256": "c15583916a4f2167716c8a157a58d4e5abcca0c76bf364ff6f13e74d18d3f9fe"
+  },
+  {
+    "file": "zoom-10-composer-stop.png",
+    "bytes": 16069,
+    "sha256": "e09ef9f1761912c17acfbe8e0f5579b86364582b0ac5cb26625d397d3b31127e"
+  },
+  {
+    "file": "zoom-11-composer-stop.png",
+    "bytes": 16069,
+    "sha256": "e09ef9f1761912c17acfbe8e0f5579b86364582b0ac5cb26625d397d3b31127e"
+  },
+  {
+    "file": "zoom-13-session-title.png",
+    "bytes": 7888,
+    "sha256": "97cbcf796e1c7038d3542d096b77250752524cac4c0edd9e0e95a13cc618ad18"
+  },
+  {
+    "file": "zoom-16-stopclick-button-before.png",
+    "bytes": 6187,
+    "sha256": "f6fbc91955796f721a027cbda60f8e1c9bbcf23aa7741dce633dc9a911030276"
+  },
+  {
+    "file": "zoom-17-stopclick-button-after.png",
+    "bytes": 6187,
+    "sha256": "f6fbc91955796f721a027cbda60f8e1c9bbcf23aa7741dce633dc9a911030276"
+  },
+  {
+    "file": "zoom-28-workspace-search-placeholder.png",
+    "bytes": 24671,
+    "sha256": "72c7358d6741f2f525195aaac5dc20e81eb71d6a29950f926030e54ff3d944f3"
+  },
+  {
+    "file": "zoom-29-workspace-search-empty.png",
+    "bytes": 29977,
+    "sha256": "47dd2cab497b233fa93c3bb61ac260ac9de43a86ce3a6065eded10713052c353"
+  },
+  {
+    "file": "zoom-30-settings-permission-catalog.png",
+    "bytes": 45773,
+    "sha256": "0e2dfa4da2820f51ca35bf86e2dd13508f72ea2e732059c2101291b87d26a618"
+  }
+]

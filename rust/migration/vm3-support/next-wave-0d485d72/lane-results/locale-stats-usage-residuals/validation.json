@@ -1,0 +1,45 @@
+{
+  "lane": "locale-stats-usage-residuals",
+  "head": "e94f116cb04fb50259660788c11df9aa491b2a97",
+  "branch": "vm3rem23/locale-stats-usage-residuals",
+  "pushed": true,
+  "base": "c0494799ca754e0698c9bc2f3d90e82e104a957b",
+  "commands": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh23-lane-check-target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui",
+      "status": "pass",
+      "notes": "full native app typecheck; existing warnings only"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-chat --lib stats_pills::tests -- --nocapture",
+      "status": "pass",
+      "tests": "9 passed, 0 failed (filter includes existing stats pill projection/dialog tests plus new same-pointer suppression and sibling activation tests)"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-chat --lib u116b::usage::tests -- --nocapture",
+      "status": "pass",
+      "tests": "5 passed, 0 failed"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-sidebar-files --lib locales::tests -- --nocapture",
+      "status": "pass",
+      "tests": "3 passed, 0 failed"
+    },
+    {
+      "command": "git diff --check",
+      "status": "pass"
+    }
+  ],
+  "infrastructure": {
+    "temporary_target_removed": true,
+    "first_test_attempt": "failed before crate tests because shared disk reached 0 bytes; target deleted, then rerun with incremental disabled passed",
+    "no_runtime_relaunch": "not run; coordinate evidence is prior runtime plus reducer/static implementation checks"
+  },
+  "artifacts": [
+    "oracle-parity-analysis.json",
+    "prior-stats-coordinate-miss.png",
+    "prior-stats-correct-hit-opened.png",
+    "prior-turn-usage-coordinate-miss.png",
+    "validation.json"
+  ]
+}

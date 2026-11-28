@@ -1,0 +1,651 @@
+{
+  "oracle": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rowCount": 43,
+  "rows": [
+    {
+      "package": "@deepseek-ai/dsh-client-ui-action-cards",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-action-cards/src/index.ts",
+      "sha256": "b6f502fa3110bb88bd34c74331b674c18b11515871e05bd9c5234d2d107a6e05",
+      "bytes": 182,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Browser registration is discovered through the package client declaration. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-agent-preset",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-agent-preset/src/index.ts",
+      "sha256": "aaebafa4968de2822986a600a280cb775a51918ab44804a44c3f75158b951472",
+      "bytes": 381,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-agent-team",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-agent-team/src/index.ts",
+      "sha256": "1eff6fe14f46d1807a21f73ee698ecd73407b27c3d84edbaec9697bd56ce94df",
+      "bytes": 194,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Pure host half for the browser-discovered Agent Teams UI plugin. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-approval",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/index.ts",
+      "sha256": "2902be0eecd4ea5ffd63ec4be2df7516b6854db27717f8a418325bdea27ff3a0",
+      "bytes": 156,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Browser-only approval presentation plugin; the Host capability is composed independently. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-attachment",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/index.ts",
+      "sha256": "782dfd5548044b278089167bb643910aa455b07b1a42ad2d89e324e3abdd6d59",
+      "bytes": 183,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host half of the browser-only attachment presentation plugin. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-brand-official",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-brand-official/src/index.ts",
+      "sha256": "3fd1b0ddc727ad73d7ef1a6d85a24f2e45f63231eb5cdac196179715a22a2f2c",
+      "bytes": 275,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-commands",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/index.ts",
+      "sha256": "4736c026a1afc5ead8ce08e31e1b2c232914ec14fb49f1746ab9901b2afb4c03",
+      "bytes": 448,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-creation-recommendations",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-creation-recommendations/src/index.ts",
+      "sha256": "b6f502fa3110bb88bd34c74331b674c18b11515871e05bd9c5234d2d107a6e05",
+      "bytes": 182,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Browser registration is discovered through the package client declaration. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-entry-customization",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-entry-customization/src/index.ts",
+      "sha256": "167bca7e457bc78890716cb7e1275f49b6677d3fe3c64f6c7938172fd7846d4c",
+      "bytes": 99,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host companion for the browser entry-customization plugin. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-file-actions",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-file-actions/src/index.ts",
+      "sha256": "c6078f1ab32014ebee12f66872da9460c33651207abb7adff234a67b2ac423cd",
+      "bytes": 131,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** File actions are supplied by the Client and its native adapter. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-file-drag",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-file-drag/src/index.ts",
+      "sha256": "7f3e8d172930a5e4006daecfdce25b217b8a1ecf8b4c32ff694eeb14b04a9300",
+      "bytes": 183,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host Loader entry; file dragging executes in the browser and desktop shell. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-goal",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-goal/src/index.ts",
+      "sha256": "a466debeeed6c396015f0d34ec4918d5779d1515c65eaa796a6aaab520275b73",
+      "bytes": 363,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-input-trigger",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-input-trigger/src/index.ts",
+      "sha256": "b99f9c5bd8de51f6b3fec094805bb3d6957409eb72d0e1ed39f34f5fc40d3f78",
+      "bytes": 369,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-jobs",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-jobs/src/index.ts",
+      "sha256": "7d497e3a9f56152ad05ef537e332022039d7fd6d3f608b5f1585393dd1e7d4e4",
+      "bytes": 338,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-layout",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-layout/src/index.ts",
+      "sha256": "579c166c646d432c5af50832528acba79af0d2917bd67051f73ef3b80dd49637",
+      "bytes": 134,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host loader entry for the browser-only layout plugin. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-message-feedback",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-message-feedback/src/index.ts",
+      "sha256": "9c903823e0b9f0468a8e38010a615269b5346446706b09cafe10c8197d68759d",
+      "bytes": 375,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-model-selection",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/index.ts",
+      "sha256": "4a27dae71056521f33897160de6cf497bb5949bda12f37ea485fb7a5e54d48ff",
+      "bytes": 366,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-open-in-app",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-open-in-app/src/index.ts",
+      "sha256": "34e08b62795c8c679a0bf085a3dabdcf051dafd1820055a6b61d566f782d0443",
+      "bytes": 441,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-permission-presets",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-permission-presets/src/index.ts",
+      "sha256": "62c411f3dd9418d11b13c520158c7e18c8dfe1543790ba53632b6de845ea5c33",
+      "bytes": 419,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-plan",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-plan/src/index.ts",
+      "sha256": "5546ddce371e6b7b9b9c3afb9535d61650ad9f03f1b5cf6579dc4564ba30c58a",
+      "bytes": 541,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-plugin-recommendations",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-plugin-recommendations/src/index.ts",
+      "sha256": "b6f502fa3110bb88bd34c74331b674c18b11515871e05bd9c5234d2d107a6e05",
+      "bytes": 182,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Browser registration is discovered through the package client declaration. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-reference",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-reference/src/index.ts",
+      "sha256": "445113dde5c46c2d726282db23f35e350ab9f567b97c166f00fe7ef34d41b939",
+      "bytes": 374,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-renderer",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-renderer/src/index.ts",
+      "sha256": "650c95e1bff0cfdd2c00e4eaa29e5cb1d9103845500c3d244c04603a3b6bd2f6",
+      "bytes": 132,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host loader entry for the browser-only UI renderer. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-schedule",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-schedule/src/index.ts",
+      "sha256": "3551b7d7821a35c5a8d52babcf1d2261554580b3614d1316942b8e1e5b7fb2d1",
+      "bytes": 271,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-secret-mask",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-secret-mask/src/index.ts",
+      "sha256": "df1f6a28b76d5ba8fc7d2c67de35f56e111aa65e29ddee6a6bb4d37682ae23fd",
+      "bytes": 379,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-session",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-session/src/index.ts",
+      "sha256": "4246e39c1e91f185aa34921a860ce6721d4edd37644d94c05c878c0c1f33f252",
+      "bytes": 139,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host loader entry for the browser-only Session UI adapter. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-session-panel",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-session-panel/src/index.ts",
+      "sha256": "248cab9bdd84179d1563fbdd46522ee3c83a081cd4bb56cb6a3f9a29cd1f49b7",
+      "bytes": 341,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-settings-agent-loop",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-agent-loop/src/index.ts",
+      "sha256": "3aef8765331ffb9b59a557c35ae8e87530e90739bd4a3aa958ac6965f9db9b63",
+      "bytes": 490,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-settings-session-log",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-session-log/src/index.ts",
+      "sha256": "b0a0ad4f9858e90b644ce29b668990b35a036c4ce81184502d6118b2dfc7498e",
+      "bytes": 149,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Browser companion for the Session-log upload preference. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-settings-shell",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-shell/src/index.ts",
+      "sha256": "2d6dc5086b4432199699341c8282f7f8c4ed1c5f311e0ec710cf2a2d74a7a5c5",
+      "bytes": 484,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-settings-subagent",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-subagent/src/index.ts",
+      "sha256": "bd6d7aa7a2b9993e02022cdd3546056c136371c56c0c7622af6b4dcdc598efcf",
+      "bytes": 530,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-settings-web-search",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-web-search/src/index.ts",
+      "sha256": "81f48d6f021cb64c7aa113d56096c44f80caf85435f4210aaaec5a722a64cbbb",
+      "bytes": 534,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-shortcuts",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-shortcuts/src/index.ts",
+      "sha256": "110ec26291f5011db7094277ca3d00349922a805fdcaf87aa76c0b214b26b079",
+      "bytes": 173,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host Loader entry; keyboard commands execute in the browser half. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-sidebar",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar/src/index.ts",
+      "sha256": "5a683e2d5b799d6f7387bb2e1e527d95e5860e077b2030c232f1209092bdd95c",
+      "bytes": 135,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host loader entry for the browser-only sidebar plugin. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-sidebar-browser",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-browser/src/index.ts",
+      "sha256": "eda8f35390ed2ed274f44e678fa74d7b12e74c2bef0ba4003452810b194d8fc7",
+      "bytes": 159,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host companion for the Sidebar Browser Client plugin. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-sidebar-files",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/index.ts",
+      "sha256": "2554cf09f77dfbe8c30309a8ac6414b11d18c19bceae4cff24fbbb8b811cafcd",
+      "bytes": 182,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Pure host half; the whole tab type lives in the browser export. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-sidebar-right",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/src/index.ts",
+      "sha256": "6e750848be842c9a8436c57271cff06e0ef5dab3f8f21e74e06d76fb278b2569",
+      "bytes": 179,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Pure host half; the whole Sidebar lives in the browser export. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-sidebar-terminal",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-terminal/src/index.ts",
+      "sha256": "92eec52c4802ed6981d185f12d59125f34a5033ceddfb781f454cce101f12c30",
+      "bytes": 164,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host companion for the interactive terminal Client plugin. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-skill",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-skill/src/index.ts",
+      "sha256": "a15a4eec6dddaca89a399e3f5c52f91efc4d4827062a75b326e8e5265f5e0c76",
+      "bytes": 365,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-subagent",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-subagent/src/index.ts",
+      "sha256": "df4d990b3cf1be819d8ef9fc9747024e007640cf0bfc242f8f052ea9cdd109f7",
+      "bytes": 368,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-tool",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/index.ts",
+      "sha256": "b3c4d5103ccf30ccbbf6b7bd7ad8547f5a37df3f37e4a74998142e9107c419a5",
+      "bytes": 135,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Host loader entry for the browser-only Tool UI plugin. */",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-user-questions",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-user-questions/src/index.ts",
+      "sha256": "76a004fd33761675527d201d9870079e6ece96bbf3083037530b0f7679470b69",
+      "bytes": 457,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/**",
+      "presentInBaseOrWebRootPatch": true
+    },
+    {
+      "package": "@deepseek-ai/dsh-client-ui-workflow-run",
+      "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-workflow-run/src/index.ts",
+      "sha256": "62d739a66fd35f8d24589253d9f180c64374b3e19b6c59944df791aa515fe8d0",
+      "bytes": 147,
+      "exactEmptyHostApply": true,
+      "forbiddenRuntimeFeatures": {
+        "import": false,
+        "runtime_export_const": false,
+        "runtime_default_export": false,
+        "inject_export": false
+      },
+      "firstLine": "/** Durable workflow-run UI plugin, node half. */",
+      "presentInBaseOrWebRootPatch": true
+    }
+  ]
+}

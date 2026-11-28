@@ -1,0 +1,14 @@
+{
+  "lane": "runtime-live-acceptance-0d485",
+  "status": "completed-with-product-residuals",
+  "branch": "vm3rem23/runtime-live-acceptance-0d485",
+  "head": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "commits": [],
+  "validation": "PASS live integrated candidate at 49176d58f (baseline 0d485d72 and central 2caf49b0 verified ancestors; branch pushed non-force). Built low-debug external target with RUST_BACKTRACE=1 (cargo build -j2 -p dsh-gpui, then -p dsh; warnings only). Fresh GPUI acceptance passed startup/relaunch/hover with zero prepaint/paint aborts; exact square Stop; double-Escape cancel (stop trace accepted, visible Stopped, turn/end aborted/user); corrected Stop-click regression (turn/end aborted/user); slash catalog populated with no commands/list HTTP 404; streaming/reasoning/autoscroll; StatsPills and TurnUsagePanel clicks; terminal lifecycle; settings permission catalog/theme roundtrip; localized workspace file No matches; durable bash tool/call+result rows. RSS MiB base 302.0, relaunch base 300.281, after-first 321.156, final 324.891 with final attribution gpui 136.5 + Rust host 71.2 + legacy Node 117.2. Target and worktree deleted and verified absent.",
+  "defects": [
+    "RTA0D485-D1 major: memory remains high: total RSS 302.0 MiB base, 300.281 relaunch base, 321.156 after first turn, 324.891 final; legacy Node worker still contributes 132-134 MiB at base/relaunch and 117.2 MiB final.",
+    "RTA0D485-D2 major: oracle file tools are still not composed into the production desktop command plane; production BrowserBackend uses default legacy_tools=None and native composition registers bash but no read/write/edit/glob/grep tools.",
+    "RTA0D485-D3 major: built-in bash is a narrow foreground implementation, not full oracle shell plugin/background lifecycle parity, although durable bash call/result evidence passes."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-0d485d72/lane-results/runtime-live-acceptance-0d485/ (runtime-acceptance-matrix.json, evidence.json, session-summary.json, memory-*.json, 43 screenshots, stderr/action logs); no new production commits were needed beyond integrated head 49176d58f."
+}

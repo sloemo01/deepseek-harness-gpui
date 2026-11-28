@@ -1,0 +1,10 @@
+{
+  "head": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "headSubject": "Fix GPUI double-Escape stop routing",
+  "branch": "vm3rem23/runtime-live-acceptance-0d485",
+  "baseline": "0d485d723387af45a290a23138f627a5205a4014",
+  "baselineAncestor": true,
+  "central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+  "centralAncestor": true,
+  "status": "## vm3rem23/runtime-live-acceptance-0d485"
+}

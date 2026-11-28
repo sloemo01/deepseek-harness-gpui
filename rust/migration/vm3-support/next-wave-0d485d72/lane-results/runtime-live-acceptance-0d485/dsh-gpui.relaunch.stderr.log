@@ -1,0 +1,22 @@
+dsh-gpui: backend Starting
+dsh-gpui: backend Ready
+dsh-gpui stop: escape key target resolution start held=false composing=false
+dsh-gpui stop: escape target unavailable state=Some((false, false, None, None, 1))
+dsh-gpui stop: escape key target resolution start held=false composing=false
+dsh-gpui stop: escape target unavailable state=Some((false, false, None, None, 1))
+dsh-gpui stop: escape key target resolution start held=false composing=false
+dsh-gpui stop: stop press session=session-085f7723-87cc-494e-ae7e-267885c07934 turn=1 generation=1 region=1 cancelled=false
+dsh-gpui stop: escape key target resolution start held=false composing=false
+dsh-gpui stop: double escape matched; host cancel enqueue generation=1 delivered=true
+dsh-gpui stop: stop press session=session-085f7723-87cc-494e-ae7e-267885c07934 turn=1 generation=1 region=1 cancelled=true
+dsh-gpui stop: host cancel request delivered generation=1
+dsh-gpui stop: invoking session.cancel generation=1
+dsh-gpui stop: session.cancel accepted
+dsh-gpui stop: invoking session.cancel generation=1
+dsh-gpui stop: session.cancel accepted
+dsh-gpui stop: escape key target resolution start held=false composing=false
+dsh-gpui stop: escape key target resolution start held=false composing=false
+dsh-gpui stop: escape key target resolution start held=false composing=false
+dsh-gpui stop: escape target unavailable state=Some((false, false, None, None, 1))
+dsh-gpui stop: escape key target resolution start held=false composing=false
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: WebSocket protocol error: Connection reset without closing handshake

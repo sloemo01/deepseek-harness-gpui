@@ -1,0 +1,5 @@
+no_escape_keybinding_in_main=True
+escape_capture_routing_present=True
+close_drawer_fallback_present=True
+terminal_escape_unconsumed=True
+stop_click_cancel_path_present=True
