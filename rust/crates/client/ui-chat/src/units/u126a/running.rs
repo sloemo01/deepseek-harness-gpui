@@ -5,6 +5,7 @@ use dsh_ui_prelude::{ActiveTheme, Locale};
 
 use crate::units::u115a::format::format_run_duration;
 use crate::units::u115a::locale::{t, t_with};
+use dsh_client_ui_primitives::units::u131b::controls::text_shimmer;
 
 pub const LIVE_RUN_CLOCK_INTERVAL_MS: u64 = 1000;
 pub const RUNNING_WHALE_ASSET: &str = "assets/ui-chat/running-whale@2x.png";
@@ -45,15 +46,13 @@ pub fn render_running_status(
     locale: Locale,
     cx: &App,
 ) -> AnyElement {
-    if holding {
-        // The web keeps the slot invisible so the tail does not shrink before the
-        // actions row arrives. Native layout retains the same 32px slot.
-        return div().h(px(32.0)).opacity(0.0).into_any_element();
-    }
     let label = running_status_label(start_time_ms, now_ms, locale);
     let p = cx.theme().palette;
     div()
         .relative()
+        // The oracle keeps the row mounted and hides it while holding so the
+        // tail slot does not shrink before the actions row arrives.
+        .opacity(if holding { 0.0 } else { 1.0 })
         .flex()
         .flex_col()
         .items_start()
@@ -78,7 +77,7 @@ pub fn render_running_status(
                 .mt(px(4.0))
                 .h(px(28.0))
                 .child(render_running_whale_tail(cx))
-                .child(div().min_w_0().child(label)),
+                .child(text_shimmer(label, !holding, false, cx)),
         )
         .into_any_element()
 }

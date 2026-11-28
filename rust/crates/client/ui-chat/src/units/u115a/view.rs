@@ -131,6 +131,9 @@ pub struct TurnNavigatorChrome {
     pub preview_turn: Option<u32>,
     pub focused_turn: Option<u32>,
     pub outline: Value,
+    /// Height of the transcript scroll band above the composer. The oracle CSS
+    /// caps the rail at band - 64px; the host owns that measurement.
+    pub band_height: Option<f32>,
 }
 
 impl Default for TurnNavigatorChrome {
@@ -142,6 +145,7 @@ impl Default for TurnNavigatorChrome {
             preview_turn: None,
             focused_turn: None,
             outline: Value::Null,
+            band_height: None,
         }
     }
 }
@@ -1650,13 +1654,24 @@ fn navigator_impl(
     }
     let p = cx.theme().palette;
     let scroll = &chrome.scroll;
+    let total = turn_rail_total_size(items.len());
+    let band_cap = chrome
+        .band_height
+        .map(|height| (height - 64.0).max(0.0))
+        .unwrap_or(MAX_RAIL_VIEWPORT_PX)
+        .min(MAX_RAIL_VIEWPORT_PX);
+    let frame_height = total.min(band_cap);
+    if frame_height <= 0.0 {
+        return div().into_any_element();
+    }
     let measured_height: f32 = scroll.bounds().size.height.into();
     let viewport = if measured_height > 1.0 {
-        measured_height.min(MAX_RAIL_VIEWPORT_PX)
+        measured_height.min(frame_height)
     } else {
-        MAX_RAIL_VIEWPORT_PX.min(turn_rail_total_size(items.len()))
+        frame_height
     };
-    let scroll_top: f32 = scroll.offset().y.into();
+    // GPUI scroll offsets are negative toward the end, opposite DOM scrollTop.
+    let scroll_top: f32 = (-f32::from(scroll.offset().y)).max(0.0);
     let focused_index = chrome
         .focused_turn
         .and_then(|turn| TurnNavigatorController::index_of(items, turn));
@@ -1674,10 +1689,9 @@ fn navigator_impl(
             chrome.controller.reduced_motion,
         )
     {
-        scroll.set_offset(point(px(0.0), px(target)));
+        scroll.set_offset(point(px(0.0), px(-target)));
     }
 
-    let total = turn_rail_total_size(items.len());
     let mut virtualized = div().relative().w(px(28.0)).h(px(total));
     for mark in marks {
         let Some(item) = items.get(mark.index) else {
@@ -1696,7 +1710,6 @@ fn navigator_impl(
     }
 
     let pointer_dispatch = dispatch.clone();
-    let frame_height = total.min(MAX_RAIL_VIEWPORT_PX);
     let scroller = div()
         .id("chat-turn-navigation-scroller")
         .w_full()

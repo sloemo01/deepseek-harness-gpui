@@ -77,6 +77,7 @@ use dsh_client_ui_chat::units::u115a::compaction::{
 };
 use dsh_client_ui_chat::units::u115a::format::format_run_duration;
 use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
+use dsh_client_ui_chat::units::u115a::projection::TurnNavigationItem;
 use dsh_client_ui_chat::units::u115a::settings::PerformanceUsageMode;
 use dsh_client_ui_chat::units::u115a::stats_pills::{
     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
@@ -89,6 +90,12 @@ use dsh_client_ui_chat::units::u115a::transcript::{
     CompactionRowBinding, Row, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
     merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
     scale_turn_tail_rows_for_browser,
+};
+use dsh_client_ui_chat::units::u115a::turn_navigator::{
+    MAX_RAIL_VIEWPORT_PX, TurnRailAnchor, TurnRailItem, merge_turn_rail_items, turn_rail_total_size,
+};
+use dsh_client_ui_chat::units::u115a::view::{
+    ChatDispatch, ChatGesture, TurnNavigatorChrome, render_turn_navigator,
 };
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
@@ -323,12 +330,13 @@ impl Drop for SessionRuntimeOwner {
 /// Composer projections retained in typed scalar form. Copying only these
 /// fixed-size wire views keeps projection residency independent of the rest of
 /// the Session projection store (inbox, catalogs, and other variable-size keys).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct ComposerProjectionValues {
     session_stats: Option<SessionStatsWireProjection>,
     token_usage: Option<TokenUsageWireProjection>,
     context_pressure: Option<ContextPressureProjection>,
     context_breakdown: Option<ContextBreakdown>,
+    turn_outline: Option<Value>,
 }
 
 fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
@@ -346,6 +354,7 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
         context_breakdown: projections
             .get(CONTEXT_BREAKDOWN_KEY)
             .and_then(|value| decode_context_breakdown(&value)),
+        turn_outline: projections.get("turnOutline"),
     }
 }
 
@@ -710,7 +719,7 @@ fn install_session_runtime(
                     runtime.session = Some(binding.session.clone());
                     runtime.sessions = Some(sessions.clone());
                     runtime.terminals = Some(terminals.clone());
-                    runtime.replace_window(initial_entries, initial_projections);
+                    runtime.replace_window(initial_entries, initial_projections.clone());
                     cx.notify();
                     true
                 })
@@ -762,12 +771,12 @@ fn install_session_runtime(
                     let window = source.snapshot();
                     let projections = composer_projection_values(&session);
                     let events_changed = window.revision != revision;
-                    let projections_changed = last_projections != Some(projections);
+                    let projections_changed = last_projections.as_ref() != Some(&projections);
                     if !events_changed && !projections_changed {
                         continue;
                     }
                     revision = window.revision;
-                    last_projections = Some(projections);
+                    last_projections = Some(projections.clone());
                     let entries = window.entries;
                     let keep_watching = entity
                         .update(cx, |runtime, cx| {
@@ -2446,6 +2455,7 @@ struct HarnessShell {
     usage_open_turns: BTreeSet<u32>,
     copied_turn: Option<(u32, u64)>,
     transcript_list: ListState,
+    turn_navigator: TurnNavigatorChrome,
     transcript_limits: ResidencyLimits,
     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
@@ -2678,6 +2688,103 @@ impl Drop for HarnessShell {
     }
 }
 
+/// Project the loaded browser window into rail items. The web receives these
+/// anchors from the chat node projection; the native shell's lossless window is
+/// already row-oriented, so derive the same turn/prompt/response triples here
+/// and store the transcript row index as the loaded anchor key consumed by the
+/// virtual rail conversion.
+fn browser_turn_navigation_items(
+    snapshot: &BrowserTranscriptSnapshot,
+    transcript_rows: &[Row],
+) -> Vec<TurnNavigationItem> {
+    let mut turns: Vec<_> = snapshot
+        .rows
+        .iter()
+        .filter_map(|row| match row {
+            BrowserTranscriptRow::Turn(turn) => Some(turn.clone()),
+            _ => None,
+        })
+        .collect();
+    let surfaces: Vec<_> = snapshot
+        .rows
+        .iter()
+        .filter_map(|row| match row {
+            BrowserTranscriptRow::Surface(surface) => Some(surface),
+            _ => None,
+        })
+        .collect();
+    let assistants: Vec<_> = snapshot
+        .rows
+        .iter()
+        .filter_map(|row| match row {
+            BrowserTranscriptRow::Assistant(assistant) => Some(assistant),
+            _ => None,
+        })
+        .collect();
+    turns.sort_by(|left, right| {
+        left.start_seq
+            .unwrap_or(left.anchor_seq)
+            .partial_cmp(&right.start_seq.unwrap_or(right.anchor_seq))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    turns
+        .iter()
+        .enumerate()
+        .map(|(index, turn)| {
+            let start = turn.start_seq.unwrap_or(turn.anchor_seq);
+            let end = turn
+                .end_seq
+                .or_else(|| turns.get(index + 1).and_then(|next| next.start_seq))
+                .unwrap_or(f64::INFINITY);
+            let in_turn = |seq: f64| seq >= start && seq < end;
+            let prompt = surfaces
+                .iter()
+                .find(|row| in_turn(row.seq) && matches!(row.kind.as_str(), "user" | "steering"))
+                .map(|row| {
+                    dsh_client_ui_chat::units::u116c::turn_navigation::preview(
+                        [content_text(&row.content).as_str()],
+                        50,
+                    )
+                })
+                .unwrap_or_default();
+            let response = assistants
+                .iter()
+                .filter(|row| in_turn(row.anchor_seq))
+                .rev()
+                .find_map(|row| {
+                    row.blocks.iter().find_map(|block| match block {
+                        dsh_client_ui_chat::browser::BrowserAssistantBlock::Text { text } => {
+                            Some(dsh_client_ui_chat::units::u116c::turn_navigation::preview(
+                                [text.as_str()],
+                                120,
+                            ))
+                        }
+                        _ => None,
+                    })
+                })
+                .unwrap_or_default();
+            let anchor_seq = surfaces
+                .iter()
+                .filter(|row| in_turn(row.seq))
+                .map(|row| row.seq)
+                .reduce(f64::min)
+                .unwrap_or(start);
+            let scaled_anchor = (anchor_seq * 1024.0).round() as u64;
+            let anchor_key = transcript_rows
+                .iter()
+                .position(|row| row.seq() >= scaled_anchor)
+                .unwrap_or_else(|| transcript_rows.len().saturating_sub(1))
+                .to_string();
+            TurnNavigationItem {
+                turn: turn.turn,
+                anchor_key,
+                prompt,
+                response,
+            }
+        })
+        .collect()
+}
+
 impl HarnessShell {
     fn new(
         window: &mut Window,
@@ -2726,7 +2833,10 @@ impl HarnessShell {
         right_controller.hide();
         let runtime_subscription = cx.observe(&runtime, |this, runtime, cx| {
             let (projections, central_events) = runtime.update(cx, |runtime, _| {
-                (runtime.composer_projections, runtime.take_central_events())
+                (
+                    runtime.composer_projections.clone(),
+                    runtime.take_central_events(),
+                )
             });
             if let Some(events) = central_events
                 && let Err(error) = this.central_engine.replace_window(events)
@@ -3574,6 +3684,7 @@ impl HarnessShell {
             usage_open_turns: BTreeSet::new(),
             copied_turn: None,
             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+            turn_navigator: TurnNavigatorChrome::default(),
             transcript_limits: ResidencyLimits::default(),
             compaction_interactions: RefCell::new(BTreeMap::new()),
             compaction_cancellations: RefCell::new(BTreeMap::new()),
@@ -11619,7 +11730,10 @@ impl HarnessShell {
             );
         let (projections, session_connected) = {
             let runtime = self.runtime.read(cx);
-            (runtime.composer_projections, runtime.session.is_some())
+            (
+                runtime.composer_projections.clone(),
+                runtime.session.is_some(),
+            )
         };
         let locale = cx.global::<Catalog>().locale();
         let stats: WindowStats = projections
@@ -11727,6 +11841,7 @@ impl HarnessShell {
             compaction_session,
             session_connected,
             session_present,
+            turn_outline,
         ) = {
             let runtime_state = self.runtime.read(cx);
             (
@@ -11743,6 +11858,7 @@ impl HarnessShell {
                 runtime_state.active_session_id.clone(),
                 runtime_state.session_client.is_some() && runtime_state.sessions.is_some(),
                 runtime_state.active_session_id.is_some(),
+                runtime_state.composer_projections.turn_outline.clone(),
             )
         };
         let workflow_nodes = self.central_engine.view_nodes("chat");
@@ -12087,6 +12203,27 @@ impl HarnessShell {
                 .collect();
             let chat_row_count = transcript_rows.len();
             let workflow_row_count = workflow_rows.len();
+            let loaded_turn_navigation = browser_turn_navigation_items(&snapshot, &transcript_rows);
+            let empty_turn_outline = Value::Array(Vec::new());
+            let turn_rail_items = merge_turn_rail_items(
+                &loaded_turn_navigation,
+                turn_outline.as_ref().unwrap_or(&empty_turn_outline),
+            );
+            let busy_turn = snapshot
+                .running
+                .then(|| {
+                    snapshot
+                        .rows
+                        .iter()
+                        .filter_map(|row| match row {
+                            BrowserTranscriptRow::Turn(turn) if turn.end_seq.is_none() => {
+                                Some(turn.turn)
+                            }
+                            _ => None,
+                        })
+                        .max()
+                })
+                .flatten();
             // The session-level running indicator is already the final
             // transcript row above, so it participates in tail retention and
             // memory budgeting. Do not add a second copy outside that window.
@@ -12111,7 +12248,107 @@ impl HarnessShell {
                     _ => None,
                 })
                 .max();
+            let rail_items_for_dispatch = Rc::new(turn_rail_items.clone());
+            let rail_dispatch_entity = shell_entity.clone();
+            let rail_dispatch: ChatDispatch = Rc::new(move |gesture, _window, cx| {
+                let items = Rc::clone(&rail_items_for_dispatch);
+                match gesture {
+                    ChatGesture::NavigateTurn(turn) => {
+                        let item = items.iter().find(|item| item.turn == turn).cloned();
+                        let _ = rail_dispatch_entity.update(cx, |this, cx| {
+                            if let Some(item) = item {
+                                match item.anchor {
+                                    TurnRailAnchor::Loaded { key } => {
+                                        if let Ok(row) = key.parse::<usize>()
+                                            && row < this.transcript_list.item_count()
+                                        {
+                                            this.transcript_list.scroll_to_reveal_item(row);
+                                        }
+                                    }
+                                    TurnRailAnchor::Unloaded { seq } => {
+                                        this.turn_navigator.busy_turn = Some(turn);
+                                        let session = this.runtime.read(cx).session.clone();
+                                        if let Some(session) = session {
+                                            cx.spawn(async move |this, cx| {
+                                                session
+                                                    .load_through(seq.min(i64::MAX as u64) as i64)
+                                                    .await;
+                                                let _ = this.update(cx, |this, cx| {
+                                                    if this.turn_navigator.busy_turn == Some(turn) {
+                                                        this.turn_navigator.busy_turn = None;
+                                                    }
+                                                    cx.notify();
+                                                });
+                                            })
+                                            .detach();
+                                        } else {
+                                            this.turn_navigator.busy_turn = None;
+                                        }
+                                    }
+                                }
+                            }
+                            cx.notify();
+                        });
+                    }
+                    ChatGesture::PreviewTurn(preview) => {
+                        let _ = rail_dispatch_entity.update(cx, |this, cx| {
+                            this.turn_navigator.preview_turn = preview;
+                            cx.notify();
+                        });
+                    }
+                    ChatGesture::FocusTurn(focused) => {
+                        let _ = rail_dispatch_entity.update(cx, |this, cx| {
+                            this.turn_navigator.focused_turn = focused;
+                            cx.notify();
+                        });
+                    }
+                    ChatGesture::TurnRailPointerInside(inside) => {
+                        let _ = rail_dispatch_entity.update(cx, |this, cx| {
+                            this.turn_navigator.controller.pointer_inside = inside;
+                            cx.notify();
+                        });
+                    }
+                    _ => {}
+                }
+            });
             let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+                let row_flow_gap = |row: Option<&Row>, previous: Option<&Row>| {
+                    if matches!(
+                        row,
+                        Some(
+                            Row::TurnStatus { .. }
+                                | Row::TurnTail { .. }
+                                | Row::RunningStatus { .. }
+                        )
+                    ) || matches!(
+                        previous,
+                        Some(
+                            Row::TurnStatus { .. }
+                                | Row::TurnTail { .. }
+                                | Row::RunningStatus { .. }
+                        )
+                    ) {
+                        16.0
+                    } else if matches!(row, Some(Row::Assistant { .. }))
+                        || matches!(previous, Some(Row::Assistant { .. }))
+                    {
+                        12.0
+                    } else {
+                        4.0
+                    }
+                };
+                let gap_before = if index == 0 {
+                    16.0
+                } else if index < chat_row_count {
+                    row_flow_gap(
+                        transcript_rows.get(index),
+                        index
+                            .checked_sub(1)
+                            .and_then(|prev| transcript_rows.get(prev)),
+                    )
+                } else {
+                    4.0
+                };
                 let turn_tail_interaction;
                 let row = if index < chat_row_count {
                     if let Row::TurnTail {
@@ -12229,8 +12466,8 @@ impl HarnessShell {
                     .flex()
                     .justify_center()
                     .w_full()
-                    .pt(px(if index == 0 { 16.0 } else { 8.0 }))
-                    .pb(px(if index + 1 == row_count { 16.0 } else { 8.0 }))
+                    .pt(px(gap_before))
+                    .pb(px(if index + 1 == row_count { 16.0 } else { 0.0 }))
                     .child(
                         div()
                             .flex()
@@ -12243,17 +12480,73 @@ impl HarnessShell {
             })
             .w_full()
             .h_full();
+            let scroll_item = self.transcript_list.logical_scroll_top().item_ix;
+            let active_turn = turn_rail_items
+                .iter()
+                .filter_map(|item| match &item.anchor {
+                    TurnRailAnchor::Loaded { key } => key
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|row| *row <= scroll_item)
+                        .map(|_| item.turn),
+                    TurnRailAnchor::Unloaded { .. } => None,
+                })
+                .last();
+            let transcript_band = {
+                let measured = f32::from(self.transcript_list.viewport_bounds().size.height);
+                if measured > 1.0 {
+                    measured
+                } else {
+                    (f32::from(window.viewport_size().height) - 240.0).max(0.0)
+                }
+            };
+            self.turn_navigator.busy_turn = busy_turn.or(self.turn_navigator.busy_turn);
+            self.turn_navigator.band_height = Some(transcript_band);
+            self.turn_navigator.outline = turn_outline.clone().unwrap_or(Value::Array(Vec::new()));
+            let navigator_chrome = self.turn_navigator.clone();
+            let navigator_frame_height = turn_rail_total_size(turn_rail_items.len())
+                .min((transcript_band - 64.0).max(0.0))
+                .min(MAX_RAIL_VIEWPORT_PX);
+            let turn_navigator =
+                if column > 900.0 && turn_rail_items.len() >= 2 && navigator_frame_height > 0.0 {
+                    let top = ((transcript_band - navigator_frame_height) / 2.0).max(0.0);
+                    Some(
+                        div()
+                            .absolute()
+                            .left(px(12.0))
+                            .top(px(top))
+                            .child(render_turn_navigator(
+                                &turn_rail_items,
+                                active_turn,
+                                &navigator_chrome,
+                                rail_dispatch,
+                                cx,
+                            ))
+                            .into_any_element(),
+                    )
+                } else {
+                    None
+                };
             div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .min_h_0()
-                .child(list_scroll_area(
-                    &self.transcript_list,
-                    Elevation::L1,
-                    transcript_list,
-                    cx,
-                ))
+                .child(
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .child(list_scroll_area(
+                            &self.transcript_list,
+                            Elevation::L1,
+                            transcript_list,
+                            cx,
+                        ))
+                        .children(turn_navigator),
+                )
                 .child(div().child(self.composer(false, column, &snapshot, window, cx)))
                 .into_any_element()
         };
