@@ -9,7 +9,7 @@ Output branch: `devin/vm3-support-output`.
 | Artifact | Use |
 |---|---|
 | `integrated-head-fe4a6a311b/central-defect-register/README.md` | Prioritized central register: 95 defects — 26 critical, 48 high, 19 medium, 2 low — with exact paths and lane-sized remediation scopes. |
-| `integrated-head-fe4a6a311b/remediation-assignments/` | Executable remediation assignments: 53 dependency-ordered lanes covering 93 active defects; WEB-UI-001/002 marked stale/externally owned; vm4/vm5 split included. |
+| `integrated-head-fe4a6a311b/remediation-assignments/` | Executable remediation assignments: 54 dependency-ordered lanes covering 93 active defects plus composer-execution gap GAP-COMPOSER-001; WEB-UI-001/002 marked stale/externally owned; vm4/vm5 split included. |
 | `integrated-head-fe4a6a311b/placeholders-shallow/` | Integrated placeholder, duplicate, facade, echo-function, and composition-projection audit. |
 | `integrated-head-fe4a6a311b/settings-more-parity/` | Settings/More/General parity and localization audit. |
 | `integrated-head-fe4a6a311b/presets-plugins-models/` | Agent presets, built-in plugins, model/provider runtime and settings audit. |

@@ -5,10 +5,11 @@ Machine-readable source: `assignments.json`. Execution scopes only; no productio
 ## Counts
 
 - Source defects: 95
-- Active covered defects: 93
+- Active original defects covered: 93
+- Additional newly identified gap: `GAP-COMPOSER-001` (production composer/agent-loop execution composition)
 - Stale/externally owned: `WEB-UI-001` fixed after audit by `b9d3c7dc24`; `WEB-UI-002` owned by `devin/web-backend-composition`
-- Assignment lanes: 53
-- Fleet split: vm4 23, vm5 30
+- Assignment lanes: 54
+- Fleet split: vm4 24, vm5 30
 
 ## Lane order
 
@@ -36,6 +37,7 @@ Machine-readable source: `assignments.json`. Execution scopes only; no productio
 | `F19-plugin-lifecycle-backend-service` | 2 | vm4 | large | `PPM-011` | `F16-native-product-plugin-factories` |
 | `F20-win32-process-contract-parity` | 3 | vm4 | large | `TS2RUST-FE4A6A311B-008` | — |
 | `F21-agent-preset-runtime-composition` | 2 | vm4 | large | `PPM-004`, `PPM-005` | `F16-native-product-plugin-factories`, `F17-system-prompt-persona-registration` |
+| `F22-composer-turn-execution-composition` | 3 | vm4 | large | `GAP-COMPOSER-001` | `F01-canonical-tool-wire-contracts`, `F02-core-tool-registration-adapter`, `F03-session-surface-contract-unification`, `F04-session-persistence-composition-core`, `F06-session-projection-registry-publication`, `F10-llm-runtime-plane-unification`, `F11-deepseek-provider-lifecycle`, `F15-native-core-plugin-factories`, `F17-system-prompt-persona-registration` |
 | `D01-settings-shell-infrastructure` | 4 | vm5 | large | `SMP-004`, `SMP-016`, `SMP-017`, `SMP-018`, `SMP-019` | `F08-settingsforms-service-boundary` |
 | `D02-general-settings-core-controls` | 4 | vm5 | large | `SMP-008`, `SMP-009`, `SMP-011`, `SMP-012`, `SMP-013` | `D01-settings-shell-infrastructure` |
 | `D03-settings-shortcuts-editor` | 4 | vm5 | large | `SMP-010` | `D02-general-settings-core-controls` |
@@ -58,7 +60,7 @@ Machine-readable source: `assignments.json`. Execution scopes only; no productio
 | `D20-stats-table-experimental-ui` | 4 | vm5 | large | `PS-008` | `F06-session-projection-registry-publication` |
 | `D21-voice-input-capture-state` | 4 | vm5 | large | `PS-009` | — |
 | `D22-voice-input-transcription-ui` | 4 | vm5 | large | `PS-009` | `D21-voice-input-capture-state` |
-| `W01-web-transport-route-completion` | 5 | vm4 | large | `WEB-UI-004`, `WEB-UI-005`, `WEB-UI-006`, `WEB-UI-007` | `F04-session-persistence-composition-core`, `F09-workspace-service-composition` |
+| `W01-web-transport-route-completion` | 5 | vm4 | large | `WEB-UI-004`, `WEB-UI-005`, `WEB-UI-006`, `WEB-UI-007` | `F22-composer-turn-execution-composition`, `F04-session-persistence-composition-core`, `F09-workspace-service-composition` |
 | `W02-web-boot-routing-assets` | 5 | vm5 | medium | `WEB-UI-003` | `W01-web-transport-route-completion` |
 | `W03-web-composition-architecture-foundation` | 5 | vm5 | large | `WEB-UI-009` | `W01-web-transport-route-completion` |
 | `W04-web-conversation-navigation-parity` | 5 | vm5 | large | `WEB-UI-008`, `WEB-UI-010`, `WEB-UI-009` | `W03-web-composition-architecture-foundation`, `F06-session-projection-registry-publication`, `F07-token-meter-projection-semantics` |
@@ -68,4 +70,4 @@ Machine-readable source: `assignments.json`. Execution scopes only; no productio
 | `W08-web-deployment-security-host` | 5 | vm4 | large | `WEB-UI-014`, `PS-007`, `PS-010` | `W01-web-transport-route-completion` |
 | `W09-web-localization-accessibility-styling` | 5 | vm5 | medium | `WEB-UI-015`, `WEB-UI-016` | `W03-web-composition-architecture-foundation` |
 
-When one defect appears in multiple lanes, each lane covers only the portion named by its objective; `coverage` is explicit in `assignments.json`.
+When one defect appears in multiple lanes, each lane covers only the portion named by its objective; `coverage` is explicit in `assignments.json`. Composer execution gap details are in `composer-execution-addendum.json`.

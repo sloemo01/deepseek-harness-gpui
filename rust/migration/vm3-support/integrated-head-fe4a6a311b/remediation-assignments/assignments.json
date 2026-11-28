@@ -23,26 +23,28 @@
     "sourceDefects": 95,
     "activeDefects": 93,
     "staleOrExternallyOwnedDefects": 2,
-    "lanes": 53,
-    "defectReferences": 106,
+    "lanes": 54,
+    "defectReferences": 107,
     "uniqueActiveDefectsCovered": 93,
     "phases": {
       "0": 1,
       "1": 8,
       "2": 11,
-      "3": 2,
+      "3": 3,
       "4": 22,
       "5": 9
     },
     "fleets": {
       "vm5": 30,
-      "vm4": 23
+      "vm4": 24
     },
     "laneSizes": {
       "small": 1,
-      "large": 44,
+      "large": 45,
       "medium": 8
-    }
+    },
+    "additionalGapDefects": 1,
+    "executionCoverageUnits": 94
   },
   "phaseOrder": [
     "0 stop-ship correctness",
@@ -1388,6 +1390,117 @@
         "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
         "Do not edit validation artifacts as part of implementation.",
         "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F22-composer-turn-execution-composition",
+      "phase": 3,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "objective": "Compose production end-to-end composer execution: session/prompt admission \u2192 live AgentLoop turn \u2192 provider stream \u2192 tool steps \u2192 committed assistant/usage events \u2192 cancellation and recovery.",
+      "dependencies": [
+        "F01-canonical-tool-wire-contracts",
+        "F02-core-tool-registration-adapter",
+        "F03-session-surface-contract-unification",
+        "F04-session-persistence-composition-core",
+        "F06-session-projection-registry-publication",
+        "F10-llm-runtime-plane-unification",
+        "F11-deepseek-provider-lifecycle",
+        "F15-native-core-plugin-factories",
+        "F17-system-prompt-persona-registration"
+      ],
+      "owningCratePaths": [
+        "rust/crates/core/agent-loop",
+        "rust/crates/core/agent",
+        "rust/crates/api/session-controller",
+        "rust/crates/core/session",
+        "rust/crates/session/session-projection",
+        "rust/crates/session/session-persistence-jsonl",
+        "rust/crates/session/session-persistence-sqlite",
+        "rust/crates/llm/llm",
+        "rust/crates/core/tools",
+        "rust/apps/web"
+      ],
+      "defects": [
+        {
+          "id": "GAP-COMPOSER-001",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn",
+          "coverage": "complete",
+          "area": "composer execution/agent-loop composition",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/core/agent-loop/src/contracts.rs",
+            "rust/crates/core/agent-loop/src/lifecycle.rs",
+            "rust/crates/core/agent-loop/src/driver.rs",
+            "rust/crates/core/agent-loop/src/assistant_stream.rs",
+            "rust/crates/core/agent/src/lib.rs",
+            "rust/crates/api/session-controller/src/units/u002/commands.rs",
+            "rust/crates/api/session-controller/src/units/u002/agent.rs",
+            "rust/crates/llm/llm/src/units/u085c/runtime.rs",
+            "rust/crates/core/tools/src/units/u022b/contracts.rs",
+            "rust/apps/web/src/webhost/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/core/agent-loop/src/index.ts",
+            "packages/core/agent-loop/src/agent.ts",
+            "packages/core/agent-loop/src/inbox.ts",
+            "packages/core/agent-loop/src/assistant-stream.ts",
+            "packages/core/agent/src/index.ts",
+            "packages/core/agent/src/runtime-types.ts",
+            "packages/api/session-controller/src/agent.ts",
+            "packages/api/session-controller/src/commands.ts"
+          ],
+          "evidence": [
+            "rust/crates/core/agent-loop/src/contracts.rs:436-500 defines TurnSession, ModelAdapter, ToolResolver, and StepTraits/StepTools boundary contracts, while lifecycle.rs:37-73 requires all three production services before AgentLoop.run_turn can execute.",
+            "Static rg found implementations of TurnSession, ModelAdapter, and StepTools only in rust/crates/core/agent-loop/tests/lifecycle.rs; no production implementation exists in rust/crates or rust/apps.",
+            "rust/crates/api/session-controller/src/units/u002/commands.rs:539-647 validates and admits prompt content but delegates execution to CommandAgentFacade.followup/steer; no production CommandAgentFacade implementation was found.",
+            "The oracle composes this through packages/core/agent-loop/src/index.ts factory registration and ReactLoopAgent in packages/core/agent-loop/src/agent.ts, with session-controller commands calling live agents in packages/api/session-controller/src/commands.ts.",
+            "The web backend lane report is consistent with this gap: session/prompt reaches admission but cannot execute because production TurnSession/ModelAdapter/StepTools composition is absent."
+          ],
+          "userImpact": "Composer submission cannot produce a real assistant turn end-to-end in either web or desktop: no model request is prepared, no tools execute, no assistant stream is committed, cancellation cannot stop a real turn, and usage cannot be durably accounted.",
+          "remediationScope": "Implement the production composition adapter from Session/Agent ownership into AgentLoop: Agent registry/factory integration, TurnSession commit/publish/report bridge, ModelAdapter over unified LLM runtime, ToolResolver/StepTools over canonical tool registrations, inbox followup/steer/queue semantics, cancellation propagation, assistant streaming events, and usage accounting into durable session events/projections.",
+          "estimatedLaneSize": "large",
+          "dependencies": [
+            "F01-canonical-tool-wire-contracts",
+            "F02-core-tool-registration-adapter",
+            "F03-session-surface-contract-unification",
+            "F04-session-persistence-composition-core",
+            "F06-session-projection-registry-publication",
+            "F10-llm-runtime-plane-unification",
+            "F11-deepseek-provider-lifecycle",
+            "F15-native-core-plugin-factories",
+            "F17-system-prompt-persona-registration"
+          ]
+        }
+      ],
+      "relatedExistingDefectCoverage": [
+        {
+          "id": "PS-001",
+          "coverage": "partial",
+          "note": "Native composition inventory/factory lanes name agent-loop only as a broad composition row; they do not assign the TurnSession/ModelAdapter/StepTools adapter implementation."
+        },
+        {
+          "id": "PS-003",
+          "coverage": "partial",
+          "note": "Tool registration adapter is a prerequisite but does not implement route-aware ToolResolver/StepTools or step admission/disposal."
+        },
+        {
+          "id": "PPM-001",
+          "coverage": "partial",
+          "note": "LLM runtime/provider construction is a prerequisite but does not implement the agent-loop ModelAdapter/PreparedModel bridge."
+        },
+        {
+          "id": "SP-003",
+          "coverage": "partial",
+          "note": "Projection publication is a prerequisite but does not commit stream/usage events from a real turn."
+        }
+      ],
+      "executionNotes": [
+        "This lane composes already-owned runtime pieces; do not reimplement provider/tool internals here.",
+        "Acceptance requires session/prompt producing a streamed committed assistant turn with cancellation and usage accounting in a REAL-composition test, then the same path exposed through web and desktop hosts.",
+        "Use packages/core/agent-loop/src/index.ts and agent.ts as the behavioral oracle."
       ]
     },
     {
@@ -3039,6 +3152,7 @@
       "recommendedFleet": "vm4",
       "estimatedLaneSize": "large",
       "dependencies": [
+        "F22-composer-turn-execution-composition",
         "F04-session-persistence-composition-core",
         "F09-workspace-service-composition"
       ],
@@ -3717,5 +3831,14 @@
         "Run focused cargo checks/tests for touched crates."
       ]
     }
-  ]
+  ],
+  "composerExecutionCoverage": {
+    "verdict": "not-covered-by-original-53-lanes",
+    "reason": "Original lanes cover prerequisites (provider construction, canonical tool registration, projections, native factories) but no lane assigns the production adapter that connects CommandAgentFacade/session/prompt to AgentLoop through TurnSession, ModelAdapter, ToolResolver, and StepTools.",
+    "addedLane": "F22-composer-turn-execution-composition",
+    "newDefectId": "GAP-COMPOSER-001",
+    "dependentLanesUpdated": [
+      "W01-web-transport-route-completion"
+    ]
+  }
 }
