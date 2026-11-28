@@ -194,7 +194,7 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .map(|(_, query)| query)
         .ok_or_else(|| "authentication runtime did not produce a launch token".to_owned())?;
     let admission = AdmissionController::from_runtime(&config, authentication);
-    let (dispatcher, _backend) = dsh_app_web::backend::compose_dispatcher().await?;
+    let (dispatcher, backend) = dsh_app_web::backend::compose_dispatcher().await?;
     let gateway = Arc::new(TypertGatewayRuntime::new(
         dispatcher,
         RemoteEventBroker::new(None),
@@ -213,10 +213,19 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .map_err(|_| "web host stopped before publishing readiness".to_owned())?;
     println!("dsh web: http://{address}/?{query}");
     println!("dsh web: press Ctrl+C to stop");
-    match server.await {
+    let server_result = match server.await {
         Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => Err(format!("web host failed: {error}")),
         Err(error) => Err(format!("web host task failed to join: {error}")),
+    };
+    let close_result = backend.close().await;
+    match (server_result, close_result) {
+        (Ok(()), Ok(())) => Ok(()),
+        (Err(error), Ok(())) => Err(error),
+        (Ok(()), Err(error)) => Err(format!("backend close failed: {error}")),
+        (Err(error), Err(close_error)) => {
+            Err(format!("{error}; backend close failed: {close_error}"))
+        }
     }
 }
 
