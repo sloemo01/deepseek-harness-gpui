@@ -4,6 +4,7 @@
 //! while isolating legacy `cordis.yml` `!!js` evaluation and existing JS plugin
 //! execution behind the replaceable [`JsBridge`] trait.
 
+mod native_eval;
 mod node_worker;
 mod yaml_dialect;
 
