@@ -165,12 +165,15 @@ impl WorkspaceBackend {
     /// Accept either a workspace-relative reference or an absolute path beneath
     /// the workspace and return the canonical workspace-relative spelling.
     pub fn workspace_relative(&self, path: &str) -> Option<String> {
-        let path = path.replace('\\', "/");
-        if path.starts_with('/') {
-            let candidate = fs::canonicalize(&path).ok()?;
+        // Native absolute spellings must be classified before portable `/`
+        // normalization. In particular, Windows `C:\…` and UNC `\\server\…`
+        // paths are not workspace-relative `C:/…` / `//server/…` children.
+        if fully_qualified_workspace_path_on_host(path) {
+            let candidate = fs::canonicalize(path).ok()?;
             let relative = candidate.strip_prefix(&self.root).ok()?;
             return Some(relative.to_string_lossy().replace('\\', "/"));
         }
+        let path = path.replace('\\', "/");
         self.absolute_child(&path).ok()?;
         Some(path.trim_matches('/').to_string())
     }
@@ -549,6 +552,40 @@ impl WorkspaceBackend {
                 Ok(format!("Deleted {workspace_path}"))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn workspace_relative_accepts_native_absolute_children_before_separator_normalization() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-workspace-relative-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("child")).unwrap();
+        let backend = WorkspaceBackend::for_root(&root).unwrap();
+        let absolute = root.join("child").to_string_lossy().into_owned();
+        assert_eq!(
+            backend.workspace_relative(&absolute).as_deref(),
+            Some("child")
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn workspace_relative_keeps_relative_separator_normalization() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-workspace-relative-rel-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("child")).unwrap();
+        let backend = WorkspaceBackend::for_root(&root).unwrap();
+        assert_eq!(
+            backend.workspace_relative("child\\nested").as_deref(),
+            Some("child/nested")
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 }
 

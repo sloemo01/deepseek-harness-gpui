@@ -278,22 +278,33 @@ pub fn cut_file_bytes(
 
 /// Workspace path of target relative to root using canonical `/` URI-style
 /// paths; empty for the root itself.
+///
+/// This mirrors the oracle's `new URL(url).pathname` plus per-segment
+/// `decodeURIComponent` conversion. Inputs are canonical file URLs produced by
+/// the composed filesystem; malformed URLs or escapes violate that invariant.
 pub fn workspace_path_of(root_url: &str, target_url: &str) -> String {
-    fn strip(value: &str) -> &str {
-        value
-            .strip_prefix("file://")
-            .unwrap_or(value)
-            .trim_end_matches('/')
+    fn url_path(value: &str) -> String {
+        url::Url::parse(value)
+            .expect("workspace file URL")
+            .path()
+            .to_owned()
     }
-    let root = strip(root_url);
-    let target = strip(target_url);
+
+    let root = url_path(root_url).trim_end_matches('/').to_owned();
+    let target = url_path(target_url);
     if target == root {
         return String::new();
     }
-    target
-        .strip_prefix(&format!("{root}/"))
-        .unwrap_or(target)
-        .replace('%', "%")
+    target[root.len() + 1..]
+        .split('/')
+        .map(|segment| {
+            percent_encoding::percent_decode_str(segment)
+                .decode_utf8()
+                .expect("workspace file URL path segment")
+                .into_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// Resolve a workspace-relative path lexically and reject escape outside root.
@@ -485,5 +496,20 @@ mod tests {
     fn search_infers_directories_shallow_first() {
         let result = search_listed_files(vec!["src/deep/file.rs".into()], "src", &[], 10, 10);
         assert_eq!(result.matches[0].path, "src");
+    }
+
+    #[test]
+    fn workspace_paths_decode_file_url_path_segments_once() {
+        assert_eq!(
+            workspace_path_of(
+                "file:///workspace/root",
+                "file:///workspace/root/child%20x/%E2%82%AC/%25",
+            ),
+            "child x/€/%"
+        );
+        assert_eq!(
+            workspace_path_of("file:///workspace/root/", "file:///workspace/root"),
+            ""
+        );
     }
 }

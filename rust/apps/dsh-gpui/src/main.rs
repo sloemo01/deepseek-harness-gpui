@@ -522,6 +522,9 @@ struct ChatRuntime {
     terminals: Option<Arc<ClientTerminals>>,
     session_list_subscription: Option<Box<dyn Fn() + Send + Sync + 'static>>,
     error: Option<String>,
+    /// Startup has selected the first visible surface. Activation before this
+    /// point must not expose the hidden pre-workspace window.
+    initial_surface_ready: bool,
     revision: u64,
 }
 
@@ -12741,10 +12744,38 @@ fn apply_sidebar_vibrancy_material() {
 #[cfg(not(target_os = "macos"))]
 fn apply_sidebar_vibrancy_material() {}
 
+/// Resolve the shell-owned application identifier. Packaged or qualification
+/// launches supply the same `DSH_DESKTOP_APP_ID` identity as the Electron
+/// packaging oracle; the explicit fallback is the development app identity.
+fn desktop_app_id() -> SharedString {
+    const DEVELOPMENT_APP_ID: &str = "ai.deepseek.harness";
+    match std::env::var("DSH_DESKTOP_APP_ID") {
+        Ok(app_id) => {
+            let valid = !app_id.is_empty()
+                && app_id.split('.').count() > 1
+                && app_id.split('.').all(|part| {
+                    !part.is_empty()
+                        && part
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                });
+            if valid {
+                app_id.into()
+            } else {
+                panic!("DSH_DESKTOP_APP_ID must be a reverse-DNS identifier")
+            }
+        }
+        Err(std::env::VarError::NotPresent) => DEVELOPMENT_APP_ID.into(),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            panic!("DSH_DESKTOP_APP_ID must be a reverse-DNS identifier")
+        }
+    }
+}
+
 fn open_main_window(runtime: Entity<ChatRuntime>, host_bridge: HostBridge, cx: &mut App) {
     let platform = Platform::current();
     let title = cx.t(ns::COMMON, "brand.localBuild");
-    let options = main_window_options(cx, platform, title);
+    let options = main_window_options(cx, platform, title, desktop_app_id());
     cx.open_window(options, |window, cx| {
         cx.new(|cx| HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone()))
     })
@@ -12791,6 +12822,24 @@ fn spawn_relaunch_trampoline() {
     }
 }
 
+/// Reveal and focus the existing primary window after startup has selected the
+/// workspace surface. The window is created hidden; `activate_window` is also
+/// the platform show operation in GPUI on macOS and Windows.
+fn reveal_main_window(cx: &mut App) {
+    if let Some(window) = cx.windows().first().copied() {
+        let _ = window.update(cx, |_, window, _| window.activate_window());
+    }
+    cx.activate(true);
+}
+
+fn reveal_initial_surface(runtime: Entity<ChatRuntime>, cx: &mut App) {
+    let _ = runtime.update(cx, |runtime, cx| {
+        runtime.initial_surface_ready = true;
+        cx.notify();
+    });
+    reveal_main_window(cx);
+}
+
 /// Focus or recreate the primary window, never during quit.
 fn focus_primary_window(
     launch: &launch::Launch,
@@ -12801,13 +12850,15 @@ fn focus_primary_window(
     if launch.is_quitting() {
         return;
     }
-    match cx.windows().first().copied() {
-        Some(window) => {
-            let _ = window.update(cx, |_, window, _| window.activate_window());
-        }
-        None => open_main_window(runtime, host_bridge, cx),
+    if cx.windows().is_empty() {
+        open_main_window(runtime.clone(), host_bridge, cx);
     }
-    cx.activate(true);
+    // Startup/sign-out activation must not expose the pre-workspace window
+    // before the initial visible surface has been selected.
+    if !runtime.read(cx).initial_surface_ready {
+        return;
+    }
+    reveal_main_window(cx);
 }
 
 fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
@@ -12924,6 +12975,14 @@ fn main() {
                         state = states.recv() => {
                             let Some(state) = state else { break };
                             eprintln!("dsh-gpui: backend {state:?}");
+                            if matches!(state, launch::BackendState::Error { .. }) {
+                                // Startup must not strand the user in an invisible window when
+                                // the workspace surface can never be selected.
+                                let _ = cx.update({
+                                    let runtime = runtime.clone();
+                                    move |cx| reveal_initial_surface(runtime, cx)
+                                });
+                            }
                             if state == launch::BackendState::Ready && !connecting {
                                 connecting = true;
                                 let Some(backend) = backend.clone() else { continue };
@@ -13097,13 +13156,18 @@ fn main() {
                                             id,
                                             hint,
                                             cx,
-                                        )
+                                        );
+                                        reveal_initial_surface(runtime.clone(), cx);
                                     });
                                 }
                                 Err(error) => {
                                     let _ = runtime.update(cx, |runtime, cx| {
                                         runtime.error = Some(error);
                                         cx.notify();
+                                    });
+                                    let _ = cx.update({
+                                        let runtime = runtime.clone();
+                                        move |cx| reveal_initial_surface(runtime, cx)
                                     });
                                 }
                             }
@@ -13113,9 +13177,20 @@ fn main() {
             })
             .detach();
         }
+        let backend_configured = launch.backend().is_some();
         launch.start_backend();
+        // If a backend error won an executor race before the first window was
+        // created, creating that window must not reset startup to hidden.
+        let initial_ready_before_open = runtime.read(cx).initial_surface_ready;
         open_main_window(runtime.clone(), host_bridge.clone(), cx);
-        cx.activate(true);
+        if initial_ready_before_open {
+            reveal_main_window(cx);
+        }
+        if !backend_configured {
+            // A missing optional Host is already a startup error surface in this
+            // development shell; do not leave the diagnostic window hidden.
+            reveal_initial_surface(runtime.clone(), cx);
+        }
     });
 }
 

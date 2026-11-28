@@ -98,15 +98,18 @@ impl DesktopUpdateSettings {
                         "path": self.path,
                         "reason": reason,
                     });
-                    if let Err(log_error) = fs::OpenOptions::new()
-                        .create(true)
-                        .append(true)
-                        .open(format!("{}.save.jsonl", self.path.display()))
-                        .and_then(|mut file| {
-                            use std::io::Write;
-                            writeln!(file, "{entry}").and_then(|()| file.sync_data())
-                        })
+                    let log_path = format!("{}.save.jsonl", self.path.display());
+                    let mut options = fs::OpenOptions::new();
+                    options.create(true).append(true);
+                    #[cfg(unix)]
                     {
+                        use std::os::unix::fs::OpenOptionsExt;
+                        options.mode(0o600);
+                    }
+                    if let Err(log_error) = options.open(log_path).and_then(|mut file| {
+                        use std::io::Write;
+                        writeln!(file, "{entry}").and_then(|()| file.sync_data())
+                    }) {
                         eprintln!(
                             "desktop settings: could not persist save warning {entry}: {log_error}"
                         );
