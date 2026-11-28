@@ -942,6 +942,8 @@ mod tests {
                 updated_at: 1,
             }],
             workspace_order: vec!["w".into()],
+            archived_session_ids: Vec::new(),
+            pinned_session_ids: Vec::new(),
             sessions: vec![SessionRecord {
                 id: "s".into(),
                 title: "Session".into(),
