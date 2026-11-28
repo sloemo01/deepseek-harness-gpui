@@ -191,11 +191,11 @@ mod tests {
 
     #[test]
     fn table_width_rule_matches_stylesheet() {
-        assert_eq!(cell_max_width(1_000.0), 300.0);
-        assert_eq!(cell_max_width(2_000.0), 320.0);
-        assert!(fills_container(3, false));
-        assert!(fills_container(8, true));
-        assert!(!fills_container(4, false));
+        assert_eq!(table::cell_max_width(1_000.0), 300.0);
+        assert_eq!(table::cell_max_width(2_000.0), 320.0);
+        assert!(table::fills_container(3, false));
+        assert!(table::fills_container(8, true));
+        assert!(!table::fills_container(4, false));
     }
 
     #[test]
