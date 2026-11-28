@@ -964,18 +964,21 @@ impl WorkspaceBrowser {
                 }
             }))
             .child(search_button);
-        // The input is invisible (but mounted) while collapsed.
+        // The input is invisible (but mounted) while collapsed. Keep the
+        // entity in one stable tree position across expansion so GPUI input
+        // focus/IME ownership is never attached to a conditionally removed
+        // element.
+        let input_seat = div()
+            .flex_1()
+            .min_w_0()
+            .ml(px(-2.0))
+            .text_size(px(13.0))
+            .line_height(px(18.0))
+            .text_color(p.alias_label_primary)
+            .when(!expanded, |seat| seat.w_0().h_0().opacity(0.0).overflow_hidden())
+            .child(input);
+        pill = pill.child(input_seat);
         if expanded {
-            pill = pill.child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .ml(px(-2.0))
-                    .text_size(px(13.0))
-                    .line_height(px(18.0))
-                    .text_color(p.alias_label_primary)
-                    .child(input),
-            );
             let clear = div()
                 .id("search-clear")
                 .flex()

@@ -13,7 +13,7 @@ mod terminal;
 mod workspace_files;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
@@ -614,6 +614,30 @@ struct WorkspaceSessionHint {
     path: String,
 }
 
+/// Oracle `displayTitleOf`: durable title, project directory basename, then
+/// raw id. The workspace-selection hint is a local cwd bridge only while the
+/// Host list projection is still converging.
+fn oracle_session_display_title(
+    title: Option<&str>,
+    cwd: Option<&str>,
+    workspace_hint_path: Option<&str>,
+    id: &str,
+) -> String {
+    if let Some(title) = title {
+        return title.to_owned();
+    }
+    for path in [cwd, workspace_hint_path].into_iter().flatten() {
+        if path.is_empty() {
+            continue;
+        }
+        let base = dsh_util_workspace_path::workspace_title_of(path);
+        if !base.is_empty() {
+            return base;
+        }
+    }
+    id.to_owned()
+}
+
 /// Composer placeholder posture. `Hero` is only the new/blank-session home
 /// posture; any evidence that the active conversation already exists uses the
 /// ordinary session prompt even if transcript replay is still catching up.
@@ -626,7 +650,7 @@ enum ComposerPlaceholderMode {
 
 /// Oracle Conversation shell phase. `Hero` is the only state that may show
 /// home copy; `Settling` keeps the existing-session composer mounted but
-/// invisible while history replay makes blankness unknowable.
+/// transparent while history replay makes blankness unknowable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ConversationShellPhase {
     Hero,
@@ -968,6 +992,12 @@ fn runtime_central_event(entry: &api::SessionEventLikeEntry) -> CentralEvent {
     }
 }
 
+fn stop_trace(message: impl AsRef<str>) {
+    if std::env::var_os("DSH_TRACE_STOP").is_some() {
+        eprintln!("dsh-gpui stop: {}", message.as_ref());
+    }
+}
+
 fn open_turns(entries: &[api::SessionEventLikeEntry]) -> Vec<(u64, i64)> {
     let mut open: Vec<(u64, i64)> = Vec::new();
     for entry in entries {
@@ -994,8 +1024,19 @@ fn running_turn_start_ms(entries: &[api::SessionEventLikeEntry]) -> Option<i64> 
     open_turns(entries).last().map(|(_, time)| *time)
 }
 
-fn running_turn_id(entries: &[api::SessionEventLikeEntry]) -> Option<u64> {
-    open_turns(entries).last().map(|(turn, _)| *turn)
+fn ended_turns(entries: &[api::SessionEventLikeEntry]) -> HashSet<u64> {
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let api::SessionEventLikeEntry::Event(event) = entry else {
+                return None;
+            };
+            if event.event_type != "turn/end" {
+                return None;
+            }
+            event.data.get("turn").and_then(Value::as_u64)
+        })
+        .collect()
 }
 
 impl ChatRuntime {
@@ -1018,13 +1059,26 @@ impl ChatRuntime {
         composer_projections: ComposerProjectionValues,
         clock_paused: bool,
     ) {
-        self.running_turn_start_ms = running_turn_start_ms(&entries);
+        let ended_turns = ended_turns(&entries);
+        let open_turns = open_turns(&entries);
+        self.running_turn_start_ms = open_turns.last().map(|(_, time)| *time).or_else(|| {
+            self.running_turn_start_ms.filter(|_| {
+                self.running_turn_id
+                    .is_some_and(|turn| !ended_turns.contains(&turn))
+            })
+        });
         self.running_clock.seed(
             self.running_turn_start_ms,
             clock_paused,
             chrono::Utc::now().timestamp_millis(),
         );
-        self.running_turn_id = running_turn_id(&entries);
+        // Bounded windows may begin after turn/start while the turn is still
+        // streaming. Retain the scalar active-turn identity across those
+        // replacements, but clear it as soon as this window carries turn/end.
+        self.running_turn_id = open_turns.last().map(|(turn, _)| *turn).or_else(|| {
+            self.running_turn_id
+                .filter(|turn| !ended_turns.contains(turn))
+        });
         self.turn_statuses = completed_turn_evidence(&entries);
         self.turn_tail_rows = project_turn_tail_rows(&entries);
         let central_events = entries.iter().map(runtime_central_event).collect();
@@ -1197,6 +1251,8 @@ fn install_session_runtime(
             runtime.active_workspace_hint = workspace_hint;
         }
         runtime.error = None;
+        runtime.running_turn_id = None;
+        runtime.running_turn_start_ms = None;
         runtime.replace_window(
             Arc::new(Vec::new()),
             ComposerProjectionValues::default(),
@@ -5276,8 +5332,13 @@ impl HarnessShell {
         if event.method == "session/cancel-request" {
             if let Ok(value) = event.result {
                 if let Some(generation) = value.get("generation").and_then(Value::as_u64) {
+                    stop_trace(format!("host cancel request delivered generation={generation}"));
                     self.cancel_active_session(generation, cx);
+                } else {
+                    stop_trace("host cancel request missing generation");
                 }
+            } else {
+                stop_trace("host cancel request carried an error result");
             }
             return;
         }
@@ -7283,6 +7344,14 @@ impl HarnessShell {
         {
             return;
         }
+        // Oracle stop-shortcut input is fixed window input, not a bubble-phase
+        // fallback after editable children. Route Escape during capture so an
+        // input/search/edit surface cannot consume the first press before the
+        // double-press sequence sees it.
+        if identity.code == "Escape" {
+            self.escape_key_down(event, window, cx);
+            return;
+        }
         if matches!(
             identity.code.as_str(),
             "ControlLeft"
@@ -7466,6 +7535,10 @@ impl HarnessShell {
         if identity.code != "Escape" {
             return;
         }
+        stop_trace(format!(
+            "escape key target resolution start held={} composing={}",
+            event.is_held, identity.composition
+        ));
         // QueueDock InlineEditor: Escape cancels the row edit. The oracle does
         // not preventDefault there, so the press still feeds stop sequencing.
         if let Some((_, input)) = self.queue_dock_editing.clone() {
@@ -7483,6 +7556,17 @@ impl HarnessShell {
             || self.shortcut_modal(cx).is_some()
             || self.shortcut_region(window, cx) == ShortcutRegion::Terminal;
         if filtered {
+            stop_trace(format!(
+                "escape filtered held={} composing={} ctrl={} alt={} shift={} platform={} modal={} region={:?}",
+                event.is_held,
+                identity.composition,
+                modifiers.control,
+                modifiers.alt,
+                modifiers.shift,
+                modifiers.platform,
+                self.shortcut_modal(cx).is_some(),
+                self.shortcut_region(window, cx)
+            ));
             self.stop_sequence.reset();
             self.close_drawer_surface(window, cx);
             cx.stop_propagation();
@@ -7521,6 +7605,18 @@ impl HarnessShell {
             })
         };
         let Some((session_id, turn, generation)) = target else {
+            let runtime = self.runtime.read(cx);
+            let state = runtime.session.as_ref().map(|session| {
+                let snapshot = session.snapshot();
+                (
+                    snapshot.running,
+                    snapshot.removed,
+                    snapshot.subagent.as_ref().map(|address| address.mode),
+                    runtime.running_turn_id,
+                    runtime.session_generation,
+                )
+            });
+            stop_trace(format!("escape target unavailable state={state:?}"));
             self.stop_sequence.reset();
             self.close_drawer_surface(window, cx);
             cx.stop_propagation();
@@ -7528,23 +7624,32 @@ impl HarnessShell {
         };
         let events = self.host_events.clone();
         let cancel = Arc::new(move || {
-            let _ = events.send(HostEvent {
-                method: "session/cancel-request",
-                result: Ok(json!({ "generation": generation })),
-            });
+            let delivered = events
+                .send(HostEvent {
+                    method: "session/cancel-request",
+                    result: Ok(json!({ "generation": generation })),
+                })
+                .is_ok();
+            stop_trace(format!(
+                "double escape matched; host cancel enqueue generation={generation} delivered={delivered}"
+            ));
         }) as Arc<dyn Fn() + Send + Sync>;
         let composer_focused = self
             .composer
             .read(cx)
             .focus_handle(cx)
             .contains_focused(window, cx);
-        self.stop_sequence.press(stop_sequence::StopTarget {
-            session_id,
+        let region = if composer_focused { 1 } else { 2 };
+        let cancelled = self.stop_sequence.press(stop_sequence::StopTarget {
+            session_id: session_id.clone(),
             turn,
             generation,
-            region: if composer_focused { 1 } else { 2 },
+            region,
             cancel,
         });
+        stop_trace(format!(
+            "stop press session={session_id} turn={turn} generation={generation} region={region} cancelled={cancelled}"
+        ));
         cx.stop_propagation();
     }
 
@@ -9863,11 +9968,17 @@ impl HarnessShell {
 
     fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
         let Some(session) = self.runtime.read(cx).session.clone() else {
+            stop_trace("cancel dropped: no installed session");
             return;
         };
         if !self.runtime.read(cx).owns_session_generation(generation) {
+            stop_trace(format!(
+                "cancel dropped: stale generation={generation} current={}",
+                self.runtime.read(cx).session_generation
+            ));
             return;
         }
+        stop_trace(format!("invoking session.cancel generation={generation}"));
         let (done_tx, done_rx) = tokio::sync::oneshot::channel();
         self.runtime_handle.spawn(async move {
             let _ = done_tx.send(session.cancel().await);
@@ -9886,8 +9997,11 @@ impl HarnessShell {
                     Err(_) => Some("Host cancellation ended without a result".to_owned()),
                 };
                 if let Some(failure) = failure {
+                    stop_trace(format!("session.cancel failed: {failure}"));
                     runtime.error = Some(failure);
                     cx.notify();
+                } else {
+                    stop_trace("session.cancel accepted");
                 }
             });
         })
@@ -15565,23 +15679,25 @@ impl HarnessShell {
         // first user message, which is transcript content, not chrome.
         let title: SharedString = {
             let runtime_state = self.runtime.read(cx);
-            let summary_title = runtime_state
+            runtime_state
                 .active_session_id
                 .as_ref()
-                .and_then(|id| {
-                    runtime_state
+                .map(|id| {
+                    let summary = runtime_state
                         .sessions
                         .as_ref()
-                        .and_then(|sessions| sessions.list_snapshot().by_id.get(id).cloned())
-                })
-                .map(|summary| summary.display_title);
-            summary_title
-                .map(SharedString::from)
-                .or_else(|| {
-                    runtime_state
-                        .active_session_id
+                        .and_then(|sessions| sessions.list_snapshot().by_id.get(id).cloned());
+                    let hint_path = runtime_state
+                        .active_workspace_hint
                         .as_ref()
-                        .map(|id| SharedString::from(id.to_string()))
+                        .filter(|hint| hint.session_id == *id)
+                        .map(|hint| hint.path.as_str());
+                    SharedString::from(oracle_session_display_title(
+                        summary.as_ref().and_then(|summary| summary.title.as_deref()),
+                        summary.as_ref().and_then(|summary| summary.cwd.as_deref()),
+                        hint_path,
+                        &id.to_string(),
+                    ))
                 })
                 .unwrap_or_else(|| cx.t(ns::SIDEBAR, "session.new.label"))
         };
@@ -16087,7 +16203,12 @@ impl HarnessShell {
                 .child(
                     div()
                         .when(shell_phase == ConversationShellPhase::Settling, |seat| {
-                            seat.invisible()
+                            // Keep the composer in the normal paint path while
+                            // settling. GPUI visibility shortcuts child paint
+                            // after prepaint; opacity preserves the same visual
+                            // state without breaking nested input/deferred
+                            // element lifecycles.
+                            seat.opacity(0.0)
                         })
                         .child(self.composer(false, column, &snapshot, window, cx)),
                 )
@@ -16257,7 +16378,6 @@ impl Render for HarnessShell {
                 cx.stop_propagation();
             }))
             .capture_key_down(cx.listener(Self::shortcut_key_down))
-            .on_key_down(cx.listener(Self::escape_key_down))
             .capture_key_up(cx.listener(Self::shortcut_key_up))
             .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
                 if InputModality::set(cx, InputModality::Pointer) {
