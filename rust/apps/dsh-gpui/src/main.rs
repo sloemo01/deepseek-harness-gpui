@@ -104,7 +104,11 @@ use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_runnin
 use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
+use dsh_client_ui_conversation::units::u117a::input_machine::InputSubmitMode;
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+use dsh_client_ui_conversation::units::u117b::view_binding::{
+    ComposerSubmitGesture, resolve_submit_mode,
+};
 use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
     ContextPressureProjection, HeroGesture, render_context_meter, render_workspace_chip,
@@ -300,6 +304,42 @@ actions!(
         Quit
     ]
 );
+
+/// Read the busy-Enter preference the conversation settings expose under the
+/// canonical `ui-conversation` namespace. Queue stays the default because it is
+/// the only safe mode outside a steer-capable running Session.
+fn busy_enter_preference(value: Option<&Value>) -> InputSubmitMode {
+    match value.and_then(Value::as_str) {
+        Some("steer") => InputSubmitMode::Steer,
+        _ => InputSubmitMode::Queue,
+    }
+}
+
+/// One-shot, external, and unknown subagents cannot accept steered input, so
+/// they degrade every busy gesture to followup/queue admission.
+fn composer_steering_available(subagent: Option<&api::SubagentAddress>) -> bool {
+    match subagent {
+        None => true,
+        Some(address) => address.mode == api::SubagentMode::Continuable,
+    }
+}
+
+fn composer_prompt_mode(mode: InputSubmitMode) -> PromptMode {
+    match mode {
+        InputSubmitMode::Queue => PromptMode::Queue,
+        InputSubmitMode::Steer => PromptMode::Steer,
+    }
+}
+
+/// Admission of one composer prompt past the Host round-trip. The completion
+/// keeps running on the runtime after acceptance so dropping the race never
+/// cancels the in-flight prompt.
+enum ComposerAdmission {
+    Accepted,
+    Completed(api::RemoteResult<api::SessionPromptValue>),
+    AcceptChannelClosed,
+    TransportDropped,
+}
 
 /// Owns one installed main-session generation. Dropping the owner cancels the
 /// foreground task before releasing the session reference, so a replaced poller
@@ -634,22 +674,28 @@ impl ChatRuntime {
         self.pending_central_events.take()
     }
 
-    fn begin_text_submission(&mut self, text: String) -> Option<ComposerPromptSubmission> {
+    fn begin_text_submission(
+        &mut self,
+        text: String,
+        mode: PromptMode,
+        on_accept: Option<api::session::AcceptCallback>,
+    ) -> Option<ComposerPromptSubmission> {
         let Some(session) = self.session.clone() else {
             self.error = Some("Host session is not connected".into());
             return None;
         };
         let submission = session.begin_submission(BeginSubmissionInput {
-            mode: PromptMode::Queue,
+            mode,
             text: text.clone(),
             attachments: Vec::new(),
-            on_accept: None,
+            on_accept,
             on_retire: None,
         });
         Some(ComposerPromptSubmission {
             session,
             request_id: submission.request_id,
             generation: self.session_generation,
+            mode,
             text,
         })
     }
@@ -661,6 +707,7 @@ struct ComposerPromptSubmission {
     session: Arc<api::Session>,
     request_id: api::SessionRequestId,
     generation: u64,
+    mode: PromptMode,
     text: String,
 }
 
@@ -675,7 +722,7 @@ async fn submit_composer_prompt(
             vec![api::PromptContentPart::Text {
                 text: submission.text.clone(),
             }],
-            PromptMode::Queue,
+            submission.mode,
             None,
             Some(submission.request_id.clone()),
         )
@@ -2480,6 +2527,7 @@ struct HarnessShell {
     sidebar_drag: Option<(f32, f32)>,
     last_viewport: f32,
     composer: Entity<ComposerInput>,
+    composer_submitting: bool,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
@@ -2786,13 +2834,9 @@ impl HarnessShell {
         });
         let composer_focus = composer.read(cx).focus_handle(cx);
         window.focus(&composer_focus);
-        let composer_events = cx.subscribe(&composer, |this, input, event, cx| {
-            if matches!(event, ComposerInputEvent::Submit { .. }) {
-                this.submit_composer(cx);
-                input.update(cx, |input, cx| {
-                    input.set_draft(Draft::new(""), cx);
-                    input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
-                });
+        let composer_events = cx.subscribe(&composer, |this, _input, event, cx| {
+            if let ComposerInputEvent::Submit { modified } = event {
+                this.submit_composer(*modified, cx);
             }
         });
         let workspace_view_store = WorkspaceViewStore::new();
@@ -3635,6 +3679,7 @@ impl HarnessShell {
             sidebar_drag: None,
             last_viewport: f32::from(window.viewport_size().width),
             composer,
+            composer_submitting: false,
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
@@ -8315,33 +8360,111 @@ impl HarnessShell {
         .detach();
     }
 
-    fn submit_composer(&mut self, cx: &mut Context<Self>) {
-        let body = self.composer.read(cx).draft().text().trim().to_owned();
+    fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+        if self.composer_submitting {
+            return;
+        }
+        let draft_text = self.composer.read(cx).draft().text().to_owned();
+        let body = draft_text.trim().to_owned();
         if body.is_empty() {
             return;
         }
-        let submission = self
-            .runtime
-            .update(cx, |runtime, _| runtime.begin_text_submission(body));
+        let (running, subagent) = match self.runtime.read(cx).session.as_ref() {
+            Some(session) => {
+                let snapshot = session.snapshot();
+                (snapshot.running, snapshot.subagent)
+            }
+            None => (false, None),
+        };
+        let preferred = busy_enter_preference(self.setting("ui-conversation", "busyEnter"));
+        let gesture = if accelerated {
+            ComposerSubmitGesture::Accelerated
+        } else {
+            ComposerSubmitGesture::Enter
+        };
+        let input_mode = resolve_submit_mode(
+            preferred,
+            running,
+            gesture,
+            composer_steering_available(subagent.as_ref()),
+        );
+        let prompt_mode = composer_prompt_mode(input_mode);
+        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+            let _ = accept_tx.send(());
+        });
+        let submission = self.runtime.update(cx, |runtime, _| {
+            runtime.begin_text_submission(body, prompt_mode, Some(on_accept))
+        });
         let Some(submission) = submission else {
             cx.notify();
             return;
         };
+        self.composer_submitting = true;
+        cx.notify();
         let runtime_entity = self.runtime.clone();
-        cx.spawn(async move |_, cx| {
+        let composer = self.composer.clone();
+        let runtime_handle = self.runtime_handle.clone();
+        cx.spawn(async move |this, cx| {
             let generation = submission.generation;
-            let result = submit_composer_prompt(&submission).await;
-            if let Err(error) = result {
+            let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+            runtime_handle.spawn(async move {
+                let (completion_tx, completion_rx) =
+                    tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+                tokio::spawn(async move {
+                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+                });
+                let outcome = tokio::select! {
+                    completed = completion_rx => match completed {
+                        Ok(result) => ComposerAdmission::Completed(result),
+                        Err(_) => ComposerAdmission::TransportDropped,
+                    },
+                    accepted = accept_rx.recv() => match accepted {
+                        Some(()) => ComposerAdmission::Accepted,
+                        None => ComposerAdmission::AcceptChannelClosed,
+                    },
+                };
+                let _ = done_tx.send(outcome);
+            });
+            let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+            let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+            let mut failure = None;
+            match &outcome {
+                ComposerAdmission::Completed(result) => match result {
+                    Ok(value) => admitted = value.accepted,
+                    Err(error) => failure = Some(error.to_string()),
+                },
+                ComposerAdmission::AcceptChannelClosed => {
+                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+                }
+                ComposerAdmission::TransportDropped => {
+                    failure = Some("Host prompt admission ended without a result".to_owned());
+                }
+                ComposerAdmission::Accepted => {}
+            }
+            if !admitted && failure.is_none() {
+                failure = Some("Host prompt admission was not accepted".to_owned());
+            }
+            if let Some(message) = failure {
                 let _ = runtime_entity.update(cx, |runtime, cx| {
                     if runtime.owns_session_generation(generation) {
-                        runtime.error = Some(error.to_string());
+                        runtime.error = Some(message);
                         cx.notify();
                     }
                 });
             }
+            let _ = this.update(cx, |this, cx| {
+                this.composer_submitting = false;
+                if admitted && this.composer.read(cx).draft().text() == draft_text {
+                    composer.update(cx, |input, cx| {
+                        input.set_draft(Draft::new(""), cx);
+                        input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
+                    });
+                }
+                cx.notify();
+            });
         })
         .detach();
-        cx.notify();
     }
 
     fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
@@ -8825,11 +8948,7 @@ impl HarnessShell {
     }
 
     fn send(&mut self, _: &SendMessage, _: &mut Window, cx: &mut Context<Self>) {
-        self.submit_composer(cx);
-        self.composer.update(cx, |input, cx| {
-            input.set_draft(Draft::new(""), cx);
-            input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
-        });
+        self.submit_composer(false, cx);
     }
 
     fn sidebar_toggle(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
@@ -13590,6 +13709,75 @@ mod permission_settings_tests {
 mod tests {
     use super::*;
 
+    fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
+        api::SubagentAddress {
+            parent_session_id: api::SessionId::new("parent"),
+            child_session_id: api::SessionId::new("child"),
+            mode,
+        }
+    }
+
+    #[test]
+    fn busy_enter_setting_defaults_to_queue() {
+        assert_eq!(busy_enter_preference(None), InputSubmitMode::Queue);
+        assert_eq!(
+            busy_enter_preference(Some(&json!("steer"))),
+            InputSubmitMode::Steer
+        );
+        assert_eq!(
+            busy_enter_preference(Some(&json!("queue"))),
+            InputSubmitMode::Queue
+        );
+    }
+
+    #[test]
+    fn submission_matrix_matches_busy_gesture_semantics() {
+        use ComposerSubmitGesture::{Accelerated, Enter};
+        use InputSubmitMode::{Queue, Steer};
+        for preferred in [Queue, Steer] {
+            for gesture in [Enter, Accelerated] {
+                assert_eq!(
+                    resolve_submit_mode(preferred, false, gesture, true),
+                    Queue,
+                    "idle submissions always use followup/queue admission"
+                );
+            }
+        }
+        assert_eq!(resolve_submit_mode(Queue, true, Enter, true), Queue);
+        assert_eq!(resolve_submit_mode(Queue, true, Accelerated, true), Steer);
+        assert_eq!(resolve_submit_mode(Steer, true, Enter, true), Steer);
+        assert_eq!(resolve_submit_mode(Steer, true, Accelerated, true), Queue);
+    }
+
+    #[test]
+    fn steering_capability_matches_subagent_mode() {
+        let continuable = addressed_subagent(api::SubagentMode::Continuable);
+        assert!(composer_steering_available(Some(&continuable)));
+        assert!(composer_steering_available(None));
+        for mode in [
+            api::SubagentMode::OneShot,
+            api::SubagentMode::Unknown,
+            api::SubagentMode::External,
+        ] {
+            assert!(
+                !composer_steering_available(Some(&addressed_subagent(mode))),
+                "{mode:?} must degrade to followup/queue admission"
+            );
+        }
+    }
+
+    #[test]
+    fn input_mode_maps_to_the_host_wire_mode_without_relabeling() {
+        assert_eq!(
+            composer_prompt_mode(InputSubmitMode::Queue),
+            PromptMode::Queue
+        );
+        assert_eq!(
+            composer_prompt_mode(InputSubmitMode::Steer),
+            PromptMode::Steer
+        );
+    }
+
     fn session_summary(id: &str, cwd: Option<&str>) -> api::ClientSessionSummary {
         api::ClientSessionSummary {
             id: api::SessionId::new(id),
@@ -13997,7 +14185,7 @@ mod tests {
         runtime.session = Some(session.clone());
         runtime.session_generation = 1;
         let submission = runtime
-            .begin_text_submission("hello host".to_owned())
+            .begin_text_submission("hello host".to_owned(), PromptMode::Queue, None)
             .expect("connected runtime accepts a composer submission");
 
         let result = submit_composer_prompt(&submission)
