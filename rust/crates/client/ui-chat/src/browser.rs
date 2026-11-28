@@ -31,6 +31,10 @@ const MAX_REQUEST_CONFIGS: usize = 64;
 const MAX_PROVIDER_METADATA: usize = 1024;
 const MAX_DIAGNOSTICS: usize = 64;
 const MAX_MATCHES_PER_CONTEXT: usize = 128;
+/// Bounded fixed-size turn timeline retained for elapsed/running chrome. The
+/// browser window is paged; this cap only prevents a malformed huge window from
+/// growing a parallel index without bound. Oldest turns are evicted first.
+const MAX_TURN_FACTS: usize = 1024;
 
 /// Durable or transient Session event consumed by the browser transcript.
 ///
@@ -381,6 +385,39 @@ impl BrowserTranscriptRow {
     }
 }
 
+/// Turn-end reason shape needed by completed elapsed footer copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BrowserTurnEndReason {
+    Completed,
+    Aborted,
+    Interrupted,
+    Error,
+    MaxTokens,
+}
+
+/// Fixed-size turn facts for running and completed transcript chrome. Times are
+/// epoch milliseconds at the browser boundary and may be fractional because live
+/// browser events retain fractional sequence/time positions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserTurnFacts {
+    pub turn: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_seq: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_time: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_seq: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_time: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_reason: Option<BrowserTurnEndReason>,
+    pub message_count: u32,
+    pub tool_call_count: u32,
+    pub subagent_count: u32,
+}
+
 /// Complete published browser transcript.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -390,6 +427,10 @@ pub struct BrowserTranscriptSnapshot {
     pub revision: u64,
     #[serde(default)]
     pub diagnostics: Vec<String>,
+    /// Fixed-size facts keyed by durable turn, used for elapsed/running chrome.
+    /// This is not a parallel event log; it is bounded by `MAX_TURN_FACTS`.
+    #[serde(default)]
+    pub turn_facts: Vec<BrowserTurnFacts>,
 }
 
 struct ExactContext<State> {
@@ -415,6 +456,7 @@ pub struct BrowserTranscriptAssembler {
     tool_contexts: BTreeMap<String, ExactContext<tool::ToolState>>,
     preparing_args: HashMap<String, String>,
     preparing_total_bytes: usize,
+    turn_facts: BTreeMap<u32, BrowserTurnFacts>,
     last_event_time: f64,
     revision: u64,
     diagnostics: Vec<String>,
@@ -430,6 +472,7 @@ impl Default for BrowserTranscriptAssembler {
             tool_contexts: BTreeMap::new(),
             preparing_args: HashMap::new(),
             preparing_total_bytes: 0,
+            turn_facts: BTreeMap::new(),
             last_event_time: 0.0,
             revision: 0,
             diagnostics: Vec::new(),
@@ -477,6 +520,7 @@ impl BrowserTranscriptAssembler {
     pub fn apply(&mut self, event: BrowserEvent) -> bool {
         let changed = self.base.apply(&event.base_event());
         self.index_metadata(&event);
+        self.index_turn_facts(&event);
         self.fold_preparing_args(&event);
         self.fold_assistant(&event);
         self.fold_tool(&event);
@@ -490,6 +534,104 @@ impl BrowserTranscriptAssembler {
             self.diagnostics.remove(0);
         }
         self.diagnostics.push(message);
+    }
+
+    fn turn_fact(&mut self, turn: u32) -> &mut BrowserTurnFacts {
+        let facts = self
+            .turn_facts
+            .entry(turn)
+            .or_insert_with(|| BrowserTurnFacts {
+                turn,
+                ..BrowserTurnFacts::default()
+            });
+        facts
+    }
+
+    fn bound_turn_facts(&mut self) {
+        while self.turn_facts.len() > MAX_TURN_FACTS {
+            let Some(oldest) = self.turn_facts.keys().next().copied() else {
+                break;
+            };
+            self.turn_facts.remove(&oldest);
+        }
+    }
+
+    /// Fold the small fixed-size turn timeline used by visual chrome. The full
+    /// event payload remains owned by the exact node state machines; this index
+    /// keeps only times, end reason, and the three disclosure counts.
+    fn index_turn_facts(&mut self, event: &BrowserEvent) {
+        let turn = event
+            .data
+            .get("turn")
+            .and_then(Value::as_u64)
+            .map(|turn| turn as u32);
+        match event.kind.as_str() {
+            "turn/start" => {
+                let Some(turn) = turn else { return };
+                let fact = self.turn_fact(turn);
+                fact.start_seq = Some(event.seq);
+                fact.start_time = Some(event.time);
+                fact.end_seq = None;
+                fact.end_time = None;
+                fact.end_reason = None;
+            }
+            "turn/end" => {
+                let Some(turn) = turn else { return };
+                let reason = event
+                    .data
+                    .get("reason")
+                    .and_then(|reason| reason.get("kind"))
+                    .and_then(Value::as_str);
+                let fact = self.turn_fact(turn);
+                fact.end_seq = Some(event.seq);
+                fact.end_time = Some(event.time);
+                fact.end_reason = Some(match reason {
+                    Some("aborted") => BrowserTurnEndReason::Aborted,
+                    Some("interrupted") => BrowserTurnEndReason::Interrupted,
+                    Some("error") => BrowserTurnEndReason::Error,
+                    Some("max-tokens") => BrowserTurnEndReason::MaxTokens,
+                    _ => BrowserTurnEndReason::Completed,
+                });
+            }
+            "assistant/message" if event.is_append_surface() => {
+                let Some(turn) = turn else { return };
+                let has_reply = event
+                    .data
+                    .get("message")
+                    .and_then(|message| message.get("content"))
+                    .and_then(Value::as_array)
+                    .is_some_and(|content| {
+                        content.iter().any(|block| {
+                            match block.get("type").and_then(Value::as_str) {
+                                Some("text") => block
+                                    .get("text")
+                                    .and_then(Value::as_str)
+                                    .is_some_and(|text| !text.trim().is_empty()),
+                                Some("reasoning") | Some("tool-call") | Some("tool_call") => false,
+                                Some(_) => true,
+                                None => false,
+                            }
+                        })
+                    });
+                if has_reply {
+                    let fact = self.turn_fact(turn);
+                    fact.message_count = fact.message_count.saturating_add(1);
+                }
+            }
+            "tool/call" => {
+                let Some(turn) = turn else { return };
+                let name = event.data.get("name").and_then(Value::as_str).unwrap_or("");
+                let subagent = name == "subagent" || name.starts_with("subagent_");
+                let fact = self.turn_fact(turn);
+                if subagent {
+                    fact.subagent_count = fact.subagent_count.saturating_add(1);
+                } else {
+                    fact.tool_call_count = fact.tool_call_count.saturating_add(1);
+                }
+            }
+            _ => {}
+        }
+        self.bound_turn_facts();
     }
 
     /// Index only the metadata needed by published rows. Raw envelopes are
@@ -1108,6 +1250,7 @@ impl BrowserTranscriptAssembler {
             running: self.base.snapshot().running,
             revision: self.revision,
             diagnostics: self.diagnostics.clone(),
+            turn_facts: self.turn_facts.values().copied().collect(),
         }
     }
 }
