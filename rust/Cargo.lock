@@ -2744,6 +2744,7 @@ dependencies = [
  "dsh-client-ui-input-trigger",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "dsh-util-text-search",
 ]
 
 [[package]]

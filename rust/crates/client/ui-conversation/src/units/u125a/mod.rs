@@ -6,7 +6,8 @@ pub mod queue_view;
 pub mod stores;
 
 pub use file_intake::{
-    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+    AttachmentPickerGate, ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent,
+    attachment_picker_completion, clipboard_files,
 };
 pub use queue_model::{
     PendingAttachment, PendingImageAttachment, PendingSubmission, QueueAction, QueueAttachment,
@@ -19,7 +20,7 @@ pub use queue_view::{
     QueueUserTextRenderer,
 };
 pub use stores::{
-    CONVERSATION_STORE_KEY, DEFAULT_VIEW_ID, FIXED_VIEW_ID, TRAJECTORY_VIEW_ID, ViewPins,
-    create_conversation_store, create_view_pins, read_conversation_draft,
-    read_conversation_view_preference, resolve_active_view,
+    CONVERSATION_STORE_KEY, ConversationStoreState, ConversationViewRequest, DEFAULT_VIEW_ID,
+    FIXED_VIEW_ID, TRAJECTORY_VIEW_ID, ViewPins, create_conversation_store, create_view_pins,
+    read_conversation_draft, read_conversation_view_preference, resolve_active_view,
 };

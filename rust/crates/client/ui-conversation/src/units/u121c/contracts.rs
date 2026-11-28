@@ -6,7 +6,24 @@ use dsh_llm_token_meter::units::u090b::{
     ContextBreakdownProjection, ContextBreakdownProjectionDefinition, ContextPressureProjection,
     ContextPressureProjectionDefinition,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+/// Why one session's composer is inert (`contract/composer-blocks.ts`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComposerBlock {
+    /// Localized placeholder owned by the plugin that raised the block.
+    pub reason: String,
+}
+
+/// Browser gesture offered to text-interaction consumers
+/// (`contract/text-interaction.ts`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextInteractionTrigger {
+    Selection,
+    Contextmenu,
+}
 
 /// Canonical projection keys for shells copying only bounded composer state.
 pub const CONTEXT_PRESSURE_KEY: &str = ContextPressureProjectionDefinition::KEY;
