@@ -306,11 +306,24 @@ function extractFile(relative) {
   return file
 }
 
+const extractedFiles = files.map(extractFile)
+const parseFailures = extractedFiles.flatMap(file =>
+  file.parseDiagnostics.map(diagnostic => ({ file: file.path, ...diagnostic })),
+)
+if (parseFailures.length > 0) {
+  console.error(`ts2rust extraction failed: ${parseFailures.length} TypeScript parse diagnostic${parseFailures.length === 1 ? '' : 's'}`)
+  for (const failure of parseFailures.slice(0, 20)) {
+    console.error(`${failure.file}:${failure.line}:${failure.character} TS${failure.code}: ${failure.message}`)
+  }
+  if (parseFailures.length > 20) console.error(`... ${parseFailures.length - 20} more parse diagnostics`)
+  process.exit(1)
+}
+
 const ir = {
   schema: 'dsh-ts2rust-ir-v2',
   root,
   fileCount: files.length,
-  files: files.map(extractFile),
+  files: extractedFiles,
 }
 const output = JSON.stringify(ir, null, 2) + '\n'
 if (out === '-' || out === process.cwd() + '/-') process.stdout.write(output)
