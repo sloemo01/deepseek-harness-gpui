@@ -5332,7 +5332,9 @@ impl HarnessShell {
         if event.method == "session/cancel-request" {
             if let Ok(value) = event.result {
                 if let Some(generation) = value.get("generation").and_then(Value::as_u64) {
-                    stop_trace(format!("host cancel request delivered generation={generation}"));
+                    stop_trace(format!(
+                        "host cancel request delivered generation={generation}"
+                    ));
                     self.cancel_active_session(generation, cx);
                 } else {
                     stop_trace("host cancel request missing generation");
@@ -15693,7 +15695,9 @@ impl HarnessShell {
                         .filter(|hint| hint.session_id == *id)
                         .map(|hint| hint.path.as_str());
                     SharedString::from(oracle_session_display_title(
-                        summary.as_ref().and_then(|summary| summary.title.as_deref()),
+                        summary
+                            .as_ref()
+                            .and_then(|summary| summary.title.as_deref()),
                         summary.as_ref().and_then(|summary| summary.cwd.as_deref()),
                         hint_path,
                         &id.to_string(),

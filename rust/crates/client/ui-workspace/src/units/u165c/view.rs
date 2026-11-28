@@ -975,7 +975,9 @@ impl WorkspaceBrowser {
             .text_size(px(13.0))
             .line_height(px(18.0))
             .text_color(p.alias_label_primary)
-            .when(!expanded, |seat| seat.w_0().h_0().opacity(0.0).overflow_hidden())
+            .when(!expanded, |seat| {
+                seat.w_0().h_0().opacity(0.0).overflow_hidden()
+            })
             .child(input);
         pill = pill.child(input_seat);
         if expanded {
