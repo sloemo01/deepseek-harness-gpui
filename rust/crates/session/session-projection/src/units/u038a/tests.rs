@@ -13,6 +13,8 @@ struct MemorySession {
     header: Value,
     inherited_event_count: SessionLogOffset,
     events: StdMutex<Vec<ProjectionEvent>>,
+    event_at_reads: StdMutex<usize>,
+    snapshot_reads: StdMutex<usize>,
 }
 
 impl MemorySession {
@@ -22,7 +24,21 @@ impl MemorySession {
             header: json!({ "version": 7, "id": key, "createdAt": 0, "isSeeded": false }),
             inherited_event_count: 0,
             events: StdMutex::new(Vec::new()),
+            event_at_reads: StdMutex::new(0),
+            snapshot_reads: StdMutex::new(0),
         }
+    }
+
+    fn read_counts(&self) -> (usize, usize) {
+        (
+            *self.event_at_reads.lock().unwrap(),
+            *self.snapshot_reads.lock().unwrap(),
+        )
+    }
+
+    fn reset_read_counts(&self) {
+        *self.event_at_reads.lock().unwrap() = 0;
+        *self.snapshot_reads.lock().unwrap() = 0;
     }
 
     fn push(&self, kind: &str, data: Value) -> ProjectionEvent {
@@ -57,6 +73,7 @@ impl SessionView for MemorySession {
         self.events.lock().unwrap().len() as u64
     }
     fn event_at(&self, seq: u64) -> Option<ProjectionEvent> {
+        *self.event_at_reads.lock().unwrap() += 1;
         self.events.lock().unwrap().get(seq as usize).cloned()
     }
     fn snapshot_events(
@@ -64,6 +81,7 @@ impl SessionView for MemorySession {
         start: SessionLogOffset,
         end: SessionLogOffset,
     ) -> Vec<ProjectionEvent> {
+        *self.snapshot_reads.lock().unwrap() += 1;
         let events = self.events.lock().unwrap();
         events[start as usize..end.min(events.len() as u64) as usize].to_vec()
     }
@@ -228,6 +246,24 @@ fn builds_the_cell_lazily_from_the_full_log_for_a_unit_registered_after_events_f
     let snapshot = registry.snapshot(&session, None).unwrap();
     assert_eq!(snapshot.as_of_seq, 0);
     assert_eq!(snapshot.values["test/marks"], json!({ "marks": ["early"] }));
+}
+
+#[test]
+fn catching_up_a_cell_reads_the_missing_suffix_once() {
+    let registry = registry();
+    let _handle = registry.register(Arc::new(MarksUnit)).unwrap();
+    let session = MemorySession::new("s1");
+    assert_eq!(registry.snapshot(&session, None).unwrap().as_of_seq, -1);
+    session.reset_read_counts();
+    for index in 0..5 {
+        session.push("test/mark", json!({ "marks": [format!("m{index}")] }));
+    }
+
+    let snapshot = registry.snapshot(&session, None).unwrap();
+
+    assert_eq!(snapshot.as_of_seq, 4);
+    assert_eq!(snapshot.values["test/marks"], json!({ "marks": ["m4"] }));
+    assert_eq!(session.read_counts(), (0, 1));
 }
 
 #[test]

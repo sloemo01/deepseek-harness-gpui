@@ -1156,26 +1156,33 @@ fn advance_cell(
     if cell.observed_seq >= through_seq {
         return Ok(());
     }
-    for seq in (cell.observed_seq + 1)..=through_seq {
-        let event = session.event_at(seq as u64);
-        match event {
-            Some(event) if event.seq == seq as u64 => {
-                let next = def.apply(&cell.state, &event);
-                if next != cell.state {
-                    cell.views[0] = cell.views[1].take();
-                    cell.views[1] = None;
-                }
-                cell.state = next;
-                cell.observed_seq = seq;
-            }
-            _ => {
-                return Err(ProjectionError(format!(
-                    "session projection {} cannot advance across missing seq {}",
-                    quoted(def.id()),
-                    seq,
-                )));
-            }
+    let start = (cell.observed_seq + 1) as u64;
+    let end = through_seq as u64 + 1;
+    let events = session.snapshot_events(start, end);
+    let mut expected = start;
+    for event in events {
+        if event.seq != expected {
+            return Err(ProjectionError(format!(
+                "session projection {} cannot advance across missing seq {}",
+                quoted(def.id()),
+                expected,
+            )));
         }
+        let next = def.apply(&cell.state, &event);
+        if next != cell.state {
+            cell.views[0] = cell.views[1].take();
+            cell.views[1] = None;
+        }
+        cell.state = next;
+        cell.observed_seq = expected as SessionSeqCursor;
+        expected += 1;
+    }
+    if expected != end {
+        return Err(ProjectionError(format!(
+            "session projection {} cannot advance across missing seq {}",
+            quoted(def.id()),
+            expected,
+        )));
     }
     Ok(())
 }

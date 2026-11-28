@@ -1469,7 +1469,7 @@ impl HarnessShell {
             workflow_panels: HashMap::new(),
             session_id: SessionId("local".to_owned()),
             pending_navigations: Rc::new(RefCell::new(Vec::new())),
-            files_open: true,
+            files_open: false,
             files_navigator,
             document_preview,
             open_target,
