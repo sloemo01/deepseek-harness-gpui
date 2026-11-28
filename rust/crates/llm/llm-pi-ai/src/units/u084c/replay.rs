@@ -470,11 +470,13 @@ mod tests {
             content: vec![
                 ContentBlock::Text {
                     text: "hello".into(),
+                    extra: serde_json::Map::new(),
                 },
                 ContentBlock::ToolCall {
                     id: "call".into(),
                     name: "tool".into(),
                     arguments: "{\"x\":1}".into(),
+                    extra: serde_json::Map::new(),
                 },
             ],
             provider: "anthropic".into(),
