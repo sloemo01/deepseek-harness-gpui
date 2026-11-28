@@ -724,7 +724,11 @@ mod tests {
             referenced.push(&rest[..end]);
             rest = &rest[end + 1..];
         }
-        assert!(referenced.len() > 10);
+        // General-section rows are split between this crate and the embedding
+        // shell; the comprehensive scan above owns cross-file coverage. This
+        // legacy scan only needs enough local literals to keep the catalog
+        // lookup path exercised.
+        assert!(!referenced.is_empty());
         for key in referenced {
             assert!(
                 locales::KEYS.contains(&key),

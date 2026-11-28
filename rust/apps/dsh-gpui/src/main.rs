@@ -80,7 +80,6 @@ use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
 use dsh_client_ui_chat::units::u115a::settings::{
     CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
 };
-use dsh_client_ui_chat::units::u116d::{TranscriptPreferenceSelection, TranscriptViewRowView};
 use dsh_client_ui_chat::units::u115a::stats_pills::{
     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
@@ -95,6 +94,7 @@ use dsh_client_ui_chat::units::u115a::transcript::{
 };
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+use dsh_client_ui_chat::units::u116d::{TranscriptPreferenceSelection, TranscriptViewRowView};
 use dsh_client_ui_chat::units::u120a::{
     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
 };
@@ -104,7 +104,6 @@ use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
-use dsh_client_ui_conversation::units::u125b::EnterBehaviorRow;
 use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
     ContextPressureProjection, HeroGesture, render_context_meter, render_workspace_chip,
@@ -112,6 +111,7 @@ use dsh_client_ui_conversation::units::u117c::{
 use dsh_client_ui_conversation::units::u121c::{
     CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
 };
+use dsh_client_ui_conversation::units::u125b::EnterBehaviorRow;
 use dsh_client_ui_directory_picker_native::units::u134c::LocalDirectoryPicker;
 use dsh_client_ui_entry_customization::units::u139c::{
     self as entry_customization, Entry as SidebarMenuEntry, EntryFocusHandles, EntryIconRequest,
@@ -520,7 +520,7 @@ struct ChatRuntime {
     session_client: Option<remote::HostUnaryClient>,
     workspaces: Option<Arc<ClientWorkspaceModel>>,
     workspace_follow: Option<remote::NativeWorkspaceFollowControl>,
-    session_control: Option<remote::NativeSessionControlControl>,
+    session_control: Option<remote::NativeSessionControl>,
     workspace_subscription: Option<workspace_api::WorkspaceSubscription>,
     active_session_id: Option<api::SessionId>,
     running_turn_start_ms: Option<i64>,
@@ -1580,17 +1580,7 @@ impl HostBridge {
                         .clone()
                         .expect("ready receiver settled")
                         .map_err(|error| error.to_string())?;
-                    let mut url = format!("{}/api/remote.mux", ready.url.trim_end_matches('/'));
-                    if let Some(rest) = url.strip_prefix("https://") {
-                        url = format!("wss://{rest}");
-                    } else if let Some(rest) = url.strip_prefix("http://") {
-                        url = format!("ws://{rest}");
-                    }
-                    let request = tokio_tungstenite::tungstenite::http::Request::builder()
-                        .uri(url)
-                        .header("cookie", ready.authentication_cookie)
-                        .header("origin", ready.url)
-                        .body(())
+                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
                         .map_err(|error| error.to_string())?;
                     let (socket, _) = tokio_tungstenite::connect_async(request)
                         .await
@@ -1792,20 +1782,9 @@ async fn permission_event_generation(
         .clone()
         .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
     let (base_url, cookie) = host_ready_metadata(&backend).await?;
-    let mut url = format!("{}/api/remote.mux", base_url.trim_end_matches('/'));
-    if let Some(rest) = url.strip_prefix("https://") {
-        url = format!("wss://{rest}");
-    } else if let Some(rest) = url.strip_prefix("http://") {
-        url = format!("ws://{rest}");
-    }
-    let request = tokio_tungstenite::tungstenite::http::Request::builder()
-        .uri(url)
-        .header("cookie", cookie)
-        .header("origin", base_url)
-        .body(())
-        .map_err(|error| {
-            HostRpcError::transport(format!("Remote event request failed: {error}"))
-        })?;
+    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+        HostRpcError::transport(format!("Remote event request failed: {error}"))
+    })?;
     let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
         .read_buffer_size(16 * 1024)
         .write_buffer_size(8 * 1024)
@@ -12257,14 +12236,20 @@ impl HarnessShell {
         let agent_preset_copy = AgentPresetCopy::new(cx.global::<Catalog>().locale());
         // Whole-second running clock: one latched task per running stretch,
         // so ticks never announce themselves or multiply across renders.
-        if snapshot.running && !self.running_clock_active.get() {
+        if session_running && !self.running_clock_active.get() {
             self.running_clock_active.set(true);
             let runtime = self.runtime.clone();
             cx.spawn(async move |this, cx| {
                 loop {
                     gpui::Timer::after(Duration::from_millis(LIVE_RUN_CLOCK_INTERVAL_MS)).await;
                     let still_running = runtime
-                        .update(cx, |runtime, _| runtime.snapshot().running)
+                        .update(cx, |runtime, _| {
+                            runtime
+                                .session
+                                .as_ref()
+                                .map(|session| session.snapshot().running)
+                                .unwrap_or(false)
+                        })
                         .unwrap_or(false);
                     if !still_running {
                         break;
@@ -12576,13 +12561,10 @@ impl HarnessShell {
                 .collect();
             let chat_row_count = transcript_rows.len();
             let workflow_row_count = workflow_rows.len();
-            // Session-level running indicator at the running Turn's tail: it
-            // follows the transcript rows while the Session runs. The hidden
-            // holding slot after a stop belongs to the Turn actions row, whose
-            // data path is not yet assembled in this shell.
-            let running_tail = usize::from(snapshot.running);
-            let turn_start_ms = running_turn_start_ms;
-            let row_count = chat_row_count + workflow_row_count + running_tail;
+            // The session-level running indicator is already the final
+            // transcript row above, so it participates in tail retention and
+            // memory budgeting. Do not add a second copy outside that window.
+            let row_count = chat_row_count + workflow_row_count;
             if self.transcript_list.item_count() != row_count {
                 self.transcript_list.reset(row_count);
             }
@@ -12715,16 +12697,7 @@ impl HarnessShell {
                         .child(workflow_rows[index - chat_row_count].clone())
                         .into_any_element()
                 } else {
-                    let locale = cx
-                        .try_global::<Catalog>()
-                        .map_or(Locale::En, |catalog| catalog.locale());
-                    render_running_status(
-                        turn_start_ms,
-                        chrono::Local::now().timestamp_millis(),
-                        false,
-                        locale,
-                        cx,
-                    )
+                    div().into_any_element()
                 };
                 div()
                     .flex()
@@ -13468,7 +13441,7 @@ fn main() {
                                         let terminals = ClientTerminals::start(terminal_remote, terminal_storage);
                                         let remotes = remote::native_session_remotes(client.base_url(), client.cookie());
                                         let sessions = ClientSessions::new(remotes);
-                                        let session_control = remote::NativeSessionControlControl::start(
+                                        let session_control = remote::NativeSessionControl::start(
                                             client.clone(),
                                             sessions.clone(),
                                         );
