@@ -2,7 +2,7 @@
 
 use super::signal::CancelToken;
 use super::types::{SubprocessPlatform, SubprocessTerminalEnvironment, TerminalShell};
-use std::collections::BTreeMap;
+use std::collections::HashSet;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
@@ -126,17 +126,19 @@ pub async fn discover_shells(
     cancellation: &CancelToken,
 ) -> Result<Vec<TerminalShell>, ShellResolutionError> {
     let preferred = resolve_shell(runtime, configured, cancellation).await?;
-    let mut shells = BTreeMap::new();
-    shells.insert(shell_kind(&preferred.path), preferred);
+    let mut seen = HashSet::from([shell_kind(&preferred.path)]);
+    let mut shells = vec![preferred];
     for candidate in candidates {
         let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
         if is_not_found(&result) {
             continue;
         }
         let shell = result?;
-        shells.entry(shell_kind(&shell.path)).or_insert(shell);
+        if seen.insert(shell_kind(&shell.path)) {
+            shells.push(shell);
+        }
     }
-    Ok(shells.into_values().collect())
+    Ok(shells)
 }
 
 #[cfg(test)]
@@ -161,5 +163,47 @@ mod tests {
         ];
         assert_eq!(find_shell(&shells, "ZSH.EXE").unwrap().path, "/bin/zsh");
         assert_eq!(find_shell(&shells, "cMd").unwrap().name, "cmd.exe");
+    }
+
+    struct DiscoveryRuntime;
+
+    #[dsh_prelude::async_trait]
+    impl TerminalShellRuntime for DiscoveryRuntime {
+        async fn terminal_environment(
+            &self,
+            _cancellation: &CancelToken,
+        ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
+            Ok(SubprocessTerminalEnvironment {
+                platform: SubprocessPlatform::Posix,
+                default_shell: Some("/bin/zsh".into()),
+            })
+        }
+
+        async fn resolve_executable(
+            &self,
+            executable: &str,
+            _cancellation: &CancelToken,
+        ) -> Result<Option<String>, ShellResolutionError> {
+            Ok(Some(executable.to_owned()))
+        }
+    }
+
+    #[tokio::test]
+    async fn discovery_keeps_default_first_and_candidates_in_preference_order() {
+        let shells = discover_shells(
+            &DiscoveryRuntime,
+            None,
+            &["bash".to_owned(), "zsh".to_owned()],
+            &CancelToken::new(),
+        )
+        .await
+        .expect("shell discovery succeeds");
+        assert_eq!(
+            shells
+                .iter()
+                .map(|shell| shell.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["/bin/zsh", "bash"]
+        );
     }
 }
