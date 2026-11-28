@@ -29,6 +29,7 @@ use dsh_boot_app_boot::units::u093a::{
     set_profile_version_exemption, write_profile_bundles,
 };
 use dsh_cordis::events::{EVENT_PLANE_SERVICE_KEY, EventPlane};
+use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_cordis::{Context as CordisContext, Plugin};
 use dsh_prelude::async_trait;
 use dsh_util_atomic_write::{FileLockOptions, with_file_lock};
@@ -1699,12 +1700,19 @@ impl PluginManagerEventSink for CordisPluginManagerEvents {
 
 /// Profile facts the oracle reads from `profileContext`. The composition root
 /// owns construction; the manager never rediscoveres a different profile.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PluginManagerProfileContext {
     pub name: String,
     pub dir: PathBuf,
+    pub patch_path: PathBuf,
     pub install_anchor: PathBuf,
     pub started_bundles: Vec<String>,
+    pub cwd: PathBuf,
+    pub home: PathBuf,
+    pub overlay_paths: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry_disabled_env: Option<String>,
 }
 
 /// Live inventory facade supplied by the host plugin-inventory service. The
@@ -1976,10 +1984,11 @@ impl Plugin for PluginManagerPlugin {
 
     async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
         let profile = ctx
-            .get::<PluginManagerProfileContext>(PROFILE_CONTEXT_SERVICE_KEY)
+            .get::<JsServiceValue>(PROFILE_CONTEXT_SERVICE_KEY)
             .ok_or_else(|| {
                 dsh_prelude::anyhow::anyhow!("plugin-manager requires the `profileContext` service")
             })?;
+        let profile: PluginManagerProfileContext = serde_json::from_value(profile.0.clone())?;
         let hmr =
             ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
         let events: Arc<dyn PluginManagerEventSink> = ctx
@@ -2237,8 +2246,8 @@ impl PluginManagerRemoteNamespace {
     }
 }
 
-/// Startup provider for the concrete profile service consumed by the manager.
-/// The launch process owns discovery; this plugin only publishes the facts.
+/// Startup provider for the oracle's data-only profile service. The launch
+/// process owns discovery; this plugin only publishes the frozen facts.
 pub struct PluginManagerProfileContextProvider {
     pub context: PluginManagerProfileContext,
 }
@@ -2250,7 +2259,10 @@ impl Plugin for PluginManagerProfileContextProvider {
     }
 
     async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
-        ctx.provide(PROFILE_CONTEXT_SERVICE_KEY, Arc::new(self.context.clone()))?;
+        ctx.provide(
+            PROFILE_CONTEXT_SERVICE_KEY,
+            Arc::new(JsServiceValue(serde_json::to_value(&self.context)?)),
+        )?;
         Ok(())
     }
 }
