@@ -484,7 +484,7 @@ impl SettingsBackend {
                     .map(|(ns, row)| {
                         Self::namespace_row(
                             ns,
-                            row.get("value").cloned().unwrap_or(json!({})),
+                            &row.get("value").cloned().unwrap_or(json!({})),
                             row.get("revision").and_then(Value::as_u64).unwrap_or(0),
                         )
                     })
@@ -1739,7 +1739,7 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
             Arc::new(move |args, _invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
-                    let ns: String = decode(args, 0, "settings namespace")?;
+                    let ns: String = decode(&args, 0, "settings namespace")?;
                     let ops = args.get(1).cloned().unwrap_or_else(|| json!([]));
                     let expected = args.get(2).and_then(Value::as_u64);
                     backend.settings.mutate(ns, ops, expected).await
@@ -1757,7 +1757,7 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
             Arc::new(move |args, _invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
-                    let ns: String = decode(args, 0, "settings namespace")?;
+                    let ns: String = decode(&args, 0, "settings namespace")?;
                     let patch = args.get(1).cloned().unwrap_or_else(|| json!({}));
                     let expected = args.get(2).and_then(Value::as_u64);
                     backend
@@ -1781,7 +1781,7 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
             Arc::new(move |args, _invocation| {
                 let backend = backend.clone();
                 Box::pin(async move {
-                    let ns: String = decode(args, 0, "settings namespace")?;
+                    let ns: String = decode(&args, 0, "settings namespace")?;
                     let replacement = args.get(1).cloned().unwrap_or_else(|| json!({}));
                     let expected = args.get(2).and_then(Value::as_u64);
                     backend
