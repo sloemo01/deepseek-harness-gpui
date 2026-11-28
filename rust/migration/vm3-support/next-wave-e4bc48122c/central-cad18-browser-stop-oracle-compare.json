@@ -1,0 +1,75 @@
+{
+  "artifact": "central-cad18-browser-stop-oracle-compare",
+  "central_commit": "cad18ccf",
+  "central_prior": "e4bc48122c",
+  "validated_files": {
+    "backend": "rust/apps/web/src/backend.rs",
+    "browser": "rust/crates/client/web/src/browser_app.rs",
+    "copy": "rust/crates/client/web/src/shell_copy.json"
+  },
+  "oracle_refs": [
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines ~360-405 and ~535-580",
+    "packages/client/ui-conversation/src/client/stop-shortcut.ts",
+    "packages/client/ui-conversation/src/client/stop-sequence.ts",
+    "packages/client/ui-conversation/README.md stop control contract"
+  ],
+  "confirmed_central_progress": [
+    "browser stop SVG now uses exact square rect x=3 y=3 width=10 height=10 rx=3 fill=currentColor",
+    "primary empty running composer can display Stop",
+    "session/cancel calls live agent cancel_user_keep_inbox",
+    "session/list derives running from live agent status"
+  ],
+  "remaining_exact_parity_gaps": [
+    {
+      "id": "browser-stop-independent-seat",
+      "severity": "high",
+      "evidence": "oracle renders independent Stop beside primary when interruptible and cancelDenied is false; central browser_app.rs renders only one primary seat",
+      "oracle": "InputBar.tsx independent interruptible block before primary button"
+    },
+    {
+      "id": "browser-stop-primary-blocked-state",
+      "severity": "high",
+      "evidence": "oracle primaryStops = running && subagent null && !sending && (empty || blocked !== undefined); central uses only running && empty && !sending",
+      "oracle": "InputBar.tsx ~line 370"
+    },
+    {
+      "id": "browser-stop-tooltip-shortcut",
+      "severity": "medium",
+      "evidence": "oracle uses Tooltip label input.stop with shortcutKeys=stopKeys and disabled-tooltip suppression; central uses native title only and no shortcut keys",
+      "oracle": "InputBar.tsx independent and primary Tooltip blocks"
+    },
+    {
+      "id": "browser-double-escape-stop",
+      "severity": "high",
+      "evidence": "no client/web Escape routing analogous to stop-shortcut.ts/stop-sequence.ts; central cancel path is click-only",
+      "oracle": "stop-shortcut.ts installStopShortcut; stop-sequence.ts StopSequence"
+    },
+    {
+      "id": "browser-stop-failure-surface",
+      "severity": "medium",
+      "evidence": "central writes `Stop failed: ...` into generic notice; oracle cancellation failures surface through promptError semantics",
+      "oracle": "orchestrator contract apply.ts cancellation failures surface through promptError"
+    },
+    {
+      "id": "browser-stop-disabled-action-state",
+      "severity": "medium",
+      "evidence": "oracle primary stop is disabled when stopAction undefined; central always clickable whenever running+empty+!sending even if backend no live agent can accept cancellation",
+      "oracle": "primaryDisabled = primaryStops ? stopAction === undefined : ..."
+    },
+    {
+      "id": "browser-stop-continuable-child-state",
+      "severity": "high",
+      "evidence": "oracle treats continuable child sessions as independently interruptible while primary remains Send; central has no continuable/subagent mode state in browser composer",
+      "oracle": "InputBar.tsx interruptible = running && (continuable || (sending && subagent === null))"
+    },
+    {
+      "id": "browser-running-state-event-liveness",
+      "severity": "medium",
+      "evidence": "central refresh_sessions updates running when session/list is explicitly refreshed, but no evidence of live session events/status subscription updating composer state immediately after cancellation or completion",
+      "oracle": "input state derives live Session observable snapshot"
+    }
+  ],
+  "recommendation": "central owner should close browser stop gaps; wave-11 native GPUI lane should reuse exact oracle contract rather than copying this incomplete browser implementation",
+  "generated_by": "vm3 validation parent",
+  "generated_at": "2026-11-28T06:35:00Z"
+}

@@ -1,0 +1,15 @@
+{
+  "artifact": "prefix-defect-evidence",
+  "file": "rust/apps/web/src/backend.rs",
+  "method_lines_before_edit": "1083-1157 in base e4bc48122c",
+  "unconditional_persistence_create": true,
+  "reuse_branch_present_before_fix": false,
+  "defect": "Every explicit sessionId reaches persistence.create; an existing blank therefore returns AlreadyExists/session-create-failed instead of being reused.",
+  "regression_tests_inserted_before_fix": [
+    "create_reuses_a_named_blank_workspace_member_idempotently",
+    "create_falls_back_for_a_started_named_session_and_preserves_it",
+    "create_falls_back_when_the_named_blank_fails_workspace_placement",
+    "create_rejects_a_named_session_in_a_different_directory",
+    "create_falls_back_while_another_writer_holds_the_named_blank"
+  ]
+}
