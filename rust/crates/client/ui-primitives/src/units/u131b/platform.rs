@@ -22,6 +22,75 @@ impl PublishedInputModality {
 
 pub const INPUT_MODALITY_ATTRIBUTE: &str = "data-input-modality";
 
+/// Browser/platform facts that GPUI cannot infer through the CSS media and DOM
+/// event channels used by the oracle. Hosts update this value at the same point
+/// where they publish theme and window-chrome facts; primitive owners then pass
+/// it through unchanged instead of inventing local defaults.
+///
+/// `pointer_input_modality` is the wide `pointerModality()` fact consumed by
+/// tooltips (any key returns to keyboard), not the narrower focus-ring modality
+/// published as `data-input-modality`. `frame_overlay_top` and
+/// `frame_chrome_top` are the values behind the CSS custom properties of the
+/// same names. They are optional because each oracle consumer owns a different
+/// fallback when the custom property is absent (24px for modal padding, 12px
+/// for menu viewport margins, and 0px for modal chrome).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PrimitiveHostFacts {
+    pub reduced_motion: bool,
+    pub any_hover: bool,
+    pub pointer_input_modality: bool,
+    pub frame_overlay_top: Option<f32>,
+    pub frame_chrome_top: Option<f32>,
+}
+
+impl Default for PrimitiveHostFacts {
+    fn default() -> Self {
+        Self {
+            reduced_motion: false,
+            any_hover: true,
+            pointer_input_modality: false,
+            frame_overlay_top: None,
+            frame_chrome_top: None,
+        }
+    }
+}
+
+impl PrimitiveHostFacts {
+    pub fn interactive(
+        reduced_motion: bool,
+        any_hover: bool,
+        pointer_input_modality: bool,
+    ) -> Self {
+        Self {
+            reduced_motion,
+            any_hover,
+            pointer_input_modality,
+            ..Self::default()
+        }
+    }
+
+    pub fn with_frame(mut self, overlay_top: f32, chrome_top: f32) -> Self {
+        self.frame_overlay_top = Some(overlay_top);
+        self.frame_chrome_top = Some(chrome_top);
+        self
+    }
+
+    /// `max(24px, var(--dsh-frame-overlay-top, 24px))` from the modal oracle.
+    pub fn modal_overlay_top(self) -> f32 {
+        self.frame_overlay_top.unwrap_or(24.0).max(24.0)
+    }
+
+    /// `max(12px, var(--dsh-frame-overlay-top, 12px))` from menu viewport geometry.
+    pub fn menu_overlay_top(self) -> f32 {
+        self.frame_overlay_top.unwrap_or(12.0).max(12.0)
+    }
+
+    /// `var(--dsh-frame-chrome-top, 0px)` from the modal mask oracle.
+    pub fn modal_chrome_top(self) -> f32 {
+        self.frame_chrome_top.unwrap_or(0.0)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputPointerType {
     Mouse,
@@ -93,6 +162,15 @@ impl InputModalityModel {
 
     pub fn window_blur(&mut self) {
         self.key_focus_origin = None;
+    }
+}
+
+impl PrimitiveHostFacts {
+    /// Propagate the wide tooltip modality while leaving the narrower focus-ring
+    /// publication in its owning channel.
+    pub fn with_input_modality_model(mut self, model: &InputModalityModel) -> Self {
+        self.pointer_input_modality = model.pointer_modality();
+        self
     }
 }
 
@@ -454,6 +532,25 @@ mod tests {
         assert!(!model.focus_in(2));
         model.key_down("Tab", false, 1);
         assert_eq!(model.published(), PublishedInputModality::Keyboard);
+    }
+
+    #[test]
+    fn host_facts_preserve_distinct_interaction_and_frame_channels() {
+        let host = PrimitiveHostFacts::interactive(true, false, true).with_frame(68.0, 40.0);
+        assert!(host.reduced_motion);
+        assert!(!host.any_hover);
+        assert!(host.pointer_input_modality);
+        assert_eq!(host.frame_overlay_top, Some(68.0));
+        assert_eq!(host.frame_chrome_top, Some(40.0));
+        let initial = PrimitiveHostFacts::default();
+        assert!(!initial.pointer_input_modality);
+        assert!(initial.any_hover);
+        assert_eq!(initial.modal_overlay_top(), 24.0);
+        assert_eq!(initial.menu_overlay_top(), 12.0);
+        assert_eq!(initial.modal_chrome_top(), 0.0);
+        assert_eq!(host.modal_overlay_top(), 68.0);
+        assert_eq!(host.menu_overlay_top(), 68.0);
+        assert_eq!(host.modal_chrome_top(), 40.0);
     }
 
     #[test]
