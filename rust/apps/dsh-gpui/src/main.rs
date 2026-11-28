@@ -396,8 +396,10 @@ struct RunningClockBridge {
 }
 
 impl RunningClockBridge {
-    fn seed(&mut self, start_time_ms: Option<i64>, wall_now_ms: i64) {
-        if self.start_time_ms == start_time_ms && self.now_ms.is_some() {
+    fn seed(&mut self, start_time_ms: Option<i64>, paused: bool, wall_now_ms: i64) {
+        // First mount mirrors useState(Date.now); later paused windows leave that
+        // committed instant untouched even when their start boundary changes.
+        if self.now_ms.is_some() && (paused || self.start_time_ms == start_time_ms) {
             return;
         }
         self.start_time_ms = start_time_ms;
@@ -667,10 +669,12 @@ impl ChatRuntime {
         &mut self,
         entries: Vec<api::SessionEventLikeEntry>,
         composer_projections: ComposerProjectionValues,
+        clock_paused: bool,
     ) {
         self.running_turn_start_ms = running_turn_start_ms(&entries);
         self.running_clock.seed(
             self.running_turn_start_ms,
+            clock_paused,
             chrono::Utc::now().timestamp_millis(),
         );
         self.turn_statuses = completed_turn_evidence(&entries);
@@ -931,7 +935,7 @@ fn install_session_runtime(
             runtime.active_workspace_hint = workspace_hint;
         }
         runtime.error = None;
-        runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+        runtime.replace_window(Vec::new(), ComposerProjectionValues::default(), true);
         cx.notify();
         generation
     });
@@ -945,6 +949,7 @@ fn install_session_runtime(
             let initial_revision = initial_window.revision;
             let initial_entries = initial_window.entries;
             let initial_projections = composer_projection_values(&binding.session);
+            let initial_clock_paused = running_clock_paused(binding.session.snapshot().open_state);
             let Some(entity) = weak.upgrade() else {
                 return;
             };
@@ -956,7 +961,11 @@ fn install_session_runtime(
                     runtime.session = Some(binding.session.clone());
                     runtime.sessions = Some(sessions.clone());
                     runtime.terminals = Some(terminals.clone());
-                    runtime.replace_window(initial_entries, initial_projections);
+                    runtime.replace_window(
+                        initial_entries,
+                        initial_projections,
+                        initial_clock_paused,
+                    );
                     cx.notify();
                     true
                 })
@@ -1036,7 +1045,11 @@ fn install_session_runtime(
                             if events_changed || projections_changed {
                                 revision = window_revision;
                                 last_projections = Some(projections);
-                                runtime.replace_window(entries, projections);
+                                runtime.replace_window(
+                                    entries,
+                                    projections,
+                                    running_clock_paused(session_snapshot.open_state),
+                                );
                             }
                             if open_state_changed {
                                 last_open_state = Some(session_snapshot.open_state);
@@ -14677,7 +14690,7 @@ mod tests {
     #[test]
     fn running_clock_freezes_while_paused_and_resumes_wall_time() {
         let mut clock = RunningClockBridge::default();
-        clock.seed(Some(10_000), 20_000);
+        clock.seed(Some(10_000), false, 20_000);
         assert_eq!(clock.now_ms(), Some(20_000));
         assert!(clock.advance(Some(10_000), false, 21_000));
         assert!(!clock.advance(Some(10_000), true, 25_000));
@@ -14689,10 +14702,25 @@ mod tests {
     #[test]
     fn running_clock_does_not_rebase_a_changed_start_until_resume() {
         let mut clock = RunningClockBridge::default();
-        clock.seed(Some(10_000), 20_000);
+        clock.seed(Some(10_000), false, 20_000);
         assert!(!clock.advance(Some(30_000), true, 25_000));
         assert_eq!(clock.now_ms(), Some(20_000));
         assert!(clock.advance(Some(30_000), false, 40_000));
+        assert_eq!(clock.now_ms(), Some(40_000));
+        assert_eq!(clock.start_time_ms, Some(30_000));
+    }
+
+    #[test]
+    fn running_clock_window_seed_never_rebases_while_paused() {
+        let mut clock = RunningClockBridge::default();
+        clock.seed(Some(10_000), true, 20_000);
+        assert_eq!(clock.now_ms(), Some(20_000));
+
+        clock.seed(Some(30_000), true, 25_000);
+        assert_eq!(clock.now_ms(), Some(20_000));
+        assert_eq!(clock.start_time_ms, Some(10_000));
+
+        clock.seed(Some(30_000), false, 40_000);
         assert_eq!(clock.now_ms(), Some(40_000));
         assert_eq!(clock.start_time_ms, Some(30_000));
     }
