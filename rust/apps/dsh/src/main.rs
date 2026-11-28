@@ -2,6 +2,7 @@ mod config;
 #[cfg(unix)]
 mod desktop;
 mod desktop_remote;
+mod desktop_settings;
 mod runtime_boot;
 
 use crate::runtime_boot::{

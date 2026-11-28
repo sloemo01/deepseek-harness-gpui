@@ -150,6 +150,10 @@ pub async fn run(
         .as_ref()
         .map(|directory| directory.join("desktop-backend"))
         .unwrap_or_else(|| options.home.join("desktop-backend"));
+    let settings_root = options
+        .profile_directory
+        .clone()
+        .unwrap_or_else(|| options.home.clone());
     let boot = tokio::spawn(boot_profile(options));
     let runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
         Ok(runtime) => runtime,
@@ -162,21 +166,22 @@ pub async fn run(
 
     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
     let mut router = RpcRouter::new(Arc::new(admission));
-    let gateway = match install_desktop_remote(&mut router, &backend_state_root).await {
-        Ok(gateway) => gateway,
-        Err(error) => {
-            runtime.mark_transport_failed();
-            let message = format!("dsh desktop host Remote composition failed: {error:#}");
-            runtime.shutdown().await;
-            events
-                .send(HostEvent::Fatal {
-                    message,
-                    diagnostic: None,
-                })
-                .await?;
-            return Ok(ExitCode::FAILURE);
-        }
-    };
+    let gateway =
+        match install_desktop_remote(&mut router, &backend_state_root, &settings_root).await {
+            Ok(gateway) => gateway,
+            Err(error) => {
+                runtime.mark_transport_failed();
+                let message = format!("dsh desktop host Remote composition failed: {error:#}");
+                runtime.shutdown().await;
+                events
+                    .send(HostEvent::Fatal {
+                        message,
+                        diagnostic: None,
+                    })
+                    .await?;
+                return Ok(ExitCode::FAILURE);
+            }
+        };
     let router = router.with_gateway(gateway);
     let state = Arc::new(HostState::new(router));
     let (stop, stopped) = oneshot::channel::<()>();
