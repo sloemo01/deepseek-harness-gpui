@@ -5,7 +5,7 @@
 //! over its owned loopback HTTP listener, authenticated by the private
 //! credential received on the inherited control socket.
 
-use crate::desktop_remote::install_desktop_remote;
+use crate::desktop_remote::{install_desktop_remote, install_plugin_manager_remote};
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
@@ -151,7 +151,7 @@ pub async fn run(
         .map(|directory| directory.join("desktop-backend"))
         .unwrap_or_else(|| options.home.join("desktop-backend"));
     let boot = tokio::spawn(boot_profile(options));
-    let runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
+    let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
         Ok(runtime) => runtime,
         Err(code) => return Ok(code),
     };
@@ -177,6 +177,23 @@ pub async fn run(
             return Ok(ExitCode::FAILURE);
         }
     };
+    // The booted profile owns the plugin-manager service; the Host exposes its
+    // exact oracle Remote namespace and forwards its Cordis lifecycle events to
+    // subscribed clients before the transport opens.
+    let plugin_composition =
+        compose_plugin_manager_surface(&mut router, &mut runtime, &gateway).await;
+    if let Err(error) = plugin_composition {
+        runtime.mark_transport_failed();
+        let message = format!("dsh desktop host plugin-manager composition failed: {error:#}");
+        runtime.shutdown().await;
+        events
+            .send(HostEvent::Fatal {
+                message,
+                diagnostic: None,
+            })
+            .await?;
+        return Ok(ExitCode::FAILURE);
+    }
     let router = router.with_gateway(gateway);
     let state = Arc::new(HostState::new(router));
     let (stop, stopped) = oneshot::channel::<()>();
@@ -247,6 +264,43 @@ pub async fn run(
         let _ = events.send(HostEvent::ShutdownComplete).await;
     }
     crate::finish(exit)
+}
+
+/// Bind the booted profile's plugin-manager service to the Host transport and
+/// mount the forwarded-event contribution its lifecycle events stream through.
+/// The service is absent only in a profile genuinely composed without plugin
+/// management; the oracle equally exposes no Remote surface there, so transport
+/// composition continues and every call to the namespace fails as unknown.
+async fn compose_plugin_manager_surface(
+    router: &mut dsh_host::rpc::RpcRouter,
+    runtime: &mut RuntimeBoot,
+    gateway: &Arc<dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime>,
+) -> anyhow::Result<()> {
+    use dsh_boot_plugin_manager::units::u094b::manager::{
+        PLUGIN_MANAGER_SERVICE_KEY, PluginManager, PluginManagerRemoteNamespace,
+    };
+    if let Some(manager) = runtime
+        .booted
+        .runtime
+        .get::<PluginManager>(PLUGIN_MANAGER_SERVICE_KEY)
+    {
+        install_plugin_manager_remote(
+            router,
+            Arc::new(PluginManagerRemoteNamespace::new(manager)),
+        )?;
+    } else {
+        tracing::warn!(
+            "profile composition provides no `pluginManager` service; its Remote namespace is unserved"
+        );
+    }
+    runtime
+        .booted
+        .runtime
+        .mount(&dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(
+            gateway.clone(),
+        ))
+        .await?;
+    Ok(())
 }
 
 /// Answer correlated shell requests until shutdown, a signal, or a closed channel.

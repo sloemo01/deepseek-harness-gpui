@@ -13,6 +13,7 @@ use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_api_gateway::units::u001::types::{
     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
 };
+use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerRemoteNamespace;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
@@ -64,6 +65,56 @@ impl RemoteEndpoint for StaticEndpoint {
     async fn call(&self, _invocation: Invocation, _payload: Option<Value>) -> RemoteResult {
         Ok(Some(self.value.clone()))
     }
+}
+
+/// Unary bridge from one `pluginManager/<method>` endpoint to the booted
+/// profile's plugin-manager service. The shell addresses methods with the
+/// oracle's named-argument object inside the canonical unary envelope.
+struct PluginManagerEndpoint {
+    method: &'static str,
+    namespace: Arc<PluginManagerRemoteNamespace>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for PluginManagerEndpoint {
+    async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        let _ = invocation;
+        let args = payload
+            .as_ref()
+            .and_then(|payload| payload.get("args").cloned())
+            .unwrap_or_else(|| json!({}));
+        self.namespace
+            .invoke(self.method, args)
+            .await
+            .map(Some)
+            .map_err(|failure| RemoteFailure {
+                code: failure.code,
+                message: failure.message,
+                details: failure.details,
+            })
+    }
+}
+
+/// Expose the exact oracle `pluginManager` Remote namespace of the booted
+/// profile on the desktop Host router. A profile without the plugin-manager
+/// service simply serves no such endpoints, matching the oracle where an
+/// absent service has no Remote surface.
+pub fn install_plugin_manager_remote(
+    router: &mut RpcRouter,
+    namespace: Arc<PluginManagerRemoteNamespace>,
+) -> anyhow::Result<()> {
+    for method in PluginManagerRemoteNamespace::METHODS {
+        let endpoint: &'static str = Box::leak(format!("pluginManager/{method}").into_boxed_str());
+        register(
+            router,
+            endpoint,
+            Arc::new(PluginManagerEndpoint {
+                method,
+                namespace: namespace.clone(),
+            }),
+        )?;
+    }
+    Ok(())
 }
 
 fn register(
@@ -168,6 +219,49 @@ mod tests {
         ) -> std::result::Result<PeerId, Rejection> {
             Ok(PeerId::from("desktop-owner"))
         }
+    }
+
+    #[tokio::test]
+    async fn plugin_manager_remote_serves_the_oracle_namespace() {
+        use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerConfig};
+        let root = tempfile::tempdir().unwrap();
+        let profile = root.path().join("profile");
+        std::fs::create_dir_all(&profile).unwrap();
+        let manager = Arc::new(PluginManager::new(PluginManagerConfig::new(
+            "desktop",
+            profile,
+            root.path().join("install"),
+        )));
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        install_plugin_manager_remote(
+            &mut router,
+            Arc::new(PluginManagerRemoteNamespace::new(manager)),
+        )
+        .expect("pluginManager endpoints register");
+        let state = Arc::new(HostState::new(router));
+
+        let exemptions = unary(
+            state.clone(),
+            "pluginManager/listVersionExemptions",
+            json!({}),
+        )
+        .await;
+        assert_eq!(exemptions["rpcId"], "test-rpc");
+        assert_eq!(
+            exemptions["result"]["ok"], true,
+            "listVersionExemptions failed: {exemptions}"
+        );
+        assert!(exemptions["result"]["value"]["exemptions"].is_object());
+        assert!(exemptions["result"]["value"]["runtimeVersion"].is_string());
+
+        let invalid = unary(state, "pluginManager/setBundleEnabled", json!({})).await;
+        assert_eq!(invalid["result"]["ok"], false);
+        assert!(
+            invalid["result"]["error"]["code"]
+                .as_str()
+                .is_some_and(|code| code.contains("arguments-invalid")),
+            "missing arguments fail as invalid: {invalid}"
+        );
     }
 
     async fn unary(state: Arc<HostState>, endpoint: &str, args: Value) -> Value {

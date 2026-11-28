@@ -14,6 +14,7 @@ anyhow = { workspace = true }
 dsh-host = { path = "../../crates/host" }
 dsh-app-web = { path = "../web" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
+dsh-api-remotes = { path = "../../crates/api/remotes" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
