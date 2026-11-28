@@ -45,6 +45,10 @@ use crate::units::u116b::process_group::{ProcessTitleActivity, render_process_gr
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
 use crate::units::u126a::commands::UiAction;
 use crate::units::u126a::running::render_running_status;
+use crate::units::u126a::user_content::{
+    PreparedUserAttachment, PreparedUserContent, PreparedUserFile, UserContentSlots,
+    render_user_content,
+};
 
 /// Shell-owned interaction state for one rendered turn-tail footer row. The
 /// pure renderer stays platform-neutral while the shell supplies clipboard,
@@ -61,14 +65,12 @@ pub struct TurnTailInteraction {
 pub enum Row {
     User {
         seq: u64,
-        text: String,
-        attachments: Vec<String>,
+        content: PreparedUserContent,
     },
     Assistant {
         seq: u64,
         text: String,
         streaming: bool,
-        metadata: Option<String>,
     },
     Reasoning {
         seq: u64,
@@ -104,7 +106,6 @@ pub enum Row {
         args_raw: String,
         result_text: String,
         is_error: bool,
-        metadata: Option<String>,
         call: BrowserToolCall,
         ask_inputs: Rc<HashMap<String, AskQuestionInputs>>,
     },
@@ -255,7 +256,6 @@ fn push_blocks(rows: &mut Vec<Row>, seq: u64, blocks: &[AssistantBlock], streami
                 seq,
                 text: s.clone(),
                 streaming,
-                metadata: None,
             }),
             _ => {}
         }
@@ -292,8 +292,10 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
                     ConversationNode::User { content, .. }
                     | ConversationNode::Steering { content, .. } => out.push(Row::User {
                         seq,
-                        text: content_text(content),
-                        attachments: Vec::new(),
+                        content: PreparedUserContent {
+                            text: content_text(content),
+                            ..PreparedUserContent::default()
+                        },
                     }),
                     ConversationNode::Compaction {
                         summary_event_seq,
@@ -396,38 +398,6 @@ fn browser_seq(seq: f64) -> u64 {
 
 fn compact_json(value: &serde_json::Value) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "{}".into())
-}
-
-fn assistant_metadata(row: &crate::browser::BrowserAssistantRow) -> Option<String> {
-    let mut metadata = serde_json::Map::new();
-    metadata.insert("status".into(), row.status.clone().into());
-    if let Some(usage) = &row.usage {
-        metadata.insert("usage".into(), usage.clone());
-    }
-    if let Some(provider) = &row.provider_metadata {
-        metadata.insert(
-            "provider".into(),
-            serde_json::json!({"provider": provider.provider, "model": provider.model}),
-        );
-    }
-    if let Some(config) = &row.request_config {
-        metadata.insert("requestConfig".into(), config.clone());
-    }
-    if let Some(timing) = &row.timing {
-        metadata.insert(
-            "timing".into(),
-            serde_json::json!({
-                "stepStartTime": timing.step_start_time,
-                "firstTokenTime": timing.first_token_time,
-                "completedTime": timing.completed_time,
-            }),
-        );
-    }
-    if row.interrupted {
-        metadata.insert("interrupted".into(), true.into());
-    }
-    let value = serde_json::Value::Object(metadata);
-    (value != serde_json::json!({"status": row.status})).then(|| compact_json(&value))
 }
 
 fn browser_first_result_text(call: &BrowserToolCall) -> Option<&str> {
@@ -568,27 +538,6 @@ fn push_browser_tool(
         })
         .collect::<Vec<_>>()
         .join("\n");
-    let mut metadata = serde_json::Map::new();
-    if let Some(seq) = call.result_seq {
-        metadata.insert("resultSeq".into(), seq.into());
-    }
-    if let Some(time) = call.result_time {
-        metadata.insert("resultTime".into(), time.into());
-    }
-    if let Some(error) = &call.error {
-        metadata.insert(
-            "error".into(),
-            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),
-        );
-    }
-    if let Some(meta) = &call.meta {
-        metadata.insert("meta".into(), meta.clone());
-    }
-    let metadata = if metadata.is_empty() {
-        None
-    } else {
-        Some(compact_json(&serde_json::Value::Object(metadata)))
-    };
     rows(Row::Tool {
         // The oracle Tool conversation node anchors the complete recursive tree
         // at the lifecycle start, not at the root result time.
@@ -600,7 +549,6 @@ fn push_browser_tool(
         args_raw: call.args_raw.clone(),
         result_text,
         is_error: call.is_error,
-        metadata,
         call: call.clone(),
         ask_inputs,
     });
@@ -608,24 +556,88 @@ fn push_browser_tool(
     // the bordered nested container rather than as flat sibling transcript rows.
 }
 
-fn surface_display_text(row: &BrowserSurfaceRow) -> String {
+fn attachment_string(value: &serde_json::Value, keys: &[&str]) -> Option<String> {
+    keys.iter().find_map(|key| {
+        value
+            .get(*key)
+            .and_then(serde_json::Value::as_str)
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned)
+    })
+}
+
+/// Partition user/steering content exactly like the oracle `contentParts`:
+/// only `type:text` contributes prose (joined without a separator), valid
+/// image/file blocks become ordered attachments, and every other block stays
+/// in the bubble's explicit extra-block area. Event-level transport metadata
+/// is never a fallback prose document.
+fn browser_user_content(row: &BrowserSurfaceRow) -> PreparedUserContent {
+    let mut texts = Vec::new();
+    let mut attachments = Vec::new();
+    let mut extra_blocks = Vec::new();
+    for block in &row.content {
+        let kind = block.get("type").and_then(serde_json::Value::as_str);
+        if kind == Some("text") {
+            if let Some(text) = block.get("text").and_then(serde_json::Value::as_str) {
+                texts.push(text.to_owned());
+                continue;
+            }
+        } else if kind == Some("image") {
+            if let Some(image) = block.get("attachment") {
+                attachments.push(PreparedUserAttachment::Image {
+                    image: image.clone(),
+                });
+                continue;
+            }
+        } else if kind == Some("file") {
+            if let Some(file) = block.get("attachment") {
+                let name = attachment_string(file, &["name", "fileName", "filename", "path"])
+                    .unwrap_or_default();
+                let bytes = file
+                    .get("bytes")
+                    .and_then(serde_json::Value::as_u64)
+                    .or_else(|| file.get("size").and_then(serde_json::Value::as_u64))
+                    .unwrap_or(0);
+                attachments.push(PreparedUserAttachment::File {
+                    file: PreparedUserFile { name, bytes },
+                });
+                continue;
+            }
+        }
+        extra_blocks.push(block.clone());
+    }
+    PreparedUserContent {
+        text: texts.join(""),
+        attachments,
+        extra_blocks,
+        reference_labels: Vec::new(),
+    }
+}
+
+/// Display text for non-user surface notices without serializing transport
+/// payloads into the transcript. Structured command/compaction rows are
+/// handled before this fallback.
+fn surface_notice_text(row: &BrowserSurfaceRow) -> String {
     let content = row
         .content
         .iter()
+        .filter(|part| part.get("type").and_then(serde_json::Value::as_str) == Some("text"))
         .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
         .collect::<Vec<_>>()
-        .join("\n");
+        .join("");
     if !content.is_empty() {
-        content
-    } else if let Some(data) = &row.data {
-        compact_json(data)
-    } else {
-        row.content
-            .iter()
-            .map(compact_json)
-            .collect::<Vec<_>>()
-            .join("\n")
+        return content;
     }
+    row.data
+        .as_ref()
+        .and_then(|data| {
+            data.get("message")
+                .or_else(|| data.get("error"))
+                .or_else(|| data.get("text"))
+        })
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .unwrap_or_else(|| row.kind.clone())
 }
 
 fn json_u64(value: Option<&serde_json::Value>) -> Option<u64> {
@@ -657,17 +669,13 @@ fn push_browser_row(
 ) {
     match row {
         BrowserTranscriptRow::Assistant(row) => {
-            let metadata = assistant_metadata(row);
-            let mut visible_text = false;
             for (block_index, block) in row.blocks.iter().enumerate() {
                 match block {
                     BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
-                        visible_text = true;
                         out(Row::Assistant {
                             seq: browser_seq(row.anchor_seq),
                             text: text.clone(),
                             streaming: row.status == "running",
-                            metadata: metadata.clone(),
                         });
                     }
                     BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
@@ -678,16 +686,11 @@ fn push_browser_row(
                             streaming: row.status == "running",
                         });
                     }
+                    // Assistant usage/timing/request/provider facts stay in the
+                    // lossless browser row for StatsPills, usage panels, and
+                    // trajectory inspection; they are not transcript prose.
                     _ => {}
                 }
-            }
-            if !visible_text && metadata.is_some() {
-                out(Row::Assistant {
-                    seq: browser_seq(row.anchor_seq),
-                    text: String::new(),
-                    streaming: row.status == "running",
-                    metadata,
-                });
             }
         }
         BrowserTranscriptRow::Tool(row) => {
@@ -702,21 +705,7 @@ fn push_browser_row(
             match row.kind.as_str() {
                 "user" | "steering" => out(Row::User {
                     seq,
-                    text: surface_display_text(row),
-                    attachments: row
-                        .attachments
-                        .iter()
-                        .take(4)
-                        .map(|attachment| {
-                            let label = attachment
-                                .name
-                                .clone()
-                                .or_else(|| attachment.path.clone())
-                                .or_else(|| attachment.url.clone())
-                                .unwrap_or_else(|| attachment.kind.clone());
-                            format!("{} {}", label, compact_json(&attachment.raw))
-                        })
-                        .collect(),
+                    content: browser_user_content(row),
                 }),
                 "compaction" => out(Row::Compaction {
                     seq,
@@ -809,7 +798,7 @@ fn push_browser_row(
                 }
                 "turn-error" => out(Row::Error {
                     seq,
-                    text: surface_display_text(row),
+                    text: surface_notice_text(row),
                 }),
                 "turn-max-tokens" => out(Row::Notice {
                     seq,
@@ -821,7 +810,7 @@ fn push_browser_row(
                 }),
                 _ => out(Row::Notice {
                     seq,
-                    text: surface_display_text(row),
+                    text: surface_notice_text(row),
                 }),
             }
         }
@@ -1438,31 +1427,19 @@ fn clip_turn_tail_blocks(blocks: &mut Vec<ChatAssistantBlock>, max_bytes: usize)
 pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
     let field_budget = (max_item_bytes / 8).max(256);
     match row {
-        Row::User {
-            text, attachments, ..
-        } => {
-            clip_budget(text, field_budget);
-            for attachment in attachments {
-                clip_budget(attachment, field_budget);
-            }
+        Row::User { content, .. } => {
+            clip_budget(&mut content.text, field_budget);
         }
-        Row::Assistant { text, metadata, .. } => {
+        Row::Assistant { text, .. } => {
             clip_budget(text, field_budget);
-            if let Some(metadata) = metadata {
-                clip_budget(metadata, field_budget);
-            }
         }
         Row::Tool {
             args_raw,
             result_text,
-            metadata,
             ..
         } => {
             clip_budget(args_raw, field_budget);
             clip_budget(result_text, field_budget);
-            if let Some(metadata) = metadata {
-                clip_budget(metadata, field_budget);
-            }
         }
         Row::Reasoning { text, .. } | Row::Notice { text, .. } | Row::Error { text, .. } => {
             clip_budget(text, field_budget);
@@ -1602,16 +1579,54 @@ fn turn_tail_resident_bytes(data: &TurnTailChatData) -> usize {
         })
 }
 
+fn browser_tool_call_resident_bytes(call: &BrowserToolCall) -> usize {
+    std::mem::size_of::<BrowserToolCall>()
+        + call.call_id.len()
+        + call.parent_call_id.as_ref().map_or(0, String::len)
+        + call.name.len()
+        + call.phase.len()
+        + call.args_raw.len()
+        + call
+            .call
+            .as_ref()
+            .map_or(0, |head| head.name.len() + head.args_raw.len())
+        + call
+            .result_content
+            .iter()
+            .map(json_resident_bytes)
+            .sum::<usize>()
+        + call.error.as_ref().map_or(0, |error| {
+            error.name.len() + error.code.len() + error.reason.as_ref().map_or(0, String::len)
+        })
+        + call.meta.as_ref().map_or(0, json_resident_bytes)
+        + call
+            .sub_calls
+            .iter()
+            .map(browser_tool_call_resident_bytes)
+            .sum::<usize>()
+}
+
 /// Approximate resident cost of one projected row, including payload strings
 /// retained by the row but excluding renderer-owned element state.
 pub fn row_resident_bytes(row: &Row) -> usize {
     let text_bytes = match row {
-        Row::User {
-            text, attachments, ..
-        } => text.len() + attachments.iter().map(String::len).sum::<usize>(),
-        Row::Assistant { text, metadata, .. } => {
-            text.len() + metadata.as_ref().map_or(0, String::len)
+        Row::User { content, .. } => {
+            content.text.len()
+                + content
+                    .attachments
+                    .iter()
+                    .map(|attachment| match attachment {
+                        PreparedUserAttachment::Image { image } => json_resident_bytes(image),
+                        PreparedUserAttachment::File { file } => file.name.len() + 8,
+                    })
+                    .sum::<usize>()
+                + content
+                    .extra_blocks
+                    .iter()
+                    .map(json_resident_bytes)
+                    .sum::<usize>()
         }
+        Row::Assistant { text, .. } => text.len(),
         Row::Reasoning { text, .. } | Row::Notice { text, .. } | Row::Error { text, .. } => {
             text.len()
         }
@@ -1627,9 +1642,9 @@ pub fn row_resident_bytes(row: &Row) -> usize {
         Row::Tool {
             args_raw,
             result_text,
-            metadata,
+            call,
             ..
-        } => args_raw.len() + result_text.len() + metadata.as_ref().map_or(0, String::len),
+        } => args_raw.len() + result_text.len() + browser_tool_call_resident_bytes(call),
         Row::Compaction {
             progress,
             fallback_summary,
@@ -2484,29 +2499,19 @@ fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) ->
                 cx,
             )
         }
-        Row::User {
-            text, attachments, ..
-        } => div()
+        Row::User { content, .. } => div()
             .flex()
             .justify_end()
-            .child(
-                div()
-                    .max_w(px(560.))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(px(dsh_ui_prelude::metrics::radius::XL))
-                    .bg(c.alias_card_fill)
-                    .text_color(c.alias_label_primary)
-                    .child(text.clone())
-                    .children(attachments.iter().map(|attachment| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(c.alias_label_secondary)
-                            .child(attachment.clone())
-                    })),
-            )
+            .child(render_user_content(
+                content,
+                false,
+                false,
+                &UserContentSlots::default(),
+                render_locale(cx),
+                cx,
+            ))
             .into_any_element(),
-        Row::Assistant { text, metadata, .. } => div()
+        Row::Assistant { text, .. } => div()
             .flex()
             .flex_col()
             .gap(px(4.))
@@ -2516,12 +2521,6 @@ fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) ->
                 Some(&transcript_link_handler()),
                 cx,
             ))
-            .children(metadata.iter().map(|metadata| {
-                div()
-                    .text_size(px(11.))
-                    .text_color(c.alias_label_secondary)
-                    .child(metadata.clone())
-            }))
             .into_any_element(),
         Row::Reasoning {
             key,
@@ -3075,7 +3074,7 @@ mod tests {
             ev(6, "turn/end", json!({"turn": 1})),
         ]);
         let r = rows(&a.snapshot(), "en");
-        assert!(matches!(&r[0], Row::User { text, .. } if text == "hi"));
+        assert!(matches!(&r[0], Row::User { content, .. } if content.text == "hi"));
         assert!(matches!(&r[1], Row::Process { calls: 1, .. }));
         assert!(matches!(&r[2], Row::Assistant { text, .. } if text == "done"));
     }
@@ -3092,6 +3091,68 @@ mod tests {
             source: None,
             data: None,
         })
+    }
+
+    #[test]
+    fn assistant_transport_metadata_is_not_projected_as_transcript_text() {
+        let BrowserTranscriptRow::Assistant(mut assistant) =
+            browser_assistant_transcript_row(2.0, "settled", Vec::new())
+        else {
+            unreachable!()
+        };
+        assistant.usage = Some(json!({"inputTokens": 10, "outputTokens": 2}));
+        assistant.request_config = Some(json!({"model": "deepseek-chat"}));
+        assistant.timing = Some(crate::browser::BrowserAssistantTiming {
+            step_start_time: Some(1.0),
+            first_token_time: Some(2.0),
+            completed_time: 3.0,
+        });
+        assistant.interrupted = true;
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: vec![BrowserTranscriptRow::Assistant(assistant)],
+            running: false,
+            revision: 1,
+            diagnostics: Vec::new(),
+        };
+        assert!(browser_rows(&snapshot, "en").is_empty());
+    }
+
+    #[test]
+    fn user_content_partitions_text_attachments_and_extras_without_transport_fallback() {
+        let mut row = browser_user_row(1.0, "first");
+        let BrowserTranscriptRow::Surface(surface) = &mut row else {
+            unreachable!()
+        };
+        surface.content = vec![
+            json!({"type":"text","text":"first"}),
+            json!({"type":"file","attachment":{"name":"notes.md","bytes":1024}}),
+            json!({"type":"text","text":"second"}),
+            json!({"type":"mutation","payload":{"op":"replace"}}),
+        ];
+        surface.data = Some(json!({"requestId":"must-not-leak"}));
+        let content = match browser_rows(
+            &BrowserTranscriptSnapshot {
+                rows: vec![row],
+                running: false,
+                revision: 1,
+                diagnostics: Vec::new(),
+            },
+            "en",
+        )
+        .as_slice()
+        {
+            [Row::User { content, .. }] => content,
+            other => panic!("unexpected rows: {other:?}"),
+        };
+        assert_eq!(content.text, "firstsecond");
+        assert_eq!(content.attachments.len(), 1);
+        assert!(matches!(
+            &content.attachments[0],
+            PreparedUserAttachment::File { file }
+                if file.name == "notes.md" && file.bytes == 1024
+        ));
+        assert_eq!(content.extra_blocks.len(), 1);
+        assert!(!content.text.contains("must-not-leak"));
     }
 
     fn browser_turn_row(status: &str) -> BrowserTranscriptRow {
@@ -3370,7 +3431,7 @@ mod tests {
         let texts: Vec<&str> = rows
             .iter()
             .map(|row| match row {
-                Row::User { text, .. } => text.as_str(),
+                Row::User { content, .. } => content.text.as_str(),
                 other => panic!("unexpected row: {other:?}"),
             })
             .collect();
@@ -3385,7 +3446,7 @@ mod tests {
         let byte_texts: Vec<&str> = byte_bounded
             .iter()
             .map(|row| match row {
-                Row::User { text, .. } => text.as_str(),
+                Row::User { content, .. } => content.text.as_str(),
                 other => panic!("unexpected row: {other:?}"),
             })
             .collect();
