@@ -117,7 +117,12 @@ impl NodeJsBridge {
             .args(["--input-type=module", "-e", WORKER_SCRIPT])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            // Plugin console output is diagnostic product output in the oracle's
+            // single process. stdout is the bridge protocol, so the worker
+            // redirects console methods to stderr; inheriting that stream keeps
+            // activation failures and plugin diagnostics visible instead of
+            // silently discarding them.
+            .stderr(Stdio::inherit())
             .kill_on_drop(true);
 
         let mut child = cmd
@@ -864,6 +869,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { format as formatNode } from 'node:util';
 
 const writeRaw = process.stdout.write.bind(process.stdout);
 const writeErr = (...args) => {
@@ -1149,6 +1155,25 @@ function makeWorkingDirectoryProjection(scope) {
   };
 }
 
+function makeWebServerProjection(scope) {
+  const startup = scope?.services?.webStartup ?? {};
+  const configuredPort = typeof startup.port === 'number' ? startup.port : 3080;
+  const host = typeof startup.host === 'string' && startup.host.length > 0 ? startup.host : '127.0.0.1';
+  const protocol = startup.tls && typeof startup.tls === 'object' ? 'https:' : 'http:';
+  const listenedPort = configuredPort === 0 ? undefined : configuredPort;
+  return {
+    __bridgeProjection: 'webServer',
+    get port() { return listenedPort; },
+    get host() { return host; },
+    get protocol() { return protocol; },
+    getOrigin() {
+      if (listenedPort === undefined) throw new Error('webserver: origin read before the listener bound a port');
+      const urlHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+      return `${protocol}//${urlHost}:${listenedPort}`;
+    },
+  };
+}
+
 function installBridgeProjections(scope, scopeServices) {
   const names = scope?.serviceNames ?? [];
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
@@ -1162,6 +1187,10 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
     serviceOwners.set('workingDirectory', 'bridge-projection');
+  }
+  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+    serviceRegistry.webServer = makeWebServerProjection(scope);
+    serviceOwners.set('webServer', 'bridge-projection');
   }
 }
 
@@ -1420,7 +1449,17 @@ async function handleActivate(params) {
     }
   };
 
-  const formatLog = (args) => args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+  const formatLog = (args) => formatNode(...args);
+  const makeNamedLogger = (name) => {
+    const prefix = typeof name === 'string' && name.length > 0 ? `${name}: ` : '';
+    return {
+      debug: (...args) => activation.logs.push({ level: 'debug', message: prefix + formatLog(args) }),
+      info: (...args) => activation.logs.push({ level: 'info', message: prefix + formatLog(args) }),
+      warn: (...args) => activation.logs.push({ level: 'warn', message: prefix + formatLog(args) }),
+      error: (...args) => activation.logs.push({ level: 'error', message: prefix + formatLog(args) }),
+    };
+  };
+  const loggerService = Object.assign((name) => makeNamedLogger(name), makeNamedLogger());
 
   const pluginCtx = Object.assign(ctxObj, {
     provide(key, value) {
@@ -1531,12 +1570,7 @@ async function handleActivate(params) {
       },
     },
     root: undefined,
-    logger: {
-      debug: (...args) => activation.logs.push({ level: 'debug', message: formatLog(args) }),
-      info: (...args) => activation.logs.push({ level: 'info', message: formatLog(args) }),
-      warn: (...args) => activation.logs.push({ level: 'warn', message: formatLog(args) }),
-      error: (...args) => activation.logs.push({ level: 'error', message: formatLog(args) }),
-    },
+    logger: loggerService,
   });
 
   // Service property access (ctx.tools, ctx.fs, ...) resolves the shared
