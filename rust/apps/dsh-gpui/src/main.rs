@@ -8,6 +8,7 @@ mod remote;
 mod resilience;
 mod settings_integrations;
 mod shortcuts;
+mod stop_sequence;
 mod terminal;
 mod workspace_files;
 
@@ -104,7 +105,7 @@ use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_runnin
 use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
-use dsh_client_ui_conversation::units::u117a::input_machine::InputSubmitMode;
+use dsh_client_ui_conversation::units::u117a::input_machine::{InputPhase, InputSubmitMode};
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
 use dsh_client_ui_conversation::units::u117b::view_binding::{
     ComposerSubmitGesture, resolve_submit_mode,
@@ -113,6 +114,8 @@ use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
     ContextPressureProjection, HeroGesture, render_context_meter, render_workspace_chip,
 };
+use dsh_client_ui_conversation::units::u119c::{InputBarFacts, derive_input_bar};
+use dsh_client_ui_conversation::units::u121a::fixed_stop_shortcut;
 use dsh_client_ui_conversation::units::u121c::{
     CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
 };
@@ -378,6 +381,8 @@ struct ComposerProjectionValues {
     token_usage: Option<TokenUsageWireProjection>,
     context_pressure: Option<ContextPressureProjection>,
     context_breakdown: Option<ContextBreakdown>,
+    retryable_failure_seq: Option<u64>,
+    pending_human_input: bool,
 }
 
 fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
@@ -395,6 +400,23 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
         context_breakdown: projections
             .get(CONTEXT_BREAKDOWN_KEY)
             .and_then(|value| decode_context_breakdown(&value)),
+        retryable_failure_seq: projections
+            .get("conversationContinuation")
+            .and_then(|value| value.as_u64()),
+        pending_human_input: projections.get("inbox").is_some_and(|inbox| {
+            inbox
+                .get("next-step")
+                .and_then(Value::as_array)
+                .is_some_and(|messages| {
+                    messages.iter().any(|message| {
+                        message
+                            .get("source")
+                            .and_then(|source| source.get("kind"))
+                            .and_then(Value::as_str)
+                            == Some("user")
+                    })
+                })
+        }),
     }
 }
 
@@ -608,6 +630,7 @@ struct ChatRuntime {
     active_session_id: Option<api::SessionId>,
     running_turn_start_ms: Option<i64>,
     running_clock: RunningClockBridge,
+    running_turn_id: Option<u64>,
     session_runtime: Option<SessionRuntimeOwner>,
     session_generation: u64,
     active_workspace_hint: Option<WorkspaceSessionHint>,
@@ -663,7 +686,7 @@ fn runtime_central_event(entry: &api::SessionEventLikeEntry) -> CentralEvent {
     }
 }
 
-fn running_turn_start_ms(entries: &[api::SessionEventLikeEntry]) -> Option<i64> {
+fn open_turns(entries: &[api::SessionEventLikeEntry]) -> Vec<(u64, i64)> {
     let mut open: Vec<(u64, i64)> = Vec::new();
     for entry in entries {
         let api::SessionEventLikeEntry::Event(event) = entry else {
@@ -682,7 +705,15 @@ fn running_turn_start_ms(entries: &[api::SessionEventLikeEntry]) -> Option<i64> 
             _ => {}
         }
     }
-    open.last().map(|(_, time)| *time)
+    open
+}
+
+fn running_turn_start_ms(entries: &[api::SessionEventLikeEntry]) -> Option<i64> {
+    open_turns(entries).last().map(|(_, time)| *time)
+}
+
+fn running_turn_id(entries: &[api::SessionEventLikeEntry]) -> Option<u64> {
+    open_turns(entries).last().map(|(turn, _)| *turn)
 }
 
 impl ChatRuntime {
@@ -711,6 +742,7 @@ impl ChatRuntime {
             clock_paused,
             chrono::Utc::now().timestamp_millis(),
         );
+        self.running_turn_id = running_turn_id(&entries);
         self.turn_statuses = completed_turn_evidence(&entries);
         self.turn_tail_rows = project_turn_tail_rows(&entries);
         let central_events = entries.iter().map(runtime_central_event).collect();
@@ -771,12 +803,17 @@ struct ComposerPromptSubmission {
 async fn submit_composer_prompt(
     submission: &ComposerPromptSubmission,
 ) -> api::RemoteResult<api::SessionPromptValue> {
+    let content = if submission.text.is_empty() {
+        Vec::new()
+    } else {
+        vec![api::PromptContentPart::Text {
+            text: submission.text.clone(),
+        }]
+    };
     submission
         .session
         .prompt(
-            vec![api::PromptContentPart::Text {
-                text: submission.text.clone(),
-            }],
+            content,
             submission.mode,
             None,
             Some(submission.request_id.clone()),
@@ -896,6 +933,17 @@ fn install_session_runtime(
                 let initial_session_snapshot = session.snapshot();
                 let mut last_open_state = Some(initial_session_snapshot.open_state);
                 let mut last_running = Some(initial_session_snapshot.running);
+                let initial_state_facts = (
+                    initial_session_snapshot.running,
+                    initial_session_snapshot.removed,
+                    initial_session_snapshot.open_state,
+                    initial_session_snapshot
+                        .subagent
+                        .as_ref()
+                        .map(|address| address.mode),
+                    initial_session_snapshot.pending_submissions.len(),
+                );
+                let mut last_state_facts = Some(initial_state_facts);
                 loop {
                     tokio::select! {
                         notice = notice_rx.recv() => {
@@ -920,13 +968,21 @@ fn install_session_runtime(
                     let session_snapshot = session.snapshot();
                     let open_state_changed = last_open_state != Some(session_snapshot.open_state);
                     let running_changed = last_running != Some(session_snapshot.running);
+                    let state_facts = (
+                        session_snapshot.running,
+                        session_snapshot.removed,
+                        session_snapshot.open_state,
+                        session_snapshot
+                            .subagent
+                            .as_ref()
+                            .map(|address| address.mode),
+                        session_snapshot.pending_submissions.len(),
+                    );
+                    let state_changed = last_state_facts != Some(state_facts);
+                    last_state_facts = Some(state_facts);
                     let events_changed = window.revision != revision;
                     let projections_changed = last_projections != Some(projections);
-                    if !events_changed
-                        && !projections_changed
-                        && !open_state_changed
-                        && !running_changed
-                    {
+                    if !events_changed && !projections_changed && !state_changed {
                         continue;
                     }
                     let window_revision = window.revision;
@@ -2633,6 +2689,7 @@ struct HarnessShell {
     last_viewport: f32,
     composer: Entity<ComposerInput>,
     composer_submitting: bool,
+    stop_sequence: stop_sequence::StopSequence,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
@@ -3595,12 +3652,13 @@ impl HarnessShell {
                         ("foldedReplies", replies.as_str())
                     }
                 };
-                transcript_bridge.spawn_rpc(
+                transcript_bridge.spawn_rpc_named(
                     "settings/mutate",
-                    vec![
-                        json!("ui-chat"),
+                    settings_mutate_args(
+                        "ui-chat",
                         json!([{ "op": "set", "path": [key], "value": value }]),
-                    ],
+                        None,
+                    ),
                     transcript_events.clone(),
                 );
             }))
@@ -3794,6 +3852,7 @@ impl HarnessShell {
             last_viewport: f32::from(window.viewport_size().width),
             composer,
             composer_submitting: false,
+            stop_sequence: stop_sequence::StopSequence::new(Arc::new(|| 500), Arc::new(|| {})),
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
@@ -4344,6 +4403,14 @@ impl HarnessShell {
                     self.plugin_manager_surface.update(cx, |surface, cx| {
                         surface.host_event(name, &args, cx);
                     });
+                }
+            }
+            return;
+        }
+        if event.method == "session/cancel-request" {
+            if let Ok(value) = event.result {
+                if let Some(generation) = value.get("generation").and_then(Value::as_u64) {
+                    self.cancel_active_session(generation, cx);
                 }
             }
             return;
@@ -6480,10 +6547,71 @@ impl HarnessShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if gpui_key_identity(&event.keystroke).code == "Escape" {
+        let identity = gpui_key_identity(&event.keystroke);
+        if identity.code != "Escape" {
+            return;
+        }
+        let modifiers = event.keystroke.modifiers;
+        let filtered = event.is_held
+            || identity.composition
+            || modifiers.control
+            || modifiers.alt
+            || modifiers.shift
+            || modifiers.platform
+            || self.shortcut_modal(cx).is_some()
+            || self.shortcut_region(window, cx) == ShortcutRegion::Terminal;
+        if filtered {
+            self.stop_sequence.reset();
             self.close_drawer_surface(window, cx);
             cx.stop_propagation();
+            return;
         }
+        let target = {
+            let runtime = self.runtime.read(cx);
+            runtime.session.as_ref().and_then(|session| {
+                let snapshot = session.snapshot();
+                if !snapshot.running
+                    || snapshot.removed
+                    || snapshot
+                        .subagent
+                        .as_ref()
+                        .is_some_and(|address| address.mode != api::SubagentMode::Continuable)
+                {
+                    return None;
+                }
+                Some((
+                    snapshot.session_id.to_string(),
+                    runtime.running_turn_id?,
+                    runtime.session_generation,
+                ))
+            })
+        };
+        let Some((session_id, turn, generation)) = target else {
+            self.stop_sequence.reset();
+            self.close_drawer_surface(window, cx);
+            cx.stop_propagation();
+            return;
+        };
+        let events = self.host_events.clone();
+        let cancel = Arc::new(move || {
+            let _ = events.send(HostEvent {
+                method: "session/cancel-request",
+                result: Ok(json!({ "generation": generation })),
+            });
+        }) as Arc<dyn Fn() + Send + Sync>;
+        let composer_focused = self
+            .composer
+            .read(cx)
+            .focus_handle(cx)
+            .contains_focused(window, cx);
+        self.stop_sequence.press(stop_sequence::StopTarget {
+            session_id,
+            turn,
+            generation,
+            region: if composer_focused { 1 } else { 2 },
+            cancel,
+        });
+        cx.stop_propagation();
     }
 
     fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
@@ -8554,13 +8682,117 @@ impl HarnessShell {
         .detach();
     }
 
+    fn composer_decision(
+        &self,
+        cx: &App,
+    ) -> dsh_client_ui_conversation::units::u119c::InputBarDecision {
+        let draft = self.composer.read(cx).draft().text().to_owned();
+        let runtime = self.runtime.read(cx);
+        let session_snapshot = runtime.session.as_ref().map(|session| session.snapshot());
+        let live = session_snapshot.is_some();
+        let subagent = session_snapshot
+            .as_ref()
+            .and_then(|snapshot| snapshot.subagent.as_ref());
+        derive_input_bar(&InputBarFacts {
+            live_input: live,
+            live_keyboard: live,
+            live_actions: live,
+            draft,
+            queue_len: 0,
+            phase: if self.composer_submitting {
+                InputPhase::Sending
+            } else {
+                InputPhase::Plain
+            },
+            inert: !live,
+            removed: session_snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.removed),
+            running: session_snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.running),
+            retryable_failure: runtime.composer_projections.retryable_failure_seq.is_some(),
+            pending_human_input: runtime.composer_projections.pending_human_input,
+            history_open: session_snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.open_state == api::OpenState::Open),
+            submission_pending: session_snapshot
+                .as_ref()
+                .is_some_and(|snapshot| !snapshot.pending_submissions.is_empty()),
+            subagent: subagent.is_some(),
+            continuable_subagent: subagent
+                .is_some_and(|address| address.mode == api::SubagentMode::Continuable),
+            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+            session_present: live,
+            ..InputBarFacts::default()
+        })
+    }
+
+    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        if !self.runtime.read(cx).owns_session_generation(generation) {
+            return;
+        }
+        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+        self.runtime_handle.spawn(async move {
+            let _ = done_tx.send(session.cancel().await);
+        });
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            let outcome = done_rx.await;
+            let _ = runtime_entity.update(cx, |runtime, cx| {
+                if !runtime.owns_session_generation(generation) {
+                    return;
+                }
+                let failure = match outcome {
+                    Ok(Ok(value)) if value.accepted => None,
+                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+                    Ok(Err(error)) => Some(error.to_string()),
+                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+                };
+                if let Some(failure) = failure {
+                    runtime.error = Some(failure);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn continue_generation(&mut self, failure_seq: u64, cx: &mut Context<Self>) {
+        let current = self
+            .runtime
+            .read(cx)
+            .composer_projections
+            .retryable_failure_seq;
+        if current != Some(failure_seq) {
+            return;
+        }
+        self.submit_composer_impl(false, true, cx);
+    }
+
     fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+        self.submit_composer_impl(accelerated, false, cx);
+    }
+
+    fn submit_composer_impl(
+        &mut self,
+        accelerated: bool,
+        continuation: bool,
+        cx: &mut Context<Self>,
+    ) {
         if self.composer_submitting {
             return;
         }
         let draft_text = self.composer.read(cx).draft().text().to_owned();
-        let body = draft_text.trim().to_owned();
-        if body.is_empty() {
+        let body = if continuation {
+            String::new()
+        } else {
+            draft_text.trim().to_owned()
+        };
+        if body.is_empty() && !continuation {
             return;
         }
         let (running, subagent) = match self.runtime.read(cx).session.as_ref() {
@@ -8576,12 +8808,16 @@ impl HarnessShell {
         } else {
             ComposerSubmitGesture::Enter
         };
-        let input_mode = resolve_submit_mode(
-            preferred,
-            running,
-            gesture,
-            composer_steering_available(subagent.as_ref()),
-        );
+        let input_mode = if continuation {
+            InputSubmitMode::Queue
+        } else {
+            resolve_submit_mode(
+                preferred,
+                running,
+                gesture,
+                composer_steering_available(subagent.as_ref()),
+            )
+        };
         let prompt_mode = composer_prompt_mode(input_mode);
         let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
         let on_accept: api::session::AcceptCallback = Arc::new(move || {
@@ -12180,7 +12416,6 @@ impl HarnessShell {
         let token = theme.typography.composer();
         let family = theme.typography.text_family.clone();
         let shadow = theme.elevation_soft(p.alias_border_l2);
-        let empty = self.composer.read(cx).draft().text().is_empty();
         let input = div()
             .id("composer-input-surface")
             .debug_selector(|| "composer-input-surface".into())
@@ -12211,14 +12446,102 @@ impl HarnessShell {
                 .bg(bg)
                 .child(icon(glyph).size(16.0).color(fg))
         };
-        let send = round(
-            "composer-send",
-            "send-outline",
-            p.alias_button_info_fill,
-            p.alias_label_on_color,
-        )
-        .when(empty, |b| b.opacity(0.4).cursor_default())
-        .on_click(cx.listener(|this, _, window, cx| this.send(&SendMessage, window, cx)));
+        let decision = self.composer_decision(cx);
+        let stop_label: SharedString = cx.t(ns::CONVERSATION, "input.stop");
+        let stop_keys = fixed_stop_shortcut().keys;
+        let stop_visual = |color| {
+            div().relative().size(px(16.0)).child(
+                div()
+                    .absolute()
+                    .left(px(3.0))
+                    .top(px(3.0))
+                    .size(px(10.0))
+                    .rounded(px(3.0))
+                    .bg(color),
+            )
+        };
+        let build_stop =
+            |id: &'static str, generation: u64, label: SharedString, keys: Vec<String>| {
+                div()
+                    .id(id)
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(cm::ROUND_BUTTON))
+                    .rounded(px(radius::PILL))
+                    .cursor_pointer()
+                    .bg(p.alias_button_info_fill)
+                    .tooltip(move |_, cx| {
+                        cx.new(|_| ShortcutTooltip {
+                            label: label.clone(),
+                            keys: keys.clone(),
+                        })
+                        .into()
+                    })
+                    .child(div().hidden().child(stop_label.clone()))
+                    .child(stop_visual(p.alias_label_on_color))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.cancel_active_session(generation, cx);
+                    }))
+            };
+        let session_generation = self.runtime.read(cx).session_generation;
+        let primary = if decision.primary_stops {
+            build_stop(
+                "composer-stop-primary",
+                session_generation,
+                stop_label.clone(),
+                stop_keys.clone(),
+            )
+            .when(decision.primary_disabled, |b| {
+                b.opacity(0.4).cursor_default()
+            })
+            .into_any_element()
+        } else {
+            round(
+                "composer-send",
+                if decision.primary_retries {
+                    "triangle-right-fill"
+                } else if decision.sending {
+                    "loading-outline"
+                } else {
+                    "send-outline"
+                },
+                p.alias_button_info_fill,
+                p.alias_label_on_color,
+            )
+            .when(decision.primary_disabled, |b| {
+                b.opacity(0.4).cursor_default()
+            })
+            .on_click(cx.listener(|this, _, window, cx| {
+                let decision = this.composer_decision(cx);
+                if decision.primary_disabled {
+                    return;
+                }
+                if decision.primary_retries {
+                    if let Some(failure_seq) = this
+                        .runtime
+                        .read(cx)
+                        .composer_projections
+                        .retryable_failure_seq
+                    {
+                        this.continue_generation(failure_seq, cx);
+                    }
+                } else {
+                    this.send(&SendMessage, window, cx);
+                }
+            }))
+            .into_any_element()
+        };
+        let independent_stop = decision.interruptible.then(|| {
+            build_stop(
+                "composer-stop-independent",
+                session_generation,
+                stop_label.clone(),
+                stop_keys.clone(),
+            )
+            .into_any_element()
+        });
         let performance_mode = self
             .setting("ui-chat", "performanceUsage")
             .and_then(Value::as_str)
@@ -12269,7 +12592,8 @@ impl HarnessShell {
                         p.specific_selector,
                         p.alias_label_primary,
                     ))
-                    .child(send),
+                    .when_some(independent_stop, |row, stop| row.child(stop))
+                    .child(primary),
             );
         let (projections, session_connected) = {
             let runtime = self.runtime.read(cx);
