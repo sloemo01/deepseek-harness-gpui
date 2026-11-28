@@ -1,5 +1,6 @@
 //! Chat row data, projections, process grouping, settings and scroll intent.
 
+pub mod browser_transcript;
 pub mod format;
 pub mod l10n;
 pub mod locale;

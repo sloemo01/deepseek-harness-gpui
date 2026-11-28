@@ -92,13 +92,15 @@ pub fn turn_usage_detail_rows(usage: &TurnTokenUsage, locale: Locale) -> Vec<Tur
         });
     }
     let output = format_exact_count(usage.output_tokens, locale);
-    let reasoning_suffix = usage.reasoning_tokens.map_or_else(String::new, |reasoning| {
-        t_with(
-            locale,
-            "message.turnUsage.reasoning",
-            &[("tokens", format_exact_count(reasoning, locale))],
-        )
-    });
+    let reasoning_suffix = usage
+        .reasoning_tokens
+        .map_or_else(String::new, |reasoning| {
+            t_with(
+                locale,
+                "message.turnUsage.reasoning",
+                &[("tokens", format_exact_count(reasoning, locale))],
+            )
+        });
     rows.push(TurnUsageDetailRow {
         label: t(locale, "message.turnUsage.output"),
         value: output,

@@ -17,9 +17,20 @@ use crate::browser_geometry::{
 use crate::browser_settings::{
     welcome_acknowledge_args, welcome_acknowledgement_persisted, welcome_projection,
 };
-use dsh_client_ui_core::conversation::{SessionFollowFrame, TranscriptProjection, TranscriptRow};
-use dsh_client_ui_core::locale::{BrowserChromeCopy, Locale, MessageCatalog};
-use dsh_client_ui_leptos::conversation::ConversationTranscript;
+use dsh_client_ui_core::chat::browser_transcript::{
+    BrowserAssistantRow, BrowserChatRow, BrowserToolPhase, BrowserToolRow, BrowserTranscriptBudget,
+    BrowserTranscriptProjection, BrowserTurnUsage, browser_running_status_label,
+    browser_turn_status_content, project_browser_transcript,
+};
+use dsh_client_ui_core::chat::format::{
+    format_cache_hit_percent, format_exact_tokens, format_tokens,
+};
+use dsh_client_ui_core::chat::locale::{t as chat_t, t_with as chat_t_with};
+use dsh_client_ui_core::conversation::{
+    SessionFollowFrame, SessionWireEvent, TranscriptProjection, TranscriptRow,
+    TranscriptRowContent, TranscriptRowKind,
+};
+use dsh_client_ui_core::locale::Locale;
 use gloo_net::http::Request;
 use leptos::portal::Portal;
 use leptos::prelude::*;
@@ -105,7 +116,6 @@ fn stop_icon(size: u32) -> impl IntoView {
 fn sending_spinner(size: u32) -> impl IntoView {
     view! { <svg class="ib-sendingSpinner" width=size height=size viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg> }
 }
-
 
 fn fish(size: u32, class: &'static str) -> impl IntoView {
     view! { <svg class=class width=size height=(size * 18) / 24 viewBox="0 0 24 18" fill="none" aria-hidden="true"><path d=FISH_PATH fill="currentColor"></path></svg> }
@@ -293,6 +303,9 @@ struct ShellState {
     pinned_sessions: RwSignal<Vec<String>>,
     archived_sessions: RwSignal<Vec<String>>,
     transcript_rows: RwSignal<Vec<TranscriptRow>>,
+    browser_transcript: RwSignal<BrowserTranscriptProjection>,
+    transcript_events: RwSignal<Vec<SessionWireEvent>>,
+    clock_ms: RwSignal<i64>,
     transcript_generation: RwSignal<u64>,
     transcript_socket: RwSignal<Option<web_sys::WebSocket>>,
     transcript_callbacks: RwSignal<
@@ -943,6 +956,87 @@ async fn create_session(state: ShellState, workspace_id: Option<String>) {
     }
 }
 
+fn locale_value(tag: &str) -> Locale {
+    Locale::from_tag(tag).unwrap_or_default()
+}
+
+const TRANSCRIPT_EVENT_CACHE_MAX_EVENTS: usize = 512;
+const TRANSCRIPT_EVENT_CACHE_MAX_BYTES: usize = 1024 * 1024;
+
+fn transcript_event_cache_bytes(events: &[SessionWireEvent]) -> usize {
+    events
+        .iter()
+        .map(|event| event.event_type.len() + event.data.to_string().len() + 24)
+        .sum()
+}
+
+fn bound_transcript_event_cache(events: &mut Vec<SessionWireEvent>) {
+    while events.len() > TRANSCRIPT_EVENT_CACHE_MAX_EVENTS
+        || (events.len() > 1
+            && transcript_event_cache_bytes(events) > TRANSCRIPT_EVENT_CACHE_MAX_BYTES)
+    {
+        events.remove(0);
+    }
+}
+
+fn project_wire_transcript(events: &[SessionWireEvent]) -> BrowserTranscriptProjection {
+    let records = events
+        .iter()
+        .filter_map(|event| serde_json::to_value(event).ok())
+        .collect::<Vec<_>>();
+    project_browser_transcript(&records, BrowserTranscriptBudget::default())
+}
+
+fn refresh_browser_transcript_projection(state: ShellState) {
+    let events = state.transcript_events.get_untracked();
+    state
+        .browser_transcript
+        .set(project_wire_transcript(&events));
+}
+
+fn cache_follow_events(state: ShellState, frame: &SessionFollowFrame) {
+    match frame {
+        SessionFollowFrame::Snapshot { records, .. } => {
+            let mut events = records
+                .iter()
+                .map(|record| record.event.clone())
+                .collect::<Vec<_>>();
+            bound_transcript_event_cache(&mut events);
+            state.transcript_events.set(events);
+        }
+        SessionFollowFrame::Event { event } => {
+            state.transcript_events.update(|events| {
+                if !events.iter().any(|existing| existing.seq == event.seq) {
+                    events.push(event.clone());
+                    bound_transcript_event_cache(events);
+                }
+            });
+        }
+        SessionFollowFrame::AssistantStream { .. } => return,
+    }
+    refresh_browser_transcript_projection(state);
+}
+
+fn current_session_running(state: ShellState) -> bool {
+    let Some(session_id) = state.session_id.get() else {
+        return false;
+    };
+    state
+        .sessions
+        .get()
+        .iter()
+        .any(|row| row.id == session_id && row.running)
+}
+
+fn tool_phase_label(phase: &BrowserToolPhase) -> &'static str {
+    match phase {
+        BrowserToolPhase::Preparing => "Preparing",
+        BrowserToolPhase::Running => "Running",
+        BrowserToolPhase::Completed => "Completed",
+        BrowserToolPhase::Failed => "Failed",
+    }
+}
+
 async fn refresh_transcript(state: ShellState) {
     let Some(session_id) = state.session_id.get_untracked() else {
         if let Some(socket) = state.transcript_socket.get_untracked() {
@@ -951,6 +1045,10 @@ async fn refresh_transcript(state: ShellState) {
         state.transcript_socket.set(None);
         state.transcript_callbacks.set(Vec::new());
         state.transcript_rows.set(Vec::new());
+        state.transcript_events.set(Vec::new());
+        state
+            .browser_transcript
+            .set(BrowserTranscriptProjection::default());
         return;
     };
     state
@@ -962,6 +1060,10 @@ async fn refresh_transcript(state: ShellState) {
     }
     state.transcript_callbacks.set(Vec::new());
     state.transcript_rows.set(Vec::new());
+    state.transcript_events.set(Vec::new());
+    state
+        .browser_transcript
+        .set(BrowserTranscriptProjection::default());
     let Some(window) = web_sys::window() else {
         return;
     };
@@ -1032,6 +1134,7 @@ async fn refresh_transcript(state: ShellState) {
                     }
                     match serde_json::from_value::<SessionFollowFrame>(value) {
                         Ok(frame) => {
+                            cache_follow_events(state, &frame);
                             message_projection.borrow_mut().apply_frame(frame);
                             let rows = message_projection.borrow().rows.clone();
                             state.transcript_rows.set(rows);
@@ -2077,6 +2180,265 @@ fn spawn_permission_select(state: ShellState, preset: String) {
     }
 }
 
+fn tool_call_view(call: BrowserToolRow) -> AnyView {
+    let sub_calls = call.sub_calls.clone();
+    let has_result = !call.result_text.is_empty() || call.error.is_some();
+    view! {
+        <details class="tp-toolCall" data-call-id=call.call_id.clone() data-phase=call.phase.as_str()>
+            <summary class="tp-toolSummary">
+                <span class="tp-toolState" data-phase=call.phase.as_str()>{tool_phase_label(&call.phase)}</span>
+                <span class="tp-toolName">{call.name.clone()}</span>
+            </summary>
+            {(!call.arguments.is_empty()).then(|| view! { <pre class="tp-toolArguments">{call.arguments.clone()}</pre> })}
+            {has_result.then(|| view! {
+                <div class="tp-toolResult" data-error=call.error.is_some().then_some("true")>
+                    {call.error.clone().map(|error| view! { <div class="tp-toolError" role="alert">{error}</div> })}
+                    {(!call.result_text.is_empty()).then(|| view! { <pre>{call.result_text.clone()}</pre> })}
+                </div>
+            })}
+            {(!sub_calls.is_empty()).then(|| view! {
+                <div class="tp-subcalls">{sub_calls.into_iter().map(tool_call_view).collect_view()}</div>
+            })}
+        </details>
+    }
+    .into_any()
+}
+
+#[component]
+fn BrowserUsagePanel(usage: BrowserTurnUsage, locale: Locale) -> impl IntoView {
+    let open = RwSignal::new(false);
+    let compact_count = |value| {
+        chat_t_with(
+            locale,
+            "message.turnUsage.count",
+            &[("count", format_tokens(value, locale))],
+        )
+    };
+    let exact_count = |value| {
+        chat_t_with(
+            locale,
+            "message.turnUsage.count",
+            &[("count", format_exact_tokens(value, locale))],
+        )
+    };
+    let total = compact_count(usage.total_tokens);
+    let trigger_label = chat_t_with(locale, "message.turnUsage.consumed", &[("total", total)]);
+    let title = chat_t(locale, "message.turnUsage.title");
+    let exact_total = exact_count(usage.total_tokens);
+    let routes = usage
+        .routes
+        .iter()
+        .map(|(provider, model)| format!("{provider}/{model}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut details = Vec::<(String, String, String, bool)>::new();
+    if !routes.is_empty() {
+        details.push((
+            chat_t(locale, "message.turnUsage.model"),
+            routes,
+            String::new(),
+            true,
+        ));
+    }
+    if let Some(cache_read) = usage.cache_read_tokens {
+        let prompt_tokens = usage.total_tokens.saturating_sub(usage.output_tokens);
+        if let Some(percent) = format_cache_hit_percent(cache_read, prompt_tokens, 1) {
+            details.push((
+                chat_t(locale, "message.turnUsage.cacheHit"),
+                format!("{percent}%"),
+                String::new(),
+                false,
+            ));
+        }
+    }
+    details.push((
+        chat_t(locale, "message.turnUsage.input"),
+        exact_count(usage.uncached_input_tokens),
+        String::new(),
+        false,
+    ));
+    if let Some(cache_read) = usage.cache_read_tokens {
+        details.push((
+            chat_t(locale, "message.turnUsage.cacheRead"),
+            exact_count(cache_read),
+            String::new(),
+            false,
+        ));
+    }
+    if let Some(cache_write) = usage.cache_write_tokens {
+        details.push((
+            chat_t(locale, "message.turnUsage.cacheWrite"),
+            exact_count(cache_write),
+            String::new(),
+            false,
+        ));
+    }
+    let reasoning_suffix = usage
+        .reasoning_tokens
+        .map_or_else(String::new, |reasoning| {
+            chat_t_with(
+                locale,
+                "message.turnUsage.reasoning",
+                &[("tokens", exact_count(reasoning))],
+            )
+        });
+    details.push((
+        chat_t(locale, "message.turnUsage.output"),
+        exact_count(usage.output_tokens),
+        reasoning_suffix,
+        false,
+    ));
+    view! {
+        <span class="tu-root">
+            <button type="button" class="tu-trigger" aria-haspopup="dialog" aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|open| *open = !*open)>
+                <span class="tu-database" aria-hidden="true">{data_icon(16)}</span>
+                <span class="tu-label">{trigger_label}</span>
+            </button>
+            <Show when=move || open.get()>
+                <div class="tu-panel" role="dialog" aria-label=title.clone()>
+                    <div class="tu-title"><span>{data_icon(16)}<span>{title.clone()}</span></span><strong>{exact_total.clone()}</strong></div>
+                    <div class="tu-titleRule" aria-hidden="true"></div>
+                    <dl class="tu-details" data-turn-usage-details>
+                        {details.clone().into_iter().map(|(label, value, reasoning, route)| view! {
+                            <><dt>{label}</dt><dd class=route.then_some("tu-route")>{value}{(!reasoning.is_empty()).then(|| view! { <span class="tu-reasoning">{reasoning}</span> })}</dd></>
+                        }).collect_view()}
+                    </dl>
+                </div>
+            </Show>
+        </span>
+    }
+}
+
+#[component]
+fn BrowserChatRowView(row: BrowserChatRow, locale: Locale) -> impl IntoView {
+    match row {
+        BrowserChatRow::User(row) => view! {
+            <div class="tm-userRow" data-key=row.key><div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{row.text}</div></div></div>
+        }.into_any(),
+        BrowserChatRow::Assistant(row) => {
+            let reasoning = row.reasoning.clone();
+            let usage = row.usage.clone();
+            view! {
+                <div class="tm-assistantRow" data-key=row.key data-turn=row.turn.to_string() data-step=row.step.to_string()>
+                    {(!reasoning.is_empty()).then(|| view! {
+                        <details class="tr-root" data-variant="think" data-state="ok">
+                            <summary class="tr-row"><span class="tr-icon" aria-hidden="true"></span><span class="tr-title">{chat_t(locale, "message.think")}</span></summary>
+                            <div class="tr-body">{reasoning}</div>
+                        </details>
+                    })}
+                    <div class="tm-assistantText">{row.text}</div>
+                    {usage.map(|usage| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> })}
+                </div>
+            }.into_any()
+        }
+        BrowserChatRow::Tool(row) => view! {
+            <div class="tp-row" data-key=row.key.clone()>{tool_call_view(row.clone())}</div>
+        }.into_any(),
+        BrowserChatRow::Turn(row) => {
+            let (label, parts) = browser_turn_status_content(&row, locale);
+            let plain = format!("{}{}", label, parts.iter().map(|part| part.text.as_str()).collect::<String>());
+            view! {
+                <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string() role="status">
+                    <button type="button" class="tproc-button" aria-expanded="false" aria-label=plain.clone()>
+                        <span class="tproc-label">{label}</span>
+                        {parts.into_iter().map(|part| if part.numeric {
+                            view! { <span class="tproc-number">{part.text}</span> }.into_any()
+                        } else {
+                            view! { <span>{part.text}</span> }.into_any()
+                        }).collect_view()}
+                    </button>
+                    <span class="tproc-counts">{format!("{} tool calls", row.tool_call_count)}</span>
+                </div>
+            }.into_any()
+        }
+        BrowserChatRow::Surface(row) => view! {
+            <div class="tm-surfaceRow" data-key=row.key data-event-kind=row.kind>{row.text}</div>
+        }.into_any(),
+    }
+}
+
+#[component]
+fn RunningTurnStatus(
+    start_time_ms: Option<i64>,
+    holding: bool,
+    locale: Locale,
+    clock_ms: RwSignal<i64>,
+) -> impl IntoView {
+    view! {
+        <div class="rt-running" data-chat-running data-holding=holding.then_some("") aria-hidden=holding.then_some("true")>
+            {(!holding).then(|| view! {
+                <>
+                    <span class="dsh-visually-hidden" role="status" aria-live="polite" aria-atomic="true">"Deep diving"</span>
+                    <span class="rt-divider" aria-hidden="true"></span>
+                    <span class="rt-content">
+                        <img class="rt-whale" src="assets/ui-chat/running-whale@2x.png" alt="" aria-hidden="true"/>
+                        <span class="rt-text">{move || browser_running_status_label(start_time_ms, clock_ms.get(), locale)}</span>
+                    </span>
+                </>
+            })}
+        </div>
+    }
+}
+
+fn live_browser_rows(rows: &[TranscriptRow]) -> Vec<BrowserChatRow> {
+    rows.iter()
+        .filter(|row| row.streaming)
+        .enumerate()
+        .filter_map(|(index, row)| {
+            let seq = row
+                .seq
+                .map(|seq| seq as f64 + (index as f64 + 1.0) / 1024.0)
+                .unwrap_or((index + 1) as f64 / 1024.0);
+            match row.kind {
+                TranscriptRowKind::Assistant | TranscriptRowKind::Reasoning => {
+                    let text = row.content.raw_text().unwrap_or_default().to_owned();
+                    let (text, reasoning) = if row.kind == TranscriptRowKind::Reasoning {
+                        (String::new(), text)
+                    } else {
+                        (text, String::new())
+                    };
+                    Some(BrowserChatRow::Assistant(BrowserAssistantRow {
+                        key: row.key.clone(),
+                        seq,
+                        time_ms: 0,
+                        turn: 0,
+                        step: 0,
+                        text,
+                        reasoning,
+                        streaming: true,
+                        interrupted: false,
+                        usage: None,
+                    }))
+                }
+                TranscriptRowKind::Process => {
+                    let name = match &row.content {
+                        TranscriptRowContent::ToolCalling { name }
+                        | TranscriptRowContent::ToolRunning { name }
+                        | TranscriptRowContent::CommandRunning { name } => name.clone(),
+                        _ => "tool".to_owned(),
+                    };
+                    Some(BrowserChatRow::Tool(BrowserToolRow {
+                        key: row.key.clone(),
+                        seq,
+                        time_ms: 0,
+                        call_id: row.key.clone(),
+                        parent_call_id: None,
+                        turn: 0,
+                        step: 0,
+                        name,
+                        phase: BrowserToolPhase::Preparing,
+                        arguments: String::new(),
+                        result_text: String::new(),
+                        error: None,
+                        sub_calls: Vec::new(),
+                    }))
+                }
+                _ => None,
+            }
+        })
+        .collect()
+}
+
 #[component]
 fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     let locale = state.locale;
@@ -2292,6 +2654,9 @@ fn BrowserApp() -> impl IntoView {
         pinned_sessions: RwSignal::new(Vec::new()),
         archived_sessions: RwSignal::new(Vec::new()),
         transcript_rows: RwSignal::new(Vec::new()),
+        browser_transcript: RwSignal::new(BrowserTranscriptProjection::default()),
+        transcript_events: RwSignal::new(Vec::new()),
+        clock_ms: RwSignal::new(0),
         transcript_generation: RwSignal::new(0),
         transcript_socket: RwSignal::new(None),
         transcript_callbacks: RwSignal::new_local(Vec::new()),
@@ -2324,11 +2689,6 @@ fn BrowserApp() -> impl IntoView {
         rightbar_tab: RwSignal::new("terminal".to_owned()),
         terminal_panel: RwSignal::new(TerminalPanelState::Idle),
     };
-    let transcript_copy = Signal::derive(move || {
-        BrowserChromeCopy::resolve(&MessageCatalog::new(
-            Locale::from_tag(&state.locale.get()).unwrap_or_default(),
-        ))
-    });
     install_menu_lifecycle(state);
     let resize_drag = RwSignal::new(None::<(&'static str, f64, f64)>);
     if let Some(window) = web_sys::window() {
@@ -2365,6 +2725,12 @@ fn BrowserApp() -> impl IntoView {
             window.add_event_listener_with_callback("mouseup", mouseup.as_ref().unchecked_ref());
         mouseup.forget();
     }
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            state.clock_ms.set(js_sys::Date::now() as i64);
+            gloo_timers::future::TimeoutFuture::new(1000).await;
+        }
+    });
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(window) = web_sys::window() {
             if let Ok(search) = window.location().search() {
@@ -2578,11 +2944,28 @@ fn BrowserApp() -> impl IntoView {
               }>{panel_icon(16)}</button></Show></div><div class="cr-headerCorner"></div></div></div>
               <div node_ref=conversation_body_ref class="cr-body"><div class="cr-scrollBody">{move || if state.session_id.get().is_some() {
                 view! {
-                  {move || if state.transcript_rows.get().is_empty() {
+                  {move || if state.browser_transcript.get().rows.is_empty() && state.transcript_rows.get().is_empty() {
                     view! { <div class="cr-viewArea" data-conversation-empty></div> }.into_any()
                   } else {
                     view! {
-                      <div class="cr-viewArea"><ConversationTranscript rows=state.transcript_rows.read_only() copy=transcript_copy/></div>
+                      <div class="cr-viewArea"><div class="tm-column" role="log" aria-live="polite">
+                        {move || {
+                          let locale = locale_value(&state.locale.get());
+                          let durable_rows = state.browser_transcript.get().rows;
+                          let live_rows = live_browser_rows(&state.transcript_rows.get());
+                          durable_rows.into_iter().chain(live_rows).map(|row| {
+                            view! { <BrowserChatRowView row=row locale=locale/> }
+                          }).collect_view()
+                        }}
+                        {move || {
+                          let running = current_session_running(state);
+                          let projection = state.browser_transcript.get();
+                          let holding = !running && projection.open_turn.is_some();
+                          (running || holding).then(|| view! {
+                            <RunningTurnStatus start_time_ms=projection.open_turn_start_time_ms holding=holding locale=locale_value(&state.locale.get()) clock_ms=state.clock_ms/>
+                          })
+                        }}
+                      </div></div>
                     }.into_any()
                   }}
                   <div class="cr-composerSeat"><Composer state=state hero=false/></div>

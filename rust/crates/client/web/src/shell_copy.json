@@ -174,6 +174,16 @@
       "ru": "Отправить сообщение",
       "pt": "Enviar mensagem"
     },
+    "input.stop": {
+      "en": "Stop generating",
+      "zh": "停止生成",
+      "ja": "生成を停止",
+      "es": "Detener generación",
+      "fr": "Arrêter la génération",
+      "de": "Generierung stoppen",
+      "ru": "Остановить генерацию",
+      "pt": "Parar geração"
+    },
     "input.sending": {
       "en": "Sending message",
       "zh": "正在发送消息",
