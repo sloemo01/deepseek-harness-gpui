@@ -630,12 +630,19 @@ impl ChatRuntime {
             self.error = Some("Host session is not connected".into());
             return;
         };
-        session.begin_submission(BeginSubmissionInput {
+        let submission = session.begin_submission(BeginSubmissionInput {
             mode: PromptMode::Queue,
-            text,
+            text: text.clone(),
             attachments: Vec::new(),
             on_accept: None,
             on_retire: None,
+        });
+        let content = vec![api::PromptContentPart::Text { text }];
+        let request_id = submission.request_id.clone();
+        let _ = tokio::spawn(async move {
+            let _ = session
+                .prompt(content, PromptMode::Queue, None, Some(request_id))
+                .await;
         });
     }
 }
