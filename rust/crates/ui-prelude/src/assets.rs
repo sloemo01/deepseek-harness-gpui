@@ -41,6 +41,22 @@ pub const STATIC_ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../assets/ui-chat/running-whale@2x.png"),
     ),
     (
+        assets::STATIC_ASSET_RUNNING_WHALE_LIGHT_2X,
+        include_bytes!("../assets/ui-chat/running-whale-light@2x.png"),
+    ),
+    (
+        assets::STATIC_ASSET_RUNNING_WHALE_DARK_2X,
+        include_bytes!("../assets/ui-chat/running-whale-dark@2x.png"),
+    ),
+    (
+        assets::STATIC_ASSET_RUNNING_WHALE_LIGHT_STILL,
+        include_bytes!("../assets/ui-chat/running-whale-light.svg"),
+    ),
+    (
+        assets::STATIC_ASSET_RUNNING_WHALE_DARK_STILL,
+        include_bytes!("../assets/ui-chat/running-whale-dark.svg"),
+    ),
+    (
         assets::STATIC_ASSET_ONBOARDING_BACK,
         include_bytes!("../assets/ui-settings-account/onboarding-back.svg"),
     ),

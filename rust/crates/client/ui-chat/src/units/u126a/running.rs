@@ -1,5 +1,13 @@
 //! Running Turn clock and whale-tail indicator.
 
+use dsh_client_ui_core::theme::{
+    Appearance,
+    assets::{
+        STATIC_ASSET_RUNNING_WHALE_DARK_2X, STATIC_ASSET_RUNNING_WHALE_DARK_STILL,
+        STATIC_ASSET_RUNNING_WHALE_LIGHT_2X, STATIC_ASSET_RUNNING_WHALE_LIGHT_STILL,
+    },
+};
+use dsh_client_ui_primitives::units::u131b::text_shimmer_with_tint;
 use dsh_ui_prelude::gpui::{AnyElement, App, IntoElement, ParentElement, Styled, div, img, px};
 use dsh_ui_prelude::{ActiveTheme, Locale};
 
@@ -24,25 +32,43 @@ pub fn running_status_label(start_time_ms: Option<i64>, now_ms: i64, locale: Loc
     t_with(locale, "chat.deepDivingFor", &[("duration", duration)])
 }
 
-/// Decorative running icon. GPUI renders the original APNG asset directly; the
-/// vector rest path is exported for reduced-motion integrations that install an
-/// SVG-capable static renderer.
-pub fn render_running_whale_tail(_cx: &App) -> AnyElement {
+/// Select the mechanical color derivative of the oracle whale mask. The
+/// oracle paints the gray+alpha APNG through a `currentColor` mask; GPUI cannot
+/// mask raster images, so the asset set carries the same alpha animation
+/// pre-tinted with each resolved theme's deep-diving color. Reduced motion uses
+/// the oracle's exact vector rest path with that same color.
+pub fn running_whale_asset(appearance: Appearance, reduced_motion: bool) -> &'static str {
+    match (appearance, reduced_motion) {
+        (Appearance::Light, false) => STATIC_ASSET_RUNNING_WHALE_LIGHT_2X,
+        (Appearance::Dark, false) => STATIC_ASSET_RUNNING_WHALE_DARK_2X,
+        (Appearance::Light, true) => STATIC_ASSET_RUNNING_WHALE_LIGHT_STILL,
+        (Appearance::Dark, true) => STATIC_ASSET_RUNNING_WHALE_DARK_STILL,
+    }
+}
+
+/// Decorative running icon with the oracle's reduced-motion fallback.
+pub fn render_running_whale_tail_with_motion(reduced_motion: bool, cx: &App) -> AnyElement {
     div()
         .relative()
         .flex_none()
         .size(px(14.0))
         .overflow_hidden()
-        .child(img(RUNNING_WHALE_ASSET).size(px(14.0)))
+        .child(img(running_whale_asset(cx.theme().appearance, reduced_motion)).size(px(14.0)))
         .into_any_element()
 }
 
+/// Decorative running icon in the default no-preference motion mode.
+pub fn render_running_whale_tail(cx: &App) -> AnyElement {
+    render_running_whale_tail_with_motion(false, cx)
+}
+
 /// Show live elapsed time after the current Turn's content without announcing ticks.
-pub fn render_running_status(
+pub fn render_running_status_with_motion(
     start_time_ms: Option<i64>,
     now_ms: i64,
     holding: bool,
     locale: Locale,
+    reduced_motion: bool,
     cx: &App,
 ) -> AnyElement {
     if holding {
@@ -77,10 +103,27 @@ pub fn render_running_status(
                 .gap(px(6.0))
                 .mt(px(4.0))
                 .h(px(28.0))
-                .child(render_running_whale_tail(cx))
-                .child(div().min_w_0().child(label)),
+                .child(render_running_whale_tail_with_motion(reduced_motion, cx))
+                .child(text_shimmer_with_tint(
+                    label,
+                    true,
+                    reduced_motion,
+                    p.alias_label_deep_diving_shimmer.into(),
+                    cx,
+                )),
         )
         .into_any_element()
+}
+
+/// Show live elapsed time in the default no-preference motion mode.
+pub fn render_running_status(
+    start_time_ms: Option<i64>,
+    now_ms: i64,
+    holding: bool,
+    locale: Locale,
+    cx: &App,
+) -> AnyElement {
+    render_running_status_with_motion(start_time_ms, now_ms, holding, locale, false, cx)
 }
 
 #[cfg(test)]
@@ -91,5 +134,25 @@ mod tests {
     fn running_label_waits_for_start_and_clamps_duration() {
         assert_eq!(running_status_label(None, 0, Locale::En), "Deep diving");
         assert!(!running_status_label(Some(6_000), 5_000, Locale::En).contains('-'));
+    }
+
+    #[test]
+    fn whale_asset_uses_themed_mask_color_and_reduced_motion_still() {
+        assert_eq!(
+            running_whale_asset(Appearance::Light, false),
+            STATIC_ASSET_RUNNING_WHALE_LIGHT_2X
+        );
+        assert_eq!(
+            running_whale_asset(Appearance::Dark, false),
+            STATIC_ASSET_RUNNING_WHALE_DARK_2X
+        );
+        assert_eq!(
+            running_whale_asset(Appearance::Light, true),
+            STATIC_ASSET_RUNNING_WHALE_LIGHT_STILL
+        );
+        assert_eq!(
+            running_whale_asset(Appearance::Dark, true),
+            STATIC_ASSET_RUNNING_WHALE_DARK_STILL
+        );
     }
 }

@@ -5,6 +5,10 @@ pub const BRAND_FONT_MONTSERRAT_REGULAR: &str = "fonts/montserrat-regular.woff2"
 pub const BRAND_FONT_MONTSERRAT_MEDIUM: &str = "fonts/montserrat-medium.woff2";
 pub const STATIC_ASSET_BREACH_ATLAS: &str = "assets/ui-brand-official/breach-atlas.webp";
 pub const STATIC_ASSET_RUNNING_WHALE_2X: &str = "assets/ui-chat/running-whale@2x.png";
+pub const STATIC_ASSET_RUNNING_WHALE_LIGHT_2X: &str = "assets/ui-chat/running-whale-light@2x.png";
+pub const STATIC_ASSET_RUNNING_WHALE_DARK_2X: &str = "assets/ui-chat/running-whale-dark@2x.png";
+pub const STATIC_ASSET_RUNNING_WHALE_LIGHT_STILL: &str = "assets/ui-chat/running-whale-light.svg";
+pub const STATIC_ASSET_RUNNING_WHALE_DARK_STILL: &str = "assets/ui-chat/running-whale-dark.svg";
 pub const STATIC_ASSET_ONBOARDING_BACK: &str = "assets/ui-settings-account/onboarding-back.svg";
 pub const STATIC_ASSET_ONBOARDING_CODE: &str = "assets/ui-settings-account/onboarding-code.svg";
 pub const STATIC_ASSET_ONBOARDING_COMPACT: &str =
@@ -42,6 +46,10 @@ pub const BRAND_FONT_PATHS: &[&str] = &[
 pub const STATIC_ASSET_PATHS: &[&str] = &[
     STATIC_ASSET_BREACH_ATLAS,
     STATIC_ASSET_RUNNING_WHALE_2X,
+    STATIC_ASSET_RUNNING_WHALE_LIGHT_2X,
+    STATIC_ASSET_RUNNING_WHALE_DARK_2X,
+    STATIC_ASSET_RUNNING_WHALE_LIGHT_STILL,
+    STATIC_ASSET_RUNNING_WHALE_DARK_STILL,
     STATIC_ASSET_ONBOARDING_BACK,
     STATIC_ASSET_ONBOARDING_CODE,
     STATIC_ASSET_ONBOARDING_COMPACT,

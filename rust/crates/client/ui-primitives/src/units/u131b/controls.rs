@@ -548,6 +548,20 @@ pub fn text_shimmer(
     reduced_motion: bool,
     cx: &App,
 ) -> gpui::Div {
+    let shimmer: Hsla = cx.theme().palette.alias_label_shimmer.into();
+    text_shimmer_with_tint(text, active, reduced_motion, shimmer, cx)
+}
+
+/// [`text_shimmer`] with the owner's contextual shimmer color. The running Chat
+/// status overrides `--dsw-alias-label-shimmer` with its deep-diving token in
+/// the oracle, so that owner must not use the generic text shimmer color.
+pub fn text_shimmer_with_tint(
+    text: impl Into<SharedString>,
+    active: bool,
+    reduced_motion: bool,
+    shimmer: Hsla,
+    _cx: &App,
+) -> gpui::Div {
     let text = text.into();
     let base = div()
         .min_w_0()
@@ -558,7 +572,6 @@ pub fn text_shimmer(
     if !active || reduced_motion {
         return div().relative().flex().min_w_0().child(base);
     }
-    let shimmer: Hsla = cx.theme().palette.alias_label_shimmer.into();
     div().relative().flex().min_w_0().child(base).child(
         div()
             .absolute()
