@@ -25,6 +25,7 @@ use dsh_api_terminal_controller::units::u004b::types::{
     SubprocessTerminalActivity, SubprocessTerminalActivityState, SubprocessTerminalEnvironment,
     SubprocessTerminalForeground, SubprocessTerminalSignal,
 };
+use dsh_subprocess_subprocess::units::u111c::scrubbed_parent_env;
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tokio::sync::{mpsc, watch};
 
@@ -251,6 +252,13 @@ impl PortablePtyProcess {
         let mut command = CommandBuilder::new(program);
         command.args(spec.argv.iter().skip(1));
         command.cwd(&spec.cwd);
+        // portable-pty seeds every ambient variable, including harness secrets.
+        // The oracle subprocess contract starts from the scrubbed parent
+        // environment instead; explicit spec entries below remain deliberate.
+        command.env_clear();
+        for (key, value) in scrubbed_parent_env() {
+            command.env(key, value);
+        }
         for (key, value) in &spec.env {
             command.env(key, value);
         }

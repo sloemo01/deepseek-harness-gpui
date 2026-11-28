@@ -247,9 +247,13 @@ impl BrowserTerminal {
                 styled_screen: None,
                 input_window,
             };
-            state.followers.insert(id, follower.clone());
             drop(state);
             self.broadcast_state();
+            self.state
+                .lock()
+                .expect("browser terminal state poisoned")
+                .followers
+                .insert(id, follower.clone());
             snapshot
         };
         let input_task =
