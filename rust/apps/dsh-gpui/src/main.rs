@@ -116,6 +116,7 @@ use dsh_client_ui_conversation::units::u117c::{
 };
 use dsh_client_ui_conversation::units::u119c::{
     InputBar, InputBarEvent, InputBarFacts, InputBarProps, InputBarSlot, InputBarVariant,
+    derive_input_bar,
 };
 use dsh_client_ui_conversation::units::u121b::hub::{HubQueuedMessage, decode_inbox_projection};
 use dsh_client_ui_conversation::units::u121c::{
@@ -3007,6 +3008,7 @@ struct HarnessShell {
     permission_directory: PermissionDirectory<String>,
     permission_connection_generation: u64,
     permission_picker: Entity<PermissionPicker>,
+    permission_session_picker: Entity<PermissionPicker>,
     permission_error: Option<String>,
     permission_descriptor_error: Option<String>,
     permission_refresh_after_pending: bool,
@@ -3441,44 +3443,52 @@ impl HarnessShell {
         });
         let composer_focus = composer.read(cx).editor().read(cx).focus_handle(cx);
         window.focus(&composer_focus);
-        let composer_events = cx.subscribe(&composer, |this, _input, event, cx| match event {
-            InputBarEvent::DraftChanged(_) => cx.notify(),
-            InputBarEvent::Submit { draft, mode, .. } => {
-                let trimmed = draft.trim();
-                let command = trimmed
-                    .strip_prefix('/')
-                    .and_then(|line| line.split_whitespace().next())
-                    .and_then(|name| {
-                        let session_id = this.runtime.read(cx).active_session_id.clone()?;
-                        this.command_catalog
-                            .get(session_id.as_str())
-                            .and_then(|commands| {
-                                commands.iter().find(|command| command.name == name)
-                            })
-                            .cloned()
-                    });
-                if let Some(command) = command {
-                    let bare = trimmed == format!("/{}", command.name);
-                    if bare || command.input.is_some() {
-                        this.execute_command_line(trimmed.to_owned(), true, cx);
-                        return;
+        let composer_events = cx.subscribe_in(
+            &composer,
+            window,
+            |this, _input, event, window, cx| match event {
+                InputBarEvent::DraftChanged(_) => cx.notify(),
+                InputBarEvent::Submit { draft, mode, .. } => {
+                    let trimmed = draft.trim();
+                    let command = trimmed
+                        .strip_prefix('/')
+                        .and_then(|line| line.split_whitespace().next())
+                        .and_then(|name| {
+                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+                            this.command_catalog
+                                .get(session_id.as_str())
+                                .and_then(|commands| {
+                                    commands.iter().find(|command| command.name == name)
+                                })
+                                .cloned()
+                        });
+                    if let Some(command) = command {
+                        let bare = trimmed == format!("/{}", command.name);
+                        if bare || command.input.is_some() {
+                            this.execute_command_line(trimmed.to_owned(), true, cx);
+                            return;
+                        }
                     }
+                    this.submit_composer_admission(draft.clone(), *mode, cx);
                 }
-                this.submit_composer_admission(draft.clone(), *mode, cx);
-            }
-            InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
-            InputBarEvent::UploadsHeld(text) => {
-                let text = text.to_string();
-                this.runtime.update(cx, |runtime, cx| {
-                    runtime.error = Some(text);
-                    cx.notify();
-                });
-            }
-            InputBarEvent::Stop => this.stop_composer(cx),
-            InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
-            InputBarEvent::ToggleCommandMenu => this.toggle_composer_command_menu(cx),
-            InputBarEvent::RequestWorkspace => {}
-        });
+                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+                InputBarEvent::UploadsHeld(text) => {
+                    let text = text.to_string();
+                    this.runtime.update(cx, |runtime, cx| {
+                        runtime.error = Some(text);
+                        cx.notify();
+                    });
+                }
+                InputBarEvent::Stop => this.stop_composer(cx),
+                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+                InputBarEvent::ToggleCommandMenu => {
+                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+                    window.focus(&focus);
+                    this.toggle_composer_command_menu(cx);
+                }
+                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+            },
+        );
         let workspace_view_store = WorkspaceViewStore::new();
         let workspace_snapshot = BrowserSnapshot {
             wide: true,
@@ -4191,6 +4201,21 @@ impl HarnessShell {
         let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
             this.select_permission_preset(mutation.clone(), cx);
         });
+        let permission_session_picker = cx.new(|cx| {
+            PermissionPicker::new(
+                PermissionSurface::Session {
+                    current: String::new(),
+                    locked: true,
+                    compact: false,
+                },
+                locale,
+                cx,
+            )
+        });
+        let permission_session_events =
+            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+                this.select_session_permission_preset(mutation.clone(), cx);
+            });
 
         let desktop_channel_path = launch::instance_directory().join("desktop/settings.json");
         let desktop_channel_bridge = Rc::new(DesktopChannelFileBridge::new(
@@ -4300,6 +4325,7 @@ impl HarnessShell {
             permission_directory: PermissionDirectory::default(),
             permission_connection_generation: 1,
             permission_picker,
+            permission_session_picker,
             permission_error: None,
             permission_descriptor_error: None,
             permission_refresh_after_pending: false,
@@ -4503,6 +4529,7 @@ impl HarnessShell {
                 font_events,
                 shortcut_write_events,
                 permission_events,
+                permission_session_events,
             ],
         };
         this.request_permission_catalog(cx);
@@ -4854,6 +4881,79 @@ impl HarnessShell {
                 cx,
             );
         });
+    }
+
+    /// Current-session permission projection (`permissions.currentValue` in
+    /// the oracle). Absence means the capability is not composed and the
+    /// composer seat stays empty.
+    fn permission_session_current(&self, cx: &App) -> Option<String> {
+        self.runtime
+            .read(cx)
+            .session
+            .as_ref()?
+            .projections
+            .get("permissions")?
+            .get("currentValue")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    }
+
+    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+        let Some(current) = self.permission_session_current(cx) else {
+            return;
+        };
+        let catalog = self.permission_directory.value().cloned();
+        let locale = cx.global::<Catalog>().locale();
+        self.permission_session_picker.update(cx, |picker, cx| {
+            picker.project(
+                catalog,
+                PermissionSurface::Session {
+                    current,
+                    locked,
+                    compact: false,
+                },
+                locale,
+                cx,
+            );
+        });
+    }
+
+    /// Session picks use the oracle's existing `/permission <preset>` command
+    /// writer rather than the settings mutation path used by the general
+    /// settings row.
+    fn select_session_permission_preset(
+        &mut self,
+        mutation: PermissionMutation,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            self.permission_session_picker.update(cx, |picker, cx| {
+                picker.settle(&mutation, cx);
+            });
+            return;
+        };
+        let picker_entity = self.permission_session_picker.clone();
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            let result = session
+                .command(format!("/permission {}", mutation.preset))
+                .await;
+            let failure = match result {
+                Ok(true) => None,
+                Ok(false) => Some("the host offers no /permission command".to_owned()),
+                Err(error) => Some(format!("{}: {}", error.code, error.message)),
+            };
+            let _ = picker_entity.update(cx, |picker, cx| {
+                picker.settle(&mutation, cx);
+            });
+            if let Some(failure) = failure {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(format!("permission switch failed: {failure}"));
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     fn select_permission_preset(&mut self, mutation: PermissionMutation, cx: &mut Context<Self>) {
@@ -14497,6 +14597,28 @@ impl HarnessShell {
         let language = locale.code();
         self.ensure_command_catalog(cx);
         let draft = self.composer_draft_text(cx);
+        let trigger_hit = detect_trigger(
+            &draft,
+            draft.len(),
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
+        );
+        let slash_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+        }) && self
+            .runtime
+            .read(cx)
+            .active_session_id
+            .as_ref()
+            .is_some_and(|session_id| {
+                let key = session_id.as_str();
+                self.command_catalog_loading.contains(key)
+                    || self
+                        .command_catalog
+                        .get(key)
+                        .is_some_and(|commands| !commands.is_empty())
+            });
         let (
             projections,
             session_present,
@@ -14637,10 +14759,10 @@ impl HarnessShell {
             continuable_subagent,
             plan_active,
             has_goal,
-            command_menu_open: false,
-            enter_claimed: false,
+            command_menu_open: slash_trigger_open,
+            enter_claimed: slash_trigger_open,
             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
-            workspace_trigger_available: false,
+            workspace_trigger_available: true,
             workspace_picker_open: self.workspace_picker_open,
             prompt_denied: false,
             cancel_denied: false,
@@ -14658,13 +14780,9 @@ impl HarnessShell {
             context_pressure: projections.context_pressure,
             context_breakdown: projections.context_breakdown,
         };
-        let trigger_hit = detect_trigger(
-            &draft,
-            draft.len(),
-            TriggerGuard {
-                tier: GuardTier::Plain,
-            },
-        );
+        let permission_current = self.permission_session_current(cx);
+        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+        let permission_seat = self.permission_session_picker.clone();
         let command_menu = trigger_hit
             .filter(|hit| {
                 hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
@@ -14701,6 +14819,9 @@ impl HarnessShell {
                             if let Some(menu) = command_menu.borrow_mut().take() {
                                 return Some(menu);
                             }
+                        }
+                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+                            return Some(permission_seat.clone().into_any_element());
                         }
                         stats_renderer(slot, locked, viewport, cx)
                     })),

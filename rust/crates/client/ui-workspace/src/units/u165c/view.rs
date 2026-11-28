@@ -17,13 +17,14 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
 use dsh_ui_prelude::metrics::{radius, sidebar};
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, FocusRing, Locale, div,
     gpui::{
         self, AnimationExt, AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle,
         Focusable, IntoElement, MouseButton, Render, ScrollHandle, SharedString, Subscription,
-        Timer, Window, prelude::*, px, relative,
+        Timer, Transformation, Visibility, Window, prelude::*, px, radians, relative, svg,
     },
     icon,
 };
@@ -1420,20 +1421,22 @@ impl WorkspaceBrowser {
         } else {
             self.copy.t("group.ungrouped")
         };
+        let row_group = "workspace-project-row";
         let mut row = div()
             .id(SharedString::from(format!("workspace:{}", group.key)))
+            .group(row_group)
             .flex()
             .flex_none()
             .w_full()
             .h(px(ROW_HEIGHT))
             .items_center()
             .min_w_0()
-            .rounded(px(radius::SM))
+            .rounded(px(radius::MD))
             .cursor_pointer()
             .pl(px(
                 sidebar::ROW_PADDING - view_ring_inset() + TREE_INDENT * depth as f32
             ))
-            .pr(px(9.0))
+            .pr(px(8.0))
             .gap(px(sidebar::LABEL_GAP))
             .text_size(px(sidebar::FONT_SIZE))
             .line_height(px(20.0))
@@ -1466,33 +1469,46 @@ impl WorkspaceBrowser {
         } else {
             p.alias_label_tertiary
         };
+        // Rows.tsx swaps the folder for the expansion chevron only while the
+        // row is hovered; the chevron itself rotates open over the same slot.
         row = row.child(
             div()
+                .relative()
                 .flex()
                 .flex_none()
                 .w(px(16.0))
                 .h(px(20.0))
                 .items_center()
                 .justify_center()
-                .child(icon(glyph).size(16.0).color(color)),
+                .child(
+                    div()
+                        .group_hover(row_group, |style| style.hidden())
+                        .child(icon(glyph).size(16.0).color(color)),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .hidden()
+                        .text_color(p.alias_label_caption)
+                        .group_hover(row_group, |mut style| {
+                            style.visibility = Some(Visibility::Visible);
+                            style
+                        })
+                        .child(
+                            svg()
+                                .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+                                .size(px(16.0))
+                                .with_transformation(Transformation::rotate(radians(
+                                    if expanded { 90.0 } else { 0.0 },
+                                ))),
+                        ),
+                ),
         );
         row = row.child(dsh_ui_prelude::components::truncated(title).flex_1());
-        if group.session_count > 0 {
-            let count_key = if group.session_count == 1 {
-                "sessions.count.one"
-            } else {
-                "sessions.count.other"
-            };
-            row = row.child(
-                dsh_ui_prelude::components::truncated(self.copy.t_with(
-                    count_key,
-                    &[("n", group.session_count.to_string().as_str())],
-                ))
-                .text_size(px(10.0))
-                .line_height(px(16.0))
-                .text_color(p.alias_label_tertiary),
-            );
-        }
         // Workspace drag start.
         if let Some(workspace_id) = group.workspace_id.clone() {
             let compatible_drag = self
@@ -1512,31 +1528,49 @@ impl WorkspaceBrowser {
                     });
                 }),
             );
-            // New-session affordance on the workspace row.
+            // Hover-only row actions. The create control is the oracle's
+            // new-chat glyph (not a plus), with the same 24px visual footprint
+            // compensated by -4px margins and 14px artwork.
             let wid = group.workspace_id.clone().unwrap_or_default();
-            let new_label = self.copy.t("session.new");
+            let new_label = self.copy.t("actions.newSession");
             row = row.child(
                 div()
-                    .id(SharedString::from(format!("new-in:{}", group.key)))
-                    .flex()
                     .flex_none()
+                    .h(px(20.0))
                     .items_center()
-                    .justify_center()
-                    .size(px(20.0))
-                    .rounded(px(radius::XS))
-                    .cursor_pointer()
-                    .text_color(p.alias_label_tertiary)
-                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                    .tooltip(Self::tooltip_text(new_label))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(WorkspaceBrowserEvent::SetGroupExpanded {
-                            key: create_key.clone(),
-                            expanded: true,
-                        });
-                        cx.emit(WorkspaceBrowserEvent::StartSession(wid.clone()));
-                        cx.stop_propagation();
-                    }))
-                    .child(icon("plus-outline").size(12.0)),
+                    .gap(px(12.0))
+                    .hidden()
+                    .group_hover(row_group, |mut style| {
+                        style.visibility = Some(Visibility::Visible);
+                        style
+                    })
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("new-in:{}", group.key)))
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(24.0))
+                            .m(px(-4.0))
+                            .rounded(px(radius::XS))
+                            .cursor_pointer()
+                            .text_color(p.alias_label_tertiary)
+                            .hover(move |s| {
+                                s.bg(p.alias_interactive_bg_hover)
+                                    .text_color(p.alias_label_primary)
+                            })
+                            .tooltip(Self::tooltip_text(new_label))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(WorkspaceBrowserEvent::SetGroupExpanded {
+                                    key: create_key.clone(),
+                                    expanded: true,
+                                });
+                                cx.emit(WorkspaceBrowserEvent::StartSession(wid.clone()));
+                                cx.stop_propagation();
+                            }))
+                            .child(icon("new-chat-outline").size(14.0)),
+                    ),
             );
         }
         let _ = tree;
