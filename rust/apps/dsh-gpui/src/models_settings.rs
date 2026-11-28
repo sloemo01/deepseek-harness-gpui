@@ -2482,17 +2482,18 @@ impl Render for NativeModelsSection {
             .relative()
             .flex()
             .flex_col()
-            .gap(px(14.))
+            .gap(px(24.))
+            .max_w(px(720.))
             .w_full()
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(6.))
+                    .gap(px(4.))
                     .child(
                         div()
-                            .text_size(px(15.))
-                            .line_height(px(22.))
+                            .text_size(px(16.))
+                            .line_height(px(24.))
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .text_color(p.alias_label_primary)
                             .child(copy.text("title")),
@@ -2520,7 +2521,7 @@ impl Render for NativeModelsSection {
         // Host projection, never as per-frame GPUI elements.
         const PROVIDER_ROW_BUDGET: usize = 64;
         let configured_total = configured.len();
-        let mut list = div().flex().flex_col().gap(px(10.)).w_full();
+        let mut list = div().flex().flex_col().gap(px(12.)).w_full();
         for row in configured.into_iter().take(PROVIDER_ROW_BUDGET) {
             let target = target_of(&row);
             let namespace = self.state.namespaces.get(&target.settings_ns).cloned();
@@ -2535,13 +2536,14 @@ impl Render for NativeModelsSection {
             let mut card = div()
                 .flex()
                 .flex_col()
+                .gap(px(16.))
                 .w_full()
-                .rounded(px(radius::LG))
+                .rounded(px(radius::XL))
                 .border(px(0.5))
-                .border_color(p.alias_border_l2)
-                .bg(p.alias_bg_module_platform)
+                .border_color(p.alias_border_l4)
+                .bg(p.alias_bg_layer_2)
                 .px(px(14.))
-                .py(px(10.));
+                .py(px(12.));
             if !is_setup {
                 let mut head = div().flex().items_center().justify_between().gap(px(10.));
                 let mut identity_row = div().flex().items_center().gap(px(8.)).min_w_0().child(
@@ -2555,11 +2557,14 @@ impl Render for NativeModelsSection {
                 if row.entry.declaration.declared == Some(true) {
                     identity_row = identity_row.child(
                         div()
-                            .px(px(5.))
-                            .rounded(px(radius::SM))
-                            .bg(p.alias_bg_base)
+                            .px(px(6.))
+                            .py(px(1.))
+                            .rounded(px(radius::XS))
+                            .border(px(0.5))
+                            .border_color(p.alias_border_l3)
                             .text_size(px(11.))
-                            .text_color(p.alias_label_tertiary)
+                            .line_height(px(16.))
+                            .text_color(p.alias_label_secondary)
                             .child(copy.text("customTag")),
                     );
                 }

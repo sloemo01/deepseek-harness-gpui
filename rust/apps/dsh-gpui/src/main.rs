@@ -168,7 +168,7 @@ use dsh_client_ui_settings_general::units::u158b::{
 };
 use dsh_client_ui_settings_models::units::u155b::{
     CredentialOnboardingHost, DeepSeekOnboardingDialog, ModelsCopy, ModelsReply,
-    OfficialCredentialTarget, OnboardingComplete, WelcomeNotice, WelcomeNoticeHost, WelcomeStatus,
+    OfficialCredentialTarget, OnboardingComplete,
 };
 use dsh_client_ui_settings_models::units::u155c::{
     self as models_join, ModelsSettingsStore, ModelsStatus,
@@ -2139,10 +2139,6 @@ struct FileOperationState {
 }
 
 enum SettingsOnboardingMount {
-    Welcome {
-        entity: Entity<WelcomeNotice>,
-        _subscription: Subscription,
-    },
     DeepSeek {
         entity: Entity<DeepSeekOnboardingDialog>,
         _subscription: Subscription,
@@ -2152,7 +2148,6 @@ enum SettingsOnboardingMount {
 impl SettingsOnboardingMount {
     fn id(&self) -> &'static str {
         match self {
-            Self::Welcome { .. } => "welcome-notice",
             Self::DeepSeek { .. } => "deepseek-official",
         }
     }
@@ -2166,43 +2161,6 @@ impl Render for AccountSignInChoice {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.account
             .update(cx, |ui, cx| ui.render_shell_overlay(window, cx))
-    }
-}
-
-struct NativeWelcomeNoticeHost {
-    bridge: HostBridge,
-    events: mpsc::Sender<HostEvent>,
-}
-
-impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
-    fn load(&self) {
-        self.bridge
-            .spawn_rpc("settings/describe", Vec::new(), self.events.clone());
-    }
-
-    fn acknowledge(&self, namespace: &str, path: &str, version: &str) -> ModelsReply<bool> {
-        let bridge = self.bridge.clone();
-        let namespace = namespace.to_owned();
-        let path = path.to_owned();
-        let version = version.to_owned();
-        Box::pin(async move {
-            let segments = path
-                .split('.')
-                .filter(|segment| !segment.is_empty())
-                .collect::<Vec<_>>();
-            let ops = json!([{ "op": "set", "path": segments, "value": version }]);
-            let result = bridge
-                .rpc_local("settings/mutate", vec![json!(namespace), ops])
-                .await;
-            let Ok(value) = result else {
-                return false;
-            };
-            value
-                .get("value")
-                .and_then(|section| section.get(&path))
-                .and_then(Value::as_str)
-                == Some(version.as_str())
-        })
     }
 }
 
@@ -2679,6 +2637,15 @@ impl Drop for HarnessShell {
         self.settings_desktop_channel.dispose();
         self.desktop_update_source.dispose();
     }
+}
+
+/// Native settings onboarding contributions, mirroring the oracle's native
+/// composition: the browser-only Preview Notice is absent, while the official
+/// DeepSeek step remains explicit-only at slot order zero.
+fn register_product_settings_onboarding_steps(
+    registry: &mut settings_shell::SettingsOnboardingRegistry,
+) {
+    registry.register("deepseek-official", 0);
 }
 
 impl HarnessShell {
@@ -3311,8 +3278,7 @@ impl HarnessShell {
         let (terminal_roster_sender, terminal_roster_receiver) = mpsc::channel();
         let mut settings_onboarding_registry =
             settings_shell::SettingsOnboardingRegistry::default();
-        settings_onboarding_registry.register("welcome-notice", -100);
-        settings_onboarding_registry.register("deepseek-official", 0);
+        register_product_settings_onboarding_steps(&mut settings_onboarding_registry);
         let onboarding_use_api_key = Rc::new(RefCell::new(None));
         let plugin_manager_surface = cx.new(|cx| {
             plugin_manager::PluginManagerSurface::new(
@@ -5167,9 +5133,11 @@ impl HarnessShell {
     }
 
     fn credential_onboarding_automatic(&self) -> bool {
-        self.setting("ui-settings-models", "credentialOnboarding")
-            .and_then(Value::as_bool)
-            .unwrap_or(true)
+        // `ui-settings-models` forces automatic credential onboarding off whenever
+        // the native shell owns onboarding (`'dshDesktop' in globalThis` in the
+        // oracle). GPUI is that native shell, regardless of the browser-facing
+        // configuration value.
+        false
     }
 
     fn mount_settings_onboarding(
@@ -5180,20 +5148,6 @@ impl HarnessShell {
         cx: &mut Context<Self>,
     ) -> Option<SettingsOnboardingMount> {
         match id {
-            "welcome-notice" => {
-                let host = Rc::new(NativeWelcomeNoticeHost {
-                    bridge: self.host_bridge.clone(),
-                    events: self.host_events.clone(),
-                });
-                let entity = cx.new(|cx| WelcomeNotice::new(host, cx));
-                let subscription = cx.subscribe(&entity, |this, _, _: &OnboardingComplete, cx| {
-                    this.complete_settings_onboarding("welcome-notice", cx);
-                });
-                Some(SettingsOnboardingMount::Welcome {
-                    entity,
-                    _subscription: subscription,
-                })
-            }
             "deepseek-official" => {
                 let host = Rc::new(NativeCredentialOnboardingHost {
                     bridge: self.host_bridge.clone(),
@@ -5241,19 +5195,6 @@ impl HarnessShell {
         self.account_ui.update(cx, |ui, cx| {
             ui.set_model_onboarding(active, cx);
         });
-    }
-
-    fn welcome_onboarding_snapshot(&self) -> (WelcomeStatus, Option<&str>) {
-        if self.settings_loading {
-            return (WelcomeStatus::Loading, None);
-        }
-        if self.settings_error.is_some() {
-            return (WelcomeStatus::Error, None);
-        }
-        let acknowledged = self
-            .setting("ui-settings-general", "welcomeNoticeVersion")
-            .and_then(Value::as_str);
-        (WelcomeStatus::Ready, acknowledged)
     }
 
     fn deepseek_onboarding_snapshot(
@@ -5370,16 +5311,6 @@ impl HarnessShell {
                 .map(SettingsOnboardingMount::id),
         ) {
             (Some((id, _explicit)), Some(mounted)) if mounted == id => {
-                let welcome_entity = match self.onboarding_mount.as_ref() {
-                    Some(SettingsOnboardingMount::Welcome { entity, .. }) => Some(entity.clone()),
-                    _ => None,
-                };
-                if let Some(entity) = welcome_entity {
-                    let (status, acknowledged) = self.welcome_onboarding_snapshot();
-                    entity.update(cx, |notice, cx| {
-                        notice.update_snapshot(status, acknowledged, window, cx);
-                    });
-                }
                 let deepseek_entity = match self.onboarding_mount.as_ref() {
                     Some(SettingsOnboardingMount::DeepSeek { entity, .. }) => Some(entity.clone()),
                     _ => None,
@@ -6106,6 +6037,14 @@ impl HarnessShell {
         cx: &mut Context<Self>,
     ) {
         if gpui_key_identity(&event.keystroke).code == "Escape" {
+            // The React oracle listens at document scope: Escape closes an open
+            // composer stat dialog or context-composition panel wherever focus
+            // currently sits inside the shell.
+            self.close_stats_popover_on_escape(event, cx);
+            if self.context_meter.open {
+                self.context_meter.close();
+                cx.notify();
+            }
             self.close_drawer_surface(window, cx);
             cx.stop_propagation();
         }
@@ -10762,6 +10701,47 @@ impl HarnessShell {
             );
         }
 
+        let permission_unavailable =
+            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+        if !permission_unavailable {
+            col = col.child(self.permission_picker.clone());
+            let mut permission_error = self
+                .permission_descriptor_error
+                .clone()
+                .or_else(|| self.permission_directory.failure().cloned())
+                .or_else(|| self.permission_error.clone());
+            if permission_error.is_none()
+                && let Some(catalog) = self.permission_directory.value()
+            {
+                let configured = self
+                    .setting("permission", "defaultPreset")
+                    .and_then(Value::as_str);
+                let revision = self
+                    .settings_values
+                    .get("permission")
+                    .and_then(|namespace| namespace.get("revision"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                if catalog
+                    .default_choices(configured, revision, self.settings_writable)
+                    .is_err()
+                {
+                    permission_error =
+                        Some("permission catalog does not advertise its current default".into());
+                }
+            }
+            if let Some(error) = permission_error {
+                col = col.child(
+                    div()
+                        .py(px(6.0))
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(Self::bounded_text(&error, 240)),
+                );
+            }
+        }
+
         let menu_open = self.language_menu_open;
         let mut language_control = div().relative().flex_none().child(
             div()
@@ -10930,47 +10910,6 @@ impl HarnessShell {
             });
         }
         col = col.child(shortcut_row);
-
-        let permission_unavailable =
-            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
-        if !permission_unavailable {
-            col = col.child(self.permission_picker.clone());
-            let mut permission_error = self
-                .permission_descriptor_error
-                .clone()
-                .or_else(|| self.permission_directory.failure().cloned())
-                .or_else(|| self.permission_error.clone());
-            if permission_error.is_none()
-                && let Some(catalog) = self.permission_directory.value()
-            {
-                let configured = self
-                    .setting("permission", "defaultPreset")
-                    .and_then(Value::as_str);
-                let revision = self
-                    .settings_values
-                    .get("permission")
-                    .and_then(|namespace| namespace.get("revision"))
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0);
-                if catalog
-                    .default_choices(configured, revision, self.settings_writable)
-                    .is_err()
-                {
-                    permission_error =
-                        Some("permission catalog does not advertise its current default".into());
-                }
-            }
-            if let Some(error) = permission_error {
-                col = col.child(
-                    div()
-                        .py(px(6.0))
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(Self::bounded_text(&error, 240)),
-                );
-            }
-        }
 
         // Oracle `configForms.whileServed` lifetimes: each feature row exists
         // only while the Host serves its owning settings namespace, so a
@@ -12572,9 +12511,6 @@ impl Render for HarnessShell {
         }
         if let Some(mount) = &self.onboarding_mount {
             match mount {
-                SettingsOnboardingMount::Welcome { entity, .. } => {
-                    root = root.child(entity.clone());
-                }
                 SettingsOnboardingMount::DeepSeek { entity, .. } => {
                     root = root.child(entity.clone());
                 }
@@ -12627,6 +12563,20 @@ mod settings_composition_tests {
         assert_eq!(
             rows.iter().map(|row| row.order).collect::<Vec<_>>(),
             [0, 10, 15, 20]
+        );
+    }
+
+    #[test]
+    fn native_onboarding_roster_omits_the_web_only_preview_notice() {
+        let mut registry = settings_shell::SettingsOnboardingRegistry::default();
+        register_product_settings_onboarding_steps(&mut registry);
+        assert_eq!(
+            registry
+                .steps()
+                .iter()
+                .map(|step| (step.id.as_str(), step.order))
+                .collect::<Vec<_>>(),
+            vec![("deepseek-official", 0)]
         );
     }
 

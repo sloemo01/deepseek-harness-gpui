@@ -42,6 +42,7 @@ pub fn render_running_status(
     start_time_ms: Option<i64>,
     now_ms: i64,
     holding: bool,
+    reduced_motion: bool,
     locale: Locale,
     cx: &App,
 ) -> AnyElement {
@@ -78,7 +79,12 @@ pub fn render_running_status(
                 .mt(px(4.0))
                 .h(px(28.0))
                 .child(render_running_whale_tail(cx))
-                .child(div().min_w_0().child(label)),
+                .child(dsh_client_ui_primitives::units::u131b::text_shimmer(
+                    label,
+                    true,
+                    reduced_motion,
+                    cx,
+                )),
         )
         .into_any_element()
 }
