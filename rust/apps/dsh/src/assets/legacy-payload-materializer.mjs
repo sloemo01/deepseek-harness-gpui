@@ -306,8 +306,10 @@ const generationKey = hashInputs();
 const outDir = path.join(outputParent, generationKey);
 const markerPath = path.join(outDir, '.dsh-payload-complete.json');
 if (fs.existsSync(markerPath)) {
-  const existing = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
-  console.log(JSON.stringify({ ...existing, cached: true }));
+  // The boot report can exceed the 64 KiB pipe chunk observed when a macOS
+  // Node child writes one long stdout line to Rust's Command::output. Return
+  // only a tiny envelope; the parent reads the complete report from disk.
+  console.log(JSON.stringify({ root: outDir, report: markerPath, cached: true }));
   process.exit(0);
 }
 
@@ -424,7 +426,7 @@ try {
   report.root = outDir;
   for (const pkg of report.packages) pkg.dir = pkg.dir.replace(tmpDir, outDir);
   fs.writeFileSync(path.join(outDir, '.dsh-payload-complete.json'), JSON.stringify(report, null, 2));
-  console.log(JSON.stringify(report));
+  console.log(JSON.stringify({ root: outDir, report: markerPath, cached: false }));
 } catch (error) {
   fs.rmSync(tmpDir, { recursive: true, force: true });
   console.error(error?.stack || String(error));

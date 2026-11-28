@@ -380,6 +380,28 @@ fn legacy_payload_lock(parent: &Path) -> Result<LegacyPayloadLock> {
     ))
 }
 
+/// Read the materializer's small stdout envelope, then load the complete boot
+/// report from its durable file. macOS can deliver only the first 64 KiB of a
+/// single long Node stdout line to `Command::output`, so the package inventory
+/// itself must never depend on that byte stream.
+fn legacy_payload_report(stdout: &str) -> Result<serde_json::Value> {
+    let line = stdout
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+    let envelope: serde_json::Value = serde_json::from_str(line)
+        .with_context(|| format!("parse legacy payload materializer envelope {line:?}"))?;
+    let report_path = envelope
+        .get("report")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| anyhow!("legacy payload materializer envelope has no report path"))?;
+    let report_text = std::fs::read_to_string(report_path)
+        .with_context(|| format!("read legacy payload materializer report {report_path}"))?;
+    serde_json::from_str(&report_text)
+        .with_context(|| format!("parse legacy payload materializer report {report_path}"))
+}
+
 /// Materialize the admitted legacy workspace payload selected by the composed
 /// inventory. Packaged installations already carry compiled packages; source
 /// checkouts do not, so the compatibility boundary builds the same ESM package
@@ -426,13 +448,7 @@ fn materialize_legacy_payload(
         ));
     }
     let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
-    let line = stdout
-        .lines()
-        .rev()
-        .find(|line| !line.trim().is_empty())
-        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
-    let report: serde_json::Value = serde_json::from_str(line)
-        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+    let report = legacy_payload_report(&stdout)?;
     if let Some(missing) = report
         .get("missing")
         .and_then(serde_json::Value::as_array)
@@ -1110,6 +1126,27 @@ mod tests {
             })
         );
         runtime.shutdown().await;
+    }
+
+    #[test]
+    fn legacy_payload_report_reads_complete_file_from_small_stdout_envelope() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-payload-report-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let report_path = root.join(".dsh-payload-complete.json");
+        let long_name = format!("@deepseek-ai/{}", "x".repeat(70_000));
+        let report = serde_json::json!({
+            "packages": [{"name": long_name, "dir": root.join("node_modules/pkg"), "version": "1"}],
+            "missing": []
+        });
+        std::fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
+        let stdout = format!(
+            "{}\n",
+            serde_json::json!({"root": root, "report": report_path, "cached": true})
+        );
+        let parsed = legacy_payload_report(&stdout).unwrap();
+        assert_eq!(parsed, report);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
