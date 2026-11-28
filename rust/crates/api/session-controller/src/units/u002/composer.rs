@@ -33,15 +33,13 @@ use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_core_tools::units::u022b::{
     ResolvedToolSet, TOOL_ABORTED, TOOL_ABORTED_BEFORE_DISPATCH, ToolBatchError, ToolBatchInput,
     ToolBatchLog, ToolBatchResult, ToolCallBlock, ToolExecutionInput, ToolExecutionResult,
-    ToolSignal, execute_tool_batch,
+    ToolSignal,
 };
 use dsh_llm_llm::chat_completions::{
     ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason, ProviderError,
     ProviderErrorKind, RetryPolicy,
 };
-use dsh_llm_llm::units::u085a::{
-    LlmFailure, ResolvedRetryPolicy, RetryMode, RetryPolicyOptions, resolve_retry_policy,
-};
+use dsh_llm_llm::units::u085a::{LlmFailure, ResolvedRetryPolicy, resolve_retry_policy_json};
 use dsh_prelude::async_trait;
 use dsh_prelude::futures::channel::mpsc;
 use dsh_prelude::futures::{SinkExt, StreamExt, stream};
@@ -458,27 +456,31 @@ impl AssistantFrameHub {
 }
 
 fn retry_policy_key(policy: &ResolvedRetryPolicy) -> String {
-    match policy.mode {
-        RetryMode::Normal => {
-            let mut codes = policy.retryable_codes.clone();
+    match policy {
+        ResolvedRetryPolicy::Normal {
+            max_retries,
+            retryable_codes,
+            initial_delay_ms,
+            max_delay_ms,
+            jitter_ratio,
+        } => {
+            let mut codes = retryable_codes.clone();
             codes.sort();
             json!([
                 "normal",
-                policy.max_retries,
+                max_retries,
                 codes,
-                policy.initial_delay_ms,
-                policy.max_delay_ms,
-                policy.jitter_ratio,
+                initial_delay_ms,
+                max_delay_ms,
+                jitter_ratio,
             ])
             .to_string()
         }
-        RetryMode::Always => json!([
-            "always",
-            policy.initial_delay_ms,
-            policy.max_delay_ms,
-            policy.jitter_ratio,
-        ])
-        .to_string(),
+        ResolvedRetryPolicy::Always {
+            initial_delay_ms,
+            max_delay_ms,
+            jitter_ratio,
+        } => json!(["always", initial_delay_ms, max_delay_ms, jitter_ratio,]).to_string(),
     }
 }
 
@@ -487,28 +489,27 @@ fn retry_state_key(provider: &str, policy_key: &str) -> String {
 }
 
 fn retry_local_delay(policy: &ResolvedRetryPolicy, retry: u32) -> u64 {
+    let backoff = policy.backoff();
     let exponent = retry.saturating_sub(1).min(1024);
-    let exponential = (policy.initial_delay_ms as u128)
+    let exponential = (backoff.initial_delay_ms as u128)
         .saturating_mul(1u128 << exponent.min(63))
-        .min(policy.max_delay_ms as u128) as f64;
-    let jitter = 1.0 - policy.jitter_ratio + 2.0 * policy.jitter_ratio * rand::random::<f64>();
-    (exponential * jitter)
-        .min(policy.max_delay_ms as f64)
-        .round() as u64
+        .min(backoff.max_delay_ms as u128) as f64;
+    let jitter = 1.0 - backoff.jitter_ratio + 2.0 * backoff.jitter_ratio * rand::random::<f64>();
+    (exponential * jitter).min(backoff.max_delay_ms).round() as u64
 }
 
 fn failure_as_llm(failure: &Failure) -> LlmFailure {
     LlmFailure {
         message: failure.message.clone(),
         code: failure.code.clone(),
-        status: failure.provider.status,
+        status: failure.provider.status.map(f64::from),
         provider_retry_after_ms: failure.provider.provider_retry_after_ms.map(|v| v as f64),
         request_id: failure
             .provider
             .request_id
             .clone()
             .map(dsh_llm_llm::units::u085a::ProviderRequestId::from),
-        offload_images: failure.provider.offload_images,
+        offload_images: failure.provider.offload_images.map(|v| v as f64),
     }
 }
 
@@ -568,25 +569,30 @@ impl RequestErrorListener for DurableRequestRetryListener {
         let Some(policy_value) = input.retry_policy.clone() else {
             return next.expect("request-error continuation").run().await;
         };
-        let options = RetryPolicyOptions::json(&policy_value)
-            .map_err(|error| failure("INVALID_RETRY_POLICY", error.to_string()))?;
-        let policy = resolve_retry_policy(Some(&options))
+        let policy = resolve_retry_policy_json(Some(&policy_value), "retryPolicy")
             .map_err(|error| failure("INVALID_RETRY_POLICY", error.to_string()))?;
         if input.signal.cause().is_some() {
             return Ok(None);
         }
-        if policy.mode == RetryMode::Always {
+        if matches!(policy, ResolvedRetryPolicy::Always { .. }) {
             let downstream = next.take().expect("request-error continuation").run().await;
             if let Ok(Some(action)) = downstream {
                 return Ok(Some(action));
             }
-        } else if !policy.retryable_codes.contains(&input.failure.code) {
-            return next.expect("request-error continuation").run().await;
+        } else if let ResolvedRetryPolicy::Normal {
+            retryable_codes, ..
+        } = &policy
+        {
+            if !retryable_codes.contains(&input.failure.code) {
+                return next.expect("request-error continuation").run().await;
+            }
         }
 
         let policy_key = retry_policy_key(&policy);
         let previous = scan_retry_state(&self.agent, &input.provider, &policy_key);
-        if policy.mode == RetryMode::Normal && previous.retry >= policy.max_retries {
+        if let ResolvedRetryPolicy::Normal { max_retries, .. } = &policy
+            && f64::from(previous.retry) >= *max_retries
+        {
             return next.expect("request-error continuation").run().await;
         }
         let retry = previous.retry + 1;
@@ -597,9 +603,10 @@ impl RequestErrorListener for DurableRequestRetryListener {
         let provider_delay = llm_failure
             .provider_retry_after_ms
             .filter(|delay| delay.is_finite() && *delay > 0.0);
+        let max_delay_ms = policy.backoff().max_delay_ms;
         let delay_ms = if let Some(provider_delay) = provider_delay {
-            if provider_delay > policy.max_delay_ms as f64 {
-                if policy.mode == RetryMode::Normal {
+            if provider_delay > max_delay_ms {
+                if matches!(policy, ResolvedRetryPolicy::Normal { .. }) {
                     return next.expect("request-error continuation").run().await;
                 }
                 retry_local_delay(&policy, retry)
@@ -618,16 +625,16 @@ impl RequestErrorListener for DurableRequestRetryListener {
         event.insert("provider".into(), input.provider.clone().into());
         event.insert(
             "mode".into(),
-            match policy.mode {
-                RetryMode::Normal => "normal",
-                RetryMode::Always => "always",
+            match &policy {
+                ResolvedRetryPolicy::Normal { .. } => "normal",
+                ResolvedRetryPolicy::Always { .. } => "always",
             }
             .into(),
         );
         event.insert("policyKey".into(), policy_key.into());
         event.insert("retry".into(), retry.into());
-        if policy.mode == RetryMode::Normal {
-            event.insert("maxRetries".into(), policy.max_retries.into());
+        if let ResolvedRetryPolicy::Normal { max_retries, .. } = &policy {
+            event.insert("maxRetries".into(), (*max_retries).into());
         }
         event.insert("delayMs".into(), delay_ms.into());
         event.insert("failure".into(), failure_json);
@@ -1692,10 +1699,13 @@ impl PreparedModel for OpenAiPreparedModel {
 
     fn retry_policy(&self) -> Option<Value> {
         Some(json!({
+            "mode": "normal",
             "maxRetries": self.retry.max_retries,
-            "initialDelayMs": self.retry.initial_delay.as_millis() as u64,
-            "maxDelayMs": self.retry.max_delay.as_millis() as u64,
-            "jitterRatio": self.retry.jitter_ratio,
+            "backoff": {
+                "initialDelayMs": self.retry.initial_delay.as_millis() as u64,
+                "maxDelayMs": self.retry.max_delay.as_millis() as u64,
+                "jitterRatio": self.retry.jitter_ratio,
+            },
         }))
     }
 
@@ -2067,8 +2077,7 @@ impl StepTools for CanonicalStepTools {
                 step: self.position.step,
             }),
         };
-        let pipeline = Arc::new(self.registry.execution_pipeline());
-        let result = execute_tool_batch(input, pipeline, || 10).await;
+        let result = self.registry.execute_batch(input).await;
         let (batch, scheduler_failure) = match result {
             Ok(batch) => (batch, None),
             Err(ToolBatchError::InvalidMaxParallelToolCalls) => {
@@ -2076,6 +2085,12 @@ impl StepTools for CanonicalStepTools {
                     "INVALID_MAX_PARALLEL_TOOL_CALLS",
                     "maxParallelToolCalls must be a positive integer",
                 ));
+            }
+            Err(ToolBatchError::Unavailable(error)) => {
+                let code = error
+                    .code
+                    .unwrap_or_else(|| "TOOL_EXECUTOR_UNAVAILABLE".to_owned());
+                return Err(failure(code, error.message));
             }
             Err(ToolBatchError::Execution(error)) => (
                 error.partial,
