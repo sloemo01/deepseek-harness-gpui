@@ -1,7 +1,7 @@
 //! Session adoption, reasoning rendering, and terminal outcome policy for the
 //! one-shot direct Agent driver.
 
-use dsh_prelude::serde_json::Value;
+use dsh_prelude::serde_json::{Map, Value};
 
 use crate::units::u103a::json_stream::summarize_events;
 
@@ -14,7 +14,8 @@ pub const RUNNER_INJECT: [&str; 3] = ["agentDefaultModel", "agents", "sessions"]
 pub const ADOPTABLE_HEADER_FIELDS_ARE_STRUCTURAL: bool = true;
 
 /// Runner configuration after Cordis overlays and startup values are merged.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct HeadlessConfig {
     pub task: Option<String>,
     pub session_id: Option<String>,
@@ -233,7 +234,6 @@ pub fn failure_output(error: &str, json_mode: bool) -> (Option<String>, String) 
 
 #[cfg(test)]
 mod tests {
-    use dsh_prelude::serde_json::json;
 
     use super::*;
 
@@ -277,4 +277,509 @@ mod tests {
         renderer.apply_frame(&json!({"type":"end"}));
         assert_eq!(renderer.finish(), "think\n");
     }
+}
+
+// Production Cordis integration.
+use dsh_api_session_controller::units::u002::composer::{
+    AgentTurnComposer, OpenAiCompletionsModelAdapter, TurnCompositionServices,
+};
+use dsh_boot_cmdline::units::u100a::AppExit;
+use dsh_cordis::{Context, Plugin};
+use dsh_core::events::EventEnvelope;
+use dsh_core::ids::SessionId;
+use dsh_core::session_header::{SessionHeader, SessionOrigin};
+use dsh_core_agent::units::u031b::AgentOptions;
+use dsh_core_agent::{LiveAgentRegistry, UserMessage};
+use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+use dsh_core_agent_loop::{Cancellation, Failure, ModelAdapter, ModelRoute, PreparedModel};
+use dsh_core_session::units::u023a::SessionStore;
+use dsh_core_system_prompt::units::u042a::SystemPrompt;
+use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_prelude::anyhow::{Result, anyhow};
+use dsh_prelude::async_trait;
+
+use dsh_session_session_persistence::runtime::{
+    SessionPersistenceRuntime, SessionPersistenceRuntimeError,
+};
+use std::io::Write as _;
+use std::sync::{Arc, Mutex};
+
+fn write_stdout(chunk: &str) {
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(chunk.as_bytes());
+    let _ = out.flush();
+}
+fn write_stderr(chunk: &str) {
+    let mut err = std::io::stderr().lock();
+    let _ = err.write_all(chunk.as_bytes());
+    let _ = err.flush();
+}
+
+fn core_event_json(event: &EventEnvelope) -> Value {
+    let mut object = Map::new();
+    object.insert("type".into(), event.kind.clone().into());
+    object.insert("seq".into(), event.seq.get().into());
+    object.insert("time".into(), event.time.into());
+    object.insert("data".into(), event.data.clone());
+    if let Some(surface_op) = &event.surface_op {
+        object.insert("surfaceOp".into(), surface_op.clone());
+    }
+    if let Some(source_event_seqs) = &event.source_event_seqs {
+        object.insert("sourceEventSeqs".into(), source_event_seqs.clone());
+    }
+    if let Some(ignorable) = event.ignorable {
+        object.insert("ignorable".into(), ignorable.into());
+    }
+    Value::Object(object)
+}
+fn adoptable_header(header: &SessionHeader) -> AdoptableHeader {
+    AdoptableHeader {
+        cwd: header.cwd.clone(),
+        origin: matches!(header.origin, Some(SessionOrigin::Subagent)).then(|| "subagent".into()),
+        agent_preset: header.agent_preset.clone(),
+    }
+}
+fn assert_core_adoptable(
+    header: &SessionHeader,
+    events: &[EventEnvelope],
+    session_id: &str,
+    cwd: &str,
+) -> Result<()> {
+    assert_adoptable(
+        &adoptable_header(header),
+        &events.iter().map(core_event_json).collect::<Vec<_>>(),
+        session_id,
+        cwd,
+    )
+    .map_err(|error| anyhow!(error))
+}
+
+struct HeadlessModelAdapter {
+    nim: OpenAiCompletionsModelAdapter,
+    deepseek: OpenAiCompletionsModelAdapter,
+}
+impl HeadlessModelAdapter {
+    fn new() -> Self {
+        Self {
+            nim: OpenAiCompletionsModelAdapter::nvidia_nim(),
+            deepseek: OpenAiCompletionsModelAdapter::new(
+                "deepseek-official",
+                "https://api.deepseek.com/v1",
+                "DEEPSEEK_API_KEY",
+            ),
+        }
+    }
+}
+#[async_trait]
+impl ModelAdapter for HeadlessModelAdapter {
+    async fn prepare(
+        &self,
+        route: &ModelRoute,
+        signal: &Cancellation,
+    ) -> Result<Box<dyn PreparedModel>, Failure> {
+        match route.provider.as_str() {
+            "nvidia-nim" => self.nim.prepare(route, signal).await,
+            "deepseek-official" => self.deepseek.prepare(route, signal).await,
+            "deepseek" => {
+                let mut corrected = route.clone();
+                corrected.provider = "deepseek-official".into();
+                self.deepseek.prepare(&corrected, signal).await
+            }
+            provider => Err(Failure::new(
+                "NO_ADAPTER",
+                format!("no native headless model adapter for provider \"{provider}\""),
+            )),
+        }
+    }
+}
+
+struct RunServices {
+    agents: Arc<LiveAgentRegistry>,
+    sessions: Arc<SessionStore>,
+    default_model: Arc<AgentDefaultModelConfig>,
+    persistence: Option<Arc<SessionPersistenceRuntime>>,
+    tools: Arc<ToolRegistry>,
+    system_prompt: Arc<SystemPrompt>,
+    exit: Arc<AppExit>,
+}
+fn json_mode(
+    config: &HeadlessConfig,
+    startup: Option<&crate::units::u103a::HeadlessStartupValues>,
+) -> bool {
+    startup
+        .map(|startup| startup.json)
+        .or(config.json)
+        .unwrap_or(false)
+}
+fn configured_task(
+    config: &HeadlessConfig,
+    startup: Option<&crate::units::u103a::HeadlessStartupValues>,
+) -> Option<String> {
+    startup
+        .and_then(|startup| startup.task.clone())
+        .or_else(|| config.task.clone())
+}
+fn configured_session_id(
+    config: &HeadlessConfig,
+    startup: Option<&crate::units::u103a::HeadlessStartupValues>,
+) -> Option<String> {
+    startup
+        .and_then(|startup| startup.session_id.clone())
+        .or_else(|| config.session_id.clone())
+}
+fn read_stdin() -> Result<String> {
+    let mut input = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin().lock(), &mut input)?;
+    Ok(input)
+}
+
+fn record_resume_model_selection(
+    agent: &Arc<dsh_core_agent::Agent>,
+    selection: &dsh_core_agent_default_model::units::u041a::ModelSelection,
+) -> Result<()> {
+    let previous = agent.model_current();
+    let mut effort = selection.reasoning_effort.clone();
+    if effort.is_none()
+        && let Some(previous) = previous
+        && previous.provider == selection.provider
+        && previous.model == selection.model
+    {
+        effort = previous.reasoning_effort;
+    }
+    let mut data = Map::new();
+    data.insert("provider".into(), selection.provider.clone().into());
+    data.insert("model".into(), selection.model.clone().into());
+    if let Some(effort) = effort {
+        data.insert("reasoningEffort".into(), effort.into());
+    }
+    agent
+        .append_event("model/selection", Value::Object(data))
+        .map(|_| ())
+        .map_err(|error| anyhow!(error.to_string()))
+}
+
+async fn create_fresh_agent(
+    services: &RunServices,
+    session_id: &SessionId,
+    options: AgentOptions,
+    cwd: &str,
+) -> Result<Arc<dsh_core_agent::Agent>> {
+    let mut header = SessionHeader::new(
+        session_id.clone(),
+        dsh_prelude::chrono::Utc::now().timestamp_millis().max(0) as u64,
+    );
+    header.cwd = Some(cwd.to_owned());
+    header.delegation_depth = Some(0);
+    let session = if let Some(persistence) = &services.persistence {
+        persistence.create_session(header).await?
+    } else {
+        services.sessions.create(header, Vec::new())?
+    };
+    Ok(services.agents.activate(session, options)?)
+}
+async fn resolve_resume_agent(
+    services: &RunServices,
+    session_id: &SessionId,
+    options: AgentOptions,
+    cwd: &str,
+) -> Result<Arc<dsh_core_agent::Agent>> {
+    let id_text = session_id.as_str().to_owned();
+    let Some(persistence) = &services.persistence else {
+        return Err(anyhow!(
+            "headless --session-id requires the sessionPersistence service; the Session would not survive this process"
+        ));
+    };
+    if let Some(live) = services.agents.get(session_id) {
+        let events = live.events();
+        assert_core_adoptable(&live.header(), &events, &id_text, cwd)?;
+        return Err(anyhow!(
+            "session \"{id_text}\" is live in this process, so the one-shot runner cannot own an exclusive run interval"
+        ));
+    }
+    let inspection = match persistence.inspect_session(session_id).await {
+        Ok(inspection) => inspection,
+        Err(SessionPersistenceRuntimeError::NotFound(_)) => {
+            return Err(anyhow!(
+                "session \"{id_text}\" does not exist; omit --session-id to start a new Session"
+            ));
+        }
+        Err(error) => return Err(anyhow!(error.to_string())),
+    };
+    assert_core_adoptable(&inspection.meta, &inspection.events, &id_text, cwd)?;
+    let agent = persistence
+        .resume_agent(session_id, options)
+        .await
+        .map_err(|error| anyhow!(error.to_string()))?;
+    let events = agent.events();
+    assert_core_adoptable(&agent.header(), &events, &id_text, cwd)?;
+    Ok(agent)
+}
+
+async fn run_headless(
+    config: HeadlessConfig,
+    startup: Option<crate::units::u103a::HeadlessStartupValues>,
+    services: RunServices,
+) {
+    let json_mode = json_mode(&config, startup.as_ref());
+    match run_headless_inner(config, startup, &services).await {
+        Ok(code) => services.exit.0(code),
+        Err(error) => {
+            let (stdout, stderr) = failure_output(&error.to_string(), json_mode);
+            if let Some(stdout) = stdout {
+                write_stdout(&stdout);
+            }
+            write_stderr(&stderr);
+            services.exit.0(1);
+        }
+    }
+}
+
+async fn run_headless_inner(
+    config: HeadlessConfig,
+    startup: Option<crate::units::u103a::HeadlessStartupValues>,
+    services: &RunServices,
+) -> Result<u8> {
+    validate_config(&config).map_err(|error| anyhow!(error))?;
+    let configured_task = configured_task(&config, startup.as_ref());
+    let stdin = if matches!(configured_task.as_deref(), None | Some("-")) {
+        read_stdin()?
+    } else {
+        String::new()
+    };
+    let task = resolve_task(configured_task.as_deref(), &stdin).map_err(|error| anyhow!(error))?;
+    let selection = services.default_model.current_selection();
+    let options = AgentOptions {
+        provider: Some(selection.provider.clone()),
+        model: Some(selection.model.clone()),
+        reasoning_effort: selection.reasoning_effort.clone(),
+        max_tokens: None,
+    };
+    let cwd = std::env::current_dir()?.display().to_string();
+    let requested_session = configured_session_id(&config, startup.as_ref());
+    let session_id = SessionId::from(
+        requested_session
+            .clone()
+            .unwrap_or_else(|| format!("session-{}", dsh_prelude::uuid::Uuid::new_v4())),
+    );
+    let agent = if requested_session.is_some() {
+        resolve_resume_agent(services, &session_id, options, &cwd).await?
+    } else {
+        create_fresh_agent(services, &session_id, options, &cwd).await?
+    };
+    if requested_session.is_some() {
+        record_resume_model_selection(&agent, &selection)?;
+        let events = agent.events();
+        assert_core_adoptable(&agent.header(), &events, session_id.as_str(), &cwd)?;
+    }
+    let composer = AgentTurnComposer::install(
+        agent.clone(),
+        TurnCompositionServices::new(
+            Arc::new(HeadlessModelAdapter::new()),
+            services.tools.clone(),
+        )
+        .with_system_prompt(services.system_prompt.clone()),
+    );
+    let json_mode = json_mode(&config, startup.as_ref());
+    let first_seq = agent.session().len();
+    let projection = json_mode.then(|| {
+        Arc::new(Mutex::new(crate::units::u103a::JsonRunProjection::new(
+            session_id.as_str().to_owned(),
+            cwd.clone(),
+        )))
+    });
+    if let Some(projection) = &projection {
+        write_stdout(
+            &projection
+                .lock()
+                .expect("json projection poisoned")
+                .drain_output(),
+        );
+    }
+    let observer_id = projection.as_ref().map(|projection| {
+        let projection = projection.clone();
+        agent.session().observe(Arc::new(move |event| {
+            let value = core_event_json(event);
+            let output = {
+                let mut projection = projection.lock().expect("json projection poisoned");
+                projection.apply_event(&value);
+                projection.drain_output()
+            };
+            write_stdout(&output);
+        }))
+    });
+    if !json_mode {
+        composer.frames().observe(|frame| {
+            if let dsh_core_agent_loop::AssistantFrame::Chunk { chunk, .. } = frame
+                && let dsh_core_agent_loop::StreamChunk::ReasoningDelta { text, .. } = chunk
+            {
+                write_stderr("dsh: reasoning:\n");
+                write_stderr(&text);
+            }
+        });
+    }
+    agent
+        .followup(UserMessage::new_text(&task, "user"))
+        .map_err(|error| anyhow!(error.to_string()))?;
+    // Native wake delivery is asynchronous; wait for the driver to claim the
+    // turn before observing quiescence, otherwise initial idle is a false positive.
+    let claimed = dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while agent.active_turn().is_none() && composer.last_error().is_none() {
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+    })
+    .await;
+    if claimed.is_err() {
+        return Err(anyhow!(
+            "headless-runner: turn driver did not claim the agent within 10 seconds"
+        ));
+    }
+    agent.when_idle().await;
+    if let Some(error) = composer.last_error() {
+        return Err(anyhow!(error));
+    }
+    if let Some(persistence) = &services.persistence {
+        persistence
+            .flush_session(&agent.session())
+            .await
+            .map_err(|error| anyhow!(error.to_string()))?;
+    } else {
+        services
+            .sessions
+            .flush(&agent.session())
+            .map_err(|error| anyhow!(error.to_string()))?;
+    }
+    if let Some(observer_id) = observer_id {
+        agent.session().unobserve(observer_id);
+    }
+    let events = agent
+        .session()
+        .events_from(first_seq, usize::MAX)
+        .iter()
+        .map(core_event_json)
+        .collect::<Vec<_>>();
+    if json_mode {
+        let (text, reason) = crate::units::u103a::summarize_events(&events);
+        let output = {
+            let projection = projection.expect("json mode has projection");
+            let mut projection = projection.lock().expect("json projection poisoned");
+            projection.finish(&text, reason.as_ref());
+            projection.drain_output()
+        };
+        write_stdout(&output);
+        if let Some(reason) = &reason
+            && reason.get("kind").and_then(Value::as_str) == Some("error")
+        {
+            let error = reason.get("error");
+            let code = error
+                .and_then(|error| error.get("code"))
+                .and_then(Value::as_str)
+                .unwrap_or("error");
+            let message = error
+                .and_then(|error| error.get("message"))
+                .and_then(Value::as_str)
+                .unwrap_or("unknown error");
+            write_stderr(&format!("dsh: {code}: {message}\n"));
+        }
+        Ok(
+            if reason.as_ref().is_some_and(|reason| {
+                reason.get("kind").and_then(Value::as_str) == Some("completed")
+            }) {
+                0
+            } else {
+                1
+            },
+        )
+    } else {
+        let outcome = terminal_exit(&events, false);
+        if let Some(stdout) = outcome.stdout_text {
+            write_stdout(&stdout);
+        }
+        if let Some(diagnostic) = outcome.stderr_diagnostic {
+            write_stderr(&diagnostic);
+        }
+        Ok(outcome.exit_code as u8)
+    }
+}
+
+struct HeadlessRunnerPlugin {
+    config: HeadlessConfig,
+}
+#[async_trait]
+impl Plugin for HeadlessRunnerPlugin {
+    fn name(&self) -> &'static str {
+        RUNNER_PLUGIN_NAME
+    }
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let services = RunServices {
+            agents: ctx
+                .get::<LiveAgentRegistry>("agents")
+                .ok_or_else(|| anyhow!("headless-runner requires injected service agents"))?,
+            sessions: ctx
+                .get::<SessionStore>("sessions")
+                .ok_or_else(|| anyhow!("headless-runner requires injected service sessions"))?,
+            default_model: ctx
+                .get::<AgentDefaultModelConfig>("agentDefaultModel")
+                .ok_or_else(|| {
+                    anyhow!("headless-runner requires injected service agentDefaultModel")
+                })?,
+            persistence: ctx
+                .get::<SessionPersistenceRuntime>(SessionPersistenceRuntime::SERVICE_KEY),
+            tools: ctx
+                .get::<ToolRegistry>("tools")
+                .ok_or_else(|| anyhow!("headless-runner requires the tools service"))?,
+            system_prompt: ctx
+                .get::<SystemPrompt>("systemPrompt")
+                .ok_or_else(|| anyhow!("headless-runner requires the systemPrompt service"))?,
+            exit: ctx.get::<AppExit>("appExit").ok_or_else(|| {
+                anyhow!(
+                    "headless-runner: the launcher must provide ctx.appExit before the tree mounts"
+                )
+            })?,
+        };
+        let startup = ctx
+            .get::<dsh_cordis::js_bridge::JsServiceValue>(
+                crate::units::u103a::HEADLESS_STARTUP_SERVICE,
+            )
+            .map(|values| {
+                dsh_prelude::serde_json::from_value::<crate::units::u103a::HeadlessStartupValues>(
+                    values.0.clone(),
+                )
+            })
+            .transpose()?;
+        let task = tokio::spawn(run_headless(self.config.clone(), startup, services));
+        let abort = task.abort_handle();
+        ctx.effect(move || async move {
+            abort.abort();
+        })?;
+        Ok(())
+    }
+}
+struct HeadlessRunnerFactory([String; 6]);
+impl dsh_vendor_loader::units::u101b::NativeFactory for HeadlessRunnerFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: HeadlessConfig = if config.is_null() {
+            HeadlessConfig::default()
+        } else {
+            dsh_prelude::serde_json::from_value(config)?
+        };
+        validate_config(&config).map_err(|error| anyhow!(error))?;
+        Ok(Arc::new(HeadlessRunnerPlugin { config }))
+    }
+}
+/// Install the production one-shot runner binding.
+pub fn register_headless_runner(registry: &mut dsh_vendor_loader::units::u101b::Registry) {
+    registry.register_default(
+        crate::units::u103a::NAME,
+        Arc::new(HeadlessRunnerFactory([
+            "headlessStartup".into(),
+            "agentDefaultModel".into(),
+            "agents".into(),
+            "sessions".into(),
+            "tools".into(),
+            "systemPrompt".into(),
+        ])),
+    );
 }

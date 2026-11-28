@@ -615,7 +615,7 @@ fn settings_defaults() -> Value {
     json!({
         "ui-settings-general": {"welcomeNoticeVersion": null},
         "ui-settings-models": {"credentialOnboarding": null},
-        "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": {"transcriptView": "compact", "performanceUsage": "compact"}, "developerTools": false},
+        "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": "compact", "developerTools": false},
         "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
         "ui-conversation": {"busyEnter": "queue"},
         "ui-settings": {"enabled": false},
@@ -2320,8 +2320,10 @@ impl BrowserBackend {
     }
 
     fn workspace_follow_stream(&self) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
-        let baseline = self.baseline();
+        // Subscribe before reading the baseline, matching the oracle WorkspaceFeed. A
+        // mutation in the inverse order can otherwise be absent from both frames.
         let mut receiver = self.workspace_events.subscribe();
+        let baseline = self.baseline();
         stream! {
             yield Ok(Some(serde_json::to_value(WorkspaceFollowFrame::Baseline { value: Box::new(baseline) }).unwrap_or(Value::Null)));
             loop {
