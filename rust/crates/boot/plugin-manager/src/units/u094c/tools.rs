@@ -417,12 +417,12 @@ pub fn plugin_manager_tool_definition(
         parameters: parameters_schema(),
         output_schema: serde_json::json!({"type":"string"}),
         render: std::sync::Arc::new(|_, value| {
-            Ok(vec![ContentBlock::Text {
-                text: value
+            Ok(vec![ContentBlock::text_block(
+                value
                     .as_str()
                     .map(str::to_owned)
                     .unwrap_or_else(|| value.to_string()),
-            }])
+            )])
         }),
         presentation_meta: None,
         defer_loading: None,
