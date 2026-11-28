@@ -216,6 +216,7 @@ fn TranscriptRowView(
     let kind = row.kind.clone();
     let detail = row.detail.clone();
     let has_detail = detail.is_some();
+    let stats = row.stats.clone();
     let catalog = use_message_catalog();
     let content = row.content.clone();
     let content_catalog = catalog;
@@ -246,6 +247,15 @@ fn TranscriptRowView(
                 <header><span class="dsh-row-detail">{detail_text}</span></header>
             })}
             <MarkdownText text=text/>
+            {stats.map(|stats| {
+                let seconds = stats.duration_ms.unwrap_or(1000).max(1000) / 1000;
+                view! {
+                    <div class="tm-turnStats">{format!(
+                        "{} in · {} out · {} total · Completed in {}s",
+                        stats.input_tokens, stats.output_tokens, stats.total_tokens, seconds
+                    )}</div>
+                }
+            })}
         </article>
     }
 }

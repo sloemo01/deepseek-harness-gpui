@@ -28,12 +28,13 @@ use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
 use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
 use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
 use dsh_api_session_controller::units::u003::wire::{
-    SessionAddress, SessionControlBaseline, SessionControlFrame, SessionCreateRequest,
-    SessionCreateValue, SessionFollowFrame, SessionFollowRequest, SessionListValue,
-    SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
-    SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
-    SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSummary,
-    SessionWireEvent, SessionWireHeader,
+    SESSION_SEARCH_RESULT_LIMIT, SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress,
+    SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
+    SessionFollowFrame, SessionFollowRequest, SessionListValue, SessionProjectionBaseline,
+    SessionProjectionChangeValue, SessionProjectionHints, SessionProjectionHintsKind,
+    SessionProjectionsRequest, SessionProjectionsValue, SessionPromptRequest, SessionRenameRequest,
+    SessionRenameValue, SessionSearchItem, SessionSearchRequest, SessionSearchValue,
+    SessionSummary, SessionWireEvent, SessionWireHeader,
 };
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
@@ -470,6 +471,62 @@ pub struct BrowserBackend {
     default_model: AgentModelSelection,
     home: String,
     cwd: String,
+}
+
+fn truncate_code_points(text: &str, limit: usize) -> String {
+    text.chars().take(limit).collect()
+}
+
+fn event_content_text(data: &Value) -> String {
+    data.get("content")
+        .or_else(|| {
+            data.get("message")
+                .and_then(|message| message.get("content"))
+        })
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|part| {
+            (part.get("type").and_then(Value::as_str) == Some("text"))
+                .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn search_snippet(text: &str, needle: &str) -> Option<String> {
+    let folded = text.to_lowercase();
+    let index = folded.find(needle)?;
+    let byte_index = folded[..index].chars().count();
+    let before = byte_index.saturating_sub(80);
+    let snippet = text
+        .chars()
+        .skip(before)
+        .take(SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS)
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some(if before == 0 {
+        snippet
+    } else {
+        format!("…{snippet}")
+    })
+}
+
+fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
+    match event.kind.as_str() {
+        "session/title" => event
+            .data
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        "user/message" | "assistant/message" => {
+            let text = event_content_text(&event.data);
+            (!text.trim().is_empty()).then_some(text)
+        }
+        _ => None,
+    }
 }
 
 impl BrowserBackend {
@@ -1080,6 +1137,65 @@ impl BrowserBackend {
         encode(SessionListValue { items })
     }
 
+    async fn workspace_state(&self) -> Result<Value, RemoteFailure> {
+        encode(self.baseline())
+    }
+
+    async fn session_search(&self, request: SessionSearchRequest) -> Result<Value, RemoteFailure> {
+        let normalized = request.query.trim();
+        if normalized.is_empty() {
+            return Err(bad_request("session search query must not be empty"));
+        }
+        if normalized.encode_utf16().count() > 500 {
+            return Err(bad_request(
+                "session search query must contain at most 500 UTF-16 code units",
+            ));
+        }
+        if normalized.contains('\0') {
+            return Err(bad_request("session search query must not contain NUL"));
+        }
+        let needle = normalized.to_lowercase();
+        let snapshots = self
+            .persistence
+            .list()
+            .await
+            .map_err(|error| failure("session/list-failed", error.to_string()))?;
+        let mut items = Vec::new();
+        let mut has_more = false;
+        for snapshot in snapshots {
+            if snapshot.header.cwd.is_none() {
+                continue;
+            }
+            let Ok((_header, events)) = self.read_session(snapshot.header.id.as_str()).await else {
+                continue;
+            };
+            let mut found = None;
+            for event in &events {
+                let Some(text) = session_event_search_text(event) else {
+                    continue;
+                };
+                if let Some(snippet) = search_snippet(&text, &needle) {
+                    found = Some(truncate_code_points(
+                        &snippet,
+                        SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS,
+                    ));
+                    break;
+                }
+            }
+            if let Some(snippet) = found {
+                if items.len() == SESSION_SEARCH_RESULT_LIMIT {
+                    has_more = true;
+                    break;
+                }
+                items.push(SessionSearchItem {
+                    session_id: snapshot.header.id.as_str().into(),
+                    snippet,
+                });
+            }
+        }
+        encode(SessionSearchValue { items, has_more })
+    }
+
     async fn session_create(&self, request: SessionCreateRequest) -> Result<Value, RemoteFailure> {
         let workspace = if let Some(workspace_id) = &request.workspace_id {
             let id =
@@ -1253,8 +1369,14 @@ impl BrowserBackend {
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
         self.read_session(&session_id).await?;
-        // No agent runtime is composed yet. Cancellation is therefore a real
-        // no-op over an idle durable session rather than a fabricated stop.
+        if let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, session_id.as_str())
+        {
+            agent.cancel_user_keep_inbox().map_err(|reason| {
+                failure("session/agent-busy", format!("prompt rejected: {reason}"))
+            })?;
+        }
+        // An idle durable session has no running turn to interrupt; accepting
+        // that no-op preserves the protocol without fabricating stop work.
         encode(json!({"accepted": true}))
     }
 
@@ -1340,6 +1462,13 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
         Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
             Box::pin(async move { backend.workspace_initialize_default().await })
+        })
+    });
+    register_unary(&mut dispatcher, "workspace", "state", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.workspace_state().await })
         })
     });
     register_unary(&mut dispatcher, "workspace", "create", vec!["request"], {
@@ -1439,6 +1568,16 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
         Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
             Box::pin(async move { backend.session_list().await })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "search", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/search request")?;
+                backend.session_search(request).await
+            })
         })
     });
     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
