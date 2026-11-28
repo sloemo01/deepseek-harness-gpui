@@ -13,79 +13,10 @@ use super::error::LlmError;
 use super::message::RequestMessage;
 use super::types::*;
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct GenerateOptions {
-    pub provider: String,
-    pub model: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reasoning_effort: Option<ReasoningEffortId>,
-    pub messages: Vec<RequestMessage>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub system: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tools: Option<Vec<ToolSchema>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tool_history: Option<ToolHistory>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub temperature: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub max_tokens: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub stop: Option<Vec<String>>,
-    #[serde(skip)]
-    pub signal: Option<CancellationToken>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub session_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub purpose: Option<String>,
-}
+// Compile-time dedup: request-configuration vocabulary is single-owned by the
+// canonical u085b data plane and re-exported here only for legacy consumer paths.
+pub use crate::units::u085b::types::{GenerateOptions, LlmCallConfig, call_config_equals};
 
-/// Validated facts that trigger an identical prepared call.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct LlmCallConfig {
-    pub provider: String,
-    pub model: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reasoning_effort: Option<ReasoningEffortId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub temperature: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub max_tokens: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub stop: Option<Vec<String>>,
-}
-
-impl LlmCallConfig {
-    pub fn from_generate(options: &GenerateOptions) -> Self {
-        Self {
-            provider: options.provider.clone(),
-            model: options.model.clone(),
-            reasoning_effort: options.reasoning_effort.clone(),
-            temperature: options.temperature,
-            max_tokens: options.max_tokens,
-            stop: options.stop.clone(),
-        }
-    }
-}
-
-pub fn call_config_equals(a: &LlmCallConfig, b: &LlmCallConfig) -> bool {
-    if a.provider != b.provider
-        || a.model != b.model
-        || a.reasoning_effort != b.reasoning_effort
-        || a.temperature != b.temperature
-        || a.max_tokens != b.max_tokens
-    {
-        return false;
-    }
-    if a.stop.is_none() || b.stop.is_none() {
-        return a.stop == b.stop;
-    }
-    a.stop
-        .as_ref()
-        .is_some_and(|left| b.stop.as_ref().is_some_and(|right| left == right))
-}
 
 /// Native streaming contract implemented by provider adapters.
 #[async_trait]
@@ -530,7 +461,7 @@ pub async fn prepare_call(
     );
     options.messages = projected.messages;
     options.tools = projected.tools;
-    let config = LlmCallConfig::from_generate(&options);
+    let config = options.call_config();
     Ok(PreparedCall {
         adapter,
         options,
