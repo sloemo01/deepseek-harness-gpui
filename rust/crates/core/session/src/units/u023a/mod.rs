@@ -5,8 +5,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, RwLock, Weak};
 
+use dsh_cordis::EventPlane;
 use dsh_core::events::{
     EventEnvelope, EventError, SESSION_FORMAT_VERSION, is_experimental_plugin_event_type,
     is_surface_event_type, validate_event_sequence,
@@ -487,7 +488,34 @@ pub struct LiveSession {
     projections: SharedMessageProjectionRegistry,
 }
 
+/// Non-owning Session reference used by store-installed observers so event
+/// fan-out cannot create a reference cycle that retains disposed Sessions.
+#[derive(Clone)]
+pub struct WeakLiveSession {
+    token: u64,
+    inner: Weak<RwLock<SessionInner>>,
+    projections: SharedMessageProjectionRegistry,
+}
+
+impl WeakLiveSession {
+    pub fn upgrade(&self) -> Option<LiveSession> {
+        Some(LiveSession {
+            token: self.token,
+            inner: self.inner.upgrade()?,
+            projections: self.projections.clone(),
+        })
+    }
+}
+
 impl LiveSession {
+    pub fn downgrade(&self) -> WeakLiveSession {
+        WeakLiveSession {
+            token: self.token,
+            inner: Arc::downgrade(&self.inner),
+            projections: self.projections.clone(),
+        }
+    }
+
     pub fn new(
         header: SessionHeader,
         seed_events: Vec<EventEnvelope>,
@@ -911,11 +939,20 @@ impl Drop for MessageProjectionRegistration {
     }
 }
 
+/// Publication payload for `session/event`. The Session object is included
+/// with each committed event exactly like the oracle listener arguments.
+#[derive(Clone)]
+pub struct SessionEventPublication {
+    pub session: LiveSession,
+    pub event: EventEnvelope,
+}
+
 /// Active in-memory registry of live Sessions (`ctx.sessions`).
 #[derive(Clone)]
 pub struct SessionStore {
     sessions: Arc<RwLock<HashMap<SessionId, LiveSession>>>,
     projections: SharedMessageProjectionRegistry,
+    event_plane: Arc<RwLock<Option<Arc<EventPlane>>>>,
 }
 
 impl Default for SessionStore {
@@ -923,6 +960,7 @@ impl Default for SessionStore {
         Self {
             sessions: Arc::new(RwLock::new(HashMap::new())),
             projections: shared_message_projections(Vec::new()),
+            event_plane: Arc::new(RwLock::new(None)),
         }
     }
 }
@@ -983,14 +1021,50 @@ impl SessionStore {
         Ok(session)
     }
 
+    /// Install the profile-owned native event plane before the store is published.
+    pub fn set_event_plane(&self, plane: Arc<EventPlane>) {
+        *self
+            .event_plane
+            .write()
+            .expect("session event plane lock poisoned") = Some(plane);
+    }
+
+    fn event_plane(&self) -> Option<Arc<EventPlane>> {
+        self.event_plane
+            .read()
+            .expect("session event plane lock poisoned")
+            .clone()
+    }
+
     pub fn register(&self, session: LiveSession) -> Result<(), SessionRuntimeError> {
         let id = session.id();
         let mut guard = self.sessions.write().expect("session store lock poisoned");
         if guard.contains_key(&id) {
             return Err(SessionRuntimeError::SessionAlreadyExists(id.0));
         }
-        guard.insert(id, session);
-        Ok(())
+        guard.insert(id, session.clone());
+        drop(guard);
+        let Some(plane) = self.event_plane() else {
+            return Ok(());
+        };
+        let event_plane = plane.clone();
+        let observed_session = session.downgrade();
+        session.observe(Arc::new(move |event: &EventEnvelope| {
+            let Some(session) = observed_session.upgrade() else {
+                return;
+            };
+            let publication = SessionEventPublication {
+                session,
+                event: event.clone(),
+            };
+            let _ = event_plane
+                .event::<SessionEventPublication>("session/event")
+                .emit(&publication);
+        }));
+        plane
+            .event::<LiveSession>("session/created")
+            .emit(&session)
+            .map_err(|error| SessionRuntimeError::Validation(error.to_string()))
     }
 
     pub fn get(&self, id: &SessionId) -> Option<LiveSession> {
@@ -1002,10 +1076,29 @@ impl SessionStore {
     }
 
     pub fn remove(&self, id: &SessionId) -> Option<LiveSession> {
-        self.sessions
+        let removed = self
+            .sessions
             .write()
             .expect("session store lock poisoned")
-            .remove(id)
+            .remove(id);
+        if let (Some(session), Some(plane)) = (removed.as_ref(), self.event_plane()) {
+            let _ = plane.event::<LiveSession>("session/disposed").emit(session);
+        }
+        removed
+    }
+
+    /// Emit the oracle `session/flush` lifecycle notification and report
+    /// whether any listener participated. Native listener dispatch is
+    /// synchronous; asynchronous durability ownership remains in the runtime.
+    pub fn flush(&self, session: &LiveSession) -> Result<bool, SessionRuntimeError> {
+        let Some(plane) = self.event_plane() else {
+            return Ok(false);
+        };
+        let event = plane.event::<LiveSession>("session/flush");
+        event
+            .emit(session)
+            .map_err(|error| SessionRuntimeError::Validation(error.to_string()))?;
+        Ok(event.listener_count() != 0)
     }
 
     pub fn list_ids(&self) -> Vec<SessionId> {
@@ -1456,6 +1549,103 @@ mod tests {
         assert_eq!(
             session.derive_messages().unwrap()[0]["content"][0]["text"],
             "original"
+        );
+    }
+    struct LifecycleListenerPlugin {
+        plane: Arc<dsh_cordis::EventPlane>,
+        seen: Arc<std::sync::Mutex<Vec<String>>>,
+    }
+
+    #[dsh_prelude::async_trait]
+    impl dsh_cordis::Plugin for LifecycleListenerPlugin {
+        fn name(&self) -> &'static str {
+            "session-lifecycle-listener-test"
+        }
+
+        async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+            let seen = self.seen.clone();
+            self.plane.event::<LiveSession>("session/created").on(
+                ctx,
+                false,
+                move |session: &LiveSession| {
+                    seen.lock()
+                        .unwrap()
+                        .push(format!("created:{}", session.id()));
+                    Ok(())
+                },
+            )?;
+            let seen = self.seen.clone();
+            self.plane
+                .event::<SessionEventPublication>("session/event")
+                .on(ctx, false, move |publication: &SessionEventPublication| {
+                    seen.lock().unwrap().push(format!(
+                        "event:{}:{}",
+                        publication.session.id(),
+                        publication.event.seq.get()
+                    ));
+                    Ok(())
+                })?;
+            let seen = self.seen.clone();
+            self.plane.event::<LiveSession>("session/flush").on(
+                ctx,
+                false,
+                move |session: &LiveSession| {
+                    seen.lock().unwrap().push(format!("flush:{}", session.id()));
+                    Ok(())
+                },
+            )?;
+            let seen = self.seen.clone();
+            self.plane.event::<LiveSession>("session/disposed").on(
+                ctx,
+                false,
+                move |session: &LiveSession| {
+                    seen.lock()
+                        .unwrap()
+                        .push(format!("disposed:{}", session.id()));
+                    Ok(())
+                },
+            )?;
+            Ok(())
+        }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn store_publishes_oracle_lifecycle_events_on_native_event_plane() {
+        let plane = Arc::new(dsh_cordis::EventPlane::new());
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut runtime = dsh_cordis::Runtime::new();
+        runtime
+            .mount(&LifecycleListenerPlugin {
+                plane: plane.clone(),
+                seen: seen.clone(),
+            })
+            .await
+            .unwrap();
+
+        let store = SessionStore::new();
+        store.set_event_plane(plane);
+        let session = store.create(test_header("events"), vec![]).unwrap();
+        session
+            .append(SessionEventInput {
+                kind: "turn/start".into(),
+                data: json!({ "turn": 1 }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        assert!(store.flush(&session).unwrap());
+        assert_eq!(store.remove(&session.id()).unwrap().id(), session.id());
+        runtime.shutdown().await;
+        assert_eq!(
+            seen.lock().unwrap().as_slice(),
+            [
+                "created:events",
+                "event:events:0",
+                "flush:events",
+                "disposed:events"
+            ]
         );
     }
 }

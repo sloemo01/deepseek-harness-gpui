@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use dsh_core::events::EventEnvelope;
@@ -16,7 +17,8 @@ use dsh_core::session_header::SessionHeader;
 use dsh_core_agent::units::u031b::AgentOptions;
 use dsh_core_agent::{Agent, AgentError, AgentLifecycleEdge, LiveAgentRegistry};
 use dsh_core_session::units::u023a::{
-    LiveSession, OpenTurnCloseCause, SessionRuntimeError, SessionStore, open_turn_closers,
+    LiveSession, OpenTurnCloseCause, SessionEventPublication, SessionRuntimeError, SessionStore,
+    open_turn_closers,
 };
 use dsh_prelude::tokio::sync::{mpsc, oneshot};
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
@@ -239,11 +241,23 @@ async fn attachment_worker(
 
 struct Attachment {
     session: LiveSession,
-    observer_id: u64,
+    observer_id: Option<u64>,
     queue: mpsc::Sender<QueueItem>,
 }
 
 impl Attachment {
+    fn notify(&self) {
+        let _ = self.queue.try_send(QueueItem::Notify);
+    }
+
+    fn close_detached(&self) {
+        let (reply, _) = oneshot::channel();
+        let queue = self.queue.clone();
+        dsh_prelude::tokio::spawn(async move {
+            let _ = queue.send(QueueItem::Close(reply)).await;
+        });
+    }
+
     async fn ask(&self, close: bool) -> Result<Result<(), String>, SessionPersistenceRuntimeError> {
         let (reply, wait) = oneshot::channel();
         let item = if close {
@@ -267,6 +281,7 @@ struct RuntimeInner {
     agents: LiveAgentRegistry,
     attachments: Mutex<HashMap<SessionId, Arc<Attachment>>>,
     projections: Mutex<Option<Arc<SessionProjectionRuntime>>>,
+    event_plane_integrated: AtomicBool,
 }
 
 /// Runtime-facing persistence owner registered beside `sessionPersistence`.
@@ -317,6 +332,7 @@ impl SessionPersistenceRuntime {
             agents,
             attachments: Mutex::new(HashMap::new()),
             projections: Mutex::new(None),
+            event_plane_integrated: AtomicBool::new(false),
         });
         let weak = Arc::downgrade(&inner);
         inner.agents.observe_lifecycle(move |agent, edge| {
@@ -371,6 +387,12 @@ impl SessionPersistenceRuntime {
         for session in self.inner.sessions.list() {
             projections.attach_retained(&session);
         }
+    }
+
+    fn integrate_event_plane(&self) {
+        self.inner
+            .event_plane_integrated
+            .store(true, Ordering::SeqCst);
     }
 
     /// Read an already materialized live Session. This is the narrow cold-resume
@@ -436,10 +458,14 @@ impl SessionPersistenceRuntime {
             handle,
             receiver,
         ));
-        let event_queue = queue.clone();
-        let observer_id = session.observe(Arc::new(move |_event| {
-            let _ = event_queue.try_send(QueueItem::Notify);
-        }));
+        let observer_id = if self.inner.event_plane_integrated.load(Ordering::SeqCst) {
+            None
+        } else {
+            let event_queue = queue.clone();
+            Some(session.observe(Arc::new(move |_event| {
+                let _ = event_queue.try_send(QueueItem::Notify);
+            })))
+        };
         let attachment = Arc::new(Attachment {
             session,
             observer_id,
@@ -454,7 +480,9 @@ impl SessionPersistenceRuntime {
     }
 
     fn detach_without_close(&self, attachment: &Attachment) {
-        attachment.session.unobserve(attachment.observer_id);
+        if let Some(observer_id) = attachment.observer_id {
+            attachment.session.unobserve(observer_id);
+        }
         self.inner
             .attachments
             .lock()
@@ -721,7 +749,9 @@ async fn close_attachment(inner: &Arc<RuntimeInner>, id: &SessionId) -> IoResult
     let Some(attachment) = attachment else {
         return Ok(());
     };
-    attachment.session.unobserve(attachment.observer_id);
+    if let Some(observer_id) = attachment.observer_id {
+        attachment.session.unobserve(observer_id);
+    }
     let result = attachment.ask(true).await?;
     inner
         .attachments
@@ -759,6 +789,54 @@ pub fn install_in_context(
         }
         _ => SessionPersistenceRuntime::new(backend),
     };
+    if let Some(plane) = ctx.get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY) {
+        runtime.integrate_event_plane();
+        runtime.sessions().set_event_plane(plane.clone());
+        let event_runtime = runtime.clone();
+        plane.event::<SessionEventPublication>("session/event").on(
+            ctx,
+            false,
+            move |publication: &SessionEventPublication| {
+                let attachment = event_runtime
+                    .inner
+                    .attachments
+                    .lock()
+                    .expect("persistence attachments poisoned")
+                    .get(&publication.session.id())
+                    .cloned();
+                if let Some(attachment) = attachment {
+                    attachment.notify();
+                }
+                Ok(())
+            },
+        )?;
+        let dispose_runtime = runtime.clone();
+        plane.event::<LiveSession>("session/disposed").on(
+            ctx,
+            false,
+            move |session: &LiveSession| {
+                let attachment = dispose_runtime
+                    .inner
+                    .attachments
+                    .lock()
+                    .expect("persistence attachments poisoned")
+                    .remove(&session.id());
+                if let Some(attachment) = attachment {
+                    attachment.close_detached();
+                }
+                if let Some(projections) = dispose_runtime
+                    .inner
+                    .projections
+                    .lock()
+                    .expect("projection slot poisoned")
+                    .clone()
+                {
+                    projections.detach(&session.id());
+                }
+                Ok(())
+            },
+        )?;
+    }
     ctx.provide(
         SessionPersistenceRuntime::PERSISTENCE_SERVICE_KEY,
         Arc::new(runtime.service()),

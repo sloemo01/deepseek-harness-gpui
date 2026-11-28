@@ -1,6 +1,7 @@
 //! Migration unit `u027c`: exact SQLite Segment store and Windows durable-namespace helpers.
 
 pub mod lease;
+pub mod legacy;
 pub mod sqlite;
 pub mod win32;
 
@@ -8,6 +9,7 @@ pub use lease::{
     LEASE_FILENAME, NoopSessionLease, OwnedWriteLease, SessionLease, acquire_session_write_lease,
     encode_segment, project_dir, project_key, session_dir,
 };
+pub use legacy::LegacyMigratingSqlitePersistence;
 pub use sqlite::{
     APPLICATION_ID, BUSY_TIMEOUT_MS, COMMIT_GROUP_MAX_EVENTS, LIVE_WRITE_BATCH_MAX_DELAY_MS,
     LIVE_WRITE_BATCH_MAX_EVENTS, READ_DECODE_GROUP_FRAMES, SCHEMA_VERSION, SegmentId,

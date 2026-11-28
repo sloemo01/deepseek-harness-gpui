@@ -2124,6 +2124,7 @@ dependencies = [
  "dsh-client-connection",
  "dsh-client-web",
  "dsh-core",
+ "dsh-core-session",
  "dsh-host",
  "dsh-host-authentication-token",
  "dsh-host-frontend-static",
@@ -2211,6 +2212,7 @@ dependencies = [
  "dsh-preset-agent-preset-registry",
  "dsh-preset-persona",
  "dsh-session-session-checkpoint-policy",
+ "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",
  "dsh-session-session-persistence-sqlite",
  "dsh-session-session-projection",
@@ -3568,11 +3570,13 @@ dependencies = [
 name = "dsh-core-session"
 version = "0.0.0"
 dependencies = [
+ "dsh-cordis",
  "dsh-core",
  "dsh-llm-llm",
  "dsh-prelude",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -5583,6 +5587,7 @@ dependencies = [
  "dsh-session-session-format",
  "dsh-session-session-format-v3-to-v4",
  "dsh-session-session-persistence",
+ "dsh-session-session-persistence-jsonl",
  "libc",
  "rusqlite",
  "serde",

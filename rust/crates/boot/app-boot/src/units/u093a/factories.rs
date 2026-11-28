@@ -341,6 +341,10 @@ impl Plugin for SessionStorePlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
+        if let Some(plane) = ctx.get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
+        {
+            self.store.set_event_plane(plane);
+        }
         ctx.provide("sessions", Arc::new(self.store.clone()))?;
         Ok(())
     }
@@ -632,19 +636,36 @@ impl Plugin for AgentLoopPlugin {
         });
         ctx.provide("agentLoop", service.clone())?;
         for configured in &self.config.agents {
-            if configured
+            if let Some(resume_session_id) = configured
                 .resume_session_id
                 .as_deref()
-                .is_some_and(|id| !id.is_empty())
+                .filter(|id| !id.is_empty())
             {
                 if !ctx.has("sessionPersistence") {
                     return Err(dsh_prelude::anyhow::anyhow!(
                         "cannot resume: session persistence is not configured (load a dsh-session-persistence backend)"
                     ));
                 }
-                return Err(dsh_prelude::anyhow::anyhow!(
-                    "configured agent resume is not implemented by the native agent-loop yet"
-                ));
+                let runtime = ctx
+                    .get::<dsh_session_session_persistence::SessionPersistenceRuntime>(
+                        "sessionPersistenceRuntime",
+                    )
+                    .ok_or_else(|| {
+                        dsh_prelude::anyhow::anyhow!(
+                            "cannot resume: session persistence runtime is not configured"
+                        )
+                    })?;
+                let options = dsh_core_agent::units::u031b::AgentOptions {
+                    provider: configured.provider.clone(),
+                    model: configured.model.clone(),
+                    reasoning_effort: configured.reasoning_effort.clone(),
+                    max_tokens: configured.max_tokens,
+                };
+                runtime
+                    .resume_agent(&resume_session_id.into(), options)
+                    .await
+                    .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
+                continue;
             }
             let session_id = configured.session_id.clone().unwrap_or_else(|| {
                 format!(
