@@ -21,6 +21,7 @@ pub struct FilesPaneState {
     pub search_case_sensitive: bool,
     pub search_whole_word: bool,
     pub search_regex: bool,
+    pub root_loading: bool,
 }
 
 impl Default for FilesPaneState {
@@ -37,6 +38,7 @@ impl Default for FilesPaneState {
             search_case_sensitive: false,
             search_whole_word: false,
             search_regex: false,
+            root_loading: false,
         }
     }
 }
@@ -129,6 +131,10 @@ impl FilesController {
         self.state.search_visible = visible;
     }
 
+    pub fn set_root_loading(&mut self, loading: bool) {
+        self.state.root_loading = loading;
+    }
+
     pub fn set_query(&mut self, query: &str) {
         self.state.query = query.into();
         self.state.search_visible = !query.is_empty();
@@ -200,6 +206,16 @@ mod tests {
         controller.replace_entries(Vec::new());
         assert!(controller.state().expanded.is_empty());
         assert_eq!(controller.state().selected, None);
+    }
+
+    #[test]
+    fn root_loading_replaces_the_steady_empty_note() {
+        let mut controller = FilesController::new(Vec::new());
+        assert!(!controller.state().root_loading);
+        controller.set_root_loading(true);
+        assert!(controller.state().root_loading);
+        controller.set_root_loading(false);
+        assert!(!controller.state().root_loading);
     }
 
     #[test]
