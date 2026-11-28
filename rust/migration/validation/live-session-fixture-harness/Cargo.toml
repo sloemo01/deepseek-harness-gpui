@@ -1,0 +1,15 @@
+[workspace]
+
+[package]
+name = "dsh-live-session-fixture-harness"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Keyless fixture harness: folds a timed oracle-derived v4 session fixture through the real Rust projection crates and diffs against canonical acceptance values"
+
+[dependencies]
+dsh-core = { path = "../../../crates/core" }
+dsh-session-session-stats = { path = "../../../crates/session/session-stats" }
+dsh-llm-token-meter = { path = "../../../crates/llm/token-meter" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
