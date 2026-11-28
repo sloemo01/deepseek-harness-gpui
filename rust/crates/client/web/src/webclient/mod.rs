@@ -26,7 +26,6 @@ pub mod memory;
 pub mod styling;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod theme;
-pub mod transport;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use accessibility::{AccessibilityAdapter, AccessibilityNode, LiveRegion, SemanticRole};
