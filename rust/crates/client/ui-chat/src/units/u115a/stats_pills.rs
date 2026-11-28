@@ -1,6 +1,7 @@
 //! Composer session-statistics pills: whole-log selectors, compact/detailed
 //! readings, and native trigger-anchored dialogs.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -348,8 +349,9 @@ pub struct StatDialogRow {
     pub value: String,
 }
 
-/// Display derivation for one pill. `interactive` is the oracle's button /
-/// dialog distinction: static compact readings never invite a click.
+/// Display derivation for one pill. `interactive` is the oracle's DialogPill /
+/// PlainPill distinction: static readings can pin their tooltip but never open
+/// the details dialog.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatPillModel {
     pub stat: StatId,
@@ -618,11 +620,13 @@ fn pill_label(model: &StatPillModel) -> AnyElement {
 fn stat_dialog(
     model: &StatPillModel,
     dispatch: &StatsPillDispatch,
+    suppress_outside: &Rc<Cell<bool>>,
     viewport: PopoverViewport,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let close = dispatch.clone();
+    let suppress = suppress_outside.clone();
     let stat = model.stat;
     let mut title = div()
         .flex()
@@ -700,7 +704,11 @@ fn stat_dialog(
         .child(title)
         .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l1))
         .child(div().flex().flex_col().children(rows))
-        .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx))
+        .on_mouse_down_out(move |_, window, cx| {
+            if !suppress.replace(false) {
+                close(StatsPillGesture::Close(stat), window, cx)
+            }
+        })
         .into_any_element();
     deferred(panel).into_any_element()
 }
@@ -709,10 +717,12 @@ fn pinned_stat_tooltip(
     text: &str,
     stat: StatId,
     dispatch: &StatsPillDispatch,
+    suppress_outside: &Rc<Cell<bool>>,
     cx: &App,
 ) -> AnyElement {
     let palette = cx.theme().palette;
     let close = dispatch.clone();
+    let suppress = suppress_outside.clone();
     let tip = div()
         .id(SharedString::from(format!(
             "composer-stat-tooltip-{}",
@@ -731,7 +741,11 @@ fn pinned_stat_tooltip(
         .line_height(px(20.0))
         .whitespace_nowrap()
         .child(text.to_owned())
-        .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx));
+        .on_mouse_down_out(move |_, window, cx| {
+            if !suppress.replace(false) {
+                close(StatsPillGesture::Close(stat), window, cx)
+            }
+        });
     deferred(tip).into_any_element()
 }
 
@@ -748,6 +762,7 @@ pub fn render_stat_pill(
     let click = dispatch.clone();
     let pin = dispatch.clone();
     let escape = dispatch.clone();
+    let suppress_outside = Rc::new(Cell::new(false));
     let visual_open = open && model.interactive;
     let mut pill = div()
         .id(SharedString::from(format!(
@@ -773,7 +788,9 @@ pub fn render_stat_pill(
         .child(icon(stat.icon()).size(14.0))
         .child(pill_label(model));
     if model.interactive {
+        let suppress_trigger = suppress_outside.clone();
         pill = pill
+            .capture_any_mouse_down(move |_, _, _| suppress_trigger.set(true))
             .cursor_pointer()
             .focusable()
             .tab_index(0)
@@ -790,7 +807,12 @@ pub fn render_stat_pill(
                 }
             });
     } else {
+        // The oracle's PlainPill has no dialog, but a tap still pins the full
+        // reading through its tooltip (`openOnClick`). Preserve that control
+        // without making it a dialog button.
+        let suppress_trigger = suppress_outside.clone();
         pill = pill
+            .capture_any_mouse_down(move |_, _, _| suppress_trigger.set(true))
             .cursor_pointer()
             .on_click(move |_, window, cx| pin(StatsPillGesture::Toggle(stat), window, cx));
     }
@@ -802,9 +824,21 @@ pub fn render_stat_pill(
     };
     let mut root = div().relative().flex().flex_none().min_w_0().child(pill);
     if open && model.interactive {
-        root = root.child(stat_dialog(model, dispatch, viewport, cx));
+        root = root.child(stat_dialog(
+            model,
+            dispatch,
+            &suppress_outside,
+            viewport,
+            cx,
+        ));
     } else if open {
-        root = root.child(pinned_stat_tooltip(&model.text, stat, dispatch, cx));
+        root = root.child(pinned_stat_tooltip(
+            &model.text,
+            stat,
+            dispatch,
+            &suppress_outside,
+            cx,
+        ));
     }
     root.into_any_element()
 }

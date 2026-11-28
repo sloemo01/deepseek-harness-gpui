@@ -754,31 +754,13 @@ fn push_browser_row(
                         },
                     });
                 }
-                "system-prompt" => {
-                    let body = surface_content_text(row)
-                        .split_whitespace()
-                        .collect::<Vec<_>>()
-                        .join(" ");
-                    let update = row
-                        .data
-                        .as_ref()
-                        .and_then(|data| data.get("update"))
-                        .and_then(serde_json::Value::as_bool)
-                        .unwrap_or(false);
-                    let title = if update {
-                        t(lang, "message.systemPromptUpdate", &[])
-                    } else {
-                        t(lang, "message.systemPrompt", &[])
-                    };
-                    out(Row::Notice {
-                        seq,
-                        text: if body.is_empty() {
-                            title
-                        } else {
-                            format!("{title} {body}")
-                        },
-                    });
-                }
+                // Oracle `isVisibleChatNode` deliberately excludes system-prompt
+                // nodes from Chat rows even though the typed projection owns
+                // system/message before the unknown-surface fallback. Keeping
+                // this arm empty is therefore required both ways: no raw
+                // `system/message` fallback and no visible prompt disclosure in
+                // the ordinary transcript.
+                "system-prompt" => {}
                 "compaction" => out(Row::Compaction {
                     seq,
                     summary_event_seq: row
@@ -3467,7 +3449,90 @@ mod tests {
     }
 
     #[test]
-    fn typed_system_prompt_surface_is_localized_content_not_unknown_or_json() {
+    fn complete_turn_browser_pipeline_hides_system_and_renders_settled_answer() {
+        fn append(
+            kind: &str,
+            seq: f64,
+            data: dsh_ui_prelude::serde_json::Value,
+        ) -> crate::browser::BrowserEvent {
+            let mut event = crate::browser::BrowserEvent::durable(kind, seq, seq * 10.0, data);
+            event.surface_op = Some(json!("append"));
+            event
+        }
+        let usage = json!({
+            "inputTokens": 100,
+            "outputTokens": 20,
+            "totalTokens": 170,
+            "cacheReadTokens": 50,
+            "cacheWriteTokens": 0,
+        });
+        let mut assembler = crate::browser::BrowserTranscriptAssembler::new();
+        assembler.apply(append(
+            "system/message",
+            1.0,
+            json!({"turn":1,"step":1,"message":{"content":[{"type":"text","text":"system prompt"}],"source":{"kind":"runtime-context"}}}),
+        ));
+        assembler.apply(crate::browser::BrowserEvent::durable(
+            "turn/start",
+            2.0,
+            20.0,
+            json!({"turn":1}),
+        ));
+        assembler.apply(crate::browser::BrowserEvent::durable(
+            "step/start",
+            3.0,
+            30.0,
+            json!({"turn":1,"step":1}),
+        ));
+        assembler.apply(crate::browser::BrowserEvent::transient(
+            "assistant/live-chunk",
+            3.5,
+            35.0,
+            json!({"turn":1,"step":1,"chunk":{"type":"text-delta","index":0,"text":"hello"}}),
+        ));
+        assembler.apply(append(
+            "assistant/message",
+            4.0,
+            json!({
+                "turn":1,
+                "step":1,
+                "usage":usage.clone(),
+                "stream":[{"type":"chunk","time":35,"chunk":{"type":"usage","usage":usage}}],
+                "message":{"id":"m","role":"assistant","source":{"kind":"model","provider":"deepseek","model":"deepseek-chat"},"content":[{"type":"text","text":"hello"}]}
+            }),
+        ));
+        assembler.apply(crate::browser::BrowserEvent::durable(
+            "step/end",
+            5.0,
+            50.0,
+            json!({"turn":1,"step":1}),
+        ));
+        assembler.apply(crate::browser::BrowserEvent::durable(
+            "turn/end",
+            6.0,
+            60.0,
+            json!({"turn":1,"reason":{"kind":"completed"}}),
+        ));
+        let rows = browser_rows(&assembler.snapshot(), "en");
+        assert!(
+            rows.iter().any(|row| matches!(row, Row::Assistant { text, streaming: false, .. } if text == "hello")),
+            "settled append assistant must remain a visible markdown row: {rows:?}"
+        );
+        let visible_text = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Notice { text, .. } | Row::Error { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(!visible_text.contains("Unknown surface event"));
+        assert!(!visible_text.contains("system/message"));
+        assert!(!visible_text.contains("system prompt"));
+    }
+
+    #[test]
+    fn typed_system_prompt_surface_is_hidden_not_unknown_or_json() {
         let snapshot = BrowserTranscriptSnapshot {
             rows: vec![BrowserTranscriptRow::Surface(BrowserSurfaceRow {
                 key: "system-prompt:1".into(),
@@ -3488,11 +3553,8 @@ mod tests {
         };
         let rows = browser_rows(&snapshot, "en");
         assert!(
-            rows.iter().any(|row| matches!(
-                row,
-                Row::Notice { text, .. } if text == "System prompt typed system body"
-            )),
-            "system prompt must use localized typed content: {rows:?}"
+            rows.is_empty(),
+            "oracle Chat visibility excludes typed system prompts without falling back to unknown rows: {rows:?}"
         );
         let visible = rows
             .iter()

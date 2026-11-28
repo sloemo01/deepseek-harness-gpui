@@ -7304,6 +7304,18 @@ impl HarnessShell {
             cx.stop_propagation();
             return;
         }
+        if self.composer_stats_open != ComposerStatsOpen::default() {
+            self.composer_stats_open = ComposerStatsOpen::default();
+            cx.notify();
+            cx.stop_propagation();
+            return;
+        }
+        if !self.usage_open_turns.is_empty() {
+            self.usage_open_turns.clear();
+            cx.notify();
+            cx.stop_propagation();
+            return;
+        }
         let target = {
             let runtime = self.runtime.read(cx);
             runtime.session.as_ref().and_then(|session| {
@@ -15583,7 +15595,18 @@ impl HarnessShell {
             // memory budgeting. Do not add a second copy outside that window.
             let row_count = chat_row_count + workflow_row_count;
             if self.transcript_list.item_count() != row_count {
-                self.transcript_list.reset(row_count);
+                // Append growth without resetting the list: bottom-aligned
+                // readers keep the oracle's follow-tail behavior, while a
+                // reader who scrolled away keeps their logical anchor instead
+                // of being yanked to the tail on every completed row. Shrinks
+                // are session/window identity changes here, so those reset.
+                let old_count = self.transcript_list.item_count();
+                if row_count > old_count {
+                    self.transcript_list
+                        .splice(old_count..old_count, row_count - old_count);
+                } else {
+                    self.transcript_list.reset(row_count);
+                }
             }
             let detailed_usage = self
                 .setting("ui-chat", "performanceUsage")
