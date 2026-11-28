@@ -65,18 +65,26 @@ impl RemoteEndpoint for GatewayEndpoint {
             Interactions::Answer,
             CancelToken::new(),
         );
-        self.gateway
+        match self
+            .gateway
             .invoke_carrier(self.endpoint, &payload, peer, signal)
             .await
-            .map(|result| match result {
-                CarrierUnaryResult::Value(value) => Some(value),
-                CarrierUnaryResult::Absent => None,
-            })
-            .map_err(|failure| RemoteFailure {
+        {
+            Ok(CarrierUnaryResult::Value { value, attachments }) if attachments.is_empty() => {
+                Ok(Some(value))
+            }
+            Ok(CarrierUnaryResult::Value { .. }) => Err(RemoteFailure {
+                code: "gateway/internal".into(),
+                message: "binary Remote results require a byte-capable carrier".into(),
+                details: Default::default(),
+            }),
+            Ok(CarrierUnaryResult::Absent) => Ok(None),
+            Err(failure) => Err(RemoteFailure {
                 code: failure.code,
                 message: failure.message,
                 details: failure.details,
-            })
+            }),
+        }
     }
 }
 
@@ -146,6 +154,7 @@ fn register(
 pub async fn install_desktop_remote(
     router: &mut RpcRouter,
     state_root: &Path,
+    settings_root: &Path,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
     let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
         .await
@@ -202,6 +211,7 @@ pub async fn install_desktop_remote(
         register(router, endpoint, target)?;
     }
 
+    let _ = settings_root;
     Ok(gateway)
 }
 
@@ -299,7 +309,7 @@ mod tests {
     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path())
+        let gateway = install_desktop_remote(&mut router, root.path(), root.path())
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
@@ -415,7 +425,7 @@ mod tests {
     async fn desktop_remote_accepts_remote_mux_websocket_upgrade() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path())
+        let gateway = install_desktop_remote(&mut router, root.path(), root.path())
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));

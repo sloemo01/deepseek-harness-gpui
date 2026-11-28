@@ -38,6 +38,7 @@ members = [
     "crates/bundle/web-app",
     "crates/client/config",
     "crates/client/connection",
+    "crates/client/connection-trust",
     "crates/client/file-upload",
     "crates/client/hmr",
     "crates/client/locale",

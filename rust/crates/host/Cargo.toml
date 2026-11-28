@@ -9,15 +9,20 @@ publish = false
 default = ["server"]
 # The HTTP Host. Without it the crate carries only the shell-side lifecycle:
 # control protocol, child supervision, and shutdown escalation.
-server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:tokio-tungstenite", "dep:dsh-core", "dep:dsh-api-gateway", "dep:tokio-rustls", "dep:rustls-pemfile", "dep:hyper", "dep:hyper-util"]
+server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:tokio-tungstenite", "dep:dsh-core", "dep:dsh-api-gateway", "dep:dsh-client-connection-trust", "dep:futures", "dep:rustls", "dep:rustls-pemfile", "dep:tokio-rustls", "dep:hyper", "dep:hyper-util"]
 
 [dependencies]
 dsh-prelude = { path = "../prelude" }
 dsh-util-byte-queue = { path = "../util/byte-queue" }
 dsh-core = { path = "../core", optional = true }
 dsh-api-gateway = { path = "../api/gateway", optional = true }
+dsh-client-connection-trust = { path = "../client/connection-trust", optional = true }
 axum = { workspace = true, optional = true, features = ["ws"] }
+futures = { workspace = true, optional = true }
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "logging", "std", "tls12"] }
+rustls-pemfile = { version = "2.2", optional = true }
 tokio = { workspace = true }
+tokio-rustls = { version = "0.26", optional = true, default-features = false, features = ["ring", "logging", "tls12"] }
 tower = { workspace = true, optional = true }
 tower-http = { workspace = true, optional = true }
 tokio-tungstenite = { workspace = true, optional = true }
@@ -25,12 +30,9 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
-futures = { workspace = true }
 base64 = "0.22"
 getrandom = "0.4"
 url = "2.5"
-tokio-rustls = { version = "0.26", optional = true }
-rustls-pemfile = { version = "2", optional = true }
 hyper = { version = "1", optional = true }
 hyper-util = { version = "0.1", optional = true, features = ["server-auto", "tokio"] }
 

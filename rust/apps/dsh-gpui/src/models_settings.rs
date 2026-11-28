@@ -47,8 +47,8 @@ struct NativeHost {
 }
 
 impl NativeHost {
-    async fn rpc(&self, method: &'static str, args: Vec<Value>) -> Result<Value, HostRpcError> {
-        self.bridge.rpc_local(method, args).await
+    async fn rpc(&self, method: &'static str, args: Value) -> Result<Value, HostRpcError> {
+        self.bridge.rpc_local_object(method, args).await
     }
 }
 
@@ -668,7 +668,7 @@ impl CustomProviderHost for NativeCustomProviderHost {
             match host
                 .rpc(
                     "settings/mutate",
-                    vec![json!(namespace), ops, json!(revision)],
+                    crate::settings_mutate_args(&namespace, ops, Some(revision)),
                 )
                 .await
             {
@@ -686,10 +686,13 @@ impl CustomProviderHost for NativeCustomProviderHost {
     ) -> deepseek_editor::ModelsReply<Result<(), String>> {
         let host = self.host.clone();
         Box::pin(async move {
-            host.rpc("credentials/set", vec![json!(reference), json!(value)])
-                .await
-                .map(|_| ())
-                .map_err(|error| error.message)
+            host.rpc(
+                "credentials/set",
+                json!({ "ref": reference, "value": value }),
+            )
+            .await
+            .map(|_| ())
+            .map_err(|error| error.message)
         })
     }
 
@@ -710,7 +713,7 @@ impl CustomProviderHost for NativeCustomProviderHost {
             let value = host
                 .rpc(
                     "llm/discoverModels",
-                    vec![json!(namespace), Value::Object(body)],
+                    json!({ "settingsNs": namespace, "request": Value::Object(body) }),
                 )
                 .await
                 .map_err(|error| error.message)?;
@@ -745,10 +748,10 @@ impl model_list::ModelListHost for NativeModelListHost {
             let value = match host
                 .rpc(
                     "llm/discoverModels",
-                    vec![
-                        json!(settings_ns),
-                        dsh_ui_prelude::serde_json::to_value(request).unwrap_or(Value::Null),
-                    ],
+                    json!({
+                        "settingsNs": settings_ns,
+                        "request": dsh_ui_prelude::serde_json::to_value(request).unwrap_or(Value::Null),
+                    }),
                 )
                 .await
             {
@@ -782,19 +785,19 @@ impl model_list::ModelListHost for NativeModelListHost {
 
 async fn load_models_state(host: NativeHost) -> Result<projection::ModelsSettingsState, String> {
     let registered_value = host
-        .rpc("llm/listProviders", Vec::new())
+        .rpc("llm/listProviders", json!({}))
         .await
         .map_err(|error| error.message)?;
     let declared_value = host
-        .rpc("llm/listConfigurableProviders", Vec::new())
+        .rpc("llm/listConfigurableProviders", json!({}))
         .await
         .map_err(|error| error.message)?;
     let settings_value = host
-        .rpc("settings/describe", Vec::new())
+        .rpc("settings/describe", json!({}))
         .await
         .map_err(|error| error.message)?;
     let catalog_value = host
-        .rpc("session/modelCatalog", Vec::new())
+        .rpc("session/modelCatalog", json!({}))
         .await
         .unwrap_or(Value::Null);
 
@@ -897,7 +900,10 @@ async fn load_models_state(host: NativeHost) -> Result<projection::ModelsSetting
     let mut credential_error = None;
     let mut credentials = HashMap::new();
     for batch in refs.chunks(64) {
-        match host.rpc("credentials/describe", vec![json!(batch)]).await {
+        match host
+            .rpc("credentials/describe", json!({ "refs": batch }))
+            .await
+        {
             Ok(value) => match dsh_ui_prelude::serde_json::from_value::<
                 HashMap<String, CredentialInfo>,
             >(value)
@@ -1547,15 +1553,17 @@ impl NativeProviderEditor {
         cx.spawn(async move |view, cx| {
             let mut failure = None;
             if let Some(reference) = key_removal.clone() {
-                if let Err(error) = host.rpc("credentials/unset", vec![json!(reference)]).await {
+                if let Err(error) = host
+                    .rpc("credentials/unset", json!({ "ref": reference }))
+                    .await
+                {
                     failure = Some(error.message);
                 }
             }
             let mut written_view = None;
             if failure.is_none() && !ops.is_empty() {
                 let wire_ops = dsh_ui_prelude::serde_json::to_value(&ops).unwrap_or(Value::Null);
-                let mut args = vec![json!(ns.clone()), wire_ops];
-                args.push(json!(expected_revision));
+                let args = crate::settings_mutate_args(&ns, wire_ops, Some(expected_revision));
                 match host.rpc("settings/mutate", args).await {
                     Ok(value) => {
                         match dsh_ui_prelude::serde_json::from_value::<SettingsNamespaceView>(value)
@@ -1587,7 +1595,7 @@ impl NativeProviderEditor {
                 if let Err(error) = host
                     .rpc(
                         "credentials/set",
-                        vec![json!(key_ref_for_write), json!(key_value)],
+                        json!({ "ref": key_ref_for_write, "value": key_value }),
                     )
                     .await
                 {
@@ -2313,14 +2321,20 @@ impl NativeModelsSection {
         cx.spawn(async move |view, cx| {
             let mut failure = None;
             if let Some(reference) = target.credential_ref.clone() {
-                if let Err(error) = host.rpc("credentials/unset", vec![json!(reference)]).await {
+                if let Err(error) = host
+                    .rpc("credentials/unset", json!({ "ref": reference }))
+                    .await
+                {
                     failure = Some(error.message);
                 }
             }
             if failure.is_none() {
                 let ops = json!([{ "op": "unset", "path": target.settings_path }]);
                 if let Err(error) = host
-                    .rpc("settings/mutate", vec![json!(target.settings_ns), ops])
+                    .rpc(
+                        "settings/mutate",
+                        crate::settings_mutate_args(&target.settings_ns, ops, None),
+                    )
                     .await
                 {
                     failure = Some(error.message);

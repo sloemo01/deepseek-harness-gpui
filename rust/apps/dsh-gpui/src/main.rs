@@ -77,7 +77,9 @@ use dsh_client_ui_chat::units::u115a::compaction::{
 };
 use dsh_client_ui_chat::units::u115a::format::format_run_duration;
 use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
-use dsh_client_ui_chat::units::u115a::settings::PerformanceUsageMode;
+use dsh_client_ui_chat::units::u115a::settings::{
+    CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
+};
 use dsh_client_ui_chat::units::u115a::stats_pills::{
     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
@@ -92,6 +94,9 @@ use dsh_client_ui_chat::units::u115a::transcript::{
 };
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+    TranscriptPreferenceSelection, TranscriptViewRowView,
+};
 use dsh_client_ui_chat::units::u120a::{
     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
 };
@@ -631,15 +636,14 @@ impl ChatRuntime {
         self.pending_central_events.take()
     }
 
-    fn send_text(
+    fn begin_text_submission(
         &mut self,
         text: String,
         preferred_busy_enter: InputSubmitMode,
-        cx: &mut Context<Self>,
-    ) {
+    ) -> Option<ComposerPromptSubmission> {
         let Some(session) = self.session.clone() else {
             self.error = Some("Host session is not connected".into());
-            return;
+            return None;
         };
         let running = session.snapshot().running;
         let mode = if running && preferred_busy_enter == InputSubmitMode::Steer {
@@ -654,37 +658,42 @@ impl ChatRuntime {
             on_accept: None,
             on_retire: None,
         });
-        let Some(runtime) = self.host_runtime.clone() else {
-            submission.abandon();
-            self.error = Some("Host session runtime is unavailable".into());
-            return;
-        };
-        let request_id = submission.request_id.clone();
-        let prompt = runtime.spawn(async move {
-            session
-                .prompt(
-                    vec![api::PromptContentPart::Text { text }],
-                    mode,
-                    None,
-                    Some(request_id),
-                )
-                .await
-        });
-        cx.spawn(async move |entity, cx| {
-            let error = match prompt.await {
-                Ok(Ok(_)) => None,
-                Ok(Err(error)) => Some(format!("{}: {}", error.code, error.message)),
-                Err(error) => Some(format!("prompt task failed: {error}")),
-            };
-            if let Some(error) = error {
-                let _ = entity.update(cx, |runtime, cx| {
-                    runtime.error = Some(error);
-                    cx.notify();
-                });
-            }
+        Some(ComposerPromptSubmission {
+            session,
+            request_id: submission.request_id,
+            generation: self.session_generation,
+            mode,
+            text,
         })
-        .detach();
     }
+}
+
+/// Identity and content for one composer prompt whose local echo has been
+/// registered but whose Host admission round-trip has not completed yet.
+struct ComposerPromptSubmission {
+    session: Arc<api::Session>,
+    request_id: api::SessionRequestId,
+    generation: u64,
+    mode: PromptMode,
+    text: String,
+}
+
+/// Admit one registered composer echo through the same Session object operation
+/// as the browser oracle: local echo first, Host prompt round-trip second.
+async fn submit_composer_prompt(
+    submission: &ComposerPromptSubmission,
+) -> api::RemoteResult<api::SessionPromptValue> {
+    submission
+        .session
+        .prompt(
+            vec![api::PromptContentPart::Text {
+                text: submission.text.clone(),
+            }],
+            submission.mode,
+            None,
+            Some(submission.request_id.clone()),
+        )
+        .await
 }
 
 fn install_session_runtime(
@@ -1739,13 +1748,42 @@ fn parse_permission_catalog(value: Value) -> Result<permission_domain::Catalog, 
     Ok(catalog)
 }
 
-fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
-    let ops = json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]);
-    let mut args = json!({ "ns": "permission", "ops": ops });
-    if let Some(revision) = mutation.settings_revision {
+/// Generated `settings/mutate` arguments. Optional revisions are absent from
+/// the object, matching the oracle's `undefined` wire semantics exactly.
+pub(crate) fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
+    let mut args = json!({ "ns": ns, "ops": ops });
+    if let Some(revision) = expected_revision {
         args["expectedRevision"] = json!(revision);
     }
     args
+}
+
+fn settings_described_value_at_path<'a>(
+    description: &'a Value,
+    namespace: &str,
+    path: &str,
+) -> Option<&'a Value> {
+    let mut current = description
+        .get("namespaces")
+        .and_then(Value::as_array)
+        .and_then(|namespaces| {
+            namespaces
+                .iter()
+                .find(|row| row.get("ns").and_then(Value::as_str) == Some(namespace))
+        })
+        .and_then(|row| row.get("value"))?;
+    for segment in path.split('.').filter(|segment| !segment.is_empty()) {
+        current = current.get(segment)?;
+    }
+    Some(current)
+}
+
+fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
+    settings_mutate_args(
+        "permission",
+        json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]),
+        mutation.settings_revision,
+    )
 }
 
 async fn permission_event_generation(
@@ -1968,8 +2006,7 @@ async fn host_rpc(
 }
 
 /// Invoke a generated Remote endpoint with its required plain-object argument map.
-/// Account methods follow the public gateway contract rather than the legacy
-/// positional compatibility shape still used by older shell settings calls.
+/// Positional arrays are retained only for legacy non-settings compatibility callers.
 async fn host_rpc_named(
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
@@ -2235,14 +2272,24 @@ impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
                 .collect::<Vec<_>>();
             let ops = json!([{ "op": "set", "path": segments, "value": version }]);
             let result = bridge
-                .rpc_local_object("settings/mutate", json!({ "ns": namespace, "ops": ops }))
+                .rpc_local_object(
+                    "settings/mutate",
+                    settings_mutate_args(&namespace, ops, None),
+                )
                 .await;
-            let Ok(value) = result else {
+            if result.is_err() {
+                return false;
+            }
+            // The trait contract requires a recovery read: the mutation reply
+            // alone is not proof of the durable value a concurrent writer may
+            // have left behind.
+            let Ok(description) = bridge
+                .rpc_local_object("settings/describe", json!({}))
+                .await
+            else {
                 return false;
             };
-            value
-                .get("value")
-                .and_then(|section| section.get(&path))
+            settings_described_value_at_path(&description, &namespace, &path)
                 .and_then(Value::as_str)
                 == Some(version.as_str())
         })
@@ -2273,7 +2320,10 @@ impl CredentialOnboardingHost for NativeCredentialOnboardingHost {
         let bridge = self.bridge.clone();
         Box::pin(async move {
             bridge
-                .rpc_local("credentials/set", vec![json!(reference), json!(value)])
+                .rpc_local_object(
+                    "credentials/set",
+                    json!({ "ref": reference, "value": value }),
+                )
                 .await
                 .map(|_| ())
                 .map_err(|error| error.message)
@@ -2284,7 +2334,7 @@ impl CredentialOnboardingHost for NativeCredentialOnboardingHost {
         let bridge = self.bridge.clone();
         Box::pin(async move {
             bridge
-                .rpc_local("credentials/unset", vec![json!(reference)])
+                .rpc_local_object("credentials/unset", json!({ "ref": reference }))
                 .await
                 .map(|_| ())
                 .map_err(|error| error.message)
@@ -2373,6 +2423,8 @@ struct HarnessShell {
     settings_writable: bool,
     settings_error: Option<String>,
     language_menu_open: bool,
+    preference_menu_open: Option<String>,
+    transcript_preferences: Entity<TranscriptViewRowView>,
     theme_runtime: Arc<ThemeRuntime>,
     appearance_row: Entity<ThemeAppearanceRow>,
     font_settings_group: Entity<FontSettingsGroup>,
@@ -3395,6 +3447,29 @@ impl HarnessShell {
         let font_events = cx.observe(&font_settings_group, |this, _, cx| {
             this.theme_rows_changed(cx);
         });
+        let transcript_bridge = host_bridge.clone();
+        let transcript_events = host_events.clone();
+        let transcript_preferences = cx.new(|_| {
+            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+                let (key, value) = match selection {
+                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+                        ("collapseTiming", timing.as_str())
+                    }
+                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+                        ("foldedReplies", replies.as_str())
+                    }
+                };
+                transcript_bridge.spawn_rpc(
+                    "settings/mutate",
+                    vec![
+                        json!("ui-chat"),
+                        json!([{ "op": "set", "path": [key], "value": value }]),
+                    ],
+                    transcript_events.clone(),
+                );
+            }))
+        });
         let theme_snapshot = theme_runtime.snapshot();
         let default_text_family = cx.theme().typography.text_family.to_string();
         let default_code_family = cx.theme().typography.code_family.to_string();
@@ -3469,6 +3544,8 @@ impl HarnessShell {
                 slots.borrow_mut().channel = Some(state);
             }))
         };
+        let mut terminal_sidebar = SidebarRightController::new("gpui-local");
+        terminal_sidebar.hide();
         let mut this = Self {
             agent_presets: None,
             sidebar_open,
@@ -3514,6 +3591,8 @@ impl HarnessShell {
             settings_writable: false,
             settings_error: None,
             language_menu_open: false,
+            preference_menu_open: None,
+            transcript_preferences,
             theme_runtime,
             appearance_row,
             font_settings_group,
@@ -3610,7 +3689,7 @@ impl HarnessShell {
             toggle_focus: cx.focus_handle().tab_index(1).tab_stop(true),
             new_session_focus: cx.focus_handle().tab_index(2).tab_stop(true),
             terminal_focus: cx.focus_handle().tab_index(4).tab_stop(true),
-            terminal_sidebar: SidebarRightController::new("gpui-local"),
+            terminal_sidebar,
             terminals: None,
             terminal_views: HashMap::new(),
             terminal_presentations: HashMap::new(),
@@ -3906,13 +3985,14 @@ impl HarnessShell {
         }
         self.settings_values.insert(ns, value);
         self.project_permission_picker(cx);
+        self.sync_chat_preference_rows(cx);
     }
 
     fn spawn_permission_read(&mut self, read: permission_domain::Read, cx: &mut Context<Self>) {
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
             let result = bridge
-                .rpc_local("permissionPresets/catalog", Vec::new())
+                .rpc_local_object("permissionPresets/catalog", json!({}))
                 .await
                 .map_err(|error| {
                     HarnessShell::bounded_text(
@@ -4568,6 +4648,7 @@ impl HarnessShell {
                 dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
             );
         }
+        self.sync_chat_preference_rows(cx);
     }
 
     fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
@@ -4603,6 +4684,35 @@ impl HarnessShell {
         }
     }
 
+    /// Mirror the Chat-owned General settings rows from the authoritative Host
+    /// section. GPUI is the desktop composition, so an absent transcript-mode
+    /// preference uses Standard rather than the Web client's Detailed default.
+    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+        let mode = TranscriptViewMode::parse_saved(
+            self.setting("ui-chat", "transcriptView")
+                .and_then(Value::as_str),
+            TranscriptViewMode::Standard,
+        );
+        let timing = self
+            .setting("ui-chat", "collapseTiming")
+            .and_then(Value::as_str)
+            .and_then(CollapseTiming::parse)
+            .unwrap_or_default();
+        let replies = self
+            .setting("ui-chat", "foldedReplies")
+            .and_then(Value::as_str)
+            .and_then(FoldedReplies::parse)
+            .unwrap_or_default();
+        let width = self.last_viewport;
+        self.transcript_preferences.update(cx, |row, cx| {
+            row.mode = mode;
+            row.collapse_timing = timing;
+            row.folded_replies = replies;
+            row.width = width;
+            cx.notify();
+        });
+    }
+
     fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
         self.persist_settings_ops(
             ns,
@@ -4619,10 +4729,7 @@ impl HarnessShell {
             .get(ns)
             .and_then(|namespace| namespace.get("revision"))
             .and_then(Value::as_u64);
-        let mut args = json!({ "ns": ns, "ops": Value::Array(ops) });
-        if let Some(revision) = revision {
-            args["expectedRevision"] = json!(revision);
-        }
+        let args = settings_mutate_args(ns, Value::Array(ops), revision);
         self.host_bridge
             .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
     }
@@ -5588,14 +5695,14 @@ impl HarnessShell {
         match section {
             "account" => self.refresh_account_data(cx),
             "models" => self.ensure_models_loaded(cx),
-            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc(
+            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
                 "agentPresets/list",
-                Vec::new(),
+                json!({}),
                 self.host_events.clone(),
             ),
-            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc(
+            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc_named(
                 "pluginManager/listBundles",
-                Vec::new(),
+                json!({}),
                 self.host_events.clone(),
             ),
             _ => {}
@@ -5963,9 +6070,9 @@ impl HarnessShell {
             }
             G::OpenSettingsDocument => {
                 if self.settings_document.begin_open() {
-                    self.host_bridge.spawn_rpc(
+                    self.host_bridge.spawn_rpc_named(
                         "settings/openSettingsDocument",
-                        Vec::new(),
+                        json!({}),
                         self.host_events.clone(),
                     );
                 }
@@ -8345,9 +8452,27 @@ impl HarnessShell {
             return;
         }
         let preferred_busy_enter = self.busy_enter_mode();
-        self.runtime.update(cx, |runtime, cx| {
-            runtime.send_text(body, preferred_busy_enter, cx)
+        let submission = self.runtime.update(cx, |runtime, _| {
+            runtime.begin_text_submission(body, preferred_busy_enter)
         });
+        let Some(submission) = submission else {
+            cx.notify();
+            return;
+        };
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            let generation = submission.generation;
+            let result = submit_composer_prompt(&submission).await;
+            if let Err(error) = result {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    if runtime.owns_session_generation(generation) {
+                        runtime.error = Some(error.to_string());
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
         cx.notify();
     }
 
@@ -10323,6 +10448,141 @@ impl HarnessShell {
         row
     }
 
+    /// Chat preference selector row shared by link opening and performance
+    /// detail. The menu and row geometry follow the oracle PreferenceRow:
+    /// 16px vertical padding, a bottom hairline, a 36px selector pill, and a
+    /// check-marked menu. Writes go directly through settings/mutate.
+    fn chat_preference_menu_row(
+        &mut self,
+        id: &'static str,
+        title: String,
+        description: String,
+        selected: String,
+        options: Vec<(String, String)>,
+        ns: &'static str,
+        key: &'static str,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let p = cx.theme().palette;
+        let open = self.preference_menu_open.as_deref() == Some(id);
+        let selected_value = selected.clone();
+        let mut selector = div().relative().flex_none().child(
+            div()
+                .id(SharedString::from(format!("{id}-selector")))
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .h(px(36.0))
+                .px(px(14.0))
+                .rounded(px(radius::MD))
+                .bg(p.alias_bg_module_platform)
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .cursor_pointer()
+                .text_size(px(14.0))
+                .line_height(px(22.0))
+                .text_color(p.alias_label_primary)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.preference_menu_open = if this.preference_menu_open.as_deref() == Some(id)
+                    {
+                        None
+                    } else {
+                        Some(id.to_owned())
+                    };
+                    cx.notify();
+                }))
+                .child(selected)
+                .child(
+                    icon("chevron-down-outline")
+                        .size(16.0)
+                        .color(p.alias_label_primary),
+                ),
+        );
+        if open {
+            let mut menu_items = div().flex().flex_col();
+            for (value, label) in options {
+                let is_selected = value == selected_value;
+                let write_value = value.clone();
+                menu_items = menu_items.child(
+                    div()
+                        .id(SharedString::from(format!("{id}-option-{value}")))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(16.0))
+                        .h(px(34.0))
+                        .px(px(8.0))
+                        .rounded(px(radius::MD))
+                        .cursor_pointer()
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_primary)
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.preference_menu_open = None;
+                            this.persist_setting(ns, key, json!(write_value.clone()));
+                            cx.notify();
+                        }))
+                        .child(label)
+                        .child(div().w(px(16.0)).when(is_selected, |check| {
+                            check.child(
+                                icon("check-outline")
+                                    .size(16.0)
+                                    .color(p.alias_label_secondary),
+                            )
+                        })),
+                );
+            }
+            selector = selector.child(
+                div()
+                    .id(SharedString::from(format!("{id}-menu")))
+                    .absolute()
+                    .top(px(40.0))
+                    .right(px(0.0))
+                    .min_w(px(144.0))
+                    .p(px(4.0))
+                    .rounded(px(radius::LG))
+                    .bg(p.specific_menu)
+                    .shadow(cx.theme().elevation_panel(p.alias_border_l1))
+                    .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                        this.preference_menu_open = None;
+                        cx.notify();
+                    }))
+                    .child(menu_items),
+            );
+        }
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .py(px(16.0))
+            .border_b(px(0.5))
+            .border_color(p.alias_border_l2)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .pr(px(48.0))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .line_height(px(22.0))
+                            .text_color(p.alias_label_primary)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(description),
+                    ),
+            )
+            .child(selector)
+    }
+
     fn settings_button(
         &self,
         id: &'static str,
@@ -11045,7 +11305,8 @@ impl HarnessShell {
                 cx,
             ))
             .child(self.appearance_row.clone())
-            .child(self.font_settings_group.clone());
+            .child(self.font_settings_group.clone())
+            .child(self.transcript_preferences.clone());
 
         let dev_title = settings_shell::copy(locale, "developerTools.title");
         let dev_description = settings_shell::copy(locale, "developerTools.description");
@@ -11111,6 +11372,59 @@ impl HarnessShell {
             });
         }
         col = col.child(shortcut_row);
+
+        // Oracle order 17: Chat HTTP(S) links. This native composition always
+        // has its built-in browser surface, matching the oracle availability test.
+        let link_opening = self
+            .setting("ui-chat", "linkOpening")
+            .and_then(Value::as_str)
+            .and_then(LinkOpening::parse)
+            .unwrap_or_default();
+        let link_label = |mode: LinkOpening| match mode {
+            LinkOpening::Sidebar => "settings.links.sidebar",
+            LinkOpening::NewTab => "settings.links.newTab",
+        };
+        let link_options = LinkOpening::ALL
+            .iter()
+            .map(|mode| (mode.as_str().to_owned(), chat_t(locale, link_label(*mode))))
+            .collect();
+        col = col.child(self.chat_preference_menu_row(
+            "link-opening",
+            chat_t(locale, "settings.links.title"),
+            chat_t(locale, "settings.links.description"),
+            chat_t(locale, link_label(link_opening)),
+            link_options,
+            "ui-chat",
+            "linkOpening",
+            cx,
+        ));
+
+        // Oracle order 30: performance and usage detail. The same accepted
+        // value already drives composer pills and turn-tail usage rendering.
+        let performance_mode = self.performance_usage_mode();
+        let performance_label = |mode: PerformanceUsageMode| match mode {
+            PerformanceUsageMode::Compact => "settings.performance.compact",
+            PerformanceUsageMode::Detailed => "settings.performance.detailed",
+        };
+        let performance_options = PerformanceUsageMode::ALL
+            .iter()
+            .map(|mode| {
+                (
+                    mode.as_str().to_owned(),
+                    chat_t(locale, performance_label(*mode)),
+                )
+            })
+            .collect();
+        col = col.child(self.chat_preference_menu_row(
+            "performance-usage",
+            chat_t(locale, "settings.performance.title"),
+            chat_t(locale, "settings.performance.description"),
+            chat_t(locale, performance_label(performance_mode)),
+            performance_options,
+            "ui-chat",
+            "performanceUsage",
+            cx,
+        ));
 
         let permission_unavailable =
             self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
@@ -13392,12 +13706,52 @@ mod permission_settings_tests {
             preset: "danger-full-access".into(),
             settings_revision: Some(17),
         });
-        assert_eq!(args[0], json!("permission"));
         assert_eq!(
-            args[1],
-            json!([{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }])
+            args,
+            json!({
+                "ns": "permission",
+                "ops": [{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }],
+                "expectedRevision": 17,
+            })
         );
-        assert_eq!(args[2], json!(17));
+        assert!(
+            !settings_mutate_args("permission", json!([]), None)
+                .as_object()
+                .unwrap()
+                .contains_key("expectedRevision")
+        );
+    }
+
+    #[test]
+    fn recovered_describe_read_requires_exact_durable_welcome_version() {
+        let mut description = json!({
+            "writable": true,
+            "hasDocument": true,
+            "namespaces": [{
+                "ns": "ui-settings-general",
+                "value": { "welcomeNoticeVersion": "2026-09-28.1" },
+                "revision": 3,
+            }],
+        });
+        assert_eq!(
+            settings_described_value_at_path(
+                &description,
+                "ui-settings-general",
+                "welcomeNoticeVersion",
+            )
+            .and_then(Value::as_str),
+            Some("2026-09-28.1")
+        );
+        description["namespaces"][0]["value"]["welcomeNoticeVersion"] = json!("stale");
+        assert!(
+            settings_described_value_at_path(
+                &description,
+                "ui-settings-general",
+                "welcomeNoticeVersion",
+            )
+            .and_then(Value::as_str)
+                != Some("2026-09-28.1")
+        );
     }
 }
 
@@ -13692,5 +14046,209 @@ mod tests {
                 path: "/current-cwd".to_owned(),
             }
         );
+    }
+
+    fn unsupported_remote<T>() -> api::RemoteResult<T> {
+        Err(api::RemoteFailure::internal("unsupported test remote"))
+    }
+
+    #[derive(Default)]
+    struct RecordingSessionNamespace {
+        prompt: std::sync::Mutex<Option<api::SessionPromptRequest>>,
+    }
+
+    #[async_trait]
+    impl api::SessionNamespace for RecordingSessionNamespace {
+        async fn prompt(
+            &self,
+            request: api::SessionPromptRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<api::SessionPromptValue> {
+            *self.prompt.lock().expect("prompt lock poisoned") = Some(request);
+            Ok(api::SessionPromptValue { accepted: true })
+        }
+
+        async fn attachment(
+            &self,
+            _request: api::SessionAttachmentRequest,
+        ) -> api::RemoteResult<api::SessionAttachmentValue> {
+            unsupported_remote()
+        }
+
+        async fn update_queue(
+            &self,
+            _request: api::SessionUpdateQueueRequest,
+        ) -> api::RemoteResult<api::SessionUpdateQueueValue> {
+            unsupported_remote()
+        }
+
+        async fn cancel(
+            &self,
+            _request: api::SessionCancelRequest,
+        ) -> api::RemoteResult<api::SessionCancelValue> {
+            unsupported_remote()
+        }
+
+        async fn rename(
+            &self,
+            _request: api::SessionRenameRequest,
+        ) -> api::RemoteResult<api::SessionRenameValue> {
+            unsupported_remote()
+        }
+
+        async fn list(
+            &self,
+            _request: api::SessionListRequest,
+        ) -> api::RemoteResult<api::SessionListValue> {
+            unsupported_remote()
+        }
+
+        async fn search(
+            &self,
+            _request: api::SessionSearchRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<api::SessionSearchValue> {
+            unsupported_remote()
+        }
+
+        async fn create(
+            &self,
+            _request: api::SessionCreateRequest,
+        ) -> api::RemoteResult<api::SessionCreateValue> {
+            unsupported_remote()
+        }
+
+        async fn fork(
+            &self,
+            _request: api::SessionForkRequest,
+        ) -> api::RemoteResult<api::SessionForkValue> {
+            unsupported_remote()
+        }
+
+        async fn projections(
+            &self,
+            _request: api::SessionProjectionsRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<Option<api::SessionProjectionsValue>> {
+            unsupported_remote()
+        }
+    }
+
+    struct UnusedSubagents;
+
+    #[async_trait]
+    impl api::SubagentsNamespace for UnusedSubagents {
+        async fn prompt(
+            &self,
+            _request: api::remote::SubagentPromptRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        async fn interrupt_by_user(
+            &self,
+            _child_session_id: api::SessionId,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+    }
+
+    struct UnusedCommands;
+
+    #[async_trait]
+    impl api::CommandsNamespace for UnusedCommands {
+        async fn execute(
+            &self,
+            _session_id: api::SessionId,
+            _line: String,
+            _args: Vec<Value>,
+        ) -> api::RemoteResult<Option<Value>> {
+            unsupported_remote()
+        }
+    }
+
+    struct UnusedEventStream;
+
+    #[async_trait]
+    impl api::SessionEventStream for UnusedEventStream {
+        async fn open(&self, _options: api::remote::SessionPageOptions) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        async fn prepend(
+            &self,
+            _options: api::remote::SessionPrependOptions,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        fn buffer_older(
+            &self,
+            _entries: Vec<api::SessionEventLikeEntry>,
+            _first_seq: i64,
+            _has_more: bool,
+        ) {
+        }
+
+        fn restart(&self) {}
+
+        async fn dispose(&self) {}
+    }
+
+    struct UnusedEventStreams;
+
+    impl api::SessionEventStreamFactory for UnusedEventStreams {
+        fn create(
+            &self,
+            _address: api::SessionAddress,
+            _publish: api::remote::JournalListener,
+            _failed: api::remote::StreamFailureListener,
+        ) -> Arc<dyn api::SessionEventStream> {
+            Arc::new(UnusedEventStream)
+        }
+    }
+
+    #[tokio::test]
+    async fn composer_prompt_admission_sends_registered_echo_identity_and_text() {
+        let namespace = Arc::new(RecordingSessionNamespace::default());
+        let session = api::Session::new(
+            api::SessionId::new("session-a"),
+            api::SessionRemotes {
+                session: namespace.clone(),
+                subagents: Arc::new(UnusedSubagents),
+                commands: Arc::new(UnusedCommands),
+                event_streams: Arc::new(UnusedEventStreams),
+            },
+            api::SessionOptions::default(),
+        );
+        let mut runtime = ChatRuntime::default();
+        runtime.session = Some(session.clone());
+        runtime.session_generation = 1;
+        let submission = runtime
+            .begin_text_submission("hello host".to_owned(), InputSubmitMode::Queue)
+            .expect("connected runtime accepts a composer submission");
+
+        let result = submit_composer_prompt(&submission)
+            .await
+            .expect("composer prompt admission succeeds");
+
+        assert!(result.accepted);
+        let request = namespace
+            .prompt
+            .lock()
+            .expect("prompt lock poisoned")
+            .clone()
+            .expect("Session prompt reached the remote namespace");
+        assert_eq!(request.request_id, submission.request_id);
+        assert_eq!(request.session_id, api::SessionId::new("session-a"));
+        assert_eq!(request.mode, PromptMode::Queue);
+        assert_eq!(
+            request.content,
+            vec![api::PromptContentPart::Text {
+                text: "hello host".to_owned()
+            }]
+        );
+        assert!(session.snapshot().prompt_attempted);
     }
 }

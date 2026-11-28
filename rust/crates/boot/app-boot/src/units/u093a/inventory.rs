@@ -96,10 +96,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-client-connection",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-client-file-upload",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
@@ -109,10 +105,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-client-locale",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-client-modules",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
@@ -492,14 +484,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "host integration compatibility admission pending its owning migration unit",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-host-product-telemetry-otel",
-        reason: "host integration compatibility admission pending its owning migration unit",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-host-webserver",
-        reason: "host integration compatibility admission pending its owning migration unit",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-jobs-local",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
@@ -544,23 +528,11 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-otel",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-permission-presets",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-plan-mode",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-plugin-manager",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-plugin-manager/tools",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
@@ -604,19 +576,11 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-session",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-session-log-deepseek",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-session-log-export",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-session-projection",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
@@ -664,10 +628,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-spill-local",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-spill-policy",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
@@ -697,10 +657,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-subprocess-local",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-system-prompt",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
@@ -820,10 +776,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-tools",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-typert-loader",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
@@ -841,10 +793,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-web",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-web-app",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
@@ -1027,6 +975,25 @@ mod tests {
             "@deepseek-ai/dsh-tool-cordis",
             "@deepseek-ai/dsh-agent",
             "@deepseek-ai/dsh-agent-loop",
+        ] {
+            assert!(legacy_admission(name).is_none(), "{name}");
+        }
+    }
+
+    #[test]
+    fn native_factories_are_never_legacy_admissions() {
+        let mut registry = Registry::default();
+        super::super::register_builtin_factories(&mut registry);
+        for admission in EXPLICIT_LEGACY_ADMISSIONS {
+            assert!(
+                !registry.has_native(admission.name),
+                "{} is both native and legacy-admitted",
+                admission.name
+            );
+        }
+        for name in [
+            "@deepseek-ai/dsh-plugin-manager",
+            "@deepseek-ai/dsh-plugin-manager/tools",
         ] {
             assert!(legacy_admission(name).is_none(), "{name}");
         }

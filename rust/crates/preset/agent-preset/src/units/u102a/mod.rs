@@ -411,7 +411,7 @@ mod tests {
         async fn diagnostic(&self) -> Option<String> {
             None
         }
-        async fn bind(&self, _: &Context) -> Result<()> {
+        fn bind(&self, _: &Context) -> Result<()> {
             Ok(())
         }
         async fn dispose(&self) {}

@@ -1983,6 +1983,7 @@ pub fn format_error_details(failure: &CordisErrorDetails) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::units::u095b::RecordingEventSink;
     use serde_json::json;
 
     struct TestActivation;
