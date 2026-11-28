@@ -68,8 +68,17 @@ pub trait EscapeSessionBinding: Send + Sync {
     fn running(&self, session_id: &str) -> bool;
     fn removed(&self, session_id: &str) -> bool;
     fn current_turn(&self, session_id: &str) -> Option<u64>;
-    fn subagent_continuable(&self, session_id: &str) -> bool;
+    /// Oracle eligibility exactly: `session.subagent === null ||
+    /// session.subagent.address.mode === 'continuable'` — ordinary sessions
+    /// are eligible, continuable subagents are eligible, and one-shot
+    /// subagents are excluded.
+    fn subagent_absent_or_continuable(&self, session_id: &str) -> bool;
     fn has_pending_interaction(&self, session_id: &str) -> bool;
+    /// Materialized binding identity (`generation` in `stop-shortcut.ts`):
+    /// an opaque native handle such as `Arc::as_ptr` as usize. Replacement
+    /// invalidates an earlier press; `None` means the session currently
+    /// resolves no binding, which resets the sequence instead of engaging.
+    fn binding_generation(&self, session_id: &str) -> Option<usize>;
 }
 
 pub struct EscapeShortcut {
@@ -95,15 +104,21 @@ impl EscapeShortcut {
         target: &EscapeTargetFacts,
         cancel: Arc<dyn Fn() + Send + Sync>,
     ) -> bool {
+        // The oracle resets the pending first press on EVERY ineligible
+        // input — modifier, repeat, composition, prevented, modal, terminal,
+        // approval/iframe/xterm/inert or null target — not only on eligible
+        // presses that fail the session gate.
         if !key.acceptable() {
+            self.sequence.reset();
             return false;
         }
         let Some((session_id, region)) = target.coordinates() else {
+            self.sequence.reset();
             return false;
         };
         if !self.binding.running(&session_id)
             || self.binding.removed(&session_id)
-            || !self.binding.subagent_continuable(&session_id)
+            || !self.binding.subagent_absent_or_continuable(&session_id)
             || self.binding.has_pending_interaction(&session_id)
         {
             self.sequence.reset();
@@ -113,10 +128,14 @@ impl EscapeShortcut {
             self.sequence.reset();
             return false;
         };
+        let Some(generation) = self.binding.binding_generation(&session_id) else {
+            self.sequence.reset();
+            return false;
+        };
         let target = StopTarget {
             session_id,
             turn,
-            generation: 0,
+            generation,
             region,
             cancel,
         };
@@ -149,11 +168,14 @@ mod tests {
         fn current_turn(&self, _: &str) -> Option<u64> {
             Some(9)
         }
-        fn subagent_continuable(&self, _: &str) -> bool {
+        fn subagent_absent_or_continuable(&self, _: &str) -> bool {
             true
         }
         fn has_pending_interaction(&self, _: &str) -> bool {
             false
+        }
+        fn binding_generation(&self, _: &str) -> Option<usize> {
+            Some(1)
         }
     }
 

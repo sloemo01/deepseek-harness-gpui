@@ -266,6 +266,34 @@ pub fn create_registry(
             .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));
     }
 
+    // `response.stop` (`ui-conversation/apply.ts`): the fixed stop reference
+    // is registered with the input group so the shortcut reference shows the
+    // double-Escape reservation and the composer tooltip reads its keys.
+    {
+        let stop_label_catalog = Arc::clone(&copy);
+        let command = ShortcutFixedCommand {
+            id: ShortcutCommandId::from("response.stop"),
+            label: Arc::new(move || {
+                stop_label_catalog
+                    .read()
+                    .expect("shortcut copy catalog poisoned")
+                    .lookup("conversation", "input.stop")
+                    .unwrap_or("Stop generating")
+                    .to_owned()
+            }),
+            keys: vec!["Esc".into(), "Esc".into()],
+            bindings: vec![ShortcutBinding {
+                code: "Escape".into(),
+                second_code: None,
+                modifiers: vec![],
+            }],
+            group: ShortcutFixedGroup::Input,
+        };
+        let _ = registry
+            .register_fixed(command)
+            .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));
+    }
+
     let settings_label_catalog = Arc::clone(&copy);
     let settings_defaults = SETTINGS_OPEN_COMMAND
         .defaults
