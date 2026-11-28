@@ -15,9 +15,9 @@ use dsh_core::{SessionSeq, events::Message as LoopMessage};
 use dsh_core_agent::{Agent, CancelCause, InboxTarget, UserMessage};
 use dsh_core_agent_loop::{
     AgentLoop, AssistantFrame, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
-    PreparedModel, RequestHeader, StepPosition, StepTools, StreamChunk, ToolDefinition,
-    ToolOutcome, ToolRequest, ToolResolver, ToolResult, TurnEndReason, TurnError, TurnEvent,
-    TurnInput, TurnSession,
+    PreparedModel, RequestHeader, RequestRetryPolicy, StepPosition, StepTools, StreamChunk,
+    ToolDefinition, ToolOutcome, ToolRequest, ToolResolver, ToolResult, TurnEndReason, TurnError,
+    TurnEvent, TurnInput, TurnSession,
 };
 use dsh_core_session::units::u023a::derive_messages;
 use dsh_core_tools::units::u022a::ToolRegistry;
@@ -361,6 +361,20 @@ fn event_payload(
                 None,
             )
         }
+        TurnEvent::LlmRetry(data) => (
+            "llm/retry".into(),
+            dsh_prelude::serde_json::to_value(data)
+                .map_err(|error| failure("RETRY_SERIALIZATION_FAILED", error.to_string()))?,
+            None,
+            None,
+        ),
+        TurnEvent::LlmRetryStarted(data) => (
+            "llm/retry-started".into(),
+            dsh_prelude::serde_json::to_value(data)
+                .map_err(|error| failure("RETRY_SERIALIZATION_FAILED", error.to_string()))?,
+            None,
+            None,
+        ),
         TurnEvent::ToolResult {
             position: position_value,
             call_id,
@@ -579,7 +593,10 @@ impl OpenAiCompletionsModelAdapter {
             provider: provider.into(),
             base_url: base_url.into(),
             api_key_env: api_key_env.into(),
-            retry: RetryPolicy::default(),
+            retry: RetryPolicy {
+                max_retries: 0,
+                ..RetryPolicy::default()
+            },
             read_timeout: std::time::Duration::from_secs(300),
         }
     }
@@ -595,10 +612,22 @@ impl OpenAiCompletionsModelAdapter {
 }
 
 fn provider_failure(error: &ProviderError) -> Failure {
-    let mut failure = failure(
-        format!("PROVIDER_{:?}", error.kind).to_uppercase(),
-        error.to_string(),
-    );
+    let code = match error.kind {
+        ProviderErrorKind::Configuration => "INVALID_CONFIG".to_owned(),
+        ProviderErrorKind::Auth => "AUTH".to_owned(),
+        ProviderErrorKind::Quota => "QUOTA".to_owned(),
+        ProviderErrorKind::RateLimit => "RATE_LIMIT".to_owned(),
+        ProviderErrorKind::ContextLength => "CONTEXT_WINDOW_EXCEEDED".to_owned(),
+        ProviderErrorKind::InvalidRequest => "INVALID_REQUEST".to_owned(),
+        ProviderErrorKind::Server => "SERVER".to_owned(),
+        ProviderErrorKind::Network => "TRANSPORT".to_owned(),
+        ProviderErrorKind::Timeout => "TIMEOUT".to_owned(),
+        ProviderErrorKind::Parse => "MALFORMED_RESPONSE".to_owned(),
+        ProviderErrorKind::EmptyResponse => "EMPTY_RESPONSE".to_owned(),
+        ProviderErrorKind::Cancelled => "ABORTED".to_owned(),
+        other => format!("PROVIDER_{other:?}").to_uppercase(),
+    };
+    let mut failure = failure(code, error.to_string());
     failure.provider.status = error.status;
     failure.provider.provider_retry_after_ms =
         error.retry_after.map(|delay| delay.as_millis() as u64);
@@ -636,6 +665,10 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
             route: route.clone(),
             client: Arc::new(client),
         }))
+    }
+
+    fn retry_policy(&self, provider: &str) -> Option<RequestRetryPolicy> {
+        (provider == self.provider).then(RequestRetryPolicy::default_normal)
     }
 }
 

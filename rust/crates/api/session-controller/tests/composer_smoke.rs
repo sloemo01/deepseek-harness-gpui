@@ -266,6 +266,127 @@ mod fixture_tool_turn {
         }
     }
 
+    struct RetryFixtureModel {
+        calls: Arc<AtomicUsize>,
+    }
+
+    #[async_trait]
+    impl ModelAdapter for RetryFixtureModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(RetryFixturePrepared {
+                route: route.clone(),
+                calls: self.calls.clone(),
+            }))
+        }
+
+        fn retry_policy(&self, provider: &str) -> Option<dsh_core_agent_loop::RequestRetryPolicy> {
+            (provider == "fixture").then(dsh_core_agent_loop::RequestRetryPolicy::default_normal)
+        }
+    }
+
+    struct RetryFixturePrepared {
+        route: ModelRoute,
+        calls: Arc<AtomicUsize>,
+    }
+
+    impl PreparedModel for RetryFixturePrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            let chunks = if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                vec![
+                    Err(Failure::new("RATE_LIMIT", "provider asked for a retry")),
+                    Ok(StreamChunk::TextDelta {
+                        index: 0,
+                        text: "must not survive the failed attempt".into(),
+                    }),
+                ]
+            } else {
+                vec![
+                    Ok(StreamChunk::TextDelta {
+                        index: 0,
+                        text: "recovered".into(),
+                    }),
+                    Ok(StreamChunk::Finish {
+                        reason: FinishReason::Stop,
+                        replay_state: None,
+                    }),
+                ]
+            };
+            Ok(Box::pin(stream::iter(chunks)))
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn retryable_provider_failure_is_durable_then_retried_in_the_same_step() {
+        let header = SessionHeader {
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId::from("composer-retry-fixture"),
+            created_at: 1,
+            is_seeded: false,
+            cwd: Some("/tmp".into()),
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        };
+        let session = LiveSession::new(header, Vec::new()).unwrap();
+        let registry = LiveAgentRegistry::new();
+        let agent = registry
+            .activate(
+                session,
+                AgentOptions {
+                    provider: Some("fixture".into()),
+                    model: Some("fixture-model".into()),
+                    reasoning_effort: None,
+                    max_tokens: None,
+                },
+            )
+            .unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let services = TurnCompositionServices::new(
+            Arc::new(RetryFixtureModel {
+                calls: calls.clone(),
+            }),
+            Arc::new(ToolRegistry::new()),
+        );
+        let composer = AgentTurnComposer::install(agent.clone(), services);
+        agent
+            .followup(UserMessage::new_text("retry", "test"))
+            .unwrap();
+        for _ in 0..100 {
+            if agent.events().iter().any(|event| event.kind == "turn/end") {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let kinds = agent
+            .events()
+            .into_iter()
+            .map(|event| event.kind)
+            .collect::<Vec<_>>();
+        assert!(
+            kinds.iter().any(|kind| kind == "llm/retry"),
+            "events: {kinds:?}"
+        );
+        assert!(
+            kinds.iter().any(|kind| kind == "llm/retry-started"),
+            "events: {kinds:?}"
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 2, "events: {kinds:?}");
+        assert_eq!(composer.last_error(), None);
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn canonical_tool_result_commits_and_enters_the_next_step() {
         let header = SessionHeader {
