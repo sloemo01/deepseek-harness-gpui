@@ -40,6 +40,7 @@ pub use tasks::{
     Measure, PROGRESS_STATES, PrioritizedTask, ProgressParts, measure_all, patch_tasks,
     priorities_of, prioritized_tasks, record_task_history,
 };
+#[cfg(feature = "ui")]
 pub mod schedule;
 pub mod store;
 pub mod time_scale;

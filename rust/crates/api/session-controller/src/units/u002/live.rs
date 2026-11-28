@@ -151,8 +151,21 @@ impl CommandAgentFacade for LiveAgentFacade {
         <Self as AgentFacade>::status(self)
     }
 
-    fn session_events(&self) -> Vec<SessionWireEvent> {
-        <Self as AgentFacade>::events(self)
+    fn session_event_len(&self) -> usize {
+        self.agent.session().len()
+    }
+
+    fn session_events_from(&self, offset: usize) -> Vec<SessionWireEvent> {
+        self.agent
+            .session()
+            .events_from(offset, usize::MAX)
+            .iter()
+            .map(core_event_to_wire)
+            .collect()
+    }
+
+    fn session_object_id(&self) -> u64 {
+        self.agent.session().object_id()
     }
 
     fn inherited_event_count(&self) -> usize {
@@ -558,17 +571,22 @@ impl SessionView for LiveSessionProjectionView {
     }
 
     fn event_at(&self, seq: u64) -> Option<ProjectionEvent> {
+        let offset = usize::try_from(seq).ok()?;
         self.session
-            .events()
-            .get(usize::try_from(seq).ok()?)
+            .events_from(offset, 1)
+            .first()
             .map(projection_event)
     }
 
     fn snapshot_events(&self, start: u64, end: u64) -> Vec<ProjectionEvent> {
-        let start = usize::try_from(start).unwrap_or(usize::MAX);
-        let end = usize::try_from(end).unwrap_or(usize::MAX);
-        let events = self.session.events();
-        events[start.min(events.len())..end.min(events.len())]
+        let len = self.session.len();
+        let start = usize::try_from(start).unwrap_or(usize::MAX).min(len);
+        let end = usize::try_from(end).unwrap_or(usize::MAX).min(len);
+        let count = end
+            .checked_sub(start)
+            .expect("projection event windows are half-open and ordered");
+        self.session
+            .events_from(start, count)
             .iter()
             .map(projection_event)
             .collect()

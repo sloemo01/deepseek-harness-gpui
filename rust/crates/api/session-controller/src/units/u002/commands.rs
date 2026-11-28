@@ -57,7 +57,9 @@ pub trait CommandAgentFacade: Send + Sync {
     fn id(&self) -> String;
     fn header(&self) -> SessionWireHeader;
     fn status(&self) -> String;
-    fn session_events(&self) -> Vec<SessionWireEvent>;
+    fn session_event_len(&self) -> usize;
+    fn session_events_from(&self, offset: usize) -> Vec<SessionWireEvent>;
+    fn session_object_id(&self) -> u64;
     fn inherited_event_count(&self) -> usize;
     fn current_model(&self) -> Option<ModelSelection>;
     fn select_model(&self, selection: &ModelSelection) -> Result<(), String>;
@@ -217,6 +219,25 @@ pub struct SessionCommandRuntime {
 /// Object type alias keeps the public runtime struct readable.
 pub type CommandAgentResolverObject = dyn CommandAgentResolver;
 
+/// First-insertion prompt facts cached for one exact live Session generation.
+struct PromptReceiptCacheEntry {
+    object_id: u64,
+    offset: usize,
+    messages: HashSet<String>,
+    requests: HashSet<String>,
+}
+
+impl PromptReceiptCacheEntry {
+    fn new(object_id: u64) -> Self {
+        Self {
+            object_id,
+            offset: 0,
+            messages: HashSet::new(),
+            requests: HashSet::new(),
+        }
+    }
+}
+
 /// Implements Session business commands delegated by the Remote service.
 pub struct SessionCommandController {
     agents: Arc<ApiSessionAgentController>,
@@ -233,7 +254,7 @@ pub struct SessionCommandController {
     fork_query: Arc<dyn ForkSessionQueryFacade>,
     fork_seed: Arc<dyn ForkSeedFacade>,
     default_cwd: String,
-    prompt_receipts: std::sync::Mutex<HashMap<String, (usize, HashSet<String>, HashSet<String>)>>,
+    prompt_receipts: std::sync::Mutex<HashMap<String, PromptReceiptCacheEntry>>,
 }
 
 impl SessionCommandController {
@@ -865,29 +886,63 @@ impl SessionCommandController {
 
     /// Recover first input acceptance, including claimed or removed messages,
     /// from unseen durable log entries.
+    ///
+    /// The oracle keys this cache in a `WeakMap` by exact Session object. Rust
+    /// stores the object token instead, never owns the Session through the
+    /// cache, resets when a generation changes, and opportunistically evicts
+    /// entries whose object is no longer live before admitting another prompt.
     fn has_prompt_request(&self, agent: &dyn CommandAgentFacade, request_id: &str) -> bool {
-        let events = agent.session_events();
-        let cursor = events.len();
+        let agent_id = agent.id();
+        let object_id = agent.session_object_id();
+        self.evict_unreachable_prompt_receipts(&agent_id);
+        let cursor = agent.session_event_len();
         let mut receipts = self
             .prompt_receipts
             .lock()
             .expect("prompt receipt cache poisoned");
         let entry = receipts
-            .entry(agent.id())
-            .or_insert_with(|| (0, HashSet::new(), HashSet::new()));
-        if entry.0 != cursor {
-            let start = entry.0.min(events.len());
-            for event in &events[start..] {
+            .entry(agent_id.clone())
+            .or_insert_with(|| PromptReceiptCacheEntry::new(object_id));
+        if entry.object_id != object_id {
+            *entry = PromptReceiptCacheEntry::new(object_id);
+        }
+        if entry.offset != cursor {
+            let start = entry.offset.min(cursor);
+            let events = agent.session_events_from(start);
+            for event in &events {
                 scan_event_request(
                     event,
                     agent.inherited_event_count(),
-                    &mut entry.1,
-                    &mut entry.2,
+                    &mut entry.messages,
+                    &mut entry.requests,
                 );
             }
-            entry.0 = cursor;
+            entry.offset = cursor;
         }
-        entry.2.contains(request_id)
+        entry.requests.contains(request_id)
+    }
+
+    fn evict_unreachable_prompt_receipts(&self, active_agent_id: &str) {
+        let mut receipts = self
+            .prompt_receipts
+            .lock()
+            .expect("prompt receipt cache poisoned");
+        let keys = receipts.keys().cloned().collect::<Vec<_>>();
+        for key in keys {
+            if key == active_agent_id {
+                continue;
+            }
+            let live_object_id = self
+                .resolver
+                .live_agent(&key)
+                .map(|agent| agent.session_object_id());
+            let unreachable = receipts
+                .get(&key)
+                .is_some_and(|entry| Some(entry.object_id) != live_object_id);
+            if unreachable {
+                receipts.remove(&key);
+            }
+        }
     }
 
     async fn fork_workspace(

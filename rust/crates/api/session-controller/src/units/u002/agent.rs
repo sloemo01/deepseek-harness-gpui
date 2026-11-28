@@ -254,6 +254,10 @@ pub struct ApiSessionAgentController {
     image_admission_locks: Mutex<HashMap<SessionId, Arc<Mutex<()>>>>,
 }
 
+fn prune_inactive_session_locks(locks: &mut HashMap<SessionId, Arc<Mutex<()>>>) {
+    locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+}
+
 impl ApiSessionAgentController {
     /// Create an activation controller. `presets` is absent in deployments
     /// that compose no Agent preset roster.
@@ -358,6 +362,11 @@ impl ApiSessionAgentController {
     {
         let lock = {
             let mut locks = self.image_admission_locks.lock().await;
+            // Strong count one means only the map owns the mutex: its prior
+            // admission chain has settled. This is the native bounded analogue
+            // of the oracle's WeakMap chain rather than a process-lifetime
+            // per-Session mutex table.
+            prune_inactive_session_locks(&mut locks);
             locks
                 .entry(agent_id.to_owned())
                 .or_insert_with(|| Arc::new(Mutex::new(())))
@@ -742,6 +751,11 @@ impl ApiSessionAgentController {
 
     async fn claim_lock(&self, session_id: &str) -> Arc<Mutex<()>> {
         let mut claims = self.claims.lock().await;
+        // The oracle deletes each settled promise-chain cell. Native mutexes
+        // cannot observe settlement directly, but strong count one proves no
+        // operation or waiter still owns the cell; pruning at acquisition keeps
+        // the table bounded by live/contended claims instead of host lifetime.
+        prune_inactive_session_locks(&mut claims);
         claims
             .entry(session_id.to_owned())
             .or_insert_with(|| Arc::new(Mutex::new(())))
@@ -837,3 +851,22 @@ pub fn reject_creation(error: ActivationFailure) -> RemoteError {
 
 /// Owned guard documentation helper for integration tests.
 pub type ClaimGuard = OwnedMutexGuard<()>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inactive_session_lock_cells_are_pruned_while_contended_cells_survive() {
+        let mut locks = HashMap::new();
+        let idle: Arc<Mutex<()>> = Arc::new(Mutex::new(()));
+        let contended: Arc<Mutex<()>> = Arc::new(Mutex::new(()));
+        let contended_reference = contended.clone();
+        locks.insert("idle".to_owned(), idle);
+        locks.insert("contended".to_owned(), contended);
+        prune_inactive_session_locks(&mut locks);
+        assert!(!locks.contains_key("idle"));
+        assert!(locks.contains_key("contended"));
+        drop(contended_reference);
+    }
+}

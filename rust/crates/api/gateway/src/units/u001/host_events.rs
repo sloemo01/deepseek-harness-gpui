@@ -20,12 +20,12 @@ use crate::units::u001::types::{
 use dsh_prelude::serde_json::{Map, Value, json};
 use futures::FutureExt;
 use futures::stream::BoxStream;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
-use std::task::{Context as TaskContext, Poll};
-use tokio::sync::{mpsc, oneshot};
+use std::task::{Context as TaskContext, Poll, Waker};
+use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 /// One Host Cordis notification after its owner has validated JSON transport.
@@ -148,6 +148,118 @@ pub type TypertRemoteEventSource = Arc<
         + Sync,
 >;
 
+/// Per-client broker queue bounds. The WebSocket mux owns downstream byte
+/// backpressure; these bounds cover only frames still owned by the broker.
+/// Overflow closes that client's event generation rather than dropping an
+/// event silently: a reconnecting Client must establish a fresh generation
+/// before relying on later notifications.
+const MAX_REMOTE_EVENT_QUEUE_FRAMES: usize = 256;
+const MAX_REMOTE_EVENT_QUEUE_BYTES: usize = 1024 * 1024;
+/// Broker-owned unsettled waterfalls are bounded independently of per-client
+/// queue references. Excess work is rejected through its continuation: the
+/// broker neither queues it without bound nor silently discards it.
+const MAX_PENDING_REMOTE_EVENTS: usize = 256;
+const MAX_PENDING_REMOTE_EVENT_BYTES: usize = 4 * 1024 * 1024;
+
+/// Conservative resident-byte estimate for one immutable JSON frame reference.
+/// Sharing means broadcasts usually allocate the payload once, but every queue
+/// reference keeps that payload alive, so the complete encoded representation
+/// is charged to each waiting generation.
+fn json_frame_bytes(value: &Value) -> usize {
+    match value {
+        Value::Null | Value::Bool(_) | Value::Number(_) => 24,
+        Value::String(text) => 24_usize.saturating_add(text.len()),
+        Value::Array(items) => items.iter().fold(24usize, |total, item| {
+            total
+                .saturating_add(8)
+                .saturating_add(json_frame_bytes(item))
+        }),
+        Value::Object(fields) => fields.iter().fold(24usize, |total, (key, item)| {
+            total
+                .saturating_add(32)
+                .saturating_add(key.len())
+                .saturating_add(json_frame_bytes(item))
+        }),
+    }
+}
+
+#[derive(Default)]
+struct RemoteEventQueueState {
+    frames: VecDeque<Arc<Value>>,
+    queued_bytes: usize,
+    closed: bool,
+    waker: Option<Waker>,
+}
+
+/// Pull-driven bounded queue owned by one Client event generation.
+#[derive(Clone)]
+struct RemoteEventQueue {
+    state: Arc<Mutex<RemoteEventQueueState>>,
+    lifetime: CancelToken,
+}
+
+impl RemoteEventQueue {
+    fn new(lifetime: CancelToken) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(RemoteEventQueueState::default())),
+            lifetime,
+        }
+    }
+
+    fn push(&self, frame: Arc<Value>, bytes: usize) -> bool {
+        let Ok(mut state) = self.state.lock() else {
+            return false;
+        };
+        if state.closed {
+            return false;
+        }
+        if state.frames.len() >= MAX_REMOTE_EVENT_QUEUE_FRAMES
+            || state.queued_bytes.saturating_add(bytes) > MAX_REMOTE_EVENT_QUEUE_BYTES
+        {
+            state.closed = true;
+            state.frames.clear();
+            state.queued_bytes = 0;
+            if let Some(waker) = state.waker.take() {
+                waker.wake();
+            }
+            drop(state);
+            self.lifetime.cancel("Remote event client queue overloaded");
+            return false;
+        }
+        state.queued_bytes = state.queued_bytes.saturating_add(bytes);
+        state.frames.push_back(frame);
+        if let Some(waker) = state.waker.take() {
+            waker.wake();
+        }
+        true
+    }
+
+    fn close(&self) {
+        if let Ok(mut state) = self.state.lock() {
+            state.closed = true;
+            if let Some(waker) = state.waker.take() {
+                waker.wake();
+            }
+        }
+    }
+
+    fn poll_pop(&self, context: &TaskContext<'_>) -> Poll<Option<Arc<Value>>> {
+        let Ok(mut state) = self.state.lock() else {
+            return Poll::Ready(None);
+        };
+        if let Some(frame) = state.frames.pop_front() {
+            let bytes = json_frame_bytes(&frame);
+            state.queued_bytes = state.queued_bytes.saturating_sub(bytes);
+            return Poll::Ready(Some(frame));
+        }
+        if state.closed {
+            return Poll::Ready(None);
+        }
+        state.waker = Some(context.waker().clone());
+        Poll::Pending
+    }
+}
+
 struct RegistrationState {
     id: String,
     lifetime: CancelToken,
@@ -159,14 +271,15 @@ struct ClientEntry {
     principal: Principal,
     answers: bool,
     signal: CancelToken,
-    sender: mpsc::UnboundedSender<Value>,
+    queue: RemoteEventQueue,
     deliveries: HashSet<String>,
 }
 
 struct PendingEntry {
     event: String,
     agent_id: String,
-    request: Map<String, Value>,
+    frame: Arc<Value>,
+    frame_bytes: usize,
     continuation: RemoteEventContinuation,
     deliveries: HashSet<String>,
     watcher_stop: CancelToken,
@@ -177,6 +290,7 @@ struct BrokerState {
     registration: Option<RegistrationState>,
     clients: HashMap<String, ClientEntry>,
     pending: HashMap<String, PendingEntry>,
+    pending_bytes: usize,
 }
 
 /// Host dispatcher for application-selected forwarded events.
@@ -328,7 +442,7 @@ impl RemoteEventBroker {
             vec![stream_signal, registration_lifetime, peer.signal.clone()],
         );
         let mut client_id = uuid::Uuid::new_v4().to_string();
-        let (sender, receiver) = mpsc::unbounded_channel();
+        let queue = RemoteEventQueue::new(client_lifetime.clone());
         {
             let Ok(mut state) = self.state.lock() else {
                 return Err(RemoteFailure::new(
@@ -347,7 +461,7 @@ impl RemoteEventBroker {
                     principal: peer.principal.clone(),
                     answers,
                     signal: client_lifetime.clone(),
-                    sender,
+                    queue: queue.clone(),
                     deliveries: HashSet::new(),
                 },
             );
@@ -366,7 +480,7 @@ impl RemoteEventBroker {
                 "clientId": client_id,
                 "host": { "home": host.home },
             })),
-            receiver,
+            queue,
             lifetime: client_lifetime,
         })
     }
@@ -561,6 +675,8 @@ impl RemoteEventBroker {
         let event_name = frame.event.clone();
         let event_args = frame.args.clone();
         let wire = json!({ "type": "emit", "event": event_name, "args": event_args });
+        let wire_bytes = json_frame_bytes(&wire);
+        let wire = Arc::new(wire);
         let recipients = {
             let Ok(state) = self.state.lock() else { return };
             state
@@ -571,7 +687,7 @@ impl RemoteEventBroker {
                         id.clone(),
                         client.answers,
                         client.principal.clone(),
-                        client.sender.clone(),
+                        client.queue.clone(),
                     )
                 })
                 .collect::<Vec<_>>()
@@ -579,7 +695,7 @@ impl RemoteEventBroker {
         let mut resolved_resources: Option<
             Option<Vec<crate::units::u001::types::RemoteAccessResource>>,
         > = None;
-        for (_, answers, principal, sender) in recipients {
+        for (_, answers, principal, queue) in recipients {
             if !answers {
                 if resolved_resources.is_none() {
                     let reader_args = frame
@@ -606,7 +722,7 @@ impl RemoteEventBroker {
                     continue;
                 }
             }
-            let _ = sender.send(wire.clone());
+            let _ = queue.push(wire.clone(), wire_bytes);
         }
     }
 
@@ -646,18 +762,46 @@ impl RemoteEventBroker {
             id
         };
         let watcher_stop = CancelToken::new();
-        let pending = PendingEntry {
+        let event = invocation.event.clone();
+        let agent_id = invocation.agent_id.clone();
+        let frame_value = json!({
+            "type": "waterfall",
+            "event": event,
+            "eventId": id.clone(),
+            "agentId": agent_id,
+            "request": Value::Object(invocation.request),
+        });
+        let frame_bytes = json_frame_bytes(&frame_value);
+        let mut pending = PendingEntry {
             event: invocation.event.clone(),
             agent_id: invocation.agent_id.clone(),
-            request: invocation.request.clone(),
+            frame: Arc::new(frame_value),
+            frame_bytes,
             continuation: invocation.continuation,
             deliveries: HashSet::new(),
             watcher_stop: watcher_stop.clone(),
         };
         let clients = {
             let Ok(mut state) = self.state.lock() else {
+                pending.continuation.reject(rejection(
+                    "Error",
+                    "api gateway: Remote event state poisoned",
+                ));
                 return;
             };
+            if state.pending.len() >= MAX_PENDING_REMOTE_EVENTS
+                || state.pending_bytes.saturating_add(frame_bytes) > MAX_PENDING_REMOTE_EVENT_BYTES
+            {
+                pending.continuation.reject(RemoteEventRejection {
+                    name: "Error".to_owned(),
+                    message: "typert gateway: forwarded Remote event broker is overloaded"
+                        .to_owned(),
+                    code: Some("gateway/event-overload".to_owned()),
+                    details: None,
+                });
+                return;
+            }
+            state.pending_bytes = state.pending_bytes.saturating_add(frame_bytes);
             state.pending.insert(id.clone(), pending);
             state
                 .clients
@@ -720,29 +864,32 @@ impl RemoteEventBroker {
     }
 
     fn finish_remote_event(&self, event_id: &str) -> Option<PendingEntry> {
-        let (pending, cancellation_senders) = {
+        let (pending, cancellation_queues) = {
             let Ok(mut state) = self.state.lock() else {
                 return None;
             };
             let pending = state.pending.remove(event_id)?;
-            let senders = pending
+            state.pending_bytes = state.pending_bytes.saturating_sub(pending.frame_bytes);
+            let queues = pending
                 .deliveries
                 .iter()
                 .filter_map(|client_id| {
                     if let Some(client) = state.clients.get_mut(client_id) {
                         client.deliveries.remove(event_id);
-                        Some(client.sender.clone())
+                        Some(client.queue.clone())
                     } else {
                         None
                     }
                 })
                 .collect::<Vec<_>>();
-            (pending, senders)
+            (pending, queues)
         };
         pending.watcher_stop.cancel("Remote event settled");
         let cancellation = json!({ "type": "cancel", "eventId": event_id });
-        for sender in cancellation_senders {
-            let _ = sender.send(cancellation.clone());
+        let cancellation_bytes = json_frame_bytes(&cancellation);
+        let cancellation = Arc::new(cancellation);
+        for queue in cancellation_queues {
+            let _ = queue.push(cancellation.clone(), cancellation_bytes);
         }
         Some(pending)
     }
@@ -757,6 +904,7 @@ impl RemoteEventBroker {
                 .drain()
                 .map(|(id, pending)| (id, pending))
                 .collect::<Vec<_>>();
+            state.pending_bytes = 0;
             let clients = state
                 .clients
                 .drain()
@@ -771,7 +919,7 @@ impl RemoteEventBroker {
         }
         for client in clients {
             client.signal.cancel("Remote event source closed");
-            drop(client.sender);
+            client.queue.close();
         }
     }
 
@@ -798,22 +946,22 @@ fn deliver_pending_locked(state: &mut BrokerState, pending_id: &str, client_id: 
     let Some(pending) = state.pending.get_mut(pending_id) else {
         return;
     };
-    if !pending.deliveries.insert(client_id.to_owned()) {
+    if pending.deliveries.contains(client_id) {
         return;
     }
-    let frame = json!({
-        "type": "waterfall",
-        "event": pending.event,
-        "eventId": pending_id,
-        "agentId": pending.agent_id,
-        "request": Value::Object(pending.request.clone()),
-    });
+    let frame = pending.frame.clone();
+    let frame_bytes = pending.frame_bytes;
     let Some(client) = state.clients.get_mut(client_id) else {
-        pending.deliveries.remove(client_id);
         return;
     };
-    client.deliveries.insert(pending_id.to_owned());
-    let _ = client.sender.send(frame);
+    if client.queue.push(frame, frame_bytes) {
+        client.deliveries.insert(pending_id.to_owned());
+        if let Some(pending) = state.pending.get_mut(pending_id) {
+            pending.deliveries.insert(client_id.to_owned());
+        } else {
+            client.deliveries.remove(pending_id);
+        }
+    }
 }
 
 fn validate_event_stream_payload(payload: &Value) -> Result<(), RemoteFailure> {
@@ -880,7 +1028,7 @@ pub struct RemoteEventClientStream {
     broker: RemoteEventBroker,
     client_id: String,
     ready: Option<Value>,
-    receiver: mpsc::UnboundedReceiver<Value>,
+    queue: RemoteEventQueue,
     lifetime: CancelToken,
 }
 
@@ -897,7 +1045,11 @@ impl futures::Stream for RemoteEventClientStream {
         if self.lifetime.is_cancelled() {
             return Poll::Ready(None);
         }
-        self.receiver.poll_recv(context)
+        match self.queue.poll_pop(context) {
+            Poll::Ready(Some(frame)) => Poll::Ready(Some((*frame).clone())),
+            Poll::Ready(None) => Poll::Ready(None),
+            Poll::Pending => Poll::Pending,
+        }
     }
 }
 
@@ -957,5 +1109,156 @@ impl RemoteEventSourceRegistration {
 impl Drop for RemoteEventSourceRegistration {
     fn drop(&mut self) {
         self.detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures::StreamExt;
+
+    fn broker_with_source() -> (RemoteEventBroker, RemoteEventSourceRegistration) {
+        let broker = RemoteEventBroker::new(None);
+        let registration = broker
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<Result<TypertRemoteEventDispatch, RemoteFailure>>()
+                        .boxed()
+                }),
+                RemoteEventHostInfo {
+                    home: "/tmp/dsh-memory-test".to_owned(),
+                },
+            )
+            .expect("event source registers");
+        (broker, registration)
+    }
+
+    fn open_owner(broker: &RemoteEventBroker) -> RemoteEventClientStream {
+        broker
+            .open_remote_events(&json!({"args":{}}), PeerScope::owner(), CancelToken::new())
+            .expect("owner event stream opens")
+    }
+
+    #[tokio::test]
+    async fn broker_broadcast_frames_are_shared_across_client_queues() {
+        let (broker, _registration) = broker_with_source();
+        let first = open_owner(&broker);
+        let second = open_owner(&broker);
+        broker.publish_notification("memory/shared", vec![json!({"value": 1})]);
+
+        let shared = {
+            let state = broker.state.lock().expect("broker state");
+            let frames = state
+                .clients
+                .values()
+                .map(|client| {
+                    client
+                        .queue
+                        .state
+                        .lock()
+                        .expect("client queue")
+                        .frames
+                        .front()
+                        .cloned()
+                        .expect("broadcast queued")
+                })
+                .collect::<Vec<_>>();
+            frames.len() == 2 && Arc::ptr_eq(&frames[0], &frames[1])
+        };
+        assert!(
+            shared,
+            "broadcast fanout must not deep-copy the frame per client"
+        );
+        drop(first);
+        drop(second);
+    }
+
+    #[tokio::test]
+    async fn broker_queue_count_overflow_closes_generation_without_unbounded_retention() {
+        use futures::StreamExt;
+        let (broker, _registration) = broker_with_source();
+        let mut stream = open_owner(&broker);
+        assert_eq!(stream.next().await.expect("ready frame")["type"], "ready");
+        for index in 0..=MAX_REMOTE_EVENT_QUEUE_FRAMES {
+            broker.publish_notification("memory/overflow", vec![json!(index)]);
+        }
+
+        let (closed, queued) = {
+            let state = broker.state.lock().expect("broker state");
+            let client = state.clients.values().next().expect("client");
+            let queue = client.queue.state.lock().expect("client queue");
+            (queue.closed, queue.frames.len())
+        };
+        assert!(closed);
+        assert_eq!(queued, 0);
+
+        assert!(
+            stream.next().await.is_none(),
+            "overload terminates the generation instead of continuing a partial event stream"
+        );
+    }
+
+    #[tokio::test]
+    async fn pending_waterfall_overflow_rejects_new_work_without_unbounded_retention() {
+        let (broker, _registration) = broker_with_source();
+        let mut receivers = Vec::new();
+        for index in 0..MAX_PENDING_REMOTE_EVENTS {
+            let (continuation, receiver) = RemoteEventContinuation::channel();
+            receivers.push(receiver);
+            broker.start_remote_event(TypertRemoteEventInvocation {
+                event: format!("memory/pending-{index}"),
+                request: Map::new(),
+                agent_id: "agent".to_owned(),
+                signal: None,
+                context_released: CancelToken::new(),
+                continuation,
+            });
+        }
+        assert_eq!(
+            broker.pending_remote_events().len(),
+            MAX_PENDING_REMOTE_EVENTS
+        );
+
+        let (continuation, receiver) = RemoteEventContinuation::channel();
+        broker.start_remote_event(TypertRemoteEventInvocation {
+            event: "memory/pending-overflow".to_owned(),
+            request: Map::new(),
+            agent_id: "agent".to_owned(),
+            signal: None,
+            context_released: CancelToken::new(),
+            continuation,
+        });
+        let rejection = receiver
+            .await
+            .expect("overload continuation settles")
+            .expect_err("overload is an explicit rejection");
+        assert_eq!(rejection.code.as_deref(), Some("gateway/event-overload"));
+        assert_eq!(
+            broker.pending_remote_events().len(),
+            MAX_PENDING_REMOTE_EVENTS
+        );
+    }
+
+    #[tokio::test]
+    async fn broker_queue_byte_overflow_closes_before_retaining_oversized_frame() {
+        use futures::StreamExt;
+        let (broker, _registration) = broker_with_source();
+        let mut stream = open_owner(&broker);
+        assert_eq!(stream.next().await.expect("ready frame")["type"], "ready");
+        broker.publish_notification(
+            "memory/byte-overflow",
+            vec![json!("x".repeat(MAX_REMOTE_EVENT_QUEUE_BYTES + 1))],
+        );
+
+        let (closed, queued, queued_bytes) = {
+            let state = broker.state.lock().expect("broker state");
+            let client = state.clients.values().next().expect("client");
+            let queue = client.queue.state.lock().expect("client queue");
+            (queue.closed, queue.frames.len(), queue.queued_bytes)
+        };
+        assert!(closed);
+        assert_eq!(queued, 0);
+        assert_eq!(queued_bytes, 0);
+        assert!(stream.next().await.is_none());
     }
 }
