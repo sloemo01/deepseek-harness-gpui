@@ -672,7 +672,7 @@ pub struct NativeSessionEventStream {
     publish: JournalListener,
     failed: StreamFailureListener,
     options: Mutex<Option<SessionPageOptions>>,
-    stop: watch::Sender<bool>,
+    stop: Mutex<watch::Sender<bool>>,
     task: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
@@ -690,7 +690,7 @@ impl NativeSessionEventStream {
             publish,
             failed,
             options: Mutex::new(None),
-            stop,
+            stop: Mutex::new(stop),
             task: Mutex::new(None),
         })
     }
@@ -871,12 +871,17 @@ impl SessionEventStream for NativeSessionEventStream {
             *slot = Some(options.clone());
         }
         let (ready, wait) = oneshot::channel();
+        let stop = self
+            .stop
+            .lock()
+            .map_err(|_| failure("gateway/internal", "session/follow stop lock is poisoned"))?
+            .subscribe();
         let task = tokio::spawn(Self::follow(
             self.client.clone(),
             self.address.clone(),
             options,
             self.publish.clone(),
-            self.stop.subscribe(),
+            stop,
             ready,
         ));
         if let Ok(mut slot) = self.task.lock() {
@@ -899,20 +904,26 @@ impl SessionEventStream for NativeSessionEventStream {
     fn restart(&self) {
         let options = self.options.lock().ok().and_then(|slot| slot.clone());
         let Some(options) = options else { return };
-        self.stop.send_replace(true);
-        let (stop, _) = watch::channel(false);
-        // `stop` is immutable in the struct because close semantics are owned
-        // by dispose; a restarted generation replaces the task but shares the
-        // original lifetime. The next iteration of Host supervision owns full
-        // reconnect generation replacement.
-        let _ = stop;
+        let stop = {
+            let Ok(mut current) = self.stop.lock() else {
+                return;
+            };
+            current.send_replace(true);
+            let (next, _) = watch::channel(false);
+            let receiver = next.subscribe();
+            *current = next;
+            receiver
+        };
+        if let Some(task) = self.task.lock().ok().and_then(|mut slot| slot.take()) {
+            task.abort();
+        }
         let (ready, wait) = oneshot::channel();
         let task = tokio::spawn(Self::follow(
             self.client.clone(),
             self.address.clone(),
             options,
             self.publish.clone(),
-            self.stop.subscribe(),
+            stop,
             ready,
         ));
         if let Ok(mut slot) = self.task.lock() {
@@ -926,7 +937,9 @@ impl SessionEventStream for NativeSessionEventStream {
     }
 
     async fn dispose(&self) {
-        self.stop.send_replace(true);
+        if let Ok(stop) = self.stop.lock() {
+            stop.send_replace(true);
+        }
         let task = self.task.lock().ok().and_then(|mut slot| slot.take());
         if let Some(task) = task {
             task.abort();
