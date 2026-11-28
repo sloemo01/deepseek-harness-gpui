@@ -7,9 +7,9 @@
 //! from readiness, locale, and waveform state.
 
 use dsh_ui_prelude::gpui::{
-    AnyElement, Bounds, Context, Div, EventEmitter, FocusHandle, Hsla, KeyDownEvent, MouseButton,
-    Render, SharedString, Stateful, Window, anchored, canvas, deferred, div, fill, point,
-    prelude::*, px,
+    AnyElement, BorderStyle, Bounds, Context, Div, EventEmitter, FocusHandle, Hsla, KeyDownEvent,
+    MouseButton, Render, SharedString, Stateful, Window, anchored, canvas, deferred, div, point,
+    prelude::*, px, quad,
 };
 use dsh_ui_prelude::{ActiveTheme, FocusRing, icon, metrics::radius};
 
@@ -62,6 +62,7 @@ pub struct VoiceInputView {
     presentation: VoiceInputPresentation,
     setup_focus: VoiceSetupFocus,
     setup_focused: bool,
+    setup_return_focus: Option<FocusHandle>,
 }
 
 impl VoiceInputView {
@@ -74,6 +75,7 @@ impl VoiceInputView {
                 details: cx.focus_handle().tab_stop(true),
             },
             setup_focused: false,
+            setup_return_focus: None,
         }
     }
     pub fn presentation(&self) -> &VoiceInputPresentation {
@@ -179,6 +181,7 @@ fn round_icon_button(
         .justify_center()
         .size(px(32.0))
         .rounded(px(16.0))
+        .bg(palette.specific_selector)
         .text_color(palette.alias_label_secondary);
     if let Some(focus) = focus {
         control = control.track_focus(&focus);
@@ -191,7 +194,7 @@ fn round_icon_button(
         .focusable()
         .tab_index(0)
         .focus_ring(cx)
-        .hover(move |style| style.bg(palette.alias_interactive_bg_hover))
+        .hover(move |style| style.bg(palette.alias_interactive_bg_hover_solid))
         .on_click(cx.listener(move |this, _, _, cx| {
             this.emit(event, cx);
         }))
@@ -212,15 +215,20 @@ fn waveform(bars: Vec<crate::units::u077a::audio::WaveformBar>, color: Hsla) -> 
             let y_scale = bounds.size.height / px(40.0);
             for bar in &bars {
                 let center_x = bounds.origin.x + px(bar.x) * x_scale;
-                let y1 = bounds.origin.y + px(bar.y1) * y_scale;
-                let y2 = bounds.origin.y + px(bar.y2) * y_scale;
+                let cap_extension = px(1.5) * y_scale;
+                let y1 = bounds.origin.y + px(bar.y1) * y_scale - cap_extension;
+                let y2 = bounds.origin.y + px(bar.y2) * y_scale + cap_extension;
                 let half_width = px(1.5) * x_scale;
-                window.paint_quad(fill(
+                window.paint_quad(quad(
                     Bounds::from_corners(
                         point(center_x - half_width, y1),
                         point(center_x + half_width, y2),
                     ),
+                    half_width,
                     color.opacity(bar.opacity),
+                    0.0,
+                    color.opacity(0.0),
+                    BorderStyle::default(),
                 ));
             }
         },
@@ -246,11 +254,7 @@ fn status_content(
         .gap(px(8.0))
         .text_size(px(12.0))
         .line_height(px(18.0))
-        .text_color(if ongoing {
-            palette.alias_label_secondary
-        } else {
-            palette.alias_state_error_primary
-        });
+        .text_color(palette.alias_label_secondary);
     if ongoing {
         row = row.child(
             div()
@@ -291,6 +295,7 @@ fn capture_row(row: &CaptureRowPresentation, cx: &mut Context<VoiceInputView>) -
     let mut element = div()
         .id("voice-input-capture-row")
         .w_full()
+        .min_w_0()
         .min_h(px(row.min_height_px))
         .flex()
         .items_center()
@@ -391,10 +396,11 @@ fn dialog_button(
         .flex()
         .items_center()
         .justify_center()
-        .h(px(32.0))
+        .h(px(36.0))
         .px(px(14.0))
-        .rounded(px(radius::SM))
-        .text_size(px(13.0))
+        .rounded(px(radius::MD))
+        .text_size(px(14.0))
+        .line_height(px(22.0))
         .text_color(ink)
         .bg(fill_color)
         .cursor_pointer()
@@ -419,6 +425,35 @@ fn gpui_transparent() -> Hsla {
     dsh_ui_prelude::gpui::transparent_black().into()
 }
 
+fn modal_close_button(focus: FocusHandle, cx: &mut Context<VoiceInputView>) -> Stateful<Div> {
+    let palette = cx.theme().palette;
+    div()
+        .id("voice-setup-close")
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(28.0))
+        .rounded(px(radius::SM))
+        .text_color(palette.alias_label_secondary)
+        .cursor_pointer()
+        .track_focus(&focus)
+        .focusable()
+        .tab_index(0)
+        .focus_ring(cx)
+        .hover(move |style| style.bg(palette.alias_interactive_bg_hover))
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.emit(VoiceInputEvent::DismissSetup, cx);
+        }))
+        .on_key_down(cx.listener(|this, key: &KeyDownEvent, _, cx| {
+            if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
+                cx.stop_propagation();
+                this.emit(VoiceInputEvent::DismissSetup, cx);
+            }
+        }))
+        .child(icon("close-outline").size(14.0))
+}
+
 fn setup_dialog(
     dialog: &SetupDialogPresentation,
     focus: VoiceSetupFocus,
@@ -430,6 +465,7 @@ fn setup_dialog(
         .flex_row()
         .justify_end()
         .gap(px(8.0))
+        .px(px(24.0))
         .child(dialog_button(
             "voice-setup-later",
             dialog.later_label.clone(),
@@ -454,8 +490,10 @@ fn setup_dialog(
         .max_w_full()
         .flex()
         .flex_col()
-        .gap(px(16.0))
-        .p(px(24.0))
+        .gap(px(20.0))
+        .pb(px(24.0))
+        .max_h_full()
+        .overflow_hidden()
         .on_click(|_, _, cx| cx.stop_propagation())
         .on_key_down({
             let details = dialog.details_label.is_some();
@@ -468,6 +506,7 @@ fn setup_dialog(
         })
         .rounded(px(radius::PANEL))
         .bg(palette.alias_bg_layer_2)
+        .shadow(cx.theme().elevation_prominent(palette.alias_border_l3))
         .text_color(palette.alias_label_primary)
         .child(
             div()
@@ -475,6 +514,9 @@ fn setup_dialog(
                 .items_center()
                 .justify_between()
                 .gap(px(8.0))
+                .pt(px(22.0))
+                .px(px(24.0))
+                .pb(px(12.0))
                 .child(
                     div()
                         .flex_1()
@@ -483,18 +525,11 @@ fn setup_dialog(
                         .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
                         .child(dialog.title.clone()),
                 )
-                .child(round_icon_button(
-                    "voice-setup-close",
-                    "close-outline",
-                    14.0,
-                    VoiceInputEvent::DismissSetup,
-                    true,
-                    Some(focus.close.clone()),
-                    cx,
-                )),
+                .child(modal_close_button(focus.close.clone(), cx)),
         )
         .child(
             div()
+                .px(px(24.0))
                 .text_size(px(14.0))
                 .line_height(px(22.0))
                 .child(dialog.description.clone()),
@@ -510,6 +545,7 @@ fn setup_dialog(
                 .flex()
                 .items_center()
                 .justify_center()
+                .p(px(24.0))
                 .bg(palette.alias_bg_mask_1)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.emit(VoiceInputEvent::DismissSetup, cx);
@@ -534,6 +570,7 @@ impl Render for VoiceInputView {
                 if trigger.setup_dialog.open {
                     if !self.setup_focused {
                         self.setup_focused = true;
+                        self.setup_return_focus = window.focused(cx);
                         let focus = if trigger.setup_dialog.details_label.is_some() {
                             self.setup_focus.details.clone()
                         } else {
@@ -543,6 +580,9 @@ impl Render for VoiceInputView {
                     }
                 } else {
                     self.setup_focused = false;
+                    if let Some(focus) = self.setup_return_focus.take() {
+                        window.defer(cx, move |window, _| focus.focus(window));
+                    }
                 }
                 let mut root = div().flex_none().child(trigger_control(trigger, cx));
                 if trigger.setup_dialog.open {

@@ -8,11 +8,13 @@
 
 pub mod abort;
 pub mod audio;
+pub mod capture_session;
 pub mod controller;
 pub mod gpui;
 pub mod lifecycle;
 pub mod locale;
 pub mod microphone;
+pub mod mount;
 pub mod picker;
 pub mod preparation;
 pub mod readiness;
@@ -28,6 +30,9 @@ pub use audio::{
     failure_text, input_level_active_bars, localized_failure_text, pcm16_to_f32, rms_amplitude,
     waveform_peaks,
 };
+pub use capture_session::{
+    DraftInsertion, VoiceCaptureFinish, VoiceCaptureSession, begin_voice_capture,
+};
 pub use controller::{
     ActiveVoiceCapture, ConversionOutcome, TranscriptionOutcome, VoiceInputController,
     VoicePreferencesController, VoiceTriggerAction, VoiceUiPhase, setup_needs_installation,
@@ -36,8 +41,8 @@ pub use controller::{
 pub use gpui::{VoiceInputEvent, VoiceInputView};
 pub use lifecycle::{
     INJECT, PluginNavigationPresence, VOICE_BUNDLE_KEY, VOICE_SLOT_REGISTRATIONS,
-    VoiceInputLifecycle, VoiceMountTeardown, VoiceMountTransaction, VoiceSlotComponent,
-    VoiceSlotRegistration, apply, unwrap_remote_result,
+    VoiceInputLifecycle, VoiceMountTeardown, VoiceSlotComponent, VoiceSlotRegistration, apply,
+    unwrap_remote_result,
 };
 pub use locale::{EN, NS, VoiceLocale, dictionary, interpolate, lookup, translate};
 pub use microphone::{
@@ -46,12 +51,17 @@ pub use microphone::{
     MicrophonePreferenceStorage, PersistentMicrophoneDeviceStore, microphone_display_name,
     reconcile_microphones, valid_persisted_microphone, visible_microphone_choices,
 };
+pub use mount::{
+    VoiceMountError, VoiceMountState, VoiceMountTransaction, VoiceRemoteContribution,
+    VoiceUiRegistration,
+};
 pub use picker::{MicrophonePickerController, MicrophonePickerEffect, MicrophonePickerState};
 pub use preparation::{
-    PreparationCommand, PreparationInteraction, PreparationTone, byte_text, can_cancel_preparation,
-    can_prepare, decimal_gb, download_source_label, elapsed_text, language_name,
-    preparation_failure_lines, preparation_metric, preparation_summary, preparation_tone,
-    selected_download_source, setup_estimate_lines, step_tone,
+    PreparationCommand, PreparationInteraction, PreparationTone, VoicePreparationController,
+    byte_text, can_cancel_preparation, can_prepare, decimal_gb, download_source_label,
+    elapsed_text, language_name, preparation_failure_lines, preparation_metric,
+    preparation_summary, preparation_tone, selected_download_source, setup_estimate_lines,
+    step_tone,
 };
 pub use readiness::{SpeechReadinessMirror, SpeechReadinessStreamItem, drive_readiness_stream};
 pub use remote::{SpeechRemoteTransport, VoiceRemoteActions};
