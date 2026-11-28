@@ -1795,9 +1795,6 @@ pub trait PluginInventoryFacade: Send + Sync {
     fn plugin_inventory(&self) -> Vec<PluginInfo>;
 }
 
-/// Concrete Cordis service wrapper for the live inventory trait object.
-pub struct PluginInventoryService(pub Arc<dyn PluginInventoryFacade>);
-
 /// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
 /// this narrow interface lets production construction prove presence while test
 /// or embedding owners supply the exact runtime they own.
@@ -2081,8 +2078,8 @@ impl Plugin for PluginManagerPlugin {
         if let Some(hmr) = hmr {
             manager = manager.with_hmr(hmr);
         }
-        if let Some(inventory) = ctx.get::<PluginInventoryService>("pluginInventory") {
-            manager = manager.with_inventory_facade(inventory.0.clone());
+        if let Some(inventory) = ctx.get::<Arc<dyn PluginInventoryFacade>>("pluginInventory") {
+            manager = manager.with_inventory_facade(inventory.as_ref().clone());
         }
         let manager = Arc::new(manager);
         ctx.provide(PLUGIN_MANAGER_SERVICE_KEY, manager.clone())?;
