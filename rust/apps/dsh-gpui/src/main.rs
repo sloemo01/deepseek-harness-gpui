@@ -72,6 +72,9 @@ use dsh_client_ui_settings_account::units::u152b::{
     Identity as AccountIdentityUi, Phase as AccountPhaseUi, Profile as AccountProfileUi,
     Query as AccountQuery, SignOutImpact, Snapshot as AccountSnapshotUi, Wallet as AccountWalletUi,
 };
+use dsh_client_ui_settings_account::units::u152c::links::{
+    ContactConfig, ContactContext, authorize_url_with_theme, contact_url,
+};
 use dsh_client_ui_settings_account::units::u152c::locales::copy as account_copy;
 use dsh_client_ui_settings_general::units::u158a::{
     self as settings_shell, ConnectionIndicatorState, DesktopUpdateView, SettingsDocumentState,
@@ -725,6 +728,16 @@ async fn host_origin(
     let url = reqwest::Url::parse(&ready.url)
         .map_err(|error| HostRpcError::transport(format!("invalid Host URL: {error}")))?;
     Ok(url.origin().ascii_serialization())
+}
+
+fn account_url_origin(usage_url: &str) -> String {
+    let Ok(mut url) = dsh_ui_prelude::gpui::http_client::Url::parse(usage_url) else {
+        return usage_url.to_owned();
+    };
+    url.set_path("/");
+    url.set_query(None);
+    url.set_fragment(None);
+    url.to_string()
 }
 
 async fn host_rpc(
@@ -1695,7 +1708,7 @@ impl HarnessShell {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
-        let account_url = usage.strip_suffix("/usage").unwrap_or(&usage).to_owned();
+        let account_url = account_url_origin(&usage);
         let signed_in = state.get("status").and_then(Value::as_str) == Some("credential-stored");
         let attempt = state.get("attempt").and_then(|attempt| {
             if attempt.is_null() {
@@ -1810,6 +1823,40 @@ impl HarnessShell {
             .spawn_rpc(method, args, self.host_events.clone());
     }
 
+    fn themed_authorization_url(url: &SharedString, dark: bool) -> String {
+        authorize_url_with_theme(
+            url,
+            if dark {
+                Appearance::Dark
+            } else {
+                Appearance::Light
+            },
+        )
+        .unwrap_or_else(|_| url.to_string())
+    }
+
+    fn account_contact_url(&self, cx: &App) -> String {
+        let profile = self.account_ui.read(cx).profile().cloned();
+        let config = ContactConfig::default();
+        contact_url(
+            &config,
+            ContactContext {
+                uid: profile
+                    .as_ref()
+                    .and_then(|profile| profile.id.as_ref())
+                    .map(SharedString::as_str),
+                version: option_env!("DSH_CLIENT_VERSION")
+                    .filter(|version| !version.is_empty())
+                    .or(Some(env!("CARGO_PKG_VERSION"))),
+                device_info: "",
+                width: 0.0,
+                height: 0.0,
+                pixel_ratio: 1.0,
+            },
+        )
+        .unwrap_or_else(|_| config.contact_form_url)
+    }
+
     fn handle_account_command(&mut self, command: AccountCommand, cx: &mut Context<Self>) {
         match command {
             AccountCommand::RefreshAccount | AccountCommand::RefreshDetails => {
@@ -1861,14 +1908,24 @@ impl HarnessShell {
                     self.refresh_account_data(cx);
                 }
             }
-            AccountCommand::OpenExternal(url) | AccountCommand::OpenAuthorization { url, .. } => {
+            AccountCommand::OpenExternal(url) => {
                 cx.open_url(&url);
             }
-            AccountCommand::CopyAuthorization { attempt, url, .. } => {
-                cx.write_to_clipboard(ClipboardItem::new_string(url.to_string()));
+            AccountCommand::OpenAuthorization { url, dark } => {
+                cx.open_url(&Self::themed_authorization_url(&url, dark));
+            }
+            AccountCommand::CopyAuthorization {
+                attempt, url, dark, ..
+            } => {
+                let clipboard = Self::themed_authorization_url(&url, dark);
+                cx.write_to_clipboard(ClipboardItem::new_string(clipboard));
                 self.account_ui.update(cx, |ui, cx| {
                     ui.clipboard_result(&attempt, &url, true, cx);
                 });
+            }
+            AccountCommand::Contact => {
+                let url = self.account_contact_url(cx);
+                cx.open_url(&url);
             }
             AccountCommand::UseApiKey { .. } => {
                 self.settings_state.open();
@@ -1876,7 +1933,6 @@ impl HarnessShell {
             }
             AccountCommand::SetLoginVisible(_) => {}
             AccountCommand::AvatarFailed { .. }
-            | AccountCommand::Contact
             | AccountCommand::SetModelOnboarding(_)
             | AccountCommand::CompleteModelOnboarding
             | AccountCommand::Onboarding(_)
@@ -4196,7 +4252,24 @@ impl HarnessShell {
         list
     }
 
-    fn settings_trigger(&self, wide: bool, cx: &App) -> Div {
+    fn sync_account_shell(&mut self, cx: &mut Context<Self>) {
+        let locale = cx.global::<Catalog>().locale();
+        let wide = self.sidebar_open;
+        let settings_open = self.settings_state.open;
+        let shortcut = match cx.theme().platform {
+            Platform::MacOs => "⌘,",
+            Platform::Windows | Platform::Linux => "Ctrl+,",
+        };
+        self.account_ui.update(cx, |ui, cx| {
+            ui.set_shell(locale, wide, Some(SharedString::from(shortcut)), false, cx);
+            ui.set_settings_open(settings_open, cx);
+        });
+    }
+
+    fn settings_trigger(&mut self, wide: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let launcher = self
+            .account_ui
+            .update(cx, |ui, cx| ui.render_menu(window, cx));
         settings_shell::render_trigger(
             wide,
             self.settings_state.open,
@@ -4204,11 +4277,18 @@ impl HarnessShell {
             &self.settings_desktop_update,
             cx.global::<Catalog>().locale(),
             &self.settings_dispatch,
+            Some(launcher),
             cx,
         )
     }
 
-    fn sidebar(&self, width: f32, drawer: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn sidebar(
+        &mut self,
+        width: f32,
+        drawer: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
         let platform = theme.platform;
@@ -4315,7 +4395,7 @@ impl HarnessShell {
                                 .child(self.workspace_browser.clone()),
                         ),
                 )
-                .child(self.settings_trigger(true, cx))
+                .child(self.settings_trigger(true, window, cx))
         } else {
             div()
                 .flex()
@@ -4336,7 +4416,7 @@ impl HarnessShell {
                 .child(self.new_session_button(false, cx))
                 .child(self.panel_navigation(false, cx))
                 .child(div().flex_1())
-                .child(self.settings_trigger(false, cx))
+                .child(self.settings_trigger(false, window, cx))
         };
         root.child(content)
     }
@@ -4904,6 +4984,9 @@ impl HarnessShell {
                 else {
                     continue;
                 };
+                if section.id == "account" && !self.account_ui.read(cx).signed_in() {
+                    continue;
+                }
                 let label = match section.id.as_str() {
                     "account" => account_copy(locale, "nav").unwrap_or("Account").into(),
                     "general" => settings_shell::copy(locale, "general.nav").into(),
@@ -6224,6 +6307,7 @@ impl Render for HarnessShell {
                 browser.replace_snapshot(snapshot, cx);
             });
         }
+        self.sync_account_shell(cx);
         let (runtime_revision, central_events, remote_session_id) = {
             let runtime = self.runtime.read(cx);
             (
@@ -6327,7 +6411,7 @@ impl Render for HarnessShell {
             }))
             .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()));
         if columns.sidebar > 0.0 {
-            root = root.child(self.sidebar(columns.sidebar, false, cx));
+            root = root.child(self.sidebar(columns.sidebar, false, window, cx));
         }
         root = root.child(self.conversation(columns.center, window, cx));
         if right_sidebar_width > 0.0 {
@@ -6384,10 +6468,13 @@ impl Render for HarnessShell {
                         .left_0()
                         .h_full()
                         .shadow(cx.theme().elevation_prominent(p.alias_border_l2))
-                        .child(self.sidebar(width, true, cx)),
+                        .child(self.sidebar(width, true, window, cx)),
                 );
         }
-        root
+        let account_overlay = self
+            .account_ui
+            .update(cx, |ui, cx| ui.render_shell_overlay(window, cx));
+        root.child(account_overlay)
     }
 }
 

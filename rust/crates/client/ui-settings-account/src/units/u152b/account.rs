@@ -16,6 +16,7 @@ pub(super) enum Treatment {
     Outline,
     Primary,
     Link,
+    Inline,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,7 +89,7 @@ impl AccountUi {
                     .rounded(px(4.0))
                     .underline();
             }
-            Treatment::Ghost => {}
+            Treatment::Ghost | Treatment::Inline => {}
         }
         if disabled {
             return control.opacity(0.45);
@@ -258,8 +259,8 @@ impl AccountUi {
                 .left_0()
                 .mb(px(4.0))
                 .p(px(4.0))
-                .min_w(px(124.0))
-                .max_w(px(280.0))
+                .min_w(px(if signed { 144.0 } else { 124.0 }))
+                .max_w(px(if signed { 360.0 } else { 280.0 }))
                 .rounded(px(16.0))
                 .border(px(0.5))
                 .border_color(palette.alias_border_l2)
@@ -333,7 +334,7 @@ impl AccountUi {
                     icon(glyph).size(14.0).into_any_element()
                 };
                 let content = row()
-                    .gap(px(8.0))
+                    .gap(px(if signed { 6.0 } else { 8.0 }))
                     .w_full()
                     .child(artwork)
                     .child(div().truncate().child(self.t(label)))
@@ -342,7 +343,9 @@ impl AccountUi {
                             div()
                                 .ml_auto()
                                 .px(px(4.0))
-                                .text_color(palette.alias_label_tertiary)
+                                .text_size(px(11.0))
+                                .line_height(px(16.0))
+                                .text_color(palette.alias_label_caption)
                                 .child(text.clone())
                         })
                     } else {
@@ -370,8 +373,10 @@ impl AccountUi {
                     )
                     .min_w_0()
                     .w_full()
-                    .px(px(10.0))
-                    .h(px(40.0))
+                    .px(px(if signed { 8.0 } else { 10.0 }))
+                    .h(px(if signed { 34.0 } else { 40.0 }))
+                    .text_size(px(if signed { 13.0 } else { 14.0 }))
+                    .line_height(px(if signed { 20.0 } else { 22.0 }))
                     .justify_start(),
                 );
             }
@@ -426,25 +431,37 @@ impl AccountUi {
                 )
                 .min_w(px(72.0));
             return column()
-                .size_full()
+                .w_full()
+                .min_h_full()
+                .mb(px(-16.0))
+                .pb(px(8.0))
                 .justify_center()
                 .items_center()
-                .gap(px(20.0))
                 .text_color(p.alias_label_primary)
                 .child(
                     column()
-                        .gap(px(4.0))
-                        .text_center()
-                        .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
+                        .w_full()
+                        .min_h(px(60.0))
+                        .py(px(12.0))
+                        .justify_center()
+                        .items_center()
+                        .gap(px(20.0))
                         .child(
-                            div()
-                                .text_size(px(12.0))
-                                .line_height(px(18.0))
-                                .text_color(p.alias_label_tertiary)
-                                .child(description),
-                        ),
+                            column()
+                                .w_full()
+                                .gap(px(4.0))
+                                .text_center()
+                                .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
+                                .child(
+                                    div()
+                                        .text_size(px(12.0))
+                                        .line_height(px(18.0))
+                                        .text_color(p.alias_label_tertiary)
+                                        .child(description),
+                                ),
+                        )
+                        .child(button),
                 )
-                .child(button)
                 .into_any_element();
         }
 
@@ -519,14 +536,17 @@ impl AccountUi {
                 self.control(
                     "account-information",
                     label,
-                    Treatment::Ghost,
+                    Treatment::Inline,
                     false,
                     move |_, _, cx| {
                         cx.emit(Command::OpenExternal(url.clone()));
                     },
                     cx,
                 )
+                .min_w_0()
+                .h_auto()
                 .px_0()
+                .rounded(px(4.0))
                 .text_size(px(13.0)),
             );
         }
@@ -539,7 +559,7 @@ impl AccountUi {
             .line_height(px(22.0))
             .child(identity);
         if let Some(phase) = phase.filter(|phase| phase.active()) {
-            let mut actions = row().justify_end().gap(px(10.0));
+            let mut actions = row().justify_end().flex_wrap().gap(px(10.0));
             if let Some(url) = self
                 .snapshot
                 .attempt()

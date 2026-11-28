@@ -543,6 +543,11 @@ impl AccountUi {
         };
         self.pending = Some((request, op));
         self.failed = false;
+        if op == Pending::Start {
+            self.snapshot.login_visible = true;
+            self.snapshot.login_failed = false;
+            cx.emit(Command::SetLoginVisible(true));
+        }
         cx.emit(command);
         cx.notify();
     }

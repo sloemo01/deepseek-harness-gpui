@@ -109,7 +109,8 @@ fn interactive_row(
         })
 }
 
-/// Render the sidebar-foot settings trigger button (wide row or 36×36 rail icon).
+/// Render the sidebar-foot settings trigger row. A feature launcher replaces
+/// only the fallback trigger; connection and update indicators remain row-owned.
 pub fn render_trigger(
     wide: bool,
     open: bool,
@@ -117,6 +118,7 @@ pub fn render_trigger(
     desktop_update: &DesktopUpdateView,
     locale: Locale,
     dispatch: &Dispatch,
+    launcher: Option<AnyElement>,
     cx: &App,
 ) -> Div {
     let p = cx.theme().palette;
@@ -185,8 +187,11 @@ pub fn render_trigger(
         .when(wide, |d| d.w_full().my(px(4.0)))
         .when(!wide, |d| {
             d.w(px(TRIGGER_SIZE_RAIL)).mt(px(8.0)).mb(px(10.0))
-        })
-        .child(trigger_el);
+        });
+    row = row.child(match launcher {
+        Some(launcher) => launcher,
+        None => trigger_el.into_any_element(),
+    });
 
     if wide {
         if let Some(conn) = connection_indicator {
