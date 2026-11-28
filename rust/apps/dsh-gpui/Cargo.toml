@@ -33,6 +33,10 @@ dsh-client-ui-theme = { path = "../../crates/client/ui-theme" }
 dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }
 dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset" }
 dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
+dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
+dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
+dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
 dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
 gpui = { workspace = true }
 dsh-host = { path = "../../crates/host", default-features = false }
