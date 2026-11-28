@@ -162,7 +162,20 @@ pub async fn run(
 
     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
     let mut router = RpcRouter::new(Arc::new(admission));
-    let gateway = match install_desktop_remote(&mut router, &backend_state_root).await {
+    let agent_presets =
+        runtime
+            .booted
+            .runtime
+            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+    let permission_presets = runtime.permission_presets.clone();
+    let gateway = match install_desktop_remote(
+        &mut router,
+        &backend_state_root,
+        agent_presets,
+        permission_presets,
+    )
+    .await
+    {
         Ok(gateway) => gateway,
         Err(error) => {
             runtime.mark_transport_failed();

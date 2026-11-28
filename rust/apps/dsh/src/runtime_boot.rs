@@ -17,7 +17,9 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
     PluginManagerNativeFactory, PluginManagerProfileContext, PluginManagerProfileContextProvider,
 };
 use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
-use dsh_cordis::js_bridge::{NodeJsBridge, NodeJsBridgeConfig};
+use dsh_cordis::js_bridge::{
+    EvalScope, JsBridge, JsCompatFacade, NodeJsBridge, NodeJsBridgeConfig,
+};
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
 use dsh_vendor_include::units::u102a as include;
 use std::{
@@ -50,11 +52,21 @@ pub struct RuntimeBootOptions {
     pub profile_name: String,
 }
 
+/// Permission-preset facts committed by the composed profile before activation consumes it.
+#[derive(Debug, Clone)]
+pub struct PermissionPresetComposition {
+    pub config: serde_json::Value,
+    pub shell_sandbox_mode: Option<String>,
+    pub approval_default_policy: Option<String>,
+}
+
 pub struct RuntimeBoot {
     pub booted: Booted,
     pub warnings: Vec<String>,
     pub inventory: Vec<app_boot::CompositionInventoryRow>,
     pub boot_diff: Vec<app_boot::BootDiffRow>,
+    /// Composed `dsh-permission-presets` service facts when the profile declares it.
+    pub permission_presets: Option<PermissionPresetComposition>,
     ready: Arc<AppReady>,
     exit_requests: watch::Receiver<Option<u8>>,
 }
@@ -441,6 +453,73 @@ fn compose(options: &RuntimeBootOptions) -> Result<Composition> {
     Ok(composition)
 }
 
+fn active_row<'a>(composition: &'a Composition, name: &str) -> Option<&'a serde_json::Value> {
+    composition.tree.entries.iter().rev().find(|row| {
+        row.get("name").and_then(serde_json::Value::as_str) == Some(name)
+            && row.get("disabled") != Some(&serde_json::Value::Bool(true))
+    })
+}
+
+async fn row_config_string(
+    composition: &Composition,
+    facade: &JsCompatFacade,
+    scope: &EvalScope,
+    name: &str,
+    key: &str,
+) -> Result<Option<String>> {
+    let Some(value) = active_row(composition, name)
+        .and_then(|row| row.get("config"))
+        .and_then(|config| config.get(key))
+    else {
+        return Ok(None);
+    };
+    match facade.interpolate_value(value, scope).await? {
+        serde_json::Value::String(value) => Ok(Some(value)),
+        serde_json::Value::Null => Ok(None),
+        value => Err(anyhow!(
+            "composed {name} config {key} must evaluate to a string, got {value}"
+        )),
+    }
+}
+
+fn permission_preset_config(composition: &Composition) -> Option<serde_json::Value> {
+    Some(
+        active_row(composition, "@deepseek-ai/dsh-permission-presets")?
+            .get("config")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!({})),
+    )
+}
+
+async fn permission_preset_composition(
+    composition: &Composition,
+    facade: &JsCompatFacade,
+    scope: &EvalScope,
+) -> Result<Option<PermissionPresetComposition>> {
+    let Some(raw_config) = permission_preset_config(composition) else {
+        return Ok(None);
+    };
+    Ok(Some(PermissionPresetComposition {
+        config: facade.interpolate_value(&raw_config, scope).await?,
+        shell_sandbox_mode: row_config_string(
+            composition,
+            facade,
+            scope,
+            "@deepseek-ai/dsh-sandbox-policy",
+            "mode",
+        )
+        .await?,
+        approval_default_policy: row_config_string(
+            composition,
+            facade,
+            scope,
+            "@deepseek-ai/dsh-user-approval",
+            "policy",
+        )
+        .await?,
+    }))
+}
+
 fn launch_environment(options: &RuntimeBootOptions) -> Result<(LaunchEnvironment, Vec<String>)> {
     let mut warnings = Vec::new();
     let environment = environment(&options.cwd, &options.home, std::env::vars(), |warning| {
@@ -466,6 +545,22 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     );
     let composition = compose(&options)?;
     let (environment, mut warnings) = launch_environment(&options)?;
+    let bridge: Arc<dyn JsBridge> = bridge();
+    let scope = EvalScope {
+        env: environment.values(),
+        cwd: Some(options.cwd.clone()),
+        dsh_home: Some(options.home.clone()),
+        ..EvalScope::default()
+    }
+    .with_service(
+        "profileContext",
+        serde_json::json!({
+            "name": composition.name.clone(),
+            "dir": composition.directory.clone(),
+        }),
+    );
+    let facade = JsCompatFacade::new(bridge.clone());
+    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
     warnings.extend(composition.warnings.iter().cloned());
 
     let install_anchor = install_anchor(&options.install_directory);
@@ -542,7 +637,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     let booted = boot_with(
         composition,
         &registry,
-        bridge(),
+        bridge,
         &environment,
         &options.cwd,
         &options.home,
@@ -584,6 +679,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         warnings,
         inventory,
         boot_diff,
+        permission_presets,
         ready,
         exit_requests,
     })
@@ -592,6 +688,31 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_scope(cwd: &Path, home: &Path) -> EvalScope {
+        EvalScope {
+            env: std::env::vars().collect(),
+            cwd: Some(cwd.to_owned()),
+            dsh_home: Some(home.to_owned()),
+            ..EvalScope::default()
+        }
+    }
+
+    async fn test_permission_facts(
+        composition: &Composition,
+        cwd: &Path,
+        home: &Path,
+    ) -> PermissionPresetComposition {
+        let bridge: Arc<dyn JsBridge> = bridge();
+        permission_preset_composition(
+            composition,
+            &JsCompatFacade::new(bridge),
+            &test_scope(cwd, home),
+        )
+        .await
+        .expect("permission service facts evaluate")
+        .expect("embedded base profile composes permission service facts")
+    }
 
     #[test]
     fn package_entrypoint_uses_exact_runtime_exports() {
@@ -649,8 +770,8 @@ mod tests {
         assert!(valid_package_root("../escape").is_none());
     }
 
-    #[test]
-    fn explicit_profile_composition_uses_embedded_bundles() {
+    #[tokio::test]
+    async fn explicit_profile_composition_uses_embedded_bundles() {
         let root =
             std::env::temp_dir().join(format!("dsh-runtime-compose-test-{}", uuid::Uuid::new_v4()));
         let install = root.join("install");
@@ -659,6 +780,42 @@ mod tests {
         dsh_host::desktop_runtime::ensure_project_profile(&project).unwrap();
         let composition = compose_directory_profile(&project, &install, &home, &[], &project)
             .expect("embedded desktop profile composes");
+        let permission = permission_preset_config(&composition)
+            .expect("embedded base profile declares permission presets");
+        let permission_facts = test_permission_facts(&composition, &project, &home).await;
+        assert_eq!(
+            permission_facts.shell_sandbox_mode.as_deref(),
+            Some("workspace-write")
+        );
+        assert_eq!(
+            permission_facts.approval_default_policy.as_deref(),
+            Some("ask")
+        );
+        assert_eq!(
+            permission["presets"]["read-only"]["sandbox"],
+            serde_json::json!("read-only")
+        );
+        assert_eq!(
+            permission["presets"]["workspace-write"]["approval"],
+            serde_json::json!("ask")
+        );
+        assert_eq!(
+            permission["presets"]["danger-full-access"]["sandbox"],
+            serde_json::json!("danger-full-access")
+        );
+        assert!(composition.tree.entries.iter().any(|entry| {
+            entry["name"] == "@deepseek-ai/dsh-agent-preset-registry"
+                && entry["config"]["default"] == "standard"
+        }));
+        for preset in ["standard", "ptc", "minimal", "cordis"] {
+            assert!(
+                composition.tree.entries.iter().any(|entry| {
+                    entry["name"] == "@deepseek-ai/dsh-agent-preset"
+                        && entry["config"]["id"] == preset
+                }),
+                "embedded composition is missing the real {preset} agent preset declaration"
+            );
+        }
         for id in [
             "webserver",
             "web-runtime",
@@ -687,6 +844,164 @@ mod tests {
                 .map(|skipped| skipped.package_name.as_str())
                 .collect::<Vec<_>>()
         );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    struct CaptureContext(std::sync::Mutex<Option<dsh_cordis::Context>>);
+
+    #[dsh_prelude::async_trait]
+    impl dsh_cordis::Plugin for CaptureContext {
+        fn name(&self) -> &'static str {
+            "test/capture-context"
+        }
+
+        async fn apply(&self, ctx: &dsh_cordis::Context) -> Result<()> {
+            *self.0.lock().unwrap() = Some(ctx.clone());
+            Ok(())
+        }
+    }
+
+    struct Mounted;
+
+    #[dsh_prelude::async_trait]
+    impl dsh_preset_agent_preset_registry::units::u103b::MountedPreset for Mounted {
+        async fn diagnostic(&self) -> Option<String> {
+            None
+        }
+
+        fn bind(&self, _agent: &dsh_cordis::Context) -> Result<()> {
+            Ok(())
+        }
+
+        async fn dispose(&self) {}
+    }
+
+    struct Mounter;
+
+    #[dsh_prelude::async_trait]
+    impl dsh_preset_agent_preset_registry::units::u103b::PresetMounter for Mounter {
+        async fn mount(
+            &self,
+            _ctx: &dsh_cordis::Context,
+            _definition: &dsh_preset_agent_preset_registry::units::u103b::Definition,
+        ) -> Result<Arc<dyn dsh_preset_agent_preset_registry::units::u103b::MountedPreset>>
+        {
+            Ok(Arc::new(Mounted))
+        }
+    }
+
+    struct Admit;
+
+    impl dsh_host::rpc::Admission for Admit {
+        fn admit(
+            &self,
+            _: &axum::http::HeaderMap,
+            _: &axum::http::Method,
+            _: &axum::http::Uri,
+        ) -> std::result::Result<dsh_core::PeerId, dsh_host::rpc::Rejection> {
+            Ok(dsh_core::PeerId::from("desktop-owner"))
+        }
+    }
+
+    #[tokio::test]
+    async fn composed_desktop_profile_serves_real_preset_catalog_rows() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-runtime-presets-test-{}", uuid::Uuid::new_v4()));
+        let install = root.join("install");
+        let home = root.join("home");
+        let project = root.join("project");
+        dsh_host::desktop_runtime::ensure_project_profile(&project).unwrap();
+        let composition = compose_directory_profile(&project, &install, &home, &[], &project)
+            .expect("embedded desktop profile composes");
+
+        let mut cordis = dsh_cordis::Runtime::new();
+        let capture = CaptureContext(std::sync::Mutex::new(None));
+        cordis.mount(&capture).await.unwrap();
+        let host_context = capture.0.lock().unwrap().clone().unwrap();
+        let registry = Arc::new(
+            dsh_preset_agent_preset_registry::units::u103b::Registry::new(
+                Arc::new(Mounter),
+                "standard".into(),
+                None,
+            ),
+        );
+        for entry in composition
+            .tree
+            .entries
+            .iter()
+            .filter(|entry| entry["name"] == "@deepseek-ai/dsh-agent-preset")
+        {
+            let definition: dsh_preset_agent_preset_registry::units::u103b::Definition =
+                serde_json::from_value(entry["config"].clone()).expect("preset declaration parses");
+            registry
+                .register(&host_context, definition)
+                .await
+                .expect("preset declaration registers");
+        }
+
+        let mut router = dsh_host::rpc::RpcRouter::new(Arc::new(Admit));
+        let gateway = crate::desktop_remote::install_desktop_remote(
+            &mut router,
+            &root.join("backend"),
+            Some(registry),
+            Some(test_permission_facts(&composition, &project, &home).await),
+        )
+        .await
+        .expect("desktop remote composition installs");
+        let state = Arc::new(dsh_host::HostState::new(router.with_gateway(gateway)));
+        for (endpoint, pointer, expected) in [
+            (
+                "agentPresets/list",
+                "presets",
+                vec!["standard", "ptc", "minimal", "cordis"],
+            ),
+            (
+                "permissionPresets/catalog",
+                "options",
+                vec!["read-only", "workspace-write", "danger-full-access"],
+            ),
+        ] {
+            let body = serde_json::json!({
+                "type":"client-request",
+                "rpcId":"preset-proof",
+                "method":endpoint,
+                "payload":{"args":{}}
+            });
+            let response = tower::Service::call(
+                &mut dsh_host::router(state.clone()),
+                axum::http::Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/{endpoint}"))
+                    .header(axum::http::header::HOST, "127.0.0.1")
+                    .header(axum::http::header::CONTENT_TYPE, "application/json")
+                    .body(axum::body::Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+            assert_eq!(response.status(), axum::http::StatusCode::OK);
+            let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+                .await
+                .unwrap();
+            let envelope: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(
+                envelope["result"]["ok"], true,
+                "{endpoint} failed: {envelope}"
+            );
+            let key = if pointer == "presets" { "id" } else { "value" };
+            let ids = envelope["result"]["value"][pointer]
+                .as_array()
+                .expect("catalog rows")
+                .iter()
+                .map(|row| row[key].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>();
+            assert_eq!(ids, expected);
+        }
+        assert_eq!(
+            permission_preset_config(&composition).unwrap()["presets"]["read-only"]["sandbox"],
+            serde_json::json!("read-only")
+        );
+        cordis.shutdown().await;
         let _ = std::fs::remove_dir_all(root);
     }
 }
