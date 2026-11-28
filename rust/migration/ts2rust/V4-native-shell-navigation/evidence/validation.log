@@ -1,0 +1,19 @@
+Commands run in /Users/devin/repos/dsh-vm5-visual4-worktrees/V4-native-shell-navigation:
+
+1. cargo fmt --manifest-path rust/apps/dsh-gpui/Cargo.toml
+   result: pass
+
+2. git diff --check
+   result: pass
+
+3. CARGO_TARGET_DIR=/Users/devin/repos/dsh-vm5-shared-target CARGO_BUILD_JOBS=2 cargo check -p dsh-gpui
+   result: pass in 1m20s; existing unrelated warnings remain (not introduced here)
+
+4. CARGO_TARGET_DIR=/Users/devin/repos/dsh-vm5-shared-target CARGO_BUILD_JOBS=2 cargo test -p dsh-gpui positional -- --nocapture
+   result: pass; 3 passed, 0 failed, 32 filtered out
+   covered:
+   - permission_settings_tests::positional_settings_mutate_projects_exact_typert_wire_names
+   - permission_settings_tests::positional_describe_projects_empty_object_not_array
+   - permission_settings_tests::unmapped_positional_rpc_fails_before_transport
+
+Initial attempt at the same cargo-test command was blocked by concurrent shared-target lane builds and failed first in unrelated dsh-vendor-include with `can't find crate for url`; the later uncontended check/test completed successfully. No cargo clean/private target was used.
