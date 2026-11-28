@@ -937,10 +937,13 @@ mod tests {
                 id: "w".into(),
                 title: "<bad>".into(),
                 path: None,
+                session_ids: vec!["s".into()],
                 created_at: 1,
                 updated_at: 1,
             }],
             workspace_order: vec!["w".into()],
+            archived_session_ids: Vec::new(),
+            pinned_session_ids: Vec::new(),
             sessions: vec![SessionRecord {
                 id: "s".into(),
                 title: "Session".into(),
