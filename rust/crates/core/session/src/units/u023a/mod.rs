@@ -511,6 +511,24 @@ impl LiveSession {
             .clone()
     }
 
+    /// Clone one committed event without copying the complete log.
+    pub fn event_at(&self, seq: u64) -> Option<EventEnvelope> {
+        self.inner
+            .read()
+            .expect("session lock poisoned")
+            .events
+            .get(seq as usize)
+            .cloned()
+    }
+
+    /// Clone the half-open committed event range without copying unrelated events.
+    pub fn events_range(&self, start: u64, end: u64) -> Vec<EventEnvelope> {
+        let guard = self.inner.read().expect("session lock poisoned");
+        let start = (start as usize).min(guard.events.len());
+        let end = (end as usize).min(guard.events.len()).max(start);
+        guard.events[start..end].to_vec()
+    }
+
     pub fn inherited_event_count(&self) -> SessionLogOffset {
         let guard = self.inner.read().expect("session lock poisoned");
         find_inherited_event_count(&guard.events)

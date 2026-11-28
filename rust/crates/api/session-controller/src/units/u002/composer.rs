@@ -1267,3 +1267,54 @@ impl Drop for AgentTurnComposer {
 
 /// Weak owner retained in Agent wake observers without creating a reference cycle.
 pub type WeakAgentTurnComposer = Weak<AgentTurnComposer>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_core_agent_loop::{AssistantMessage, ContentBlock, TokenUsage};
+
+    #[test]
+    fn assistant_commit_preserves_complete_token_usage() {
+        let usage = TokenUsage {
+            input_tokens: 100,
+            output_tokens: 30,
+            total_tokens: Some(150),
+            cache_read_tokens: Some(40),
+            cache_write_tokens: Some(10),
+            reasoning_tokens: Some(12),
+        };
+        let (kind, data, surface_op, source_event_seqs) =
+            event_payload(&TurnEvent::AssistantMessage(AssistantMessage {
+                position: StepPosition { turn: 1, step: 0 },
+                route: ModelRoute {
+                    provider: "fixture".into(),
+                    model: "fixture-model".into(),
+                    reasoning_effort: None,
+                    max_tokens: None,
+                },
+                blocks: vec![ContentBlock::Text {
+                    text: "done".into(),
+                }],
+                interrupted: false,
+                usage: Some(usage),
+                replay_state: None,
+                stream: vec![],
+            }))
+            .unwrap();
+
+        assert_eq!(kind, "assistant/message");
+        assert_eq!(surface_op, Some(json!("append")));
+        assert_eq!(source_event_seqs, None);
+        assert_eq!(
+            data["usage"],
+            json!({
+                "inputTokens": 100,
+                "outputTokens": 30,
+                "totalTokens": 150,
+                "cacheReadTokens": 40,
+                "cacheWriteTokens": 10,
+                "reasoningTokens": 12,
+            })
+        );
+    }
+}

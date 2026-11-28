@@ -13,6 +13,8 @@ dsh-core-session = { path = "../../core/session" }
 dsh-core-agent-loop = { path = "../../core/agent-loop" }
 dsh-core-tools = { path = "../../core/tools" }
 dsh-llm-llm = { path = "../../llm/llm" }
+dsh-llm-token-meter = { path = "../../llm/token-meter" }
+dsh-session-session-projection = { path = "../../session/session-projection" }
 tokio-util = "0.7"
 dsh-fs-fs = { path = "../../fs/fs" }
 serde.workspace = true

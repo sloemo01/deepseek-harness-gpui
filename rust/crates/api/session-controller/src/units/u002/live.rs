@@ -5,8 +5,9 @@
 //! `Arc<LiveAgentFacade>` for that exact allocation. Creation and resume use
 //! `LiveAgentRegistry::activate` only after a `LiveSession` has already been
 //! materialized. Durable persistence load, write leases, cross-process
-//! ownership, projection-registry computation, and Cordis scoped-world setup
-//! are not simulated here; they remain explicit neighboring-lane gaps.
+//! ownership, and Cordis scoped-world setup are not simulated here; they
+//! remain explicit neighboring-lane gaps. Token-accounting projections are
+//! driven through the canonical session-projection registry.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -24,8 +25,14 @@ use dsh_core_agent::{
 };
 use dsh_core_session::units::u023a::{LiveSession, SessionStore};
 use dsh_fs_fs::FileSystem;
+use dsh_llm_token_meter::breakdown_projection::context_breakdown_projection_definition;
+use dsh_llm_token_meter::pressure_projection::context_pressure_projection_definition;
+use dsh_llm_token_meter::usage_projection::token_usage_projection_definition;
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
+use dsh_session_session_projection::units::u038a::{
+    ProjectionEvent, ProjectionHandle, ProjectionRegistry, SessionView,
+};
 
 use crate::units::u002::agent::{
     AgentCompositionRequest, AgentFacade, AgentHostFacade, AgentServiceFailure, ObserveFailure,
@@ -35,10 +42,11 @@ use crate::units::u002::commands::{
     CommandAgentFacade, CommandAgentResolver, CommandInboxSnapshot, CommandQueuedMessage,
 };
 use crate::units::u002::composer::{AgentTurnComposer, TurnCompositionServices};
+use crate::units::u002::control::{ControlProjectionSource, SessionControlController};
 use crate::units::u002::error::RemoteError;
 use crate::units::u002::wire::{
-    JsonMap, ModelSelection, SessionOrigin, SessionProjectionBaseline, SessionWireEvent,
-    SessionWireHeader,
+    JsonMap, ModelSelection, ProjectionChange, SessionOrigin, SessionProjectionBaseline,
+    SessionWireEvent, SessionWireHeader,
 };
 
 /// Convert a core Session header into the exact browser wire shape.
@@ -494,8 +502,8 @@ fn projection_baseline(
     header: &CoreSessionHeader,
     events: &[EventEnvelope],
     cursor: i64,
+    mut values: JsonMap,
 ) -> Result<SessionProjectionBaseline, String> {
-    let mut values = JsonMap::new();
     values.insert(
         "agentPreset".to_owned(),
         agent_preset_projection(header, events)?,
@@ -504,6 +512,277 @@ fn projection_baseline(
         as_of_seq: cursor,
         values,
     })
+}
+
+fn projection_event(event: &EventEnvelope) -> ProjectionEvent {
+    ProjectionEvent {
+        kind: event.kind.clone(),
+        seq: event.seq.get(),
+        time: event.time,
+        data: event.data.clone(),
+        surface_op: event.surface_op.clone(),
+    }
+}
+
+/// Canonical projection view over one exact live Session object.
+struct LiveProjectionSession {
+    key: String,
+    session: LiveSession,
+}
+
+impl LiveProjectionSession {
+    fn new(session: &LiveSession) -> Self {
+        Self {
+            key: session.token().to_string(),
+            session: session.clone(),
+        }
+    }
+}
+
+impl SessionView for LiveProjectionSession {
+    fn session_key(&self) -> &str {
+        &self.key
+    }
+
+    fn header(&self) -> Value {
+        serde_json::to_value(self.session.header()).unwrap_or(Value::Null)
+    }
+
+    fn inherited_event_count(&self) -> u64 {
+        self.session.inherited_event_count().get()
+    }
+
+    fn seq(&self) -> u64 {
+        self.session.len() as u64
+    }
+
+    fn event_at(&self, seq: u64) -> Option<ProjectionEvent> {
+        self.session
+            .event_at(seq)
+            .filter(|event| event.seq.get() == seq)
+            .map(|event| projection_event(&event))
+    }
+
+    fn snapshot_events(&self, start: u64, end: u64) -> Vec<ProjectionEvent> {
+        self.session
+            .events_range(start, end)
+            .into_iter()
+            .map(|event| ProjectionEvent {
+                kind: event.kind,
+                seq: event.seq.get(),
+                time: event.time,
+                data: event.data,
+                surface_op: event.surface_op,
+            })
+            .collect()
+    }
+}
+
+struct LiveProjectionAttachment {
+    facade: Arc<LiveProjectionSession>,
+    session: LiveSession,
+    observer_id: u64,
+}
+
+impl Drop for LiveProjectionAttachment {
+    fn drop(&mut self) {
+        self.session.unobserve(self.observer_id);
+    }
+}
+
+/// Shared projection state behind the Host-wide control stream.
+struct LiveProjectionCore {
+    registry: ProjectionRegistry,
+    attachments: Mutex<HashMap<CoreSessionId, LiveProjectionAttachment>>,
+    control: Mutex<Option<Weak<SessionControlController>>>,
+}
+
+impl LiveProjectionCore {
+    fn attach(self: &Arc<Self>, session: &LiveSession) {
+        let facade = Arc::new(LiveProjectionSession::new(session));
+        self.registry.notify_session_created(facade.as_ref());
+        let registry = self.registry.clone();
+        let weak = Arc::downgrade(&facade);
+        let observer_id = session.observe(Arc::new(move |event: &EventEnvelope| {
+            if let Some(facade) = weak.upgrade() {
+                registry
+                    .drive(facade.as_ref(), &projection_event(event))
+                    .expect("token projection publication failed validation");
+            }
+        }));
+        self.attachments
+            .lock()
+            .expect("projection attachments poisoned")
+            .insert(
+                session.id(),
+                LiveProjectionAttachment {
+                    facade,
+                    session: session.clone(),
+                    observer_id,
+                },
+            );
+    }
+
+    fn detach(&self, session_id: &CoreSessionId) {
+        let attachment = self
+            .attachments
+            .lock()
+            .expect("projection attachments poisoned")
+            .remove(session_id);
+        if let Some(attachment) = attachment {
+            self.registry.drop_session(attachment.facade.session_key());
+        }
+    }
+
+    fn registry_values(&self, facade: &LiveProjectionSession, temporary: bool) -> JsonMap {
+        let snapshot = self
+            .registry
+            .snapshot(facade, None)
+            .expect("token projection snapshot failed validation");
+        if temporary {
+            self.registry.drop_session(facade.session_key());
+        }
+        snapshot.values
+    }
+
+    fn publish(&self, session_key: &str, changes: &[(String, Value)], seq: u64) {
+        let session_id = self
+            .attachments
+            .lock()
+            .expect("projection attachments poisoned")
+            .iter()
+            .find_map(|(id, attachment)| {
+                (attachment.facade.session_key() == session_key).then(|| id.as_str().to_owned())
+            });
+        let Some(session_id) = session_id else {
+            return;
+        };
+        let control = self
+            .control
+            .lock()
+            .expect("projection control poisoned")
+            .as_ref()
+            .and_then(Weak::upgrade);
+        if let Some(control) = control {
+            control.broadcast_projection(
+                session_id,
+                seq as i64,
+                changes
+                    .iter()
+                    .map(|(key, val)| ProjectionChange {
+                        key: key.clone(),
+                        val: val.clone(),
+                    })
+                    .collect(),
+            );
+        }
+    }
+}
+
+impl ControlProjectionSource for LiveProjectionCore {
+    fn projection_snapshots(&self) -> Vec<crate::units::u002::control::SessionProjectionSnapshot> {
+        let attachments = self
+            .attachments
+            .lock()
+            .expect("projection attachments poisoned")
+            .values()
+            .map(|attachment| (attachment.session.id(), attachment.facade.clone()))
+            .collect::<Vec<_>>();
+        attachments
+            .into_iter()
+            .map(|(session_id, facade)| {
+                let mut values = self.registry_values(facade.as_ref(), false);
+                let session = &facade.session;
+                let cursor = session.len() as i64 - 1;
+                if let Ok(preset) = agent_preset_projection(&session.header(), &session.events()) {
+                    values.insert("agentPreset".to_owned(), preset);
+                }
+                crate::units::u002::control::SessionProjectionSnapshot {
+                    session_id: session_id.as_str().to_owned(),
+                    as_of_seq: cursor,
+                    values,
+                }
+            })
+            .collect()
+    }
+}
+
+/// Canonical token-accounting projection runtime attached to live Sessions.
+pub struct LiveProjectionRuntime {
+    core: Arc<LiveProjectionCore>,
+    control: Arc<SessionControlController>,
+    _registrations: Vec<ProjectionHandle>,
+}
+
+impl LiveProjectionRuntime {
+    fn new() -> Arc<Self> {
+        let registry = ProjectionRegistry::new();
+        let registrations = [
+            registry.register(token_usage_projection_definition()),
+            registry.register(context_pressure_projection_definition()),
+            registry.register(context_breakdown_projection_definition()),
+        ]
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()
+        .expect("token projection keys are unique");
+        let core = Arc::new(LiveProjectionCore {
+            registry,
+            attachments: Mutex::new(HashMap::new()),
+            control: Mutex::new(None),
+        });
+        let control = Arc::new(SessionControlController::new(core.clone()));
+        *core.control.lock().expect("projection control poisoned") = Some(Arc::downgrade(&control));
+        let weak = Arc::downgrade(&core);
+        core.registry
+            .on_event_changed(move |session_key, changes, seq| {
+                if let Some(core) = weak.upgrade() {
+                    core.publish(session_key, changes, seq);
+                }
+            });
+        Arc::new(Self {
+            core,
+            control,
+            _registrations: registrations,
+        })
+    }
+
+    fn attach(&self, session: &LiveSession) {
+        self.core.attach(session);
+    }
+
+    fn detach(&self, session_id: &CoreSessionId) {
+        self.core.detach(session_id);
+    }
+
+    fn values(&self, session: &LiveSession, temporary: bool) -> JsonMap {
+        if temporary {
+            let facade = LiveProjectionSession::new(session);
+            self.core.registry_values(&facade, true)
+        } else {
+            let key = session.token().to_string();
+            let attachments = self
+                .core
+                .attachments
+                .lock()
+                .expect("projection attachments poisoned");
+            match attachments
+                .values()
+                .find(|attachment| attachment.facade.key == key)
+            {
+                Some(attachment) => self.core.registry_values(attachment.facade.as_ref(), false),
+                None => {
+                    drop(attachments);
+                    let facade = LiveProjectionSession::new(session);
+                    self.core.registry_values(&facade, true)
+                }
+            }
+        }
+    }
+
+    /// Host-wide live control stream including token-accounting updates.
+    pub fn control(&self) -> Arc<SessionControlController> {
+        self.control.clone()
+    }
 }
 
 /// Host adapter over the live Agent registry, a live Session store, and
@@ -517,6 +796,7 @@ pub struct LiveAgentHost {
     fs: Option<Arc<dyn FileSystem>>,
     facades: Arc<FacadeCache>,
     turn_composition: Option<TurnCompositionServices>,
+    projections: Arc<LiveProjectionRuntime>,
 }
 
 impl LiveAgentHost {
@@ -542,10 +822,14 @@ impl LiveAgentHost {
         default_model: Arc<dyn DefaultModelProvider>,
         fs: Option<Arc<dyn FileSystem>>,
     ) -> Self {
+        let projections = LiveProjectionRuntime::new();
         let disposal_sessions = sessions.clone();
+        let disposal_projections = projections.clone();
         registry.observe_lifecycle(move |agent, edge| {
             if edge == AgentLifecycleEdge::Disposed {
-                disposal_sessions.remove(&agent.id());
+                let session_id = agent.id();
+                disposal_sessions.remove(&session_id);
+                disposal_projections.detach(&session_id);
             }
         });
         Self {
@@ -556,6 +840,7 @@ impl LiveAgentHost {
             fs,
             facades: Arc::new(FacadeCache::default()),
             turn_composition: None,
+            projections,
         }
     }
 
@@ -575,6 +860,11 @@ impl LiveAgentHost {
         self.sessions.clone()
     }
 
+    /// Host-wide live projection control stream for attached Sessions.
+    pub fn projection_control(&self) -> Arc<SessionControlController> {
+        self.projections.control()
+    }
+
     /// Wrap one exact live Agent through the canonical facade cache.
     pub fn facade_for(&self, agent: Arc<Agent>) -> Arc<LiveAgentFacade> {
         self.facades
@@ -592,6 +882,7 @@ impl LiveAgentHost {
         self.sessions
             .register(session.clone())
             .map_err(|_| writer_held(id.as_str()))?;
+        self.projections.attach(session);
         Ok(true)
     }
 
@@ -610,6 +901,7 @@ impl LiveAgentHost {
             Err(error) => {
                 if inserted {
                     self.sessions.remove(&id);
+                    self.projections.detach(&id);
                 }
                 Err(activation_error(id.as_str(), error))
             }
@@ -628,8 +920,12 @@ impl LiveAgentHost {
             .last()
             .map(|event| event.seq.get() as i64)
             .unwrap_or(-1);
-        let projections =
-            projection_baseline(&header, &events, cursor).map_err(ObserveFailure::Internal)?;
+        let token_values = self.projections.values(
+            &session,
+            matches!(source, crate::units::u002::agent::ObservationSource::Cold),
+        );
+        let projections = projection_baseline(&header, &events, cursor, token_values)
+            .map_err(ObserveFailure::Internal)?;
         let persisted_event_count = match source {
             crate::units::u002::agent::ObservationSource::Live => None,
             crate::units::u002::agent::ObservationSource::Cold => Some(events.len()),
@@ -1003,6 +1299,173 @@ mod tests {
             crate::units::u002::agent::ObservationSource::Live
         );
         assert_eq!(live_observation.persisted_event_count, None);
+    }
+
+    #[tokio::test]
+    async fn token_usage_projection_is_exact_and_control_publishes_replacements() {
+        let (host, _) = harness();
+        let _agent = host.create_agent(composition("usage-live")).await.unwrap();
+        let mut control = host.projection_control().control();
+        let baseline = control.recv().await.unwrap();
+        let crate::units::u002::wire::SessionControlFrame::Baseline { value } = baseline else {
+            panic!("first control frame must be a baseline");
+        };
+        let initial = &value.projections["usage-live"].values["tokenUsage"];
+        assert_eq!(
+            *initial,
+            json!({
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0,
+            })
+        );
+
+        host.live_registry()
+            .get(&CoreSessionId::from("usage-live"))
+            .unwrap()
+            .session()
+            .append(SessionEventInput {
+                kind: "assistant/message".into(),
+                data: json!({
+                    "turn": 1,
+                    "step": 0,
+                    "message": {
+                        "id": "assistant-1",
+                        "role": "assistant",
+                        "content": [],
+                        "source": { "kind": "model", "provider": "fixture", "model": "fixture-model" },
+                    },
+                    "stream": [],
+                    "usage": {
+                        "inputTokens": 100,
+                        "outputTokens": 30,
+                        "cacheReadTokens": 40,
+                        "cacheWriteTokens": 10,
+                    },
+                }),
+                surface_op: Some(json!("append")),
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        let first = control.recv().await.unwrap();
+        let crate::units::u002::wire::SessionControlFrame::Projection {
+            session_id,
+            seq,
+            changes,
+        } = first
+        else {
+            panic!("assistant settlement must publish a projection frame");
+        };
+        assert_eq!(session_id, "usage-live");
+        assert_eq!(seq, 0);
+        let token_usage = changes
+            .iter()
+            .find(|change| change.key == "tokenUsage")
+            .unwrap();
+        assert_eq!(
+            token_usage.val,
+            json!({
+                "uncachedInputTokens": 100,
+                "outputTokens": 30,
+                "cacheReadTokens": 40,
+                "cacheWriteTokens": 10,
+            })
+        );
+
+        host.live_registry()
+            .get(&CoreSessionId::from("usage-live"))
+            .unwrap()
+            .session()
+            .append(SessionEventInput {
+                kind: "assistant/message".into(),
+                data: json!({
+                    "turn": 1,
+                    "step": 0,
+                    "message": {
+                        "id": "assistant-2",
+                        "role": "assistant",
+                        "content": [],
+                        "source": { "kind": "model", "provider": "fixture", "model": "fixture-model" },
+                    },
+                    "stream": [],
+                    "usage": { "inputTokens": 50, "outputTokens": 10 },
+                }),
+                surface_op: Some(json!("append")),
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        let replacement = control.recv().await.unwrap();
+        let crate::units::u002::wire::SessionControlFrame::Projection { changes, .. } = replacement
+        else {
+            panic!("replacement settlement must publish a projection frame");
+        };
+        let token_usage = changes
+            .iter()
+            .find(|change| change.key == "tokenUsage")
+            .unwrap();
+        assert_eq!(
+            token_usage.val,
+            json!({
+                "uncachedInputTokens": 50,
+                "outputTokens": 10,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0,
+            })
+        );
+
+        let observation = host.observe_session("usage-live").await.unwrap();
+        assert_eq!(
+            observation.projections.unwrap().values["tokenUsage"],
+            token_usage.val
+        );
+    }
+
+    #[tokio::test]
+    async fn cold_observation_replays_token_usage_projection() {
+        let (host, sessions) = harness();
+        let session = LiveSession::new(core_header("usage-cold"), vec![]).unwrap();
+        session
+            .append(SessionEventInput {
+                kind: "assistant/message".into(),
+                data: json!({
+                    "turn": 1,
+                    "step": 0,
+                    "message": {
+                        "id": "assistant-1",
+                        "role": "assistant",
+                        "content": [],
+                        "source": { "kind": "model", "provider": "fixture", "model": "fixture-model" },
+                    },
+                    "stream": [],
+                    "usage": {
+                        "inputTokens": 20,
+                        "outputTokens": 5,
+                        "cacheReadTokens": 7,
+                    },
+                }),
+                surface_op: Some(json!("append")),
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        sessions.insert(session);
+
+        let observation = host.observe_session("usage-cold").await.unwrap();
+        assert_eq!(
+            observation.projections.unwrap().values["tokenUsage"],
+            json!({
+                "uncachedInputTokens": 20,
+                "outputTokens": 5,
+                "cacheReadTokens": 7,
+                "cacheWriteTokens": 0,
+            })
+        );
     }
 
     #[tokio::test]
