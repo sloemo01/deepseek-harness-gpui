@@ -321,3 +321,165 @@ impl Drop for TerminalRosterWatch {
         self.release_now();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u004b::types::{
+        TerminalCreateRequest, TerminalEnvironment, TerminalRetentionFrame, TerminalShell,
+    };
+    use crate::units::u004c::remote::{
+        RemoteOutput, TERMINAL_STREAM_QUEUE_CAPACITY, TerminalAttachmentStream, TerminalRemote,
+    };
+    use dsh_prelude::tokio::sync::mpsc;
+
+    #[derive(Default)]
+    struct FakeRemote {
+        watches: Mutex<
+            Vec<(
+                SessionId,
+                mpsc::Sender<Result<Vec<WebTerminalInfo>, String>>,
+            )>,
+        >,
+    }
+
+    impl FakeRemote {
+        fn watch_count(&self, session: &str) -> usize {
+            self.watches
+                .lock()
+                .expect("fake terminal watches poisoned")
+                .iter()
+                .filter(|(watched, _)| watched == session)
+                .count()
+        }
+
+        fn send(&self, session: &str, index: usize, item: Result<Vec<WebTerminalInfo>, String>) {
+            let sender = self
+                .watches
+                .lock()
+                .expect("fake terminal watches poisoned")
+                .iter()
+                .filter(|(watched, _)| watched == session)
+                .nth(index)
+                .map(|(_, sender)| sender.clone())
+                .expect("fake terminal watch missing");
+            sender.try_send(item).expect("send fake roster item");
+        }
+    }
+
+    #[dsh_prelude::async_trait]
+    impl TerminalRemote for FakeRemote {
+        async fn environment(
+            &self,
+            _session: &SessionId,
+            _cancellation: &CancelToken,
+        ) -> Result<TerminalEnvironment, String> {
+            unimplemented!()
+        }
+
+        async fn shells(
+            &self,
+            _session: &SessionId,
+            _cancellation: &CancelToken,
+        ) -> Result<Vec<TerminalShell>, String> {
+            unimplemented!()
+        }
+
+        async fn list(&self, _session: &SessionId) -> Result<Vec<WebTerminalInfo>, String> {
+            unimplemented!()
+        }
+
+        async fn create(
+            &self,
+            _session: &SessionId,
+            _request: TerminalCreateRequest,
+            _cancellation: &CancelToken,
+        ) -> Result<WebTerminalInfo, String> {
+            unimplemented!()
+        }
+
+        fn attach(
+            &self,
+            _session: &SessionId,
+            _id: &crate::units::u004b::types::WebTerminalId,
+            _cancellation: CancelToken,
+        ) -> TerminalAttachmentStream {
+            unimplemented!()
+        }
+
+        fn retain(
+            &self,
+            _session: &SessionId,
+            _id: &crate::units::u004b::types::WebTerminalId,
+            _cancellation: CancelToken,
+        ) -> RemoteOutput<TerminalRetentionFrame> {
+            unimplemented!()
+        }
+
+        fn watch(
+            &self,
+            session: &SessionId,
+            _cancellation: CancelToken,
+        ) -> RemoteOutput<Vec<WebTerminalInfo>> {
+            let (sender, receiver) = mpsc::channel(TERMINAL_STREAM_QUEUE_CAPACITY);
+            self.watches
+                .lock()
+                .expect("fake terminal watches poisoned")
+                .push((session.clone(), sender));
+            receiver
+        }
+
+        async fn rename(
+            &self,
+            _session: &SessionId,
+            _id: &crate::units::u004b::types::WebTerminalId,
+            _title: &str,
+        ) -> Result<(), String> {
+            unimplemented!()
+        }
+
+        async fn close(
+            &self,
+            _session: &SessionId,
+            _id: &crate::units::u004b::types::WebTerminalId,
+        ) -> Result<(), String> {
+            unimplemented!()
+        }
+    }
+
+    async fn wait_for(mut ready: impl FnMut() -> bool) {
+        for _ in 0..200 {
+            if ready() {
+                return;
+            }
+            dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        panic!("condition was not ready");
+    }
+
+    #[tokio::test]
+    async fn carrier_reconnect_reopens_only_the_failed_session_roster() {
+        let remote = Arc::new(FakeRemote::default());
+        let rosters = TerminalRosters::new(
+            dsh_prelude::tokio::runtime::Handle::current(),
+            remote.clone(),
+            Arc::new(|_, _| {}),
+            Arc::new(|_| {}),
+        );
+        let first = "session-a".to_owned();
+        let second = "session-b".to_owned();
+        let _first_watch = rosters.watch(&first, Arc::new(|_| {}));
+        let _second_watch = rosters.watch(&second, Arc::new(|_| {}));
+        wait_for(|| remote.watch_count(&first) == 1 && remote.watch_count(&second) == 1).await;
+
+        remote.send(
+            &first,
+            0,
+            Err("gateway/carrier-lost: carrier replaced".into()),
+        );
+        wait_for(|| remote.watch_count(&first) == 2).await;
+        assert_eq!(remote.watch_count(&second), 1);
+
+        rosters.dispose().await;
+    }
+}
