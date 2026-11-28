@@ -2186,6 +2186,7 @@ dependencies = [
  "bytes",
  "dsh-api-gateway",
  "dsh-api-session-controller",
+ "dsh-api-settings-controller",
  "dsh-api-terminal-controller",
  "dsh-api-workspace-controller",
  "dsh-attachment-attachment",

@@ -49,6 +49,9 @@ use dsh_api_session_controller::units::u003::wire::{
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
 };
+use dsh_api_settings_controller::units::u006b::{
+    self as settings_controller, SettingsController, StaticServiceLocator,
+};
 use dsh_api_terminal_controller::units::u004b::controller::{
     TerminalController, TerminalControllerConfig, TerminalControllerError,
 };
@@ -140,6 +143,22 @@ fn serving_failure(
         _ => serde_json::Map::new(),
     };
     RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+fn settings_controller_failure(error: settings_controller::RemoteFailure) -> RemoteFailure {
+    let details = match error.details {
+        Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+fn settings_controller_result<T: Serialize>(
+    result: Result<T, settings_controller::RemoteFailure>,
+) -> Result<Value, RemoteFailure> {
+    result
+        .map_err(settings_controller_failure)
+        .and_then(|value| encode(value))
 }
 
 /// Oracle `principalOf`: the caller principal only when it is not the owner.
@@ -600,6 +619,19 @@ fn decode<T: DeserializeOwned>(
     serde_json::from_value(value).map_err(|error| bad_request(format!("invalid {what}: {error}")))
 }
 
+fn decode_optional<T: DeserializeOwned>(
+    args: &[Value],
+    index: usize,
+    what: &str,
+) -> Result<Option<T>, RemoteFailure> {
+    match args.get(index) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => serde_json::from_value(value.clone())
+            .map(Some)
+            .map_err(|error| bad_request(format!("invalid {what}: {error}"))),
+    }
+}
+
 fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
     serde_json::to_value(value)
         .map_err(|error| internal(format!("result serialization failed: {error}")))
@@ -679,30 +711,6 @@ impl SettingsBackend {
             "applies": "live",
             "secrets": []
         })
-    }
-
-    fn describe(&self) -> Result<Value, RemoteFailure> {
-        let rows = self.state.lock().expect("settings state poisoned");
-        let mut namespaces = rows
-            .as_object()
-            .map(|rows| {
-                rows.iter()
-                    .map(|(ns, row)| {
-                        Self::namespace_row(
-                            ns,
-                            row.get("value").unwrap_or(&Value::Null),
-                            row.get("revision").and_then(Value::as_u64).unwrap_or(0),
-                        )
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-        namespaces.sort_by(|left, right| {
-            left.get("ns")
-                .and_then(Value::as_str)
-                .cmp(&right.get("ns").and_then(Value::as_str))
-        });
-        Ok(json!({"writable": true, "hasDocument": true, "namespaces": namespaces}))
     }
 
     async fn persist(&self) -> Result<(), RemoteFailure> {
@@ -876,6 +884,111 @@ impl SettingsBackend {
     }
 }
 
+fn settings_write_error(error: RemoteFailure, ns: &str) -> settings_controller::SettingsWriteError {
+    if error.code == "settings/conflict" {
+        let expected = error
+            .details
+            .get("expected")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let actual = error
+            .details
+            .get("actual")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        return settings_controller::SettingsWriteError::Conflict(
+            settings_controller::SettingsConflictFacts {
+                message: format!(
+                    "settings namespace \"{ns}\" changed since it was read (expected revision {expected}, now {actual})"
+                ),
+                expected,
+                actual,
+            },
+        );
+    }
+    settings_controller::SettingsWriteError::Rejected(error.message)
+}
+
+#[async_trait]
+impl settings_controller::SettingsFormsPort for SettingsBackend {
+    fn writable(&self) -> bool {
+        true
+    }
+
+    fn describe_redacted(&self) -> Result<Vec<settings_controller::SettingsDescriptor>, String> {
+        let rows = self.state.lock().expect("settings state poisoned");
+        let mut namespaces = rows
+            .as_object()
+            .map(|rows| {
+                rows.iter()
+                    .map(|(ns, row)| settings_controller::SettingsDescriptor {
+                        ns: ns.clone(),
+                        auto_generate: false,
+                        schema: json!({"type": "object"}),
+                        value: row.get("value").cloned().unwrap_or(Value::Null),
+                        base: row.get("value").cloned(),
+                        user: row.get("value").cloned(),
+                        revision: row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                        applies: settings_controller::SettingsApplies::Live,
+                        secrets: Some(Vec::new()),
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        namespaces.sort_by(|left, right| left.ns.cmp(&right.ns));
+        Ok(namespaces)
+    }
+
+    async fn update(
+        &self,
+        ns: &str,
+        patch: serde_json::Map<String, Value>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        SettingsBackend::update(self, ns.to_owned(), Value::Object(patch), expected_revision)
+            .await
+            .map(|_| ())
+            .map_err(|error| settings_write_error(error, ns))
+    }
+
+    async fn replace(
+        &self,
+        ns: &str,
+        section: serde_json::Map<String, Value>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        SettingsBackend::replace(
+            self,
+            ns.to_owned(),
+            Value::Object(section),
+            expected_revision,
+        )
+        .await
+        .map(|_| ())
+        .map_err(|error| settings_write_error(error, ns))
+    }
+
+    async fn mutate(
+        &self,
+        ns: &str,
+        ops: Vec<settings_controller::SettingsPathOpView>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        let ops = serde_json::to_value(ops).map_err(|error| {
+            settings_controller::SettingsWriteError::Rejected(error.to_string())
+        })?;
+        SettingsBackend::mutate(self, ns.to_owned(), ops, expected_revision)
+            .await
+            .map(|_| ())
+            .map_err(|error| settings_write_error(error, ns))
+    }
+
+    async fn prepare_document(&self) -> Result<String, String> {
+        Ok(self.file.to_string_lossy().into_owned())
+    }
+}
+
+#[derive(Clone)]
 struct CredentialsBackend {
     provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
 }
@@ -922,59 +1035,70 @@ impl CredentialsBackend {
             provider: Arc::new(provider),
         })
     }
+}
 
-    fn reference(
+#[async_trait]
+impl settings_controller::CredentialProviderPort for CredentialsBackend {
+    async fn describe(
+        &self,
         reference: &str,
-    ) -> Result<dsh_credentials_credentials::units::u007a::CredentialRef, RemoteFailure> {
-        dsh_credentials_credentials::units::u007a::CredentialRef::new(reference)
-            .map_err(|error| bad_request(error.to_string()))
-    }
-
-    async fn describe(&self, refs: Vec<String>) -> Result<Value, RemoteFailure> {
-        if refs.len() > 64 {
-            return Err(bad_request(
-                "credentials describe accepts at most 64 references",
-            ));
-        }
-        let mut result = serde_json::Map::new();
-        for reference in refs {
-            let parsed = Self::reference(&reference)?;
-            let info = self
-                .provider
-                .describe(&parsed)
-                .await
-                .map_err(|error| internal(error.to_string()))?;
-            result.insert(reference, encode(info)?);
-        }
-        Ok(Value::Object(result))
-    }
-
-    async fn set(&self, reference: String, value: String) -> Result<(), RemoteFailure> {
-        let parsed = Self::reference(&reference)?;
-        self.provider.set(&parsed, &value).await.map_err(|error| {
-            RemoteFailure::with_details(
-                "credential/rejected",
-                error.to_string(),
-                json!({"ref": reference})
-                    .as_object()
-                    .expect("details object")
-                    .clone(),
-            )
+    ) -> Result<settings_controller::CredentialInfo, String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        let info = self
+            .provider
+            .describe(&reference)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(settings_controller::CredentialInfo {
+            configured: info.configured,
+            source: info.source,
+            writable: info.writable,
+            masked: info.masked,
         })
     }
 
-    async fn unset(&self, reference: String) -> Result<(), RemoteFailure> {
-        let parsed = Self::reference(&reference)?;
-        self.provider.unset(&parsed).await.map_err(|error| {
-            RemoteFailure::with_details(
-                "credential/rejected",
-                error.to_string(),
-                json!({"ref": reference})
-                    .as_object()
-                    .expect("details object")
-                    .clone(),
-            )
-        })
+    async fn set(&self, reference: &str, value: &str) -> Result<(), String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        self.provider
+            .set(&reference, value)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    async fn unset(&self, reference: &str) -> Result<(), String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        self.provider
+            .unset(&reference)
+            .await
+            .map_err(|error| error.to_string())
+    }
+}
+
+struct ScopedSettingsCancellation {
+    token: settings_controller::CancelToken,
+    forward_task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for ScopedSettingsCancellation {
+    fn drop(&mut self) {
+        self.forward_task.abort();
+        self.token.cancel();
+    }
+}
+
+fn settings_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> ScopedSettingsCancellation {
+    let token = settings_controller::CancelToken::new();
+    let gateway = signal.clone();
+    let forwarded = token.clone();
+    let forward_task = tokio::spawn(async move {
+        gateway.wait().await;
+        forwarded.cancel();
+    });
+    ScopedSettingsCancellation {
+        token,
+        forward_task,
     }
 }
 
@@ -3573,6 +3697,14 @@ pub fn compose_dispatcher_with_backend_and_llm(
     default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
 ) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
+    let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+        Arc::new(backend.settings.clone());
+    let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =
+        Arc::new(backend.credentials.clone());
+    let controller = Arc::new(SettingsController::new(Arc::new(StaticServiceLocator {
+        settings: Some(settings_provider),
+        credentials: Some(credential_provider),
+    })));
 
     register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
         let backend = backend.clone();
@@ -3908,10 +4040,10 @@ pub fn compose_dispatcher_with_backend_and_llm(
     });
 
     register_unary(&mut dispatcher, "settings", "describe", vec![], {
-        let backend = backend.clone();
+        let controller = controller.clone();
         Arc::new(move |_args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move { backend.settings.describe() })
+            let controller = controller.clone();
+            Box::pin(async move { settings_controller_result(controller.describe()) })
         })
     });
     register_unary(
@@ -3920,18 +4052,17 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "update",
         vec!["ns", "patch", "expectedRevision"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .settings
-                        .update(
-                            decode(&args, 0, "settings namespace")?,
-                            args.get(1).cloned().unwrap_or_else(|| json!({})),
-                            args.get(2).and_then(Value::as_u64),
-                        )
-                        .await
+                    let ns = decode(&args, 0, "settings namespace")?;
+                    let patch = decode(&args, 1, "settings patch")?;
+                    let expected_revision =
+                        decode_optional(&args, 2, "settings expected revision")?;
+                    settings_controller_result(
+                        controller.update(ns, patch, expected_revision).await,
+                    )
                 })
             })
         },
@@ -3942,18 +4073,17 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "replace",
         vec!["ns", "section", "expectedRevision"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .settings
-                        .replace(
-                            decode(&args, 0, "settings namespace")?,
-                            args.get(1).cloned().unwrap_or_else(|| json!({})),
-                            args.get(2).and_then(Value::as_u64),
-                        )
-                        .await
+                    let ns = decode(&args, 0, "settings namespace")?;
+                    let section = decode(&args, 1, "settings section")?;
+                    let expected_revision =
+                        decode_optional(&args, 2, "settings expected revision")?;
+                    settings_controller_result(
+                        controller.replace(ns, section, expected_revision).await,
+                    )
                 })
             })
         },
@@ -3964,56 +4094,47 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "mutate",
         vec!["ns", "ops", "expectedRevision"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .settings
-                        .mutate(
-                            decode(&args, 0, "settings namespace")?,
-                            args.get(1).cloned().unwrap_or_else(|| json!([])),
-                            args.get(2).and_then(Value::as_u64),
-                        )
-                        .await
+                    let ns = decode(&args, 0, "settings namespace")?;
+                    let ops = decode(&args, 1, "settings operations")?;
+                    let expected_revision =
+                        decode_optional(&args, 2, "settings expected revision")?;
+                    settings_controller_result(controller.mutate(ns, ops, expected_revision).await)
                 })
             })
         },
     );
-    register_unary(
+    register_unary_cancellable(
         &mut dispatcher,
         "settings",
         "openSettingsDocument",
         vec![],
         {
-            let backend = backend.clone();
-            Arc::new(move |_args, _invocation| {
-                let backend = backend.clone();
+            let controller = controller.clone();
+            Arc::new(move |_args, invocation| {
+                let controller = controller.clone();
                 Box::pin(async move {
-                    let path = backend.settings.file.to_string_lossy().into_owned();
-                    #[cfg(target_os = "macos")]
-                    let command = "open";
-                    #[cfg(not(target_os = "macos"))]
-                    let command = "xdg-open";
-                    std::process::Command::new(command)
-                        .arg(&path)
-                        .spawn()
-                        .map_err(|error| failure("settings/rejected", error.to_string()))?;
-                    Ok(json!({"path": path, "opened": true}))
+                    let cancellation = settings_cancellation(&invocation.signal);
+                    settings_controller_result(
+                        controller
+                            .open_settings_document(cancellation.token.clone())
+                            .await,
+                    )
                 })
             })
         },
     );
 
     register_unary(&mut dispatcher, "credentials", "describe", vec!["refs"], {
-        let backend = backend.clone();
+        let controller = controller.clone();
         Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Box::pin(async move {
-                backend
-                    .credentials
-                    .describe(decode(&args, 0, "credential references")?)
-                    .await
+                let refs = decode(&args, 0, "credential references")?;
+                settings_controller_result(controller.credentials_controller().describe(refs).await)
             })
         })
     });
@@ -4023,32 +4144,34 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "set",
         vec!["ref", "value"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .credentials
-                        .set(
-                            decode(&args, 0, "credential reference")?,
-                            decode(&args, 1, "credential value")?,
-                        )
+                    let reference = decode(&args, 0, "credential reference")?;
+                    let value = decode(&args, 1, "credential value")?;
+                    controller
+                        .credentials_controller()
+                        .set(reference, value)
                         .await
                         .map(|()| json!({}))
+                        .map_err(settings_controller_failure)
                 })
             })
         },
     );
     register_unary(&mut dispatcher, "credentials", "unset", vec!["ref"], {
-        let backend = backend.clone();
+        let controller = controller.clone();
         Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Box::pin(async move {
-                backend
-                    .credentials
-                    .unset(decode(&args, 0, "credential reference")?)
+                let reference = decode(&args, 0, "credential reference")?;
+                controller
+                    .credentials_controller()
+                    .unset(reference)
                     .await
                     .map(|()| json!({}))
+                    .map_err(settings_controller_failure)
             })
         })
     });

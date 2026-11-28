@@ -439,10 +439,98 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn desktop_remote_observes_real_credential_lifecycle_through_controller() {
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+            .await
+            .expect("desktop remote composition installs");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+        let reference = "DSH_VM4REM_HOST_CONTROLLER_LANE_KEY";
+        let secret = "sk-host-controller-lifecycle-proof";
+
+        let initial = unary(
+            state.clone(),
+            "credentials/describe",
+            json!({"refs":[reference]}),
+        )
+        .await;
+        assert_eq!(
+            initial["result"]["ok"], true,
+            "initial credentials/describe failed: {initial}"
+        );
+        assert_eq!(
+            initial["result"]["value"][reference],
+            json!({"configured":false,"writable":true})
+        );
+
+        let stored = unary(state.clone(), "credentials/set", json!([reference, secret])).await;
+        assert_eq!(
+            stored["result"]["ok"], true,
+            "credentials/set failed: {stored}"
+        );
+        let stored_document = std::fs::read_to_string(root.path().join(".credentials.yaml"))
+            .expect("credential set persists the local provider document");
+        assert!(stored_document.contains(secret));
+        let configured = unary(
+            state.clone(),
+            "credentials/describe",
+            json!({"refs":[reference]}),
+        )
+        .await;
+        assert_eq!(
+            configured["result"]["ok"], true,
+            "configured credentials/describe failed: {configured}"
+        );
+        assert_eq!(configured["result"]["value"][reference]["configured"], true);
+        assert_eq!(configured["result"]["value"][reference]["source"], "file");
+        assert_eq!(configured["result"]["value"][reference]["writable"], true);
+        assert!(!configured.to_string().contains(secret));
+
+        let removed = unary(state.clone(), "credentials/unset", json!({"ref":reference})).await;
+        assert_eq!(
+            removed["result"]["ok"], true,
+            "credentials/unset failed: {removed}"
+        );
+        let removed_document = std::fs::read_to_string(root.path().join(".credentials.yaml"))
+            .expect("credential unset persists the local provider document");
+        assert!(!removed_document.contains(secret));
+        let after_unset = unary(
+            state.clone(),
+            "credentials/describe",
+            json!({"refs":[reference]}),
+        )
+        .await;
+        assert_eq!(
+            after_unset["result"]["value"][reference],
+            json!({"configured":false,"writable":true})
+        );
+
+        let invalid = unary(
+            state.clone(),
+            "credentials/set",
+            json!({"ref":"not a var","value":secret}),
+        )
+        .await;
+        assert_eq!(invalid["result"]["ok"], false);
+        assert_eq!(invalid["result"]["error"]["code"], "gateway/bad-request");
+
+        let refs = (0..65)
+            .map(|index| format!("DSH_BATCH_PROOF_{index}"))
+            .collect::<Vec<_>>();
+        let over_limit = unary(state, "credentials/describe", json!({"refs":refs})).await;
+        assert_eq!(over_limit["result"]["ok"], false);
+        assert_eq!(
+            over_limit["result"]["error"]["code"], "gateway/bad-request",
+            "the composed controller enforces its oracle batch bound: {over_limit}"
+        );
+    }
+
+    #[tokio::test]
     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None)
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
@@ -517,6 +605,27 @@ mod tests {
         assert_eq!(event["type"], "emit");
         assert_eq!(event["event"], "settings/document-updated");
         assert_eq!(event["args"], json!(["ui-chat", 1]));
+
+        let stale = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({
+                "ns":"ui-chat",
+                "ops":[{"op":"set","path":["performanceUsage"],"value":"detailed"}],
+                "expectedRevision":0
+            }),
+        )
+        .await;
+        assert_eq!(stale["result"]["ok"], false);
+        assert_eq!(stale["result"]["error"]["code"], "settings/conflict");
+        assert_eq!(
+            stale["result"]["error"]["message"],
+            "settings namespace \"ui-chat\" changed since it was read (expected revision 0, now 1)"
+        );
+        assert_eq!(
+            stale["result"]["error"]["details"],
+            json!({"ns":"ui-chat","expected":0,"actual":1})
+        );
 
         let observed = unary(state.clone(), "settings/describe", json!({})).await;
         let ui_chat = observed["result"]["value"]["namespaces"]
@@ -663,6 +772,8 @@ mod tests {
         let gateway = install_desktop_remote(
             &mut router,
             root.path(),
+            None,
+            None,
             Some(registry),
             Some(PermissionPresetComposition {
                 config: permission_config,
@@ -763,9 +874,16 @@ mod tests {
 
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), Some(llm), default_model)
-            .await
-            .expect("desktop remote composition installs with llm runtime");
+        let gateway = install_desktop_remote(
+            &mut router,
+            root.path(),
+            Some(llm),
+            default_model,
+            None,
+            None,
+        )
+        .await
+        .expect("desktop remote composition installs with llm runtime");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
 
         let providers = unary(state.clone(), "llm/listProviders", json!({})).await;
@@ -842,7 +960,7 @@ mod tests {
     async fn desktop_remote_accepts_remote_mux_websocket_upgrade() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None)
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -967,7 +1085,7 @@ mod tests {
     async fn desktop_remote_terminal_create_attach_input_and_close() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None)
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
