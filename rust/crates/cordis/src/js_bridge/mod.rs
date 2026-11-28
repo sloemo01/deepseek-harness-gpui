@@ -195,9 +195,7 @@ impl EvalScope {
                 self.service_names.push(name.clone());
             }
             if let Some(js_val) = ctx.get_str::<JsServiceValue>(&name) {
-                self.services
-                    .entry(name)
-                    .or_insert_with(|| js_val.0.clone());
+                self.services.insert(name, js_val.0.clone());
             }
         }
         self.service_names.sort();

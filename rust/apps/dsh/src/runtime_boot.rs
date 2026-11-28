@@ -13,8 +13,15 @@ use dsh_boot_app_boot::units::u093a::{
     load_overlay_patches, report_skipped_bundles, required_startup_entry_ids,
 };
 use dsh_boot_cmdline::units::u100a::{AppExit, AppReady, Launcher};
-use dsh_cordis::js_bridge::{NodeJsBridge, NodeJsBridgeConfig};
-use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
+use dsh_cordis::{
+    Context as CordisContext, Plugin,
+    js_bridge::{JsServiceValue, NodeJsBridge, NodeJsBridgeConfig},
+};
+use dsh_prelude::{
+    anyhow::{Context as _, Result, anyhow, ensure},
+    async_trait,
+    serde_json::{self, json},
+};
 use dsh_vendor_include::units::u102a as include;
 use std::{
     collections::HashMap,
@@ -71,6 +78,44 @@ impl RuntimeBoot {
     pub async fn shutdown(self) {
         self.booted.runtime.shutdown().await;
     }
+}
+
+/// Launcher-owned profile facts, mounted before any profile entry resolves.
+/// The JavaScript bridge consumes this as plain JSON, matching the oracle's
+/// data-only `profileContext` object.
+struct ProfileContextProvider {
+    value: JsServiceValue,
+}
+
+#[async_trait]
+impl Plugin for ProfileContextProvider {
+    fn name(&self) -> &'static str {
+        "launcher-profile-context"
+    }
+
+    async fn apply(&self, ctx: &CordisContext) -> Result<()> {
+        ctx.provide("profileContext", Arc::new(self.value.clone()))?;
+        Ok(())
+    }
+}
+
+fn profile_context_value(
+    options: &RuntimeBootOptions,
+    composition: &Composition,
+    profile: &app_boot::profile::Profile,
+    install_anchor: &Path,
+) -> serde_json::Value {
+    json!({
+        "name": &options.profile_name,
+        "dir": &composition.directory,
+        "patchPath": &profile.patch_path,
+        "installAnchor": install_anchor,
+        "startedBundles": profile.layers.iter().map(|layer| layer.package_name.clone()).collect::<Vec<_>>(),
+        "cwd": &options.cwd,
+        "home": &options.home,
+        "overlayPaths": options.overlays.iter().map(|path| options.cwd.join(path)).collect::<Vec<_>>(),
+        "telemetryDisabledEnv": std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+    })
 }
 
 fn user_home() -> PathBuf {
@@ -438,6 +483,20 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         packages,
     }));
 
+    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+            resolution: Some(resolution.clone()),
+        },
+    );
+    let profile_context = ProfileContextProvider {
+        value: JsServiceValue(profile_context_value(
+            &options,
+            &composition,
+            &resolution_profile,
+            &install_anchor,
+        )),
+    };
+
     let (exit_sender, exit_requests) = watch::channel(None::<u8>);
     let exit = Arc::new(AppExit(Arc::new(move |code| {
         exit_sender.send_replace(Some(code));
@@ -462,7 +521,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         &options.cwd,
         &options.home,
         &required,
-        &[&launcher],
+        &[&profile_context, &plugin_packages, &launcher],
     )
     .await;
     let booted = match booted {
@@ -489,6 +548,59 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn boot_profile_mounts_profile_context_and_plugin_packages_before_entries() {
+        let root = std::env::temp_dir().join(format!(
+            "dsh-runtime-boot-services-{}",
+            uuid::Uuid::new_v4()
+        ));
+        let profile = root.join("profile");
+        let install = root.join("install");
+        let home = root.join("home");
+        std::fs::create_dir_all(&profile).unwrap();
+        std::fs::create_dir_all(&install).unwrap();
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(
+            profile.join("package.json"),
+            r#"{"name":"dsh-profile-test","private":true,"dependencies":{},"dsh":{"profile":{"bundles":[]}}}"#,
+        )
+        .unwrap();
+        std::fs::write(profile.join("cordis.patch.yml"), "[]\n").unwrap();
+        std::fs::write(
+            install.join("package.json"),
+            r#"{"name":"dsh-test-install"}"#,
+        )
+        .unwrap();
+
+        let runtime = boot_profile(RuntimeBootOptions {
+            args: Vec::new(),
+            cwd: root.clone(),
+            home: home.clone(),
+            install_directory: install,
+            overlays: Vec::new(),
+            required_entries: Some(Vec::new()),
+            profile_directory: Some(profile.clone()),
+            profile_name: "desktop".into(),
+        })
+        .await
+        .unwrap();
+        assert!(runtime.booted.runtime.has("pluginPackages"));
+        let context = runtime
+            .booted
+            .runtime
+            .get::<JsServiceValue>("profileContext")
+            .expect("profileContext service");
+        assert_eq!(context.0["name"], json!("desktop"));
+        assert_eq!(context.0["dir"], json!(profile));
+        assert_eq!(
+            context.0["patchPath"],
+            json!(profile.join("cordis.patch.yml"))
+        );
+        assert_eq!(context.0["startedBundles"], json!(Vec::<String>::new()));
+        runtime.shutdown().await;
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn package_entrypoint_uses_exact_runtime_exports() {

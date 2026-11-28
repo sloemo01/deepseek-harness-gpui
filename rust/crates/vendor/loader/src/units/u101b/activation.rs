@@ -271,6 +271,7 @@ pub async fn activate_with(
     for row in &rows {
         row.validate_ids(&mut ids)?;
     }
+    let row_ids = ids.clone();
     let mut runtime = Runtime::new();
     let provider = JsBridgeProvider::new(bridge.clone());
     let reader = ScopeReader(OnceLock::new());
@@ -289,6 +290,7 @@ pub async fn activate_with(
     let facade = provider.facade();
     let mut pending: Vec<Pending> = rows.into_iter().map(Into::into).collect();
     let mut active = Vec::new();
+    let mut disabled_ids = HashSet::new();
     let mut warnings = Vec::new();
     loop {
         let mut progress = false;
@@ -299,10 +301,13 @@ pub async fn activate_with(
             scope.merge_context(context);
             match facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
                 Ok(true) => {
+                    disabled_ids.insert(row.id.clone());
                     inactive.push(Pending { row, resolved });
                     continue;
                 }
-                Ok(false) => {}
+                Ok(false) => {
+                    disabled_ids.remove(&row.id);
+                }
                 Err(error) => {
                     warnings.push(row.diagnostic(error.to_string()));
                     continue;
@@ -396,7 +401,7 @@ pub async fn activate_with(
 
     let failed = required_ids
         .iter()
-        .filter(|id| !active.contains(id))
+        .filter(|id| row_ids.contains(*id) && !disabled_ids.contains(*id) && !active.contains(id))
         .map(|id| {
             warnings
                 .iter()
@@ -448,6 +453,34 @@ mod tests {
         fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
             Ok(Arc::new(Provider))
         }
+    }
+
+    #[tokio::test]
+    async fn absent_required_entries_are_ignored() {
+        let boot = activate(
+            vec![],
+            &Registry::default(),
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["agent-loop".into()],
+        )
+        .await
+        .unwrap();
+        assert!(boot.active.is_empty());
+    }
+
+    #[tokio::test]
+    async fn disabled_required_entries_are_ignored_without_resolution() {
+        let boot = activate(
+            vec![json!({"id":"agent-loop", "name":"absent", "disabled":true})],
+            &Registry::default(),
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["agent-loop".into()],
+        )
+        .await
+        .unwrap();
+        assert!(boot.active.is_empty());
     }
 
     #[tokio::test]
