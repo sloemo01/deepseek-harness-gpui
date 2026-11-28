@@ -128,6 +128,7 @@ async fn nvidia_nim_openai_completions_turn_smoke() {
 mod fixture_tool_turn {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
 
     use dsh_api_session_controller::units::u002::composer::{
         AgentTurnComposer, TurnCompositionServices,
@@ -136,14 +137,16 @@ mod fixture_tool_turn {
     use dsh_core::ids::{SessionId, ToolCallId};
     use dsh_core::session_header::SessionHeader;
     use dsh_core_agent::units::u031b::AgentOptions;
-    use dsh_core_agent::{LiveAgentRegistry, UserMessage};
+    use dsh_core_agent::{CancelCause, LiveAgentRegistry, UserMessage};
     use dsh_core_agent_loop::{
         Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
         PreparedModel, StreamChunk, TokenUsage,
     };
     use dsh_core_session::units::u023a::LiveSession;
     use dsh_core_tools::units::u022a::ToolRegistry;
-    use dsh_core_tools::units::u022b::{ContentBlock, ToolDefinition, ToolOutputDefinition};
+    use dsh_core_tools::units::u022b::{
+        ContentBlock, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition,
+    };
     use dsh_prelude::async_trait;
     use dsh_prelude::futures::{FutureExt, stream};
     use dsh_prelude::serde_json::{Map, Value, json};
@@ -326,6 +329,114 @@ mod fixture_tool_turn {
         assert!(
             kinds.iter().any(|kind| kind == "assistant/message"),
             "events: {kinds:?}"
+        );
+        assert_eq!(composer.last_error(), None);
+    }
+
+    fn cancellation_fixture_tool(
+        started: Arc<AtomicUsize>,
+        settled: Arc<AtomicUsize>,
+    ) -> ToolDefinition {
+        let mut tool = fixture_tool();
+        tool.execute = Arc::new(move |_arguments, context| {
+            let started = started.clone();
+            let settled = settled.clone();
+            async move {
+                started.fetch_add(1, Ordering::SeqCst);
+                context.signal().wait().await;
+                settled.fetch_add(1, Ordering::SeqCst);
+                Ok(json!({ "text": "late success" }))
+            }
+            .boxed()
+        });
+        tool
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cancellation_during_tool_execution_commits_the_settled_tool_outcome() {
+        let header = SessionHeader {
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId::from("composer-cancel-tool"),
+            created_at: 1,
+            is_seeded: false,
+            cwd: Some("/tmp".into()),
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        };
+        let session = LiveSession::new(header, Vec::new()).unwrap();
+        let registry = LiveAgentRegistry::new();
+        let agent = registry
+            .activate(
+                session,
+                AgentOptions {
+                    provider: Some("fixture".into()),
+                    model: Some("fixture-model".into()),
+                    reasoning_effort: None,
+                    max_tokens: None,
+                },
+            )
+            .unwrap();
+        let started = Arc::new(AtomicUsize::new(0));
+        let settled = Arc::new(AtomicUsize::new(0));
+        let tools = Arc::new(ToolRegistry::new());
+        let _registration = tools
+            .register(Arc::new(cancellation_fixture_tool(
+                started.clone(),
+                settled.clone(),
+            )))
+            .unwrap();
+        let services = TurnCompositionServices::new(
+            Arc::new(FixtureModel {
+                calls: Arc::new(AtomicUsize::new(0)),
+            }),
+            tools,
+        );
+        let composer = AgentTurnComposer::install(agent.clone(), services);
+        agent
+            .followup(UserMessage::new_text("use the fixture", "test"))
+            .unwrap();
+
+        for _ in 0..100 {
+            if started.load(Ordering::SeqCst) != 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(started.load(Ordering::SeqCst), 1, "tool did not start");
+        agent.cancel(CancelCause::User, false).unwrap();
+        tokio::time::timeout(Duration::from_secs(2), agent.when_idle())
+            .await
+            .expect("cancelled tool turn did not reach quiescence");
+
+        assert_eq!(
+            settled.load(Ordering::SeqCst),
+            1,
+            "tool body was not drained"
+        );
+        let events = agent.events();
+        let result = events
+            .iter()
+            .find(|event| event.kind == "tool/result")
+            .expect("cancelled tool result");
+        assert_eq!(
+            result
+                .data
+                .get("error")
+                .and_then(|error| error.get("code"))
+                .and_then(Value::as_str),
+            Some(TOOL_ABORTED),
+            "tool result: {}",
+            result.data
+        );
+        let turn_end = events
+            .iter()
+            .find(|event| event.kind == "turn/end")
+            .expect("cancelled turn end");
+        assert_eq!(
+            turn_end.data.get("reason"),
+            Some(&json!({ "kind": "aborted", "reason": { "kind": "user" } }))
         );
         assert_eq!(composer.last_error(), None);
     }

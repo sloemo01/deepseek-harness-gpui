@@ -22,8 +22,7 @@ use dsh_core_agent_loop::{
 use dsh_core_session::units::u023a::derive_messages;
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_core_tools::units::u022b::{
-    HarnessError, ResolvedToolSet, TOOL_ABORTED, TOOL_ABORTED_BEFORE_DISPATCH, ToolExecutionInput,
-    ToolSignal,
+    HarnessError, ResolvedToolSet, TOOL_ABORTED, ToolExecutionInput, ToolSignal,
 };
 use dsh_llm_llm::chat_completions::{
     ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason, ProviderError,
@@ -1008,14 +1007,6 @@ impl StepTools for CanonicalStepTools {
                 .error
                 .as_ref()
                 .and_then(|failure| failure.info.as_ref());
-            if signal.cause().is_some()
-                && matches!(
-                    info.map(|info| info.code.as_str()),
-                    Some(TOOL_ABORTED | TOOL_ABORTED_BEFORE_DISPATCH)
-                )
-            {
-                return Ok(ToolOutcome::Interrupted);
-            }
             let tool_failure = result.error.clone().ok_or_else(|| {
                 failure("TOOL_RESULT_INVALID", "tool failure had no failure detail")
             })?;
