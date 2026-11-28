@@ -1,0 +1,97 @@
+{
+  "lane": "composer-oracle-forward-validation",
+  "base_central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "branch": "vm3rem22/composer-oracle-forward-validation",
+  "head": "c18b37b2c8eec7e5102dface5153e808c8f21e2a",
+  "worktree_status_after_commit": "## vm3rem22/composer-oracle-forward-validation",
+  "central_verification": {
+    "worktree_created_at_exact_central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+    "central_merge_subject": "Merge vm4 backend wave",
+    "scope_guard": "No main.rs, WASM isolation, wildcard bind, TLS/transport, streaming/cancellation, memory, vm5 menu-key, or central backend files edited."
+  },
+  "oracle_mechanical_sources": [
+    {
+      "behavior": "command error outcome without text still emits message command failed",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/facade.ts",
+      "lines": "936-940"
+    },
+    {
+      "behavior": "uploadsPending file/image asymmetric gate",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "lines": "97-104"
+    },
+    {
+      "behavior": "first failed upload in attachment order and exact held copy fallback",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "lines": "118-122"
+    }
+  ],
+  "implemented": [
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs",
+      "lines": "1780-1790",
+      "change": "Submit-settled error outcomes with no text now synthesize the oracle fallback message command failed; regression test drives a claimed command asynchronously and expects error notice plus claim restoration."
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "lines": "418-463",
+      "change": "Added platform-neutral draft_uploads_pending, first_failed_draft_upload, and uploads_held_text contracts matching the oracle file/image gate and localized copy derivation."
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=.../rust/target-lane CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p dsh-client-ui-conversation --lib",
+      "result": "PASS: 144 passed, 0 failed, 0 ignored; final rebuild 3.06s, tests 0.02s",
+      "notes": "Warnings pre-existed in dependency and crate surfaces; no new warning treated as failure."
+    },
+    {
+      "command": "cargo fmt -p dsh-client-ui-conversation -- --check",
+      "result": "PASS"
+    },
+    {
+      "command": "rm -rf rust/target-lane",
+      "result": "PASS: 2.0GiB temporary target deleted"
+    }
+  ],
+  "central_coverage_audit": {
+    "input_machine": "Central already has pure plain/adjudicating/claimed/submitting/sending machine in rust/crates/client/ui-core/src/composer/input_machine.rs with stale seq fencing, abort release, notice and commit effects.",
+    "orphaned_attachments": "Central has draftNeedsHold, unload mark roundtrip, retention/disposal seams in rust/crates/client/ui-conversation/src/units/u121b/hub.rs lines 22-108, 382-421, 535-560 plus focused tests; no lane duplication needed.",
+    "upload_service": "Central has upload lifecycle/ready receipt serialization/release in rust/crates/client/ui-conversation/src/units/u119a/service.rs and exact DraftFileUpload model in units/u119a/slots.rs lines 153-185.",
+    "slash_pipeline": "Central vm5 input-trigger crate owns trigger/menu/claims/adjudication in rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs; lane did not duplicate menu keys or popover rendering.",
+    "history_references": "Central has prompt folding/recall, reference activation/chips/editor model and file intake routing tests in ui-conversation units u119b/u125a/u125b."
+  },
+  "residual_defects": [
+    {
+      "severity": "high",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "14979-15016",
+      "defect": "Shell still hardcodes attachment_count 0, upload_denied true, file_intake_available false, uploads_pending false, and static held text; the newly added upload-gate contract is not yet wired. main.rs intentionally untouched per lane constraint."
+    },
+    {
+      "severity": "high",
+      "path": "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs",
+      "lines": "388-406",
+      "defect": "SessionInputShell still uses NativeDraftDocument, a conservative one-to-one clipboard/detect projection, rather than the rich chip editor model; atomic chip coordinates remain non-oracle exact."
+    },
+    {
+      "severity": "medium",
+      "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs",
+      "lines": "770-815",
+      "defect": "Rust trigger-source match_enter/match_claim/serialize_reference contracts omit the oracle AbortSignal, so provider warmup/claim/serialization cancellation is not mechanically equivalent. Owned by central/vm5 scope; not changed here."
+    },
+    {
+      "severity": "medium",
+      "path": "rust/crates/client/ui-conversation/src/units/u121b/hub.rs",
+      "lines": "384-421,537-560",
+      "defect": "Orphaned-attachment retention/unload disposal exists as seams and unit tests, but no production app references sync_draft_hold/write_unload_marks_for_held_drafts/dispose_shell outside the crate; lifecycle remains integration-unproven."
+    },
+    {
+      "severity": "existing-runtime-blocker",
+      "defect": "Wave21 startup/relaunch abort must call prepaint before paint remains unaddressed by this lane; no runtime interaction validation was possible or attempted."
+    }
+  ],
+  "noncritical_notes": [
+    "First intermediate notice test expected Plain and failed; oracle review showed failed commands restore the leading claim, so the corrected assertion is Claimed. Final full crate test passes."
+  ]
+}

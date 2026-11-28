@@ -1,0 +1,13 @@
+{
+  "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui",
+  "launched_at": 1795906328.284674,
+  "pid": 79535,
+  "ready": true,
+  "tag": "targeted3",
+  "window": {
+    "h": 820,
+    "w": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

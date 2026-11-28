@@ -1,0 +1,177 @@
+{
+  "lane": "hover-display-lifecycle-critical",
+  "generated_at_epoch": 1795904495,
+  "worktree": "/Users/devin/dsh22-lane-hover-display-lifecycle-critical",
+  "branch": "vm3rem22/hover-display-lifecycle-critical",
+  "base": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+  "requested_baseline": "650228eb95a0af3318f3943f56c1802e342291e8",
+  "head": "4ba93116eb45fc26aa416eaca969c9ddfeb647e5",
+  "central_observation": {
+    "user_supplied_current_central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+    "central_checkout_head_at_lane_start": "57a22bc1c",
+    "note": "Lane worktree was created exactly at the user-supplied 2caf49b03 merge; central checkout had already advanced and was not edited."
+  },
+  "oracle_contract": {
+    "file": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/Rows.module.css",
+    "line_references": [
+      {
+        "lines": "156-162",
+        "contract": "project chevron display:none at rest; project hover swaps chevron inline-flex and folder none"
+      },
+      {
+        "lines": "253-275",
+        "contract": "rowActions display:none at rest; hover-capable project/search hover and project menuOpen use inline-flex"
+      },
+      {
+        "lines": "303-318",
+        "contract": "session hover/menuOpen/keyboard focus-within shows rowActions and hides rowResting"
+      },
+      {
+        "lines": "326-339",
+        "contract": "hover:none exposes action strips except collapsed project rows and selected timestamp/pin/quick-action details"
+      }
+    ]
+  },
+  "gpui_root_cause_mechanism": {
+    "crate": "gpui-0.2.2 registry source",
+    "line_references": [
+      {
+        "file": "src/elements/div.rs",
+        "lines": "1650-1656",
+        "fact": "prepaint computes style with hitbox None"
+      },
+      {
+        "file": "src/elements/div.rs",
+        "lines": "1790-1798",
+        "fact": "paint computes style with the hitbox"
+      },
+      {
+        "file": "src/elements/div.rs",
+        "lines": "2497-2509",
+        "fact": "group_hover/hover refinements apply only when a hitbox is supplied, therefore only at paint"
+      },
+      {
+        "file": "src/elements/div.rs",
+        "lines": "1407-1417 and 1452-1460",
+        "fact": "Display::None skips child prepaint or paint"
+      },
+      {
+        "file": "src/element.rs",
+        "lines": "485",
+        "fact": "painting an element whose prepaint phase was skipped panics: must call prepaint before paint"
+      }
+    ],
+    "conclusion": "The wave21 baseline contained the exact crash-capable pattern: a Display::None strip whose group_hover paint refinement restored Display::Flex. GPUI layout/prepaint computes without hitbox state while paint computes with it, so SVG children in that strip are skipped during prepaint and then painted, hitting element.rs:485. At 2caf the vm5 rewrite had replaced that exact refinement with visibility-only refinement, masking the crash but also preventing the strips from re-entering layout at all. This lane removes the CSS-shaped dynamic-display emulation in owned rows: fixed-geometry folder/chevron swaps vary only visibility, while variable-layout action/resting strips are owned or omitted through durable render state before layout/prepaint."
+  },
+  "changes": [
+    {
+      "path": "rust/crates/ui-prelude/src/navigation.rs",
+      "lines": "479-490",
+      "summary": "workspace group folder/chevron swap now uses visibility hidden/visible inside the fixed 16x20 slot; no display refinement"
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u165b/view.rs",
+      "lines": "82-132",
+      "summary": "row props now require owner-published hovered and session focused_within facts for render-time strip ownership"
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u165b/view.rs",
+      "lines": "367-404",
+      "summary": "pure oracle action/resting strip visibility helpers, including collapsed-project hover:none exception"
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u165b/view.rs",
+      "lines": "468-484",
+      "summary": "project folder/chevron fixed-slot visibility swap"
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u165b/view.rs",
+      "lines": "497-544, 574-594, 761-812",
+      "summary": "project/search/session action and resting strips are included or omitted at render time rather than display-refined at paint time"
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+      "lines": "210-218, 1567-1621",
+      "summary": "WorkspaceBrowser stores the currently hovered workspace row through on_hover and repaints on transitions"
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+      "lines": "1657-1669",
+      "summary": "workspace folder/chevron fixed-slot visibility swap"
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+      "lines": "1698-1780",
+      "summary": "workspace action strip ownership is conditional on durable row hover/menu state; no hidden plus group-hover display emulation"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "10872-10889 and 11029-11066",
+      "summary": "inspected shell-local rows: rail toggle already uses visibility and panel unpin uses opacity; no dynamic display:none found and no edit needed"
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_INCREMENTAL=0 RUSTFLAGS=\"-C debuginfo=0\" CARGO_TARGET_DIR=<worktree>/rust/target-lane-check cargo check -p dsh-gpui",
+      "status": "pass",
+      "exit": 0,
+      "result": "Finished dev profile; final incremental check 4.42s; 74 pre-existing dsh-gpui warnings"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-workspace units::u165b::view::tests --lib",
+      "status": "pass",
+      "exit": 0,
+      "result": "3 passed, 0 failed; tests cover complementary hover-device action/resting activation, touch-like container presence, and collapsed-project exception"
+    },
+    {
+      "command": "cargo test -p dsh-ui-prelude navigation::tests --lib",
+      "status": "pass",
+      "exit": 0,
+      "result": "3 passed, 0 failed"
+    },
+    {
+      "command": "static probe over navigation.rs, u165b/view.rs, u165c/view.rs, and apps/dsh-gpui/src/main.rs for hover/group_hover/focus closures containing hidden() or Display::None",
+      "status": "pass",
+      "result": "zero hits in all four owned files"
+    },
+    {
+      "command": "git diff --check",
+      "status": "pass",
+      "exit": 0
+    },
+    {
+      "command": "cargo fmt --all",
+      "status": "pass",
+      "exit": 0
+    }
+  ],
+  "runtime_validation": {
+    "performed": false,
+    "reason": "Only cargo check/test artifacts were produced under the shared-disk constraint; no full debug link/live launch was safe. target-lane-check (2.8 GiB at peak) was deleted immediately after validation.",
+    "target_cleanup": "rust/target-lane-check absent after cleanup; worktree otherwise clean after commit"
+  },
+  "residuals": [
+    "Live startup closure is not proven: the app was not relaunched. Moreover, the exact wave21 display=Some(Flex) crash trigger had already been altered/masked by the 2caf vm5 rewrite before this lane, so a passing launch would not isolate this lane as the sole fix; this commit eliminates the owned unsafe/incomplete emulation and restores the oracle state contract structurally.",
+    "The workspace action strip in u165c is state-driven and therefore appears after GPUI reports a hover transition; a perfectly stationary pointer already over a row at the first frame cannot be retroactively classified before the first mouse event. The fixed-slot folder/chevron affordance does respond immediately and safely through visibility.",
+    "u165b is a pure row renderer with no production consumer in this checkout. Its new hovered/focused_within owner contract is compile-checked and unit-tested, but owner wiring cannot be runtime-proven here.",
+    "u165c native session rows still have pre-existing simplified always-visible archive/pin controls rather than the full oracle trailing/slot action composition; not changed because broader visual/workspace parity is central/vm5-owned.",
+    "Other crates contain hover-adjacent visibility/opacity patterns and possible static hidden accessibility labels; they were outside this lane and not broadly rewritten."
+  ],
+  "commits": [
+    {
+      "hash": "4ba93116eb45fc26aa416eaca969c9ddfeb647e5",
+      "subject": "Fix GPUI hover row display lifecycle"
+    }
+  ],
+  "wave21_to_2caf_verification": {
+    "wave21_baseline_exact_crash_pattern": [
+      "650228eb95 rust/crates/client/ui-workspace/src/units/u165c/view.rs:1527-1530 had actions.hidden().group_hover(... style.display = Some(gpui::Display::Flex) ...)",
+      "650228eb95 rust/crates/client/ui-workspace/src/units/u165c/view.rs:2208-2211 repeated the same hidden-at-prepaint to flex-at-paint pattern"
+    ],
+    "prepatch_2caf_state": [
+      "2caf49b03 rust/crates/client/ui-workspace/src/units/u165c/view.rs:1647-1662 still used dynamic display:none/visibility for the folder/chevron swap",
+      "2caf49b03 rust/crates/client/ui-workspace/src/units/u165c/view.rs:1694-1699 used actions.hidden().group_hover but refined only visibility, so the strip could never actually re-enter layout and oracle behavior was broken",
+      "the exact display=Some(Flex) crash trigger from wave21 was therefore already altered/masked by the vm5 workspace rewrite before this lane, but no GPUI-correct replacement had been implemented"
+    ]
+  }
+}

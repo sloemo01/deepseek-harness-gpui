@@ -1,0 +1,272 @@
+{
+  "generated_at": "2026-11-28T22:55:36.370715+00:00",
+  "workflow": "wfr-5e6a53a33cd14ad9ab6943d59f974b9a",
+  "central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+  "integration_branch": "vm3rem22/wave22-integration-validation",
+  "integration_head": "cb6124c057938f88c5ec07fe83502782d892b504",
+  "runtime_branch": "vm3rem22/runtime-live-acceptance-2caf",
+  "runtime_head": "0d485d723387af45a290a23138f627a5205a4014",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head": "0d485d723387af45a290a23138f627a5205a4014",
+  "lanes": {
+    "central2caf-merge-validation": {
+      "lane": "central2caf-merge-validation",
+      "files": 3,
+      "status": "complete-with-validation-gaps",
+      "branch": "vm3rem22/central2caf-merge-validation",
+      "head": "84bd8aadee1f3caa8fc26d8d6876b36c83d40764",
+      "validation": {
+        "command": "CARGO_TARGET_DIR=/Users/devin/dsh22-central2caf-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+        "cwd": "/Users/devin/dsh22-lane-central2caf-merge-validation/rust",
+        "exit_code": 0,
+        "log": "cargo-check-final.log",
+        "artifact_policy": "temporary target directory deleted immediately after check",
+        "target_deleted": true
+      }
+    },
+    "composer-oracle-forward-validation": {
+      "lane": "composer-oracle-forward-validation",
+      "files": 1,
+      "branch": "vm3rem22/composer-oracle-forward-validation",
+      "head": "c18b37b2c8eec7e5102dface5153e808c8f21e2a",
+      "validation": [
+        {
+          "command": "CARGO_TARGET_DIR=.../rust/target-lane CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p dsh-client-ui-conversation --lib",
+          "result": "PASS: 144 passed, 0 failed, 0 ignored; final rebuild 3.06s, tests 0.02s",
+          "notes": "Warnings pre-existed in dependency and crate surfaces; no new warning treated as failure."
+        },
+        {
+          "command": "cargo fmt -p dsh-client-ui-conversation -- --check",
+          "result": "PASS"
+        },
+        {
+          "command": "rm -rf rust/target-lane",
+          "result": "PASS: 2.0GiB temporary target deleted"
+        }
+      ],
+      "residual_defects": [
+        {
+          "severity": "high",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "14979-15016",
+          "defect": "Shell still hardcodes attachment_count 0, upload_denied true, file_intake_available false, uploads_pending false, and static held text; the newly added upload-gate contract is not yet wired. main.rs intentionally untouched per lane constraint."
+        },
+        {
+          "severity": "high",
+          "path": "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs",
+          "lines": "388-406",
+          "defect": "SessionInputShell still uses NativeDraftDocument, a conservative one-to-one clipboard/detect projection, rather than the rich chip editor model; atomic chip coordinates remain non-oracle exact."
+        },
+        {
+          "severity": "medium",
+          "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs",
+          "lines": "770-815",
+          "defect": "Rust trigger-source match_enter/match_claim/serialize_reference contracts omit the oracle AbortSignal, so provider warmup/claim/serialization cancellation is not mechanically equivalent. Owned by central/vm5 scope; not changed here."
+        },
+        {
+          "severity": "medium",
+          "path": "rust/crates/client/ui-conversation/src/units/u121b/hub.rs",
+          "lines": "384-421,537-560",
+          "defect": "Orphaned-attachment retention/unload disposal exists as seams and unit tests, but no production app references sync_draft_hold/write_unload_marks_for_held_drafts/dispose_shell outside the crate; lifecycle remains integration-unproven."
+        },
+        {
+          "severity": "existing-runtime-blocker",
+          "defect": "Wave21 startup/relaunch abort must call prepaint before paint remains unaddressed by this lane; no runtime interaction validation was possible or attempted."
+        }
+      ]
+    },
+    "hover-display-lifecycle-critical": {
+      "lane": "hover-display-lifecycle-critical",
+      "files": 1,
+      "branch": "vm3rem22/hover-display-lifecycle-critical",
+      "head": "4ba93116eb45fc26aa416eaca969c9ddfeb647e5",
+      "validation": [
+        {
+          "command": "CARGO_INCREMENTAL=0 RUSTFLAGS=\"-C debuginfo=0\" CARGO_TARGET_DIR=<worktree>/rust/target-lane-check cargo check -p dsh-gpui",
+          "status": "pass",
+          "exit": 0,
+          "result": "Finished dev profile; final incremental check 4.42s; 74 pre-existing dsh-gpui warnings"
+        },
+        {
+          "command": "cargo test -p dsh-client-ui-workspace units::u165b::view::tests --lib",
+          "status": "pass",
+          "exit": 0,
+          "result": "3 passed, 0 failed; tests cover complementary hover-device action/resting activation, touch-like container presence, and collapsed-project exception"
+        },
+        {
+          "command": "cargo test -p dsh-ui-prelude navigation::tests --lib",
+          "status": "pass",
+          "exit": 0,
+          "result": "3 passed, 0 failed"
+        },
+        {
+          "command": "static probe over navigation.rs, u165b/view.rs, u165c/view.rs, and apps/dsh-gpui/src/main.rs for hover/group_hover/focus closures containing hidden() or Display::None",
+          "status": "pass",
+          "result": "zero hits in all four owned files"
+        },
+        {
+          "command": "git diff --check",
+          "status": "pass",
+          "exit": 0
+        },
+        {
+          "command": "cargo fmt --all",
+          "status": "pass",
+          "exit": 0
+        }
+      ]
+    },
+    "memory-post-vm4-validation": {
+      "lane": "memory-post-vm4-validation",
+      "files": 2,
+      "branch": "vm3rem22/memory-post-vm4-validation",
+      "head": "a23a5601d283d0e7cf0d8b1ce92cd1f8c7420ca1",
+      "validation": [
+        {
+          "command": "cargo test -p dsh-cordis --lib -q",
+          "exit": 0,
+          "result": "23 passed",
+          "log": "evidence/cordis-lib-test.log"
+        },
+        {
+          "command": "cargo test -p dsh-api-session-controller --lib -q",
+          "exit": 0,
+          "result": "58 passed",
+          "log": "evidence/session-controller-lib-test.log"
+        },
+        {
+          "command": "cargo test -p dsh-api-gateway host_events --lib -q",
+          "exit": 0,
+          "result": "4 passed",
+          "log": "evidence/gateway-host-events-test.log"
+        },
+        {
+          "command": "cargo test -p dsh-host --lib -q",
+          "exit": 0,
+          "result": "27 passed",
+          "log": "evidence/host-lib-test.log"
+        },
+        {
+          "command": "cargo test -p dsh-core-session --lib -q",
+          "exit": 0,
+          "result": "36 passed",
+          "log": "evidence/core-session-lib-test.log"
+        },
+        {
+          "command": "cargo check -p dsh-session-session-projection",
+          "exit": 0,
+          "result": "pass; gpui dependency count 0",
+          "log": "evidence/session-projection-check.log"
+        },
+        {
+          "command": "cargo check -p dsh-app-web",
+          "exit": 0,
+          "result": "pass",
+          "log": "evidence/app-web-check.log"
+        },
+        {
+          "command": "cargo check -p dsh",
+          "exit": 0,
+          "result": "pass",
+          "log": "evidence/dsh-host-check.log"
+        },
+        {
+          "command": "git diff --cached --check before commit",
+          "exit": 0,
+          "result": "pass",
+          "log": "evidence/git-diff-check.log"
+        }
+      ]
+    },
+    "runtime-live-acceptance-2caf": {
+      "lane": "runtime-live-acceptance-2caf",
+      "files": 113
+    },
+    "tool-pipeline-central-validation": {
+      "lane": "tool-pipeline-central-validation",
+      "files": 3,
+      "status": "completed-validation-only-no-production-changes",
+      "branch": "vm3rem22/tool-pipeline-central-validation",
+      "head": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+      "validation": "Focused validation passed: cargo test -p dsh-api-session-controller --test composer_smoke fixture_tool_turn:: -- --nocapture => 8 passed, 0 failed. Static route/composition inspection confirmed BrowserBackend creates ToolRegistry, registers native bash, passes the same registry through TurnCompositionServices into NativeSessionComposition/SessionCommandServing, routes session/prompt through serving, resolves registry tool definitions into model requests, and executes batches with ToolBatchLog so tool/call and tool/result are durable. Zero-tool-events is therefore closed at focused composer/command-plane evidence level for built-in bash, but the ignored live NVIDIA RTA was not run. Worktree and 3.2GiB temporary target were deleted; no central edits or pushes.",
+      "defects": [
+        "blocking-parity: oracle file tools are not composed into the production desktop command plane. BrowserBackendOptions::default has legacy_tools None (rust/apps/web/src/backend.rs:1446-1453); install_desktop_remote uses BrowserBackend::open without legacy tooling (rust/apps/dsh/src/desktop_remote.rs:678-680); fs-local/tool-fs/tool-fs-search remain legacy admissions pending native factories (rust/crates/boot/app-boot/src/units/u093a/inventory.rs:430-433,674-680). Owner: central/vm4 tool execution/legacy interop.",
+        "architectural: the booted profile runtime tool registry is separate from BrowserBackend's registry. desktop.rs passes llm/default-model/presets/permissions but no ToolRegistry into install_desktop_remote (rust/apps/dsh/src/desktop.rs:169-188), while BrowserBackend independently constructs one (rust/apps/web/src/backend.rs:2089). Owner: central/vm4 composition.",
+        "major-residual: built-in BrowserBackend bash is not oracle shell parity: schema only description/command/timeoutMs, direct /bin/bash spawn, process cwd, no workdir/background/sandbox escalation/managed shell env (rust/apps/web/src/backend.rs:1625-1742 versus oracle packages/shell/tool-bash/src/index.ts:135-172,221-229,276-280).",
+        "validation-residual: ignored live test nvidia_nim_bash_tool_turn_writes_durable_tool_events exists at rust/apps/web/src/backend.rs:4964-5010 but was not run here because disk constraints prevented an additional dsh-app-web build after the focused session-controller build."
+      ]
+    },
+    "wave22-integration-validation": {
+      "lane": "wave22-integration-validation",
+      "files": 1,
+      "branch": "vm3rem22/wave22-integration-validation",
+      "head": "cb6124c057938f88c5ec07fe83502782d892b504",
+      "validation": [
+        {
+          "command": "git merge-base --is-ancestor <each input> HEAD",
+          "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation",
+          "exit": 0,
+          "result": "all five input commits are ancestors of candidate HEAD"
+        },
+        {
+          "command": "cargo fmt --check --all",
+          "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation/rust",
+          "exit": 0,
+          "result": "pass, no output"
+        },
+        {
+          "command": "git diff --check",
+          "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation",
+          "exit": 0,
+          "result": "pass, no whitespace errors; worktree clean"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=<worktree>/rust/target-wave22-check CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_CHECK_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+          "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation/rust",
+          "exit": 0,
+          "duration_seconds": 57.17,
+          "result": "pass; warnings only, including existing dead-code warnings and future-incompatibility notices for block v0.1.6/proc-macro-error2 v2.0.1"
+        },
+        {
+          "command": "rm -rf rust/target-wave22-check",
+          "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation",
+          "exit": 0,
+          "result": "temporary 2.3Gi target directory deleted; path absent afterward"
+        }
+      ]
+    }
+  },
+  "runtime_matrix": {
+    "startup_no_prepaint_abort": "pass",
+    "relaunch_no_prepaint_abort": "pass",
+    "hover_workspace_rows_no_prepaint_abort": "pass",
+    "prepaint_paint_abort_scan": "pass",
+    "exact_square_stop": "pass",
+    "stop_button_click_cancel": "pass",
+    "double_escape_cancel": "fail",
+    "streaming_reasoning_autoscroll": "pass",
+    "tool_process_rows_vm4": "partial durable bash tool/call+result, fast visual row not captured",
+    "terminal_lifecycle": "pass",
+    "settings_permission_catalog_no_404": "pass",
+    "settings_theme_roundtrip": "pass",
+    "non_uuid_session_title": "pass",
+    "workspace_sidebar_search_localized": "pass",
+    "workspace_files_search_localized": "partial raw key searchEmpty",
+    "stats_pills": "partial pills render, click panel not opened at tested coordinates",
+    "turn_usage_panel": "partial inline usage renders, click panel not opened at tested coordinates",
+    "memory_rss_mib": {
+      "base": 298.734,
+      "relaunch_base": 301.953,
+      "after_first_turn": 325.672,
+      "final": 324.531
+    }
+  },
+  "critical_residuals": [
+    "double-Escape active-turn cancellation still emits no cancel event and completes turn",
+    "commands/list host unary 404 prevents slash-command catalog",
+    "legacy Node worker makes runtime memory ~299-325MiB ps RSS",
+    "workspace files empty state renders raw searchEmpty locale key",
+    "StatsPills/TurnUsage panels unproven/click not opening at tested coordinates",
+    "oracle file tools not composed into production desktop command plane; built-in bash is not oracle shell parity"
+  ]
+}

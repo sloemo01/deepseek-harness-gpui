@@ -1,0 +1,63 @@
+{
+  "assistant_text_lengths": [
+    691
+  ],
+  "cancel_events": [],
+  "event_count": 24,
+  "event_counts": {
+    "agent/inbox/spliced": 4,
+    "assistant/message": 3,
+    "request/header": 1,
+    "session": 1,
+    "step/end": 3,
+    "step/start": 3,
+    "system/message": 1,
+    "tool/call": 1,
+    "tool/result": 1,
+    "turn/end": 2,
+    "turn/start": 2,
+    "user/message": 2
+  },
+  "reasoning_count": 3,
+  "reasoning_excerpt": [
+    "The user wants me to count from 1 to 200 with one number per line and no extra commentary. I'll use a bash command to generate this output.",
+    "The user asked me to count from 1 to 200 with one number per line and no extra commentary. I've done that using the bash command. The output is complete and matches the request.",
+    "The user wants me to count from 1 to 120 with one number per line and no extra commentary. I'll use the seq"
+  ],
+  "source": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/isolated-home/profiles/desktop/desktop-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-eb634039-90f0-4748-8f95-1232273b6b4f/session.v4.jsonl.zstd",
+  "tool_events": [
+    {
+      "name": "bash",
+      "time": 1795905983558,
+      "type": "tool/call"
+    },
+    {
+      "name": null,
+      "time": 1795905983576,
+      "type": "tool/result"
+    }
+  ],
+  "turn_end_reasons": [
+    {
+      "kind": "completed"
+    },
+    {
+      "kind": "aborted",
+      "reason": {
+        "kind": "user"
+      }
+    }
+  ],
+  "usage": [
+    {
+      "inputTokens": 378,
+      "outputTokens": 88,
+      "totalTokens": 466
+    },
+    {
+      "inputTokens": 1172,
+      "outputTokens": 735,
+      "totalTokens": 1907
+    }
+  ]
+}

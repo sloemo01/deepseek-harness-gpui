@@ -1,0 +1,159 @@
+{
+  "lane": "tool-pipeline-central-validation",
+  "central_commit": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+  "branch": "vm3rem22/tool-pipeline-central-validation",
+  "worktree": "/Users/devin/dsh22-lane-tool-pipeline-central-validation",
+  "status": "validation-complete-no-production-changes",
+  "summary": {
+    "tool_registry_wired_into_desktop_command_plane": true,
+    "zero_tool_events_defect_status": "closed at focused composer/command-plane evidence level for the built-in bash path; live NVIDIA RTA remains unrun in this lane",
+    "oracle_shell_file_parity_status": "not closed",
+    "production_changes": 0,
+    "reason_no_fix_landed": "remaining gap is the central/vm4-owned tool execution/legacy-interop composition scope, not an independent narrow wire"
+  },
+  "validated_chain": [
+    {
+      "fact": "BrowserBackend creates a canonical ToolRegistry, registers a native bash tool into it, passes that same registry into TurnCompositionServices::nvidia_nim_with_api_key_resolver, composes NativeSessionComposition, retains the registration, and installs SessionCommandServing over composition.command_port.",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:1625-1742 register_native_bash_tool",
+        "rust/apps/web/src/backend.rs:2089-2107 registry creation, bash registration, optional legacy activation, TurnCompositionServices construction",
+        "rust/apps/web/src/backend.rs:2115-2123 NativeSessionComposition::compose and command_port extraction",
+        "rust/apps/web/src/backend.rs:2152-2155 registration retention and SessionCommandServing installation"
+      ]
+    },
+    {
+      "fact": "Desktop remote production uses BrowserBackend::open and therefore the same composed backend command plane.",
+      "evidence": [
+        "rust/apps/dsh/src/desktop_remote.rs:667-680 install_desktop_remote opens BrowserBackend::open",
+        "rust/apps/dsh/src/desktop.rs:181-188 desktop runtime installs that remote composition"
+      ]
+    },
+    {
+      "fact": "session/prompt first delegates to the installed serving adapter rather than the legacy direct-host fallback.",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:3448-3474"
+      ]
+    },
+    {
+      "fact": "TurnCompositionServices owns the registry, installs the native executor registration, and AgentTurnComposer installs CanonicalToolResolver with the same registry.",
+      "evidence": [
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:2068-2086",
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:2128-2139"
+      ]
+    },
+    {
+      "fact": "CanonicalToolResolver resolves scoped definitions from the registry; OpenAI/NIM requests include a tools array when definitions exist; execute_batch passes ToolBatchLog {turn,step} into registry.execute_batch, so execution is the durable-event logging path rather than a side channel.",
+      "evidence": [
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:1801-1830",
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:1588-1608",
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:1993-2032"
+      ]
+    },
+    {
+      "fact": "Composer projection emits durable tool/call and tool/result envelopes, with result sourceEventSeqs derived from the call sequence.",
+      "evidence": [
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:390-431"
+      ],
+      "oracle_comparison": "TS oracle packages/core/tools/src/batch.ts:243-265 appends tool/call in BatchSettlement.start and tool/result in commit with surfaceOp append/sourceEventSeqs. The Rust chain mechanically follows the same event ownership model."
+    }
+  ],
+  "oracle_comparison": {
+    "oracle_base_tool_rows": [
+      "packages/bundle/base/cordis.patch.yml:284-311 mounts shell-env, tool-bash, tool-jobs, tool-fs, tool-fs-search",
+      "packages/bundle/base/cordis.patch.yml:526-535 mounts tools and tool-executor-native"
+    ],
+    "oracle_bash_contract": [
+      "packages/shell/tool-bash/src/index.ts:135-137 injects tools, shell, systemPrompt, shellEnv, workingDirectory",
+      "packages/shell/tool-bash/src/index.ts:163-172 args include command, description, timeoutMs, workdir, run_in_background, sandbox_permissions, justification",
+      "packages/shell/tool-bash/src/index.ts:221-229 oracle model-facing bash description includes workdir, managed DSH env, output-file reporting, sandbox denial guidance",
+      "packages/shell/tool-bash/src/index.ts:276-280 relative workdir resolves against the session cwd"
+    ],
+    "rust_current_builtin_bash_contract": [
+      "rust/apps/web/src/backend.rs:1627-1633 exposes only description, command, timeoutMs",
+      "rust/apps/web/src/backend.rs:1663 uses std::env::current_dir rather than a session working-directory seam",
+      "rust/apps/web/src/backend.rs:1668-1675 directly spawns /bin/bash rather than the composed sandboxed shell capability"
+    ],
+    "conclusion": "The Rust BrowserBackend built-in bash is a minimal execution path sufficient to prove durable tool events, but it is not oracle shell-tool parity."
+  },
+  "remaining_gaps": [
+    {
+      "id": "file-tools-not-composed-into-production-desktop-command-plane",
+      "severity": "blocking-parity",
+      "owner": "central/vm4 tool execution pipeline and legacy-interop composition",
+      "facts": [
+        "BrowserBackendOptions::default sets legacy_tools: None at rust/apps/web/src/backend.rs:1446-1453.",
+        "install_desktop_remote calls BrowserBackend::open, not open_with_options, at rust/apps/dsh/src/desktop_remote.rs:678-680, so production desktop never supplies LegacyToolingConfig.",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:430-433 still classifies @deepseek-ai/dsh-fs-local as legacy admission pending native factory implementation.",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:674-680 still classifies @deepseek-ai/dsh-tool-fs and @deepseek-ai/dsh-tool-fs-search as legacy admission pending native factory implementation.",
+        "No production code path was found that materializes legacy payload entries and passes them into BrowserBackend for desktop sessions; the only observed explicit use is the ignored live test configuration in rust/apps/web/src/backend.rs:5061-5069."
+      ],
+      "effect": "read/write/edit/glob/grep oracle file tools are not model-visible in the production desktop command plane, so shell/file oracle parity is not closed."
+    },
+    {
+      "id": "booted-profile-tool-registry-is-separate-from-browser-backend-registry",
+      "severity": "architectural",
+      "owner": "central/vm4 composition owner",
+      "facts": [
+        "desktop.rs obtains llm, default model, agent presets, and permission presets from runtime.booted.runtime at rust/apps/dsh/src/desktop.rs:169-180, but no ToolRegistry is obtained or passed.",
+        "install_desktop_remote has no tool-registry/legacy-tooling parameter at rust/apps/dsh/src/desktop_remote.rs:670-677.",
+        "BrowserBackend independently constructs Arc<ToolRegistry> at rust/apps/web/src/backend.rs:2089."
+      ],
+      "effect": "even where app-boot now composes native shell/sandbox factories, the desktop session command plane does not consume that registry. Fixing this requires an ownership decision about sharing the booted profile registry versus activating/mirroring legacy tooling inside BrowserBackend, plus payload/session-cwd lifecycle behavior; it is central/vm4 scope rather than a safe validation-lane patch."
+    },
+    {
+      "id": "native-bash-is-not-oracle-shell-parity",
+      "severity": "major-residual",
+      "owner": "central/vm4 shell/sandbox parity owner",
+      "facts": [
+        "The BrowserBackend bash schema omits workdir, run_in_background, sandbox_permissions, and justification (rust/apps/web/src/backend.rs:1629-1633 versus oracle packages/shell/tool-bash/src/index.ts:163-172).",
+        "Execution uses process current_dir and direct /bin/bash spawn (rust/apps/web/src/backend.rs:1663-1675), not the oracle workingDirectory/shell/sandbox/seam behavior."
+      ]
+    },
+    {
+      "id": "live-nvidia-proof-not-executed-here",
+      "severity": "validation-residual",
+      "owner": "central/vm4 or a lane explicitly resourced for a live RTA run",
+      "facts": [
+        "rust/apps/web/src/backend.rs:4964-5010 contains ignored test nvidia_nim_bash_tool_turn_writes_durable_tool_events requiring NVIDIA_NIM_API_KEY/network.",
+        "Focused unit validation was run instead because disk constraints prohibited an additional dsh-app-web test build after the session-controller build consumed 3.2GiB temporary target space; the temporary target was deleted immediately."
+      ]
+    }
+  ],
+  "focused_validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh22-lane-tool-pipeline-central-validation/rust/target-lane-tool CARGO_BUILD_JOBS=2 RUSTFLAGS='-C debuginfo=0' cargo test -p dsh-api-session-controller --test composer_smoke fixture_tool_turn:: -- --nocapture",
+      "cwd": "/Users/devin/dsh22-lane-tool-pipeline-central-validation/rust",
+      "result": "pass",
+      "tests": "8 passed; 0 failed; 0 ignored; finished in 0.54s",
+      "covered_tests": [
+        "empty_wake_still_commits_the_turn_boundary_without_a_model_call",
+        "always_policy_reaches_composed_downstream_recovery_before_fallback",
+        "tool_failure_preserves_pipeline_content_and_error_identity_then_continues",
+        "canonical_tool_result_commits_and_enters_the_next_step",
+        "cancellation_commits_aborted_and_before_dispatch_results",
+        "canonical_batch_runs_safe_tools_in_parallel_and_settles_in_model_order",
+        "persisted_resume_replays_history_and_restored_inbox_in_the_next_turn",
+        "retryable_provider_failure_is_durable_then_retried_in_the_same_step"
+      ],
+      "log": "composer-fixture-tests.log",
+      "note": "An initial invocation with --exact matched zero tests because the test is nested under fixture_tool_turn; it was rerun correctly without --exact. This was a test-selection mistake only."
+    },
+    {
+      "command": "static route/composition inspection with nl/rg/git show",
+      "result": "pass",
+      "note": "No production source differences were made; git status remained clean."
+    }
+  ],
+  "artifact_policy": {
+    "temporary_target": "/Users/devin/dsh22-lane-tool-pipeline-central-validation/rust/target-lane-tool",
+    "temporary_target_deleted": true,
+    "disk_after_cleanup": "4.7Gi available on /Users/devin at time of deletion",
+    "screenshots": "not applicable; backend composition validation only"
+  },
+  "git": {
+    "worktree_status_before_cleanup": "## vm3rem22/tool-pipeline-central-validation",
+    "head": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+    "commits_created": [],
+    "pushed": false
+  }
+}

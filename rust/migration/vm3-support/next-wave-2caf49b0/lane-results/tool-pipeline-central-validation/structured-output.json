@@ -1,0 +1,15 @@
+{
+  "lane": "tool-pipeline-central-validation",
+  "status": "completed-validation-only-no-production-changes",
+  "branch": "vm3rem22/tool-pipeline-central-validation",
+  "head": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+  "commits": [],
+  "validation": "Focused validation passed: cargo test -p dsh-api-session-controller --test composer_smoke fixture_tool_turn:: -- --nocapture => 8 passed, 0 failed. Static route/composition inspection confirmed BrowserBackend creates ToolRegistry, registers native bash, passes the same registry through TurnCompositionServices into NativeSessionComposition/SessionCommandServing, routes session/prompt through serving, resolves registry tool definitions into model requests, and executes batches with ToolBatchLog so tool/call and tool/result are durable. Zero-tool-events is therefore closed at focused composer/command-plane evidence level for built-in bash, but the ignored live NVIDIA RTA was not run. Worktree and 3.2GiB temporary target were deleted; no central edits or pushes.",
+  "defects": [
+    "blocking-parity: oracle file tools are not composed into the production desktop command plane. BrowserBackendOptions::default has legacy_tools None (rust/apps/web/src/backend.rs:1446-1453); install_desktop_remote uses BrowserBackend::open without legacy tooling (rust/apps/dsh/src/desktop_remote.rs:678-680); fs-local/tool-fs/tool-fs-search remain legacy admissions pending native factories (rust/crates/boot/app-boot/src/units/u093a/inventory.rs:430-433,674-680). Owner: central/vm4 tool execution/legacy interop.",
+    "architectural: the booted profile runtime tool registry is separate from BrowserBackend's registry. desktop.rs passes llm/default-model/presets/permissions but no ToolRegistry into install_desktop_remote (rust/apps/dsh/src/desktop.rs:169-188), while BrowserBackend independently constructs one (rust/apps/web/src/backend.rs:2089). Owner: central/vm4 composition.",
+    "major-residual: built-in BrowserBackend bash is not oracle shell parity: schema only description/command/timeoutMs, direct /bin/bash spawn, process cwd, no workdir/background/sandbox escalation/managed shell env (rust/apps/web/src/backend.rs:1625-1742 versus oracle packages/shell/tool-bash/src/index.ts:135-172,221-229,276-280).",
+    "validation-residual: ignored live test nvidia_nim_bash_tool_turn_writes_durable_tool_events exists at rust/apps/web/src/backend.rs:4964-5010 but was not run here because disk constraints prevented an additional dsh-app-web build after the focused session-controller build."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/tool-pipeline-central-validation/evidence.json"
+}

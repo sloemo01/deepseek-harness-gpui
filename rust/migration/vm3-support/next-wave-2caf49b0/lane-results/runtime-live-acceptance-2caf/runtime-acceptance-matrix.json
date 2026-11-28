@@ -1,0 +1,554 @@
+{
+  "candidate": {
+    "baseline": "cb6124c057938f88c5ec07fe83502782d892b504",
+    "central_verified": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+    "head": "0d485d723"
+  },
+  "environment": {
+    "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui",
+    "isolated_home": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/isolated-home",
+    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "provider": "nvidia-nim",
+    "rust_backtrace": "1"
+  },
+  "harness_limitations": [
+    "The first workspace-file fixture was written under the isolated profile rather than the runtime cwd, so file-match behavior is not proven; placeholder/localized empty-state behavior was still captured.",
+    "Targeted StatsPills/TurnUsagePanel click coordinates did not open panels; pills/inline usage rendering are proven, panel interaction is unproven rather than proven defective.",
+    "One targeted2 harness click archived the test session; it was not treated as product evidence."
+  ],
+  "lane": "runtime-live-acceptance-2caf",
+  "product_defects": [
+    {
+      "details": "Escape presses at 14:46:25.305/25.576 occurred while turn 1 was active; no cancel event exists and turn/end is completed. Stop-button click on a later turn does abort with reason user.",
+      "evidence": [
+        "12-turn1-after-double-escape-800ms.png",
+        "13-turn1-stopped-state.png",
+        "session-first-turn-summary.json"
+      ],
+      "id": "RTA-1",
+      "severity": "critical",
+      "summary": "Double-Escape does not cancel an active turn"
+    },
+    {
+      "details": "gateway/internal: Host unary commands/list failed with HTTP 404 Not Found",
+      "evidence": [
+        "11-turn1-streaming.png",
+        "64-simple-turn-complete.png"
+      ],
+      "id": "RTA-2",
+      "severity": "major",
+      "summary": "Composer/slash-command catalog request fails with visible HTTP 404"
+    },
+    {
+      "details": "UI renders \u201csearchEmpty\u201d instead of localized copy.",
+      "evidence": [
+        "zoom-28-workspace-search-query.png"
+      ],
+      "id": "RTA-3",
+      "severity": "minor",
+      "summary": "Workspace file search empty state exposes raw locale key"
+    },
+    {
+      "details": "base 298.734 MiB, relaunch base 301.953 MiB, after first turn 325.672 MiB, final 324.531 MiB; includes legacy Node worker RSS.",
+      "evidence": [
+        "memory-base.json",
+        "memory-final.json"
+      ],
+      "id": "RTA-4",
+      "severity": "major",
+      "summary": "Memory remains high in integrated debug runtime"
+    }
+  ],
+  "results": {
+    "clean_quit": {
+      "evidence": [
+        "33-final-screen-after-quit.png"
+      ],
+      "status": "pass"
+    },
+    "double_escape_cancel": {
+      "evidence": [
+        "12-turn1-after-double-escape-800ms.png",
+        "13-turn1-stopped-state.png",
+        "session-first-turn-summary.json"
+      ],
+      "observed": "two Escape presses during active turn produced no cancel event and turn ended completed",
+      "status": "fail"
+    },
+    "exact_square_stop": {
+      "evidence": [
+        "zoom-10-composer-stop.png",
+        "zoom-16-stopclick-button-before.png"
+      ],
+      "observed": "black circular button with centered square stop-fill glyph",
+      "status": "pass"
+    },
+    "hover_workspace_rows_no_prepaint_abort": {
+      "evidence": [
+        "03-hover-workspace-rows.png"
+      ],
+      "status": "pass"
+    },
+    "memory_rss_mib": {
+      "note": "ps RSS attribution includes large legacy Node worker (~119-133 MiB)",
+      "status": "measured",
+      "values": {
+        "after-first-turn": 325.672,
+        "base": 298.734,
+        "final": 324.531,
+        "relaunch-base": 301.953,
+        "targeted-base": 302.281
+      }
+    },
+    "non_uuid_session_title": {
+      "evidence": [
+        "zoom-13-session-title.png",
+        "50-existing-session-loaded.png"
+      ],
+      "observed": "sidebar uses oracle fallback \u201cUntitled\u201d, not a UUID",
+      "status": "pass"
+    },
+    "prepaint_paint_abort_scan": {
+      "files": [],
+      "status": "pass"
+    },
+    "relaunch_no_prepaint_abort": {
+      "evidence": [
+        "02-relaunch-ready.png"
+      ],
+      "note": "first relaunch reproduced payload-report truncation; fixed and validated",
+      "status": "pass"
+    },
+    "settings_permission_catalog_no_404": {
+      "evidence": [
+        "60-settings-open-cmd-comma.png",
+        "zoom-60-settings-permission-catalog.png"
+      ],
+      "observed": "Cmd+, opens Settings; Permission catalog renders Full access with no modal 404",
+      "status": "pass"
+    },
+    "settings_theme_roundtrip": {
+      "evidence": [
+        "61-settings-dark.png",
+        "62-settings-system.png",
+        "63-settings-closed.png"
+      ],
+      "status": "pass"
+    },
+    "startup_no_prepaint_abort": {
+      "backend_ready": true,
+      "evidence": [
+        "01-initial-connecting.png",
+        "02-initial-ready.png"
+      ],
+      "status": "pass"
+    },
+    "stats_pills": {
+      "evidence": [
+        "64-simple-turn-complete.png",
+        "65-stats-pills-panel.png"
+      ],
+      "observed": "footer pills render (\u201c1 turns 1 steps \u00b7 43 tok/s\u201d, \u201c387 tok \u00b7 Cache hit 0%\u201d); click did not open a panel at tested coordinates",
+      "status": "partial"
+    },
+    "stop_button_click_cancel": {
+      "evidence": [
+        "17-stopclick-after-click-900ms.png",
+        "18-stopclick-stopped-state.png",
+        "session-first-turn-summary.json"
+      ],
+      "observed": "turn end reason aborted/user and visible Stopped row",
+      "status": "pass"
+    },
+    "streaming_reasoning_autoscroll": {
+      "evidence": [
+        "10-turn1-running.png",
+        "11-turn1-streaming.png",
+        "session-first-turn-summary.json"
+      ],
+      "observed": "visible numeric progression auto-scrolled; session log has 3 reasoning blocks",
+      "status": "pass"
+    },
+    "terminal_lifecycle": {
+      "evidence": [
+        "24-terminal-created.png",
+        "25-terminal-input-output.png",
+        "26-terminal-after-close.png"
+      ],
+      "observed": "zsh terminal created, echo TERM_OK executed and output visible, tab close did not crash",
+      "status": "pass"
+    },
+    "tool_process_rows_vm4": {
+      "evidence": [
+        "session-first-turn-summary.json"
+      ],
+      "observed": "bash tool/call and tool/result reached session log through merged vm4 pipeline; a dedicated visual process-row capture was not obtained because the fast tool completed before the first screenshot",
+      "status": "partial"
+    },
+    "turn_usage_panel": {
+      "evidence": [
+        "64-simple-turn-complete.png",
+        "66-turn-usage-panel.png"
+      ],
+      "observed": "inline \u201cUsage 387 tok\u201d row renders; click did not open a panel at tested coordinates",
+      "status": "partial"
+    },
+    "workspace_files_search_localized": {
+      "evidence": [
+        "zoom-27-workspace-search-placeholder.png",
+        "zoom-28-workspace-search-query.png"
+      ],
+      "observed": "placeholder exactly \u201cSearch files\u201d; result empty state renders raw key \u201csearchEmpty\u201d",
+      "status": "partial"
+    },
+    "workspace_sidebar_search_localized": {
+      "evidence": [
+        "07-sidebar-workspace-search-query-corrected.png"
+      ],
+      "observed": "query narrows to localized \u201cNo matching sessions\u201d; empty placeholder capture was partly obscured by tooltip",
+      "status": "pass"
+    }
+  },
+  "screenshots": [
+    {
+      "bytes": 1406768,
+      "file": "01-initial-connecting.png",
+      "sha256": "8f28242689596401d8c7265d9f2823170353133f949e3413fb97b271c8e46284"
+    },
+    {
+      "bytes": 1407005,
+      "file": "01-relaunch-connecting.png",
+      "sha256": "886fcf63ecd1fb22790b231de57b9b4eb42767b4916f71ccd884c05a8ef8db40"
+    },
+    {
+      "bytes": 1406713,
+      "file": "01-targeted-connecting.png",
+      "sha256": "74a1d49bbd8a4e7c1340d5fec0f9edd40e815ed28baca2936877693bb7ed3620"
+    },
+    {
+      "bytes": 1406863,
+      "file": "01-targeted2-connecting.png",
+      "sha256": "07daefdd9dc5e9212eca2718e790726d8ae671c77ce0994eaf873b3b594cf1b0"
+    },
+    {
+      "bytes": 1406950,
+      "file": "01-targeted3-connecting.png",
+      "sha256": "f32ddcd826ed0d5ff3fd528641c4a6e72a34f4c011aaf783dee707109f0f268d"
+    },
+    {
+      "bytes": 1408226,
+      "file": "02-initial-ready.png",
+      "sha256": "c0059ad876e1a28b44616d227279635ac160a7e61158128513ae99aa5d8ca5eb"
+    },
+    {
+      "bytes": 1408405,
+      "file": "02-relaunch-ready.png",
+      "sha256": "ea3d80664ab06df0a4a4754b9e40fb199a53841ebc552a40c7670ab87a971c51"
+    },
+    {
+      "bytes": 1409597,
+      "file": "02-targeted-ready.png",
+      "sha256": "28e68696c757d9395e50b0b91d982109c99b57ad0d7a85e8139740dc32e53e13"
+    },
+    {
+      "bytes": 1409712,
+      "file": "02-targeted2-ready.png",
+      "sha256": "6d895e036c7319252065a322e93726559f94fd12c7ec504dd5348ee51ed07d00"
+    },
+    {
+      "bytes": 1408337,
+      "file": "02-targeted3-ready.png",
+      "sha256": "04e800e41a0b24e498b6cf0159bfbb4dc0ba1e9aeb14027560171d0d88c2108a"
+    },
+    {
+      "bytes": 1408583,
+      "file": "03-hover-workspace-rows.png",
+      "sha256": "fea798a2ba21704ba3a16dc68dd42ee313fae48fd868ee4c7aa0eb6c7aa57db5"
+    },
+    {
+      "bytes": 1411501,
+      "file": "04-sidebar-workspace-search-empty.png",
+      "sha256": "1351f7b97a7e384489171569b8fb3300dd8fc7f92762528ec30cb064d24a72ce"
+    },
+    {
+      "bytes": 1411850,
+      "file": "05-sidebar-workspace-search-query.png",
+      "sha256": "67e517ec74f2fc0b1b9e0978edd9405e72aae88ecd5462615053548f9b6373b8"
+    },
+    {
+      "bytes": 1410797,
+      "file": "06-sidebar-workspace-search-empty-corrected.png",
+      "sha256": "832f1fed9a0908e16ba3724dea247b635d3aeb1559366e927d67227e45d2c53a"
+    },
+    {
+      "bytes": 1408647,
+      "file": "07-sidebar-workspace-search-query-corrected.png",
+      "sha256": "a35ca26002fdb8b2d289a23b1d914eefa6020eae404a01c2b73af7c06f425ac1"
+    },
+    {
+      "bytes": 1420309,
+      "file": "10-turn1-running.png",
+      "sha256": "947b45dee6f648402fc2fbbf8723e72d06de7dfec3a025e3178bf74708284205"
+    },
+    {
+      "bytes": 1420932,
+      "file": "11-turn1-streaming.png",
+      "sha256": "42c084ddaad00b8a1a60a5b2f8ebd9dd9a1d6c2f75d66b2f7fea2549d9d17824"
+    },
+    {
+      "bytes": 1423213,
+      "file": "12-turn1-after-double-escape-800ms.png",
+      "sha256": "f17486554e0ebc8c007f4aadfd990ea56e60cdef07afe146601ba9549bf24265"
+    },
+    {
+      "bytes": 1424112,
+      "file": "13-turn1-stopped-state.png",
+      "sha256": "83d370b592a65d0a3cb3d9729d646997a246b89d71e4b42d078ecb22ceee57a8"
+    },
+    {
+      "bytes": 1435654,
+      "file": "16-stopclick-running.png",
+      "sha256": "fd84362fb00eb9e3f01cfad8414beb73b52b39c76d2a4be95356cab9d0745533"
+    },
+    {
+      "bytes": 1429237,
+      "file": "17-stopclick-after-800ms.png",
+      "sha256": "cc9b7f7327da03c0905f21b67b30af34147d999d328925629ab3fd207a65d451"
+    },
+    {
+      "bytes": 1429237,
+      "file": "18-stopclick-stopped-state.png",
+      "sha256": "cc9b7f7327da03c0905f21b67b30af34147d999d328925629ab3fd207a65d451"
+    },
+    {
+      "bytes": 1429051,
+      "file": "22-turn-usage-panel.png",
+      "sha256": "374152c1bf2f85e1e8cc65d042767edc1fb755043ac183cd7c8f60091f3276bd"
+    },
+    {
+      "bytes": 1446930,
+      "file": "23-session-stats-panel.png",
+      "sha256": "7c436672eba2442dcbe6e5ba8c7ccde352c0892afaf7ad123a1d3adcd1e04771"
+    },
+    {
+      "bytes": 1450435,
+      "file": "24-terminal-created.png",
+      "sha256": "aa67fb1de30728495e1ecb195368f377e41311c95e8e93fb51e61d1b0382f2c4"
+    },
+    {
+      "bytes": 1439568,
+      "file": "25-terminal-input-output.png",
+      "sha256": "2d7a9809992bca2bff31db2e50d14eaf54145f4b72db4a18370a3224bf17c26c"
+    },
+    {
+      "bytes": 1465723,
+      "file": "26-terminal-after-close.png",
+      "sha256": "e8a78a6c00e4133698d42032f5b69e62baae245d77ea742862084e3ecfaef0a9"
+    },
+    {
+      "bytes": 1442916,
+      "file": "27-workspace-files-panel.png",
+      "sha256": "5a736aa534dbcecaf0cb15d4feca42062ac811f6ed59e5f5e2e057e09ea74424"
+    },
+    {
+      "bytes": 1442752,
+      "file": "28-workspace-files-search-query.png",
+      "sha256": "82ad7a9ec0ba5214db95af8bd3ff1fccbf3ecac3faf849a21ad12b483e74a01c"
+    },
+    {
+      "bytes": 1449105,
+      "file": "29-settings-general-permission-catalog.png",
+      "sha256": "a0dc67203f6114372a29e393d6f9ba7736b56ed48950b17556ab95cebca2d105"
+    },
+    {
+      "bytes": 1442694,
+      "file": "30-settings-dark.png",
+      "sha256": "b06cd552487073f3ee59c52ea07bdf63bd3d1af44f6e32af0acbc20810c28d5f"
+    },
+    {
+      "bytes": 1442772,
+      "file": "31-settings-system-roundtrip.png",
+      "sha256": "ccc02fc94d3d74f702a891dca8e0189f8416a094376c673b256060545e45f341"
+    },
+    {
+      "bytes": 1442694,
+      "file": "32-settings-closed.png",
+      "sha256": "b06cd552487073f3ee59c52ea07bdf63bd3d1af44f6e32af0acbc20810c28d5f"
+    },
+    {
+      "bytes": 2053050,
+      "file": "33-final-screen-after-quit.png",
+      "sha256": "949f0d2f1d6ca025724ca12ed7191cc6370831de33054291fbf213039e7610bf"
+    },
+    {
+      "bytes": 1409691,
+      "file": "40-stats-pills-panel.png",
+      "sha256": "78725e04136cd64c7be7e393743feb0644a0d9a44f03802465344981364117fa"
+    },
+    {
+      "bytes": 1409597,
+      "file": "41-turn-usage-panel.png",
+      "sha256": "28e68696c757d9395e50b0b91d982109c99b57ad0d7a85e8139740dc32e53e13"
+    },
+    {
+      "bytes": 1413633,
+      "file": "42-settings-open.png",
+      "sha256": "1d03ad6d51077fc2d0faa2f5030e5f665df8df08925d5a6fc68e26ed41a68de6"
+    },
+    {
+      "bytes": 1409571,
+      "file": "43-settings-dark.png",
+      "sha256": "5a47bd634ae4c2604bbcb94093c85b4b03a797fa78ec95430e1a0a768c39ab35"
+    },
+    {
+      "bytes": 1409571,
+      "file": "44-settings-system.png",
+      "sha256": "5a47bd634ae4c2604bbcb94093c85b4b03a797fa78ec95430e1a0a768c39ab35"
+    },
+    {
+      "bytes": 1409571,
+      "file": "45-settings-closed.png",
+      "sha256": "5a47bd634ae4c2604bbcb94093c85b4b03a797fa78ec95430e1a0a768c39ab35"
+    },
+    {
+      "bytes": 1409691,
+      "file": "46-targeted-double-escape-state.png",
+      "sha256": "05e3e5bf785c24389ff80df75fbf56a56a2dd66a53669c446b040ac9982248b2"
+    },
+    {
+      "bytes": 1411791,
+      "file": "50-existing-session-loaded.png",
+      "sha256": "28284238aad2e582389dad0a9f76c26e367c95436f98a33f1ec44e23f27dae6a"
+    },
+    {
+      "bytes": 1411904,
+      "file": "51-stats-pills-panel.png",
+      "sha256": "fd203628481292587f7c59754638a6519c261f7ea7b57f87153ac839b7bcf136"
+    },
+    {
+      "bytes": 1411771,
+      "file": "52-settings-open.png",
+      "sha256": "814b2dd4dab6612cb709254653f24f7c8429bdfebee3d372bb9e64b92ecc501c"
+    },
+    {
+      "bytes": 1408195,
+      "file": "53-settings-dark.png",
+      "sha256": "6ef4cfa54d30003a19b19a65c8a7c44dca77bfb028d0ac7634a85e06950c05ad"
+    },
+    {
+      "bytes": 1408195,
+      "file": "54-settings-system.png",
+      "sha256": "6ef4cfa54d30003a19b19a65c8a7c44dca77bfb028d0ac7634a85e06950c05ad"
+    },
+    {
+      "bytes": 1408337,
+      "file": "55-settings-closed.png",
+      "sha256": "183d144798086297a95dd7d65c38cde288ff2d3703151879adc03c17fff5ffab"
+    },
+    {
+      "bytes": 1438748,
+      "file": "60-settings-open-cmd-comma.png",
+      "sha256": "706db822421a8e2ad9cd02557783e8d660fb1486f663985654d5fa677e818b9e"
+    },
+    {
+      "bytes": 1403344,
+      "file": "61-settings-dark.png",
+      "sha256": "0d8cc4a023280ed9ccfde31fd9d5ee9619259a1cc75103934965f87f3d87a318"
+    },
+    {
+      "bytes": 1439358,
+      "file": "62-settings-system.png",
+      "sha256": "e406b19778c9f5df3326e09a259eaf7ed39a020fc0bb6a9ab8df468317d0a69f"
+    },
+    {
+      "bytes": 1408270,
+      "file": "63-settings-closed.png",
+      "sha256": "1fd52a8e6f60483df7a32c066b47fdc5bc678e06f08a3d5da8cae5135e65a010"
+    },
+    {
+      "bytes": 1420001,
+      "file": "64-simple-turn-complete.png",
+      "sha256": "b0eb3828b129e3720172f588c57cf068acc933488e8d4b15c53b1f033e8fcaf5"
+    },
+    {
+      "bytes": 1419880,
+      "file": "65-stats-pills-panel.png",
+      "sha256": "a9aab964461455483c87efef4a02601958adac4ca9925ff83d7751a025b021a1"
+    },
+    {
+      "bytes": 1420001,
+      "file": "66-turn-usage-panel.png",
+      "sha256": "b0eb3828b129e3720172f588c57cf068acc933488e8d4b15c53b1f033e8fcaf5"
+    },
+    {
+      "bytes": 1406928,
+      "file": "relaunch-before-fix-disconnected.png",
+      "sha256": "753298a40dca002851d45ea008f5077f580435fc99b5ef366e6457c51b85f188"
+    },
+    {
+      "bytes": 14663,
+      "file": "zoom-04-sidebar-workspace-search-placeholder.png",
+      "sha256": "a7de3e5b3cf45a0265443fad610eaf59da3ca13130d52613551e4fbc44eab3b0"
+    },
+    {
+      "bytes": 15455,
+      "file": "zoom-06-sidebar-workspace-search-placeholder.png",
+      "sha256": "5377b26e9d785e795e8b40ba1c5df080b395eb0714f67786fe26d6b1bf35c0b4"
+    },
+    {
+      "bytes": 16033,
+      "file": "zoom-10-composer-stop.png",
+      "sha256": "55a869265cb7d0108085562e1102edcf4bb364c64a2b4722e929239af6c825f1"
+    },
+    {
+      "bytes": 16033,
+      "file": "zoom-11-composer-stop.png",
+      "sha256": "55a869265cb7d0108085562e1102edcf4bb364c64a2b4722e929239af6c825f1"
+    },
+    {
+      "bytes": 7888,
+      "file": "zoom-13-session-title.png",
+      "sha256": "97cbcf796e1c7038d3542d096b77250752524cac4c0edd9e0e95a13cc618ad18"
+    },
+    {
+      "bytes": 6311,
+      "file": "zoom-16-stopclick-button-before.png",
+      "sha256": "bad1f14a4eba5450cc8671353f583acb3d98ab835201b1c1096ed3491272e7c7"
+    },
+    {
+      "bytes": 6183,
+      "file": "zoom-17-stopclick-button-after.png",
+      "sha256": "a39f302dfb149edf214fb1c29a6172c260cc0cbda06f2e77baabfff3f5d0dafa"
+    },
+    {
+      "bytes": 25121,
+      "file": "zoom-27-workspace-search-placeholder.png",
+      "sha256": "6b7ce6d22162dc7b8a04f61df56029b9d64c0c9eb2c241dc07cb10763270fa12"
+    },
+    {
+      "bytes": 28019,
+      "file": "zoom-28-workspace-search-query.png",
+      "sha256": "8280dbdde5ecfe1bce30e8c00301238aed3d2c75d4bc3fc9cff330537efb9a06"
+    },
+    {
+      "bytes": 24653,
+      "file": "zoom-29-settings-permission-catalog.png",
+      "sha256": "0649ad728cdba9598487645e211d313fb053e7f94d9ab551c18ca7f4bd389c65"
+    },
+    {
+      "bytes": 32711,
+      "file": "zoom-42-settings-permission-catalog.png",
+      "sha256": "9b191c9221361b9db21c08b4542c71a176f4bfe6208c471885d64cd687780ac2"
+    },
+    {
+      "bytes": 33902,
+      "file": "zoom-52-settings-permission-catalog.png",
+      "sha256": "fedb72b76a8c28c1009e35ac926ea901ac8a42500a02f83daf806719eb4f6062"
+    },
+    {
+      "bytes": 46290,
+      "file": "zoom-60-settings-permission-catalog.png",
+      "sha256": "a57ade9d8d10287f30dd21412fede54445762cbd6aaf889262c77a0bf4ed9483"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "lane": "wave22-integration-validation",
+  "generated_at_utc": "2026-11-28T22:32:00.265357+00:00",
+  "repository": "/Users/devin/dsh22-lane-wave22-integration-validation",
+  "branch": "vm3rem22/wave22-integration-validation",
+  "head": "cb6124c057938f88c5ec07fe83502782d892b504",
+  "pushed": {
+    "performed": true,
+    "remote": "origin",
+    "refspec": "vm3rem22/wave22-integration-validation",
+    "upstream": "origin/vm3rem22/wave22-integration-validation",
+    "force": false,
+    "pr_created": false
+  },
+  "central_verification": {
+    "requested_central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+    "central_is_ancestor_of_candidate": true,
+    "central2caf_merge_validation": "84bd8aadee1f3caa8fc26d8d6876b36c83d40764",
+    "central2caf_is_ancestor_of_candidate": true,
+    "note": "Local gpui-rust-rewrite had advanced beyond 2caf49b03 to 57a22bc1c, but the requested integration input remained the validated central2caf merge 84bd8aade; no central files or branches were edited."
+  },
+  "integrated_inputs": {
+    "central2caf-merge-validation": {
+      "commit": "84bd8aadee1f3caa8fc26d8d6876b36c83d40764",
+      "integrated_as": "starting candidate base"
+    },
+    "composer-oracle-forward-validation": {
+      "commit": "c18b37b2c8eec7e5102dface5153e808c8f21e2a",
+      "merge_commit": "19f8081ff9846eb0c30e1ba37dd0fae4d4b82b0b",
+      "conflicts": []
+    },
+    "hover-display-lifecycle-critical": {
+      "commit": "4ba93116eb45fc26aa416eaca969c9ddfeb647e5",
+      "merge_commit": "d2f8ac7d8025d4fde7534157ae30c7e14d49e2b6",
+      "conflicts": [
+        "rust/crates/ui-prelude/src/navigation.rs",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs"
+      ]
+    },
+    "memory-post-vm4-validation": {
+      "commit": "a23a5601d283d0e7cf0d8b1ce92cd1f8c7420ca1",
+      "merge_commit": "cb6124c057938f88c5ec07fe83502782d892b504",
+      "conflicts": [
+        "rust/crates/cordis/src/js_bridge/native_eval.rs",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs"
+      ]
+    },
+    "tool-pipeline-central-validation": {
+      "commit": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+      "integrated_as": "already ancestral through central2caf; validation-only input, no separate production merge"
+    }
+  },
+  "conflict_resolution": [
+    {
+      "file": "rust/crates/ui-prelude/src/navigation.rs",
+      "resolution": "kept the central/baseline invisible occupancy emulation and accepted the hover branch's direct visible() group-hover refinement; no display:none paint-time child addition remains in the resolved hunk"
+    },
+    {
+      "file": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+      "resolution": "accepted the hover branch's state-owned row-action strip (row_hovered || menu_open) while retaining the central/baseline invisible folder-to-chevron emulation; this avoids paint-time layout/display ownership changes"
+    },
+    {
+      "file": "rust/crates/cordis/src/js_bridge/native_eval.rs",
+      "resolution": "accepted memory branch version because it is the reviewed evolution of the baseline native-eval fast path and adds Windows-style tilde-prefix handling"
+    },
+    {
+      "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "resolution": "accepted memory branch version wholesale because both sides were iterations of the same worker-idle/activation-retention change and the memory branch contains the later complete race-safe implementation"
+    }
+  ],
+  "validation": [
+    {
+      "command": "git merge-base --is-ancestor <each input> HEAD",
+      "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation",
+      "exit": 0,
+      "result": "all five input commits are ancestors of candidate HEAD"
+    },
+    {
+      "command": "cargo fmt --check --all",
+      "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation/rust",
+      "exit": 0,
+      "result": "pass, no output"
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation",
+      "exit": 0,
+      "result": "pass, no whitespace errors; worktree clean"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=<worktree>/rust/target-wave22-check CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_CHECK_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation/rust",
+      "exit": 0,
+      "duration_seconds": 57.17,
+      "result": "pass; warnings only, including existing dead-code warnings and future-incompatibility notices for block v0.1.6/proc-macro-error2 v2.0.1"
+    },
+    {
+      "command": "rm -rf rust/target-wave22-check",
+      "cwd": "/Users/devin/dsh22-lane-wave22-integration-validation",
+      "exit": 0,
+      "result": "temporary 2.3Gi target directory deleted; path absent afterward"
+    }
+  ],
+  "production_diff_from_central2caf_merge": "7 files changed, 838 insertions, 258 deletions relative to 84bd8aade: composer input facade/bar, workspace u165b/u165c, ui-prelude navigation, cordis native_eval/node_worker",
+  "residuals": [
+    "No runtime launch or interaction validation was performed in this lane; the hover lifecycle fix remains runtime-unproven even though the integrated candidate typechecks.",
+    "The prior deterministic startup/relaunch abort `must call prepaint before paint` is expected to be addressed by the integrated hover lifecycle strategy, but this lane did not execute the application and cannot claim closure.",
+    "cargo check emitted warnings only; warning inventory was not triaged as part of this integration lane.",
+    "Known noncritical inventory remains outside this integration scope: orphaned attachments/uploads, slash command popover/claims, hand-composed input machine, and remaining composer slots/notices/history/references/upload-gate parity items not closed by the composer branch."
+  ],
+  "cleanup": {
+    "temporary_target_deleted": true,
+    "temporary_target_path": "/Users/devin/dsh22-lane-wave22-integration-validation/rust/target-wave22-check",
+    "temporary_comparison_directory": "/tmp/w22cmp (deleted after evidence write)",
+    "worktree_status_clean_at_evidence_write": true
+  },
+  "commits": [
+    "cb6124c057938f88c5ec07fe83502782d892b504 Merge commit 'a23a5601d283d0e7cf0d8b1ce92cd1f8c7420ca1' into vm3rem22/wave22-integration-validation",
+    "d2f8ac7d8025d4fde7534157ae30c7e14d49e2b6 Merge commit '4ba93116eb45fc26aa416eaca969c9ddfeb647e5' into vm3rem22/wave22-integration-validation",
+    "19f8081ff9846eb0c30e1ba37dd0fae4d4b82b0b Merge commit 'c18b37b2c8eec7e5102dface5153e808c8f21e2a' into vm3rem22/wave22-integration-validation",
+    "a23a5601d283d0e7cf0d8b1ce92cd1f8c7420ca1 memory: reduce backend bridge and session retention"
+  ]
+}

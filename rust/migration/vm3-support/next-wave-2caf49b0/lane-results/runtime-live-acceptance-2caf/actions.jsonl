@@ -1,0 +1,196 @@
+{"action": "seed_settings", "fixture": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/isolated-home/profiles/desktop/rta-search-file.txt", "t": 1795905573.1592069, "target": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/isolated-home/profiles/desktop/desktop-backend/settings.json"}
+{"action": "launch", "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui", "pid": 76768, "t": 1795905573.1635861, "tag": "initial"}
+{"action": "screenshot", "bytes": 1406768, "file": "01-initial-connecting.png", "sha256": "8f28242689596401d8c7265d9f2823170353133f949e3413fb97b271c8e46284", "t": 1795905586.665223}
+{"action": "screenshot", "bytes": 1408226, "file": "02-initial-ready.png", "sha256": "c0059ad876e1a28b44616d227279635ac160a7e61158128513ae99aa5d8ca5eb", "t": 1795905622.388215}
+{"action": "backend_ready", "exit": null, "ready": true, "t": 1795905623.3523352, "tag": "initial"}
+{"action": "memory", "label": "base", "processes": [[76768, "/tmp/dsh22-runti", 106896], [76770, "/tmp/dsh22-runti", 66112], [76917, "node", 132896]], "t": 1795905623.458294, "total_rss_kib": 305904, "total_rss_mib": 298.734}
+{"action": "key", "code": 12, "mods": ["command down"], "t": 1795905631.5236568}
+{"action": "quit", "clean": true, "label": "initial-relaunch-check", "t": 1795905631.975596}
+{"action": "launch", "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui", "pid": 76973, "t": 1795905632.985124, "tag": "relaunch"}
+{"action": "screenshot", "bytes": 1406746, "file": "01-relaunch-connecting.png", "sha256": "f60dcbac9d7c337ae6a9b314aa2ff0b9b93c4c568b0aeabe4c955af50cd296ef", "t": 1795905635.423876}
+{"action": "screenshot", "bytes": 1406928, "file": "02-relaunch-ready.png", "sha256": "753298a40dca002851d45ea008f5077f580435fc99b5ef366e6457c51b85f188", "t": 1795905673.0225081}
+{"action": "backend_ready", "exit": null, "ready": false, "t": 1795905673.2277179, "tag": "relaunch"}
+{"action": "memory", "label": "relaunch-base", "processes": [[76973, "/tmp/dsh22-runti", 97728]], "t": 1795905673.305131, "total_rss_kib": 97728, "total_rss_mib": 95.438}
+{"action": "move", "name": "workspace-row-hover", "rx": 0.11, "ry": 0.385, "t": 1795905673.484448, "x": 301, "y": 506}
+{"action": "move", "name": "session-row-hover", "rx": 0.11, "ry": 0.435, "t": 1795905674.2058449, "x": 301, "y": 547}
+{"action": "move", "name": "workspace-header-hover", "rx": 0.18, "ry": 0.328, "t": 1795905675.29948, "x": 390, "y": 459}
+{"action": "screenshot", "bytes": 1407189, "file": "03-hover-workspace-rows.png", "sha256": "aa64fe270657bc7b4ab2d3d198b50958bf697cee6f8fcec9974d2693e9e32549", "t": 1795905675.9612238}
+{"action": "hover_process_alive", "alive": true, "t": 1795905675.961499}
+{"action": "click", "name": "sidebar-workspace-search-icon", "rx": 0.166, "ry": 0.328, "t": 1795905676.1384058, "x": 372, "y": 459}
+{"action": "screenshot", "bytes": 1412844, "file": "04-sidebar-workspace-search-empty.png", "sha256": "3dee0215c6b03b6c02ad5756be43412c953201e43e178efd959706d98ff1a54e", "t": 1795905677.137271}
+{"action": "screenshot-region", "bytes": 14663, "file": "zoom-04-sidebar-workspace-search-placeholder.png", "rect": [0.025, 0.29, 0.25, 0.16], "sha256": "a7de3e5b3cf45a0265443fad610eaf59da3ca13130d52613551e4fbc44eab3b0", "t": 1795905677.427726}
+{"action": "type", "chars": 5, "t": 1795905677.4279091, "text": "count"}
+{"action": "screenshot", "bytes": 1413615, "file": "05-sidebar-workspace-search-query.png", "sha256": "1496837795a4bc0fd8ff8feed7ed4fa6be2d05ef9b0c5d625dac8e19f4227b74", "t": 1795905678.3058429}
+{"action": "key", "code": 53, "mods": [], "t": 1795905678.305991}
+{"action": "launch", "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui", "pid": 77906, "t": 1795905937.2757728, "tag": "relaunch"}
+{"action": "screenshot", "bytes": 1407005, "file": "01-relaunch-connecting.png", "sha256": "886fcf63ecd1fb22790b231de57b9b4eb42767b4916f71ccd884c05a8ef8db40", "t": 1795905938.413407}
+{"action": "screenshot", "bytes": 1408405, "file": "02-relaunch-ready.png", "sha256": "ea3d80664ab06df0a4a4754b9e40fb199a53841ebc552a40c7670ab87a971c51", "t": 1795905943.8247209}
+{"action": "backend_ready", "exit": null, "ready": true, "t": 1795905944.026794, "tag": "relaunch"}
+{"action": "memory", "label": "relaunch-base", "processes": [[77906, "/tmp/dsh22-runti", 106784], [77909, "/tmp/dsh22-runti", 66368], [77955, "node", 136048]], "t": 1795905944.107007, "total_rss_kib": 309200, "total_rss_mib": 301.953}
+{"action": "move", "name": "workspace-row-hover", "rx": 0.11, "ry": 0.385, "t": 1795905944.32373, "x": 301, "y": 506}
+{"action": "move", "name": "session-row-hover", "rx": 0.11, "ry": 0.435, "t": 1795905944.9951308, "x": 301, "y": 547}
+{"action": "move", "name": "workspace-header-hover", "rx": 0.18, "ry": 0.328, "t": 1795905945.6617868, "x": 390, "y": 459}
+{"action": "screenshot", "bytes": 1408583, "file": "03-hover-workspace-rows.png", "sha256": "fea798a2ba21704ba3a16dc68dd42ee313fae48fd868ee4c7aa0eb6c7aa57db5", "t": 1795905946.322718}
+{"action": "hover_process_alive", "alive": true, "t": 1795905946.322945}
+{"action": "click", "name": "sidebar-workspace-search-icon", "rx": 0.166, "ry": 0.328, "t": 1795905946.4949162, "x": 372, "y": 459}
+{"action": "screenshot", "bytes": 1411501, "file": "04-sidebar-workspace-search-empty.png", "sha256": "1351f7b97a7e384489171569b8fb3300dd8fc7f92762528ec30cb064d24a72ce", "t": 1795905947.4718552}
+{"action": "screenshot-region", "bytes": 14663, "file": "zoom-04-sidebar-workspace-search-placeholder.png", "rect": [0.025, 0.29, 0.25, 0.16], "sha256": "a7de3e5b3cf45a0265443fad610eaf59da3ca13130d52613551e4fbc44eab3b0", "t": 1795905947.749791}
+{"action": "type", "chars": 5, "t": 1795905947.74995, "text": "count"}
+{"action": "screenshot", "bytes": 1411850, "file": "05-sidebar-workspace-search-query.png", "sha256": "67e517ec74f2fc0b1b9e0978edd9405e72aae88ecd5462615053548f9b6373b8", "t": 1795905948.602802}
+{"action": "key", "code": 53, "mods": [], "t": 1795905948.602923}
+{"action": "key", "code": 53, "mods": [], "t": 1795905966.67564}
+{"action": "click", "name": "sidebar-workspace-search-icon-corrected", "rx": 0.143, "ry": 0.328, "t": 1795905967.248776, "x": 343, "y": 459}
+{"action": "screenshot", "bytes": 1410797, "file": "06-sidebar-workspace-search-empty-corrected.png", "sha256": "832f1fed9a0908e16ba3724dea247b635d3aeb1559366e927d67227e45d2c53a", "t": 1795905968.227488}
+{"action": "screenshot-region", "bytes": 15455, "file": "zoom-06-sidebar-workspace-search-placeholder.png", "rect": [0.025, 0.29, 0.25, 0.16], "sha256": "5377b26e9d785e795e8b40ba1c5df080b395eb0714f67786fe26d6b1bf35c0b4", "t": 1795905968.462343}
+{"action": "type", "chars": 5, "t": 1795905968.462531, "text": "count"}
+{"action": "screenshot", "bytes": 1408647, "file": "07-sidebar-workspace-search-query-corrected.png", "sha256": "a35ca26002fdb8b2d289a23b1d914eefa6020eae404a01c2b73af7c06f425ac1", "t": 1795905969.298496}
+{"action": "key", "code": 53, "mods": [], "t": 1795905969.298621}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.5, "t": 1795905981.8293529, "x": 762, "y": 600}
+{"action": "type", "chars": 69, "t": 1795905982.110368, "text": "Count from 1 to 200 with one number per line and no extra commentary."}
+{"action": "key", "code": 36, "mods": [], "t": 1795905982.238066}
+{"action": "screenshot", "bytes": 1420309, "file": "10-turn1-running.png", "sha256": "947b45dee6f648402fc2fbbf8723e72d06de7dfec3a025e3178bf74708284205", "t": 1795905983.5704231}
+{"action": "screenshot-region", "bytes": 16033, "file": "zoom-10-composer-stop.png", "rect": [0.3, 0.82, 0.62, 0.16], "sha256": "55a869265cb7d0108085562e1102edcf4bb364c64a2b4722e929239af6c825f1", "t": 1795905983.8224351}
+{"action": "screenshot", "bytes": 1420932, "file": "11-turn1-streaming.png", "sha256": "42c084ddaad00b8a1a60a5b2f8ebd9dd9a1d6c2f75d66b2f7fea2549d9d17824", "t": 1795905985.0589519}
+{"action": "screenshot-region", "bytes": 16033, "file": "zoom-11-composer-stop.png", "rect": [0.3, 0.82, 0.62, 0.16], "sha256": "55a869265cb7d0108085562e1102edcf4bb364c64a2b4722e929239af6c825f1", "t": 1795905985.3056362}
+{"action": "key", "code": 53, "mods": [], "t": 1795905985.3057852}
+{"action": "key", "code": 53, "mods": [], "t": 1795905985.5761988}
+{"action": "screenshot", "bytes": 1423213, "file": "12-turn1-after-double-escape-800ms.png", "sha256": "f17486554e0ebc8c007f4aadfd990ea56e60cdef07afe146601ba9549bf24265", "t": 1795905986.6384351}
+{"action": "screenshot", "bytes": 1424112, "file": "13-turn1-stopped-state.png", "sha256": "83d370b592a65d0a3cb3d9729d646997a246b89d71e4b42d078ecb22ceee57a8", "t": 1795905988.768946}
+{"action": "screenshot-region", "bytes": 7888, "file": "zoom-13-session-title.png", "rect": [0.025, 0.34, 0.25, 0.14], "sha256": "97cbcf796e1c7038d3542d096b77250752524cac4c0edd9e0e95a13cc618ad18", "t": 1795905989.304354}
+{"action": "memory", "label": "after-first-turn", "processes": [[77906, "/tmp/dsh22-runti", 126064], [77909, "/tmp/dsh22-runti", 71376], [77955, "node", 136048]], "t": 1795905989.365779, "total_rss_kib": 333488, "total_rss_mib": 325.672}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.84, "t": 1795906020.046815, "x": 762, "y": 879}
+{"action": "type", "chars": 69, "t": 1795906020.3316941, "text": "Count from 1 to 120 with one number per line and no extra commentary."}
+{"action": "key", "code": 36, "mods": [], "t": 1795906020.46171}
+{"action": "screenshot", "bytes": 1435654, "file": "16-stopclick-running.png", "sha256": "fd84362fb00eb9e3f01cfad8414beb73b52b39c76d2a4be95356cab9d0745533", "t": 1795906021.934434}
+{"action": "screenshot-region", "bytes": 6311, "file": "zoom-16-stopclick-button-before.png", "rect": [0.76, 0.84, 0.2, 0.13], "sha256": "bad1f14a4eba5450cc8671353f583acb3d98ab835201b1c1096ed3491272e7c7", "t": 1795906022.661917}
+{"action": "click", "name": "composer-stop-button", "rx": 0.868, "ry": 0.928, "t": 1795906023.329918, "x": 1271, "y": 951}
+{"action": "screenshot", "bytes": 1429237, "file": "17-stopclick-after-800ms.png", "sha256": "cc9b7f7327da03c0905f21b67b30af34147d999d328925629ab3fd207a65d451", "t": 1795906024.43245}
+{"action": "screenshot-region", "bytes": 6183, "file": "zoom-17-stopclick-button-after.png", "rect": [0.76, 0.84, 0.2, 0.13], "sha256": "a39f302dfb149edf214fb1c29a6172c260cc0cbda06f2e77baabfff3f5d0dafa", "t": 1795906025.185218}
+{"action": "screenshot", "bytes": 1429237, "file": "18-stopclick-stopped-state.png", "sha256": "cc9b7f7327da03c0905f21b67b30af34147d999d328925629ab3fd207a65d451", "t": 1795906027.557376}
+{"action": "memory", "label": "after-stop-click", "processes": [[77906, "/tmp/dsh22-runti", 129376], [77909, "/tmp/dsh22-runti", 71888], [77955, "node", 136048]], "t": 1795906027.635635, "total_rss_kib": 337312, "total_rss_mib": 329.406}
+{"action": "click", "name": "usage-pill", "rx": 0.43, "ry": 0.799, "t": 1795906067.4144142, "x": 710, "y": 845}
+{"action": "screenshot", "bytes": 1429051, "file": "22-turn-usage-panel.png", "sha256": "374152c1bf2f85e1e8cc65d042767edc1fb755043ac183cd7c8f60091f3276bd", "t": 1795906069.028218}
+{"action": "key", "code": 53, "mods": [], "t": 1795906069.0283709}
+{"action": "click", "name": "stats-pills", "rx": 0.505, "ry": 0.975, "t": 1795906069.686029, "x": 806, "y": 990}
+{"action": "screenshot", "bytes": 1446930, "file": "23-session-stats-panel.png", "sha256": "7c436672eba2442dcbe6e5ba8c7ccde352c0892afaf7ad123a1d3adcd1e04771", "t": 1795906071.352675}
+{"action": "key", "code": 53, "mods": [], "t": 1795906071.352862}
+{"action": "key", "code": 50, "mods": ["control down"], "t": 1795906071.958132}
+{"action": "screenshot", "bytes": 1450435, "file": "24-terminal-created.png", "sha256": "aa67fb1de30728495e1ecb195368f377e41311c95e8e93fb51e61d1b0382f2c4", "t": 1795906075.2191072}
+{"action": "click", "name": "terminal-screen", "rx": 0.86, "ry": 0.3, "t": 1795906076.493129, "x": 1261, "y": 436}
+{"action": "type", "chars": 12, "t": 1795906076.6278348, "text": "echo TERM_OK"}
+{"action": "key", "code": 36, "mods": [], "t": 1795906076.7423391}
+{"action": "screenshot", "bytes": 1439568, "file": "25-terminal-input-output.png", "sha256": "2d7a9809992bca2bff31db2e50d14eaf54145f4b72db4a18370a3224bf17c26c", "t": 1795906078.521174}
+{"action": "click", "name": "terminal-tab-close-x", "rx": 0.81, "ry": 0.029, "t": 1795906079.6756248, "x": 1197, "y": 214}
+{"action": "screenshot", "bytes": 1465723, "file": "26-terminal-after-close.png", "sha256": "e8a78a6c00e4133698d42032f5b69e62baae245d77ea742862084e3ecfaef0a9", "t": 1795906081.027245}
+{"action": "click", "name": "workspace-files-row", "rx": 0.857, "ry": 0.412, "t": 1795906081.732309, "x": 1257, "y": 528}
+{"action": "screenshot", "bytes": 1442916, "file": "27-workspace-files-panel.png", "sha256": "5a736aa534dbcecaf0cb15d4feca42062ac811f6ed59e5f5e2e057e09ea74424", "t": 1795906083.7515619}
+{"action": "screenshot-region", "bytes": 25121, "file": "zoom-27-workspace-search-placeholder.png", "rect": [0.74, 0.07, 0.25, 0.14], "sha256": "6b7ce6d22162dc7b8a04f61df56029b9d64c0c9eb2c241dc07cb10763270fa12", "t": 1795906084.4807382}
+{"action": "click", "name": "workspace-files-search-field", "rx": 0.84, "ry": 0.12, "t": 1795906085.1306849, "x": 1235, "y": 288}
+{"action": "type", "chars": 10, "t": 1795906085.262027, "text": "rta-search"}
+{"action": "screenshot", "bytes": 1442752, "file": "28-workspace-files-search-query.png", "sha256": "82ad7a9ec0ba5214db95af8bd3ff1fccbf3ecac3faf849a21ad12b483e74a01c", "t": 1795906086.567845}
+{"action": "screenshot-region", "bytes": 28019, "file": "zoom-28-workspace-search-query.png", "rect": [0.74, 0.07, 0.25, 0.25], "sha256": "8280dbdde5ecfe1bce30e8c00301238aed3d2c75d4bc3fc9cff330537efb9a06", "t": 1795906086.877238}
+{"action": "key", "code": 53, "mods": [], "t": 1795906086.8774211}
+{"action": "click", "name": "sidebar-settings-button", "rx": 0.048, "ry": 0.961, "t": 1795906098.39692, "x": 221, "y": 978}
+{"action": "screenshot", "bytes": 1449105, "file": "29-settings-general-permission-catalog.png", "sha256": "a0dc67203f6114372a29e393d6f9ba7736b56ed48950b17556ab95cebca2d105", "t": 1795906100.4725142}
+{"action": "screenshot-region", "bytes": 24653, "file": "zoom-29-settings-permission-catalog.png", "rect": [0.3, 0.12, 0.55, 0.6], "sha256": "0649ad728cdba9598487645e211d313fb053e7f94d9ab551c18ca7f4bd389c65", "t": 1795906101.194719}
+{"action": "click", "name": "appearance-dark", "rx": 0.581, "ry": 0.465, "t": 1795906101.847324, "x": 904, "y": 571}
+{"action": "screenshot", "bytes": 1442694, "file": "30-settings-dark.png", "sha256": "b06cd552487073f3ee59c52ea07bdf63bd3d1af44f6e32af0acbc20810c28d5f", "t": 1795906103.329817}
+{"action": "click", "name": "appearance-system", "rx": 0.723, "ry": 0.465, "t": 1795906103.517548, "x": 1085, "y": 571}
+{"action": "screenshot", "bytes": 1442772, "file": "31-settings-system-roundtrip.png", "sha256": "ccc02fc94d3d74f702a891dca8e0189f8416a094376c673b256060545e45f341", "t": 1795906104.8062599}
+{"action": "key", "code": 53, "mods": [], "t": 1795906104.806405}
+{"action": "screenshot", "bytes": 1442694, "file": "32-settings-closed.png", "sha256": "b06cd552487073f3ee59c52ea07bdf63bd3d1af44f6e32af0acbc20810c28d5f", "t": 1795906105.8639371}
+{"action": "memory", "label": "final", "processes": [[77906, "/tmp/dsh22-runti", 138368], [77909, "/tmp/dsh22-runti", 72512], [77955, "node", 121440]], "t": 1795906105.9562292, "total_rss_kib": 332320, "total_rss_mib": 324.531}
+{"action": "key", "code": 12, "mods": ["command down"], "t": 1795906106.103102}
+{"action": "quit", "clean": true, "label": "final", "t": 1795906106.505195}
+{"action": "screenshot", "bytes": 2053050, "file": "33-final-screen-after-quit.png", "sha256": "949f0d2f1d6ca025724ca12ed7191cc6370831de33054291fbf213039e7610bf", "t": 1795906107.870025}
+{"action": "finish", "t": 1795906107.870209}
+{"action": "launch", "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui", "pid": 78757, "t": 1795906160.638405, "tag": "targeted"}
+{"action": "screenshot", "bytes": 1406713, "file": "01-targeted-connecting.png", "sha256": "74a1d49bbd8a4e7c1340d5fec0f9edd40e815ed28baca2936877693bb7ed3620", "t": 1795906161.777387}
+{"action": "screenshot", "bytes": 1409597, "file": "02-targeted-ready.png", "sha256": "28e68696c757d9395e50b0b91d982109c99b57ad0d7a85e8139740dc32e53e13", "t": 1795906166.154701}
+{"action": "backend_ready", "exit": null, "ready": true, "t": 1795906166.327899, "tag": "targeted"}
+{"action": "launch", "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui", "pid": 78886, "t": 1795906172.578926, "tag": "targeted"}
+{"action": "activate_error", "error": "gui ('activate', 78886): Traceback (most recent call last):\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 72, in <module>\n    if __name__=='__main__': main()\n                             ^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 67, in main\n    elif cmd=='activate': activate(int(sys.argv[2]))\n                          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 40, in activate\n    osa(f'tell application \"System Events\" to set frontmost of (first process whose unix id is {pid}) to true')\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 23, in osa\n    if r.returncode: raise RuntimeError(r.stderr.strip())\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: 36:99: execution error: System Events got an error: Can\u2019t get process 1 whose unix id = 78886. Invalid index. (-1719)\n", "t": 1795906173.485644, "tag": "targeted"}
+{"action": "screenshot", "bytes": 1409597, "file": "01-targeted-connecting.png", "sha256": "28e68696c757d9395e50b0b91d982109c99b57ad0d7a85e8139740dc32e53e13", "t": 1795906173.646687}
+{"action": "screenshot", "bytes": 1409691, "file": "02-targeted-ready.png", "sha256": "78725e04136cd64c7be7e393743feb0644a0d9a44f03802465344981364117fa", "t": 1795906175.9927082}
+{"action": "metrics_error", "error": "gui ('metrics', 78886): Traceback (most recent call last):\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 72, in <module>\n    if __name__=='__main__': main()\n                             ^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 68, in main\n    elif cmd=='metrics': print(window_metrics(int(sys.argv[2])))\n                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 51, in window_metrics\n    out=osa(script)\n        ^^^^^^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 23, in osa\n    if r.returncode: raise RuntimeError(r.stderr.strip())\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: 81:97: execution error: System Events got an error: Can\u2019t get process 1 whose unix id = 78886. Invalid index. (-1719)\n", "t": 1795906176.1014981}
+{"action": "backend_ready", "exit": 0, "ready": false, "t": 1795906176.101622, "tag": "targeted"}
+{"action": "launch", "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui", "pid": 78911, "t": 1795906180.229641, "tag": "targeted"}
+{"action": "activate_error", "error": "gui ('activate', 78911): Traceback (most recent call last):\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 72, in <module>\n    if __name__=='__main__': main()\n                             ^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 67, in main\n    elif cmd=='activate': activate(int(sys.argv[2]))\n                          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 40, in activate\n    osa(f'tell application \"System Events\" to set frontmost of (first process whose unix id is {pid}) to true')\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 23, in osa\n    if r.returncode: raise RuntimeError(r.stderr.strip())\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: 36:99: execution error: System Events got an error: Can\u2019t get process 1 whose unix id = 78911. Invalid index. (-1719)\n", "t": 1795906181.139149, "tag": "targeted"}
+{"action": "screenshot", "bytes": 1409597, "file": "01-targeted-connecting.png", "sha256": "28e68696c757d9395e50b0b91d982109c99b57ad0d7a85e8139740dc32e53e13", "t": 1795906181.283849}
+{"action": "screenshot", "bytes": 1409691, "file": "02-targeted-ready.png", "sha256": "78725e04136cd64c7be7e393743feb0644a0d9a44f03802465344981364117fa", "t": 1795906183.649017}
+{"action": "metrics_error", "error": "gui ('metrics', 78911): Traceback (most recent call last):\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 72, in <module>\n    if __name__=='__main__': main()\n                             ^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 68, in main\n    elif cmd=='metrics': print(window_metrics(int(sys.argv[2])))\n                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 51, in window_metrics\n    out=osa(script)\n        ^^^^^^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2caf49b0/lane-results/runtime-live-acceptance-2caf/macgui.py\", line 23, in osa\n    if r.returncode: raise RuntimeError(r.stderr.strip())\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: 81:97: execution error: System Events got an error: Can\u2019t get process 1 whose unix id = 78911. Invalid index. (-1719)\n", "t": 1795906183.771888}
+{"action": "backend_ready", "exit": 0, "ready": false, "t": 1795906183.772016, "tag": "targeted"}
+{"action": "launch", "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui", "pid": 78942, "t": 1795906188.189232, "tag": "targeted"}
+{"action": "screenshot", "bytes": 1406713, "file": "01-targeted-connecting.png", "sha256": "74a1d49bbd8a4e7c1340d5fec0f9edd40e815ed28baca2936877693bb7ed3620", "t": 1795906189.3183339}
+{"action": "screenshot", "bytes": 1409597, "file": "02-targeted-ready.png", "sha256": "28e68696c757d9395e50b0b91d982109c99b57ad0d7a85e8139740dc32e53e13", "t": 1795906194.225031}
+{"action": "backend_ready", "exit": null, "ready": true, "t": 1795906194.4569201, "tag": "targeted"}
+{"action": "memory", "label": "targeted-base", "processes": [[78942, "/tmp/dsh22-runti", 107216], [78943, "/tmp/dsh22-runti", 66448], [78988, "node", 135872]], "t": 1795906194.532438, "total_rss_kib": 309536, "total_rss_mib": 302.281}
+{"action": "click", "name": "stats-pills-corrected", "rx": 0.845, "ry": 0.968, "t": 1795906194.735733, "x": 1242, "y": 984}
+{"action": "screenshot", "bytes": 1409691, "file": "40-stats-pills-panel.png", "sha256": "78725e04136cd64c7be7e393743feb0644a0d9a44f03802465344981364117fa", "t": 1795906196.2733219}
+{"action": "key", "code": 53, "mods": [], "t": 1795906196.2734551}
+{"action": "click", "name": "usage-pill-corrected", "rx": 0.845, "ry": 0.799, "t": 1795906197.364368, "x": 1242, "y": 845}
+{"action": "screenshot", "bytes": 1409597, "file": "41-turn-usage-panel.png", "sha256": "28e68696c757d9395e50b0b91d982109c99b57ad0d7a85e8139740dc32e53e13", "t": 1795906198.876055}
+{"action": "key", "code": 53, "mods": [], "t": 1795906198.876235}
+{"action": "click", "name": "sidebar-settings-button-corrected", "rx": 0.16, "ry": 0.961, "t": 1795906199.5031328, "x": 365, "y": 978}
+{"action": "screenshot", "bytes": 1413633, "file": "42-settings-open.png", "sha256": "1d03ad6d51077fc2d0faa2f5030e5f665df8df08925d5a6fc68e26ed41a68de6", "t": 1795906201.331501}
+{"action": "screenshot-region", "bytes": 32711, "file": "zoom-42-settings-permission-catalog.png", "rect": [0.13, 0.18, 0.55, 0.48], "sha256": "9b191c9221361b9db21c08b4542c71a176f4bfe6208c471885d64cd687780ac2", "t": 1795906202.096679}
+{"action": "click", "name": "settings-theme-dark", "rx": 0.581, "ry": 0.465, "t": 1795906202.763797, "x": 904, "y": 571}
+{"action": "screenshot", "bytes": 1409571, "file": "43-settings-dark.png", "sha256": "5a47bd634ae4c2604bbcb94093c85b4b03a797fa78ec95430e1a0a768c39ab35", "t": 1795906203.597261}
+{"action": "click", "name": "settings-theme-system", "rx": 0.723, "ry": 0.465, "t": 1795906204.2503521, "x": 1085, "y": 571}
+{"action": "screenshot", "bytes": 1409571, "file": "44-settings-system.png", "sha256": "5a47bd634ae4c2604bbcb94093c85b4b03a797fa78ec95430e1a0a768c39ab35", "t": 1795906205.04228}
+{"action": "key", "code": 53, "mods": [], "t": 1795906205.042421}
+{"action": "screenshot", "bytes": 1409571, "file": "45-settings-closed.png", "sha256": "5a47bd634ae4c2604bbcb94093c85b4b03a797fa78ec95430e1a0a768c39ab35", "t": 1795906205.8168}
+{"action": "click", "name": "composer-input-targeted", "rx": 0.47, "ry": 0.84, "t": 1795906206.466385, "x": 762, "y": 879}
+{"action": "type", "chars": 69, "t": 1795906206.6087732, "text": "Count from 1 to 200 with one number per line and no extra commentary."}
+{"action": "key", "code": 36, "mods": [], "t": 1795906206.735853}
+{"action": "key", "code": 53, "mods": [], "t": 1795906208.849212}
+{"action": "key", "code": 53, "mods": [], "t": 1795906209.146108}
+{"action": "screenshot", "bytes": 1409691, "file": "46-targeted-double-escape-state.png", "sha256": "05e3e5bf785c24389ff80df75fbf56a56a2dd66a53669c446b040ac9982248b2", "t": 1795906210.4076421}
+{"action": "key", "code": 36, "mods": [], "t": 1795906210.407788}
+{"action": "key", "code": 12, "mods": ["command down"], "t": 1795906215.6254861}
+{"action": "quit", "clean": false, "label": "targeted", "t": 1795906225.8458502}
+{"action": "launch", "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui", "pid": 79163, "t": 1795906243.237368, "tag": "targeted2"}
+{"action": "screenshot", "bytes": 1406863, "file": "01-targeted2-connecting.png", "sha256": "07daefdd9dc5e9212eca2718e790726d8ae671c77ce0994eaf873b3b594cf1b0", "t": 1795906244.583821}
+{"action": "screenshot", "bytes": 1409712, "file": "02-targeted2-ready.png", "sha256": "6d895e036c7319252065a322e93726559f94fd12c7ec504dd5348ee51ed07d00", "t": 1795906249.2321658}
+{"action": "backend_ready", "exit": null, "ready": true, "t": 1795906249.465054, "tag": "targeted2"}
+{"action": "click", "name": "existing-session-row", "rx": 0.17, "ry": 0.47, "t": 1795906250.164586, "x": 378, "y": 575}
+{"action": "screenshot", "bytes": 1411791, "file": "50-existing-session-loaded.png", "sha256": "28284238aad2e582389dad0a9f76c26e367c95436f98a33f1ec44e23f27dae6a", "t": 1795906251.9727948}
+{"action": "click", "name": "stats-pills-in-session", "rx": 0.845, "ry": 0.968, "t": 1795906252.6483672, "x": 1242, "y": 984}
+{"action": "screenshot", "bytes": 1411904, "file": "51-stats-pills-panel.png", "sha256": "fd203628481292587f7c59754638a6519c261f7ea7b57f87153ac839b7bcf136", "t": 1795906253.9520488}
+{"action": "key", "code": 53, "mods": [], "t": 1795906253.9521909}
+{"action": "click", "name": "settings-gear", "rx": 0.16, "ry": 0.961, "t": 1795906254.5863051, "x": 365, "y": 978}
+{"action": "click", "name": "settings-menu-item", "rx": 0.16, "ry": 0.82, "t": 1795906255.4149299, "x": 365, "y": 862}
+{"action": "screenshot", "bytes": 1411771, "file": "52-settings-open.png", "sha256": "814b2dd4dab6612cb709254653f24f7c8429bdfebee3d372bb9e64b92ecc501c", "t": 1795906257.112121}
+{"action": "screenshot-region", "bytes": 33902, "file": "zoom-52-settings-permission-catalog.png", "rect": [0.12, 0.18, 0.56, 0.5], "sha256": "fedb72b76a8c28c1009e35ac926ea901ac8a42500a02f83daf806719eb4f6062", "t": 1795906257.4120178}
+{"action": "click", "name": "settings-theme-dark", "rx": 0.581, "ry": 0.465, "t": 1795906257.618429, "x": 904, "y": 571}
+{"action": "screenshot", "bytes": 1408195, "file": "53-settings-dark.png", "sha256": "6ef4cfa54d30003a19b19a65c8a7c44dca77bfb028d0ac7634a85e06950c05ad", "t": 1795906258.341142}
+{"action": "click", "name": "settings-theme-system", "rx": 0.723, "ry": 0.465, "t": 1795906258.9502258, "x": 1085, "y": 571}
+{"action": "screenshot", "bytes": 1408195, "file": "54-settings-system.png", "sha256": "6ef4cfa54d30003a19b19a65c8a7c44dca77bfb028d0ac7634a85e06950c05ad", "t": 1795906259.649823}
+{"action": "key", "code": 53, "mods": [], "t": 1795906259.649965}
+{"action": "screenshot", "bytes": 1408337, "file": "55-settings-closed.png", "sha256": "183d144798086297a95dd7d65c38cde288ff2d3703151879adc03c17fff5ffab", "t": 1795906260.267385}
+{"action": "key", "code": 12, "mods": ["command down"], "t": 1795906260.393153}
+{"action": "quit", "clean": false, "label": "targeted2", "t": 1795906270.602491}
+{"action": "launch", "binary": "/tmp/dsh22-runtime-live-acceptance-2caf-target/debug/dsh-gpui", "pid": 79535, "t": 1795906328.2850292, "tag": "targeted3"}
+{"action": "screenshot", "bytes": 1406950, "file": "01-targeted3-connecting.png", "sha256": "f32ddcd826ed0d5ff3fd528641c4a6e72a34f4c011aaf783dee707109f0f268d", "t": 1795906329.380074}
+{"action": "screenshot", "bytes": 1408337, "file": "02-targeted3-ready.png", "sha256": "04e800e41a0b24e498b6cf0159bfbb4dc0ba1e9aeb14027560171d0d88c2108a", "t": 1795906333.534383}
+{"action": "backend_ready", "exit": null, "ready": true, "t": 1795906334.148223, "tag": "targeted3"}
+{"action": "key", "code": 43, "mods": ["command down"], "t": 1795906334.14835}
+{"action": "screenshot", "bytes": 1438748, "file": "60-settings-open-cmd-comma.png", "sha256": "706db822421a8e2ad9cd02557783e8d660fb1486f663985654d5fa677e818b9e", "t": 1795906335.598859}
+{"action": "screenshot-region", "bytes": 46290, "file": "zoom-60-settings-permission-catalog.png", "rect": [0.12, 0.16, 0.58, 0.55], "sha256": "a57ade9d8d10287f30dd21412fede54445762cbd6aaf889262c77a0bf4ed9483", "t": 1795906336.278087}
+{"action": "click", "name": "settings-theme-dark", "rx": 0.581, "ry": 0.465, "t": 1795906336.898519, "x": 904, "y": 571}
+{"action": "screenshot", "bytes": 1403344, "file": "61-settings-dark.png", "sha256": "0d8cc4a023280ed9ccfde31fd9d5ee9619259a1cc75103934965f87f3d87a318", "t": 1795906337.571539}
+{"action": "click", "name": "settings-theme-system", "rx": 0.723, "ry": 0.465, "t": 1795906338.198292, "x": 1085, "y": 571}
+{"action": "screenshot", "bytes": 1439358, "file": "62-settings-system.png", "sha256": "e406b19778c9f5df3326e09a259eaf7ed39a020fc0bb6a9ab8df468317d0a69f", "t": 1795906338.869538}
+{"action": "key", "code": 53, "mods": [], "t": 1795906338.86967}
+{"action": "screenshot", "bytes": 1408270, "file": "63-settings-closed.png", "sha256": "1fd52a8e6f60483df7a32c066b47fdc5bc678e06f08a3d5da8cae5135e65a010", "t": 1795906339.5202901}
+{"action": "click", "name": "hero-composer", "rx": 0.47, "ry": 0.5, "t": 1795906340.133276, "x": 762, "y": 600}
+{"action": "type", "chars": 7, "t": 1795906340.2614558, "text": "Say OK."}
+{"action": "key", "code": 36, "mods": [], "t": 1795906340.357533}
+{"action": "screenshot", "bytes": 1420001, "file": "64-simple-turn-complete.png", "sha256": "b0eb3828b129e3720172f588c57cf068acc933488e8d4b15c53b1f033e8fcaf5", "t": 1795906348.590225}
+{"action": "click", "name": "stats-pills-simple-turn", "rx": 0.84, "ry": 0.968, "t": 1795906349.217471, "x": 1235, "y": 984}
+{"action": "screenshot", "bytes": 1419880, "file": "65-stats-pills-panel.png", "sha256": "a9aab964461455483c87efef4a02601958adac4ca9925ff83d7751a025b021a1", "t": 1795906350.474761}
+{"action": "key", "code": 53, "mods": [], "t": 1795906350.4748821}
+{"action": "click", "name": "usage-pill-simple-turn", "rx": 0.84, "ry": 0.93, "t": 1795906351.0351949, "x": 1235, "y": 953}
+{"action": "screenshot", "bytes": 1420001, "file": "66-turn-usage-panel.png", "sha256": "b0eb3828b129e3720172f588c57cf068acc933488e8d4b15c53b1f033e8fcaf5", "t": 1795906352.321794}
+{"action": "key", "code": 12, "mods": ["command down"], "t": 1795906352.438476}
+{"action": "quit", "clean": false, "label": "targeted3", "t": 1795906362.654082}

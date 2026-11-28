@@ -1,0 +1,62 @@
+{
+  "lane": "central2caf-merge-validation",
+  "status": "complete-with-validation-gaps",
+  "baseline": "650228eb95a0af3318f3943f56c1802e342291e8",
+  "central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+  "central_subject": "Merge vm4 backend wave",
+  "branch": "vm3rem22/central2caf-merge-validation",
+  "head": "84bd8aadee1f3caa8fc26d8d6876b36c83d40764",
+  "parents": [
+    "650228eb95a0af3318f3943f56c1802e342291e8",
+    "2caf49b03823b5c3c24e6bac5e76fb21bef83823"
+  ],
+  "upstream": "84bd8aadee1f3caa8fc26d8d6876b36c83d40764",
+  "push": {
+    "attempted": true,
+    "exit_code": 0,
+    "remote_branch": "origin/vm3rem22/central2caf-merge-validation"
+  },
+  "merge": {
+    "conflicted_files": [
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/apps/web/Cargo.toml",
+      "rust/apps/web/src/backend.rs",
+      "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs"
+    ],
+    "resolution_policy": "central-dominant for vm4/vm5-restructured overlapping surfaces, with wave21 cancellation, active-turn retention, bounded worker memory/idle behavior, oracle title derivation, stable input mounting, and visibility-based hover/paint fixes reapplied",
+    "rerere_recorded": true
+  },
+  "validation": {
+    "command": "CARGO_TARGET_DIR=/Users/devin/dsh22-central2caf-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+    "cwd": "/Users/devin/dsh22-lane-central2caf-merge-validation/rust",
+    "exit_code": 0,
+    "log": "cargo-check-final.log",
+    "artifact_policy": "temporary target directory deleted immediately after check",
+    "target_deleted": true
+  },
+  "preserved_wave21_focus": [
+    "capture-phase Escape/double-Escape routing with generation-validated host cancellation",
+    "active turn id/start retained across bounded session-event windows using shared Arc entry storage",
+    "Node worker first-party native eval fast path, activation tracking, idle worker reaping, and bounded per-activation/global activation logs",
+    "workspace search input remains mounted while collapsed using zero-size opacity seat rather than display/visibility lifecycle removal",
+    "workspace/navigation hover affordances use visibility rather than Display::None so GPUI prepaint/paint ownership is stable",
+    "composer settling seat uses opacity rather than invisible/display lifecycle removal",
+    "session header title follows oracle title then cwd/workspace basename then id"
+  ],
+  "residual_validation_gaps": [
+    "No runtime GPUI launch or paint-frame probe was run because the lane was restricted to targeted low-debug cargo check under disk pressure.",
+    "No unit/e2e suites were run; compile validation only, per instruction.",
+    "Central-vm4 activation capture arrays are retained as central designed them; this lane bounded activation logs and worker idle lifetime but did not redefine central capture semantics.",
+    "The seven overlapping conflict surfaces required central-dominant resolution because vm4/vm5 restructured them; a full oracle behavioral diff of pre-existing wave20 implementations in those files was not rerun."
+  ],
+  "cleanup": {
+    "cargo_target_deleted": true,
+    "worktree_clean": true,
+    "worktree_removed": true,
+    "worktree_path": "/Users/devin/dsh22-lane-central2caf-merge-validation",
+    "note": "Committed and pushed branch remains in the primary repository refs; the isolated checkout was removed after evidence capture."
+  }
+}

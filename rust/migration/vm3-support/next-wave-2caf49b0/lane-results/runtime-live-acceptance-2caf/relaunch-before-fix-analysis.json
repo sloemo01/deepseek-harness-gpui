@@ -1,0 +1,10 @@
+{
+  "defect": "relaunch-before-fix",
+  "observed": "backend Error on relaunch; EOF while parsing an object at line 1 column 65536 in materialize_legacy_payload",
+  "stderr_len": 69839,
+  "eof_error_present": true,
+  "rust_command_output_probe": "status=exit status: 0 stdout=65536 stderr=0",
+  "probe_returncode": 0,
+  "root_cause": "macOS/Rust Command::output captured only the first 65536 bytes of the cached materializer single-line JSON report, while direct shell redirection captured the complete 77654-byte line",
+  "fix": "materializer now emits a tiny disk-report envelope and runtime_boot reads .dsh-payload-complete.json from disk"
+}

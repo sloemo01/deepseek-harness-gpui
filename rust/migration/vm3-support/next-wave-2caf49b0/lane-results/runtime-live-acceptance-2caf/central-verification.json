@@ -1,0 +1,15 @@
+{
+  "central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+  "central_subject": "Merge vm4 backend wave",
+  "central_parents": [
+    "928334f94cc9049a9a251f930b265fa56f7ae3f5",
+    "507ae761216e8b2fe8b5d21201e164b21a980df0"
+  ],
+  "vm5_merge": "928334f94cc9049a9a251f930b265fa56f7ae3f5",
+  "baseline": "cb6124c057938f88c5ec07fe83502782d892b504",
+  "baseline_is_descendant_of_central": true,
+  "candidate_head": "cb6124c057938f88c5ec07fe83502782d892b504",
+  "candidate_status": "On branch vm3rem22/runtime-live-acceptance-2caf\nnothing to commit, working tree clean",
+  "baseline_delta_stat": " 63 files changed, 10609 insertions(+), 686 deletions(-)",
+  "interpretation": "Runtime acceptance candidate is the wave22 integrated baseline cb6124c05; current central 2caf49b03 is an ancestor, so the run exercises the merged vm4 backend and vm5 visual parity central wave plus the narrow forward fixes already integrated in the baseline."
+}

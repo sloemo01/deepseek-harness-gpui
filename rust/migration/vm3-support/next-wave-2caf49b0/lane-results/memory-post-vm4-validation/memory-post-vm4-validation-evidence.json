@@ -1,0 +1,236 @@
+{
+  "schema": "dsh.vm3.lane-evidence.v1",
+  "lane": "memory-post-vm4-validation",
+  "generated_at": "2026-11-28T22:25:43.447019+00:00",
+  "repository": "/Users/devin/dsh22-lane-memory-post-vm4-validation",
+  "branch": "vm3rem22/memory-post-vm4-validation",
+  "base": {
+    "central": "2caf49b03823b5c3c24e6bac5e76fb21bef83823",
+    "oracle": "/Users/devin/repos/deepseek-harness"
+  },
+  "head": "a23a5601d283d0e7cf0d8b1ce92cd1f8c7420ca1",
+  "commit": "a23a5601d283d0e7cf0d8b1ce92cd1f8c7420ca1",
+  "central_vm4_memory_boot_inspection": {
+    "conclusion": "central vm4 fix is present and regression-tested; lane did not duplicate sanitizeJson/frame-budget work",
+    "docs": [
+      {
+        "path": "rust/migration/validation/memory-boot-explosion.md",
+        "lines": "39-78",
+        "facts": [
+          "root cause was path-based JSON expansion of densely shared plugin service object meshes",
+          "central fix uses plain-data sanitizeJson projection, 16384-node budget, and 32 MiB host frame cap"
+        ]
+      },
+      {
+        "path": "rust/migration/validation/memory-boot-explosion.md",
+        "lines": "101-115",
+        "facts": [
+          "post-fix backend_ready PASS",
+          "quiescent_growth PASS (-15.7 MiB over five minutes)",
+          "process_tree_cleanup PASS",
+          "wire maxima 4.2 KiB requests / 1.7 KiB responses over 830 frames/99 activations",
+          "steady debug ps RSS remained about 242 MiB, not explosion or idle growth"
+        ]
+      },
+      {
+        "path": "rust/migration/validation/memory-composition-audit.md",
+        "lines": "29-36,57-69,103-104",
+        "facts": [
+          "idle Node floor about 40 MiB ps RSS but about 12.7 MiB physical footprint",
+          "GPU window surfaces are structural",
+          "whole-app ps RSS attribution differs from real memory pressure"
+        ]
+      }
+    ],
+    "regression_command": "cargo test -p dsh-cordis js_plugin_providing_densely_shared_service_mesh_completes_activation_bounded --lib",
+    "regression_exit": 0,
+    "regression_result": "1 passed"
+  },
+  "production_changes": [
+    {
+      "area": "cordis worker residency",
+      "files": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs",
+        "rust/crates/cordis/src/js_bridge/native_eval.rs",
+        "rust/crates/cordis/src/js_bridge/mod.rs"
+      ],
+      "changes": [
+        "single worker slot now reaps stateless idle workers after 15s while host-generated activation reservations protect live activations",
+        "activations/dispose/shutdown maintain worker activation ownership and worker death clears it",
+        "first-party boot expressions recognized exactly are evaluated natively, avoiding Node worker startup for ordinary control-plane evals; unrecognized expressions still fall back to the JS worker",
+        "worker activation logs are bounded per activation and globally across live activations"
+      ]
+    },
+    {
+      "area": "session-controller ownership",
+      "files": [
+        "rust/crates/api/session-controller/src/units/u002/control.rs",
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs",
+        "rust/crates/api/session-controller/src/units/u003/projections.rs"
+      ],
+      "changes": [
+        "control stream registrations unregister on Drop",
+        "listener buffers dispose idempotently on Drop",
+        "projection listeners capture a weak manager and resolve the current store rather than retaining store cycles",
+        "manager dispose/removal unsubscribes projection stores"
+      ]
+    },
+    {
+      "area": "session log/receipt memory",
+      "files": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs",
+        "rust/crates/api/session-controller/src/units/u002/live.rs",
+        "rust/crates/core/session/src/units/u023b/surface.rs"
+      ],
+      "changes": [
+        "inactive per-session image-admission/claim lock cells are pruned while contended cells remain",
+        "prompt receipt entries key exact session object identity and scan only unseen event suffixes; entries for dead session objects are evicted",
+        "projection reads bounded event slices rather than cloning full logs",
+        "surface folding borrows the locked log instead of cloning the full vector for ordinary append folds"
+      ]
+    },
+    {
+      "area": "gateway/host/process cleanup",
+      "files": [
+        "rust/crates/api/gateway/src/units/u001/host_events.rs",
+        "rust/crates/host/src/supervisor.rs"
+      ],
+      "changes": [
+        "remote event queues share immutable frames by Arc and are count/byte bounded; overflow closes the generation instead of silently dropping",
+        "pending remote waterfalls share one frame and are count/byte bounded with explicit gateway/event-overload rejection",
+        "dropping an unstopped HostProcess sends Kill so detached supervisors cannot keep children alive"
+      ]
+    },
+    {
+      "area": "dependency weight",
+      "files": [
+        "rust/crates/experimental/timeline/Cargo.toml",
+        "rust/crates/experimental/timeline/src/units/mod.rs",
+        "rust/crates/experimental/timeline/src/units/u053b/mod.rs",
+        "rust/crates/session/session-projection/Cargo.toml"
+      ],
+      "changes": [
+        "timeline UI dependencies are feature-gated; session-projection uses default-features=false so it no longer links GPUI/client-store dependency trees"
+      ]
+    }
+  ],
+  "oracle_derivation": [
+    {
+      "oracle": "packages/api/session-controller/src/control.ts",
+      "behavior": "control iterator finally removes queue; Rust Drop mirrors explicit teardown"
+    },
+    {
+      "oracle": "packages/api/session-controller/src/history/listener.ts",
+      "behavior": "iterator/Symbol.dispose path is idempotent; Rust Drop delegates to dispose"
+    },
+    {
+      "oracle": "packages/api/session-controller/src/client/sessions/manager.ts",
+      "behavior": "JS object cycles are GC-collected; Rust uses weak manager ownership instead of a strong cycle"
+    },
+    {
+      "oracle": "packages/api/session-controller/src/commands.ts",
+      "behavior": "WeakMap keyed by Session object and snapshotEvents(receipts.offset); Rust records object identity and reads bounded suffixes"
+    },
+    {
+      "oracle": "packages/api/session-controller/src/agent.ts",
+      "behavior": "settled claim/image-admission chains are removed/WeakMap-collected; Rust prunes uncontended lock cells"
+    },
+    {
+      "oracle": "packages/util/home-paths/src/index.ts",
+      "behavior": "tilde expansion and DSH_HOME/default home resolution are mirrored for exact first-party expression fast paths"
+    },
+    {
+      "oracle": "packages/api/gateway/src/index.ts",
+      "behavior": "oracle queue is unbounded; Rust count/byte caps are deliberate migration memory-safety hardening, documented as semantic divergence"
+    }
+  ],
+  "validation": [
+    {
+      "command": "cargo test -p dsh-cordis --lib -q",
+      "exit": 0,
+      "result": "23 passed",
+      "log": "evidence/cordis-lib-test.log"
+    },
+    {
+      "command": "cargo test -p dsh-api-session-controller --lib -q",
+      "exit": 0,
+      "result": "58 passed",
+      "log": "evidence/session-controller-lib-test.log"
+    },
+    {
+      "command": "cargo test -p dsh-api-gateway host_events --lib -q",
+      "exit": 0,
+      "result": "4 passed",
+      "log": "evidence/gateway-host-events-test.log"
+    },
+    {
+      "command": "cargo test -p dsh-host --lib -q",
+      "exit": 0,
+      "result": "27 passed",
+      "log": "evidence/host-lib-test.log"
+    },
+    {
+      "command": "cargo test -p dsh-core-session --lib -q",
+      "exit": 0,
+      "result": "36 passed",
+      "log": "evidence/core-session-lib-test.log"
+    },
+    {
+      "command": "cargo check -p dsh-session-session-projection",
+      "exit": 0,
+      "result": "pass; gpui dependency count 0",
+      "log": "evidence/session-projection-check.log"
+    },
+    {
+      "command": "cargo check -p dsh-app-web",
+      "exit": 0,
+      "result": "pass",
+      "log": "evidence/app-web-check.log"
+    },
+    {
+      "command": "cargo check -p dsh",
+      "exit": 0,
+      "result": "pass",
+      "log": "evidence/dsh-host-check.log"
+    },
+    {
+      "command": "git diff --cached --check before commit",
+      "exit": 0,
+      "result": "pass",
+      "log": "evidence/git-diff-check.log"
+    }
+  ],
+  "known_validation_failures": [
+    {
+      "command": "cargo test -p dsh-api-gateway --lib",
+      "exit": 101,
+      "failure": "unrelated existing json::tests::numbers_match_json_stringify rounding mismatch (123456789012345670000 vs 123456789012345680000); focused host_events tests pass",
+      "log": "evidence/gateway-lib-test.log"
+    }
+  ],
+  "runtime_memory_measurement": {
+    "not_run_reason": "current central runtime startup/relaunch still deterministically aborts before first application frame with `must call prepaint before paint`; this lane was forbidden from editing UI/main.rs, so no honest post-fix runtime memory number can be reported",
+    "expected_protocol": [
+      "build or reuse the fixed desktop binary after the startup paint-order defect is fixed",
+      "launch with --allow-debug --measure-only using the same central vm4 harness",
+      "record backend_ready, peak/steady ps RSS, physical footprint/vmmap, five-minute quiescent samples, first-turn and cancel-turn samples, and process-tree cleanup",
+      "report Node worker separately because ps RSS double-counts shared library pages; compare physical footprint for real pressure",
+      "verify idle worker teardown after 15 seconds only when no activation is live; product profile activations are expected to keep the worker resident by design",
+      "require no idle growth over five minutes; do not expect the pre-central 167-192 MiB figures automatically because central vm4 activates substantially more legacy product rows"
+    ]
+  },
+  "residual_memory_risks": [
+    "rust/crates/api/session-controller/src/units/u003/events.rs public session event windows still clone snapshots because adapting consumers requires forbidden UI/main.rs edits",
+    "plan_surface_event still copies events when a projection needs historical log context; ordinary append folding no longer does",
+    "whole-app memory still includes real activated product rows plus structural Node/GPU composition, not only removable retention",
+    "gateway backpressure cap intentionally diverges from the oracle's unbounded queue to preserve memory safety"
+  ],
+  "forbidden_scope_compliance": {
+    "ui_main_rs_changed": false,
+    "central_repo_modified": false,
+    "pushed": false,
+    "measurement_suppressed": false
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "assistant_text_lengths": [],
+  "assistant_text_tail": [],
+  "assistant_usage": [],
+  "cancel_events": [],
+  "cancel_events_present": false,
+  "decompressed_copy": "session.v4.jsonl",
+  "event_count": 1,
+  "event_counts": {
+    "session": 1
+  },
+  "reasoning_count": 0,
+  "reasoning_texts": [],
+  "request_headers": [],
+  "source": "profiles/desktop/desktop-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-ab54623b-aa37-4f3e-b085-91bd75ade8d2/session.v4.jsonl.zstd",
+  "stream_chunk_event_count": 0,
+  "tool_event_count": 0,
+  "tool_events": [],
+  "turn_end_reasons": []
+}
