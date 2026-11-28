@@ -311,6 +311,11 @@ EDGES = [
         "target_codec_export": "releasedV1SessionFormatCodec",
         "cardinality": "logical-event count preserving; packed physical rows may decode as compact multi-event runs, but their represented assistant/chunk events retain their logical sequence positions",
         "header_mapping": ["version 0 becomes 1", "all other validated logical header fields are preserved"],
+        "input_event_vocabulary": {
+            "released_inventory_after_bounded_legacy_normalization": v0_dispositions,
+            "bounded_legacy_input_spellings": ["compact/start", "compact/summary", "compact/end", "compact/prune", "steering/message"],
+            "unknown_type_policy": "any other type, including an unknown ignorable type, refuses migration",
+        },
         "event_type_mapping_scope": "renamed entries include bounded pre-react-loop legacy spellings accepted by the normalizer; they are not all members of the selected V0 checkpoint inventory",
         "event_type_mapping": {
             "renamed": {
@@ -379,6 +384,10 @@ EDGES = [
         "target_codec_export": "releasedV2SessionFormatCodec",
         "cardinality": "cardinality-changing and densely renumbering: chunk events are consumed, assistant/attempt or embedded assistant/message streams are emitted, and bounded synthetic events can be inserted",
         "header_mapping": ["version 1 becomes 2", "all other validated logical header fields are preserved"],
+        "input_event_vocabulary": {
+            "released_inventory": v0_dispositions,
+            "unknown_type_policy": "any unknown type, including an unknown ignorable type, refuses migration",
+        },
         "event_type_mapping": {
             "renamed": {},
             "removed_types": ["assistant/chunk"],
@@ -459,6 +468,10 @@ EDGES = [
             "id, createdAt, isSeeded, delegationDepth, and admitted optional cwd/parentSession/origin are retained",
             "exact agentPreset value code becomes ptc in the header",
         ],
+        "input_event_vocabulary": {
+            "released_inventory": v2_edge_input_inventory,
+            "unknown_type_policy": "any unaudited type, including an unknown ignorable type or reserved target PTC spelling, refuses migration",
+        },
         "event_type_mapping": {
             "renamed": {
                 "tool/code-dispatch-start": "tool/ptc-dispatch-start",
@@ -550,6 +563,10 @@ EDGES = [
         "target_codec_export": "releasedV4SessionFormatCodec",
         "cardinality": "usually coordinate-preserving; can insert interrupted turn/end events and append missing subagent/catalog facts, causing dense suffix renumbering and extension",
         "header_mapping": ["version 3 becomes 4", "all other validated logical header fields are unchanged", "no preset id, PTC tag, file attachment, or physical filename is renamed"],
+        "input_event_vocabulary": {
+            "fixed_released_v3_inventory": v3_released_reader_inventory,
+            "extension_policy": "a type outside the fixed inventory is namespaced only when ignorable is exactly true; otherwise it refuses even if the current V4 writer knows that type",
+        },
         "event_type_mapping": {
             "renamed": {},
             "removed_types": [],
@@ -591,7 +608,7 @@ EDGES = [
             "team/message/queued.data.message.content[]",
             "compaction/summary.data.summary[] and optional rawOutput[]",
             "tool/ptc-dispatch.data.content[]",
-            "assistant/message/attempt embedded stream chunk block.type and blockType positions",
+            "assistant/message.data.stream[] and assistant/attempt.data.stream[] entries of type chunk: chunk.block.type for block-end and chunk.blockType for block-start",
         ],
         "message_source_exact_mappings": {
             "compact": "compact-checkpoint",
@@ -885,6 +902,14 @@ matrix = {
         {
             "mode": "write open/publication verification",
             "behavior": "strict + current verification of the complete staged successor, including embedded assistant-stream replay",
+        },
+        {
+            "mode": "native V3/V4 canonical row admission",
+            "behavior": "owned structural violations are checked before recoverable suffix suppression, so a retired system header, malformed protected system payload, predecessor PTC tag, retired tool-result syntax, invalid source shape, or malformed native tool result cannot be hidden as an uncommitted tail; unknown required events remain vocabulary failures rather than corruption",
+            "citations": [
+                cite("packages/session/session-format-v2-to-v3/src/codec.ts", "14-61", "V3 admission before recovery suppression"),
+                cite("packages/session/session-format-v3-to-v4/src/codec.ts", "56-75", "V4 admission before recovery suppression"),
+            ],
         },
     ],
     "failure_matrix": [

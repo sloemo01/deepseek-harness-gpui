@@ -712,10 +712,14 @@
           "tool/result"
         ],
         "tool_result_representation": "role tool, direct content array, top-level toolCallId, optional isError, no retired tool-result wrapper",
-        "native_additions_at_initial_bump": [
-          "developer/message",
-          "forked turn/end reason",
-          "tool deferLoading:true marker"
+        "initial_v4_version_bump_changes": [
+          "SessionHeader.version 3 becomes 4",
+          "first-class tool-role tool results replace wrapper representation",
+          "producer-owned message source kinds replace released plugin wrappers",
+          "turn/end.reason adds forked",
+          "developer/message and developer tool mutations are added",
+          "request tool schemas gain the optional deferLoading:true marker",
+          "request/header.header.system is a forbidden retired key in native V4"
         ]
       },
       "event_inventory": {
@@ -920,6 +924,69 @@
         "version 0 becomes 1",
         "all other validated logical header fields are preserved"
       ],
+      "input_event_vocabulary": {
+        "released_inventory_after_bounded_legacy_normalization": [
+          "agent-preset/selected",
+          "agent/inbox/spliced",
+          "approval/asked",
+          "approval/decided",
+          "approval/policy",
+          "assistant/chunk",
+          "assistant/message",
+          "command/done",
+          "command/run",
+          "compaction/end",
+          "compaction/prune",
+          "compaction/start",
+          "compaction/summary",
+          "feedback/record",
+          "goal/change",
+          "hook/invoked",
+          "hook/result",
+          "llm/retry",
+          "llm/retry-started",
+          "model/selection",
+          "permission/preset",
+          "plan/mode",
+          "request/context",
+          "request/header",
+          "sandbox/mode",
+          "schedule/change",
+          "session-log-deepseek/delivery-accepted",
+          "session/end-seed",
+          "session/title",
+          "session/title-llm-request",
+          "step/end",
+          "step/start",
+          "subagent/descriptor",
+          "subagent/model-selection-policy",
+          "team/member",
+          "team/message/delivered",
+          "team/message/queued",
+          "team/task",
+          "todo/write",
+          "tool-workflow/agent-end",
+          "tool-workflow/agent-start",
+          "tool-workflow/run-end",
+          "tool-workflow/run-start",
+          "tool/call",
+          "tool/code-dispatch",
+          "tool/code-dispatch-start",
+          "tool/result",
+          "turn/end",
+          "turn/start",
+          "user/message",
+          "web/deepseek-search-llm-request"
+        ],
+        "bounded_legacy_input_spellings": [
+          "compact/start",
+          "compact/summary",
+          "compact/end",
+          "compact/prune",
+          "steering/message"
+        ],
+        "unknown_type_policy": "any other type, including an unknown ignorable type, refuses migration"
+      },
       "event_type_mapping_scope": "renamed entries include bounded pre-react-loop legacy spellings accepted by the normalizer; they are not all members of the selected V0 checkpoint inventory",
       "event_type_mapping": {
         "renamed": {
@@ -943,7 +1010,7 @@
         "turn/start.trigger is removed after validating the bounded legacy shape",
         "retired turn/end reasons are converted: disposed becomes aborted/disposed, bare aborted becomes aborted/legacy, and legacy error shapes become structured error",
         "obsolete request/header.header.messagePrefix is removed; non-array malformed values fail",
-        "physical packed assistant runs pass through as compact runs when no expansion is needed"
+        "physical packed assistant runs pass through unchanged as compact runs"
       ],
       "transformation_order": [
         "normalize compact/* event type names",
@@ -1015,6 +1082,62 @@
         "version 1 becomes 2",
         "all other validated logical header fields are preserved"
       ],
+      "input_event_vocabulary": {
+        "released_inventory": [
+          "agent-preset/selected",
+          "agent/inbox/spliced",
+          "approval/asked",
+          "approval/decided",
+          "approval/policy",
+          "assistant/chunk",
+          "assistant/message",
+          "command/done",
+          "command/run",
+          "compaction/end",
+          "compaction/prune",
+          "compaction/start",
+          "compaction/summary",
+          "feedback/record",
+          "goal/change",
+          "hook/invoked",
+          "hook/result",
+          "llm/retry",
+          "llm/retry-started",
+          "model/selection",
+          "permission/preset",
+          "plan/mode",
+          "request/context",
+          "request/header",
+          "sandbox/mode",
+          "schedule/change",
+          "session-log-deepseek/delivery-accepted",
+          "session/end-seed",
+          "session/title",
+          "session/title-llm-request",
+          "step/end",
+          "step/start",
+          "subagent/descriptor",
+          "subagent/model-selection-policy",
+          "team/member",
+          "team/message/delivered",
+          "team/message/queued",
+          "team/task",
+          "todo/write",
+          "tool-workflow/agent-end",
+          "tool-workflow/agent-start",
+          "tool-workflow/run-end",
+          "tool-workflow/run-start",
+          "tool/call",
+          "tool/code-dispatch",
+          "tool/code-dispatch-start",
+          "tool/result",
+          "turn/end",
+          "turn/start",
+          "user/message",
+          "web/deepseek-search-llm-request"
+        ],
+        "unknown_type_policy": "any unknown type, including an unknown ignorable type, refuses migration"
+      },
       "event_type_mapping": {
         "renamed": {},
         "removed_types": [
@@ -1026,7 +1149,7 @@
       },
       "semantic_transformations": [
         "a successful assistant/message must cite its complete ordered top-level chunk attempt when chunks are pending; cited chunks are removed and their exact compact timed stream is embedded in data.stream without joining token boundaries",
-        "an assistant/message with no sourceEventSeqs or an empty list receives an empty stream only when it does not claim pending chunks; with pending chunks a missing/nonmatching citation refuses migration",
+        "assistant/message citation behavior depends on turn/step and sourceEventSeqs exactly as enumerated in assistant_message_citation_cases below",
         "compact stream runs merge only adjacent same-type records with the same stream index and a safe integer time gap; tool-call runs additionally require the same id and name, while raw chunk bytes and token boundaries remain unjoined",
         "interleaved non-closing events after a chunk are buffered until the attempt finishes so chunk consumption does not reorder unrelated survivors",
         "an unclaimed settled failed, retried, cancelled, or stream-error attempt becomes log-only assistant/attempt at its final chunk sequence/time",
@@ -1034,6 +1157,13 @@
         "a bounded legacy restart pattern \u2014 nonempty next-turn inbox insertion followed by the next turn/start without prior turn/end \u2014 inserts turn/end interrupted before the start",
         "a legacy round-zero user/message source.kind goal with embedded change splits into goal/change followed by the original model-visible message with plugin goal attribution",
         "the physical seedLength cut becomes a session/end-seed marker carrying inherited:true; a marker is inserted at the mapped cut when the source does not already supply one, including at EOF when necessary"
+      ],
+      "assistant_message_citation_cases": [
+        "if a pending attempt has a different turn/step, it settles as assistant/attempt before the message and the message receives an empty stream without interpreting its citation list",
+        "with no pending attempt, missing or empty sourceEventSeqs yields an empty stream",
+        "with a same-turn/step pending attempt, missing sourceEventSeqs refuses",
+        "with a same-turn/step pending attempt, an empty source list settles that attempt as unclaimed and the message receives an empty stream",
+        "with a same-turn/step pending attempt, a nonempty list must exactly equal the complete ordered source chunk sequence list; any mismatch or missing member refuses"
       ],
       "transformation_order": [
         "validate the assistant/chunk envelope when present, then reject any type outside the frozen first-party inventory",
@@ -1123,6 +1253,64 @@
         "id, createdAt, isSeeded, delegationDepth, and admitted optional cwd/parentSession/origin are retained",
         "exact agentPreset value code becomes ptc in the header"
       ],
+      "input_event_vocabulary": {
+        "released_inventory": [
+          "agent-preset/selected",
+          "agent/inbox/spliced",
+          "approval/asked",
+          "approval/decided",
+          "approval/policy",
+          "assistant/attempt",
+          "assistant/message",
+          "command/done",
+          "command/run",
+          "compaction/end",
+          "compaction/prune",
+          "compaction/start",
+          "compaction/summary",
+          "feedback/message-delete",
+          "feedback/message-put",
+          "feedback/record",
+          "goal/change",
+          "hook/invoked",
+          "hook/result",
+          "llm/retry",
+          "llm/retry-started",
+          "model/selection",
+          "permission/preset",
+          "plan/mode",
+          "request/context",
+          "request/header",
+          "sandbox/mode",
+          "schedule/change",
+          "session-log-deepseek/delivery-accepted",
+          "session/end-seed",
+          "session/title",
+          "session/title-llm-request",
+          "step/end",
+          "step/start",
+          "subagent/descriptor",
+          "subagent/model-selection-policy",
+          "team/member",
+          "team/message/delivered",
+          "team/message/queued",
+          "team/task",
+          "todo/write",
+          "tool-workflow/agent-end",
+          "tool-workflow/agent-start",
+          "tool-workflow/run-end",
+          "tool-workflow/run-start",
+          "tool/call",
+          "tool/code-dispatch",
+          "tool/code-dispatch-start",
+          "tool/result",
+          "turn/end",
+          "turn/start",
+          "user/message",
+          "web/deepseek-search-llm-request"
+        ],
+        "unknown_type_policy": "any unaudited type, including an unknown ignorable type or reserved target PTC spelling, refuses migration"
+      },
       "event_type_mapping": {
         "renamed": {
           "tool/code-dispatch-start": "tool/ptc-dispatch-start",
@@ -1248,6 +1436,69 @@
         "all other validated logical header fields are unchanged",
         "no preset id, PTC tag, file attachment, or physical filename is renamed"
       ],
+      "input_event_vocabulary": {
+        "fixed_released_v3_inventory": [
+          "agent-preset/selected",
+          "agent/inbox/spliced",
+          "approval/asked",
+          "approval/decided",
+          "approval/policy",
+          "assistant/attempt",
+          "assistant/message",
+          "command/done",
+          "command/run",
+          "compaction/end",
+          "compaction/prune",
+          "compaction/start",
+          "compaction/summary",
+          "deliverables/presented",
+          "feedback/message-delete",
+          "feedback/message-put",
+          "feedback/record",
+          "goal/change",
+          "hook/invoked",
+          "hook/result",
+          "image/offload",
+          "llm/retry",
+          "llm/retry-started",
+          "model/selection",
+          "permission/preset",
+          "plan/mode",
+          "request/context",
+          "request/header",
+          "sandbox/mode",
+          "schedule/change",
+          "session-log-deepseek/delivery-accepted",
+          "session/end-seed",
+          "session/title",
+          "session/title-llm-request",
+          "step/end",
+          "step/start",
+          "subagent/catalog",
+          "subagent/descriptor",
+          "subagent/model-selection-policy",
+          "system/message",
+          "team/member",
+          "team/message/delivered",
+          "team/message/queued",
+          "team/task",
+          "todo/write",
+          "tool-workflow/agent-end",
+          "tool-workflow/agent-start",
+          "tool-workflow/run-end",
+          "tool-workflow/run-start",
+          "tool/call",
+          "tool/ptc-dispatch",
+          "tool/ptc-dispatch-start",
+          "tool/result",
+          "turn/end",
+          "turn/start",
+          "user/message",
+          "web/deepseek-search-llm-request",
+          "workspace/changes"
+        ],
+        "extension_policy": "a type outside the fixed inventory is namespaced only when ignorable is exactly true; otherwise it refuses even if the current V4 writer knows that type"
+      },
       "event_type_mapping": {
         "renamed": {},
         "removed_types": [],
@@ -1289,7 +1540,7 @@
         "team/message/queued.data.message.content[]",
         "compaction/summary.data.summary[] and optional rawOutput[]",
         "tool/ptc-dispatch.data.content[]",
-        "assistant/message/attempt embedded stream chunk block.type and blockType positions"
+        "assistant/message.data.stream[] and assistant/attempt.data.stream[] entries of type chunk: chunk.block.type for block-end and chunk.blockType for block-start"
       ],
       "message_source_exact_mappings": {
         "compact": "compact-checkpoint",
@@ -1653,7 +1904,15 @@
       "transition": "v0->v1",
       "added_in_selected_checkpoint_inventory": [],
       "removed_in_selected_checkpoint_inventory": [],
-      "interpretation": "derived schema-inventory difference only; it mixes edge transformations with same-version additions and is not by itself a migration mapping",
+      "verified_edge_type_effects": {
+        "added": [],
+        "removed": []
+      },
+      "diff_members_not_produced_by_the_edge": {
+        "added": [],
+        "removed": []
+      },
+      "interpretation": "derived schema-inventory difference only; it mixes edge transformations with same-version additions and checkpoint timing, and is not by itself a migration mapping",
       "evidence_status": "derived"
     },
     {
@@ -1666,7 +1925,22 @@
       "removed_in_selected_checkpoint_inventory": [
         "assistant/chunk"
       ],
-      "interpretation": "derived schema-inventory difference only; it mixes edge transformations with same-version additions and is not by itself a migration mapping",
+      "verified_edge_type_effects": {
+        "added": [
+          "assistant/attempt"
+        ],
+        "removed": [
+          "assistant/chunk"
+        ]
+      },
+      "diff_members_not_produced_by_the_edge": {
+        "added": [
+          "feedback/message-delete",
+          "feedback/message-put"
+        ],
+        "removed": []
+      },
+      "interpretation": "derived schema-inventory difference only; it mixes edge transformations with same-version additions and checkpoint timing, and is not by itself a migration mapping",
       "evidence_status": "derived"
     },
     {
@@ -1683,7 +1957,26 @@
         "tool/code-dispatch",
         "tool/code-dispatch-start"
       ],
-      "interpretation": "derived schema-inventory difference only; it mixes edge transformations with same-version additions and is not by itself a migration mapping",
+      "verified_edge_type_effects": {
+        "added": [
+          "system/message",
+          "tool/ptc-dispatch",
+          "tool/ptc-dispatch-start"
+        ],
+        "removed": [
+          "tool/code-dispatch",
+          "tool/code-dispatch-start"
+        ]
+      },
+      "diff_members_not_produced_by_the_edge": {
+        "added": [
+          "deliverables/presented",
+          "image/offload",
+          "subagent/catalog"
+        ],
+        "removed": []
+      },
+      "interpretation": "derived schema-inventory difference only; it mixes edge transformations with same-version additions and checkpoint timing, and is not by itself a migration mapping",
       "evidence_status": "derived"
     },
     {
@@ -1699,7 +1992,24 @@
         "workspace/changes"
       ],
       "removed_in_selected_checkpoint_inventory": [],
-      "interpretation": "derived schema-inventory difference only; it mixes edge transformations with same-version additions and is not by itself a migration mapping",
+      "verified_edge_type_effects": {
+        "added": [],
+        "removed": []
+      },
+      "diff_members_not_produced_by_the_edge": {
+        "added": [
+          "action-cards/decision",
+          "developer/message",
+          "job/registered",
+          "job/settled",
+          "team/mode",
+          "working-directory/change",
+          "workspace-root/change",
+          "workspace/changes"
+        ],
+        "removed": []
+      },
+      "interpretation": "derived schema-inventory difference only; it mixes edge transformations with same-version additions and checkpoint timing, and is not by itself a migration mapping",
       "evidence_status": "derived"
     }
   ],
@@ -1727,6 +2037,22 @@
     {
       "mode": "write open/publication verification",
       "behavior": "strict + current verification of the complete staged successor, including embedded assistant-stream replay"
+    },
+    {
+      "mode": "native V3/V4 canonical row admission",
+      "behavior": "owned structural violations are checked before recoverable suffix suppression, so a retired system header, malformed protected system payload, predecessor PTC tag, retired tool-result syntax, invalid source shape, or malformed native tool result cannot be hidden as an uncommitted tail; unknown required events remain vocabulary failures rather than corruption",
+      "citations": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/session/session-format-v2-to-v3/src/codec.ts",
+          "lines": "14-61",
+          "note": "V3 admission before recovery suppression"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/session/session-format-v3-to-v4/src/codec.ts",
+          "lines": "56-75",
+          "note": "V4 admission before recovery suppression"
+        }
+      ]
     }
   ],
   "failure_matrix": [

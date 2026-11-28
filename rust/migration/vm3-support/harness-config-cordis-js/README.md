@@ -5,22 +5,23 @@ Support lane: `harness-config-cordis-js`. This directory is validation and harne
 ## Artifacts
 
 - `compatibility-requirements.json` — 33 normative compatibility requirements with source citations, fixture case ids, exactness expectations, and one known coverage gap.
-- `fixtures/cordis-js-fixtures.json` — 63 language-neutral cases covering YAML parsing, entry validation, interpolation, disabled entries, patch composition, plugin resolution, overlay files, and startup error policy.
+- `fixtures/cordis-js-fixtures.json` — 66 language-neutral cases covering YAML parsing, entry validation, interpolation, disabled entries, patch composition, plugin resolution, overlay files, and startup error policy.
 - `validate_fixtures.py` — dependency-free Python validator. It checks fixture structure, runs a deterministic Python oracle for entry validation and patch composition, and dispatches all operations to implementation adapters.
 - `oracle_adapter.mts` / `oracle_adapter.sh` — read-only adapter backed by the TypeScript oracle checkout at `/Users/devin/repos/deepseek-harness`. It is a reference harness, not production code.
 - `fixtures/project/` — local ESM, CommonJS, package-export, subpath, and broken-dependency plugin fixtures.
+- `implementation-review-e113d008.json` — static comparison of the integrated Rust baseline `e113d00851` against the oracle requirements; findings are explicitly marked as source-level inference, not runtime proof.
 - `fixtures/overlays/` — valid, non-array, and unknown-tag overlay fixtures.
 
 ## Verification performed on this VM
 
 ```sh
 python3 validate_fixtures.py --selftest
-# selftest: 17 passed, 0 failed, 46 delegated-to-adapter
+# selftest: 19 passed, 0 failed, 47 delegated-to-adapter
 
 python3 validate_fixtures.py \
   --adapter-cmd ./oracle_adapter.sh \
   --allow-unsupported
-# adapter: 63 passed, 0 failed, 0 missing, 0 unsupported-skipped
+# adapter: 66 passed, 0 failed, 0 missing, 0 unsupported-skipped
 ```
 
 `oracle_adapter.sh` intentionally runs against the read-only TypeScript oracle. Under tsx `Loader.internal` exists, so the fallback `.cordis/resolve.mjs` path is not exercised by the adapter; it was separately probe-verified against `fixtures/project`, and the generated `.cordis/` directory was removed because it is not fixture content.
@@ -39,9 +40,11 @@ For a Rust implementation adapter, implement the batch protocol declared in `fix
 8. Overlay files fail loudly once present: malformed YAML, unknown tags, and non-arrays are errors. Only an absent optional overlay means no layer. Inserted filesystem plugin names are anchored beside the overlay; assertion patch names remain literal.
 9. Startup audit warnings and fatal errors are separate policies. Optional inactive entries warn and successful siblings continue; enabled required entries that fail import/activation reject startup. Required entries absent from the tree or disabled are ignored.
 
-## Static Rust-review warning
+## Static Rust-review warning at baseline `e113d00851`
 
-The partial bridge in `/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/mod.rs:133-158` and `:450-500` currently appears to encode `undefined` as `null` in arrays and omit object properties whose interpolated value is `undefined`. `/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/node_worker.rs:623-646` has a similar JSON-sanitizing boundary for nested values. That is not the oracle's raw interpolation semantics. This is a static-source inference, not a runtime Rust probe; validate it with fixture case `interpolate-preserves-undefined-keys-and-array-slots` before changing implementation ownership scopes.
+The integrated implementation baseline was re-checked after the orchestrator advanced `/Users/devin/repos/deepseek-harness-gpui` to `e113d00851`. The strongest source-level concern remains raw `undefined`: `/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/mod.rs:133-158` and `:450-500` appear to encode `undefined` as `null` in arrays and omit object properties whose interpolated value is `undefined`, while `node_worker.rs:623-646` has a similar nested-value sanitizing boundary. That is not the oracle's raw interpolation semantics.
+
+`implementation-review-e113d008.json` records nine additional static-source risks, including nonfinite YAML numbers, duplicate-key acceptance, stringified validation indexes, generated ids for anonymous base/insert rows, patch validation timing, group-disabled activation, required-id-absent startup policy, startup phase structure, and narrowed plugin resolution scope. These are static inferences, not Rust runtime probes; prioritize fixture cases `interpolate-preserves-undefined-keys-and-array-slots`, `patch-anonymous-base-rows-are-not-assigned-ids`, `patch-anonymous-insert-rows-are-not-assigned-ids`, `disabled-group-itself-enabled-but-children-inherit`, and `startup-required-id-absent-is-ignored`.
 
 The official migration target units were intentionally not edited: `rust/crates/vendor/include/src/units/u102a`, `rust/crates/vendor/loader/src/units/u101b`, and `rust/crates/boot/app-boot/src/units/u093a`.
 

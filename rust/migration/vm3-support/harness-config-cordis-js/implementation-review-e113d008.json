@@ -1,0 +1,148 @@
+{
+  "formatVersion": 1,
+  "implementation": {
+    "checkout": "/Users/devin/repos/deepseek-harness-gpui",
+    "commit": "e113d00851"
+  },
+  "reviewType": "static source review only; no Rust runtime probes or compilation were run",
+  "oracleFixtureValidation": "TypeScript oracle adapter passes 66/66 cases; these findings are comparisons of the integrated Rust source to those oracle requirements",
+  "findings": [
+    {
+      "id": "IMPL-YAML-NONFINITE",
+      "severity": "high",
+      "confidence": "inference-from-static-source",
+      "statement": "YAML core nonfinite floats .inf/.nan are not represented as numbers: parse_yaml_float only accepts finite serde_json numbers and Rust float parsing does not accept YAML .inf/.nan spellings, so these oracle numeric values fall through to strings or cannot round-trip. Negative zero also cannot be represented distinctly once constrained to ordinary JSON numbers.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/yaml_dialect.rs:292-336"
+      ],
+      "oracleFixtureCaseIds": [
+        "parse-core-nonfinite-and-negative-zero"
+      ]
+    },
+    {
+      "id": "IMPL-YAML-DUPLICATE-KEYS",
+      "severity": "high",
+      "confidence": "inference-from-static-source",
+      "statement": "The yaml_rust2 tree builder inserts mapping entries with entries.insert and has no duplicate-key check, so duplicate keys appear to become last-write-wins instead of parse errors.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/yaml_dialect.rs:105-119"
+      ],
+      "oracleFixtureCaseIds": [
+        "parse-rejects-duplicate-key"
+      ]
+    },
+    {
+      "id": "IMPL-VALIDATION-PATH-TYPE",
+      "severity": "medium",
+      "confidence": "inference-from-static-source",
+      "statement": "ValidationIssue.path is Vec<String> and array indexes are stringified, while oracle issue paths contain numeric array indexes. Any exact JSON/diagnostic comparison will differ even when message text matches.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/mod.rs:64-67",
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/yaml_dialect.rs:570-624"
+      ],
+      "oracleFixtureCaseIds": [
+        "validate-deep-child-path",
+        "validate-inject-item-type"
+      ]
+    },
+    {
+      "id": "IMPL-UNDEFINED-INTERPOLATION",
+      "severity": "critical",
+      "confidence": "inference-from-static-source",
+      "statement": "The bridge still appears to erase raw JavaScript undefined before/while interpolating: EvalValue::into_json maps undefined to null, arrays use that conversion per element, object fields whose value is undefined are omitted, and the worker sanitizeJson boundary mirrors those projections. The oracle preserves undefined keys and array positions at raw interpolation time.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/mod.rs:133-158",
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/mod.rs:450-500",
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/node_worker.rs:623-646"
+      ],
+      "oracleFixtureCaseIds": [
+        "interpolate-preserves-undefined-keys-and-array-slots"
+      ]
+    },
+    {
+      "id": "IMPL-PATCH-ANONYMOUS-IDS",
+      "severity": "high",
+      "confidence": "inference-from-static-source",
+      "statement": "compose() assigns generated ids to every base row and every inserted row through set_ids. Oracle applyPatches only generates ids for replacement group config descendants; base and insert rows without ids remain anonymous. This changes output shape and makes otherwise anonymous rows targetable.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/include/src/units/u102a/mod.rs:141-152",
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/include/src/units/u102a/mod.rs:219-246"
+      ],
+      "oracleFixtureCaseIds": [
+        "patch-anonymous-base-rows-are-not-assigned-ids",
+        "patch-anonymous-insert-rows-are-not-assigned-ids",
+        "patch-group-config-anonymous-child-gets-generated-id"
+      ]
+    },
+    {
+      "id": "IMPL-PATCH-VALIDATION-TIMING",
+      "severity": "medium",
+      "confidence": "inference-from-static-source",
+      "statement": "Rust compose/parse_patch validate patch shape, inserted rows, base rows, replacement rows, and final rows before composition. Oracle applyPatches itself does not perform loader admission validation; overlay parsing only requires top-level patch mappings, and invalid row admission occurs later. This changes which inputs warn versus throw and when.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/include/src/units/u102a/mod.rs:41-105",
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/include/src/units/u102a/mod.rs:208-292"
+      ],
+      "oracleFixtureCaseIds": [
+        "patch-override-name-guard-and-warnings",
+        "patch-inserts-root-and-group-and-ignores-other-fields"
+      ]
+    },
+    {
+      "id": "IMPL-GROUP-DISABLED",
+      "severity": "critical",
+      "confidence": "inference-from-static-source",
+      "statement": "Activation evaluates row.disabled before group expansion, so a group with disabled:true is itself inactive. Oracle group entries always report enabled while their raw disabled state is inherited by descendants. Rust also has no visible parent-chain disabled evaluation model after expansion.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/loader/src/units/u101b/mod.rs:297-343"
+      ],
+      "oracleFixtureCaseIds": [
+        "disabled-group-itself-enabled-but-children-inherit",
+        "disabled-group-false-allows-child"
+      ]
+    },
+    {
+      "id": "IMPL-REQUIRED-ABSENT",
+      "severity": "high",
+      "confidence": "inference-from-static-source",
+      "statement": "Rust treats every required id missing from active as startup failure, including ids absent from the tree. Oracle startup ignores required ids absent from the tree and disabled required entries.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/loader/src/units/u101b/mod.rs:397-415"
+      ],
+      "oracleFixtureCaseIds": [
+        "startup-required-id-absent-is-ignored",
+        "startup-required-import-failure-rejects"
+      ]
+    },
+    {
+      "id": "IMPL-STARTUP-PHASES",
+      "severity": "medium",
+      "confidence": "inference-from-static-source",
+      "statement": "Rust startup diagnostics are generic warning strings and absence from active; oracle startup classifies invalid entry options, failed import, disabled expression failed, fiber failure/state, and pending services, with required failure aggregate details. Exact phase/error structure is not preserved.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/loader/src/units/u101b/mod.rs:297-415"
+      ],
+      "oracleFixtureCaseIds": [
+        "startup-disabled-expression-error-is-entry-failure",
+        "startup-required-import-failure-rejects"
+      ]
+    },
+    {
+      "id": "IMPL-RESOLUTION-SCOPE",
+      "severity": "high",
+      "confidence": "inference-from-static-source",
+      "statement": "The integrated loader resolves rows only through native factories or an explicitly admitted LegacyResolver and bridge inspect_plugin. No cordis: builtin lookup, generic relative/bare Node ESM resolution, nested-dependency ModuleNotFoundError classification, or .cordis/resolve.mjs fallback is visible in this unit. That may be an intentional product-scope restriction, but it is not full oracle cordis.yml plugin-resolution compatibility.",
+      "implementationEvidence": [
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/loader/src/units/u101b/mod.rs:24-64",
+        "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/loader/src/units/u101b/mod.rs:220-245"
+      ],
+      "oracleFixtureCaseIds": [
+        "resolve-relative-esm-plugin",
+        "resolve-bare-esm-package",
+        "resolve-cordis-builtin",
+        "resolve-missing-entry-is-module-not-found",
+        "resolve-missing-nested-dependency-is-import-error"
+      ]
+    }
+  ]
+}

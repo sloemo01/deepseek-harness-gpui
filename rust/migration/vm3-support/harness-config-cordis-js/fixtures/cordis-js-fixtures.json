@@ -1757,6 +1757,84 @@
       ]
     },
     {
+      "id": "patch-anonymous-base-rows-are-not-assigned-ids",
+      "area": "overlays",
+      "operation": "apply-entry-patches",
+      "summary": "Base rows without ids remain anonymous through applyPatches; only replacement group config children receive generated ids.",
+      "input": {
+        "data": [
+          {
+            "name": "anon",
+            "config": {
+              "x": 1
+            }
+          }
+        ],
+        "patches": []
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "data": [
+            {
+              "name": "anon",
+              "config": {
+                "x": 1
+              }
+            }
+          ],
+          "warnings": [],
+          "dataInputUnchanged": true,
+          "patchesInputUnchanged": true
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:105-135",
+        "oracle probe recorded in oracle-evidence.json"
+      ]
+    },
+    {
+      "id": "patch-anonymous-insert-rows-are-not-assigned-ids",
+      "area": "overlays",
+      "operation": "apply-entry-patches",
+      "summary": "Inserted rows are cloned and appended as-is; anonymous inserted rows remain anonymous and cannot become patch targets through applyPatches-generated ids.",
+      "input": {
+        "data": [],
+        "patches": [
+          {
+            "insert": [
+              {
+                "name": "anon-insert",
+                "config": {
+                  "x": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "data": [
+            {
+              "name": "anon-insert",
+              "config": {
+                "x": 1
+              }
+            }
+          ],
+          "warnings": [],
+          "dataInputUnchanged": true,
+          "patchesInputUnchanged": true
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:105-135",
+        "oracle probe recorded in oracle-evidence.json"
+      ]
+    },
+    {
       "id": "patch-null-is-assigned-not-deleted-and-later-patch-wins",
       "area": "overlays",
       "operation": "apply-entry-patches",
@@ -2200,6 +2278,29 @@
         "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1107-1115",
         "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1203-1235",
         "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/app-boot.spec.ts:1189"
+      ]
+    },
+    {
+      "id": "startup-required-id-absent-is-ignored",
+      "area": "error-behavior",
+      "operation": "audit-startup",
+      "summary": "A globally required id absent from the tree is ignored; only present enabled required entries must activate.",
+      "input": {
+        "rows": [],
+        "requiredIds": [
+          "webserver"
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "startup": "ok",
+          "failures": [],
+          "active": []
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1203-1235"
       ]
     },
     {

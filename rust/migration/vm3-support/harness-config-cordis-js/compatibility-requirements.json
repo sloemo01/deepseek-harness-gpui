@@ -5,7 +5,7 @@
   "oracle": {
     "checkout": "/Users/devin/repos/deepseek-harness",
     "yamlDependency": "yaml 2.9.0",
-    "adapterValidation": "63/63 fixture cases passed using oracle_adapter.sh on this VM"
+    "adapterValidation": "66/66 fixture cases passed using oracle_adapter.sh on this VM"
   },
   "conformanceModel": {
     "mustMatchExactly": [
@@ -257,11 +257,12 @@
     {
       "id": "REQ-PATCH-001",
       "area": "overlay-patches",
-      "requirement": "applyPatches structured-clones the base data before changing it. The input entry list is never mutated. Patch objects are mostly read-only, with one deliberate exception: anonymous descendants in replacement group configs receive generated ids written back into the patch object before cloning.",
+      "requirement": "applyPatches structured-clones the base data before changing it. The input entry list is never mutated. Patch objects are mostly read-only, with one deliberate exception: anonymous descendants in replacement group configs receive generated ids written back into the patch object before cloning. Base rows without ids remain anonymous through applyPatches.",
       "evidenceLevel": "oracle-probed",
       "fixtureCaseIds": [
         "patch-override-name-guard-and-warnings",
-        "patch-group-config-anonymous-child-gets-generated-id"
+        "patch-group-config-anonymous-child-gets-generated-id",
+        "patch-anonymous-base-rows-are-not-assigned-ids"
       ],
       "citations": [
         "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:105-130",
@@ -312,7 +313,8 @@
       "requirement": "A truthy insert patch appends a structured clone of insert at root when id is absent, or into the target group config when id targets a group. It warns for a missing target or non-group target. Other fields on an insert patch are ignored. Inserted rows are not recursively assigned generated ids.",
       "evidenceLevel": "oracle-probed",
       "fixtureCaseIds": [
-        "patch-inserts-root-and-group-and-ignores-other-fields"
+        "patch-inserts-root-and-group-and-ignores-other-fields",
+        "patch-anonymous-insert-rows-are-not-assigned-ids"
       ],
       "citations": [
         "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:136-152"
@@ -445,7 +447,8 @@
       "requirement": "Startup audit reads the settled Loader tree. Required ids absent from the tree and disabled required entries are ignored; enabled required entries must reach an active fiber. The hardcoded required-id set includes agent-loop, tool executors, webserver, web-runtime, modules, connection, headless-runner, acp, and sdk-jsonrpc-server.",
       "evidenceLevel": "static-source+oracle-probed",
       "fixtureCaseIds": [
-        "startup-required-import-failure-rejects"
+        "startup-required-import-failure-rejects",
+        "startup-required-id-absent-is-ignored"
       ],
       "citations": [
         "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:963-978",
