@@ -6097,3 +6097,224 @@ body {
 .cr-body { --dsh-conversation-column-width: calc(100vw - 280px); }
 .af-frame[data-sidebar-collapsed] .cr-body { --dsh-conversation-column-width: calc(100vw - 56px); }
 .af-frame[data-sidebar-drawer] .cr-body { --dsh-conversation-column-width: 100vw; }
+
+/* Preview Notice modal. Geometry is mechanically copied from the oracle
+   ui-primitives Modal plus ui-settings-models OnboardingModal/WelcomeNotice:
+   24px viewport air, min(600px,100%) card, 28px content padding, 20/28 title,
+   14/24 body paragraphs, and a right-aligned 36px primary action. */
+.dsh-onboarding-root {
+  pointer-events: auto;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(24px, var(--dsh-frame-overlay-top, 24px)) 24px;
+  box-sizing: border-box;
+}
+.dsh-onboarding-mask {
+  position: absolute;
+  inset: var(--dsh-frame-chrome-top, 0px) 0 0;
+  backdrop-filter: var(--dsw-mask-blur);
+}
+.dsh-onboarding-mask::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--dsw-alias-bg-mask-1);
+  animation: dsh-modal-enter var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+.dsh-onboarding-dialog {
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--dsw-radius-panel);
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: var(--dsw-elevation-prominent);
+  animation: dsh-modal-enter var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+.dsh-welcome-dialog { width: min(600px, 100%); max-height: 100%; padding: 0; }
+.dsh-onboarding-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 28px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+.dsh-onboarding-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  outline: none;
+}
+.dsh-onboarding-body { margin-top: 8px; }
+.dsh-welcome-copy { font-size: 14px; line-height: 24px; color: var(--dsw-alias-label-secondary); }
+.dsh-welcome-copy p { margin: 0; white-space: pre-wrap; }
+.dsh-welcome-copy p + p { margin-top: 12px; }
+.dsh-welcome-error {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsh-welcome-actions { display: flex; justify-content: flex-end; margin-top: 24px; }
+.dsh-button-primary {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 36px;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 22px;
+  padding: 0 14px;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+.dsh-button-primary:disabled { cursor: not-allowed; opacity: 0.4; }
+@media (hover: hover) {
+  .dsh-button-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover); }
+}
+.dsh-welcome-primary { min-width: 120px; }
+@media (max-width: 560px) {
+  .dsh-onboarding-content { padding: 24px; }
+  .dsh-welcome-primary { width: 100%; }
+}
+@keyframes dsh-modal-enter { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .dsh-onboarding-mask::after, .dsh-onboarding-dialog { animation: none; }
+}
+
+/* Right sidebar shell. The panel width variable and docking geometry mirror
+   ui-sidebar-right SidebarRight.module.css; tab-strip metrics use dockkit's
+   36px row, 13/20 labels, hairline borders, and token-only surfaces. */
+.dsh-rightbar-panel {
+  width: var(--dsh-sidebar-right-panel-width);
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: clip;
+  pointer-events: auto;
+  background: var(--dsw-alias-bg-base);
+  border-left: 0.5px solid var(--dsw-alias-border-l2);
+  box-sizing: border-box;
+  z-index: 10;
+}
+.dsh-rightbar-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 6px 0 10px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.dsh-rightbar-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  max-width: 128px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dsh-rightbar-tabActive {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+@media (hover: hover) {
+  .dsh-rightbar-tab:hover { background: var(--dsw-alias-interactive-bg-hover); }
+}
+.dsh-rightbar-stripSpacer { flex: 1; min-width: 0; }
+.dsh-rightbar-iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  color: var(--dsw-alias-label-secondary);
+  line-height: 1;
+  background: transparent;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+@media (hover: hover) {
+  .dsh-rightbar-iconButton:hover { background: var(--dsw-alias-interactive-bg-hover); }
+}
+.dsh-rightbar-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+.dsh-rightbar-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-rightbar-paneTitle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  box-sizing: border-box;
+}
+.dsh-rightbar-status {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsh-rightbar-statusError { color: var(--dsw-alias-state-error-primary); }
+.dsh-rightbar-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: 20px;
+  text-align: center;
+  box-sizing: border-box;
+}
