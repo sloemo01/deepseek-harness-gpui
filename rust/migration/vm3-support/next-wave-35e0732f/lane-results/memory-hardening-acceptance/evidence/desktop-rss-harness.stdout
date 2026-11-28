@@ -1,0 +1,126 @@
+{
+  "backend_first_seen": {
+    "elapsed_ms": 1279.47,
+    "process_count": 2,
+    "process_names": [
+      "dsh-gpui",
+      "dsh"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh-gpui",
+        "pgid": 61369,
+        "pid": 61369,
+        "ppid": 61368,
+        "rss_mib": 51.047
+      },
+      {
+        "comm": "/private/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh",
+        "pgid": 61568,
+        "pid": 61568,
+        "ppid": 61369,
+        "rss_mib": 0.125
+      }
+    ],
+    "total_rss_mib": 51.172,
+    "type": "sample"
+  },
+  "final_before_sigterm": {
+    "elapsed_ms": 19927.965,
+    "process_count": 2,
+    "process_names": [
+      "dsh-gpui",
+      "dsh"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh-gpui",
+        "pgid": 61369,
+        "pid": 61369,
+        "ppid": 61368,
+        "rss_mib": 96.906
+      },
+      {
+        "comm": "/private/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh",
+        "pgid": 61568,
+        "pid": 61568,
+        "ppid": 61369,
+        "rss_mib": 34.0
+      }
+    ],
+    "total_rss_mib": 130.906,
+    "type": "sample"
+  },
+  "first_sample": {
+    "elapsed_ms": 50.95,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh-gpui",
+        "pgid": 61369,
+        "pid": 61369,
+        "ppid": 61368,
+        "rss_mib": 0.203
+      }
+    ],
+    "total_rss_mib": 0.203,
+    "type": "sample"
+  },
+  "idle_10s": {
+    "elapsed_ms": 9940.503,
+    "process_count": 2,
+    "process_names": [
+      "dsh-gpui",
+      "dsh"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh-gpui",
+        "pgid": 61369,
+        "pid": 61369,
+        "ppid": 61368,
+        "rss_mib": 89.219
+      },
+      {
+        "comm": "/private/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh",
+        "pgid": 61568,
+        "pid": 61568,
+        "ppid": 61369,
+        "rss_mib": 22.984
+      }
+    ],
+    "total_rss_mib": 112.203,
+    "type": "sample"
+  },
+  "launch_2s": {
+    "elapsed_ms": 1989.015,
+    "process_count": 2,
+    "process_names": [
+      "dsh-gpui",
+      "dsh"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh-gpui",
+        "pgid": 61369,
+        "pid": 61369,
+        "ppid": 61368,
+        "rss_mib": 71.422
+      },
+      {
+        "comm": "/private/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh",
+        "pgid": 61568,
+        "pid": 61568,
+        "ppid": 61369,
+        "rss_mib": 18.266
+      }
+    ],
+    "total_rss_mib": 89.688,
+    "type": "sample"
+  },
+  "node_bridge_first_seen": null,
+  "peak": 160.329
+}

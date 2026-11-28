@@ -1,0 +1,11 @@
+git diff --check
+git_diff_check_status=0
+rust/crates/client/web/src/browser_app.rs rustfmt_parse_status=0
+rust/crates/client/web/src/webclient/styling.rs rustfmt_parse_status=0
+rust/apps/web/src/bin/dsh-web-build.rs rustfmt_parse_status=0
+browser_app_inline_style_attr_count=0
+browser_app_inline_style_tag_count=0
+browser_app_include_browser_shell_css_count=0
+required_stylesheets_count_assertion=502:        assert_eq!(REQUIRED_STYLESHEETS.len(), 13);
+509:        assert_eq!(native.len(), REQUIRED_STYLESHEETS.len());
+browser_shell_stylesheet_registration=96:pub const BROWSER_SHELL_STYLESHEET: StylesheetAsset = stylesheet!(;117:    BROWSER_SHELL_STYLESHEET,;

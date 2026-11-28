@@ -1,0 +1,345 @@
+{
+  "schema": "dsh.wave9.webui-runtime-visual-proof.v1",
+  "lane": "webui-runtime-visual-proof",
+  "branch": "vm3rem9/webui-runtime-visual-proof",
+  "baselineCommit": "35e0732f798433ab78dca08c0698d51e4ce99731",
+  "laneCommit": "36271f1ab336ee2bc9955d1dd11acdb2b6caf46c",
+  "capturedAt": "2026-11-28T13:09:00.696Z",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "deviceScaleFactor": 1
+  },
+  "runtime": {
+    "rustHostUrl": "http://127.0.0.1:56830/?token=Jq_uTBozi-9igcCBImyXPmhKhOIa-z7t6WRpywm_ah0",
+    "hostStoppedAfterCapture": true,
+    "dist": "/tmp/dsh9-webui-fixed-dist",
+    "wasm": "/tmp/dsh9-webui-runtime-visual-proof-target/wasm32-unknown-unknown/debug/dsh_client_web.wasm"
+  },
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "rootMountEvidence": "/Users/devin/repos/deepseek-harness/apps/web/src/main.ts lines 18-20: document.getElementById('root') then new AppWebEntry(el)",
+    "rootElementEvidence": "/Users/devin/repos/deepseek-harness/apps/web/index.html body contains <div id=\"root\"></div>",
+    "directoryPickerEvidence": "/Users/devin/repos/deepseek-harness/packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx lines 274-296 and 962: dialog owns loading/error state and renders role=alert errors",
+    "visualNotes": "The oracle mount target is #root. The Rust baseline mounted to body below the existing full-height #root, producing a blank first viewport. Inline style CSS in the Rust baseline conflicts with the host CSP; CSS geometry is now external."
+  },
+  "rustEvidence": {
+    "csp": "/Users/devin/dsh9-lane-webui-runtime-visual-proof/rust/apps/web/src/webhost/security.rs lines 17-20: script-src self/wasm-unsafe-eval and style-src self",
+    "fixedRootMount": "/Users/devin/dsh9-lane-webui-runtime-visual-proof/rust/crates/client/web/src/browser_app.rs lines 1454-1462",
+    "externalCspCss": "/Users/devin/dsh9-lane-webui-runtime-visual-proof/rust/crates/client/web/src/browser_shell.css lines 5929-5951",
+    "stylesheetRegistration": "/Users/devin/dsh9-lane-webui-runtime-visual-proof/rust/crates/client/web/src/webclient/styling.rs lines 96-115",
+    "regressionTest": "/Users/devin/dsh9-lane-webui-runtime-visual-proof/rust/crates/client/web/src/webclient/styling.rs lines 203-210"
+  },
+  "confirmedDefects": [
+    {
+      "id": "WEBUI-RT-001",
+      "title": "Browser shell violates its own CSP through inline style injection",
+      "baselineEvidence": "git show HEAD:rust/crates/client/web/src/browser_app.rs before the lane commit: line 18 const STYLE, line 1416 <style>{STYLE}</style>, and inline style attributes at lines 67, 1143-1162, 1220-1247, 1418-1429, 1454",
+      "impact": "style-src self blocks runtime-injected inline CSS/attributes, so shell layout/menu geometry is not reliably applied",
+      "status": "fixed in lane commit"
+    },
+    {
+      "id": "WEBUI-RT-002",
+      "title": "Browser app mounts below the full-height empty #root and first viewport is blank",
+      "baselineEvidence": "baseline browser_app.rs line 1462 used leptos::mount::mount_to_body(BrowserApp); pre-fix probe repro-root-mount-probe.json reports .af-frame y=900 in a 900px viewport",
+      "screenshot": "repro-root-mount-shell-blank.png",
+      "impact": "initial shell is offscreen; user sees a blank page until interaction/browser scrolling exposes it",
+      "status": "fixed in lane commit"
+    }
+  ],
+  "finalProbe": {
+    "shellTextPrefix": "DSH Local Build\n0.2.3-alpha.2-4b399c3\nNew Session\nPlugins\nAutomation tasks\nMore\nWorkspaces\ndevin\nNew Session\nMore\nInto the Unknown\nPreview\ndevin\nStandard mode\nDescribe what you want to build, / commands, @ files or sessions\nWorkspace Write\nSelect model",
+    "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "display": "grid",
+      "position": "relative",
+      "fontSize": "16px",
+      "lineHeight": "normal",
+      "color": "rgb(15, 17, 21)",
+      "background": "rgb(255, 255, 255)"
+    },
+    "heroWorkspace": {
+      "x": 473.296875,
+      "y": 406,
+      "width": 85.5625,
+      "height": 28,
+      "display": "flex",
+      "position": "static",
+      "fontSize": "13px",
+      "lineHeight": "20px",
+      "color": "rgb(15, 17, 21)",
+      "background": "rgba(0, 0, 0, 0)"
+    },
+    "composerCard": {
+      "x": 469.296875,
+      "y": 442,
+      "width": 774.390625,
+      "height": 116,
+      "display": "flex",
+      "position": "relative",
+      "fontSize": "14px",
+      "lineHeight": "24px",
+      "color": "rgb(15, 17, 21)",
+      "background": "rgb(255, 255, 255)"
+    },
+    "styleTags": 0,
+    "inlineStyledElements": 0,
+    "consoleEntries": [],
+    "exceptions": 0,
+    "networkFailures": [],
+    "workspaceMenu": {
+      "open": true,
+      "items": [
+        "devin",
+        "Add workspace\u2026"
+      ],
+      "rect": {
+        "x": 473.296875,
+        "y": 436,
+        "width": 288,
+        "height": 76,
+        "position": "absolute"
+      }
+    },
+    "promptBanner": {
+      "x": 980,
+      "y": 840,
+      "width": 440,
+      "height": 48,
+      "display": "block",
+      "position": "absolute",
+      "fontSize": "12px",
+      "lineHeight": "18px",
+      "color": "rgb(255, 255, 255)",
+      "background": "rgb(53, 54, 56)"
+    },
+    "network": [
+      {
+        "id": "83598.16",
+        "url": "http://127.0.0.1:56830/api/workspace/initializeDefault",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      },
+      {
+        "id": "83598.17",
+        "url": "http://127.0.0.1:56830/api/session/list",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      },
+      {
+        "id": "83598.18",
+        "url": "http://127.0.0.1:56830/api/session/create",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      },
+      {
+        "id": "83598.19",
+        "url": "http://127.0.0.1:56830/api/session/list",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      },
+      {
+        "id": "83598.20",
+        "url": "http://127.0.0.1:56830/api/settings/describe",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      },
+      {
+        "id": "83598.21",
+        "url": "http://127.0.0.1:56830/api/session/modelCatalog",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      },
+      {
+        "id": "83598.22",
+        "url": "http://127.0.0.1:56830/api/permissionPresets/catalog",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      },
+      {
+        "id": "83598.23",
+        "url": "http://127.0.0.1:56830/api/agentPresets/list",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      },
+      {
+        "id": "83598.24",
+        "url": "http://127.0.0.1:56830/api/directoryPicker/list",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      },
+      {
+        "id": "83598.25",
+        "url": "http://127.0.0.1:56830/api/session/prompt",
+        "method": "POST",
+        "type": "Fetch",
+        "status": 200,
+        "mimeType": "application/json"
+      }
+    ],
+    "settingsArea": {
+      "x": 8,
+      "y": 894,
+      "width": 263,
+      "height": 0,
+      "display": "block",
+      "position": "static",
+      "fontSize": "14px",
+      "lineHeight": "normal",
+      "color": "rgb(15, 17, 21)",
+      "background": "rgba(0, 0, 0, 0)"
+    },
+    "rightbarCol": {
+      "x": 1440,
+      "y": 0,
+      "width": 0,
+      "height": 900,
+      "display": "block",
+      "position": "relative",
+      "fontSize": "16px",
+      "lineHeight": "normal",
+      "color": "rgb(15, 17, 21)",
+      "background": "rgba(0, 0, 0, 0)"
+    },
+    "transcriptColumn": null
+  },
+  "websocket": {
+    "artifact": "websocket-workspace-follow.json",
+    "handshake": "HTTP/1.1 101 Switching Protocols",
+    "firstMessageType": "item",
+    "baselineItemType": "baseline",
+    "error": null,
+    "note": "Captured against the same backend build before the final root-only client mount rebuild; backend/websocket code did not change in this lane."
+  },
+  "remainingMismatches": [
+    {
+      "surface": "transcript",
+      "observed": "transcriptRows=0; prompt visibly fails with session/agent-unavailable",
+      "owner": "backend composition lane",
+      "evidence": "final-runtime-prompt-attempt.png and final-runtime-probe.json promptProbe"
+    },
+    {
+      "surface": "settings",
+      "observed": "settings copy/control absent; .sb-settingsArea has zero height",
+      "owner": "backend/plugin composition lane",
+      "evidence": "final-runtime-probe.json visibleCopy.settings=false"
+    },
+    {
+      "surface": "terminal/files/right panels",
+      "observed": "terminal/files copy absent and rightbar width is zero",
+      "owner": "backend/plugin composition lane",
+      "evidence": "final-runtime-probe.json visibleCopy.terminal/files=false"
+    },
+    {
+      "surface": "workspace directory picker",
+      "observed": "clicking Add workspace issues /api/directoryPicker/list but no .dp-dialog appears; endpoint has no production composition and Rust dialog only renders after a successful listing",
+      "owner": "backend composition plus separate frontend follow-up; not fixed in this lane",
+      "evidence": "final-runtime-probe.json directoryPicker and network"
+    },
+    {
+      "surface": "workspace label",
+      "observed": "label is devin because backend titles the default workspace from /Users/devin rather than oracle Default workspace copy",
+      "owner": "backend/workspace composition semantics",
+      "evidence": "final-runtime-probe.json shell text"
+    }
+  ],
+  "screenshots": {
+    "final-runtime-model-menu.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-runtime-visual-proof/final-runtime-model-menu.png",
+      "bytes": 52004,
+      "sha256": "8832bf0aeb2bacd6f45d4e591506d26e7f0d5a13682b7d098367127c34b08345"
+    },
+    "final-runtime-permission-menu.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-runtime-visual-proof/final-runtime-permission-menu.png",
+      "bytes": 46712,
+      "sha256": "05c2bce936e2510b2f736d4a9c0c682945b5601a16402a21c5b8840ee9cb9638"
+    },
+    "final-runtime-preset-menu.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-runtime-visual-proof/final-runtime-preset-menu.png",
+      "bytes": 47305,
+      "sha256": "ae6a05bc89e1a4d514b6199b0f801dda37a9a2d2a246fd30819303cb5f9c1ade"
+    },
+    "final-runtime-prompt-attempt.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-runtime-visual-proof/final-runtime-prompt-attempt.png",
+      "bytes": 49688,
+      "sha256": "3e05e8fdca0ba62ff9ac2482779c31f0d3c1eb416dc3548276dee7565d5c76ab"
+    },
+    "final-runtime-shell.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-runtime-visual-proof/final-runtime-shell.png",
+      "bytes": 46100,
+      "sha256": "df876716ef484bb8d8bee3798c838fc2f5c7d187cc64f07f283b229c71a83405"
+    },
+    "final-runtime-workspace-menu.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-runtime-visual-proof/final-runtime-workspace-menu.png",
+      "bytes": 50381,
+      "sha256": "20a12c2b7e167e45766853b717a34c08724ceb5d06d665ca63c79d080e6f5a05"
+    },
+    "final-runtime-workspace-picker.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-runtime-visual-proof/final-runtime-workspace-picker.png",
+      "bytes": 46123,
+      "sha256": "dc9b3dc3d63b1459723e6d5c1265029b478bc3840df28b9919d8f941c82f142e"
+    },
+    "repro-root-mount-shell-blank.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-runtime-visual-proof/repro-root-mount-shell-blank.png",
+      "bytes": 6024,
+      "sha256": "24b2349c9131ac84613ddc25398404c7aeba73a72a863b22978fe74aaf7e08ca"
+    }
+  },
+  "validationCommands": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh9-webui-runtime-visual-proof-target cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features --offline",
+      "result": "passed; final-cargo-check-wasm.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh9-webui-runtime-visual-proof-target cargo test -p dsh-app-web --bin dsh-web-build --offline",
+      "result": "passed 2/2; cargo-test-web-build.log"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check browser_app.rs styling.rs dsh-web-build.rs",
+      "result": "passed; rustfmt-check.log empty"
+    },
+    {
+      "command": "node cdp_capture.mjs <final-host> final-runtime",
+      "result": "passed; zero console entries/exceptions/network failures; final-runtime-probe.json"
+    },
+    {
+      "command": "node ws_probe.mjs <mux-url> <cookie> websocket-workspace-follow.json",
+      "result": "101 Switching Protocols and workspace baseline item received"
+    }
+  ],
+  "knownUnrelatedValidationFailure": {
+    "command": "cargo test -p dsh-client-web webclient::styling::tests --lib --offline",
+    "artifact": "cargo-test-styling.log",
+    "failure": "pre-existing lib-test compile errors in static_shell.rs: WorkspaceRecord missing session_ids and SidebarBaseline missing archived_session_ids/pinned_session_ids; not introduced by this lane and outside the isolated frontend fix"
+  },
+  "environmentalNote": "Shared disk pressure required APFS artifact reuse. A sibling memory-hardening cargo target was removed while attempting to keep the VM alive; a memory-hardening cargo process later appeared, so that sibling lane should verify its target/build state.",
+  "cleanup": {
+    "cargoTargetDeleted": true,
+    "cargoTargetPath": "/tmp/dsh9-webui-runtime-visual-proof-target",
+    "cargoTargetSizeBeforeDelete": "7.2G",
+    "temporaryDistStateChromeProfilesDeleted": true,
+    "hostStopped": true,
+    "diskAfterCleanup": "/dev/disk4s5 123Gi total, 93Gi used, 9.3Gi available, 91% capacity"
+  }
+}

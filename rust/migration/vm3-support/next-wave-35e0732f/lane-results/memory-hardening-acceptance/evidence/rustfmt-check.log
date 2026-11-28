@@ -1,0 +1,34 @@
+Diff in /Users/devin/dsh9-lane-memory-hardening-acceptance/rust/crates/api/session-controller/src/units/u003/manager.rs:418:
+                     .and_then(|metadata| metadata.get("blank"))
+                     .and_then(Value::as_bool)
+                     == Some(false);
+-                blank_false.then(|| state.sessions.get(&watched).cloned()).flatten()
++                blank_false
++                    .then(|| state.sessions.get(&watched).cloned())
++                    .flatten()
+             };
+             if let Some(session) = session {
+                 session.handle_blank(false);
+Diff in /Users/devin/dsh9-lane-memory-hardening-acceptance/rust/crates/host/src/supervisor.rs:1141:
+     #[cfg(unix)]
+     #[tokio::test]
+     async fn dropping_host_process_kills_unstopped_child() {
+-        let pid_file = std::env::temp_dir().join(format!(
+-            "dsh-host-drop-test-{}",
+-            Uuid::new_v4()
+-        ));
++        let pid_file = std::env::temp_dir().join(format!("dsh-host-drop-test-{}", Uuid::new_v4()));
+         let command = format!("echo $$ > {}; exec sleep 30", pid_file.display());
+         let launch = HostLaunch {
+             program: PathBuf::from("/bin/sh"),
+Diff in /Users/devin/dsh9-lane-memory-hardening-acceptance/rust/crates/host/src/supervisor.rs:1171:
+             // SAFETY: signal zero only probes whether this exact test child
+             // still exists; no process is signalled.
+             let result = unsafe { libc::kill(pid, 0) };
+-            if result != 0
+-                && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
+-            {
++            if result != 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) {
+                 reaped = true;
+                 break;
+             }

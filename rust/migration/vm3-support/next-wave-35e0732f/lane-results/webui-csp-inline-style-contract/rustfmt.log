@@ -1,0 +1,4 @@
+post-commit rustfmt parse validation
+rust/crates/client/web/src/browser_app.rs status=0
+rust/crates/client/web/src/webclient/styling.rs status=0
+rust/apps/web/src/bin/dsh-web-build.rs status=0

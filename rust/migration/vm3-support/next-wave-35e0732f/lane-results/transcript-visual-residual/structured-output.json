@@ -1,0 +1,40 @@
+{
+  "summary": "Verified transcript visual parity gaps against the TypeScript oracle and TS2RUST conversion bundles, then fixed concrete mechanical-conversion defects in the turn navigator, user/assistant rows, reasoning indentation, interrupted marker, running whale/shimmer state, process icons/shimmer, and user file-attachment rendering. Locale key parity was separately verified complete (210/210 keys). Fixes are committed locally only in the assigned worktree/branch.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/transcript-visual-residual",
+  "status": "fixed-local-commit; focused cargo check passes; runtime screenshot/test launch blocked by shared-VM disk exhaustion",
+  "defects_confirmed": [
+    "Turn rail was a right-side flex sibling instead of the oracle left-edge overlay (oracle TurnNavigator.module.css:34).",
+    "Turn ticks/preview were hand-approximated: wrong radius, unloaded opacity, missing busy pulse, and 8px instead of 16px preview radius.",
+    "User rows dropped durable file/image attachment blocks; bubble radius/padding/fill and reference-summary placement diverged from UserMessageBubble/UserContent oracle.",
+    "Assistant blocks used uniform 8px gaps rather than oracle 16px response gaps and 4px reasoning-group gaps.",
+    "Reasoning body indent was 20px rather than oracle 22px.",
+    "Interrupted assistant marker was plain 13px text rather than the oracle 11px pill.",
+    "Running status lacked whale-tail asset, divider, and TextShimmer; process rows lacked shimmer and used wrong read/commands/tools glyphs.",
+    "Locale key parity audit found no defect: 210 oracle keys and 210 Rust keys with no missing/extra keys."
+  ],
+  "fixes_made": [
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs: repositioned navigator as absolute left overlay at 12px; corrected tick radius/opacity and added reduced-motion-aware cubic-bezier busy pulse; corrected preview radius.",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs: added user file cards with FileTypeIcon and oracle card geometry/metadata; image blocks now reserve attachment geometry rather than disappearing.",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs: corrected user bubble radius/padding/fill and moved reference summary outside bubble.",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs: corrected assistant/reasoning gaps, reasoning indentation, and interrupted marker pill.",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs and rust/crates/client/ui-chat/src/units/u126a/running.rs: reused whale-tail running renderer, added shimmer, and added a reduced-motion seam.",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs: corrected process activity icons and applied text_shimmer to live process titles.",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs: updated render_running_status call for the reduced-motion-aware signature."
+  ],
+  "branch": "vm3rem9/transcript-visual-residual",
+  "commit": "2e7eb667a9355ac60c076c1c103e13e99131234c",
+  "validation": [
+    "rustfmt --edition 2024 --check on all three changed Rust files: pass",
+    "git diff --check HEAD^ HEAD: pass",
+    "static-parity-check.json: 33/33 oracle/Rust evidence checks pass",
+    "locale-key-check.json: pass; 210 oracle keys, 210 Rust keys, no missing/extra keys",
+    "cd /Users/devin/dsh9-lane-transcript-visual-residual/rust && CARGO_TARGET_DIR=/tmp/dsh9-transcript-visual-residual-target cargo check -p dsh-client-ui-chat: pass, Finished dev profile in 4.83s (warnings only; cargo-check.log)",
+    "/tmp/dsh9-transcript-visual-residual-target deleted and verified absent",
+    "artifact JSON files parse successfully with python3 -m json.tool"
+  ],
+  "blockers": [
+    "No screenshot/recording: cargo test -p dsh-client-ui-chat running_label --lib could not link/run because shared VM disk filled during object compilation; exact errors are in cargo-test-launch-blocked.log and launch-blocking-evidence.txt.",
+    "Residual integration gap: u115a has no oracle image-loading slot facade, so image attachments are placeholders rather than loaded images.",
+    "Residual visual gap: contextual transcript flow gaps (oracle 12px/16px/44px sibling rules) and navigator viewport/composer band sizing/narrow-container hiding remain broader integration work."
+  ]
+}

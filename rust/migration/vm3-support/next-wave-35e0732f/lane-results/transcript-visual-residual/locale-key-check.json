@@ -1,0 +1,10 @@
+{
+  "schema": "chat-locale-key-check-v1",
+  "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/locale.ts",
+  "rust": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-core/src/chat/locale_data.rs",
+  "oracleKeyCount": 210,
+  "rustKeyCount": 210,
+  "missingInRust": [],
+  "extraInRust": [],
+  "pass": true
+}

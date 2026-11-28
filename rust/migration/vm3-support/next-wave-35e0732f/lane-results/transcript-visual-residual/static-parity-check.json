@@ -1,0 +1,240 @@
+{
+  "schema": "transcript-visual-static-check-v1",
+  "baseCommit": "35e0732f798433ab78dca08c0698d51e4ce99731",
+  "fixedCommit": "2e7eb667a9355ac60c076c1c103e13e99131234c",
+  "checks": [
+    {
+      "label": "oracle rail starts at left edge",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnNavigator.module.css",
+      "needle": "left: 12px",
+      "pass": true,
+      "line": 34
+    },
+    {
+      "label": "oracle turn tick radius",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnNavigator.module.css",
+      "needle": "border-radius: 2px",
+      "pass": true,
+      "line": 104
+    },
+    {
+      "label": "oracle unloaded tick opacity",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnNavigator.module.css",
+      "needle": "opacity: 0.6",
+      "pass": true,
+      "line": 115
+    },
+    {
+      "label": "oracle busy tick pulse",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnNavigator.module.css",
+      "needle": "@keyframes dsh-turn-mark-busy",
+      "pass": true,
+      "line": 202
+    },
+    {
+      "label": "oracle bubble radius token",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/UserMessageBubble.module.css",
+      "needle": "border-radius: var(--dsw-radius-xl)",
+      "pass": true,
+      "line": 4
+    },
+    {
+      "label": "oracle bubble inset",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/UserMessageBubble.module.css",
+      "needle": "padding: 10px 16px",
+      "pass": true,
+      "line": 5
+    },
+    {
+      "label": "oracle file card width",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/MessageItem.module.css",
+      "needle": "width: 240px",
+      "pass": true,
+      "line": 319
+    },
+    {
+      "label": "oracle file card internal gap",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/MessageItem.module.css",
+      "needle": "gap: 10px",
+      "pass": true,
+      "line": 318
+    },
+    {
+      "label": "oracle assistant block gap",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css",
+      "needle": "--dsh-assistant-block-gap: 16px",
+      "pass": true,
+      "line": 18
+    },
+    {
+      "label": "oracle reasoning-part block gap",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css",
+      "needle": "--dsh-assistant-block-gap: 4px",
+      "pass": true,
+      "line": 28
+    },
+    {
+      "label": "oracle reasoning body indent",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ReasoningRow.module.css",
+      "needle": "padding: 4px 0 4px calc(22px",
+      "pass": true,
+      "line": 75
+    },
+    {
+      "label": "oracle running shimmer",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+      "needle": "<TextShimmer active={!holding}",
+      "pass": true,
+      "line": 44
+    },
+    {
+      "label": "oracle process shimmer",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+      "needle": "<TextShimmer active={!data.closed}>",
+      "pass": true,
+      "line": 125
+    },
+    {
+      "label": "rust rail overlay starts left",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": ".left(px(12.0))",
+      "pass": true,
+      "line": 2090
+    },
+    {
+      "label": "rust turn tick radius",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": ".rounded(px(2.0))",
+      "pass": true,
+      "line": 1707
+    },
+    {
+      "label": "rust unloaded tick opacity",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "if unloaded { 0.6 } else { 1.0 }",
+      "pass": true,
+      "line": 1709
+    },
+    {
+      "label": "rust busy tick animation identity",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "turn-mark-busy-",
+      "pass": true,
+      "line": 1712
+    },
+    {
+      "label": "rust busy tick CSS ease-in-out control points",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "(0.42, 0.0, 0.58, 1.0)",
+      "pass": true,
+      "line": 1717
+    },
+    {
+      "label": "rust user bubble radius",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": ".rounded(px(20.0))",
+      "pass": true,
+      "line": 485
+    },
+    {
+      "label": "rust user bubble horizontal inset",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": ".px(px(16.0))",
+      "pass": true,
+      "line": 486
+    },
+    {
+      "label": "rust renders user file attachments",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "fn user_file_card",
+      "pass": true,
+      "line": 366
+    },
+    {
+      "label": "rust file card width",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": ".w(px(240.0))",
+      "pass": true,
+      "line": 381
+    },
+    {
+      "label": "rust file card internal gap",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": ".gap(px(10.0))",
+      "pass": true,
+      "line": 392
+    },
+    {
+      "label": "rust reasoning-part gap token present",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "px(4.0)",
+      "pass": true,
+      "line": 497
+    },
+    {
+      "label": "rust assistant gap token present",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "px(16.0)",
+      "pass": true,
+      "line": 385
+    },
+    {
+      "label": "rust reasoning body indent",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": ".pl(px(22.0))",
+      "pass": true,
+      "line": 589
+    },
+    {
+      "label": "rust process shimmer",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "text_shimmer(",
+      "pass": true,
+      "line": 1056
+    },
+    {
+      "label": "rust read icon matches oracle",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "\"browse-outline\"",
+      "pass": true,
+      "line": 260
+    },
+    {
+      "label": "rust command activity icon matches oracle",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "\"api-outline\"",
+      "pass": true,
+      "line": 263
+    },
+    {
+      "label": "rust tools activity icon matches oracle",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "needle": "\"sparkle\"",
+      "pass": true,
+      "line": 270
+    },
+    {
+      "label": "rust running whale icon",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u126a/running.rs",
+      "needle": "render_running_whale_tail(cx)",
+      "pass": true,
+      "line": 81
+    },
+    {
+      "label": "rust running shimmer",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u126a/running.rs",
+      "needle": "text_shimmer(",
+      "pass": true,
+      "line": 82
+    },
+    {
+      "label": "rust running reduced-motion seam",
+      "path": "/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/client/ui-chat/src/units/u126a/running.rs",
+      "needle": "reduced_motion",
+      "pass": true,
+      "line": 45
+    }
+  ],
+  "passed": 33,
+  "failed": 0
+}

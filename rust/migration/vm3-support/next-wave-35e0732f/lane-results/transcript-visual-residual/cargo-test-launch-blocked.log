@@ -1,0 +1,455 @@
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
+   Compiling bitflags v2.13.2
+   Compiling memchr v2.8.3
+   Compiling pin-project-lite v0.2.18
+   Compiling futures-core v0.3.34
+   Compiling futures-io v0.3.34
+   Compiling core-foundation-sys v0.8.7
+   Compiling libc v0.2.191
+   Compiling serde_core v1.0.229
+   Compiling libm v0.2.16
+   Compiling equivalent v1.0.3
+   Compiling proc-macro2 v1.0.107
+   Compiling hashbrown v0.17.2
+   Compiling smallvec v1.16.6
+   Compiling itoa v1.0.19
+   Compiling slab v0.4.12
+   Compiling once_cell v1.21.4
+   Compiling typeid v1.0.3
+   Compiling scopeguard v1.2.0
+   Compiling bytes v1.12.2
+   Compiling futures-sink v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling fastrand v2.5.0
+   Compiling quote v1.0.47
+   Compiling lock_api v0.4.14
+   Compiling futures-channel v0.3.34
+   Compiling zmij v1.0.23
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling foldhash v0.2.0
+   Compiling tracing-core v0.1.36
+   Compiling anyhow v1.0.105
+   Compiling num-traits v0.2.19
+   Compiling foldhash v0.1.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling errno v0.3.15
+   Compiling parking_lot_core v0.9.12
+   Compiling socket2 v0.6.5
+   Compiling signal-hook-registry v1.4.8
+   Compiling mio v1.2.5
+   Compiling hashbrown v0.15.5
+   Compiling getrandom v0.4.3
+   Compiling parking_lot v0.12.5
+   Compiling simdutf8 v0.1.5
+   Compiling iana-time-zone v0.1.65
+   Compiling sha1_smol v1.0.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling indexmap v2.14.2
+   Compiling erased-serde v0.4.11
+   Compiling serde_fmt v1.1.0
+   Compiling encoding_rs v0.8.44
+   Compiling uuid v1.29.3
+   Compiling core-foundation v0.10.0
+   Compiling arraydeque v0.5.1
+   Compiling hashlink v0.10.0
+   Compiling rustix v1.1.6
+   Compiling value-bag-serde1 v1.14.1
+   Compiling synstructure v0.14.0
+   Compiling value-bag v1.14.1
+   Compiling serde_json v1.0.154
+   Compiling atomic-waker v1.1.2
+   Compiling http v1.5.0
+   Compiling writeable v0.6.4
+   Compiling typenum v1.20.1
+   Compiling unicase v2.10.0
+   Compiling litemap v0.8.3
+   Compiling log v0.4.35
+   Compiling utf_types v1.0.0
+   Compiling aho-corasick v1.1.5
+   Compiling regex-syntax v0.8.12
+   Compiling percent-encoding v2.3.2
+   Compiling yaml-rust2 v0.10.4
+   Compiling utf8_iter v1.1.0
+   Compiling core-foundation v0.9.4
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling futures-macro v0.3.34
+   Compiling tokio-macros v2.7.2
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling async-trait v0.1.92
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+   Compiling regex-automata v0.4.19
+   Compiling tokio v1.54.1
+   Compiling futures-util v0.3.34
+   Compiling thiserror v2.0.21
+   Compiling zerofrom v0.1.8
+   Compiling arrayvec v0.7.8
+   Compiling httparse v1.10.1
+   Compiling yoke v0.8.4
+   Compiling minimal-lexical v0.2.1
+   Compiling zeroize v1.9.2
+   Compiling parking v2.2.1
+   Compiling http-body v1.1.0
+   Compiling tracing-attributes v0.1.31
+   Compiling zerocopy-derive v0.8.66
+   Compiling rustls-pki-types v1.16.0
+   Compiling form_urlencoded v1.2.3
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling security-framework-sys v2.17.0
+   Compiling system-configuration-sys v0.6.0
+   Compiling tempfile v3.27.0
+   Compiling fnv v1.0.7
+   Compiling security-framework v3.7.0
+   Compiling simd-adler32 v0.3.10
+   Compiling tower-service v0.3.3
+   Compiling try-lock v0.2.5
+   Compiling mime v0.3.18
+   Compiling want v0.3.2
+   Compiling system-configuration v0.7.0
+   Compiling ryu v1.0.23
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling serde v1.0.229
+   Compiling adler2 v2.0.1
+   Compiling ipnet v2.12.2
+   Compiling icu_collections v2.4.0
+   Compiling tracing v0.1.44
+   Compiling icu_locale_core v2.4.0
+   Compiling regex v1.13.2
+   Compiling base64 v0.23.1
+   Compiling mime_guess v2.0.5
+   Compiling chrono v0.4.45
+   Compiling concurrent-queue v2.5.0
+   Compiling sync_wrapper v1.0.2
+   Compiling tower-layer v0.3.3
+   Compiling base64 v0.22.1
+   Compiling zerocopy v0.8.66
+   Compiling http-body-util v0.1.5
+   Compiling futures-lite v2.6.1
+   Compiling siphasher v1.0.4
+   Compiling icu_provider v2.4.0
+   Compiling crc32fast v1.5.6
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling serde_urlencoded v0.7.1
+   Compiling miniz_oxide v0.9.1
+   Compiling event-listener v5.4.2
+   Compiling either v1.19.0
+   Compiling generic-array v0.14.7
+   Compiling bytemuck_derive v1.12.1
+   Compiling hybrid-array v0.4.15
+   Compiling event-listener-strategy v0.5.4
+   Compiling flate2 v1.1.11
+   Compiling same-file v1.0.6
+   Compiling rustc-hash v2.1.3
+   Compiling idna_adapter v1.2.2
+   Compiling walkdir v2.5.1
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling crossbeam-epoch v0.9.21
+   Compiling idna v1.1.0
+   Compiling getrandom v0.3.4
+   Compiling polling v3.11.0
+   Compiling async-task v4.7.1
+   Compiling block-buffer v0.12.1
+   Compiling rand_core v0.9.5
+   Compiling async-io v2.6.0
+   Compiling url v2.5.9
+   Compiling crossbeam-deque v0.8.8
+   Compiling crypto-common v0.2.2
+   Compiling digest v0.10.7
+   Compiling async-channel v2.5.0
+   Compiling bytemuck v1.25.2
+   Compiling piper v0.2.5
+   Compiling cpufeatures v0.2.17
+   Compiling objc2-encode v4.1.0
+   Compiling const-oid v0.10.3
+   Compiling blocking v1.7.0
+   Compiling rayon-core v1.13.0
+   Compiling async-lock v3.5.0
+   Compiling digest v0.11.3
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/prelude)
+   Compiling tokio-util v0.7.20
+   Compiling tower v0.5.3
+   Compiling ppv-lite86 v0.2.21
+   Compiling objc2 v0.6.5
+   Compiling dsh-cordis v0.0.0 (/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/cordis)
+   Compiling dsh-vendor-cosmokit v0.0.0 (/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/vendor/cosmokit)
+   Compiling equator-macro v0.4.2
+   Compiling rand_chacha v0.9.0
+   Compiling foreign-types-macros v0.2.4
+   Compiling bstr v1.14.0
+   Compiling tinyvec v1.13.3
+   Compiling termcolor v1.4.1
+   Compiling dsh-vendor-schemastery v0.0.0 (/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/vendor/schemastery)
+   Compiling h2 v0.4.21
+   Compiling shlex v1.3.0
+   Compiling foreign-types-shared v0.3.1
+   Compiling unicode-width v0.2.3
+   Compiling equator v0.4.2
+   Compiling globset v0.4.22
+   Compiling foreign-types v0.5.0
+   Compiling rand v0.9.5
+   Compiling native-tls v0.2.18
+   Compiling strum_macros v0.26.4
+   Compiling nom v7.1.3
+   Compiling thiserror-impl v1.0.69
+   Compiling num-integer v0.1.47
+   Compiling getrandom v0.2.17
+   Compiling libloading v0.8.9
+   Compiling bit-vec v0.8.0
+   Compiling bitflags v1.3.2
+   Compiling rustc-hash v1.1.0
+   Compiling untrusted v0.9.0
+   Compiling num-bigint v0.4.8
+   Compiling bit-set v0.8.0
+   Compiling clang-sys v1.9.1
+   Compiling ring v0.17.14
+   Compiling objc2-core-foundation v0.3.2
+   Compiling tokio-native-tls v0.3.1
+   Compiling thiserror v1.0.69
+   Compiling aligned-vec v0.6.4
+   Compiling half v2.7.1
+   Compiling cexpr v0.6.0
+   Compiling rayon v1.12.0
+   Compiling hyper v1.13.0
+   Compiling strum v0.26.3
+   Compiling prettyplease v0.2.37
+   Compiling async-signal v0.2.14
+   Compiling async-executor v1.14.1
+   Compiling miniz_oxide v0.8.9
+   Compiling cpufeatures v0.3.1
+   Compiling pin-project-internal v1.2.0
+   Compiling euclid v0.22.14
+   Compiling malloc_buf v0.0.6
+   Compiling block v0.1.6
+   Compiling hyper-util v0.1.21
+   Compiling hexf-parse v0.2.1
+   Compiling objc v0.2.7
+   Compiling bindgen v0.71.1
+   Compiling rustls-webpki v0.103.17
+   Compiling sha2 v0.11.2
+   Compiling pin-project v1.2.0
+   Compiling async-process v2.5.0
+   Compiling v_frame v0.3.9
+   Compiling num-rational v0.4.2
+   Compiling objc2-foundation v0.3.2
+   Compiling block2 v0.6.2
+   Compiling tower-http v0.6.11
+   Compiling itertools v0.14.0
+   Compiling toml_datetime v0.6.11
+   Compiling serde_spanned v0.6.9
+   Compiling hyper-tls v0.6.0
+   Compiling fdeflate v0.3.7
+   Compiling profiling-procmacros v1.0.18
+   Compiling async-stream-impl v0.3.6
+   Compiling core-graphics-types v0.2.0
+   Compiling as-slice v0.2.1
+   Compiling core_maths v0.1.1
+   Compiling compression-core v0.4.34
+   Compiling subtle v2.6.1
+   Compiling float-cmp v0.9.0
+   Compiling deflate64 v0.1.12
+   Compiling toml_edit v0.22.27
+   Compiling profiling v1.0.18
+   Compiling strict-num v0.1.1
+   Compiling rustls v0.23.46
+   Compiling ttf-parser v0.25.1
+   Compiling async-stream v0.3.6
+   Compiling compression-codecs v0.4.49
+   Compiling aligned v0.4.3
+   Compiling reqwest v0.12.28
+   Compiling eventsource-stream v0.2.3
+   Compiling rust-embed-utils v8.14.0
+   Compiling slotmap v1.1.1
+   Compiling objc2-metal v0.3.2
+   Compiling lyon_geom v1.0.20
+   Compiling dsh-attachment-attachment v0.0.0 (/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/attachment/attachment)
+   Compiling sha2 v0.10.9
+   Compiling gpui_collections v0.2.2
+   Compiling arg_enum_proc_macro v0.3.4
+   Compiling ref-cast-impl v1.0.27
+   Compiling serde_derive_internals v0.30.0
+   Compiling no_std_io2 v0.9.4
+   Compiling nom v8.0.0
+   Compiling y4m v0.8.0
+   Compiling httpdate v1.0.3
+   Compiling leak v0.1.2
+   Compiling event-listener v2.5.3
+   Compiling arrayref v0.3.9
+   Compiling quick-error v2.0.1
+   Compiling async-channel v1.9.0
+   Compiling tiny-skia-path v0.11.4
+   Compiling leaky-cow v0.1.1
+   Compiling ref-cast v1.0.27
+   Compiling dsh-llm-llm v0.0.0 (/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/llm/llm)
+   Compiling av-scenechange v0.14.1
+   Compiling bitstream-io v4.10.0
+   Compiling schemars_derive v1.2.3
+   Compiling toml v0.8.23
+   Compiling rust-embed-impl v8.14.0
+   Compiling lyon_path v1.0.19
+   Compiling nix v0.31.4
+   Compiling tokio-rustls v0.26.6
+   Compiling async-compression v0.4.54
+   Compiling rustix v0.38.44
+   Compiling syn v1.0.109
+   Compiling core-graphics v0.24.0
+   Compiling maybe-rayon v0.1.1
+   Compiling async-global-executor v2.4.1
+   Compiling core-graphics-types v0.1.3
+   Compiling codespan-reporting v0.12.0
+   Compiling objc2-quartz-core v0.3.2
+   Compiling async-fs v2.2.0
+   Compiling av1-grain v0.2.5
+   Compiling async-net v2.0.0
+   Compiling rgb v0.8.53
+   Compiling rustls-native-certs v0.8.5
+   Compiling num-derive v0.4.2
+   Compiling kurbo v0.11.3
+   Compiling kv-log-macro v1.0.7
+   Compiling memmap2 v0.9.12
+   Compiling dirs-sys v0.3.7
+   Compiling cgl v0.3.2
+   Compiling proc-macro-error-attr2 v2.0.0
+   Compiling unicode-properties v0.1.5
+   Compiling weezl v0.1.12
+   Compiling unicode-bidi-mirroring v0.4.0
+   Compiling fastrand v1.9.0
+   Compiling unicode-script v0.5.9
+   Compiling dyn-clone v1.0.20
+   Compiling option-ext v0.2.0
+   Compiling home v0.5.12
+   Compiling zune-core v0.5.3
+   Compiling new_debug_unreachable v1.0.6
+   Compiling unicode-ccc v0.4.0
+   Compiling waker-fn v1.2.0
+   Compiling pin-utils v0.1.1
+   Compiling imgref v1.12.3
+   Compiling futures-lite v1.13.0
+   Compiling rustybuzz v0.20.1
+   Compiling rav1e v0.8.1
+   Compiling async-std v1.13.2
+   Compiling svgtypes v0.15.3
+   Compiling zune-jpeg v0.5.15
+   Compiling loop9 v0.1.5
+   Compiling which v6.0.3
+   Compiling naga v25.0.1
+   Compiling cbindgen v0.28.0
+   Compiling hidden-trait v0.1.2
+   Compiling proc-macro-error2 v2.0.1
+   Compiling schemars v1.2.3
+   Compiling dirs-sys v0.4.1
+   Compiling dtor v0.0.6
+   Compiling io-surface v0.16.1
+   Compiling dirs v4.0.0
+   Compiling fontdb v0.23.0
+   Compiling smol v2.0.2
+   Compiling hyper-rustls v0.27.10
+   Compiling objc2-app-kit v0.3.2
+   Compiling metal v0.29.0
+   Compiling command-fds v0.3.3
+   Compiling async_zip v0.0.17
+   Compiling rust-embed v8.14.0
+   Compiling psm v0.1.32
+   Compiling pathfinder_simd v0.5.7
+   Compiling nix v0.29.0
+   Compiling gpui_media v0.2.2
+   Compiling filetime v0.2.30
+   Compiling serde_json_lenient v0.2.4
+   Compiling png v0.17.16
+   Compiling core-graphics2 v0.4.1
+   Compiling tokio-socks v0.5.3
+   Compiling dsh-core v0.0.0 (/Users/devin/dsh9-lane-transcript-visual-residual/rust/crates/core)
+   Compiling zune-inflate v0.2.54
+   Compiling rustls-pemfile v2.2.0
+   Compiling system-configuration v0.6.1
+   Compiling avif-serialize v0.8.9
+   Compiling simplecss v0.2.2
+   Compiling xattr v0.2.3
+   Compiling take-until v0.2.0
+   Compiling color_quant v1.1.0
+   Compiling fax v0.2.7
+   Compiling pico-args v0.5.0
+   Compiling xmlwriter v0.1.0
+   Compiling raw-window-handle v0.6.2
+   Compiling bit_field v0.10.4
+   Compiling float_next_after v1.0.0
+   Compiling mint v0.5.9
+   Compiling unicode-bidi v0.3.18
+   Compiling imagesize v0.13.0
+   Compiling byteorder-lite v0.1.0
+   Compiling pxfm v0.1.30
+   Compiling data-url v0.3.2
+   Compiling lebe v0.5.3
+   Compiling unicode-vo v0.1.0
+   Compiling roxmltree v0.20.0
+   Compiling dunce v1.0.5
+   Compiling exr v1.74.3
+   Compiling gpui_util v0.2.2
+   Compiling derive_more v0.99.20
+   Compiling image-webp v0.2.4
+   Compiling ctor v0.4.3
+   Compiling usvg v0.45.1
+   Compiling lyon_tessellation v1.0.23
+   Compiling tiff v0.11.3
+   Compiling core-video v0.4.3
+   Compiling blade-graphics v0.7.1
+   Compiling moxcms v0.8.1
+   Compiling ravif v0.13.0
+   Compiling gif v0.14.2
+   Compiling zed-async-tar v0.5.0-zed
+   Compiling zed-reqwest v0.12.15-zed
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+error: could not compile `naga` (lib)
+
+Caused by:
+  process didn't exit successfully: `rustc --crate-name naga --edition=2021 /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/naga-25.0.1/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --cfg 'feature="compact"' --cfg 'feature="default"' --cfg 'feature="msl-out"' --cfg 'feature="wgsl-in"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("arbitrary", "compact", "default", "deserialize", "dot-out", "glsl-in", "glsl-out", "hlsl-out", "hlsl-out-if-target-windows", "msl-out", "msl-out-if-target-apple", "serialize", "spv-in", "spv-out", "wgsl-in", "wgsl-out"))' -C metadata=fbcbb253b9fd1649 -C extra-filename=-5d06aa774380b48c --out-dir /tmp/dsh9-transcript-visual-residual-target/debug/deps -L dependency=/tmp/dsh9-transcript-visual-residual-target/debug/deps --extern arrayvec=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libarrayvec-afa2f82f73bc90e3.rmeta --extern bit_set=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libbit_set-40b83451708bc03f.rmeta --extern bitflags=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libbitflags-3de307ae47187ad6.rmeta --extern codespan_reporting=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libcodespan_reporting-5e4eceacc807fc50.rmeta --extern half=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libhalf-fee6192ccc297816.rmeta --extern hashbrown=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libhashbrown-0664163d3565f940.rmeta --extern hexf_parse=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libhexf_parse-b044ad1fb2b0774e.rmeta --extern indexmap=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libindexmap-96f2e746d1e5d806.rmeta --extern log=/tmp/dsh9-transcript-visual-residual-target/debug/deps/liblog-df359b31925c1a6e.rmeta --extern num_traits=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libnum_traits-2435bd5b5c0fe785.rmeta --extern once_cell=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libonce_cell-6c6ecda28504f568.rmeta --extern rustc_hash=/tmp/dsh9-transcript-visual-residual-target/debug/deps/librustc_hash-8cb6e198e01241f9.rmeta --extern strum=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libstrum-0b2d0a92967ec85c.rmeta --extern thiserror=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libthiserror-bf0c9933a6c76bf7.rmeta --extern unicode_ident=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libunicode_ident-8953074b3b0e5410.rmeta --cap-lints allow --cfg msl_out --check-cfg 'cfg(dot_out)' --check-cfg 'cfg(glsl_out)' --check-cfg 'cfg(hlsl_out)' --check-cfg 'cfg(msl_out)' --check-cfg 'cfg(spv_out)' --check-cfg 'cfg(wgsl_out)'` (exit status: 101)
+warning: build failed, waiting for other jobs to finish...
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+error: could not compile `ravif` (lib)
+
+Caused by:
+  process didn't exit successfully: `rustc --crate-name ravif --edition=2024 /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ravif-0.13.0/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --cfg 'feature="threading"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("asm", "default", "threading"))' -C metadata=00ff75296cfc8463 -C extra-filename=-8a60ebfee9c7d28f --out-dir /tmp/dsh9-transcript-visual-residual-target/debug/deps -L dependency=/tmp/dsh9-transcript-visual-residual-target/debug/deps --extern avif_serialize=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libavif_serialize-b819c226549e93e2.rmeta --extern imgref=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libimgref-17f004435994bb89.rmeta --extern loop9=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libloop9-4f820ac03eef815d.rmeta --extern quick_error=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libquick_error-876be3b266e5b410.rmeta --extern rav1e=/tmp/dsh9-transcript-visual-residual-target/debug/deps/librav1e-898483d47a3cf1fe.rmeta --extern rayon=/tmp/dsh9-transcript-visual-residual-target/debug/deps/librayon-8efd89097bfc2e15.rmeta --extern rgb=/tmp/dsh9-transcript-visual-residual-target/debug/deps/librgb-67d40794974ac00e.rmeta --cap-lints allow` (exit status: 101)
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+error: could not compile `zed-async-tar` (lib)
+
+Caused by:
+  process didn't exit successfully: `rustc --crate-name zed_async_tar --edition=2018 /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/zed-async-tar-0.5.0-zed/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --cfg 'feature="default"' --cfg 'feature="xattr"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "xattr"))' -C metadata=e417db334041aba0 -C extra-filename=-99178aff59700119 --out-dir /tmp/dsh9-transcript-visual-residual-target/debug/deps -L dependency=/tmp/dsh9-transcript-visual-residual-target/debug/deps --extern async_std=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libasync_std-bc5a502b07a34892.rmeta --extern filetime=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libfiletime-c49602e2c6e4cec3.rmeta --extern libc=/tmp/dsh9-transcript-visual-residual-target/debug/deps/liblibc-49852bdd3013f4d0.rmeta --extern pin_project=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libpin_project-2cbf7bf1cc2616c2.rmeta --extern xattr=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libxattr-e257eff2152442c4.rmeta --cap-lints allow` (exit status: 101)
+error: could not compile `usvg` (lib)
+
+Caused by:
+  process didn't exit successfully: `rustc --crate-name usvg --edition=2021 /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/usvg-0.45.1/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --cfg 'feature="fontdb"' --cfg 'feature="memmap-fonts"' --cfg 'feature="rustybuzz"' --cfg 'feature="system-fonts"' --cfg 'feature="text"' --cfg 'feature="unicode-bidi"' --cfg 'feature="unicode-script"' --cfg 'feature="unicode-vo"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "fontdb", "memmap-fonts", "rustybuzz", "system-fonts", "text", "unicode-bidi", "unicode-script", "unicode-vo"))' -C metadata=fb22475cbf5b198b -C extra-filename=-3d585c004dd9266f --out-dir /tmp/dsh9-transcript-visual-residual-target/debug/deps -L dependency=/tmp/dsh9-transcript-visual-residual-target/debug/deps --extern base64=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libbase64-9d0c63936b7f6d65.rmeta --extern data_url=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libdata_url-e36bfbdb8bd8bedd.rmeta --extern flate2=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libflate2-56ac5926102d040c.rmeta --extern fontdb=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libfontdb-526cee70d09a53a5.rmeta --extern imagesize=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libimagesize-079467eea4297b89.rmeta --extern kurbo=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libkurbo-0620edf0648d8489.rmeta --extern log=/tmp/dsh9-transcript-visual-residual-target/debug/deps/liblog-df359b31925c1a6e.rmeta --extern pico_args=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libpico_args-034b63f455c8fb7f.rmeta --extern roxmltree=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libroxmltree-80efe2f36b0ee91b.rmeta --extern rustybuzz=/tmp/dsh9-transcript-visual-residual-target/debug/deps/librustybuzz-4b0c7de491d067ec.rmeta --extern simplecss=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libsimplecss-9b2f6c64223a0575.rmeta --extern siphasher=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libsiphasher-e12e22d7eca0bbe0.rmeta --extern strict_num=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libstrict_num-989cc7ffd391bb72.rmeta --extern svgtypes=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libsvgtypes-8d8b56e8732d2bd1.rmeta --extern tiny_skia_path=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libtiny_skia_path-2a64c31dccf198c1.rmeta --extern unicode_bidi=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libunicode_bidi-09ecb879ebf9035e.rmeta --extern unicode_script=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libunicode_script-e6ce5602d47bec9b.rmeta --extern unicode_vo=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libunicode_vo-e6d71e640f93eb49.rmeta --extern xmlwriter=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libxmlwriter-46895d7fb5d3dd12.rmeta --cap-lints allow` (exit status: 101)
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+error: could not write output to /tmp/dsh9-transcript-visual-residual-target/debug/deps/blade_graphics-123eb52c220316ad.blade_graphics.64d98d85e756aa78-cgu.08.rcgu.o: No space left on device
+
+error: could not compile `gif` (lib)
+
+Caused by:
+  process didn't exit successfully: `rustc --crate-name gif --edition=2021 /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gif-0.14.2/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --cfg 'feature="color_quant"' --cfg 'feature="default"' --cfg 'feature="raii_no_panic"' --cfg 'feature="std"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("color_quant", "default", "raii_no_panic", "std"))' -C metadata=f7e20a1f8eb5a04b -C extra-filename=-22160d48bf00a4a7 --out-dir /tmp/dsh9-transcript-visual-residual-target/debug/deps -L dependency=/tmp/dsh9-transcript-visual-residual-target/debug/deps --extern color_quant=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libcolor_quant-4c6bc820837552a1.rmeta --extern weezl=/tmp/dsh9-transcript-visual-residual-target/debug/deps/libweezl-f767eb47b8c9a112.rmeta --cap-lints allow` (exit status: 101)
+error: could not write output to /tmp/dsh9-transcript-visual-residual-target/debug/deps/exr-4a25acc4965b0b57.exr.d0c3d38b0ac7409c-cgu.06.rcgu.o: No space left on device
+
+error: failed to build archive at `/tmp/dsh9-transcript-visual-residual-target/debug/deps/libpxfm-a9a73106e3786c7d.rlib`: No space left on device (os error 28)
+
+error: could not compile `blade-graphics` (lib) due to 1 previous error
+error: could not compile `exr` (lib) due to 1 previous error
+error: could not compile `pxfm` (lib) due to 1 previous error
+error: could not write output to /tmp/dsh9-transcript-visual-residual-target/debug/deps/naga-e8060c5533ebd6da.naga.be33ef95b850dc01-cgu.09.rcgu.o: No space left on device
+
+error: could not compile `naga` (lib) due to 1 previous error
+error: failed to write to `/tmp/dsh9-transcript-visual-residual-target/debug/deps/rmetamvYftj/full.rmeta`: No space left on device (os error 28)
+
+error: could not compile `zed-reqwest` (lib) due to 1 previous error
+error: failed to write to `/tmp/dsh9-transcript-visual-residual-target/debug/deps/rmetaPFxMpL/full.rmeta`: No space left on device (os error 28)
+
+error: could not compile `moxcms` (lib) due to 1 previous error

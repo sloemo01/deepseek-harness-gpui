@@ -1,0 +1,2 @@
+[vm3rem9/webui-runtime-visual-proof 36271f1a] Fix browser shell CSP and root mounting
+ 4 files changed, 62 insertions(+), 22 deletions(-)

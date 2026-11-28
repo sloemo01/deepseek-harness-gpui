@@ -1,0 +1,124 @@
+{
+  "lane": "webui-csp-inline-style-contract",
+  "status": "fixed_with_focused_browser_proof",
+  "branch": "vm3rem9/webui-csp-inline-style-contract",
+  "base_commit": "35e0732f798433ab78dca08c0698d51e4ce99731",
+  "commit": "9ffb33572767832c79f0d0494a4a633043b00987",
+  "worktree": "/Users/devin/dsh9-lane-webui-csp-inline-style-contract",
+  "oracle": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "evidence": [
+      "apps/web/index.html has no CSP and uses the normal Vite browser shell",
+      "packages/client/ui-layout/src/client/AppFrame.tsx writes gridTemplateColumns and drawer sidebar width through React inline style props",
+      "packages/client/ui-primitives/src/StateDot.tsx writes width/height through a React inline style prop",
+      "packages/host/webserver/src/injections.ts can emit structured style rows as <style> markup in the oracle host"
+    ]
+  },
+  "rust_contract": {
+    "csp_path": "/Users/devin/dsh-main-35e0/rust/apps/web/src/webhost/security.rs",
+    "csp_style_src": "style-src 'self'",
+    "shell_validator_rejects": ["inline <style>", "inline style attributes"],
+    "browser_shell_path": "/Users/devin/dsh9-lane-webui-csp-inline-style-contract/rust/crates/client/web/src/browser_app.rs",
+    "asset_pipeline_paths": [
+      "/Users/devin/dsh9-lane-webui-csp-inline-style-contract/rust/crates/client/web/src/webclient/styling.rs",
+      "/Users/devin/dsh9-lane-webui-csp-inline-style-contract/rust/apps/web/src/bin/dsh-web-build.rs"
+    ]
+  },
+  "defect": {
+    "confirmed": true,
+    "summary": "The Rust browser shell embedded browser_shell.css in a runtime <style> element and wrote critical layout/menu geometry through inline style attributes while the product CSP is style-src 'self' with no unsafe-inline. browser_shell.css was also absent from REQUIRED_STYLESHEETS, so no external stylesheet carried those rules.",
+    "baseline_static_evidence": [
+      "rust/crates/client/web/src/browser_app.rs previously contained const STYLE = include_str!(\"browser_shell.css\") and rendered <style>{STYLE}</style>",
+      "the af-frame grid columns, drawer sidebar width, cr-body conversation width variable, menus, state dot, activity contents, and notice placement were runtime inline styles",
+      "rust/crates/client/web/src/webclient/styling.rs REQUIRED_STYLESHEETS omitted crates/client/web/src/browser_shell.css"
+    ]
+  },
+  "fix": {
+    "summary": "Moved all browser-shell styling into the closed external stylesheet cascade. Inline geometry was converted to deterministic CSP-safe classes and data-attribute selectors that preserve the existing Rust/oracle geometry: 280px expanded sidebar, 56px collapsed sidebar, 0-width drawer track with a 280px overlay sidebar, and 100vw minus sidebar conversation width.",
+    "files": [
+      {
+        "path": "rust/crates/client/web/src/browser_app.rs",
+        "key_lines": [66, 1144, 1161, 1162, 1184, 1228, 1247, 1417, 1418, 1424, 1449],
+        "change": "removed runtime <style> and every style attribute; added semantic CSP-safe classes"
+      },
+      {
+        "path": "rust/crates/client/web/src/browser_shell.css",
+        "key_lines": [5929, 5932, 5933, 5934, 5935, 5936, 5937, 5938, 5939, 5940, 5941, 5942, 5944, 5945, 5946, 5949, 5950, 5951],
+        "change": "added mechanical external-CSS adapters for the exact inline values and sidebar-state layout"
+      },
+      {
+        "path": "rust/crates/client/web/src/webclient/styling.rs",
+        "key_lines": [96, 104, 117],
+        "change": "registered browser_shell.css as BROWSER_SHELL_STYLESHEET in REQUIRED_STYLESHEETS"
+      },
+      {
+        "path": "rust/apps/web/src/bin/dsh-web-build.rs",
+        "key_lines": [502],
+        "change": "updated closed stylesheet count assertion from 12 to 13"
+      }
+    ]
+  },
+  "browser_proof": {
+    "kind": "focused Chromium CSP harness using the exact fixed browser_shell.css and the same product CSP style-src 'self'",
+    "viewport": { "width": 1280, "height": 800 },
+    "browser": "Google Chrome executable via Playwright",
+    "baseline_html": "baseline-csp-repro.html",
+    "fixed_html": "fixed-csp.html",
+    "fixed_external_css": "shell-fixed.css",
+    "baseline_screenshot": "baseline-csp-repro.png",
+    "fixed_screenshot": "fixed-csp.png",
+    "probe_json": "csp-browser-probe.json",
+    "probe_log": "probe.log",
+    "baseline_result": {
+      "csp_console_error": "Applying inline style violates the following Content Security Policy directive 'style-src 'self''. The action has been blocked.",
+      "frameDisplay": "block",
+      "frameGridTemplateColumns": "none",
+      "rootHeight": 118.875,
+      "sidebarWidth": 1264,
+      "inlineStyleElements": 1
+    },
+    "fixed_result": {
+      "consoleMessages": [],
+      "frameDisplay": "grid",
+      "frameGridTemplateColumns": "280px 1000px 0px",
+      "rootHeight": 800,
+      "sidebarWidth": 280,
+      "frameWidth": 1280,
+      "frameHeight": 800,
+      "inlineStyleElements": 0,
+      "inlineStyleAttributes": 0
+    },
+    "visual_result": "fixed-csp.png is nonblank and shows the sidebar/center grid; baseline-csp-repro.png shows unstyled browser fallback because the inline stylesheet is blocked"
+  },
+  "validation": {
+    "static_log": "static-validation.log",
+    "commands": [
+      "git diff --check",
+      "rustfmt --edition 2024 --emit stdout rust/crates/client/web/src/browser_app.rs",
+      "rustfmt --edition 2024 --emit stdout rust/crates/client/web/src/webclient/styling.rs",
+      "rustfmt --edition 2024 --emit stdout rust/apps/web/src/bin/dsh-web-build.rs",
+      "grep counts confirming zero style= attributes, zero <style tags, and zero include_str!(\"browser_shell.css\") in browser_app.rs",
+      "node probe-csp.cjs under Google Chrome/Playwright at viewport 1280x800",
+      "CARGO_TARGET_DIR=/tmp/dsh9-webui-csp-inline-style-contract-target cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features"
+    ],
+    "results": [
+      "git_diff_check_status=0",
+      "rustfmt parse status=0 for all three edited Rust files",
+      "browser_app_inline_style_attr_count=0",
+      "browser_app_inline_style_tag_count=0",
+      "browser_app_include_browser_shell_css_count=0",
+      "cargo check for dsh-client-web wasm32-unknown-unknown finished successfully in 46.98s (cargo-check.log)",
+      "temporary cargo target /tmp/dsh9-webui-csp-inline-style-contract-target was deleted and verified absent",
+      "fixed browser probe had no CSP console errors and nonblank full-viewport geometry"
+    ],
+    "not_run": [
+      "full wasm-bindgen product artifact build/launch was not run because the wasm-bindgen CLI is absent; the focused browser proof therefore uses the exact external stylesheet/CSP rather than executing compiled WASM"
+    ]
+  },
+  "mismatch_notes": [
+    "The browser proof is a focused CSP/DOM harness using the exact fixed external CSS; it is not a full Rust/WASM application launch.",
+    "The oracle uses React inline style objects because its browser shell does not impose this CSP. The Rust conversion preserves the same concrete geometry through external classes/selectors rather than copying inline execution.",
+    "The fixed proof viewport is 1280x800; mobile drawer behavior is represented by deterministic data-attribute CSS but was not separately screenshotted."
+  ]
+}

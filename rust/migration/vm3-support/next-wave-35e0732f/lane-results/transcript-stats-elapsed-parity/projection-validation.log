@@ -1,0 +1,259 @@
+## token meter
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling pin-project-lite v0.2.18
+   Compiling futures-core v0.3.34
+   Compiling smallvec v1.16.6
+   Compiling scopeguard v1.2.0
+   Compiling memchr v2.8.3
+   Compiling bytes v1.12.2
+   Compiling core-foundation-sys v0.8.7
+   Compiling parking_lot_core v0.9.12
+   Compiling futures-sink v0.3.34
+   Compiling lock_api v0.4.14
+   Compiling itoa v1.0.19
+   Compiling once_cell v1.21.4
+   Compiling slab v0.4.12
+   Compiling stable_deref_trait v1.2.1
+   Compiling futures-channel v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling getrandom v0.4.3
+   Compiling futures-io v0.3.34
+   Compiling serde_core v1.0.229
+   Compiling rustversion v1.0.23
+   Compiling tracing-core v0.1.36
+   Compiling serde v1.0.229
+   Compiling bitflags v2.13.2
+   Compiling zmij v1.0.23
+   Compiling utf_types v1.0.0
+   Compiling autocfg v1.5.1
+   Compiling writeable v0.6.4
+   Compiling litemap v0.8.3
+   Compiling http v1.5.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling utf8_iter v1.1.0
+   Compiling icu_properties_data v2.4.0
+   Compiling serde_json v1.0.154
+   Compiling num-traits v0.2.19
+   Compiling foldhash v0.1.5
+   Compiling simdutf8 v0.1.5
+   Compiling hashbrown v0.15.5
+   Compiling encoding_rs v0.8.44
+   Compiling anyhow v1.0.105
+   Compiling rustix v1.1.6
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling percent-encoding v2.3.2
+   Compiling errno v0.3.15
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.5
+   Compiling thiserror v2.0.21
+   Compiling signal-hook-registry v1.4.8
+   Compiling http-body v1.1.0
+   Compiling parking_lot v0.12.5
+   Compiling hashlink v0.10.0
+   Compiling iana-time-zone v0.1.65
+   Compiling arraydeque v0.5.1
+   Compiling system-configuration-sys v0.6.0
+   Compiling hashbrown v0.17.2
+   Compiling httparse v1.10.1
+   Compiling equivalent v1.0.3
+   Compiling security-framework-sys v2.17.0
+   Compiling core-foundation v0.10.0
+   Compiling indexmap v2.14.2
+   Compiling yaml-rust2 v0.10.4
+   Compiling fastrand v2.5.0
+   Compiling tower-service v0.3.3
+   Compiling atomic-waker v1.1.2
+   Compiling uuid v1.29.3
+   Compiling zerocopy v0.8.66
+   Compiling native-tls v0.2.18
+   Compiling fnv v1.0.7
+   Compiling try-lock v0.2.5
+   Compiling getrandom v0.3.4
+   Compiling want v0.3.2
+   Compiling synstructure v0.14.0
+   Compiling security-framework v3.7.0
+   Compiling tempfile v3.27.0
+   Compiling form_urlencoded v1.2.3
+   Compiling core-foundation v0.9.4
+   Compiling unicase v2.10.0
+   Compiling aho-corasick v1.1.5
+   Compiling sync_wrapper v1.0.2
+   Compiling system-configuration v0.7.0
+   Compiling regex-syntax v0.8.12
+   Compiling base64 v0.23.1
+   Compiling mime_guess v2.0.5
+   Compiling tower-layer v0.3.3
+   Compiling ipnet v2.12.2
+   Compiling rand_core v0.9.5
+   Compiling http-body-util v0.1.5
+   Compiling mime v0.3.18
+   Compiling minimal-lexical v0.2.1
+   Compiling ryu v1.0.23
+   Compiling zeroize v1.9.2
+   Compiling tracing-attributes v0.1.31
+   Compiling nom v7.1.3
+   Compiling async-stream-impl v0.3.6
+   Compiling log v0.4.35
+   Compiling zerofrom-derive v0.1.8
+   Compiling tokio-macros v2.7.2
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling futures-macro v0.3.34
+   Compiling displaydoc v0.2.7
+   Compiling tokio v1.54.1
+   Compiling futures-util v0.3.34
+   Compiling serde_derive v1.0.229
+   Compiling tracing v0.1.44
+   Compiling thiserror-impl v2.0.21
+   Compiling async-trait v0.1.92
+   Compiling zerofrom v0.1.8
+   Compiling rustls-pki-types v1.16.0
+   Compiling base64 v0.22.1
+   Compiling yoke v0.8.4
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling regex-automata v0.4.19
+   Compiling async-stream v0.3.6
+   Compiling eventsource-stream v0.2.3
+   Compiling httpdate v1.0.3
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling icu_locale_core v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling ppv-lite86 v0.2.21
+   Compiling icu_provider v2.4.0
+   Compiling rand_chacha v0.9.0
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling rand v0.9.5
+   Compiling regex v1.13.2
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling chrono v0.4.45
+   Compiling serde_urlencoded v0.7.1
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling url v2.5.9
+   Compiling tokio-util v0.7.20
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/prelude)
+   Compiling tower v0.5.3
+   Compiling tokio-native-tls v0.3.1
+   Compiling dsh-vendor-cosmokit v0.0.0 (/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/vendor/cosmokit)
+   Compiling dsh-attachment-attachment v0.0.0 (/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/attachment/attachment)
+   Compiling dsh-cordis v0.0.0 (/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/cordis)
+   Compiling dsh-vendor-schemastery v0.0.0 (/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/vendor/schemastery)
+   Compiling tower-http v0.6.11
+   Compiling h2 v0.4.21
+   Compiling hyper v1.13.0
+   Compiling hyper-util v0.1.21
+   Compiling hyper-tls v0.6.0
+   Compiling reqwest v0.12.28
+   Compiling dsh-llm-llm v0.0.0 (/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/llm/llm)
+   Compiling dsh-llm-token-meter v0.0.0 (/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/llm/token-meter)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 33.05s
+     Running unittests src/lib.rs (/tmp/dsh9-transcript-stats-elapsed-parity-target/debug/deps/dsh_llm_token_meter-043d415fa73f994f)
+
+running 69 tests
+test breakdown_projection::tests::empty_log_serves_zeros ... ok
+test breakdown_projection::tests::unmetered_non_system_replacement_folds_at_zero_delta ... ok
+test breakdown_projection::tests::empty_assistant_message_adds_nothing ... ok
+test breakdown_projection::tests::metered_compaction_shrinks_the_message_figure ... ok
+test breakdown_projection::tests::system_rewrite_replaces_the_retained_node_price ... ok
+test breakdown_projection::tests::claim_expires_at_the_next_event ... ok
+test breakdown_projection::tests::validation_rejects_malformed_states ... ok
+test estimate::tests::non_system_messages_add_block_and_role_overhead ... ok
+test breakdown_projection::tests::compaction_drops_shadowed_system_prompts ... ok
+test breakdown_projection::tests::prices_system_node_and_newest_envelope_last_wins ... ok
+test breakdown_projection::tests::system_prompts_sum_separately_across_appends ... ok
+test breakdown_projection::tests::mismatched_claim_fails_loud - should panic ... ok
+test breakdown_projection::tests::system_replacing_metered_range_fails_loud - should panic ... ok
+test estimate::tests::prices_every_content_block_shape_under_the_fixed_heuristic ... ok
+test estimate::tests::image_blocks_price_without_the_offloaded_mark ... ok
+test estimate::tests::system_message_pricing_edge_cases ... ok
+test estimate::tests::tools_price_to_zero_when_absent_or_empty ... ok
+test estimate::tests::utf16_length_counts_code_units_not_bytes ... ok
+test pressure_projection::tests::empty_log_serves_no_pressure_or_capacity ... ok
+test pressure_projection::tests::capacity_replaces_and_drops_last_wins ... ok
+test pressure_projection::tests::newest_sample_replaces_pressure ... ok
+test pressure_projection::tests::mismatched_claim_fails_loud - should panic ... ok
+test pressure_projection::tests::no_zero_pressure_before_a_usage_sample ... ok
+test pressure_projection::tests::pressure_is_prompt_side_and_excludes_output ... ok
+test pressure_projection::tests::projection_clamps_at_zero ... ok
+test pressure_projection::tests::projected_tokens_track_surface_growth_and_compaction ... ok
+test pressure_projection::tests::restated_capacity_is_a_noop ... ok
+test pressure_projection::tests::sample_anchors_before_its_own_event_joins_the_surface ... ok
+test pressure_projection::tests::validation_rejects_malformed_states ... ok
+test pressure_projection::tests::unclaimed_replacement_folds_at_zero ... ok
+test surface_projection::tests::a_claimed_replacement_folds_the_signed_delta ... ok
+test surface_projection::tests::an_unclaimed_replacement_folds_at_zero ... ok
+test surface_projection::tests::a_mismatched_claim_fails_loud_with_the_oracle_message ... ok
+test surface_projection::tests::appends_add_their_heuristic_price ... ok
+test surface_projection::tests::empty_assistant_messages_derive_no_price ... ok
+test surface_projection::tests::metering_events_arm_a_claim_without_moving_the_total ... ok
+test surface_projection::tests::non_surface_events_expire_the_claim ... ok
+test units::u090b::estimate::tests::prices_fixed_shapes ... ok
+test units::u090b::estimate::tests::uses_utf16_length_like_javascript ... ok
+test units::u090b::measurement::tests::invalid_projection_freezes_at_first_bad_position ... ok
+test units::u090b::measurement::tests::rejects_overlapping_steps_with_exact_diagnostic ... ok
+test units::u090b::estimate::tests::system_prompt_has_no_block_overhead ... ok
+test units::u090b::measurement::tests::state_schema_round_trips_loose_provider_usage_and_rejects_cache_keys ... ok
+test units::u090b::meter::tests::context_pressure_tracks_usage_and_latest_capacity_independently ... ok
+test units::u090b::projections::tests::checkpoint_validation_round_trips_initial_states ... ok
+test units::u090b::projections::tests::typed_pressure_adapter_preserves_sampling_order ... ok
+test units::u090b::meter::tests::malformed_measurement_stream_fails_repeatably_before_surface_commit ... ok
+test units::u090b::meter::tests::measures_incrementally_and_detaches_snapshots ... ok
+test units::u090b::meter::tests::empty_measurement_is_exactly_zero ... ok
+test units::u090b::route::tests::mismatched_route_prices_fail_loudly ... ok
+test units::u090b::meter::tests::routed_image_pricing_follows_logged_offload_marks ... ok
+test units::u090b::projections::tests::typed_usage_adapter_replaces_same_attempt ... ok
+test units::u090b::route::tests::replaces_file_and_image_structural_prices ... ok
+test units::u090b::meter::tests::missing_provider_usage_uses_a_zero_delta_estimated_anchor ... ok
+test units::u090b::meter::tests::anchors_matching_provider_usage_and_prices_signed_durable_rewrites ... ok
+test units::u090b::surface::tests::plans_and_commits_replacements_transactionally ... ok
+test units::u090b::turn_usage::tests::derives_complete_turn_usage ... ok
+test units::u090b::turn_usage::tests::fails_closed_for_missing_usage ... ok
+test units::u090b::turn_usage::tests::counts_an_error_attempt_once_across_its_retry_boundary ... ok
+test units::u090b::turn_usage::tests::rejects_integral_count_overflow_and_contradictory_exact_totals ... ok
+test usage_projection::tests::events_without_usage_leave_state_unchanged ... ok
+test usage_projection::tests::identical_replacement_is_a_noop ... ok
+test usage_projection::tests::retry_started_for_other_slots_is_a_noop ... ok
+test usage_projection::tests::stream_chunk_usage_is_used_when_no_whole_value ... ok
+test usage_projection::tests::retry_started_reopens_the_slot_so_the_retry_adds ... ok
+test usage_projection::tests::init_is_zeroed_with_open_slot ... ok
+test usage_projection::tests::same_slot_sample_replaces_instead_of_adding ... ok
+test usage_projection::tests::validation_rejects_malformed_states ... ok
+test usage_projection::tests::whole_value_usage_on_assistant_message_accumulates ... ok
+
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## session stats
+   Compiling dsh-core v0.0.0 (/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/core)
+   Compiling dsh-session-session-stats v0.0.0 (/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/session/session-stats)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.65s
+     Running unittests src/lib.rs (/tmp/dsh9-transcript-stats-elapsed-parity-target/debug/deps/dsh_session_session_stats-735f5c164fe8ca47)
+
+running 15 tests
+test units::u028c::tests::does_not_count_a_rejected_or_empty_turn ... ok
+test units::u028c::tests::counts_distinct_turns_and_closed_steps ... ok
+test units::u028c::tests::accrues_nothing_for_unrelated_events_and_clamps_negative_clock_skew_to_zero ... ok
+test units::u028c::tests::prototype_name_call_ids_pair_only_when_recorded ... ok
+test units::u028c::tests::counts_a_cancelled_step_that_closed_without_an_assistant_message ... ok
+test units::u028c::tests::adds_no_extra_step_for_a_max_tokens_usage_host_assistant_message ... ok
+test units::u028c::tests::pairs_tool_wall_time_by_call_id_ignores_orphan_results_and_prunes_at_turn_end ... ok
+test units::u028c::tests::accrues_model_first_token_and_decode_time_from_one_fully_recorded_step ... ok
+test units::u028c::tests::keeps_the_first_attempt_token_boundary_across_an_in_step_retry ... ok
+test units::u028c::tests::leaves_a_cancelled_step_untimed ... ok
+test units::u028c::tests::ignores_empty_deltas_non_token_chunks_and_chunks_outside_the_open_step ... ok
+test units::u028c::tests::skips_decode_for_invalid_usage_and_ignores_a_duplicate_assembled_message ... ok
+test units::u028c::tests::view_uses_exact_wire_field_names ... ok
+test units::u028c::tests::state_round_trips_through_plain_json ... ok
+test units::u028c::tests::uses_non_empty_tool_call_names_or_arguments_as_the_first_token ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

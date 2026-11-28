@@ -1,0 +1,133 @@
+{
+  "schema": "dsh.wave9.right-sidebar-verification.v1",
+  "branch": "vm3rem9/right-sidebar-missing-cards",
+  "commit": "e97eb8f8f2f0c91edede9590ce5f7bc6fce669bc",
+  "base_commit": "35e0732f798433ab78dca08c0698d51e4ce99731",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness (read-only)",
+  "rust_worktree": "/Users/devin/dsh9-lane-right-sidebar-missing-cards",
+  "reference_viewports": "1440x900, 1024x800, 900x800, 767x800, 480x800 from rust/migration/fusion/ui-visual-audit.md lines 11 and 59-61; no live viewport was reachable because the executable build was disk-blocked",
+  "oracle_evidence": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx",
+      "lines": "139-141",
+      "fact": "guide card open calls openTab(kind,{replaceTab:true}) then close()"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx",
+      "lines": "72-90",
+      "fact": "entry uses provider icon, title, description, and ShortcutKeys"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx",
+      "lines": "95-123",
+      "fact": "More tools is a Menu fed by sidebar.right.tab.guide.actions"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css",
+      "lines": "9-18,46-62",
+      "fact": "guide is centered with 14px gaps and 24px horizontal padding; cards are width 380 max-width 100%, min-height 56, padding 14px 20px, 0.5px border, radius var(--dsw-radius-xl)"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/definition.tsx",
+      "lines": "31-39",
+      "fact": "Workspace files guide registration, order 10, workspace.files command"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-terminal/src/client/index.ts",
+      "lines": "69-78",
+      "fact": "New terminal guide registration, order 20, terminal kind, multiple instances"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-browser/src/client/definition.tsx",
+      "lines": "22-30",
+      "fact": "Browser tab type and guide registration exist in oracle"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/README.md",
+      "lines": "123-131",
+      "fact": "R20 guide cards, one guide per pane, replace-then-close navigation, More tools while actions exist"
+    }
+  ],
+  "defects_confirmed": [
+    {
+      "id": "start-guide-not-seeded",
+      "before": "main.rs created SidebarRightController, immediately hid it, and no application path called open_guide; active right_sidebar body renderer was compaction-only string output",
+      "status": "fixed"
+    },
+    {
+      "id": "body-renderer-cannot-render-native-pages",
+      "before": "u161a view accepted fn(...) -> SharedString, so guide/files/browser native GPUI bodies were impossible",
+      "status": "fixed"
+    },
+    {
+      "id": "guide-cards-missing-or-inert",
+      "before": "u161c conversion existed but was unused; u161a plus only opened an empty guide body",
+      "status": "fixed"
+    },
+    {
+      "id": "artwork-blank",
+      "before": "u161c glyph_frame emitted an empty sized div rather than oracle SVG artwork",
+      "status": "fixed"
+    },
+    {
+      "id": "more-tools-inert",
+      "before": "u161c More card had no click or menu behavior",
+      "status": "partially-fixed"
+    },
+    {
+      "id": "browser-panel-unwired",
+      "before": "dsh-client-ui-sidebar-browser existed in workspace/lockfile but was not a dsh-gpui dependency and no browser body was mounted",
+      "status": "partially-fixed"
+    },
+    {
+      "id": "terminal-not-right-sidebar-page",
+      "before": "terminal implementation lived in a separate adjacent terminal_sidebar column rather than a right-sidebar page",
+      "status": "partially-fixed"
+    },
+    {
+      "id": "test-compilation-type-inference",
+      "before": "cargo test -p dsh-client-ui-sidebar-right --lib failed in u161b/tab_domain.rs because Vec type inference was ambiguous",
+      "status": "fixed"
+    }
+  ],
+  "fixes": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "316-528",
+      "change": "added native right-sidebar body composition: seeded Start guide, Workspace files page embedding FilesNavigatorView, Browser page embedding BrowserTabView, compaction fallback, More menu wired to converted entry-customization rows"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "2975,3400-3440,3535",
+      "change": "seeds guide at startup, constructs browser controller/view, installs render_body callback, resolves shortcut keys from live ShortcutRegistry"
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-right/src/units/u161a/view.rs",
+      "lines": "49-52,292-293",
+      "change": "render_body now returns native AnyElement and receives Window/Context rather than a SharedString"
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-right/src/units/u161c/guide_body.rs",
+      "lines": "43-44,96,118-130,136-159",
+      "change": "R20 oracle radius, inline compass/more artwork, provider artwork, shortcut keys, clickable More card"
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-right/src/units/u161c/guide_icons.rs",
+      "lines": "15-62",
+      "change": "exact copied SVG geometry for files, terminal, browser, compass, cube, and More artwork rendered inline"
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs",
+      "line": 459,
+      "change": "test vector type annotation fixes lib-test compilation"
+    }
+  ],
+  "residual_mismatch_notes": [
+    "Terminal card opens the pre-existing adjacent terminal surface and closes the guide; the shell prompt/input path is real, but the terminal is still not embedded as a u161a right-sidebar tab body. This remains the largest structural oracle mismatch.",
+    "Workspace files body embeds the converted FilesNavigatorView but not the oracle FilesBody header row (path, reload, search toggle, directory actions).",
+    "Browser body is mounted through the converted BrowserTabView/MemoryBrowserFrame seam, but no real WebView carrier exists in the GPUI host and no oracle resource-open integration was added in this lane.",
+    "More menu reuses converted entry-customization rows and Browse/Create actions, but portal anchoring/outside-dismiss/Escape/keyboard focus restoration are simplified compared with the React Menu.",
+    "Terminal guide lacks the oracle shell-choice chevron menu; clicking uses the remembered/default shell.",
+    "No runtime screenshot exists because cargo build could not produce an executable on the shared VM disk; see launch-blocking.json."
+  ]
+}

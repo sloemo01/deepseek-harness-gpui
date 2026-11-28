@@ -1,0 +1,54 @@
+{
+  "lane": "settings-preview-notice-parity",
+  "branch": "vm3rem9/settings-preview-notice-parity",
+  "commit": "101371a926bcdb3b53fa5c94e7040660e0ab791d",
+  "baseline_commit": "35e0732f798433ab78dca08c0698d51e4ce99731",
+  "worktree": "/Users/devin/dsh9-lane-settings-preview-notice-parity",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/settings-preview-notice-parity",
+  "status": "completed-static-validation",
+  "oracle_paths": {
+    "registration": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/index.ts",
+    "welcome_notice": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/WelcomeNotice.tsx",
+    "modal": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/OnboardingModal.tsx",
+    "models_css": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/ModelsSection.module.css",
+    "settings_root": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-general/src/client/SettingsRoot.tsx"
+  },
+  "rust_paths": {
+    "main": "/Users/devin/dsh9-lane-settings-preview-notice-parity/rust/apps/dsh-gpui/src/main.rs",
+    "models_settings": "/Users/devin/dsh9-lane-settings-preview-notice-parity/rust/apps/dsh-gpui/src/models_settings.rs"
+  },
+  "defects_confirmed": [
+    "GPUI registered and mounted the browser-only Preview Notice even though the oracle suppresses welcome-notice whenever the native shell exists.",
+    "GPUI treated credentialOnboarding as automatic-by-default, while the oracle forces automatic credential onboarding off in the native shell.",
+    "General settings permission row was appended after shortcuts, violating oracle slot ordering permission=-20 before language=0/appearance=10/font=11/developer-tools=15/shortcuts=16.",
+    "Models provider cards/section diverged from oracle metrics/materials: width, rhythm, radius, stroke/fill, padding, and custom-provider chip styling."
+  ],
+  "fixes_made": [
+    "Removed native welcome-notice registration, mount, snapshot, host, imports, and render arm.",
+    "Registered only deepseek-official in the native onboarding roster and added a regression test.",
+    "Forced native credential onboarding automatic=false while preserving explicit reopening.",
+    "Moved the permission row before language/general rows to match oracle ascending slot order.",
+    "Copied exact oracle Models section/card/chip metrics and materials into the GPUI settings surface."
+  ],
+  "validation": [
+    "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_settings.rs => exit 0",
+    "git diff HEAD~1..HEAD --check => exit 0",
+    "python static-validation.json generation => overall pass, 8/8 checks",
+    "rg -n WelcomeNotice|WelcomeStatus|welcome-notice rust/apps/dsh-gpui/src/main.rs => no matches"
+  ],
+  "runtime_visual_capture": "blocked; see runtime-capture-blocker.json",
+  "artifacts": [
+    "baseline-oracle-evidence.md",
+    "lane-result.json",
+    "postfix-static-evidence.md",
+    "runtime-capture-blocker.json",
+    "static-validation.json",
+    "validation-commands.txt"
+  ],
+  "summary": "Verified that the blocking Preview Notice is an obsolete web-only placeholder in the native shell, removed native welcome-notice mounting/registration, made DeepSeek settings onboarding explicit-only while preserving explicit reopening, corrected General permission row ordering, copied exact oracle Models card metrics/materials, added a regression test, and committed locally.",
+  "blockers": [
+    "No runtime screenshots or recordings: no executable dsh-gpui existed at /Users/devin/dsh-main-35e0/target/debug/dsh-gpui, /Users/devin/dsh-main-35e0/rust/target/debug/dsh-gpui, /Users/devin/repos/deepseek-harness-gpui/target/debug/dsh-gpui, or /tmp/dsh9-settings-preview-notice-parity-target/debug/dsh-gpui; shared-VM disk pressure initially left only about 116 MiB free, so no broad build was attempted.",
+    "cargo check/test compilation was not run; validation is rustfmt, diff-check, oracle/Rust static evidence, and an 8/8 passing machine-checked static validation suite.",
+    "The production Models surface remains the hand-written NativeModelsSection; rust/crates/client/ui-settings-models/src/units/u150b/section.rs is the direct oracle port but integrating it requires the orphaned models_host.rs/store facades and was too broad for this isolated lane. This lane corrected concrete metrics/materials only, so full Models mechanical-conversion parity remains residual."
+  ]
+}

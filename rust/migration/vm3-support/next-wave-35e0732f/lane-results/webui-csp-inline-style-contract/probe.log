@@ -1,0 +1,44 @@
+{
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "browser": "Google Chrome executable via Playwright",
+  "baseline": {
+    "facts": {
+      "bodyText": "Default workspace\nWhat can I help you with?\nNew chat",
+      "frameDisplay": "block",
+      "frameGridTemplateColumns": "none",
+      "rootHeight": 118.875,
+      "sidebarWidth": 1264,
+      "frameWidth": 1264,
+      "frameHeight": 118.875,
+      "inlineStyleElements": 1,
+      "inlineStyleAttributes": 0
+    },
+    "consoleMessages": [
+      {
+        "type": "error",
+        "text": "Applying inline style violates the following Content Security Policy directive 'style-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-bPN9q1qpbgRDOV83EZNk46AtlnWdvWYY8jB1r1qufhk='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      }
+    ]
+  },
+  "fixed": {
+    "facts": {
+      "bodyText": "Default workspace\nWhat can I help you with?\nNew chat",
+      "frameDisplay": "grid",
+      "frameGridTemplateColumns": "280px 1000px 0px",
+      "rootHeight": 800,
+      "sidebarWidth": 280,
+      "frameWidth": 1280,
+      "frameHeight": 800,
+      "inlineStyleElements": 0,
+      "inlineStyleAttributes": 0
+    },
+    "consoleMessages": []
+  }
+}

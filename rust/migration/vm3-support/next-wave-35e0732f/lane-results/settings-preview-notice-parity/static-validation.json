@@ -1,0 +1,45 @@
+{
+  "overall": "pass",
+  "checks": [
+    {
+      "name": "native onboarding roster excludes welcome-notice",
+      "passed": true,
+      "evidence": "main.rs contains register_product_settings_onboarding_steps and no production welcome-notice registration"
+    },
+    {
+      "name": "native automatic credential onboarding is false",
+      "passed": true,
+      "evidence": "credential_onboarding_automatic body returns false with native-shell rationale"
+    },
+    {
+      "name": "explicit deepseek mount preserved",
+      "passed": true,
+      "evidence": "mount_settings_onboarding still accepts explicit deepseek-official"
+    },
+    {
+      "name": "settings overlay ordering keeps onboarding after panel",
+      "passed": true,
+      "evidence": "render appends DeepSeek entity after settings panel in root order"
+    },
+    {
+      "name": "permission row precedes language row",
+      "passed": true,
+      "evidence": "permission block starts before language menu construction in general_settings_body"
+    },
+    {
+      "name": "models section width and rhythm match oracle css",
+      "passed": true,
+      "evidence": "section gap/max-width/title gap/row gap are 24/720/4/12"
+    },
+    {
+      "name": "models card material and padding match oracle css",
+      "passed": true,
+      "evidence": "card radius/stroke/fill/padding/internal gap match ModelsSection.module.css rowCard"
+    },
+    {
+      "name": "custom provider tag matches oracle css",
+      "passed": true,
+      "evidence": "customTag uses bordered 11/16 xs chip"
+    }
+  ]
+}

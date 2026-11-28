@@ -1,0 +1,32 @@
+{
+  "summary": "Confirmed and fixed the Rust browser WebUI CSP style defect. The strict product CSP uses style-src 'self', while the baseline browser shell embedded browser_shell.css in a runtime <style> element and wrote critical frame/menu geometry through inline style attributes; browser_shell.css was also absent from the external REQUIRED_STYLESHEETS cascade. Commit 9ffb33572767832c79f0d0494a4a633043b00987 removes all inline style execution, registers browser_shell.css as an external stylesheet, and moves the exact inline geometry into CSP-safe classes/data-attribute selectors. A focused Chromium harness using the exact fixed external CSS and CSP shows the fixed page nonblank with full-viewport grid geometry and no console errors; focused wasm32 cargo check passes.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract",
+  "status": "fixed_with_focused_browser_proof",
+  "defects_confirmed": [
+    "Rust CSP /Users/devin/dsh-main-35e0/rust/apps/web/src/webhost/security.rs lines 20 and 109-115 requires style-src 'self' and rejects inline <style> plus inline style attributes.",
+    "Baseline /Users/devin/dsh-main-35e0/rust/crates/client/web/src/browser_app.rs embedded browser_shell.css with include_str!(\"browser_shell.css\") and rendered it as <style>{STYLE}</style>; it also used inline style attributes for af-frame grid columns, drawer sidebar width, cr-body --dsh-conversation-column-width, StateDot dimensions, workspace/model/preset/permission menus, activity contents, and notice placement.",
+    "Baseline /Users/devin/dsh-main-35e0/rust/crates/client/web/src/webclient/styling.rs REQUIRED_STYLESHEETS omitted crates/client/web/src/browser_shell.css, so the CSP-safe external asset pipeline did not carry the browser shell stylesheet.",
+    "Focused Chrome reproduction recorded in csp-browser-probe.json shows the baseline inline stylesheet blocked: 'Applying inline style violates the following Content Security Policy directive style-src 'self''; frameDisplay block, frameGridTemplateColumns none, rootHeight 118.875 instead of full viewport."
+  ],
+  "fixes_made": [
+    "rust/crates/client/web/src/browser_app.rs: removed const STYLE/include_str! and the runtime <style> element; removed every inline style attribute; added CSP-safe classes at lines 66, 1144, 1161-1162, 1184, 1228, 1247, 1417-1424, and 1449.",
+    "rust/crates/client/web/src/browser_shell.css lines 5929-5951: added external CSS adapters preserving the exact geometry: sd-dotSized 10px square, menu anchoring/placement, search input dimensions, display contents, bottom notice placement, 280px/56px/0px sidebar grid tracks, 280px drawer overlay sidebar, and conversation width calc(100vw - sidebar).",
+    "rust/crates/client/web/src/webclient/styling.rs lines 96-100 and 117: added BROWSER_SHELL_STYLESHEET for crates/client/web/src/browser_shell.css and included it in REQUIRED_STYLESHEETS.",
+    "rust/apps/web/src/bin/dsh-web-build.rs line 502: updated the closed stylesheet input count assertion from 12 to 13.",
+    "Committed locally as 9ffb33572767832c79f0d0494a4a633043b00987 on vm3rem9/webui-csp-inline-style-contract; no push or PR."
+  ],
+  "branch": "vm3rem9/webui-csp-inline-style-contract",
+  "commit": "9ffb33572767832c79f0d0494a4a633043b00987",
+  "validation": [
+    "git diff --check passed before commit; final git status is clean.",
+    "rustfmt --edition 2024 --emit stdout parsed rust/crates/client/web/src/browser_app.rs, rust/crates/client/web/src/webclient/styling.rs, and rust/apps/web/src/bin/dsh-web-build.rs successfully; see rustfmt.log.",
+    "Static scan: browser_app_inline_style_attr_count=0, browser_app_inline_style_tag_count=0, browser_app_include_browser_shell_css_count=0; see static-validation.log.",
+    "CARGO_TARGET_DIR=/tmp/dsh9-webui-csp-inline-style-contract-target cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features finished successfully in 46.98s; see cargo-check.log. The temporary target directory was deleted and verified absent.",
+    "node probe-csp.cjs using Google Chrome via Playwright at viewport 1280x800: fixed page had zero console messages, zero <style> elements, zero [style] attributes, frameDisplay grid, frameGridTemplateColumns '280px 1000px 0px', rootHeight 800, frameWidth 1280, frameHeight 800, sidebarWidth 280; see csp-browser-probe.json and probe.log.",
+    "Screenshots: baseline-csp-repro.png shows unstyled fallback under CSP; fixed-csp.png is nonblank and shows the sidebar/center grid. shell-fixed.css sha256 exactly matches the committed browser_shell.css.",
+    "Machine-readable artifacts: lane-report.json, artifact-manifest.json, csp-browser-probe.json, cargo-check.log, static-validation.log, probe.log, and PNG/HTML/CSS harness files in the artifact directory."
+  ],
+  "blockers": [
+    "A full wasm-bindgen product artifact build/launch was not performed because the wasm-bindgen CLI is absent and shared-VM disk constraints prohibit retaining a broad build target. The browser proof is therefore a focused CSP/DOM harness using the exact fixed external stylesheet rather than executing compiled WASM."
+  ]
+}

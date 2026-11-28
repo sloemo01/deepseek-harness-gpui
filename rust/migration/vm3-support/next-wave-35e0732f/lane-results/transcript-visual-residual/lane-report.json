@@ -1,0 +1,95 @@
+{
+  "schema": "transcript-visual-residual-lane-report-v1",
+  "status": "fixed-with-static-and-focused-compile-validation",
+  "baseCommit": "35e0732f798433ab78dca08c0698d51e4ce99731",
+  "branch": "vm3rem9/transcript-visual-residual",
+  "commit": "2e7eb667a9355ac60c076c1c103e13e99131234c",
+  "worktree": "/Users/devin/dsh9-lane-transcript-visual-residual",
+  "oracleCheckout": "/Users/devin/repos/deepseek-harness",
+  "centralBaseline": "/Users/devin/dsh-main-35e0",
+  "ts2rustEvidence": [
+    "/Users/devin/dsh-main-35e0/rust/migration/ts2rust/D18-conversation-fidelity-cleanup/ts2rust-ir.json",
+    "/Users/devin/dsh-main-35e0/rust/migration/ts2rust/D18-conversation-fidelity-cleanup/components.generated.jsxmap",
+    "/Users/devin/dsh-main-35e0/rust/migration/ts2rust/VF-ts2rust-010-u115a-oracle-code-is-fragmen/ts2rust-ir.json",
+    "/Users/devin/dsh-main-35e0/rust/migration/ts2rust/VF-ts2rust-010-u115a-oracle-code-is-fragmen/components.generated.jsxmap"
+  ],
+  "oracleFiles": [
+    "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+    "packages/client/ui-chat/src/client/chat/TurnNavigator.module.css",
+    "packages/client/ui-chat/src/client/chat/UserContent.tsx",
+    "packages/client/ui-primitives/src/UserMessageBubble.module.css",
+    "packages/client/ui-chat/src/client/chat/MessageItem.module.css",
+    "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+    "packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css",
+    "packages/client/ui-chat/src/client/chat/ReasoningRow.module.css",
+    "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+    "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx",
+    "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+    "packages/client/ui-chat/src/client/locale.ts"
+  ],
+  "changedFiles": [
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "rust/crates/client/ui-chat/src/units/u126a/running.rs"
+  ],
+  "defectsConfirmed": [
+    "Turn rail was laid out as a right-side flex sibling, while the oracle positions its frame at the left edge (TurnNavigator.module.css:34); Rust now overlays it at left 12px (u115a/view.rs:2090).",
+    "Turn ticks used a 1px radius, wrong unloaded opacity, no busy pulse, and preview radius 8px; oracle requires radius 2px, unloaded opacity .6, busy opacity keyframes 1/.35/1, and preview radius-lg 16px.",
+    "User rows silently dropped durable file/image attachment blocks and used a hand-approximated bubble (16px radius plus 4px asymmetric corner, 14px horizontal padding, layer-2 fill, reference summary inside the bubble). Oracle uses ordered attachment row/cards, radius-xl 20px, 10x16 padding, specific-bubble fill, and reference summary outside the bubble.",
+    "Assistant blocks used uniform 8px gaps; oracle uses 16px normally and 4px for reasoning group parts. Interrupted marker was plain 13px tertiary text instead of the 11px pill.",
+    "Reasoning expanded body was indented 20px instead of oracle 22px.",
+    "Running status used a generic sparkle label without the oracle whale-tail asset, divider, or shimmer.",
+    "Process groups used hand-picked wrong glyphs for read/commands/tools and static text; oracle uses browse/api/sparkle glyphs and TextShimmer while running."
+  ],
+  "fixesMade": [
+    "Repositioned navigator as an absolute left overlay and corrected tick radius/opacity plus a reduced-motion-aware cubic-bezier busy pulse.",
+    "Corrected navigator preview radius to 16px.",
+    "Added user file-card rendering with FileTypeIcon, exact 240px card width, 10px internal gap, metadata formatting, and ordered attachment row; durable image blocks now reserve attachment geometry instead of disappearing, though real image loading remains an integration gap.",
+    "Corrected user bubble radius/padding/fill and moved reference summary outside the bubble.",
+    "Corrected assistant/reasoning block gaps, reasoning indent, and interrupted pill presentation.",
+    "Delegated running status to the converted whale-tail renderer and wired TextShimmer with a reduced-motion seam.",
+    "Corrected process activity glyphs and applied text_shimmer to live process titles.",
+    "Added ChatChrome.reduced_motion and updated render_running_status consumers."
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 --check <three changed Rust files>",
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check HEAD^ HEAD",
+      "result": "pass"
+    },
+    {
+      "command": "python static-parity extraction (static-parity-check.json)",
+      "result": "pass: 33/33 oracle/Rust evidence checks"
+    },
+    {
+      "command": "python locale key extraction (locale-key-check.json)",
+      "result": "pass: 210 oracle keys, 210 Rust keys, no missing/extra keys"
+    },
+    {
+      "command": "cd rust && CARGO_TARGET_DIR=/tmp/dsh9-transcript-visual-residual-target cargo check -p dsh-client-ui-chat",
+      "result": "pass: Finished dev profile in 4.83s; pre-existing warnings only; see cargo-check.log"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-chat running_label --lib",
+      "result": "blocked before test execution by shared-VM disk exhaustion while compiling object/link artifacts; exact evidence in cargo-test-launch-blocked.log"
+    }
+  ],
+  "residualGaps": [
+    "Image attachment rendering in u115a is a reserved square placeholder because the oracle image-loading slot facade is not yet present in that surface; file attachments are now rendered exactly.",
+    "Transcript sibling spacing remains simplified: oracle ChatView.module.css has contextual 12px/16px/44px flow gaps that the current GPUI flow does not fully reproduce.",
+    "Navigator frame height still uses the local 420px cap without the oracle viewport/composer band calculation and narrow-container hiding rule.",
+    "No screenshot or recording was produced because the test/debug object graph hit shared-VM disk exhaustion before launch; see launch-blocking-evidence.txt."
+  ],
+  "artifacts": [
+    "static-parity-check.json",
+    "locale-key-check.json",
+    "cargo-check.log",
+    "cargo-test-launch-blocked.log",
+    "launch-blocking-evidence.txt",
+    "lane-report.json"
+  ],
+  "targetCleanup": "/tmp/dsh9-transcript-visual-residual-target deleted; verified absent after cleanup"
+}

@@ -1,0 +1,84 @@
+   Compiling dsh-api-session-controller v0.0.0 (/Users/devin/dsh9-lane-memory-hardening-acceptance/rust/crates/api/session-controller)
+    Finished `test` profile [unoptimized] target(s) in 14.63s
+     Running unittests src/lib.rs (/tmp/dsh9-memory-hardening-acceptance-target/debug/deps/dsh_api_session_controller-ab8987061803d913)
+
+running 53 tests
+test units::u002::composition::tests::prompt_source_serializes_oracle_message_source_shape ... ok
+test units::u002::control::tests::close_streams_still_closes_live_receivers ... ok
+test units::u002::live::tests::duplicate_activation_maps_to_writer_held ... ok
+test units::u002::live::tests::create_agent_preserves_identity_header_events_and_blankness ... ok
+test units::u002::live::tests::invalid_inbox_history_fails_resume_loudly_without_attachment ... ok
+test units::u002::live::tests::cold_observation_projects_exact_agent_preset_and_resume_recovers_inbox ... ok
+test units::u002::control::tests::dropping_control_stream_unregisters_without_waiting_for_broadcast ... ok
+test units::u002::live::tests::resume_missing_session_is_not_found ... ok
+test units::u002::listeners::tests::dropping_buffer_closes_inputs_and_runs_cleanup_once ... ok
+test units::u002::listeners::tests::explicit_dispose_remains_exactly_once_when_buffer_drops ... ok
+test units::u002::live::tests::absent_filesystem_preserves_requested_spelling_and_model_provider_is_live ... ok
+test units::u002::live::tests::preset_integration_binds_activation_and_selects_blank_sessions ... ok
+test units::u002::live::tests::controller_create_and_resolve_share_one_facade_object ... ok
+test units::u002::live::tests::turn_start_makes_agent_non_blank ... ok
+test units::u003::manager::tests::projection_listener_does_not_retain_store_after_removal ... ok
+test units::u003::manager::tests::dispose_unsubscribes_projection_stores ... ok
+test units::u002::live::tests::seeded_creation_preserves_inherited_cut_and_parent_lineage ... ok
+test units::u010b::archived_session_gate::tests::fork_parentage_does_not_inherit_archive ... ok
+test units::u010b::archived_session_gate::tests::walks_only_subagent_parentage_and_detects_missing_archived_parent ... ok
+test units::u010b::baseline::tests::preserves_visible_order_and_anchors_new_rows_before_following_known_rows ... ok
+test units::u010b::baseline::tests::removes_absent_rows_and_appends_unanchored_rows_in_baseline_order ... ok
+test units::u010b::continuation::tests::offers_manual_continuation_only_after_admitted_input_attempt_and_continuable_error ... ok
+test units::u002::projection_publication::tests::detach_removes_facade_and_projection_state ... ok
+test units::u010b::continuation::tests::retry_admission_requires_empty_content ... ok
+test units::u010b::continuation::tests::view_schema_is_nullable_nonnegative_integer ... ok
+test units::u010b::facets::tests::counts_sources_facets_and_connections_to_zero ... ok
+test units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds ... FAILED
+test units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values ... FAILED
+test units::u010b::file_references::tests::delegates_agent_query_and_cancellation_unchanged ... ok
+test units::u010b::lineage::tests::keeps_input_order_and_nests_direct_subagent_children ... ok
+test units::u010b::lineage::tests::orphan_subagent_degrades_to_root ... ok
+test units::u010b::notifier::tests::notify_now_flushes_synchronously ... ok
+test units::u010b::media_references::tests::query_pairs_decode_and_versioned_location_preserves_order ... ok
+test units::u010b::notifier::tests::collapses_dirty_marks_into_one_rebuild_then_notify ... ok
+test units::u002::composition::tests::duplicate_prompt_request_id_is_idempotent_across_wire_planes ... ok
+test units::u002::composition::tests::host_port_prompt_drives_real_composed_turn ... ok
+test units::u010b::pages::tests::cuts_at_latest_turn_satisfying_both_minima ... ok
+test units::u010b::scope::tests::routes_same_generation_and_untagged_listeners_but_not_foreign_scopes ... ok
+test units::u010b::scope::tests::same_session_replacement_is_a_distinct_generation_and_disposal_removes_it ... ok
+test units::u010b::scope::tests::subjectless_root_dispatch_is_unfiltered_and_bail_uses_first_answer ... ok
+test units::u010b::session_resource::tests::conflicting_identity_members_fail_loudly ... ok
+test units::u010b::session_resource::tests::subagent_address_uses_child_session ... ok
+test units::u010b::notifier::tests::zero_listeners_stays_lazy_until_ensure_fresh ... ok
+test units::u010b::session_resource::tests::top_level_session_id_wins ... ok
+test units::u010b::snapshot::tests::attachment_wire_shape_is_tag_value_pair ... ok
+test units::u010b::wire_event::tests::accepts_surface_append_event ... ok
+test units::u010b::media_references::tests::rejects_malformed_missing_directory_and_head_has_null_body ... ok
+test units::u010b::wire_event::tests::enforces_surface_metadata_and_event_local_payload_rules ... ok
+test units::u010b::wire_event::tests::rejects_unexpected_fields_and_invalid_envelopes ... ok
+test units::u010b::media_references::tests::redirects_then_serves_versioned_file_with_protections ... ok
+test units::u002::live::tests::persistence_runtime_resume_repairs_interrupted_tail_before_activation ... ok
+test units::u002::live::tests::persistence_runtime_create_observe_resume_roundtrip_through_jsonl ... ok
+test units::u002::live::tests::persistence_runtime_seeded_create_stores_parent_source_through_jsonl ... ok
+
+failures:
+
+---- units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds stdout ----
+
+thread 'units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds' (3636037) panicked at crates/api/session-controller/src/units/u002/projection_publication.rs:478:9:
+assertion `left == right` failed
+  left: ["todos", "turnOutline", "sessionStats", "timeline", "tokenMeasurement", "tokenUsage", "contextPressure", "contextBreakdown", "sessionListMetadata"]
+ right: ["todos", "turnOutline", "sessionStats", "timeline", "tokenUsage", "sessionListMetadata"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values stdout ----
+
+thread 'units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values' (3636035) panicked at crates/api/session-controller/src/units/u002/projection_publication.rs:548:9:
+assertion `left == right` failed
+  left: Number(1795870716326)
+ right: Number(2000)
+
+
+failures:
+    units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values
+    units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds
+
+test result: FAILED. 51 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+error: test failed, to rerun pass `-p dsh-api-session-controller --lib`

@@ -1,0 +1,379 @@
+{
+  "capturedAt": "2026-11-28T13:09:00.696Z",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "deviceScaleFactor": 1
+  },
+  "shell": {
+    "title": "DSH Local Build",
+    "url": "http://127.0.0.1:56830/",
+    "lang": "en",
+    "text": "DSH Local Build\n0.2.3-alpha.2-4b399c3\nNew Session\nPlugins\nAutomation tasks\nMore\nWorkspaces\ndevin\nNew Session\nMore\nInto the Unknown\nPreview\ndevin\nStandard mode\nDescribe what you want to build, / commands, @ files or sessions\nWorkspace Write\nSelect model",
+    "styleTags": 0,
+    "inlineStyledElements": 0,
+    "scripts": [
+      "./dsh_client_web-53dee73d6388991b.js"
+    ],
+    "stylesheets": [
+      "./dsh_client_web-5c3be146a6002778.css"
+    ],
+    "selectors": {
+      ".af-frame": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 900,
+        "display": "grid",
+        "position": "relative",
+        "fontSize": "16px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgb(255, 255, 255)"
+      },
+      ".sb-root": {
+        "x": 0,
+        "y": 0,
+        "width": 279,
+        "height": 900,
+        "display": "flex",
+        "position": "static",
+        "fontSize": "14px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgb(249, 250, 251)"
+      },
+      ".hs-workspace": {
+        "x": 473.296875,
+        "y": 406,
+        "width": 85.5625,
+        "height": 28,
+        "display": "flex",
+        "position": "static",
+        "fontSize": "13px",
+        "lineHeight": "20px",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      ".ib-card": {
+        "x": 469.296875,
+        "y": 442,
+        "width": 774.390625,
+        "height": 116,
+        "display": "flex",
+        "position": "relative",
+        "fontSize": "14px",
+        "lineHeight": "24px",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgb(255, 255, 255)"
+      },
+      ".wr-projectRow": {
+        "x": 8,
+        "y": 268,
+        "width": 263,
+        "height": 32,
+        "display": "flex",
+        "position": "static",
+        "fontSize": "14px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      ".wr-sessionRow": {
+        "x": 8,
+        "y": 302,
+        "width": 263,
+        "height": 32,
+        "display": "flex",
+        "position": "static",
+        "fontSize": "14px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(38, 49, 72, 0.06)"
+      },
+      ".dsh-connection-banner": null,
+      ".sb-settingsArea": {
+        "x": 8,
+        "y": 894,
+        "width": 263,
+        "height": 0,
+        "display": "block",
+        "position": "static",
+        "fontSize": "14px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      ".af-rightbarCol": {
+        "x": 1440,
+        "y": 0,
+        "width": 0,
+        "height": 900,
+        "display": "block",
+        "position": "relative",
+        "fontSize": "16px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      ".tm-column": null
+    },
+    "counts": {
+      "workspaceRows": 1,
+      "sessionRows": 1,
+      "transcriptRows": 0,
+      "menuItems": 0,
+      "buttons": 16
+    },
+    "visibleCopy": {
+      "settings": false,
+      "terminal": false,
+      "files": false,
+      "defaultWorkspace": false,
+      "hero": true
+    }
+  },
+  "workspaceMenu": {
+    "open": true,
+    "items": [
+      "devin",
+      "Add workspace…"
+    ],
+    "rect": {
+      "x": 473.296875,
+      "y": 436,
+      "width": 288,
+      "height": 76,
+      "position": "absolute"
+    }
+  },
+  "directoryPicker": {
+    "dialog": false,
+    "error": null,
+    "body": "DSH Local Build\n0.2.3-alpha.2-4b399c3\nNew Session\nPlugins\nAutomation tasks\nMore\nWorkspaces\ndevin\nNew Session\nMore\nInto the Unknown\nPreview\ndevin\nStandard mode\nDescribe what you want to build, / commands, @ files or sessions\nWorkspace Write\nSelect model"
+  },
+  "promptProbe": {
+    "title": "DSH Local Build",
+    "url": "http://127.0.0.1:56830/",
+    "lang": "en",
+    "text": "DSH Local Build\n0.2.3-alpha.2-4b399c3\nNew Session\nPlugins\nAutomation tasks\nMore\nWorkspaces\ndevin\nNew Session\nMore\nInto the Unknown\nPreview\ndevin\nStandard mode\nWorkspace Write\nSelect model\nPrompt failed: no production agent-loop/model adapter is composed for browser prompt execution yet",
+    "styleTags": 0,
+    "inlineStyledElements": 0,
+    "scripts": [
+      "./dsh_client_web-53dee73d6388991b.js"
+    ],
+    "stylesheets": [
+      "./dsh_client_web-5c3be146a6002778.css"
+    ],
+    "selectors": {
+      ".af-frame": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 900,
+        "display": "grid",
+        "position": "relative",
+        "fontSize": "16px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgb(255, 255, 255)"
+      },
+      ".sb-root": {
+        "x": 0,
+        "y": 0,
+        "width": 279,
+        "height": 900,
+        "display": "flex",
+        "position": "static",
+        "fontSize": "14px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgb(249, 250, 251)"
+      },
+      ".hs-workspace": {
+        "x": 473.296875,
+        "y": 406,
+        "width": 85.5625,
+        "height": 28,
+        "display": "flex",
+        "position": "static",
+        "fontSize": "13px",
+        "lineHeight": "20px",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      ".ib-card": {
+        "x": 469.296875,
+        "y": 442,
+        "width": 774.390625,
+        "height": 116,
+        "display": "flex",
+        "position": "relative",
+        "fontSize": "14px",
+        "lineHeight": "24px",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgb(255, 255, 255)"
+      },
+      ".wr-projectRow": {
+        "x": 8,
+        "y": 268,
+        "width": 263,
+        "height": 32,
+        "display": "flex",
+        "position": "static",
+        "fontSize": "14px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      ".wr-sessionRow": {
+        "x": 8,
+        "y": 302,
+        "width": 263,
+        "height": 32,
+        "display": "flex",
+        "position": "static",
+        "fontSize": "14px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(38, 49, 72, 0.06)"
+      },
+      ".dsh-connection-banner": {
+        "x": 980,
+        "y": 840,
+        "width": 440,
+        "height": 48,
+        "display": "block",
+        "position": "absolute",
+        "fontSize": "12px",
+        "lineHeight": "18px",
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(53, 54, 56)"
+      },
+      ".sb-settingsArea": {
+        "x": 8,
+        "y": 894,
+        "width": 263,
+        "height": 0,
+        "display": "block",
+        "position": "static",
+        "fontSize": "14px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      ".af-rightbarCol": {
+        "x": 1440,
+        "y": 0,
+        "width": 0,
+        "height": 900,
+        "display": "block",
+        "position": "relative",
+        "fontSize": "16px",
+        "lineHeight": "normal",
+        "color": "rgb(15, 17, 21)",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      ".tm-column": null
+    },
+    "counts": {
+      "workspaceRows": 1,
+      "sessionRows": 1,
+      "transcriptRows": 0,
+      "menuItems": 0,
+      "buttons": 16
+    },
+    "visibleCopy": {
+      "settings": false,
+      "terminal": false,
+      "files": false,
+      "defaultWorkspace": false,
+      "hero": true
+    }
+  },
+  "consoleEntries": [],
+  "exceptions": [],
+  "network": [
+    {
+      "id": "83598.16",
+      "url": "http://127.0.0.1:56830/api/workspace/initializeDefault",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    },
+    {
+      "id": "83598.17",
+      "url": "http://127.0.0.1:56830/api/session/list",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    },
+    {
+      "id": "83598.18",
+      "url": "http://127.0.0.1:56830/api/session/create",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    },
+    {
+      "id": "83598.19",
+      "url": "http://127.0.0.1:56830/api/session/list",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    },
+    {
+      "id": "83598.20",
+      "url": "http://127.0.0.1:56830/api/settings/describe",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    },
+    {
+      "id": "83598.21",
+      "url": "http://127.0.0.1:56830/api/session/modelCatalog",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    },
+    {
+      "id": "83598.22",
+      "url": "http://127.0.0.1:56830/api/permissionPresets/catalog",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    },
+    {
+      "id": "83598.23",
+      "url": "http://127.0.0.1:56830/api/agentPresets/list",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    },
+    {
+      "id": "83598.24",
+      "url": "http://127.0.0.1:56830/api/directoryPicker/list",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    },
+    {
+      "id": "83598.25",
+      "url": "http://127.0.0.1:56830/api/session/prompt",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 200,
+      "mimeType": "application/json"
+    }
+  ],
+  "failures": []
+}

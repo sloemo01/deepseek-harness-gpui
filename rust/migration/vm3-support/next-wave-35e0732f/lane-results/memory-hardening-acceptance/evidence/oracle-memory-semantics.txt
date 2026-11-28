@@ -1,0 +1,201 @@
+--- oracle ListenerBuffer disposal ---
+   160	  async *changes(): AsyncIterable<SessionProjectionChange> {
+   161	    try {
+   162	      for await (const { change } of this.buffer.items()) {
+   163	        yield change
+   164	      }
+   165	    } finally {
+   166	      this[Symbol.dispose]()
+   167	    }
+   168	  }
+   169	
+   170	  [Symbol.dispose](): void {
+   171	    this.buffer[Symbol.dispose]()
+   172	  }
+   173	}
+   174	
+   175	/** Owns buffering, callback failure and registration cleanup for one consumer. */
+   176	export class ListenerBuffer<T> implements Disposable {
+   177	  private readonly values = new Deque<unknown>()
+   178	  private readonly transformIds = new Deque<number>()
+   179	  private readonly transforms: ((value: unknown) => Iterable<T>)[] = []
+   180	  private readonly cleanup: (() => void)[] = []
+   181	  private wake: (() => void) | undefined
+   182	  private closed = false
+   183	  private failure: { readonly error: unknown } | undefined
+   184	  private consumed = false
+   185	
+   186	  constructor(ctx: Context, signal: AbortSignal) {
+   187	    signal.throwIfAborted()
+   188	    const close = (): void => { this[Symbol.dispose]() }
+   189	    signal.addEventListener('abort', close, { once: true })
+   190	    this.own(() => { signal.removeEventListener('abort', close) })
+   191	    try {
+   192	      const dispose = ctx.effect(() => close, 'session-controller.listener-buffer')
+   193	      this.own(() => { void dispose() })
+   194	    } catch (error: unknown) {
+   195	      this[Symbol.dispose]()
+   196	      throw error
+   197	    }
+   198	  }
+   199	
+   200	  /**
+   201	   * Register cleanup, or run it immediately when already closed.
+   202	   * @param dispose - synchronous cleanup.
+   203	   */
+   204	  own(dispose: () => void): void {
+   205	    if (this.closed) dispose()
+   206	    else this.cleanup.push(dispose)
+   207	  }
+   208	
+   209	  /**
+   210	   * Contain producer failure and wake the consumer with that failure.
+   211	   * @param action - synchronous producer operation.
+   212	   */
+   213	  capture(action: () => void): void {
+   214	    if (this.closed) return
+   215	    try {
+   216	      action()
+   217	    } catch (error: unknown) {
+   218	      this.failure = { error }
+   219	      this[Symbol.dispose]()
+   220	    }
+   221	  }
+   222	
+   223	  /**
+   224	   * Register a dequeue transform and obtain its write-only input.
+   225	   * @param transform - conversion bound once and evaluated when each input is dequeued.
+   226	   * @returns a write-only input sharing this buffer's storage and lifetime.
+   227	   * @throws when this buffer is already closed.
+   228	   */
+   229	  createInput<Input>(transform: (item: Input) => Iterable<T>): { append(item: Input): void; prepend(item: Input): void } {
+   230	    if (this.closed) throw new Error('Cannot register a transform on a closed listener buffer')
+   231	    const transformId = this.transforms.length
+   232	    // Only this typed input can enqueue values with its private transform id.
+   233	    this.transforms.push(value => transform(value as Input))
+   234	    return {
+   235	      append: (item) => {
+   236	        if (this.closed) return
+   237	        this.values.pushBack(item)
+   238	        this.transformIds.pushBack(transformId)
+   239	        this.notify()
+   240	      },
+   241	      prepend: (item) => {
+   242	        if (this.closed) return
+   243	        this.values.pushFront(item)
+   244	        this.transformIds.pushFront(transformId)
+   245	        this.notify()
+   246	      },
+   247	    }
+   248	  }
+   249	
+   250	  /**
+   251	   * Consume queued values once, releasing the buffer when iteration ends.
+   252	   * @returns transformed output values.
+   253	   */
+   254	  async *items(): AsyncIterable<T> {
+   255	    if (this.consumed) throw new RemoteError('gateway/internal', 'Session listener already has a consumer', {})
+   256	    this.consumed = true
+   257	    try {
+   258	      for (;;) {
+   259	        if (this.failure !== undefined) throw this.failure.error
+   260	        if (this.closed) return
+--- oracle WebController using declarations ---
+    28	   * @param request - Session identity, page budget, assistant output and optional activation (default false).
+    29	   * @param signal - cancellation for opening and streaming.
+    30	   * @returns an opening snapshot followed by uncovered queued increments.
+    31	   */
+    32	  async *follow(request: SessionFollowRequest, signal: AbortSignal): AsyncIterable<SessionFollowFrame> {
+    33	    const sessionId = addressId(request.address)
+    34	    const spec = resolveHistoryRequest(request)
+    35	    using queue = new ListenerBuffer<SessionFollowFrame>(this.ctx, signal)
+    36	    using listener = new EventListener(this.ctx, sessionId, signal, queue)
+    37	    const streams = this.historyController.streamsListener
+    38	    using assistantListener = request.assistantStream === true
+    39	      ? streams.bind(sessionId, signal, queue)
+    40	      : undefined
+    41	    using observation = await this.historyController.usingObservation({ sessionId, projection: true }, signal)
+    42	      .catch((error: unknown) => {
+    43	        if (remoteErrorOf(error)?.code === 'session/not-found') rejectNotFound(request.address)
+    44	        throw error
+    45	      })
+    46	    validateObservationAddress(request.address, observation)
+    47	    let opening: SessionFollowFrame = {
+    48	      type: 'snapshot',
+--- oracle buffered older records ---
+   140	interface BufferedRecords {
+   141	  /** Contiguous records before the published window, oldest first. */
+   142	  records: readonly SessionHistoryRecord[]
+   143	  /** Whether the Host has history before `records`. */
+   144	  hostHasMore: boolean
+   145	}
+   146	
+   147	/**
+   148	 * Gateway-owned event journal bound to one ordinary or direct-subagent Session address. Pages before the published
+   149	 * window come from buffered records first and from the Host after they run out; a replaced window drops the buffer.
+   150	 */
+   151	export class SessionEventStream extends RemoteJournalStream<
+   152	  SessionJournalPage,
+   153	  SessionHistoryRecord,
+   154	  number,
+   155	  ClientSessionPageRequest,
+   156	  SessionAssistantStreamFrame
+   157	> {
+   158	  /**
+   159	   * @param remote - generated Session namespace and Gateway stream factory.
+   160	   * @param address - durable ordinary-Session or direct-subagent address.
+   161	   * @param options - Session event-window destinations.
+   162	   */
+   163	  constructor(
+   164	    private readonly remote: SessionRemotes,
+   165	    private readonly address: SessionAddress,
+   166	    options: SessionEventStreamOptions,
+   167	  ) {
+   168	    const buffered: BufferedRecords = { records: [], hostHasMore: false }
+   169	    super(remote, {
+   170	      name: 'session event stream',
+   171	      emptyCursor: -1,
+   172	      entries: page => page.records,
+   173	      hasMore: page => page.hasMore,
+   174	      first: historyRecordFirstSeq,
+   175	      last: historyRecordLastSeq,
+   176	      compare: (left, right) => left - right,
+   177	      follows: (left, right) => right === left + 1,
+   178	      publish: (change) => {
+   179	        if (change.type === 'replace') buffered.records = []
+   180	        options.publish(toSessionJournalChange(change))
+   181	      },
+   182	      ...(options.carrierFailed === undefined
+   183	        ? {}
+   184	        : { carrierFailed: options.carrierFailed }),
+   185	      failed: options.failed,
+   186	    })
+   187	    this.buffered = buffered
+   188	  }
+   189	
+   190	  private readonly buffered: BufferedRecords
+   191	
+   192	  /**
+   193	   * Release the start of the published window into memory; later pages before the window return it without a
+   194	   * request.
+   195	   * @param entries - durable entries at the window's start, oldest first, that the window no longer shows.
+   196	   * @param firstSeq - seq of the first entry the window still shows.
+   197	   * @param hostHasMore - whether the Host has history before `entries`; ignored while older entries are buffered.
+   198	   */
+   199	  bufferOlder(entries: readonly SessionLiveEventEntry[], firstSeq: number, hostHasMore: boolean): void {
+   200	    if (this.buffered.records.length === 0) this.buffered.hostHasMore = hostHasMore
+   201	    this.buffered.records = [...this.buffered.records, ...historyRecords(entries)]
+   202	    this.releaseBefore(firstSeq)
+   203	  }
+   204	
+   205	  /** @inheritdoc */
+   206	  protected override async * follow(
+   207	    request: ClientSessionPageRequest,
+   208	    signal: AbortSignal,
+   209	  ): AsyncIterable<RemoteJournalFrame<
+   210	    SessionHistoryRecord, number, SessionJournalPage, SessionAssistantStreamFrame
+   211	  >> {
+   212	    let assistantRevision: number | undefined
+   213	    for await (const frame of this.remote.session.follow({
+   214	      address: this.address,
+   215	      activate: true,

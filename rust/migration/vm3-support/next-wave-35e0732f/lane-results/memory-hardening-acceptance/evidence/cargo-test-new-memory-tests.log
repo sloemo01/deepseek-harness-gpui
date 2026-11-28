@@ -1,0 +1,54 @@
+== dropping_control_stream_unregisters_without_waiting_for_broadcast ==
+    Finished `test` profile [unoptimized] target(s) in 3.78s
+     Running unittests src/lib.rs (/tmp/dsh9-memory-hardening-acceptance-target/debug/deps/dsh_api_session_controller-ab8987061803d913)
+
+running 1 test
+test units::u002::control::tests::dropping_control_stream_unregisters_without_waiting_for_broadcast ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 0.00s
+
+== close_streams_still_closes_live_receivers ==
+    Finished `test` profile [unoptimized] target(s) in 0.39s
+     Running unittests src/lib.rs (/tmp/dsh9-memory-hardening-acceptance-target/debug/deps/dsh_api_session_controller-ab8987061803d913)
+
+running 1 test
+test units::u002::control::tests::close_streams_still_closes_live_receivers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 0.00s
+
+== dropping_buffer_closes_inputs_and_runs_cleanup_once ==
+    Finished `test` profile [unoptimized] target(s) in 0.25s
+     Running unittests src/lib.rs (/tmp/dsh9-memory-hardening-acceptance-target/debug/deps/dsh_api_session_controller-ab8987061803d913)
+
+running 1 test
+test units::u002::listeners::tests::dropping_buffer_closes_inputs_and_runs_cleanup_once ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 0.00s
+
+== explicit_dispose_remains_exactly_once_when_buffer_drops ==
+    Finished `test` profile [unoptimized] target(s) in 0.32s
+     Running unittests src/lib.rs (/tmp/dsh9-memory-hardening-acceptance-target/debug/deps/dsh_api_session_controller-ab8987061803d913)
+
+running 1 test
+test units::u002::listeners::tests::explicit_dispose_remains_exactly_once_when_buffer_drops ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 0.00s
+
+== projection_listener_does_not_retain_store_after_removal ==
+    Finished `test` profile [unoptimized] target(s) in 0.28s
+     Running unittests src/lib.rs (/tmp/dsh9-memory-hardening-acceptance-target/debug/deps/dsh_api_session_controller-ab8987061803d913)
+
+running 1 test
+test units::u003::manager::tests::projection_listener_does_not_retain_store_after_removal ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 0.00s
+
+== dispose_unsubscribes_projection_stores ==
+    Finished `test` profile [unoptimized] target(s) in 0.34s
+     Running unittests src/lib.rs (/tmp/dsh9-memory-hardening-acceptance-target/debug/deps/dsh_api_session_controller-ab8987061803d913)
+
+running 1 test
+test units::u003::manager::tests::dispose_unsubscribes_projection_stores ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 0.00s
+

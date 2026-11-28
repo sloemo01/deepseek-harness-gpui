@@ -1,0 +1,5 @@
+error: unexpected argument 'dispose_unsubscribes_projection_stores' found
+
+Usage: cargo test [OPTIONS] [TESTNAME] [-- [ARGS]...]
+
+For more information, try '--help'.

@@ -1,0 +1,36 @@
+{
+  "summary": "Created and validated a deterministic keyless live-session fixture harness at rust/migration/validation/live-session-fixture-harness (commit aaaccd28). Confirmed the root input defect: oracle snapshot sessions strip envelope seq/time as normalization fixed points, so they cannot drive elapsed-time/StatsPills/memory/screenshot acceptance as committed. The harness re-injects a documented deterministic timing lattice into the oracle bash-tool-turn recording (23 events, 2 steps, 1 bash tool call), validates cargo-independently via mechanical Python ports of the u028c sessionStats and u090b tokenUsage folds, and cross-validates the canonical acceptance values by executing the REAL TypeScript oracle folds through the oracle checkout's tsx — exact three-way agreement (llmMs 2400, toolMs 420, ttftMs 700/2 steps, decodeMs 1700/115 tokens, 68 tok/s, cache-hit 48.0%, prompt-side 5861). Verifier is non-vacuous (tamper test exits 1 with 3 mismatches) and fixture rebuilds are byte-identical. A Rust real-crate execution plane (src/main.rs folding through dsh-session-session-stats and dsh-llm-token-meter with dsh-core EventEnvelope decode) ships for disk-capable lanes; it is statically API-reviewed but cargo-unexecuted here because the shared VM disk hit 100%. No conversion defects found in the Rust folds — static line-by-line comparison plus oracle dynamic agreement are positive fidelity evidence. Screenshot acceptance is documented as launch-blocked: dsh-gpui has no keyless fixture-replay/open-session path at base 35e0732f; exact blocker evidence and integration options are in the README.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/live-session-fixture-harness",
+  "status": "pass",
+  "defects_confirmed": [
+    "Oracle snapshot fixtures strip envelope seq/time (normalization fixed points per snapshots/AGENTS.md): verified in snapshots/session/bash-tool-turn/session.v4.jsonl and both-mode-turn/session.v4.jsonl — event lines carry only type+data, so the durable EventEnvelope (rust/crates/core/src/events.rs:88) cannot even deserialize them and all wall-clock folds are impossible as committed",
+    "Normalized oracle fixtures are degenerate for first-token/decode acceptance: both-mode-turn streams contain only block-start/block-end/usage/finish records, so assistantStreamFirstTokenTime never matches (ttftSteps=0, decodeMs=0); packed runs exist only in some scenarios — fixture choice and re-anchored timing lattice required",
+    "Screenshot acceptance launch-blocked at base 35e0732f: rust/apps/dsh-gpui has no keyless/offline fixture-replay or seed path (no fixture/replay/keyless matches in rust/apps/dsh-gpui/src); sessions arrive via host-connected ClientSessions with onboarding API-key gates — documented with integration options in harness README",
+    "Shared VM disk hit 100% during worktree creation (No space left on device); sibling lanes hold 9.3Gi of active cargo targets in /tmp — cargo plane validation not executable on this VM"
+  ],
+  "fixes_made": [
+    "NEW rust/migration/validation/live-session-fixture-harness/tools/build_fixture.py — deterministic oracle-to-fixture generator: token resolution, documented timing lattice (model wall 1200ms, tool wall 420ms, ttft 350ms/step), piecewise-linear two-segment stream re-anchoring preserving packed-run dt structure; rebuild byte-identical",
+    "NEW tools/fixture_folds.py — mechanical Python ports of sessionStats fold (u028c/projection.ts), assistantStreamFirstTokenTime/isTokenDelta/runFirstTokenTime (u085a/assistant-stream.ts), tokenUsage fold (usage_projection.rs) with source citations",
+    "NEW tools/verify_fixture.py — keyless verifier emitting machine-readable verdicts: sessionStats/tokenUsage wire views, StatsPills derived figures, per-step/per-turn elapsed readings, transcript digest with sha256 content digests; proven non-vacuous by tamper test",
+    "NEW tools/oracle_session_stats_driver.mts + oracle_token_usage_driver.mts — execute the REAL TypeScript oracle folds against the fixture through the oracle checkout's tsx; both outputs exactly equal canonical expected values",
+    "NEW src/main.rs + Cargo.toml — Rust real-crate execution plane folding the fixture through dsh-session-session-stats u028c and dsh-llm-token-meter u090b with dsh-core EventEnvelope durable decode, diffing against the same canonical expected.json",
+    "NEW fixtures/bash-tool-turn.session.v4.fixture.jsonl + expected.json + build-report.json — canonical timed fixture and acceptance values",
+    "NEW README.md — exact commands and consumption contract for transcript/StatsPills/elapsed/memory/screenshot lanes, screenshot launch-blocking evidence"
+  ],
+  "branch": "vm3rem9/live-session-fixture-harness",
+  "commit": "aaaccd28",
+  "validation": [
+    "python3 tools/verify_fixture.py fixtures/bash-tool-turn.session.v4.fixture.jsonl fixtures/bash-tool-turn.expected.json -> exit 0, {\"status\":\"pass\",\"mismatches\":0} (evidence: artifact verify-verdict.json, verify-stdout.json)",
+    "Non-vacuity: +999ms tamper on one envelope time -> exit 1, 3 mismatches (toolMs, elapsed, transcript)",
+    "Determinism: fixture rebuild byte-identical across runs",
+    "Oracle cross-check sessionStats: ./node_modules/.bin/tsx tools/oracle_session_stats_driver.mts <fixture> in /Users/devin/repos/deepseek-harness -> {\"turns\":1,\"steps\":2,\"llmMs\":2400,\"toolMs\":420,\"ttftMs\":700,\"ttftSteps\":2,\"decodeMs\":1700,\"decodeTokens\":115} == expected.json exactly",
+    "Oracle cross-check tokenUsage: ./node_modules/.bin/tsx tools/oracle_token_usage_driver.mts <fixture> -> {\"uncachedInputTokens\":3045,\"outputTokens\":115,\"cacheReadTokens\":2816,\"cacheWriteTokens\":0} == expected.json exactly",
+    "Static fold-fidelity comparison: rust/crates/session/session-stats/src/units/u028c/mod.rs vs packages/session/session-stats/src/projection.ts — same semantics incl. step/end counting authority, Object.is/equality gating, own-key callId matching; u085a assistant_stream.rs first-token logic matches assistant-stream.ts lines 249-340",
+    "Static API review of src/main.rs against rust/crates/core/src/lib.rs:18 (SessionSeq.get), events.rs:88-112 (EventEnvelope), token-meter u090b re-exports, u028c definition methods"
+  ],
+  "blockers": [
+    "Rust cargo plane not executed on this VM: disk 100%/2.8Gi free with sibling lanes actively building in /tmp (9.3Gi of live targets); dsh-llm-llm closure needs ~1.5-2.5Gi. Exact command documented in README and commands-and-evidence.md for a disk-capable lane: cargo run --manifest-path rust/migration/validation/live-session-fixture-harness/Cargo.toml -- fixtures/bash-tool-turn.session.v4.fixture.jsonl fixtures/bash-tool-turn.expected.json --json",
+    "Screenshot acceptance requires integration work outside this lane: either seeding the Rust host durable session store with the fixture JSONL or a Rust replay profile paralleling oracle test:snapshot; neither exists at base 35e0732f",
+    "Worktree is sparse (rust/migration/validation only) because full checkout hit No space left on device; this does not affect the committed artifacts but other lanes should not expect a full tree at /Users/devin/dsh9-lane-live-session-fixture-harness"
+  ]
+}

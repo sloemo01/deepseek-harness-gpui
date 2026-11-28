@@ -1,0 +1,66 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract",
+  "commit": "9ffb33572767832c79f0d0494a4a633043b00987",
+  "files": [
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/baseline-csp-repro.html",
+      "bytes": 448502,
+      "sha256": "f91704b556947fbb705ab92694af02eb4ddb1833edca465225b8434a643c7b5d"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/baseline-csp-repro.png",
+      "bytes": 14605,
+      "sha256": "27d7dd15cc5b1c8f1ccc10c173af3cbe9400761743c30a9dd8237e6b9894584d"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/cargo-check.log",
+      "bytes": 6569,
+      "sha256": "77c0adfa6ab90bfaf6d1225e8323f0a0b50fece6eee80d50f3a66d85ea30fbed"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/csp-browser-probe.json",
+      "bytes": 1403,
+      "sha256": "9f078f35d532e45a251af81f670c7d098c2dd25359744f2e5c5dac5fa74f7c8f"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/fixed-csp.html",
+      "bytes": 732,
+      "sha256": "9bc5a42a1e4f25a0bc20d0ca33a23584c022daa4a8685ce43eac30f0a105c226"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/fixed-csp.png",
+      "bytes": 16197,
+      "sha256": "36ce199f5b4ab781162fc33926a7e33c8ba7f33f2e9580338f67a38a0dc4aadf"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/lane-report.json",
+      "bytes": 7381,
+      "sha256": "2f6f5467c63c76eaa660cf913cdc75f8aeb14f4b050e478bd1f0314142f742dc"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/probe-csp.cjs",
+      "bytes": 4197,
+      "sha256": "53eae4101ab42c4fa52c2313bf9903f22974c805fe49daf378f83fe0b33ee69b"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/probe.log",
+      "bytes": 1404,
+      "sha256": "98301b8ed03a60ca89886bcc3cfdc0fbe5491ddb251ddbc1558df294f91fa851"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/rustfmt.log",
+      "bytes": 193,
+      "sha256": "98538d60bd023228187b8851883aabbb7dec07d394c277ef067e9e51969122e2"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/shell-fixed.css",
+      "bytes": 449250,
+      "sha256": "b3fc47a3b76f00f59a04851e8717421b57844d21b6ac54119bbe550337c2645c"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-csp-inline-style-contract/static-validation.log",
+      "bytes": 662,
+      "sha256": "cabcdd20a9ca5f0ad78ebb9fed4d71b2b9ee7e564d9659834ea1a743f027230b"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+36271f1a (HEAD -> vm3rem9/webui-runtime-visual-proof) Fix browser shell CSP and root mounting
+ rust/apps/web/src/bin/dsh-web-build.rs          |  2 +-
+ rust/crates/client/web/src/browser_app.rs       | 42 ++++++++++++-------------
+ rust/crates/client/web/src/browser_shell.css    | 24 ++++++++++++++
+ rust/crates/client/web/src/webclient/styling.rs | 16 ++++++++++
+ 4 files changed, 62 insertions(+), 22 deletions(-)

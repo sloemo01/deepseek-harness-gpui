@@ -1,0 +1,30 @@
+{
+  "url": "ws://127.0.0.1:53253/api/remote.mux",
+  "handshake": "HTTP/1.1 101 Switching Protocols",
+  "messages": [
+    {
+      "type": "item",
+      "streamId": "lane-workspace-follow",
+      "value": {
+        "type": "baseline",
+        "value": {
+          "items": [
+            {
+              "workspaceId": "54d3f70f-8dea-471d-ba83-f7c9186d2242",
+              "path": "/Users/devin",
+              "title": "devin",
+              "sessionIds": [
+                "f765fab9-636c-43c7-9559-c7b364fc1b56"
+              ],
+              "createdAt": "2026-11-28T13:04:41.275Z",
+              "updatedAt": "2026-11-28T13:04:41.326Z"
+            }
+          ],
+          "archivedSessionIds": [],
+          "pinnedSessionIds": []
+        }
+      }
+    }
+  ],
+  "error": null
+}

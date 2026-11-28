@@ -1,0 +1,50 @@
+{
+  "schema": "dsh.transcript-stats-elapsed-parity.mismatch-notes.v1",
+  "commit": "7c9d164297",
+  "defects_fixed": [
+    {
+      "id": "stats-nested-tool-wall-double-count",
+      "severity": "behavioral data mismatch",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/StatsPills.tsx:53-77",
+      "rust_before": "/Users/devin/dsh-main-35e0/rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:126-142 and 195-205",
+      "rust_after": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:126-138 and 194-201",
+      "mismatch": "Rust conversation/browser fallback recursively added nested sub_calls wall time; oracle deriveStats consumes only legacy tool-result nodes and never unfolds subCalls. Fixture root 3000ms + nested child 500ms displayed 3500ms in Rust but 3000ms in oracle.",
+      "fix": "Count only the root settled call/result pair in both fallback folds and update regression expectations to 3000ms/1500ms root-only totals."
+    },
+    {
+      "id": "stats-context-escape-document-scope",
+      "severity": "UI dismissal behavior mismatch",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/stat-dialog.ts:32-50; /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:76-84",
+      "rust_before": "/Users/devin/dsh-main-35e0/rust/apps/dsh-gpui/src/main.rs:6102-6112 plus unused close_stats_popover_on_escape at 4482-4490",
+      "rust_after": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/apps/dsh-gpui/src/main.rs:6102-6120",
+      "mismatch": "Oracle closes StatsPills dialogs and ContextMeter panel on document-scope Escape regardless of focus. Rust had trigger-local Escape handling and an unused stats close helper, so moving focus away could leave panels open.",
+      "fix": "Root shell Escape handler now invokes the existing stats close helper and closes an open context meter panel."
+    }
+  ],
+  "verified_no_mismatch": [
+    "stats oracle deriveStats treats nested subCalls as presentation-only",
+    "nested tool repro fixture matches oracle total after fix",
+    "stats compact duration rounding is mechanically equivalent",
+    "stats billed input uses all three disjoint prompt buckets",
+    "context occupancy prefers projected tokens, falls back to provider pressure, rounds and caps at 100",
+    "context composition segments use proportional rows with zero-total/plain fallback",
+    "context panel closes when capacity disappears and does not sticky-reopen",
+    "token usage retry-started cancels only the matching in-flight step sample",
+    "token usage repeated equal buckets do not republish or double count",
+    "context pressure projects compaction by replacing sampled surface tokens",
+    "sessionStats counts only top-level tool/call pairs and discards pending calls at turn end",
+    "completed/max-tokens elapsed footer uses one-second minimum and exact duration",
+    "stopped and failed elapsed labels match oracle reason semantics",
+    "running elapsed label uses one-second minimum and floor-to-whole-second units"
+  ],
+  "remaining_visual_gap": "No GPUI screenshot/recording because full shell compile/launch is blocked by shared VM disk constraints; exact evidence is recorded in validation-summary.json and focused-validation.log.",
+  "residual_out_of_scope_observations": [
+    {
+      "id": "running-clock-connection-pause-transport-state-missing",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/RunningStatus.tsx:10-35 and /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatFlow.tsx:34,96",
+      "rust": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/client/ui-chat/src/units/u126a/running.rs:16-25 and /Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/apps/dsh-gpui/src/main.rs:11997-12001",
+      "observation": "Oracle RunningStatus freezes its clock while connection state is connecting/disconnected. The pure Rust running label formatter has no paused input, and the shell currently recomputes Utc::now at render time. Implementing exact freeze semantics requires exposing live session/control connection state and retaining a frozen clock value; that is transport/runtime integration beyond the isolated projection/render fixes landed in this lane.",
+      "lane_disposition": "not fixed here; recorded for orchestrator rather than silently dropping it"
+    }
+  ]
+}

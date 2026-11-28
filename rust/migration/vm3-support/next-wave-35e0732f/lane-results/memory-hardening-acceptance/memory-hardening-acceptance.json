@@ -1,0 +1,148 @@
+{
+  "schema": "memory-hardening-acceptance/v1",
+  "lane": "memory-hardening-acceptance",
+  "central": {
+    "path": "/Users/devin/dsh-main-35e0",
+    "commit": "35e0732f798433ab78dca08c0698d51e4ce99731"
+  },
+  "oracle": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "role": "read-only TypeScript/React oracle"
+  },
+  "branch": {
+    "name": "vm3rem9/memory-hardening-acceptance",
+    "worktree": "/Users/devin/dsh9-lane-memory-hardening-acceptance",
+    "commit": "be24e8f35ccc769606d39fd6a72f5aae44933bda"
+  },
+  "rss_measurement": {
+    "subject": "current central 35e0732f debug binaries, isolated state, oracle runtime root, no user input",
+    "binary": "/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh-gpui (deleted after measurement per lane constraint)",
+    "host_binary": "/tmp/dsh9-memory-hardening-acceptance-target/debug/dsh (deleted after measurement per lane constraint)",
+    "runtime_root": "/Users/devin/repos/deepseek-harness",
+    "platform": "darwin-arm64",
+    "duration_ms": 20000,
+    "first_sample_total_mib": 0.203,
+    "launch_2s_total_mib": 89.688,
+    "idle_10s_total_mib": 112.203,
+    "final_20s_total_mib": 130.906,
+    "final_processes": [
+      {
+        "name": "dsh-gpui",
+        "rss_mib": 96.906,
+        "pid": 61369,
+        "pgid": 61369
+      },
+      {
+        "name": "dsh",
+        "rss_mib": 34.0,
+        "pid": 61568,
+        "pgid": 61568
+      }
+    ],
+    "peak_total_mib": 160.329,
+    "peak_processes": [
+      {
+        "name": "dsh-gpui",
+        "rss_mib": 89.219,
+        "pid": 61369,
+        "pgid": 61369
+      },
+      {
+        "name": "dsh",
+        "rss_mib": 27.344,
+        "pid": 61568,
+        "pgid": 61568
+      },
+      {
+        "name": "(node)",
+        "rss_mib": 43.766,
+        "pid": 62427,
+        "pgid": 61568
+      }
+    ],
+    "peak_note": "The only sampled node process appeared in one 100 ms sample at elapsed 11362.508 ms and was gone by later samples; honest process-tree peak is therefore 160.329 MiB even though the final two-process composition is 130.906 MiB.",
+    "artifacts": {
+      "jsonl": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/memory-hardening-acceptance/evidence/desktop-rss-oracle-runtime.jsonl",
+      "stderr": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/memory-hardening-acceptance/evidence/desktop-rss-oracle-runtime.stderr.log",
+      "stdout": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/memory-hardening-acceptance/evidence/desktop-rss-oracle-runtime.stdout.log"
+    }
+  },
+  "defects_confirmed": [
+    {
+      "id": "control-stream-registration",
+      "central": "rust/crates/api/session-controller/src/units/u002/control.rs:30-56,106-109",
+      "evidence": "senders stayed registered until an unrelated broadcast observed send failure"
+    },
+    {
+      "id": "listener-buffer-drop",
+      "central": "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+      "oracle": "packages/api/session-controller/src/history/listener.ts:176-260 and web/controller.ts:35 use Disposable/using cleanup; Rust had no Drop equivalent"
+    },
+    {
+      "id": "projection-listener-arc-cycle",
+      "central": "rust/crates/api/session-controller/src/units/u003/manager.rs:392-420",
+      "evidence": "ProjectionInner -> listener Arc -> closure -> ProjectionValueStore clone -> ProjectionInner; removal/dispose dropped unsubscribe closures without invoking them"
+    },
+    {
+      "id": "host-owner-abandonment",
+      "central": "rust/crates/host/src/supervisor.rs:194-269",
+      "evidence": "kill_on_drop(true) could not fire because Child ownership moved into the detached monitor task; dropping HostProcess did not signal the child"
+    },
+    {
+      "id": "backend-ui-dependency-topology",
+      "central": "rust/crates/experimental/timeline/Cargo.toml:8-16 plus rust/crates/session/session-projection/Cargo.toml:13",
+      "evidence": "cargo tree --locked -p dsh-session-session-projection -e normal | grep -c gpui = 15 on central"
+    }
+  ],
+  "fixes_made": [
+    {
+      "id": "control-stream-registration",
+      "files": [
+        "rust/crates/api/session-controller/src/units/u002/control.rs:32-80,96-122,174-224"
+      ]
+    },
+    {
+      "id": "listener-buffer-drop",
+      "files": [
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs:306-313,405-438"
+      ]
+    },
+    {
+      "id": "projection-listener-arc-cycle",
+      "files": [
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:361-438,848-854,1246-1397",
+        "rust/crates/api/session-controller/src/units/u003/projections.rs:87-99"
+      ]
+    },
+    {
+      "id": "host-owner-abandonment",
+      "files": [
+        "rust/crates/host/src/supervisor.rs:468-477,1141-1184"
+      ]
+    },
+    {
+      "id": "backend-ui-dependency-topology",
+      "files": [
+        "rust/crates/experimental/timeline/Cargo.toml:8-20",
+        "rust/crates/experimental/timeline/src/units/mod.rs:1-11",
+        "rust/crates/experimental/timeline/src/units/u053b/mod.rs:43-45",
+        "rust/crates/session/session-projection/Cargo.toml:13"
+      ]
+    }
+  ],
+  "validation": {
+    "new_memory_tests": "PASS 6/6; evidence/cargo-test-new-memory-tests.log exit 0",
+    "host_drop_test": "PASS 1/1; evidence/cargo-test-host-drop.log",
+    "session_controller_full": "51 passed, 2 failed pre-existing baseline projection-publication assertions; evidence/cargo-test-session-controller-final.log exit 101",
+    "timeline_no_ui_check": "PASS; evidence/cargo-check-timeline-no-ui.log",
+    "topology": "central gpui count 15; branch gpui count 0; evidence/gpui-count-*.txt",
+    "rustfmt": "rustfmt --edition 2024 applied to all changed Rust sources; git diff --check passed before commit",
+    "target_cleanup": "/tmp/dsh9-memory-hardening-acceptance-target removed after validation"
+  },
+  "known_unfixed": [
+    "MutableSessionEventSource::append remains intrinsically unbounded while a session is actively retained (rust/crates/api/session-controller/src/units/u003/events.rs); correcting it requires cross-plane session eviction/paging design, not an isolated lifecycle fix.",
+    "TypeScript oracle intentionally buffers older released records in memory for client-side paging (packages/api/session-controller/src/client/transport.ts:140-215); Rust mirrors that behavior. It is a cache-retention risk, but changing it would diverge from mechanical oracle semantics.",
+    "Two projection-publication baseline tests fail identically before/after this lane and are documented as unrelated pre-existing central failures.",
+    "The one-sample transient node bridge pushes honest peak RSS to 160.329 MiB. Final steady composition is below 150 MiB, but peak composition is not."
+  ]
+}

@@ -1,0 +1,27 @@
+Visual screenshot/recording status
+==================================
+
+No new GPUI screenshot or recording is included because the shared VM could not link the test/debug object graph within available disk. The focused typecheck did complete before link-oriented test compilation exhausted disk.
+
+Successful focused validation:
+  cd /Users/devin/dsh9-lane-transcript-visual-residual/rust && CARGO_TARGET_DIR=/tmp/dsh9-transcript-visual-residual-target cargo check -p dsh-client-ui-chat
+  Result: exit 0; see cargo-check.log ("Finished `dev` profile ... in 4.83s").
+
+Launch-blocking evidence:
+  cd /Users/devin/dsh9-lane-transcript-visual-residual/rust && CARGO_TARGET_DIR=/tmp/dsh9-transcript-visual-residual-target cargo test -p dsh-client-ui-chat running_label --lib
+  Result: dependency object compilation failed before tests could link/run; see cargo-test-launch-blocked.log.
+  Exact recurring errors include:
+    rustc-LLVM ERROR: IO failure on output stream: No space left on device
+    error: failed to build archive at `/tmp/dsh9-transcript-visual-residual-target/debug/deps/libpxfm-a9a73106e3786c7d.rlib`: No space left on device (os error 28)
+    error: could not write output to ... blade_graphics ... No space left on device
+
+Required cleanup evidence:
+  rm -rf /tmp/dsh9-transcript-visual-residual-target
+  test ! -e /tmp/dsh9-transcript-visual-residual-target -> target-deleted
+
+Oracle/Rust paths used for static visual comparison:
+  Oracle checkout: /Users/devin/repos/deepseek-harness
+  Rust worktree: /Users/devin/dsh9-lane-transcript-visual-residual
+  Base commit: 35e0732f798433ab78dca08c0698d51e4ce99731
+  Fixed commit: 2e7eb667a9355ac60c076c1c103e13e99131234c
+  Viewport: not applicable; no runtime visual launch was possible. Static evidence compares the oracle CSS/React constants and TS2RUST JSX conversion map rather than a screenshot.

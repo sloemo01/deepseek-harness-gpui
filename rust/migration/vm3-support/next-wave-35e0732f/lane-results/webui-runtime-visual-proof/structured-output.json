@@ -1,0 +1,39 @@
+{
+  "summary": "Verified the Rust browser WebUI runtime against the TypeScript/React oracle and fixed two concrete isolated frontend/runtime defects in local lane commit 36271f1ab336ee2bc9955d1dd11acdb2b6caf46c: CSP-blocked inline shell CSS/inline style geometry, and mounting the Leptos app to body below the oracle-owned full-height #root so the first viewport was blank. Rebuilt the WASM client, packaged the dist, launched the real Rust host, and captured final browser evidence at 1440x900: .af-frame/.sb-root are now at y=0, the hero/composer render, workspace/model/preset/permission menus open, unary APIs respond, /api/remote.mux delivered a workspace baseline, and there were zero console entries, zero exceptions, and zero network failures in the final CDP probe. Remaining transcript/settings/terminal/files/directory-picker gaps are documented as backend/plugin-composition or follow-up gaps rather than hidden.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/webui-runtime-visual-proof",
+  "status": "fixes-committed-and-runtime-validated; backend-composition-gaps-remain",
+  "defects_confirmed": [
+    "WEBUI-RT-001: rust/crates/client/web/src/browser_app.rs baseline line 18 embedded browser_shell.css as const STYLE and line 1416 injected <style>{STYLE}</style>; baseline lines 67, 1143-1162, 1220-1247, 1418-1429, and 1454 used inline style attributes. This conflicts with rust/apps/web/src/webhost/security.rs lines 17-20 where CSP is script-src 'self' 'wasm-unsafe-eval' and style-src 'self'.",
+    "WEBUI-RT-002: baseline rust/crates/client/web/src/browser_app.rs line 1462 used leptos::mount::mount_to_body(BrowserApp), while oracle /Users/devin/repos/deepseek-harness/apps/web/src/main.ts lines 18-20 mounts into document.getElementById('root') from apps/web/index.html. The existing empty full-height #root pushed the Rust app below the viewport; repro-root-mount-probe.json reports .af-frame y=900 and repro-root-mount-shell-blank.png is blank.",
+    "Workspace directory-picker surface is not product-equivalent: clicking Add workspace issued /api/directoryPicker/list but no .dp-dialog appeared in final-runtime-probe.json. Backend composition for directoryPicker/list is absent, and the Rust dialog currently renders only after a successful listing; oracle DirectoryBrowser.tsx owns loading/error state and renders role=alert errors. This was documented as a remaining defect/follow-up rather than fixed in this lane."
+  ],
+  "fixes_made": [
+    "rust/crates/client/web/src/browser_app.rs: removed the runtime <style> injection and all inline style/style=move geometry, replacing it with CSS classes and data-attribute-driven layout.",
+    "rust/crates/client/web/src/browser_shell.css lines 5929-5951: added CSP-safe external-layout adapters preserving oracle geometry for status dots, menu anchors/menu positions, sidebar grid columns, and conversation width.",
+    "rust/crates/client/web/src/webclient/styling.rs lines 96-115: registered browser_shell.css as BROWSER_SHELL_STYLESHEET and added it to REQUIRED_STYLESHEETS; rust/apps/web/src/bin/dsh-web-build.rs line 502 now expects 13 stylesheets.",
+    "rust/crates/client/web/src/webclient/styling.rs lines 203-210: added a regression test source assertion forbidding <style, inline style attributes, style=move, and mount_to_body in browser_app.rs.",
+    "rust/crates/client/web/src/browser_app.rs lines 1454-1462: browser startup now finds #root and uses leptos::mount::mount_to(root, BrowserApp).forget(), matching the oracle mount contract."
+  ],
+  "branch": "vm3rem9/webui-runtime-visual-proof",
+  "commit": "36271f1ab336ee2bc9955d1dd11acdb2b6caf46c",
+  "validation": [
+    "PASS: CARGO_TARGET_DIR=/tmp/dsh9-webui-runtime-visual-proof-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_INCREMENTAL=0 cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features --offline; evidence final-cargo-check-wasm.log.",
+    "PASS: cargo test -p dsh-app-web --bin dsh-web-build --offline; 2/2 tests passed including stylesheet contract and artifact CSS tests; evidence cargo-test-web-build.log.",
+    "PASS: rustfmt --edition 2024 --check on browser_app.rs, webclient/styling.rs, and dsh-web-build.rs; rustfmt-check.log is empty.",
+    "PASS: node cdp_capture.mjs <final Rust host> final-runtime captured final-runtime-shell.png, workspace/model/preset/permission menu screenshots, workspace-picker screenshot, prompt-attempt screenshot, and final-runtime-probe.json at viewport 1440x900 deviceScaleFactor 1. Final probe: .af-frame x=0 y=0 width=1440 height=900, styleTags=0, inlineStyledElements=0, consoleEntries=[], exceptions=0, failures=[].",
+    "PASS: final visual shell evidence final-runtime-shell.png renders sidebar, workspace/session rows, Into the Unknown hero, composer, preset/permission/model controls; final-runtime-prompt-attempt.png shows the explicit session/agent-unavailable failure banner.",
+    "PASS: unary API network evidence in final-runtime-probe.json includes HTTP 200 envelope responses for workspace/initializeDefault, session/list, session/create, settings/describe, session/modelCatalog, permissionPresets/catalog, agentPresets/list, directoryPicker/list, and session/prompt; application-level failures remain inside envelopes where composition is missing.",
+    "PASS: /api/remote.mux probe websocket-workspace-follow.json received HTTP/1.1 101 Switching Protocols and an item frame containing type=baseline workspace data with /Users/devin, sessionIds, archivedSessionIds, and pinnedSessionIds.",
+    "PASS: git diff --check passed before commit; worktree is clean after commit. Commit evidence is git-commit.log, commit-show.txt, and lane-commit.patch.",
+    "FAIL/BLOCKED unrelated focused test: cargo test -p dsh-client-web webclient::styling::tests --lib --offline cannot compile the existing lib test target because static_shell.rs test fixtures are missing WorkspaceRecord.session_ids and SidebarBaseline.archived_session_ids/pinned_session_ids; evidence cargo-test-styling.log. This pre-existing test-target breakage is outside the isolated browser runtime fix.",
+    "CLEANUP PASS: /tmp/dsh9-webui-runtime-visual-proof-target (7.2G before deletion), /tmp/dsh9-webui-fixed-dist, temporary state directories, Chrome profile, wasm-bindgen scratch binary, and clone seed were deleted. Host was stopped. Cleanup details are recorded in runtime-validation.json."
+  ],
+  "blockers": [
+    "Transcript execution remains blocked by declared backend composition: session/prompt visibly reports 'no production agent-loop/model adapter is composed for browser prompt execution yet'; transcriptRows=0. This is owned by backend composition, not duplicated here.",
+    "Settings surface is absent in the running shell: .sb-settingsArea height=0 and visibleCopy.settings=false in final-runtime-probe.json.",
+    "Terminal/files/right-panel surfaces are absent: .af-rightbarCol width=0 and visibleCopy.terminal/files=false in final-runtime-probe.json.",
+    "Workspace directory picker remains nonfunctional end-to-end because directoryPicker/list is not composed in the backend and the Rust dialog does not open before a successful listing; documented as a concrete follow-up defect rather than silently ignored.",
+    "The default workspace label is devin because backend workspace state derives title/path from /Users/devin; oracle Default workspace semantics remain a backend/workspace composition mismatch.",
+    "Environmental caveat: shared disk pressure required deleting large temporary cargo targets. A sibling memory-hardening target was removed while no process was visible, but a memory-hardening cargo process later appeared; that sibling lane should verify its own build state. This lane's own target was fully deleted only after validation and commit."
+  ]
+}

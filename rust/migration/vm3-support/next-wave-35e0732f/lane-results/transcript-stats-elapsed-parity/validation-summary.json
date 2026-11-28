@@ -1,0 +1,81 @@
+{
+  "schema": "dsh.transcript-stats-elapsed-parity.validation-summary.v1",
+  "branch": "vm3rem9/transcript-stats-elapsed-parity",
+  "commit": "7c9d164297",
+  "baseline_commit": "35e0732f",
+  "oracle_commit": "4b399c39a6",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/transcript-stats-elapsed-parity",
+  "commands": [
+    {
+      "command": "python3 validate_static_parity.py",
+      "cwd": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-35e0732f/lane-results/transcript-stats-elapsed-parity",
+      "result": "pass: 18/18 source-mechanical oracle/Rust parity checks",
+      "log": "static-parity-report.json"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+      "cwd": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust",
+      "result": "pass",
+      "log": "focused-validation.log"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs",
+      "cwd": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity",
+      "result": "pass",
+      "log": "stdout captured during lane execution"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh9-transcript-stats-elapsed-parity-target cargo test -p dsh-client-ui-chat units::u115a::stats_pills::tests --lib --offline",
+      "cwd": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust",
+      "result": "pass: 6 passed, 0 failed",
+      "log": "focused-validation.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh9-transcript-stats-elapsed-parity-target cargo test -p dsh-client-ui-chat turn_process_view::tests --lib --offline",
+      "cwd": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust",
+      "result": "pass: 9 passed, 0 failed",
+      "log": "focused-validation.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh9-transcript-stats-elapsed-parity-target cargo test -p dsh-client-ui-chat running::tests --lib --offline",
+      "cwd": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust",
+      "result": "pass: 1 passed, 0 failed",
+      "log": "focused-validation.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh9-transcript-stats-elapsed-parity-target cargo test -p dsh-llm-token-meter --lib --offline",
+      "cwd": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust",
+      "result": "pass: 69 passed, 0 failed",
+      "log": "projection-validation.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh9-transcript-stats-elapsed-parity-target cargo test -p dsh-session-session-stats --lib --offline",
+      "cwd": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust",
+      "result": "pass: 15 passed, 0 failed",
+      "log": "projection-validation.log"
+    },
+    {
+      "command": "./node_modules/.bin/vitest run packages/client/ui-chat/tests/chat-stats.client.spec.tsx packages/client/ui-conversation/tests/context-meter.client.spec.tsx --no-coverage",
+      "cwd": "/Users/devin/repos/deepseek-harness",
+      "result": "pass: 2 files, 54 tests",
+      "log": "oracle-validation.log"
+    }
+  ],
+  "cargo_target_cleanup": {
+    "path": "/tmp/dsh9-transcript-stats-elapsed-parity-target",
+    "deleted": true
+  },
+  "visual_capture": {
+    "screenshots": [],
+    "recordings": [],
+    "viewport_css_px": null,
+    "oracle_path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/StatsPills.tsx; /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+    "rust_path": "/Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs; /Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs; /Users/devin/dsh9-lane-transcript-stats-elapsed-parity/rust/apps/dsh-gpui/src/main.rs",
+    "launch_blocking_evidence": "Full GPUI compile/launch was not a focused validation option on the shared VM: initial cargo attempts failed with ENOSPC while only about 602 MiB was free (see focused-validation.log). The lane therefore uses oracle Vitest UI tests, focused Rust unit tests, and exact source-mechanical parity evidence instead."
+  },
+  "notes": [
+    "The first broad cargo retry for context/session crates hit ENOSPC; after deleting the temporary target and rerunning only projection crates, token-meter and session-stats passed. The failed first attempt remains in focused-validation.log as environment evidence.",
+    "No oracle or canonical checkout was edited. No push or PR was performed.",
+    "Residual noted in mismatch-notes.json: exact oracle paused running-clock behavior needs live session/control connection state and a frozen clock value; no such state is currently exposed to the GPUI transcript row projection."
+  ]
+}

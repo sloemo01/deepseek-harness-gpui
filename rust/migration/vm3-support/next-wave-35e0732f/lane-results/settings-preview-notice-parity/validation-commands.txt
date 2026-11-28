@@ -1,0 +1,6 @@
+rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_settings.rs
+rustfmt_exit=0
+git diff HEAD~1..HEAD --check
+diffcheck_exit=0
+welcome references in production main
+none_exit=1

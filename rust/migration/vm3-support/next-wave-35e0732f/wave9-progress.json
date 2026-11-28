@@ -1,0 +1,163 @@
+{
+  "schema": "dsh.wave9.progress.v1",
+  "baseline": "35e0732f79",
+  "generatedAt": "2026-11-28T13:21:36.963277Z",
+  "lanes": [
+    {
+      "lane": "memory-hardening-acceptance",
+      "branch": "vm3rem9/memory-hardening-acceptance",
+      "head": "be24e8f35ccc769606d39fd6a72f5aae44933bda",
+      "changedFiles": [
+        "rust/crates/api/session-controller/src/units/u002/control.rs",
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs",
+        "rust/crates/api/session-controller/src/units/u003/projections.rs",
+        "rust/crates/experimental/timeline/Cargo.toml",
+        "rust/crates/experimental/timeline/src/units/mod.rs",
+        "rust/crates/experimental/timeline/src/units/u053b/mod.rs",
+        "rust/crates/host/src/supervisor.rs",
+        "rust/crates/session/session-projection/Cargo.toml"
+      ],
+      "validationStatus": "validated-focused-with-known-pre-existing-session-controller-failures",
+      "evidenceHeadline": [
+        "{'new_memory_tests': 'PASS 6/6; evidence/cargo-test-new-memory-tests.log exit 0', 'host_drop_test': 'PASS 1/1; evidence/cargo-test-host-drop.log', 'session_controller_full': '51 passed, 2 failed pre-existing baseline projection-publication assertions; evidence/cargo-test-session-controller-final.log exit 101', 'timeline_no_ui_check': 'PASS; evidence/cargo-check-timeline-no-ui.log', 'topology': 'central gpui count 15; branch gpui count 0; evidence/gpui-count-*.txt', 'rustfmt': 'rustfmt --edition 2024 applied to all changed Rust sources; git diff --check passed before commit', 'target_cleanup': '/tmp/dsh9-memory-hardening-acceptance-target removed after validation'}"
+      ]
+    },
+    {
+      "lane": "settings-preview-notice-parity",
+      "branch": "vm3rem9/settings-preview-notice-parity",
+      "head": "101371a926bcdb3b53fa5c94e7040660e0ab791d",
+      "changedFiles": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/apps/dsh-gpui/src/models_settings.rs"
+      ],
+      "validationStatus": "validated-static-no-runtime-cargo-build",
+      "evidenceHeadline": [
+        "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_settings.rs => exit 0",
+        "git diff HEAD~1..HEAD --check => exit 0",
+        "python static-validation.json generation => overall pass, 8/8 checks"
+      ]
+    },
+    {
+      "lane": "transcript-stats-elapsed-parity",
+      "branch": "vm3rem9/transcript-stats-elapsed-parity",
+      "head": "7c9d164297b225599d06147c156a8d00994881dd",
+      "changedFiles": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs"
+      ],
+      "validationStatus": "validated-static-and-focused-tests",
+      "evidenceHeadline": []
+    },
+    {
+      "lane": "transcript-visual-residual",
+      "branch": "vm3rem9/transcript-visual-residual",
+      "head": "2e7eb667a9355ac60c076c1c103e13e99131234c",
+      "changedFiles": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs"
+      ],
+      "validationStatus": "validated-static-focused-cargo-check-runtime-blocked-by-disk",
+      "evidenceHeadline": [
+        {
+          "command": "rustfmt --edition 2024 --check <three changed Rust files>",
+          "result": "pass"
+        },
+        {
+          "command": "git diff --check HEAD^ HEAD",
+          "result": "pass"
+        },
+        {
+          "command": "python static-parity extraction (static-parity-check.json)",
+          "result": "pass: 33/33 oracle/Rust evidence checks"
+        }
+      ]
+    },
+    {
+      "lane": "webui-csp-inline-style-contract",
+      "branch": "vm3rem9/webui-csp-inline-style-contract",
+      "head": "9ffb33572767832c79f0d0494a4a633043b00987",
+      "changedFiles": [
+        "rust/apps/web/src/bin/dsh-web-build.rs",
+        "rust/crates/client/web/src/browser_app.rs",
+        "rust/crates/client/web/src/browser_shell.css",
+        "rust/crates/client/web/src/webclient/styling.rs"
+      ],
+      "validationStatus": "validated-focused-browser-proof",
+      "evidenceHeadline": [
+        "{'static_log': 'static-validation.log', 'commands': ['git diff --check', 'rustfmt --edition 2024 --emit stdout rust/crates/client/web/src/browser_app.rs', 'rustfmt --edition 2024 --emit stdout rust/crates/client/web/src/webclient/styling.rs', 'rustfmt --edition 2024 --emit stdout rust/apps/web/src/bin/dsh-web-build.rs', 'grep counts confirming zero style= attributes, zero <style tags, and zero include_str!(\"browser_shell.css\") in browser_app.rs', 'node probe-csp.cjs under Google Chrome/Playwright at viewport 1280x800', 'CARGO_TARGET_DIR=/tmp/dsh9-webui-csp-inline-style-contract-target cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features'], 'results': ['git_diff_check_status=0', 'rustfmt parse status=0 for all three edited Rust files', 'browser_app_inline_style_attr_count=0', 'browser_app_inline_style_tag_count=0', 'browser_app_include_browser_shell_css_count=0', 'cargo check for dsh-client-web wasm32-unknown-unknown finished successfully in 46.98s (cargo-check.log)', 'temporary cargo target /tmp/dsh9-webui-csp-inline-style-contract-target was deleted and verified absent', 'fixed browser probe had no CSP console errors and nonblank full-viewport geometry'], 'not_run': ['full wasm-bindgen product artifact build/launch was not run because the wasm-bindgen CLI is absent; the focused browser proof therefore uses the exact external stylesheet/CSP rather than executing compiled WASM']}"
+      ]
+    },
+    {
+      "lane": "webui-runtime-visual-proof",
+      "branch": "vm3rem9/webui-runtime-visual-proof",
+      "head": "36271f1ab336ee2bc9955d1dd11acdb2b6caf46c",
+      "changedFiles": [
+        "rust/apps/web/src/bin/dsh-web-build.rs",
+        "rust/crates/client/web/src/browser_app.rs",
+        "rust/crates/client/web/src/browser_shell.css",
+        "rust/crates/client/web/src/webclient/styling.rs"
+      ],
+      "validationStatus": "validated-focused-runtime-browser-proof-backend-gaps-remain",
+      "evidenceHeadline": [
+        "PASS: CARGO_TARGET_DIR=/tmp/dsh9-webui-runtime-visual-proof-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_INCREMENTAL=0 cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features --offline; evidence final-cargo-check-wasm.log.",
+        "PASS: cargo test -p dsh-app-web --bin dsh-web-build --offline; 2/2 tests passed including stylesheet contract and artifact CSS tests; evidence cargo-test-web-build.log.",
+        "PASS: rustfmt --edition 2024 --check on browser_app.rs, webclient/styling.rs, and dsh-web-build.rs; rustfmt-check.log is empty."
+      ]
+    },
+    {
+      "lane": "live-session-fixture-harness",
+      "branch": "vm3rem9/live-session-fixture-harness",
+      "head": "aaaccd28cd56b3de40a92af7ac3292da97f9a9aa",
+      "changedFiles": [
+        "rust/migration/validation/live-session-fixture-harness/Cargo.toml",
+        "rust/migration/validation/live-session-fixture-harness/README.md",
+        "rust/migration/validation/live-session-fixture-harness/fixtures/bash-tool-turn.expected.json",
+        "rust/migration/validation/live-session-fixture-harness/fixtures/bash-tool-turn.session.v4.fixture.jsonl",
+        "rust/migration/validation/live-session-fixture-harness/fixtures/build-report.json",
+        "rust/migration/validation/live-session-fixture-harness/src/main.rs",
+        "rust/migration/validation/live-session-fixture-harness/tools/build_fixture.py",
+        "rust/migration/validation/live-session-fixture-harness/tools/fixture_folds.py",
+        "rust/migration/validation/live-session-fixture-harness/tools/oracle_session_stats_driver.mts",
+        "rust/migration/validation/live-session-fixture-harness/tools/oracle_token_usage_driver.mts",
+        "rust/migration/validation/live-session-fixture-harness/tools/verify_fixture.py"
+      ],
+      "validationStatus": "validated-oracle-crosschecked-fixture-infrastructure",
+      "evidenceHeadline": [
+        "python3 tools/verify_fixture.py fixtures/bash-tool-turn.session.v4.fixture.jsonl fixtures/bash-tool-turn.expected.json -> exit 0, {\"status\":\"pass\",\"mismatches\":0} (evidence: artifact verify-verdict.json, verify-stdout.json)",
+        "Non-vacuity: +999ms tamper on one envelope time -> exit 1, 3 mismatches (toolMs, elapsed, transcript)",
+        "Determinism: fixture rebuild byte-identical across runs"
+      ]
+    }
+  ],
+  "overlapMatrix": [
+    {
+      "lanes": [
+        "settings-preview-notice-parity",
+        "transcript-stats-elapsed-parity"
+      ],
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ]
+    },
+    {
+      "lanes": [
+        "webui-csp-inline-style-contract",
+        "webui-runtime-visual-proof"
+      ],
+      "files": [
+        "rust/apps/web/src/bin/dsh-web-build.rs",
+        "rust/crates/client/web/src/browser_app.rs",
+        "rust/crates/client/web/src/browser_shell.css",
+        "rust/crates/client/web/src/webclient/styling.rs"
+      ]
+    }
+  ],
+  "integrationNotes": [
+    "webui-csp-inline-style-contract and webui-runtime-visual-proof touch the exact same four files; treat as alternatives or merge semantically, not as independent non-overlapping fixes.",
+    "settings-preview-notice-parity and transcript-stats-elapsed-parity both touch rust/apps/dsh-gpui/src/main.rs; integration must be semantic.",
+    "memory-hardening-acceptance, transcript-visual-residual, and live-session-fixture-harness are disjoint from the product UI lanes by file set.",
+    "right-sidebar-missing-cards is still running and is excluded until final evidence/head exists."
+  ]
+}

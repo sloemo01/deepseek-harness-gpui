@@ -1,0 +1,35 @@
+{
+  "baseline_commit": "35e0732f798433ab78dca08c0698d51e4ce99731",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rust_worktree": "/Users/devin/dsh9-lane-settings-preview-notice-parity",
+  "requested_viewport_css_px": {
+    "width": 1280,
+    "height": 800
+  },
+  "runtime_capture_status": "blocked",
+  "blocking_evidence": [
+    {
+      "path": "/Users/devin/dsh-main-35e0/target/debug/dsh-gpui",
+      "exists_executable": false
+    },
+    {
+      "path": "/Users/devin/dsh-main-35e0/rust/target/debug/dsh-gpui",
+      "exists_executable": false
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness-gpui/target/debug/dsh-gpui",
+      "exists_executable": false
+    },
+    {
+      "path": "/tmp/dsh9-settings-preview-notice-parity-target/debug/dsh-gpui",
+      "exists_executable": false
+    }
+  ],
+  "disk_evidence": "Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on\n/dev/disk4s5   123Gi    99Gi   3.4Gi    97%    3.7M   36M    9%   /System/Volumes/Data\n",
+  "cargo_policy": "No broad full-repo build was attempted because the shared VM had only about 116 MiB free after checkout; the mandated cargo target directory did not exist and was not populated.",
+  "mismatch_notes": [
+    "The Preview Notice is not wrong z-order or content: it is an obsolete web-only placeholder when rendered by the native GPUI shell.",
+    "Static oracle evidence is in baseline-oracle-evidence.md; post-fix implementation evidence is in postfix-static-evidence.md.",
+    "No screenshot/recording could be produced because no dsh-gpui executable exists at the searched locations and shared-VM disk pressure prohibited a broad build."
+  ]
+}
