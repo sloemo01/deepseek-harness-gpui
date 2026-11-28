@@ -9,7 +9,8 @@ use gpui::{App, AssetSource, Result, SharedString};
 use dsh_client_ui_core::theme::assets;
 
 use crate::icons::{
-    FISH_LOGO_ASSET, FISH_LOGO_SVG, ICON_ARTWORK, IconWeight, artwork, icon_asset_path,
+    FISH_LOGO_ASSET, FISH_LOGO_SVG, ICON_ARTWORK, IconWeight, adjust_non_scaling_strokes, artwork,
+    icon_asset_path, parse_sized_icon_key,
 };
 
 /// Montserrat faces from `ui-theme/src/styles/brand-font.css` (300/400/500).
@@ -133,14 +134,28 @@ impl DshAssets {
     }
 
     fn icon(&self, rest: &str) -> Option<Cow<'static, [u8]>> {
-        let (glyph, weight) = rest.rsplit_once('-')?;
+        let (base, size) = match parse_sized_icon_key(rest) {
+            Some((base, width, height)) => (base, Some((width, height))),
+            None => (rest, None),
+        };
+        let (glyph, weight) = base.rsplit_once('-')?;
         let weight = IconWeight::parse(weight)?;
         let art = artwork(glyph)?;
         let id = crate::icons::icon_symbol_id(glyph, weight);
         if let Some(svg) = self.replacements.read().ok()?.get(&id) {
-            return Some(Cow::Owned(svg.clone().into_bytes()));
+            let svg = match size {
+                Some((width, height)) => adjust_non_scaling_strokes(svg, width, height),
+                None => svg.clone(),
+            };
+            return Some(Cow::Owned(svg.into_bytes()));
         }
-        Some(Cow::Borrowed(art.svg(weight).as_bytes()))
+        let svg = art.svg(weight);
+        if let Some((width, height)) = size {
+            return Some(Cow::Owned(
+                adjust_non_scaling_strokes(svg, width, height).into_bytes(),
+            ));
+        }
+        Some(Cow::Borrowed(svg.as_bytes()))
     }
 }
 
@@ -206,7 +221,23 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(regular.starts_with(b"<svg"));
+        let sized = assets
+            .load("icons/plus-outline-regular@8x8.svg")
+            .unwrap()
+            .unwrap();
+        assert_ne!(sized.as_ref(), regular.as_ref());
+        assert!(
+            String::from_utf8(sized.into_owned())
+                .unwrap()
+                .contains("stroke-width=\"2\"")
+        );
         assert!(assets.load("icons/nope-regular.svg").unwrap().is_none());
+        assert!(
+            assets
+                .load("icons/plus-outline-regular@8x8.svg")
+                .unwrap()
+                .is_some()
+        );
         assets
             .set_icon_replacements(HashMap::from([(
                 "dsw-icon-plus-outline-regular".into(),
