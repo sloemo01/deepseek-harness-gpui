@@ -182,6 +182,7 @@ mod tests {
                 Request::builder()
                     .method("POST")
                     .uri(format!("/api/{endpoint}"))
+                    .header(header::HOST, "127.0.0.1")
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(body.to_string()))
                     .unwrap(),

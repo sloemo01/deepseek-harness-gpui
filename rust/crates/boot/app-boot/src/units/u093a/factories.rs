@@ -148,6 +148,14 @@ impl NativeFactory for WebRuntimeFactory {
         if config.public_url.as_ref().is_some_and(|url| url.is_empty()) {
             config.public_url = None;
         }
+        // Oracle: the web-app Config schema transform validates and normalizes
+        // the advertised root at load — an unusable root fails the row, and a
+        // valid one is canonicalized to end in `/`.
+        if let Some(public_url) = config.public_url.clone() {
+            let parsed = dsh_bundle_web_app::units::u099c::parse_config_public_url(&public_url)
+                .map_err(|error| anyhow!("{error}"))?;
+            config.public_url = Some(parsed.href);
+        }
         Ok(Arc::new(WebRuntimePlugin { config }))
     }
 }
@@ -950,7 +958,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod core_tests {
+mod core_chain_tests {
     use super::*;
     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
     use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;

@@ -171,6 +171,16 @@ fn valid_endpoint(endpoint: &str) -> bool {
     })
 }
 
+/// Admission refusals carry `Cache-Control: no-store`, as in the oracle.
+fn forbidden_response() -> Response {
+    (
+        StatusCode::FORBIDDEN,
+        [(header::CACHE_CONTROL, "no-store")],
+        "forbidden",
+    )
+        .into_response()
+}
+
 pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let uri = parts.uri.clone();
@@ -186,6 +196,11 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
             return (status, rejection.body()).into_response();
         }
     };
+    // Host/Origin fence first, exactly as the oracle's webserver/authorize
+    // bail: an untrusted authority is 403 before any credential check.
+    if !crate::fence::is_trusted_api_request(&parts.headers, &state.fence) {
+        return forbidden_response();
+    }
     let peer = match &state.remote.admission {
         Some(admission) => admission.admit(&parts.headers, &parts.method, &parts.uri),
         None => Err(Rejection::Unauthorized),
@@ -351,6 +366,9 @@ pub(crate) async fn handle_remote_mux(
     let Some(gateway) = state.remote.gateway().cloned() else {
         return (StatusCode::NOT_FOUND, "not found").into_response();
     };
+    if !crate::fence::is_trusted_api_request(&headers, &state.fence) {
+        return forbidden_response();
+    }
     let peer = match &state.remote.admission {
         Some(admission) => admission.admit(&headers, &method, &uri),
         None => Err(Rejection::Unauthorized),
@@ -448,6 +466,7 @@ mod tests {
                 Request::builder()
                     .method("POST")
                     .uri("/api/fixture/echo")
+                    .header(header::HOST, "127.0.0.1")
                     .header(header::CONTENT_TYPE, "application/json; charset=utf-8")
                     .body(Body::from(body.to_string()))
                     .unwrap(),
