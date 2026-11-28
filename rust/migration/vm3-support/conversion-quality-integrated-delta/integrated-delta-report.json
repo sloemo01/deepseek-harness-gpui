@@ -1,0 +1,1042 @@
+{
+  "schema": "dsh-vm3-conversion-quality-integrated-delta-v1",
+  "lane": "conversion-quality-integrated-delta",
+  "status": "complete-with-gaps",
+  "generated_at": "2026-11-28T04:12:33.018265+00:00",
+  "baselines": {
+    "pre_integration_report_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+    "integrated_head": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "oracle_revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "rewrite_checkout": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "method": {
+    "read_only": true,
+    "production_or_oracle_files_modified": 0,
+    "git_mutations": 0,
+    "broad_compilation_run": false,
+    "integrated_scan_script": "rust/migration/vm3-support/conversion-quality-integrated-delta/scan_integrated_head.py",
+    "note": "Static integrated-head scan classifies structure/ownership, not behavioral parity. Principal means lanes.json package target_scope; nonprincipal means additional fine manifest target scopes."
+  },
+  "pipeline_tool_delta": {
+    "rust_tools_files_changed_4e267_to_57a": 0,
+    "rust_crates_files_changed_4e267_to_57a": 1157,
+    "rust_crates_apps_diff_shortstat": "1171 files changed, 367555 insertions(+), 29699 deletions(-)",
+    "controlling_integrated_pipeline_audit": "pipeline-ir-construct-coverage/README.md baseline note: tools diff empty and validation commands rerun at 57a22bc1c9"
+  },
+  "pipeline_report_audit": [
+    {
+      "report": "pipeline-bootstrap-resolution",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-bootstrap-resolution/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration pipeline-only",
+      "valid_pipeline_or_source_extraction_conclusions": "createRequire bootstrap works; raw IR is not byte deterministic because generatedAt is wall-clock; export/variable/top-level skeleton defects are tool semantics.",
+      "stale_or_implementation_dependent_conclusions": "The smoke percentages are fixture measurements, not integrated implementation coverage; they do not measure post-integration Rust correctness.",
+      "integrated_head_delta": "Still valid for rust/tools because 4e26708c6..57a22bc1c9 changed zero rust/tools files."
+    },
+    {
+      "report": "pipeline-conversion-api-model",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-conversion-api-model/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration mixed",
+      "valid_pipeline_or_source_extraction_conclusions": "343/343 supported lane files extracted; only 1134/2714 callable IR units rendered; classes, zod variables, module augmentation and complex types remain conversion risks.",
+      "stale_or_implementation_dependent_conclusions": "Any inference that api-model production target scopes were absent is implementation-dependent and stale.",
+      "integrated_head_delta": "At 57a all 53 broad principal api-model target scopes are substantive-static-unverified, but fine-split placeholders remain in llm/typert; behavior is unproven."
+    },
+    {
+      "report": "pipeline-conversion-core-runtime",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-conversion-core-runtime/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration mixed",
+      "valid_pipeline_or_source_extraction_conclusions": "489/490 assigned files extracted; one CSS input filtered; only 1719/3109 immediate callable sites and 1719/5361 all implementation function-like sites skeleton-rendered; 4282/11867 annotation sites are feature-bearing/lossy.",
+      "stale_or_implementation_dependent_conclusions": "Target implementation presence/absence and any placeholder judgment are stale after integration.",
+      "integrated_head_delta": "Core fine-split units still show compression/placeholders: core/session u023b/u023c and core/tools u022b are placeholder-only at 57a."
+    },
+    {
+      "report": "pipeline-conversion-experimental-a",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-conversion-experimental-a/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration pipeline-only",
+      "valid_pipeline_or_source_extraction_conclusions": "421/451 files extracted (30 CSS/Python filtered); 1403 top-level functions rendered while 136 classes, 875 class methods, 739 variables and decorators are unrendered/incomplete.",
+      "stale_or_implementation_dependent_conclusions": "No product implementation conclusion should be carried forward without rescanning integrated Rust.",
+      "integrated_head_delta": "Pipeline findings remain valid; current broad principal experimental-a scopes are substantive/static but still need compile+oracle behavior validation."
+    },
+    {
+      "report": "pipeline-conversion-experimental-b",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-conversion-experimental-b/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration mixed",
+      "valid_pipeline_or_source_extraction_conclusions": "509/509 code files extracted, 8 CSS excluded; 324 relative imports to 140 outside files; 118 classes/1215 members absent from skeletons; utility/tagged types corrupted.",
+      "stale_or_implementation_dependent_conclusions": "The claim that 24/49 production target scopes were placeholder defects is stale for broad principal scopes: at 57a 46 are substantive, 2 substantive with stale marker, 1 small-surface.",
+      "integrated_head_delta": "Nonprincipal fine chunks still contain 64 placeholder-only rows in experimental-b; product parity remains unproven."
+    },
+    {
+      "report": "pipeline-conversion-plugin-apps-shell",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-conversion-plugin-apps-shell/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration mixed",
+      "valid_pipeline_or_source_extraction_conclusions": "441/441 supported files extracted; 22 CSS/Python excluded; 4876 implementation-bearing function-like constructs vs 1276 rendered top-level signatures; flat duplicate names and lifecycle/export gaps remain.",
+      "stale_or_implementation_dependent_conclusions": "The 16 broad placeholder production-scope parity defects are stale: at 57a all 38 broad principal scopes have substantive or small-surface content.",
+      "integrated_head_delta": "Runtime composition is still not answered: boot/app-boot u093b/u093c/u093d and plugin-manager u094b/u094c remain placeholder-only even though sibling principal units are substantive."
+    },
+    {
+      "report": "pipeline-conversion-ui-conversation-tools",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-conversion-ui-conversation-tools/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration mixed",
+      "valid_pipeline_or_source_extraction_conclusions": "495/495 eligible files extracted, 38 CSS filtered; 9 .ts files forced to TSX, 2 with 58 parse errors each; classes/module augmentation/function-like variables absent; duplicate flat names.",
+      "stale_or_implementation_dependent_conclusions": "The 6 exact broad placeholder scope defects are implementation-dependent and stale at principal-scope granularity.",
+      "integrated_head_delta": "Fine-split nonprincipal units still have 38 placeholder-only rows in ui-conversation-tools; UI mounting and behavior require revalidation."
+    },
+    {
+      "report": "pipeline-conversion-ui-foundation",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-conversion-ui-foundation/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration pipeline-only",
+      "valid_pipeline_or_source_extraction_conclusions": "587/587 TS/TSX extracted; 108 CSS excluded; 75 classes/611 methods, 972 variable statements, interface methods and type semantics silently absent.",
+      "stale_or_implementation_dependent_conclusions": "No conclusion about current integrated Rust implementation correctness follows from skeleton coverage.",
+      "integrated_head_delta": "Pipeline gaps remain valid; broad target placeholders were answered statically but trajectory/dockkit fine chunks remain high-LOC placeholders."
+    },
+    {
+      "report": "pipeline-conversion-ui-settings-workspace",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-conversion-ui-settings-workspace/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration mixed",
+      "valid_pipeline_or_source_extraction_conclusions": "565/565 supported TS/TSX extracted; 87 CSS excluded; 120 duplicate flat definitions, 715 omitted variables, 62 classes and 122 interface methods dropped.",
+      "stale_or_implementation_dependent_conclusions": "Any broad production placeholder conclusion is stale after integration: all 31 principal lane scopes have substantive content at 57a.",
+      "integrated_head_delta": "Settings ownership compression is unresolved: ui-settings-general u158b/u158c and ui-settings-models u150b/u150c remain placeholder-only while sibling units implement parts of their behavior."
+    },
+    {
+      "report": "pipeline-function-class-coverage",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-function-class-coverage/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration pipeline-only",
+      "valid_pipeline_or_source_extraction_conclusions": "750 behavior/contract constructs sampled; 488 structured; 204/634 executable constructs had shells; 205/205 class constructors/methods/accessors absent from skeletons; interface methods/object literals/parameters weak.",
+      "stale_or_implementation_dependent_conclusions": "Nothing in this report proves production Rust behavior; it is solely extractor/renderer evidence.",
+      "integrated_head_delta": "Valid and still blocking deterministic mechanical conversion because tools are unchanged."
+    },
+    {
+      "report": "pipeline-import-export-graph",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-import-export-graph/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration pipeline-only",
+      "valid_pipeline_or_source_extraction_conclusions": "Import declarations captured, but webworker barrel captures 0/92 explicit re-exports; corpus has 2927 vulnerable exported variables, 1498 uninterpreted export declarations, 61 cyclic SCCs/195 files, and 57.19% lane ordering inversions.",
+      "stale_or_implementation_dependent_conclusions": "None; this is source/tool topology evidence, not implementation evidence.",
+      "integrated_head_delta": "Valid at 57a and independently confirmed by pipeline-ir-construct-coverage."
+    },
+    {
+      "report": "pipeline-ir-construct-coverage",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-ir-construct-coverage/",
+      "evidence_baseline": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+      "evidence_class": "integrated-head pipeline-only",
+      "valid_pipeline_or_source_extraction_conclusions": "Rerun at integrated head. Exhaustive inventory: 3783 TS/TSX inputs; 1520 export declarations, 2986 exported variable names, 1043 generic declarations, 1935 interface methods, 23328 arrows, 4134 expression-nested JSX nodes; TSX heuristic misclassifies 41 .ts files and causes 116 diagnostics in 2 files.",
+      "stale_or_implementation_dependent_conclusions": "No implementation-dependent findings were made.",
+      "integrated_head_delta": "This is the controlling integrated-head pipeline-semantics oracle for this delta report."
+    },
+    {
+      "report": "pipeline-jsx-ui-fidelity",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-jsx-ui-fidelity/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration pipeline-only",
+      "valid_pipeline_or_source_extraction_conclusions": "1154/1154 outer JSX roots captured; only 2961/5834 JSX syntax nodes structured; 2873 nodes hidden in opaque expressions/attributes; component map is not schema-versioned JSON.",
+      "stale_or_implementation_dependent_conclusions": "None as a pipeline conclusion; it does not measure integrated GPUI views.",
+      "integrated_head_delta": "Valid at 57a because extractor lines 52-74 and renderer lines 123-125 are unchanged."
+    },
+    {
+      "report": "pipeline-test-fixture-extraction",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-test-fixture-extraction/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration pipeline-only",
+      "valid_pipeline_or_source_extraction_conclusions": "15 fixtures manually selected across 5 domains; pipeline emits zero fixtures; generatedAt breaks byte determinism; probe has 13 mislabeled variable statements and zero class skeleton coverage.",
+      "stale_or_implementation_dependent_conclusions": "Oracle test availability inventory remains source evidence, but current Rust test sufficiency is unknown.",
+      "integrated_head_delta": "Valid. Integrated Rust has many inline test markers, but no migration fixture carrier or oracle-derived harness is produced by the pipeline."
+    },
+    {
+      "report": "pipeline-type-mapping-semantics",
+      "artifact_dir": "rust/migration/vm3-support/pipeline-type-mapping-semantics/",
+      "evidence_baseline": "4e26708c6bbcd74823115e1e50aa333a6556a00e",
+      "evidence_class": "pre-integration pipeline-only",
+      "valid_pipeline_or_source_extraction_conclusions": "41-case corpus: pass 8, partial 6, fail 27; 23 critical; 7 invalid-Rust cases; oracle impact includes 2606 invisible export-const statements, 76 branded-type files, 346 discriminated-union files and 5091 optional members.",
+      "stale_or_implementation_dependent_conclusions": "None as type-conversion evidence; it does not assess handwritten/integrated Rust type correctness.",
+      "integrated_head_delta": "Valid at 57a; upperCamel fallthrough at ts2rust-skeleton.mjs:52 remains unchanged."
+    }
+  ],
+  "integrated_head_static_counts": {
+    "manifest_implementation_units": 472,
+    "manifest_target_scope_rows": 662,
+    "status_counts": {
+      "substantive-static-unverified": 428,
+      "placeholder-only": 222,
+      "substantive-with-stale-placeholder-marker": 2,
+      "small-surface-review-required": 10
+    },
+    "placeholder_or_missing_count": 222,
+    "placeholder_or_missing_percent_of_target_rows": 33.53,
+    "placeholder_oracle_loc": 310418,
+    "total_oracle_loc": 691152,
+    "placeholder_oracle_loc_percent": 44.91,
+    "substantive_static_unverified_count": 430,
+    "substantive_with_test_marker_count": 374,
+    "principal_target_rows": 427,
+    "principal_status_counts": {
+      "substantive-static-unverified": 416,
+      "substantive-with-stale-placeholder-marker": 2,
+      "small-surface-review-required": 9
+    },
+    "principal_substantive_count": 418,
+    "principal_substantive_percent": 97.89,
+    "nonprincipal_target_rows": 235,
+    "nonprincipal_status_counts": {
+      "substantive-static-unverified": 12,
+      "placeholder-only": 222,
+      "small-surface-review-required": 1
+    },
+    "nonprincipal_placeholder_count": 222,
+    "nonprincipal_placeholder_percent": 94.47,
+    "nonprincipal_oracle_loc": 329558,
+    "nonprincipal_placeholder_oracle_loc": 310418,
+    "nonprincipal_placeholder_oracle_loc_percent": 94.19,
+    "by_original_lane": {
+      "api-model": {
+        "target_scope_rows": 65,
+        "status_counts": {
+          "substantive-static-unverified": 54,
+          "placeholder-only": 11
+        },
+        "oracle_loc": 72950,
+        "rust_lines": 70635
+      },
+      "plugin-apps-shell": {
+        "target_scope_rows": 69,
+        "status_counts": {
+          "substantive-static-unverified": 36,
+          "placeholder-only": 31,
+          "small-surface-review-required": 2
+        },
+        "oracle_loc": 85683,
+        "rust_lines": 42880
+      },
+      "core-runtime": {
+        "target_scope_rows": 119,
+        "status_counts": {
+          "substantive-static-unverified": 105,
+          "placeholder-only": 14
+        },
+        "oracle_loc": 92562,
+        "rust_lines": 86271
+      },
+      "experimental-b": {
+        "target_scope_rows": 127,
+        "status_counts": {
+          "substantive-static-unverified": 60,
+          "placeholder-only": 64,
+          "substantive-with-stale-placeholder-marker": 2,
+          "small-surface-review-required": 1
+        },
+        "oracle_loc": 146005,
+        "rust_lines": 70534
+      },
+      "experimental-a": {
+        "target_scope_rows": 42,
+        "status_counts": {
+          "substantive-static-unverified": 36,
+          "small-surface-review-required": 6
+        },
+        "oracle_loc": 20941,
+        "rust_lines": 17872
+      },
+      "ui-conversation-tools": {
+        "target_scope_rows": 94,
+        "status_counts": {
+          "substantive-static-unverified": 56,
+          "placeholder-only": 38
+        },
+        "oracle_loc": 94426,
+        "rust_lines": 57369
+      },
+      "ui-foundation": {
+        "target_scope_rows": 71,
+        "status_counts": {
+          "substantive-static-unverified": 40,
+          "placeholder-only": 31
+        },
+        "oracle_loc": 87509,
+        "rust_lines": 50476
+      },
+      "ui-settings-workspace": {
+        "target_scope_rows": 75,
+        "status_counts": {
+          "substantive-static-unverified": 41,
+          "placeholder-only": 33,
+          "small-surface-review-required": 1
+        },
+        "oracle_loc": 91076,
+        "rust_lines": 146683
+      }
+    }
+  },
+  "staleness_matrix_rows": [
+    {
+      "id": "DQ-001",
+      "report": "pipeline-bootstrap-resolution",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "Raw IR is not byte-for-byte deterministic because generatedAt embeds wall-clock time.",
+      "pre_integration_evidence": "raw_ir_identical_runs=0; repeat hashes differed in fixture extraction probe.",
+      "integrated_head_evidence": "rust/tools/ts2rust-extract.mjs:136 still emits generatedAt:new Date().toISOString(); rust/tools diff 4e26708c6..57a22bc1c9 is empty.",
+      "severity": "critical",
+      "crate_unit_ownership": "rust/tools/ts2rust-extract.mjs (pipeline toolchain; no migration unit)",
+      "oracle_evidence": "pipeline-test-fixture-extraction/probe.repeat_ir_byte_identical=false",
+      "expected_behavior": "Identical source input and arguments must produce byte-identical IR and manifests across runs.",
+      "validation_oracle": "Run extractor twice over the 60-file validation set and compare SHA-256 byte-for-byte and after schema canonicalization.",
+      "required_action": "Remove wall-clock output or isolate it behind an explicit nondeterministic metadata sidecar; add a determinism gate."
+    },
+    {
+      "id": "DQ-002",
+      "report": "pipeline-ir-construct-coverage",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "Export surface is not machine-safe: re-exports/export assignments are raw-only and exported variable names collapse to FirstStatement/kind placeholders.",
+      "pre_integration_evidence": "Integrated-head audit: 1520 export declarations, 1461 re-exports, 3731 named re-export specifiers, 324 export assignments, 2986 exported variable names; webworker barrel 0/92 in import-export report.",
+      "integrated_head_evidence": "ts2rust-extract.mjs:109-127 unchanged; line 23 reverse-kind aliasing and line 127 exports[] fallback remain.",
+      "severity": "critical",
+      "crate_unit_ownership": "rust/tools/ts2rust-extract.mjs (pipeline toolchain; no migration unit)",
+      "oracle_evidence": "packages/experimental/webworker-runtime/src/index.ts 19 export declarations/92 explicit entries; packages/settings/settings/src/index.ts lines 15-17 and default at 432.",
+      "expected_behavior": "Every public export, alias, type-only export, default export, namespace/star re-export and export assignment must be represented with source spans and resolved identity.",
+      "validation_oracle": "Replay the controlled fixture plus webworker/settings barrels; assert 100% export-name/specifier/default/export-assignment capture and deterministic dependency ordering.",
+      "required_action": "Model export clauses and variable declarator identity structurally before relying on generated skeletons."
+    },
+    {
+      "id": "DQ-003",
+      "report": "pipeline-type-mapping-semantics",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "Type conversion silently corrupts or invalidates TypeScript semantics.",
+      "pre_integration_evidence": "41-case corpus: pass 8/41, partial 6/41, fail 27/41; 23 critical; 7 invalid-Rust cases; 2606 export const statements invisible; 346 discriminated-union files.",
+      "integrated_head_evidence": "ts2rust-skeleton.mjs:52 still upperCamel-falls through unknown types; lines 56-66 still drop non-property interface members.",
+      "severity": "critical",
+      "crate_unit_ownership": "rust/tools/ts2rust-skeleton.mjs (pipeline toolchain; no migration unit)",
+      "oracle_evidence": "packages/core/session and packages/llm/llm type-heavy oracle files; oracle impact scan in pipeline-type-mapping-semantics/coverage-report.json",
+      "expected_behavior": "Unions, intersections, branded/opaque types, utility types, generics, tuples, callbacks, literals, optional/rest/destructured parameters and serde wire tags must have explicit lossless mappings or hard diagnostics.",
+      "validation_oracle": "Re-run the 41-case corpus plus oracle-derived type fixtures; require zero silent semantic-corruption cases and invalid-Rust count 0.",
+      "required_action": "Replace fallthrough generation with explicit typed IR lowering and fail-loud unsupported-construct diagnostics."
+    },
+    {
+      "id": "DQ-004",
+      "report": "pipeline-function-class-coverage",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "Executable behavior is mostly absent from generated skeletons even when extracted.",
+      "pre_integration_evidence": "750 sampled behavior/contract constructs; 488 structured; only 204/634 executable constructs had shells; 205/205 class constructors/methods/accessors absent.",
+      "integrated_head_evidence": "ts2rust-skeleton.mjs:99-107 still renders only FunctionDeclaration; class member extraction at ts2rust-extract.mjs:87-95/119-120 has no renderer consumer.",
+      "severity": "critical",
+      "crate_unit_ownership": "rust/tools/ts2rust-skeleton.mjs (pipeline toolchain; no migration unit)",
+      "oracle_evidence": "packages/core/agent-loop, packages/core/session, packages/llm/llm, packages/session/session-projection, packages/shell/shell, packages/util/native-command representative corpus.",
+      "expected_behavior": "Every behavior-bearing function-like construct\u2014including methods, constructors, accessors, arrows, object methods, generators and overload implementations\u2014must be inventoryed, ownership-mapped and either converted or explicitly diagnosed.",
+      "validation_oracle": "Re-run function/class coverage fixture and require per-construct IDs, source spans, owner unit, rendered/converted status and oracle test linkage.",
+      "required_action": "Extend skeleton/IR schema for callable identity and class/object lifecycle before further mechanical conversion."
+    },
+    {
+      "id": "DQ-005",
+      "report": "pipeline-import-export-graph",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "Dependency topology is absent and cyclic ordering is unresolved.",
+      "pre_integration_evidence": "Corpus: 3300 source files, 7612 resolved relative edges, 61 cyclic SCCs covering 195 files, 3290/5753 lane dependency-order inversions (57.19%).",
+      "integrated_head_evidence": "No graph/resolution/topological stage exists in ts2rust_bundle.py:57-70; tools unchanged at 57a.",
+      "severity": "critical",
+      "crate_unit_ownership": "rust/tools/ts2rust_bundle.py (pipeline toolchain; no migration unit)",
+      "oracle_evidence": "packages/*/*/src corpus scan in pipeline-import-export-graph/coverage-report.json",
+      "expected_behavior": "Conversion order must be deterministic, cycle-aware, package-boundary-aware and able to distinguish relative/package/builtin/type-only edges.",
+      "validation_oracle": "Validate graph JSON against the corpus: 100% relative-edge resolution or explicit unresolved diagnostics, SCC output, and stable topological layers.",
+      "required_action": "Add a dependency graph stage and fail closed on unresolved or ambiguous imports."
+    },
+    {
+      "id": "DQ-006",
+      "report": "pipeline-jsx-ui-fidelity",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "JSX capture is exact only for outer roots; half of UI syntax is opaque.",
+      "pre_integration_evidence": "399 TSX files: 1154/1154 outer roots exact, but 2961/5834 nodes structured and 2873 hidden; 1647 full-lane files produce 1156 roots with 2 false non-TSX roots.",
+      "integrated_head_evidence": "ts2rust-extract.mjs:61/69-73 still flattens expressions and stops at first JSX root; line 101 TSX heuristic unchanged.",
+      "severity": "critical",
+      "crate_unit_ownership": "rust/tools/ts2rust-extract.mjs + rust/tools/ts2rust-skeleton.mjs (pipeline toolchain)",
+      "oracle_evidence": "packages/client/ui-approval/src/client/ApprovalCard.tsx:68-77 example in pipeline-jsx-ui-fidelity; shell false positives at packages/shell/tool-bash-persistent/src/index.ts:405 and tool-pwsh-persistent/src/index.ts:415.",
+      "expected_behavior": "GPUI conversion must preserve conditional/logical/map nesting, attribute expressions, fragments, spreads, ordering, dynamic tags, whitespace and localized text structurally.",
+      "validation_oracle": "Compare schema-versioned JSX IR against the independent 399-file TSX oracle inventory; require exact node counts and zero false roots/parse diagnostics.",
+      "required_action": "Parse by extension, recurse into expression-contained JSX and emit machine-readable component JSON with diagnostics/source spans."
+    },
+    {
+      "id": "DQ-007",
+      "report": "pipeline-test-fixture-extraction",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "No behavior fixture extraction/validation stage exists.",
+      "pre_integration_evidence": "Pipeline fixture emitter count 0; lane input references contain 0 test/spec files out of 4144; manual pass extracted 15 fixtures across 5 domains.",
+      "integrated_head_evidence": "ts2rust_bundle.py:57-70 still writes only IR/skeleton/manifest; unchanged at 57a.",
+      "severity": "critical",
+      "crate_unit_ownership": "rust/tools/ts2rust_bundle.py (pipeline toolchain; no migration unit)",
+      "oracle_evidence": "Oracle test inventory: 2788 visible oracle test files for assigned packages; 13 TypeScript packages and 11 non-package/vendor areas lack colocated tests.",
+      "expected_behavior": "Every migration unit must carry oracle-derived behavioral fixtures or an explicit owner-approved no-oracle justification.",
+      "validation_oracle": "Run generated fixtures against TypeScript oracle and Rust port; include plugin lifecycle, model streaming, persistence, core runtime and UI state domains.",
+      "required_action": "Add fixture discovery/extraction, snapshot references and a validation harness to the conversion pipeline."
+    },
+    {
+      "id": "DQ-008",
+      "report": "pipeline-conversion-api-model",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "API/model lane extraction is complete for supported inputs but callable/type semantics are incomplete.",
+      "pre_integration_evidence": "343/343 files extracted; callable skeleton coverage 1134/2714 (41.78%); 193 classes/1567 callable members, 535 variables, 83 module declarations, 279 export declarations and 46 export assignments.",
+      "integrated_head_evidence": "Pipeline tools unchanged; lane input inventory unchanged at 57a per pipeline-ir-construct-coverage.",
+      "severity": "high",
+      "crate_unit_ownership": "lane api-model broad target scopes; pipeline toolchain",
+      "oracle_evidence": "packages/api/*, packages/llm/*, packages/typert/* oracle inputs in rust/migration/lanes.json",
+      "expected_behavior": "Cordis service seams, Remote decorators, event maps, injection/disposal, zod schemas, branded ids and provider wire types must survive conversion.",
+      "validation_oracle": "Run oracle package tests plus Rust behavior fixtures for api/model service seams and compare session/wire/provider snapshots.",
+      "required_action": "Keep extraction counts as valid pipeline evidence; do not treat them as production parity evidence."
+    },
+    {
+      "id": "DQ-009",
+      "report": "pipeline-conversion-core-runtime",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "Core-runtime callable conversion coverage is low and type analysis is materially lossy.",
+      "pre_integration_evidence": "489/490 files extracted; skeleton 1719/3109 immediate callables (55.29%) and 1719/5361 all implemented function-like sites (32.06%); 4282/11867 annotation sites feature-bearing.",
+      "integrated_head_evidence": "Pipeline unchanged; integrated core implementation must be separately validated.",
+      "severity": "critical",
+      "crate_unit_ownership": "lane core-runtime; rust/crates/core/* units",
+      "oracle_evidence": "packages/core/agent-loop/src/index.ts, packages/core/session/src/index.ts, packages/session/session-persistence-jsonl/src/index.ts",
+      "expected_behavior": "Agent loop, session lifecycle, tool execution, persistence and cancellation semantics must be behaviorally identical, not approximated by signatures.",
+      "validation_oracle": "Replay core oracle unit/session snapshot tests against Rust implementations; verify cancellation, disposal, event ordering and durable format behavior.",
+      "required_action": "Revalidate integrated core behavior after fixing mechanical IR coverage."
+    },
+    {
+      "id": "DQ-010",
+      "report": "pipeline-conversion-experimental-b",
+      "classification": "mixed-partly-stale",
+      "conclusion": "Experimental-b extraction/type gaps remain valid, but the pre-integration 24/49 broad target-placeholder verdict is stale.",
+      "pre_integration_evidence": "Pre-integration product parity target_scope_status_counts: placeholder-only 23, marker-with-content 1, content-present 25; 24/49 placeholder defects.",
+      "integrated_head_evidence": "At 57a broad principal experimental-b scopes: 46 substantive, 2 substantive-with-stale-placeholder-marker, 1 small-surface; however fine-grained experimental-b target rows still include 64 placeholder-only rows.",
+      "severity": "high",
+      "crate_unit_ownership": "lane experimental-b; fine target scopes in rust/crates/experimental/*",
+      "oracle_evidence": "packages/experimental/* oracle inputs; pre report product-surface parity rows",
+      "expected_behavior": "Every required experimental and product surface must either be implemented in its owning unit or have an explicit documented supersession with equivalent behavior.",
+      "validation_oracle": "Run a fine-scope ownership diff mapping each oracle file to implementing Rust file; then compile and execute package-specific oracle-derived fixtures.",
+      "required_action": "Mark broad placeholder conclusions superseded; audit nonprincipal compression/placeholders instead."
+    },
+    {
+      "id": "DQ-011",
+      "report": "pipeline-conversion-plugin-apps-shell",
+      "classification": "mixed-partly-stale",
+      "conclusion": "Plugin/apps/shell broad placeholder conclusions are stale, but runtime composition and split chunks remain blockers.",
+      "pre_integration_evidence": "Pre report: 16 broad placeholder production-scope parity defects; 4876 implementation-bearing recursive function-like constructs vs 1276 rendered top-level signatures.",
+      "integrated_head_evidence": "At 57a broad principal scopes are non-placeholder; yet boot/app-boot u093b/u093c/u093d and boot/plugin-manager u094b/u094c remain placeholder-only; register_presets has no production caller outside tests.",
+      "severity": "critical",
+      "crate_unit_ownership": "plugin-apps-shell; vm2-boot-plugin-system; rust/crates/boot/app-boot u093b/u093c/u093d; rust/crates/boot/plugin-manager u094b/u094c",
+      "oracle_evidence": "packages/boot/app-boot/src/profile-resolution/resolver.ts (1072 oracle LOC) and profile-plugins.ts; packages/boot/plugin-manager oracle files",
+      "expected_behavior": "Native boot must resolve profiles, reconcile plugins, mount built-ins/presets and preserve lifecycle/config/disable semantics end to end.",
+      "validation_oracle": "Boot composed native profiles/presets; assert activation, disable conditions, service/tool registration, HMR/disposal and remote/plugin-manager behavior against oracle composition tests.",
+      "required_action": "Supersede broad static-placeholder rows; prioritize composition wiring and fine-scope ownership completion."
+    },
+    {
+      "id": "DQ-012",
+      "report": "pipeline-conversion-ui-conversation-tools",
+      "classification": "mixed-partly-stale",
+      "conclusion": "UI conversation extraction defects remain valid, but six broad exact-placeholder scopes are stale.",
+      "pre_integration_evidence": "Pre report: 6 exact broad placeholder scopes; 38 CSS files excluded; 9 .ts files forced into TSX, 2 with 58 parse errors each; duplicate generated names.",
+      "integrated_head_evidence": "At 57a all 56 broad principal lane scopes are substantive-static-unverified, but 38 nonprincipal fine rows remain placeholder-only.",
+      "severity": "high",
+      "crate_unit_ownership": "ui-conversation-tools; rust/crates/client/ui-* fine units",
+      "oracle_evidence": "packages/client/ui-chat, ui-conversation, ui-approval, fs/tool-fs-search, ptc-runtime/ptc-runtime-node oracle inputs",
+      "expected_behavior": "Conversation/tool UI behavior, tool execution and PTC runtime must be reachable and behaviorally equivalent in the native shell.",
+      "validation_oracle": "Run UI interaction matrix and model/tool execution fixtures; verify parse-sensitive shell/PTC behavior and CSS/visual states.",
+      "required_action": "Re-scope stale placeholder findings to fine units and runtime mounting."
+    },
+    {
+      "id": "DQ-013",
+      "report": "integrated-head-scan",
+      "classification": "integrated-head-confirmed-gap",
+      "conclusion": "Integration answered broad static placeholders but left the fine-grained ownership map largely unconverted.",
+      "pre_integration_evidence": "Pre-integration lane reports scanned lanes.json principal target scopes and often reported broad placeholders.",
+      "integrated_head_evidence": "At 57a: 418/427 principal target rows are substantive/static (97.89%; 9 small-surface remain). Of 235 nonprincipal fine target rows, 222 are placeholder-only (94.47%), covering 310418/329558 oracle LOC in those rows (94.19%) and 44.91% of total manifest oracle LOC.",
+      "severity": "critical",
+      "crate_unit_ownership": "all migration lanes; 222 unique placeholder unit ids across 64 crates/source packages",
+      "oracle_evidence": "rust/migration/manifest.json 472 implementation units / 691152 oracle LOC; lanes.json 427 principal package entries",
+      "expected_behavior": "Each manifest unit/target scope must own a deterministic, traceable Rust implementation for its assigned oracle files, or an explicit supersession record with equivalent implementing path.",
+      "validation_oracle": "Generate an oracle-file-to-Rust-file accountability matrix; fail validation for placeholder-only units and undocumented cross-unit compression.",
+      "required_action": "This is the central integrated delta: do not close migration based on principal-scope non-placeholder scans."
+    },
+    {
+      "id": "DQ-014",
+      "report": "integrated-head-sample-agent-presets",
+      "classification": "integrated-head-answered-but-unvalidated",
+      "conclusion": "Agent preset implementation units are now substantive, but preset runtime mounting/UI reachability is still unproven.",
+      "pre_integration_evidence": "Pre-integration reports treated preset/plugin surfaces as broad placeholder or unimplemented static scope.",
+      "integrated_head_evidence": "rust/crates/preset/agent-preset/src/units/u102a: 216 Rust lines/2 .rs files, status=substantive-static-unverified, oracle LOC=54; rust/crates/preset/agent-preset-registry/src/units/u103b: 1800 Rust lines/6 .rs files, status=substantive-static-unverified, oracle LOC=1082; rust/crates/client/ui-agent-preset/src/units/u154a: 3516 Rust lines/6 .rs files, status=substantive-static-unverified, oracle LOC=1473; rust/crates/client/ui-agent-preset/src/units/u154b: 4587 Rust lines/14 .rs files, status=substantive-static-unverified, oracle LOC=1799. register_presets occurrences are only definition/test/re-export; no production caller found. dsh-gpui has zero AgentPreset references.",
+      "severity": "critical",
+      "crate_unit_ownership": "plugin-apps-shell/support-app-profiles: dsh-preset-agent-preset u102a, dsh-preset-agent-preset-registry u103b; ui-settings-workspace: dsh-client-ui-agent-preset u154a/u154b",
+      "oracle_evidence": "packages/preset/agent-preset/src/index.ts:10-33; packages/preset/agent-preset-registry/src/index.ts:118-137 activation and :209-245 remote list/read; packages/client/ui-agent-preset src TSX/stores",
+      "expected_behavior": "All four shipped presets (standard, ptc, minimal, cordis), persona, composition mounting, blank-session selection, Settings/Create-plugin UI and analytics must work end to end.",
+      "validation_oracle": "Boot native web/headless compositions for all 4 presets; run agent-preset-registry oracle tests and UI interaction matrix; assert service/tool registration, selection locking, event projection, analytics and disposal.",
+      "required_action": "Revalidate behavior; do not rely on stale missing-unit claims nor on substantive line counts as parity proof."
+    },
+    {
+      "id": "DQ-015",
+      "report": "integrated-head-sample-built-in-plugins",
+      "classification": "integrated-head-answered-but-unvalidated",
+      "conclusion": "Plugin-manager and Plugins UI now have substantive Rust, but built-in plugin registration/runtime activation remains incomplete.",
+      "pre_integration_evidence": "Pre-integration parity reports listed plugin manager/page target scopes as placeholders.",
+      "integrated_head_evidence": "rust/crates/boot/plugin-manager/src/units/u094a: 2101 Rust lines/12 .rs files, status=substantive-static-unverified, oracle LOC=554; rust/crates/client/ui-plugin-manager/src/units/u151a: 517 Rust lines/3 .rs files, status=substantive-static-unverified, oracle LOC=2325; u153a/u153b/u153c/u159a are substantive. Yet u094b/u094c and u151b remain placeholder-only; rust/apps/dsh only starts HostState::default serve_until; dsh-gpui dependencies lack plugin/settings UI crates.",
+      "severity": "critical",
+      "crate_unit_ownership": "plugin-apps-shell/vm2-boot-plugin-system: dsh-boot-plugin-manager u094a-u094c; ui-settings-workspace/vm1-ui-schedule-plugin-manager: dsh-client-ui-plugin-manager u151a/u151b/u153a-u153c/u159a",
+      "oracle_evidence": "packages/boot/plugin-manager src; packages/client/ui-plugin-manager src; packages/bundle/base/cordis.patch.yml and web-app/cordis.patch.yml built-in rows",
+      "expected_behavior": "Every built-in plugin row, conditional disable expression, service, tool, settings page and plugin-market/manager lifecycle must activate in the shipped native runtime.",
+      "validation_oracle": "Compose base/web/headless native profiles; compare flattened row activation, service/tool inventory, settings UI, install/uninstall/update/enable behavior and HMR disposal against oracle tests.",
+      "required_action": "Implement/wire runtime registration and complete fine chunks, then revalidate all 230 inventoried plugin surfaces."
+    },
+    {
+      "id": "DQ-016",
+      "report": "integrated-head-sample-model-providers",
+      "classification": "integrated-head-confirmed-gap",
+      "conclusion": "Model/provider conversion is not parity: pi-ai catalog/runtime and DeepSeek auth/endpoint diverge despite substantive helper code.",
+      "pre_integration_evidence": "Pre-integration conversion reports flagged branded/types/providers only as conversion risks; earlier settings reports treated model units as placeholders.",
+      "integrated_head_evidence": "rust/crates/llm/llm-pi-ai/src/units/u084a: 431 Rust lines/1 .rs files, status=substantive-static-unverified, oracle LOC=1891 but u084b/u084c are placeholder-only; provider_data has 10 hardcoded entries while oracle has 42, missing 34 including nvidia. llm-deepseek u087a uses PUBLIC_BASE_URL https://api.deepseek.com at line 15 and bearer_auth at 1210/1311; oracle config.ts:125 uses https://api.deepseek.com/anthropic and api-key auth declares x-api-key at llm-deepseek-api-key/src/index.ts:54. llm u085b/u085c and llm-deepseek u087b remain placeholder-only.",
+      "severity": "critical",
+      "crate_unit_ownership": "api-model/support-llm-typert: dsh-llm-llm-pi-ai u084a-u084c, dsh-llm-llm-deepseek u087a/u087b, dsh-llm-llm u085a-u085c",
+      "oracle_evidence": "packages/llm/llm-pi-ai/src/provider-data.generated.ts:9-42 (42 providers, nvidia at line 32); packages/llm/llm-deepseek/src/config.ts:125; packages/llm/llm-deepseek-api-key/src/index.ts:49-55",
+      "expected_behavior": "42 built-in providers/1614 catalog models, correct endpoints/auth/discovery/login/adapters, DeepSeek Messages/Files behavior, retry/runtime routing and model-switch notices must match the oracle.",
+      "validation_oracle": "Run provider matrix and recorded wire fixtures for every provider; verify NVIDIA presence, endpoint/auth headers, dynamic discovery, streaming, retries, errors and Settings-driven credential flows.",
+      "required_action": "Treat as blocking conversion-quality and product-parity gap; implement missing runtime and fine units before behavior validation can pass."
+    },
+    {
+      "id": "DQ-017",
+      "report": "integrated-head-sample-model-settings-ui",
+      "classification": "integrated-head-answered-but-unvalidated",
+      "conclusion": "Models settings UI units are substantially implemented but still adapter/shell-unbound; some split target scopes remain placeholders.",
+      "pre_integration_evidence": "Pre-integration settings parity claimed u150a/u155-related broad targets were placeholder or unassembled.",
+      "integrated_head_evidence": "rust/crates/client/ui-settings-models/src/units/u150a: 3243 Rust lines/6 .rs files, status=substantive-static-unverified, oracle LOC=1487; rust/crates/client/ui-settings-models/src/units/u155b: 7369 Rust lines/9 .rs files, status=substantive-static-unverified, oracle LOC=1950; rust/crates/client/ui-settings-models/src/units/u155c: 4694 Rust lines/9 .rs files, status=substantive-static-unverified, oracle LOC=1204. u150b/u150c remain placeholder-only. u155b README lines 5-9 explicitly require host adapters for schema validation, credentials, discovery and overlays; dsh-gpui has no settings references/dependency.",
+      "severity": "critical",
+      "crate_unit_ownership": "ui-settings-workspace/vm1-ui-settings-models-account: dsh-client-ui-settings-models u150a-u150c/u155a-u155c",
+      "oracle_evidence": "packages/client/ui-settings-models/src/client/ModelsSection.tsx, ProviderEditor.tsx, DeepSeekOnboardingDialog.tsx, store.ts and schema operations; packages/client/ui-settings-general welcome notice contract",
+      "expected_behavior": "The Models page must be reachable, editable, credential-aware, discovery-aware, localized, accessible and revision-safe for all providers.",
+      "validation_oracle": "Mount in native Settings and run UI interaction plus provider/credential/schema oracle fixtures; verify drafts, validation, onboarding, masking, overlays, keyboard/focus and error states.",
+      "required_action": "Wire shell/adapters and resolve/document u150b/u150c supersession before final parity validation."
+    },
+    {
+      "id": "DQ-018",
+      "report": "integrated-head-sample-general-settings",
+      "classification": "integrated-head-confirmed-gap",
+      "conclusion": "General settings is compressed into a sibling unit and formally incomplete; it is not reachable in the shipped shell.",
+      "pre_integration_evidence": "Pre-integration scan saw broad placeholder/static scope; integration later added u158a implementation.",
+      "integrated_head_evidence": "rust/crates/client/ui-settings-general/src/units/u158a: 2330 Rust lines/4 .rs files, status=substantive-static-unverified, oracle LOC=107; u158b and u158c remain placeholder-only at line 3. u158a does implement portions of document/update/channel state, but oracle u158b is 1775 LOC and u158c is 763 LOC, so ownership mapping is not deterministic. rust/apps/dsh-gpui/Cargo.toml lines 12-16 has no settings dependencies and main.rs actions lines 23-33 has no settings.open; grep found zero settings matches under rust/apps/dsh-gpui/src.",
+      "severity": "critical",
+      "crate_unit_ownership": "ui-settings-workspace/vm1-ui-settings-models-account: dsh-client-ui-settings-general u158a-u158c",
+      "oracle_evidence": "packages/client/ui-settings-general/src/client/GeneralSection.tsx:14-19 renders settings.general.item; settings-document-store.ts:19-70 owns mirror/open behavior; manifest assigns u158b 1775 LOC and u158c 763 LOC",
+      "expected_behavior": "Complete General settings including shell chrome, slots, version/update/channel/developer tools, settings-document action, persistence and interaction states must be reachable and behaviorally equivalent.",
+      "validation_oracle": "Open native Settings/General and execute oracle-derived interaction tests for every row/control, shell action, desktop update state and document-open behavior; compare screenshots/accessibility/focus.",
+      "required_action": "Complete or explicitly remap u158b/u158c and mount Settings in dsh-gpui before parity signoff."
+    },
+    {
+      "id": "DQ-019",
+      "report": "integrated-head-sample-settings-more",
+      "classification": "integrated-head-confirmed-gap",
+      "conclusion": "Settings/More product surfaces remain unreachable even where feature libraries exist.",
+      "pre_integration_evidence": "Pre-integration parity-settings-more report contained stale per-scope placeholder examples, but its runtime-mounting conclusion remains directionally valid.",
+      "integrated_head_evidence": "Integrated dsh-gpui dependencies are only dsh-ui-prelude, gpui, dsh-host, tokio (Cargo.toml:12-16); actions at main.rs:23-33 omit settings/more; keybindings lines 873-880 contain no settings.open. grep found zero settings or AgentPreset references in rust/apps/dsh-gpui/src.",
+      "severity": "critical",
+      "crate_unit_ownership": "ui-settings-workspace + ui-foundation + app shell owner; rust/apps/dsh-gpui",
+      "oracle_evidence": "Oracle Settings/More inventory in parity-settings-more-complete/parity-matrix.json: 118 surfaces across 9 categories",
+      "expected_behavior": "Every Settings and More surface\u2014not a subset\u2014must be reachable through the native product, dynamic slot/factory composition preserved.",
+      "validation_oracle": "Run the 118-surface Settings/More matrix end to end in the native app, including plugins, models, account, presets, remote connection, shell, automation, empty/loading/error/accessibility/persistence cases.",
+      "required_action": "Integrate the app shell first; then re-run surface inventory because pre-integration per-scope status rows are stale."
+    },
+    {
+      "id": "DQ-020",
+      "report": "integrated-head-sample-core-runtime",
+      "classification": "integrated-head-confirmed-gap",
+      "conclusion": "Core runtime integration is compressed and incomplete at fine-unit granularity.",
+      "pre_integration_evidence": "Pre-integration core conversion report measured pipeline coverage, not integrated implementation coverage.",
+      "integrated_head_evidence": "rust/crates/core/agent-loop/src/units/u029a: 373 Rust lines/1 .rs files, status=substantive-static-unverified, oracle LOC=2066 is only 373 Rust lines for 2066 oracle LOC; rust/crates/core/session/src/units/u023a: 1974 Rust lines/5 .rs files, status=substantive-static-unverified, oracle LOC=1783 is substantive but u023b/u023c are placeholder-only; core/tools u022b is placeholder-only.",
+      "severity": "critical",
+      "crate_unit_ownership": "core-runtime/vm2-core-agent-loop: dsh-core-agent-loop u029a, dsh-core-session u023a-u023c, dsh-core-tools u022a/u022b",
+      "oracle_evidence": "packages/core/agent-loop/src/index.ts and runtime-context/inbox files; packages/core/session/src/index.ts; packages/core/tools/src/index.ts plus oracle tests",
+      "expected_behavior": "Agent-loop turns, inbox ordering, interruption/cancellation, tool registration/execution, session events, prompts and disposal must match model-visible oracle behavior.",
+      "validation_oracle": "Replay session snapshots and core unit/e2e oracle tests through native runtime; assert event ordering, model-visible reconstruction, cancellation/disposal and error containment.",
+      "required_action": "Map compressed behavior back to assigned units and complete placeholders before relying on integrated line counts."
+    },
+    {
+      "id": "DQ-021",
+      "report": "integrated-head-sample-api-gateway",
+      "classification": "integrated-head-answered-but-unvalidated",
+      "conclusion": "Gateway/API implementation exists at integrated head, but behavioral parity defects remain open.",
+      "pre_integration_evidence": "Pre-integration implementation readiness treated missing/incomplete gateway units as blockers.",
+      "integrated_head_evidence": "rust/crates/api/gateway/src/units/u001: 7956 Rust lines/16 .rs files, status=substantive-static-unverified, oracle LOC=5744. completed-baseline-parity-audit at integrated head reports missing permessage-deflate compression, binary attachment representation and exact JavaScript negative-zero behavior.",
+      "severity": "critical",
+      "crate_unit_ownership": "api-model: dsh-api-gateway u001",
+      "oracle_evidence": "packages/api/gateway/src/stream-protocol.ts, stream-server.ts, client/stream-client.ts and journal/stream tests",
+      "expected_behavior": "Wire protocol must preserve framing, compression negotiation, binary attachment representation, numeric edge cases, stream ordering, cancellation and reconnection semantics.",
+      "validation_oracle": "Run wire-protocol fixture matrix against TypeScript gateway and Rust gateway, including compression, binary frames, negative zero, malformed input, cancellation and reconnect.",
+      "required_action": "Behaviorally revalidate and fix known drift; static substantive status is not an answer."
+    },
+    {
+      "id": "DQ-022",
+      "report": "integrated-head-scan",
+      "classification": "integrated-head-answered-but-unvalidated",
+      "conclusion": "Placeholder text alone is no longer reliable evidence: some substantive units retain stale placeholder comments.",
+      "pre_integration_evidence": "Pre-integration scans often classified scopes by exact placeholder marker in mod.rs.",
+      "integrated_head_evidence": "At 57a only 2 substantive scopes retain the exact placeholder sentence: experimental/client-ui-forge u048a (12701 Rust lines) and experimental/webworker-runtime u052a (1099 Rust lines); both are not placeholder-only.",
+      "severity": "medium",
+      "crate_unit_ownership": "experimental-b/vm1-experimental-webworker-timeline: dsh-experimental-client-ui-forge u048a and dsh-experimental-webworker-runtime u052a",
+      "oracle_evidence": "packages/experimental/client-ui-forge and packages/experimental/webworker-runtime oracle inputs",
+      "expected_behavior": "Migration status classification must inspect recursive implementation content and oracle-file ownership, not only mod.rs marker text.",
+      "validation_oracle": "Static scanner must report marker-only, substantive-with-stale-marker, and file-accountability status separately; spot-check behavior with package tests.",
+      "required_action": "Update validation methodology; clean stale comments only through owning implementation lanes, not this support artifact."
+    },
+    {
+      "id": "DQ-023",
+      "report": "pipeline-conversion-ui-settings-workspace",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "UI/settings extraction and flat rendering are mechanically unsafe.",
+      "pre_integration_evidence": "652 assigned files; 87 CSS excluded; 565/565 supported inputs extracted; 120 duplicate flat definitions, 715 omitted variable statements, 62 classes, 122 interface methods, lossy type algebra, opaque JSX and no diagnostics/source spans.",
+      "integrated_head_evidence": "Pipeline unchanged; current integrated implementations were handwritten/integrated and do not invalidate extraction findings.",
+      "severity": "high",
+      "crate_unit_ownership": "rust/tools + lane ui-settings-workspace",
+      "oracle_evidence": "packages/client/ui-settings*, ui-workspace, ui-plugin-manager oracle inputs",
+      "expected_behavior": "Generated conversion artifacts must be collision-free, source-spanned, diagnostic, asset-aware and semantically lossless enough for deterministic review.",
+      "validation_oracle": "Run lane bundle and compare machine-readable coverage index; require all source constructs accounted for with explicit status.",
+      "required_action": "Fix pipeline before using it as a deterministic migration contract."
+    },
+    {
+      "id": "DQ-024",
+      "report": "pipeline-conversion-ui-foundation",
+      "classification": "valid-pipeline-semantics",
+      "conclusion": "Silent skeleton omission is a migration-blocking failure mode.",
+      "pre_integration_evidence": "ui-foundation: 75 classes/611 methods never rendered; 972 variable statements omitted; no marker in output/index for dropped constructs.",
+      "integrated_head_evidence": "Same renderer dispatch remains unchanged at 57a.",
+      "severity": "critical",
+      "crate_unit_ownership": "rust/tools/ts2rust-skeleton.mjs (pipeline toolchain)",
+      "oracle_evidence": "packages/client/ui-primitives, ui-theme, ui-trajectory, client/store oracle inputs",
+      "expected_behavior": "Every unconverted construct must appear in coverage output with reason and owner; silence is unacceptable.",
+      "validation_oracle": "Diff AST construct inventory against skeleton index; require 100% accounted status and zero silent drops.",
+      "required_action": "Add coverage ledger and fail the bundle on unaccounted behavior-bearing constructs."
+    },
+    {
+      "id": "DQ-025",
+      "report": "all-pipeline-reports",
+      "classification": "revalidation-required",
+      "conclusion": "Integrated Rust is substantial but almost entirely behaviorally unverified by this audit class.",
+      "pre_integration_evidence": "Pre-integration reports validated extractor/skeleton behavior only; integration reports explicitly avoided broad compilation.",
+      "integrated_head_evidence": "At 57a 430 fine target rows are substantive/static (428 clean + 2 stale-marker), 374/430 have inline test markers, but no broad compile/test was run in this audit and static markers do not prove oracle equivalence.",
+      "severity": "critical",
+      "crate_unit_ownership": "all crates/units",
+      "oracle_evidence": "Oracle checkout 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 package tests, snapshots and recorded sessions",
+      "expected_behavior": "Native implementation must compile, pass unit/integration tests and reproduce oracle behavior/session/wire/UI outputs.",
+      "validation_oracle": "Owned validation lanes must run focused cargo checks/tests plus oracle-derived fixtures; no broad compile was run here by constraint.",
+      "required_action": "Treat every substantive-static-unverified row as requiring behavior validation, especially product-critical seams."
+    }
+  ],
+  "integrated_head_samples": [
+    {
+      "target_scope": "rust/crates/preset/agent-preset/src/units/u102a",
+      "crate": "dsh-preset-agent-preset",
+      "unit_id": "u102a",
+      "owner_lane": "plugin-apps-shell",
+      "support_lanes": [
+        "support-app-profiles"
+      ],
+      "oracle_loc": 54,
+      "rust_lines": 216,
+      "rust_file_count": 2,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/preset/agent-preset-registry/src/units/u103b",
+      "crate": "dsh-preset-agent-preset-registry",
+      "unit_id": "u103b",
+      "owner_lane": "plugin-apps-shell",
+      "support_lanes": [
+        "support-app-profiles"
+      ],
+      "oracle_loc": 1082,
+      "rust_lines": 1800,
+      "rust_file_count": 6,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-agent-preset/src/units/u154a",
+      "crate": "dsh-client-ui-agent-preset",
+      "unit_id": "u154a",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [],
+      "oracle_loc": 1473,
+      "rust_lines": 3516,
+      "rust_file_count": 6,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-agent-preset/src/units/u154b",
+      "crate": "dsh-client-ui-agent-preset",
+      "unit_id": "u154b",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [],
+      "oracle_loc": 1799,
+      "rust_lines": 4587,
+      "rust_file_count": 14,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/boot/plugin-manager/src/units/u094a",
+      "crate": "dsh-boot-plugin-manager",
+      "unit_id": "u094a",
+      "owner_lane": "plugin-apps-shell",
+      "support_lanes": [
+        "vm2-boot-plugin-system"
+      ],
+      "oracle_loc": 554,
+      "rust_lines": 2101,
+      "rust_file_count": 12,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/boot/plugin-manager/src/units/u094b",
+      "crate": "dsh-boot-plugin-manager",
+      "unit_id": "u094b",
+      "owner_lane": "plugin-apps-shell",
+      "support_lanes": [
+        "vm2-boot-plugin-system"
+      ],
+      "oracle_loc": 1729,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u151a",
+      "crate": "dsh-client-ui-plugin-manager",
+      "unit_id": "u151a",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [
+        "vm1-ui-schedule-plugin-manager"
+      ],
+      "oracle_loc": 2325,
+      "rust_lines": 517,
+      "rust_file_count": 3,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u151b",
+      "crate": "dsh-client-ui-plugin-manager",
+      "unit_id": "u151b",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [
+        "vm1-ui-schedule-plugin-manager"
+      ],
+      "oracle_loc": 1967,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/llm/llm-pi-ai/src/units/u084a",
+      "crate": "dsh-llm-llm-pi-ai",
+      "unit_id": "u084a",
+      "owner_lane": "api-model",
+      "support_lanes": [
+        "support-llm-typert"
+      ],
+      "oracle_loc": 1891,
+      "rust_lines": 431,
+      "rust_file_count": 1,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/llm/llm-pi-ai/src/units/u084b",
+      "crate": "dsh-llm-llm-pi-ai",
+      "unit_id": "u084b",
+      "owner_lane": "api-model",
+      "support_lanes": [
+        "support-llm-typert"
+      ],
+      "oracle_loc": 1943,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/llm/llm/src/units/u085a",
+      "crate": "dsh-llm-llm",
+      "unit_id": "u085a",
+      "owner_lane": "api-model",
+      "support_lanes": [
+        "support-llm-typert"
+      ],
+      "oracle_loc": 1781,
+      "rust_lines": 3631,
+      "rust_file_count": 13,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/llm/llm/src/units/u085b",
+      "crate": "dsh-llm-llm",
+      "unit_id": "u085b",
+      "owner_lane": "api-model",
+      "support_lanes": [
+        "support-llm-typert"
+      ],
+      "oracle_loc": 1867,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/llm/llm-deepseek/src/units/u087a",
+      "crate": "dsh-llm-llm-deepseek",
+      "unit_id": "u087a",
+      "owner_lane": "api-model",
+      "support_lanes": [
+        "support-llm-typert"
+      ],
+      "oracle_loc": 1947,
+      "rust_lines": 1427,
+      "rust_file_count": 1,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/llm/llm-deepseek/src/units/u087b",
+      "crate": "dsh-llm-llm-deepseek",
+      "unit_id": "u087b",
+      "owner_lane": "api-model",
+      "support_lanes": [
+        "support-llm-typert"
+      ],
+      "oracle_loc": 1949,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u150a",
+      "crate": "dsh-client-ui-settings-models",
+      "unit_id": "u150a",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [
+        "vm1-ui-settings-models-account"
+      ],
+      "oracle_loc": 1487,
+      "rust_lines": 3243,
+      "rust_file_count": 6,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u150b",
+      "crate": "dsh-client-ui-settings-models",
+      "unit_id": "u150b",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [
+        "vm1-ui-settings-models-account"
+      ],
+      "oracle_loc": 1448,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u155b",
+      "crate": "dsh-client-ui-settings-models",
+      "unit_id": "u155b",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [
+        "vm1-ui-settings-models-account"
+      ],
+      "oracle_loc": 1950,
+      "rust_lines": 7369,
+      "rust_file_count": 9,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158a",
+      "crate": "dsh-client-ui-settings-general",
+      "unit_id": "u158a",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [
+        "vm1-ui-settings-models-account"
+      ],
+      "oracle_loc": 107,
+      "rust_lines": 2330,
+      "rust_file_count": 4,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158b",
+      "crate": "dsh-client-ui-settings-general",
+      "unit_id": "u158b",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [
+        "vm1-ui-settings-models-account"
+      ],
+      "oracle_loc": 1775,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158c",
+      "crate": "dsh-client-ui-settings-general",
+      "unit_id": "u158c",
+      "owner_lane": "ui-settings-workspace",
+      "support_lanes": [
+        "vm1-ui-settings-models-account"
+      ],
+      "oracle_loc": 763,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/core/agent-loop/src/units/u029a",
+      "crate": "dsh-core-agent-loop",
+      "unit_id": "u029a",
+      "owner_lane": "core-runtime",
+      "support_lanes": [
+        "vm2-core-agent-loop"
+      ],
+      "oracle_loc": 2066,
+      "rust_lines": 373,
+      "rust_file_count": 1,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/core/session/src/units/u023a",
+      "crate": "dsh-core-session",
+      "unit_id": "u023a",
+      "owner_lane": "core-runtime",
+      "support_lanes": [
+        "vm2-core-agent-loop"
+      ],
+      "oracle_loc": 1783,
+      "rust_lines": 1974,
+      "rust_file_count": 5,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/core/session/src/units/u023b",
+      "crate": "dsh-core-session",
+      "unit_id": "u023b",
+      "owner_lane": "core-runtime",
+      "support_lanes": [
+        "vm2-core-agent-loop"
+      ],
+      "oracle_loc": 1433,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/core/tools/src/units/u022a",
+      "crate": "dsh-core-tools",
+      "unit_id": "u022a",
+      "owner_lane": "core-runtime",
+      "support_lanes": [
+        "vm2-core-agent-loop"
+      ],
+      "oracle_loc": 1969,
+      "rust_lines": 1958,
+      "rust_file_count": 4,
+      "implementation_status": "substantive-static-unverified"
+    },
+    {
+      "target_scope": "rust/crates/core/tools/src/units/u022b",
+      "crate": "dsh-core-tools",
+      "unit_id": "u022b",
+      "owner_lane": "core-runtime",
+      "support_lanes": [
+        "vm2-core-agent-loop"
+      ],
+      "oracle_loc": 1842,
+      "rust_lines": 4,
+      "rust_file_count": 1,
+      "implementation_status": "placeholder-only"
+    },
+    {
+      "target_scope": "rust/crates/api/gateway/src/units/u001",
+      "crate": "dsh-api-gateway",
+      "unit_id": "u001",
+      "owner_lane": "api-model",
+      "support_lanes": [],
+      "oracle_loc": 5744,
+      "rust_lines": 7956,
+      "rust_file_count": 16,
+      "implementation_status": "substantive-static-unverified"
+    }
+  ],
+  "already_answered_by_57a22bc1c9": [
+    "Pipeline-source semantics are answered for the integrated head: pipeline-ir-construct-coverage reran at 57a and the rust/tools diff from 4e267 to 57a is empty.",
+    "Broad principal-scope placeholder scans are stale: 418/427 lanes.json principal target rows now have substantive static content; zero are placeholder-only.",
+    "Several explicitly cited pre-integration placeholders are now substantive: boot/plugin-manager u094a (2101 lines), ui-settings-models u150a (3243), ui-settings-account u152a (219), remote-connection u134a (1281), ui-schedule u148a (9492), ui-plugin-manager u151a (517), preset registry/persona/ui units.",
+    "Placeholder-marker-only classification is answered as insufficient: two substantive units retain stale marker text, while many formal placeholder units are compressed into siblings."
+  ],
+  "must_be_revalidated": [
+    "Compile and unit/integration test status for all substantive-static-unverified scopes; this audit ran no broad compilation by constraint.",
+    "Oracle-file-to-Rust-file accountability for every nonprincipal fine unit, especially where behavior was compressed into principal sibling scopes.",
+    "End-to-end native composition for base/web/headless profiles, all four presets, built-in plugins, Settings/More and dsh-gpui mounting.",
+    "Provider matrix: 42 oracle providers/1614 catalog models, DeepSeek endpoint/auth/Files/discovery/runtime/retry semantics.",
+    "Core agent-loop/session/tools cancellation, disposal, ordering and model-visible session reconstruction.",
+    "API gateway wire protocol, compression, binary attachment and JavaScript numeric edge behavior.",
+    "UI behavior/visual/accessibility localization matrix once the shell mounts Settings/More/conversation surfaces."
+  ],
+  "blocking_conversion_quality_gaps": [
+    {
+      "gap": "nondeterministic IR",
+      "evidence": "generatedAt wall clock at ts2rust-extract.mjs:136",
+      "severity": "critical"
+    },
+    {
+      "gap": "silent construct omission/no coverage ledger",
+      "evidence": "renderer drops classes/variables/interface methods without diagnostics",
+      "severity": "critical"
+    },
+    {
+      "gap": "export/import topology incomplete",
+      "evidence": "0/92 controlled barrel entries; 61 cyclic SCCs/195 files; no graph stage",
+      "severity": "critical"
+    },
+    {
+      "gap": "type semantics corruption",
+      "evidence": "8/41 pass, 27/41 fail, upperCamel fallthrough at skeleton line 52",
+      "severity": "critical"
+    },
+    {
+      "gap": "callable behavior coverage low",
+      "evidence": "core all implementation function-like skeleton coverage 1719/5361 (32.06%); function/class audit class callables absent",
+      "severity": "critical"
+    },
+    {
+      "gap": "TSX/JSX and assets unsafe",
+      "evidence": "41 .ts files misclassified by heuristic; 2873 hidden JSX nodes; CSS filtered by ts2rust_bundle.py:50",
+      "severity": "critical"
+    },
+    {
+      "gap": "oracle fixtures absent",
+      "evidence": "pipeline_fixture_emitter_count=0 and 0 test/spec inputs in 4144 lane references",
+      "severity": "critical"
+    },
+    {
+      "gap": "integrated ownership compression",
+      "evidence": "222/235 nonprincipal fine rows placeholder-only, representing 310418 oracle LOC",
+      "severity": "critical"
+    },
+    {
+      "gap": "product runtime unmounted",
+      "evidence": "dsh-gpui has no settings/AgentPreset references and dependencies omit feature crates",
+      "severity": "critical"
+    }
+  ],
+  "critical_findings": [
+    "The integrated head invalidates broad pre-integration implementation-placeholder conclusions but does not close migration: 222 fine target rows remain placeholder-only and cover 44.91% of total manifest oracle LOC.",
+    "The dominant new defect is ownership compression/traceability loss: principal units are substantive while sibling assigned chunks remain placeholders, sometimes containing portions of sibling behavior.",
+    "Pipeline semantics conclusions remain valid because rust/tools is unchanged and pipeline-ir-construct-coverage was rerun at 57a; deterministic mechanical conversion is still blocked.",
+    "Nehal-required surfaces are not parity-complete: presets/plugins/models/General/Settings-More have substantive fragments but critical runtime wiring/provider/placeholder gaps."
+  ],
+  "artifacts": [
+    "integrated-delta-report.json",
+    "staleness-matrix.csv",
+    "revalidation-plan.md",
+    "README.md",
+    "integrated-head-static-scan.json",
+    "scan_integrated_head.py",
+    "generate_delta_artifacts.py",
+    "structured-output.json"
+  ]
+}

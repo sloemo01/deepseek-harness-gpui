@@ -1,0 +1,15 @@
+{
+  "lane": "integrated-production-placeholder-scan",
+  "status": "complete",
+  "summary": "Integrated head 57a22bc1c9 scanned read-only: 2569 Rust files, 662 manifest target scopes. Confirmed 222 empty generated production placeholders covering 310418/691152 oracle LOC (44.91%), plus critical unwired dsh/dsh-gpui composition roots, missing Settings/More registrations, empty desktop/model units, unwired remote mux, RRULE stub, and Windows backend gap. No todo!/unimplemented! macros or confirmed production panic placeholders found.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-production-placeholder-scan/critical-defects.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-production-placeholder-scan/placeholder-scan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-production-placeholder-scan/placeholder-scan.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-production-placeholder-scan/ownership-map.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-production-placeholder-scan/ownership-map.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-production-placeholder-scan/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-production-placeholder-scan/scan.py"
+  ],
+  "critical_findings": "Production parity is absent at integrated head: dsh-gpui is a local echo shell with no settings/plugin/model/agent-preset wiring; dsh starts an empty HostState rather than composed profiles/plugins/providers; 222 exact generated placeholder units remain, including Settings/More, Desktop main shell, LLM, plugin-system, core-runtime, and API scopes."
+}

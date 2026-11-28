@@ -1,0 +1,16 @@
+{
+  "lane": "conversion-quality-integrated-delta",
+  "status": "complete-with-gaps",
+  "summary": "Audited all 15 pipeline-* reports against integrated head 57a22bc1c9. Pipeline/source-extraction conclusions remain valid because rust/tools is unchanged and pipeline-ir-construct-coverage was rerun at 57a; broad pre-integration implementation-placeholder conclusions are largely stale. Integrated static scan of 662 target-scope rows found 418/427 principal rows substantive but 222/235 nonprincipal fine rows placeholder-only, covering 310418/691152 oracle LOC (44.91%). Product-critical presets/plugins/models/General/Settings-More have substantive fragments but remain unwired, divergent, or unvalidated.",
+  "artifacts": [
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/conversion-quality-integrated-delta/integrated-delta-report.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/conversion-quality-integrated-delta/staleness-matrix.csv",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/conversion-quality-integrated-delta/revalidation-plan.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/conversion-quality-integrated-delta/README.md",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/conversion-quality-integrated-delta/integrated-head-static-scan.json",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/conversion-quality-integrated-delta/scan_integrated_head.py",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/conversion-quality-integrated-delta/generate_delta_artifacts.py",
+    "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/conversion-quality-integrated-delta/structured-output.json"
+  ],
+  "critical_findings": "Central delta: integration answered broad static placeholders (0/427 principal rows placeholder-only) but did not close deterministic migration: 222 fine target rows remain placeholder-only across 64 crates/source packages, covering 44.91% of manifest oracle LOC; ownership compression into sibling units is undocumented. Conversion pipeline remains nondeterministic and lossy (generatedAt, exports/graph, types, callables, JSX/CSS, fixtures, silent omissions). Nehal-required surfaces are not parity-complete: dsh-gpui has no Settings/AgentPreset references; pi-ai has 10 hardcoded provider entries vs oracle 42 and misses NVIDIA; DeepSeek endpoint/auth diverge; preset registration lacks a production caller. No broad compile/test was run by constraint."
+}
