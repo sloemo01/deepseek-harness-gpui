@@ -125,6 +125,10 @@ impl FilesController {
     pub fn set_open(&mut self, open: bool) {
         self.state.open = open;
     }
+    pub fn set_search_visible(&mut self, visible: bool) {
+        self.state.search_visible = visible;
+    }
+
     pub fn set_query(&mut self, query: &str) {
         self.state.query = query.into();
         self.state.search_visible = !query.is_empty();
