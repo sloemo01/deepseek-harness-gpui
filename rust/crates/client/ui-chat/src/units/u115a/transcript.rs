@@ -1263,7 +1263,14 @@ pub fn render_row(
             start_time_ms,
             now_ms,
             holding,
-        } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
+        } => render_running_status(
+            *start_time_ms,
+            *now_ms,
+            *holding,
+            false,
+            render_locale(cx),
+            cx,
+        ),
         Row::TurnStatus {
             label, duration, ..
         } => {

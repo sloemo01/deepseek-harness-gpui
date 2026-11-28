@@ -13,8 +13,8 @@ use dsh_ui_prelude::gpui::{
 use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing, Locale, icon};
 
 use crate::units::u115a::format::{
-    format_cache_hit_percent, format_exact_tokens, format_message_clock, format_run_duration,
-    format_tokens, reasoning_text,
+    format_cache_hit_percent, format_exact_tokens, format_message_clock, format_tokens,
+    reasoning_text,
 };
 use crate::units::u115a::locale::{t, t_with};
 use crate::units::u115a::markdown_view::{MarkdownLinkHandler, markdown_document};
@@ -34,8 +34,9 @@ use crate::units::u115a::turn_navigator::{
     MAX_RAIL_VIEWPORT_PX, TURN_SPACING_PX, TurnNavigatorController, TurnRailAnchor, TurnRailItem,
     merge_turn_rail_items, turn_rail_total_size, turn_scroll_target, virtual_turn_marks,
 };
+use dsh_client_ui_primitives::units::u129a::{FileTypeIcon, file_extension, file_size_text};
 use dsh_prelude::serde_json::Value;
-use dsh_ui_prelude::gpui::ScrollHandle;
+use dsh_ui_prelude::gpui::{AnimationExt, ScrollHandle};
 
 /// User gestures emitted by native Chat chrome. Integration adapters map them to
 /// session-controller, sidebar, clipboard, and settings operations.
@@ -152,6 +153,7 @@ pub struct ChatChrome {
     pub running: bool,
     pub running_since_ms: Option<i64>,
     pub now_ms: i64,
+    pub reduced_motion: bool,
     pub following_tail: bool,
     pub active_turn: Option<u32>,
     pub navigator: TurnNavigatorChrome,
@@ -167,6 +169,7 @@ impl Default for ChatChrome {
             running: false,
             running_since_ms: None,
             now_ms: 0,
+            reduced_motion: false,
             following_tail: true,
             active_turn: None,
             navigator: TurnNavigatorChrome::default(),
@@ -254,17 +257,17 @@ fn activity_key(activity: ProcessActivity, running: bool, preparing: bool) -> St
 
 fn activity_glyph(activity: ProcessActivity) -> &'static str {
     match activity {
-        ProcessActivity::Read | ProcessActivity::ReadImage => "eye-outline",
+        ProcessActivity::Read | ProcessActivity::ReadImage => "browse-outline",
         ProcessActivity::Search | ProcessActivity::WebSearch => "search-outline",
         ProcessActivity::Write | ProcessActivity::Edit => "edit-outline",
-        ProcessActivity::Commands => "chevron-right-outline",
+        ProcessActivity::Commands => "api-outline",
         ProcessActivity::Code => "code-outline",
         ProcessActivity::WebFetch => "globe-outline",
         ProcessActivity::Subagents => "agent-preset-outline",
         ProcessActivity::Plan => "plan-outline",
         ProcessActivity::Questions => "question-outline",
         ProcessActivity::Context => "context-injection-outline",
-        ProcessActivity::Tools => "apps-add-outline",
+        ProcessActivity::Tools => "sparkle",
     }
 }
 
@@ -360,6 +363,64 @@ fn content_text(content: &[ContentBlock]) -> String {
         .join("")
 }
 
+fn user_file_card(name: &str, bytes: u64, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let meta = [
+        file_extension(name)
+            .to_uppercase()
+            .chars()
+            .take(8)
+            .collect::<String>(),
+        file_size_text(bytes),
+    ]
+    .into_iter()
+    .filter(|part| !part.is_empty())
+    .collect::<Vec<_>>()
+    .join(" ");
+    div()
+        .w(px(240.0))
+        .min_h(px(64.0))
+        .px(px(12.0))
+        .py(px(8.0))
+        .rounded(px(16.0))
+        .bg(p.specific_input_major)
+        .border(px(0.5))
+        .border_color(p.alias_border_l2)
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(10.0))
+        .child(FileTypeIcon::path(name).render(cx))
+        .child(
+            div()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_primary)
+                        .child(name.to_owned()),
+                )
+                .child(
+                    div()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(px(12.0))
+                        .line_height(px(15.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(meta),
+                ),
+        )
+        .into_any_element()
+}
+
 fn user_row(node: &ChatNode, _steering: bool, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
     // Steering and user rows deliberately share one visual language; the two
@@ -369,23 +430,83 @@ fn user_row(node: &ChatNode, _steering: bool, cx: &App) -> AnyElement {
         ChatNodeData::Steering(data) => (&data.content, &data.reference_labels, &data.skill_names),
         _ => unreachable!("user_row requires user or steering"),
     };
-    let mut bubble = div()
+    let text = content_text(content);
+    let has_unknown = content
+        .iter()
+        .any(|block| matches!(block, ContentBlock::Other(_)));
+    let files = content
+        .iter()
+        .filter_map(|block| match block {
+            ContentBlock::File { attachment } => Some(attachment),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let images = content
+        .iter()
+        .filter(|block| matches!(block, ContentBlock::Image { .. }))
+        .count();
+
+    let mut stack = div()
         .flex()
         .flex_col()
         .items_end()
-        .gap(px(6.0))
-        .max_w(px(525.0))
-        .rounded(px(16.0))
-        .rounded_br(px(4.0))
-        .px(px(14.0))
-        .py(px(10.0))
-        .bg(p.alias_bg_layer_2)
-        .text_color(p.alias_label_primary)
-        .text_size(px(14.0))
-        .line_height(px(22.0))
-        .child(content_text(content));
+        .gap(px(8.0))
+        .min_w_0()
+        .max_w(px(525.0));
+    if !files.is_empty() || images > 0 {
+        let mut attachments = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .justify_end()
+            .gap(px(8.0))
+            .max_w_full();
+        for attachment in files {
+            let name = attachment
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("file");
+            let bytes = attachment.get("bytes").and_then(Value::as_u64).unwrap_or(0);
+            attachments = attachments.child(user_file_card(name, bytes, cx));
+        }
+        // Image bytes are loaded through a slot in the oracle. Until u115a receives
+        // that facade, reserve the same square attachment geometry rather than
+        // silently dropping the durable blocks.
+        for _ in 0..images {
+            attachments =
+                attachments.child(div().size(px(64.0)).rounded(px(8.0)).bg(p.alias_bg_layer_2));
+        }
+        stack = stack.child(attachments);
+    }
+
+    if !text.is_empty() || has_unknown {
+        let mut bubble = div()
+            .max_w_full()
+            .rounded(px(20.0))
+            .px(px(16.0))
+            .py(px(10.0))
+            .bg(p.specific_bubble)
+            .text_color(p.alias_label_primary)
+            .text_size(px(14.0))
+            .line_height(px(22.0))
+            .child(text);
+        if let Some(names) = skill_names {
+            // The oracle injects skill tokens into user text as inline reference
+            // chips. GPUI user-text composition is still slot-owned; retain the
+            // names visibly at the end of the same bubble instead of dropping them.
+            bubble = bubble.child(div().flex().flex_row().flex_wrap().gap(px(4.0)).children(
+                names.iter().map(|name| {
+                    div()
+                        .text_color(p.alias_state_business_primary)
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(format!("/{name}"))
+                }),
+            ));
+        }
+        stack = stack.child(bubble);
+    }
     if let Some(labels) = reference_labels {
-        bubble = bubble.child(
+        stack = stack.child(
             div()
                 .text_size(px(13.0))
                 .line_height(px(18.0))
@@ -400,27 +521,13 @@ fn user_row(node: &ChatNode, _steering: bool, cx: &App) -> AnyElement {
                 )),
         );
     }
-    if let Some(names) = skill_names {
-        bubble = bubble.child(div().flex().flex_row().flex_wrap().gap(px(4.0)).children(
-            names.iter().map(|name| {
-                div()
-                    .px(px(6.0))
-                    .py(px(2.0))
-                    .rounded(px(6.0))
-                    .bg(p.alias_interactive_bg_hover)
-                    .text_size(px(12.0))
-                    .line_height(px(16.0))
-                    .text_color(p.alias_label_secondary)
-                    .child(format!("/{name}"))
-            }),
-        ));
-    }
     div()
         .w_full()
         .flex()
         .flex_col()
         .items_end()
-        .child(bubble)
+        .gap(px(6.0))
+        .child(stack)
         .into_any_element()
 }
 
@@ -479,7 +586,7 @@ fn reasoning_row(
         .when(open, |row| {
             row.child(
                 div()
-                    .pl(px(20.0))
+                    .pl(px(22.0))
                     .text_size(px(13.0))
                     .line_height(px(20.0))
                     .text_color(p.alias_label_secondary)
@@ -508,7 +615,15 @@ fn assistant_row(
         unreachable!()
     };
     let links = markdown_link_handler(dispatch);
-    let mut column = div().flex().flex_col().gap(px(8.0)).min_w_0();
+    let mut column = div()
+        .flex()
+        .flex_col()
+        .gap(if group_part == Some("reasoning") {
+            px(4.0)
+        } else {
+            px(16.0)
+        })
+        .min_w_0();
     for block in &data.blocks {
         let is_reasoning = matches!(block, AssistantBlock::Reasoning { .. });
         if group_part == Some("reasoning") && !is_reasoning {
@@ -575,7 +690,10 @@ fn assistant_row(
     if data.status == AssistantStatus::Interrupted {
         column = column.child(
             div()
-                .text_size(px(13.0))
+                .px(px(6.0))
+                .rounded(px(4.0))
+                .bg(cx.theme().palette.alias_interactive_bg_hover)
+                .text_size(px(11.0))
                 .line_height(px(18.0))
                 .text_color(cx.theme().palette.alias_label_tertiary)
                 .child(t(Locale::detect(), "message.stopped")),
@@ -908,6 +1026,7 @@ fn process_group_row(
     group: &GroupSnapshot,
     open: bool,
     live_detail: bool,
+    reduced_motion: bool,
     dispatch: &ChatDispatch,
     cx: &App,
 ) -> AnyElement {
@@ -934,7 +1053,12 @@ fn process_group_row(
                 cx.theme().palette.alias_label_secondary
             })
             .child(icon(activity_glyph(first)).size(14.0))
-            .child(process_summary_text(group, live_detail, locale))
+            .child(dsh_client_ui_primitives::units::u131b::text_shimmer(
+                process_summary_text(group, live_detail, locale),
+                group.data.summary.running.is_some(),
+                reduced_motion,
+                cx,
+            ))
             .child(
                 div()
                     .ml_auto()
@@ -1534,32 +1658,14 @@ fn running_status(chrome: &ChatChrome, cx: &App) -> AnyElement {
     if !chrome.running {
         return div().into_any_element();
     }
-    let locale = Locale::detect();
-    let elapsed = chrome
-        .running_since_ms
-        .map(|since| chrome.now_ms.saturating_sub(since))
-        .unwrap_or(0);
-    let duration: String = format_run_duration(elapsed, locale)
-        .into_iter()
-        .map(|part| part.text)
-        .collect();
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(6.0))
-        .h(px(28.0))
-        .mt(px(4.0))
-        .text_size(px(12.0))
-        .line_height(px(22.0))
-        .text_color(cx.theme().palette.alias_label_deep_diving)
-        .child(icon("sparkle").size(14.0))
-        .child(if elapsed > 0 {
-            t_with(locale, "chat.deepDivingFor", &[("duration", duration)])
-        } else {
-            t(locale, "chat.deepDiving")
-        })
-        .into_any_element()
+    crate::units::u126a::running::render_running_status(
+        chrome.running_since_ms,
+        chrome.now_ms,
+        false,
+        chrome.reduced_motion,
+        Locale::detect(),
+        cx,
+    )
 }
 
 fn turn_mark(
@@ -1595,6 +1701,36 @@ fn turn_mark(
     };
     let hover_dispatch = dispatch.clone();
     let hover_turn = item.turn;
+    let tick = div()
+        .w(px(width))
+        .h(px(2.0))
+        .rounded(px(2.0))
+        .bg(color)
+        .opacity(if unloaded { 0.6 } else { 1.0 });
+    let tick = if busy && !chrome.controller.reduced_motion {
+        tick.with_animation(
+            dsh_ui_prelude::gpui::ElementId::Name(format!("turn-mark-busy-{}", item.turn).into()),
+            dsh_ui_prelude::gpui::Animation::new(std::time::Duration::from_millis(1000))
+                .repeat()
+                .with_easing(|progress| {
+                    dsh_client_ui_core::layout::metrics::motion::cubic_bezier(
+                        (0.42, 0.0, 0.58, 1.0),
+                        progress,
+                    )
+                }),
+            |element, progress| {
+                let phase = if progress < 0.5 {
+                    progress * 2.0
+                } else {
+                    (1.0 - progress) * 2.0
+                };
+                element.opacity(1.0 - 0.65 * phase)
+            },
+        )
+        .into_any_element()
+    } else {
+        tick.into_any_element()
+    };
     click(
         dsh_ui_prelude::gpui::ElementId::Name(format!("turn-mark-{}", item.turn).into()),
         div()
@@ -1602,14 +1738,7 @@ fn turn_mark(
             .h(px(TURN_SPACING_PX))
             .flex()
             .items_center()
-            .child(
-                div()
-                    .w(px(width))
-                    .h(px(2.0))
-                    .rounded(px(1.0))
-                    .bg(color)
-                    .opacity(if busy || unloaded { 0.55 } else { 1.0 }),
-            ),
+            .child(tick),
         ChatGesture::NavigateTurn(item.turn),
         dispatch,
         cx,
@@ -1778,7 +1907,7 @@ fn navigator_impl(
             .overflow_hidden()
             .px(px(12.0))
             .py(px(10.0))
-            .rounded(px(8.0))
+            .rounded(px(16.0))
             .bg(p.alias_bg_layer_1)
             .shadow(cx.theme().elevation_panel(p.alias_border_l3))
             .text_color(p.alias_label_primary)
@@ -1903,6 +2032,7 @@ pub fn render_chat(
                             group,
                             open,
                             chrome.presentation.live_process_detail,
+                            chrome.reduced_motion,
                             dispatch,
                             cx,
                         ));
@@ -1956,12 +2086,14 @@ pub fn render_chat(
         .child(transcript)
         .child(
             div()
-                .flex_none()
-                .h_full()
+                .absolute()
+                .left(px(12.0))
+                .top(px(0.0))
+                .bottom(px(0.0))
+                .w(px(28.0))
                 .flex()
                 .flex_col()
                 .justify_center()
-                .pr(px(8.0))
                 .child(navigator_impl(
                     &merge_turn_rail_items(&projection.navigation, &chrome.navigator.outline),
                     chrome.active_turn,
