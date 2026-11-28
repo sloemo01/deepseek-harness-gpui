@@ -1975,6 +1975,7 @@ dependencies = [
  "dsh-core-tools",
  "dsh-fs-fs",
  "dsh-llm-llm",
+ "dsh-llm-llm-retry",
  "dsh-llm-token-meter",
  "dsh-prelude",
  "dsh-preset-agent-preset-registry",
@@ -5095,6 +5096,8 @@ dependencies = [
 name = "dsh-llm-llm-retry"
 version = "0.0.0"
 dependencies = [
+ "dsh-core-agent",
+ "dsh-core-agent-loop",
  "dsh-llm-llm",
  "dsh-prelude",
  "rand 0.9.5",
