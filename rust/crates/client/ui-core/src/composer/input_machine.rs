@@ -755,6 +755,31 @@ mod tests {
     }
 
     #[test]
+    fn attachment_only_whitespace_draft_is_submittable_but_frozen_phases_ignore_enter() {
+        let mut machine = SubmitMachine::default();
+        let event = InputEvent::Enter {
+            allow_empty: false,
+            mode: InputSubmitMode::Steer,
+            draft: "   ".into(),
+            occurrences: vec![],
+            quotes: vec![],
+            attachment_ids: vec![DraftAttachmentId("draft-1".into())],
+            submission: None,
+        };
+        let effects = machine.dispatch(event);
+        assert!(matches!(
+            effects.as_slice(),
+            [InputEffect::DefaultSink {
+                mode: InputSubmitMode::Steer,
+                ..
+            }]
+        ));
+        assert_eq!(machine.state().phase, InputPhase::Sending);
+        assert!(machine.dispatch(enter("second")).is_empty());
+        assert_eq!(machine.state().phase, InputPhase::Sending);
+    }
+
+    #[test]
     fn ordinary_enter_freezes_and_acceptance_clears_draft() {
         let mut machine = SubmitMachine::default();
         let effects = machine.dispatch(enter("hello"));
