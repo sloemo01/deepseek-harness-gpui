@@ -8,6 +8,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
+use dsh_account_deepseek_auth::units::u004a::{
+    CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
+};
 use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
 use dsh_cordis::{Context, Plugin};
 use dsh_core_agent::LiveAgentRegistry;
@@ -29,16 +33,11 @@ use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
 use dsh_host_webserver::units::u007c::{WebServer, WebServerConfig};
 use dsh_interaction_user_approval::units::u009c::{ApprovalConfig, ApprovalPlugin};
-use dsh_account_deepseek_auth::units::u004a::{
-    CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
-};
-use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
 use dsh_llm_llm::units::u085c::{LlmRuntime, LlmServicePlugin};
 use dsh_llm_llm_deepseek::units::u087b::config::DeepSeekOptions;
 use dsh_llm_llm_deepseek_account::units::u090a::DeepSeekAccountPlugin;
 use dsh_llm_llm_deepseek_api_key::units::u090a::DeepSeekApiKeyPlugin;
 use dsh_llm_llm_pi_ai::units::u084b::plugin::PiAiPlugin;
-use dsh_util_launch_environment::process_launch_environment_snapshot;
 use dsh_prelude::{
     anyhow::{Result, anyhow},
     async_trait,
@@ -55,6 +54,7 @@ use dsh_session_session_telemetry_otel::units::u036a::{
 use dsh_session_session_turn_outline::units::u032b::TurnOutlinePlugin;
 use dsh_spill_spill::units::u029b::{self as spill, SpillStore};
 use dsh_spill_spill_local::units::u038b::{Config as SpillConfig, LocalSpillStore};
+use dsh_util_launch_environment::process_launch_environment_snapshot;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
 struct LlmFactory;
@@ -117,7 +117,9 @@ impl NativeFactory for PiAiFactory {
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
         let config: dsh_llm_llm_pi_ai::units::u084b::config::Config =
             serde_json::from_value(config)?;
-        Ok(Arc::new(PiAiPlugin::new(config).map_err(dsh_prelude::anyhow::Error::msg)?))
+        Ok(Arc::new(
+            PiAiPlugin::new(config).map_err(dsh_prelude::anyhow::Error::msg)?,
+        ))
     }
 }
 
@@ -215,10 +217,8 @@ struct DeepSeekAccountRowConfig {
     #[serde(flatten)]
     options: DeepSeekOptions,
     #[serde(rename = "modelOverrides", default)]
-    model_overrides: HashMap<
-        String,
-        dsh_llm_llm_deepseek::units::u087b::listed_catalog::ModelOverride,
-    >,
+    model_overrides:
+        HashMap<String, dsh_llm_llm_deepseek::units::u087b::listed_catalog::ModelOverride>,
     #[serde(rename = "modelsTimeoutMs")]
     models_timeout_ms: Option<f64>,
     #[serde(rename = "modelsMaxAgeMs")]
@@ -1017,15 +1017,24 @@ pub fn register_core_factories(registry: &mut Registry) {
         "@deepseek-ai/dsh-agent-default-model",
         Arc::new(AgentDefaultModelFactory),
     );
-    registry.register_default("@deepseek-ai/dsh-llm-pi-ai", Arc::new(PiAiFactory(["llm".into()])));
-    registry.register_default("@deepseek-ai/dsh-deepseek-auth", Arc::new(DeepSeekAuthFactory));
+    registry.register_default(
+        "@deepseek-ai/dsh-llm-pi-ai",
+        Arc::new(PiAiFactory(["llm".into()])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-deepseek-auth",
+        Arc::new(DeepSeekAuthFactory),
+    );
     registry.register_default(
         "@deepseek-ai/dsh-llm-deepseek-api-key",
         Arc::new(DeepSeekApiKeyFactory(["llm".into(), "deepseekAuth".into()])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-llm-deepseek-account",
-        Arc::new(DeepSeekAccountFactory(["llm".into(), "deepseekAuth".into()])),
+        Arc::new(DeepSeekAccountFactory([
+            "llm".into(),
+            "deepseekAuth".into(),
+        ])),
     );
     registry.register_default("@deepseek-ai/dsh-user-approval", Arc::new(ApprovalFactory));
     registry.register_default(
@@ -1348,5 +1357,4 @@ mod core_chain_tests {
         );
         boot.runtime.shutdown().await;
     }
-
 }

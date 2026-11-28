@@ -10,7 +10,6 @@ use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
-use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_host::{
     HostOptions, HostState,
     authentication::DesktopAdmission,
@@ -19,6 +18,7 @@ use dsh_host::{
     serve_until,
     shutdown::{PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
 };
+use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use std::path::PathBuf;
 use std::{process::ExitCode, sync::Arc};
 use tokio::{
@@ -170,28 +170,24 @@ pub async fn run(
         .runtime
         .get::<AgentDefaultModelConfig>("agentDefaultModel")
         .map(|service| service.current_selection());
-    let gateway = match install_desktop_remote(
-        &mut router,
-        &backend_state_root,
-        llm_runtime,
-        default_model,
-    )
-    .await
-    {
-        Ok(gateway) => gateway,
-        Err(error) => {
-            runtime.mark_transport_failed();
-            let message = format!("dsh desktop host Remote composition failed: {error:#}");
-            runtime.shutdown().await;
-            events
-                .send(HostEvent::Fatal {
-                    message,
-                    diagnostic: None,
-                })
-                .await?;
-            return Ok(ExitCode::FAILURE);
-        }
-    };
+    let gateway =
+        match install_desktop_remote(&mut router, &backend_state_root, llm_runtime, default_model)
+            .await
+        {
+            Ok(gateway) => gateway,
+            Err(error) => {
+                runtime.mark_transport_failed();
+                let message = format!("dsh desktop host Remote composition failed: {error:#}");
+                runtime.shutdown().await;
+                events
+                    .send(HostEvent::Fatal {
+                        message,
+                        diagnostic: None,
+                    })
+                    .await?;
+                return Ok(ExitCode::FAILURE);
+            }
+        };
     // The booted profile owns the plugin-manager service; the Host exposes its
     // exact oracle Remote namespace and forwards its Cordis lifecycle events to
     // subscribed clients before the transport opens.

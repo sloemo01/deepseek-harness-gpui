@@ -24,12 +24,17 @@ use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
     InvocationReceiver, RemoteMethodMode, TypertCodec, UplinkDescriptor,
 };
+use dsh_api_session_controller::units::u002::catalog::{
+    LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
+    build_model_catalog,
+};
 use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
 use dsh_api_session_controller::units::u002::composer::{
     ModelApiKeyResolver, TurnCompositionServices,
 };
 use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
 use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
+use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
 use dsh_api_session_controller::units::u003::host::SessionCommandServing;
 use dsh_api_session_controller::units::u003::wire::{
     AssistantStreamOutcome, LlmAttemptId, SessionAddress, SessionAssistantStreamFrame,
@@ -64,14 +69,7 @@ use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherite
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
 use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_core_tools::units::u022a::ToolRegistry;
-use dsh_api_session_controller::units::u002::catalog::{
-    LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
-    build_model_catalog,
-};
-use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
-use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
-use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_host_directory_picker_auto::units::u005b::{
     DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
 };
@@ -82,6 +80,8 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
+use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
 };
@@ -2951,14 +2951,18 @@ struct RuntimeLlmRegistryFacade {
 
 #[async_trait]
 impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
-    fn list_providers(&self) -> Vec<dsh_api_session_controller::units::u002::catalog::LlmProviderInfo> {
+    fn list_providers(
+        &self,
+    ) -> Vec<dsh_api_session_controller::units::u002::catalog::LlmProviderInfo> {
         self.runtime
             .list_providers()
             .into_iter()
-            .map(|provider| dsh_api_session_controller::units::u002::catalog::LlmProviderInfo {
-                id: provider.id,
-                name: provider.name,
-            })
+            .map(
+                |provider| dsh_api_session_controller::units::u002::catalog::LlmProviderInfo {
+                    id: provider.id,
+                    name: provider.name,
+                },
+            )
             .collect()
     }
 
@@ -3001,8 +3005,12 @@ impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
                     .map(|effort| {
                         serde_json::to_value(effort)
                             .ok()
-                            .and_then(|value| serde_json::from_value::<ModelReasoningEffort>(value).ok())
-                            .ok_or_else(|| "model reasoning metadata is not serializable".to_owned())
+                            .and_then(|value| {
+                                serde_json::from_value::<ModelReasoningEffort>(value).ok()
+                            })
+                            .ok_or_else(|| {
+                                "model reasoning metadata is not serializable".to_owned()
+                            })
                     })
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok::<LlmResolvedReasoning, String>(LlmResolvedReasoning {
@@ -3719,7 +3727,9 @@ pub fn compose_dispatcher_with_backend_and_llm(
                         .first()
                         .and_then(Value::as_str)
                         .filter(|value| !value.is_empty())
-                        .ok_or_else(|| bad_request("llm/discoverModels requires a settings namespace"))?
+                        .ok_or_else(|| {
+                            bad_request("llm/discoverModels requires a settings namespace")
+                        })?
                         .to_owned();
                     let request: LlmModelDiscoveryRequest = args
                         .get(1)

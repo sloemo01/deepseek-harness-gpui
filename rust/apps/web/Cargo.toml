@@ -37,7 +37,6 @@ dsh-session-session-persistence = { path = "../../crates/session/session-persist
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
 dsh-util-native-command = { path = "../../crates/util/native-command" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
-dsh-client-file-upload = { path = "../../crates/client/file-upload" }
 dsh-attachment-attachment-local = { path = "../../crates/attachment/attachment-local" }
 dsh-attachment-attachment = { path = "../../crates/attachment/attachment" }
 async-stream = "0.3"
@@ -55,7 +54,6 @@ tracing-subscriber = { workspace = true }
 async-trait = { workspace = true }
 thiserror = { workspace = true }
 url = "2.5.9"
-reqwest = { workspace = true }
 uuid = { workspace = true }
 rand = "0.8"
 base64 = "0.22"

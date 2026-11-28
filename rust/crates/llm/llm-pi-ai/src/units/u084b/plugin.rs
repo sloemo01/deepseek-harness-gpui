@@ -10,9 +10,7 @@ use serde_json::{Map, Value};
 
 use dsh_llm_llm::chat_completions::{ChatCompletions, ChatConfig, ChatEvent, RetryPolicy};
 use dsh_llm_llm::units::u085a::{FinishReason, LlmError, LlmFailure, StreamChunk, TokenUsage};
-use dsh_llm_llm::units::u085c::runtime::{
-    LlmRuntime, ModelDiscoveryFn, ModelDiscoveryFuture,
-};
+use dsh_llm_llm::units::u085c::runtime::{LlmRuntime, ModelDiscoveryFn, ModelDiscoveryFuture};
 
 use crate::units::u084a::adapter::{
     PiAiAdapter, PiAiAdapterOptions, PiAiRuntime, PiAiStreamOptions,
@@ -274,7 +272,13 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                 .expect("pi-ai profiles poisoned")
                 .clone()
         });
-        let configured = Arc::new(self.config.read().expect("pi-ai config poisoned").providers.clone());
+        let configured = Arc::new(
+            self.config
+                .read()
+                .expect("pi-ai config poisoned")
+                .providers
+                .clone(),
+        );
         let configured_for_adapter = configured.clone();
         let resolve_api_key: Box<crate::units::u084a::adapter::ResolveApiKeyFn> = Box::new(
             move |provider, _profile| -> BoxFuture<'_, Result<Option<String>, LlmError>> {
@@ -316,9 +320,7 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                                 Arc::new(move || {
                                     let name = name.clone();
                                     Box::pin(async move {
-                                        std::env::var(name)
-                                            .ok()
-                                            .filter(|value| !value.is_empty())
+                                        std::env::var(name).ok().filter(|value| !value.is_empty())
                                     })
                                         as std::pin::Pin<
                                             Box<

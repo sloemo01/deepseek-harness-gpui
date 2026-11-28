@@ -423,7 +423,6 @@ pub fn plugin_manager_tool_definition(
                     .as_str()
                     .map(str::to_owned)
                     .unwrap_or_else(|| value.to_string()),
-                extra: Default::default(),
             }])
         }),
         presentation_meta: None,
