@@ -1,0 +1,126 @@
+{
+  "lane": "session-blank-reuse-contract",
+  "status": "completed-local-commit",
+  "branch": "vm3rem11/session-blank-reuse-contract",
+  "worktree": "/Users/devin/dsh11-lane-session-blank-reuse-contract",
+  "base": "e4bc48122cb24464695cfa5e338dfab7e208a617",
+  "commit": "b385e8ce3cecbe376a28afdeba94c1bba0a9828a",
+  "commit_subject": "Reuse explicit blank sessions in web backend",
+  "files_changed": {
+    "rust/apps/web/src/backend.rs": "+542/-2; production session/create semantics plus focused unit regression tests only"
+  },
+  "oracle_references": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/README.md",
+      "lines": "52",
+      "contract": "named sessionId is reused while blank (no turn/start), same-directory, unarchived member of requested Workspace, and not written by another owner; started/placement/writer mismatch mints another session; absent stored id becomes new identity; different directory session/conflict; subagent-owned session/agent-busy; symlink spelling same directory; creations ordered; explicit preset change logged as agent-preset/selected"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/commands.ts",
+      "lines": "120-152",
+      "contract": "workspaceId/cwd exclusivity and reusable membership/archive predicate"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/agent.ts",
+      "lines": "230-233,332-397",
+      "contract": "arrival-order claim, conflict/ownership ordering, turn/start blankness, writer fallback, live blank reuse, preset selected append"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/tests/workspaces-service.client.spec.ts",
+      "lines": "757-809",
+      "contract": "client already requests the reusable blank and coalesces New Session creation"
+    }
+  ],
+  "rust_references": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "lines": "457-461,468,697-862,1255-1325",
+      "summary": "create plan, ownership probe, canonical directory conflict, exact agent-busy/conflict failures, turn/start blankness, workspace/archive predicate, writer fallback, explicit preset selected event, serialized create"
+    },
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "lines": "1920-2228",
+      "summary": "eight focused backend regression tests"
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/workspace/navigation.rs",
+      "lines": "233-286",
+      "summary": "existing Rust caller already selects a reusable blank and refreshes a declined stale blank; no caller change needed"
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u163a/controller.rs",
+      "lines": "56-73",
+      "summary": "existing caller adapter already forwards session_id and agent_preset; no direct client caller test change needed"
+    }
+  ],
+  "implementation_notes": [
+    "Blank means no turn/start; live agents use AgentHostFacade::is_blank so nonflushed live turn state is honored.",
+    "A missing stored explicit id remains the new session identity; concurrent explicit creates are serialized by a backend create mutex, making initial creation/reuse idempotent.",
+    "Started, archived, nonmember, wrong-placement, or externally writer-held named sessions are left unchanged and a minted id is created instead.",
+    "Different directories return session/conflict with sessionId/requestedCwd/existingCwd details; canonicalization treats symlink spellings as one directory. Subagent origin returns exact session/agent-busy reason details before preset handling.",
+    "This simplified backend has no preset roster/default resolver. The compatible implemented subset is explicit requested presets: reuse appends agent-preset/selected before response when the requested preset differs, does not duplicate an already selected preset, and response echoes the request preset. Existing events are preserved.",
+    "The backend cannot retain a writer for reuse because prompt activation currently must acquire the sole writer through SessionPersistenceRuntime; therefore ownership is probed and externally held sessions fall back, while successful reuse releases the probe. This is the narrowed compatibility boundary documented in code."
+  ],
+  "defect_reproduction": {
+    "artifact": "prefix-defect-evidence.json",
+    "pre_fix_behavior": "session_create unconditionally invoked persistence.create(header...), so an existing eligible blank explicit id produced SessionPersistenceError::AlreadyExists surfaced as session/create-failed instead of reusing the blank.",
+    "regression_test_that_would_fail_pre_fix": "backend::tests::create_reuses_a_named_blank_workspace_member_idempotently"
+  },
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 apps/web/src/backend.rs && rustfmt --edition 2024 --check apps/web/src/backend.rs",
+      "workdir": "/Users/devin/dsh11-lane-session-blank-reuse-contract/rust",
+      "exit": 0,
+      "evidence": "RUSTFMT_OK"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh11-session-target CARGO_INCREMENTAL=0 cargo check -p dsh-app-web --tests",
+      "workdir": "/Users/devin/dsh11-lane-session-blank-reuse-contract/rust",
+      "exit": 0,
+      "evidence": "Finished dev profile in 1.55s; only pre-existing dependency warnings"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh11-session-target CARGO_INCREMENTAL=0 cargo test -p dsh-app-web backend::tests::create_reusing_a_blank_logs_only_requested_preset_changes -- --nocapture",
+      "workdir": "/Users/devin/dsh11-lane-session-blank-reuse-contract/rust",
+      "exit": 0,
+      "evidence": "1 passed; 0 failed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh11-session-target CARGO_INCREMENTAL=0 cargo test -p dsh-app-web backend::tests::create_ -- --nocapture",
+      "workdir": "/Users/devin/dsh11-lane-session-blank-reuse-contract/rust",
+      "exit": 0,
+      "evidence": "8 passed; 0 failed; 62 filtered out; finished in 0.07s",
+      "tests": [
+        "create_rejects_workspace_and_cwd_together",
+        "create_rejects_a_named_session_in_a_different_directory",
+        "create_rejects_a_subagent_owned_named_session",
+        "create_falls_back_while_another_writer_holds_the_named_blank",
+        "create_reusing_a_blank_logs_only_requested_preset_changes",
+        "create_falls_back_for_a_started_named_session_and_preserves_it",
+        "create_reuses_a_named_blank_workspace_member_idempotently",
+        "create_falls_back_when_the_named_blank_fails_workspace_placement"
+      ]
+    },
+    {
+      "command": "git diff --check",
+      "workdir": "/Users/devin/dsh11-lane-session-blank-reuse-contract",
+      "exit": 0,
+      "evidence": "no whitespace errors"
+    },
+    {
+      "command": "git status --short --branch",
+      "workdir": "/Users/devin/dsh11-lane-session-blank-reuse-contract",
+      "exit": 0,
+      "evidence": "clean after commit; ## vm3rem11/session-blank-reuse-contract"
+    }
+  ],
+  "screenshot_evidence": {
+    "screenshot_taken": false,
+    "blocking_reason": "Backend-only Rust session/create defect; no UI pixels, browser surface, or visual layout changed. Rust caller already supplied the explicit blank id, so there is no new UI behavior to screenshot. Validation is API/domain unit coverage in dsh-app-web backend tests."
+  },
+  "integration_notes": [
+    "Central advanced to cad18ccf with stop-cancellation/live-running changes in the same file; this branch intentionally remains based on e4bc48122c and does not duplicate or alter session/cancel or running-state behavior. Expected integration overlap is limited to backend.rs context.",
+    "/tmp/dsh11-session-target intentionally left for parent cleanup/reuse."
+  ],
+  "blockers": []
+}

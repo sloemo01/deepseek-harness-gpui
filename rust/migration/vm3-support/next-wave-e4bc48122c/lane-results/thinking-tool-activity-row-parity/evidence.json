@@ -1,0 +1,247 @@
+{
+  "lane": "thinking-tool-activity-row-parity",
+  "generated_at": "2026-11-28T14:13:44Z",
+  "branch": "vm3rem11/thinking-tool-activity-row-parity",
+  "worktree": "/Users/devin/dsh11-lane-thinking-tool-activity-row-parity",
+  "base_commit": "e4bc48122c",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "scope_note": "Native GPUI/transcript thinking, process-activity, and tool-row conversion only; browser backend session/cancel and web composer stop-button wiring were not edited.",
+  "oracle_references": [
+    {
+      "path": "packages/client/ui-chat/src/client/conversation-nodes/README.md",
+      "lines": "153-258",
+      "contract": "process titles, grouping, reasoning rows, activity counting and nested-call edge cases"
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+      "lines": "101-127",
+      "contract": "unclosed group without a running tool uses thinking; unclosed rows use live color/icon/shimmer"
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+      "lines": "1-120",
+      "contract": "collapsed reasoning row, streaming paragraph preview, hidden signature-only row"
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+      "lines": "1-80",
+      "contract": "deep-diving clock, minimum one second, paused/holding behavior"
+    },
+    {
+      "path": "packages/client/ui-tool/src/client/tool/models/tool-call-model.ts",
+      "lines": "1-300",
+      "contract": "tool variant/title/summary/state derivation"
+    },
+    {
+      "path": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx",
+      "lines": "1-260",
+      "contract": "24px disclosure row, running/preparing/error/stopped and expandable body semantics"
+    }
+  ],
+  "implemented_fixes": [
+    {
+      "file": "rust/crates/client/ui-core/src/chat/projection.rs",
+      "kind": "process-activity",
+      "details": [
+        "duplicate call IDs now skip the complete duplicate subtree, matching oracle counting",
+        "settled result nodes whose original in-window call is missing no longer infer/count the root tool",
+        "the latest running call wins by call time rather than arbitrary traversal overwrite",
+        "groups closed because their turn closed now strip live running/detail/preparing summary state"
+      ],
+      "test": "added process_activity_oracle_counting_rules_skip_missing_calls_and_duplicate_subtrees"
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "kind": "process-group-title",
+      "details": [
+        "unclosed group with no running tool now uses message.stepProcess.thinking instead of settled/completed labels",
+        "unclosed groups use the thinking glyph/deep-diving color even when only reasoning detail is live",
+        "closed groups retain ranked settled activity labels/icons"
+      ]
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "kind": "assistant/tool rendering",
+      "details": [
+        "assistant text rows now render through the existing native markdown renderer rather than raw Markdown source",
+        "browser tool rows now reconstruct the lossless call/result slice and reuse the oracle-derived ui-tool assembler/renderer instead of dumping phase, raw args, output, and metadata as plaintext"
+      ]
+    },
+    {
+      "file": "rust/crates/client/ui-chat/Cargo.toml",
+      "kind": "dependency integration",
+      "details": "ui-chat now depends on ui-tool so the flat browser transcript can use the already migrated native tool-row implementation; cargo metadata shows no dependency cycle"
+    }
+  ],
+  "state_matrix": {
+    "running_tool": {
+      "oracle": "ToolRow state running, localized title/summary, expandable after args exist",
+      "before_rust": "plaintext \"phase \u00b7 name\" plus raw args/output",
+      "after_rust": "native ui-tool row model and renderer; running/preparing shimmer and status colors",
+      "residual": "no shell-owned disclosure expansion callback yet"
+    },
+    "preparing_tool": {
+      "oracle": "preparing state, not expandable",
+      "after_rust": "ui-tool conversion maps phase preparing to RunningPhase::Preparing",
+      "residual": "same disclosure-action integration residual"
+    },
+    "thinking_no_running_tool": {
+      "oracle": "unclosed process header uses thinking even when completed counts exist",
+      "before_rust": "u115a process_summary_text incorrectly fell through to completed labels once summary.running was None",
+      "after_rust": "fixed exact closed/open split",
+      "residual": "150ms live-title retention not yet ported"
+    },
+    "completed_turn_group": {
+      "oracle": "turn closure closes trailing group and closed summary has no live detail",
+      "before_rust": "ProcessGroupData.closed could be true while summary.running/detail survived",
+      "after_rust": "effective_closed now governs both data.closed and summary normalization"
+    },
+    "failed_tool": {
+      "oracle": "error summary first output line, error color, links disabled",
+      "after_rust": "native ui-tool assembler/renderer now receives error/code/reason and is_error",
+      "residual": "file/open-url host actions not wired"
+    },
+    "stopped_tool": {
+      "oracle": "interrupted error or stopped metadata maps to stopped cue",
+      "after_rust": "ui-tool row model logic reused; interrupted error code maps to stopped",
+      "residual": "no interactive expansion yet"
+    },
+    "nested_grouped_tool": {
+      "oracle": "parent precedes child; repeated IDs skip repeated subtree; missing original call is not counted",
+      "before_rust": "duplicate subtree traversal and missing-call inference diverged in ui-core activity projection",
+      "after_rust": "fixed counting/traversal contract; flat transcript still displays nested rows with depth indentation"
+    },
+    "blank_reasoning": {
+      "oracle": "whitespace-only reasoning block creates no row",
+      "after_rust": "existing browser conversion already skips trim-empty reasoning",
+      "residual": "blank streaming tail must also prevent running-state transfer; flat row model does not yet carry running state"
+    },
+    "streaming_tail_reasoning": {
+      "oracle": "latest completed paragraph first-line preview while streaming; unfinished single line has no preview",
+      "after_rust": "u116b/reasoning.rs contains exact helper but flat transcript renderer does not use it",
+      "residual": "not integrated; requires stable reasoning row identity and shell expansion state"
+    },
+    "disconnected_reconnected": {
+      "oracle": "paused disconnect freezes running elapsed clock; holding row remains layout-invisible after run bit clears",
+      "after_rust": "not fixed; u126a running status has no paused input and shell clock does not freeze",
+      "residual": "requires native session connection-state mapping; central owns connection/session backend"
+    },
+    "reduced_motion": {
+      "oracle": "CSS disables shimmer/whale animation under reduced motion",
+      "after_rust": "not fixed in flat transcript path",
+      "residual": "native reduced-motion environment exists in ui-tool row entity API but is not wired through render_row"
+    }
+  },
+  "validation": {
+    "commands": [
+      {
+        "command": "rustfmt --edition 2024 rust/crates/client/ui-core/src/chat/projection.rs rust/crates/client/ui-chat/src/units/u115a/view.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs && rustfmt --edition 2024 --check ...",
+        "status": "pass"
+      },
+      {
+        "command": "cargo metadata --no-deps --format-version 1 --manifest-path rust/Cargo.toml",
+        "status": "pass"
+      },
+      {
+        "command": "python3 dependency graph scan over cargo metadata",
+        "status": "pass",
+        "details": "dependency_cycle_count 0; ui-chat depends on ui-tool; ui-tool deps are only dsh-prelude and dsh-ui-prelude among workspace crates"
+      },
+      {
+        "command": "python3 static oracle assertions over edited sources",
+        "status": "pass",
+        "details": "all nine assertions passed: duplicate subtree skip, missing-call counting, latest-running time, turn closure, thinking title/color, markdown assistant, native tool assembler, no raw args dump"
+      },
+      {
+        "command": "git diff --check",
+        "status": "pass"
+      }
+    ],
+    "not_run": [
+      {
+        "command": "cargo check/test/build",
+        "reason": "lane instruction prohibits compilation on shared constrained VM"
+      },
+      {
+        "command": "GPUI screenshot capture",
+        "reason": "requires compiling/launching the native app, prohibited by shared-VM lane constraint; no screenshot is claimed"
+      }
+    ]
+  },
+  "residuals": [
+    {
+      "id": "flat-reasoning-row-not-oracle-component",
+      "severity": "high",
+      "states": [
+        "thinking",
+        "blank streaming tail",
+        "streaming-tail preview",
+        "reduced motion"
+      ],
+      "detail": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs Row::Reasoning still renders plain text rather than u116b/reasoning.rs disclosure rows; stable per-block identity, running flag, expansion store/callback, keyboard focus, and reduced-motion input are missing"
+    },
+    {
+      "id": "tool-row-disclosure-actions-not-wired",
+      "severity": "high",
+      "states": [
+        "completed",
+        "failed",
+        "stopped",
+        "running tool expansion"
+      ],
+      "detail": "native ui-tool renderer is now used, but render_row supplies ToolRowActions::default(); expansion, inspect, file, URL, and panel callbacks remain shell integration work"
+    },
+    {
+      "id": "tool-session-path-context-missing",
+      "severity": "medium",
+      "states": [
+        "read/write/edit paths"
+      ],
+      "detail": "assemble_tool_row currently receives None for session cwd/home because the flat Row does not carry workspace path context"
+    },
+    {
+      "id": "running-status-disconnected-pause-missing",
+      "severity": "high",
+      "states": [
+        "disconnected",
+        "reconnected"
+      ],
+      "detail": "u126a running status and dsh-gpui shell do not implement the oracle paused clock freeze; connection ownership is central and was not edited"
+    },
+    {
+      "id": "process-title-150ms-retention-missing",
+      "severity": "medium",
+      "states": [
+        "rapid activity transitions"
+      ],
+      "detail": "ChatGroupSeat useStableLiveProcessTitle minimum 150ms has no equivalent in u115a/view.rs"
+    },
+    {
+      "id": "turn-row-hardcoded-debug-copy",
+      "severity": "high",
+      "states": [
+        "turn process rows"
+      ],
+      "detail": "browser Turn rows still render hardcoded English counts in transcript.rs instead of oracle turn/process UI; pre-existing and not safely fixable without whole-turn folding integration"
+    },
+    {
+      "id": "process-groups-not-used-in-flat-browser-path",
+      "severity": "critical",
+      "states": [
+        "grouped tools",
+        "process disclosure",
+        "nested grouped tool"
+      ],
+      "detail": "dsh-gpui main renders browser_rows_tail_within flat rows, not ChatProjection/ChatView process groups; activity counting fixes are validated for native projection consumers but do not regroup the flat shell transcript"
+    }
+  ],
+  "commit": "3fa9925a480843b2d8751d6391b352345f3b42b0",
+  "commit_subject": "Fix thinking and tool row transcript parity",
+  "central_cad18ccf_readonly_validation": {
+    "commit": "cad18ccf13f9ea499cc590e58c4616f0c276786b",
+    "subject": "Report live browser session running state",
+    "inspected_command": "git -C /Users/devin/repos/deepseek-harness-gpui show cad18ccf -- rust/apps/web/src/backend.rs",
+    "finding": "Central change only replaces hardcoded running:false with live CommandAgentResolver status in rust/apps/web/src/backend.rs. This lane did not edit that central-owned browser backend surface or client/web stop implementation.",
+    "impact_on_lane": "Native transcript running-status disconnected/reconnected residual remains valid; live running state can now reach the shell, but paused clock semantics are still not implemented natively."
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "artifact": "wave11-progress-index",
+  "central_current": "cad18ccf13f9ea499cc590e58c4616f0c276786b",
+  "generated_at": "2026-11-28T06:55:00Z",
+  "completed_lanes": [
+    {
+      "lane": "session-blank-reuse-contract",
+      "branch": "vm3rem11/session-blank-reuse-contract",
+      "head": "b385e8ce3cecbe376a28afdeba94c1bba0a9828a",
+      "validation": [
+        "cargo check -p dsh-app-web --tests passed",
+        "focused backend::tests::create_ 8/8 passed",
+        "rustfmt and git diff --check passed"
+      ],
+      "known_unrelated_failure": "full dsh-app-web: pre-existing control_stream baseline assertion fails because constructor handles are closed before control stream reads open handles; not caused by lane",
+      "merge_probe": "clean with cad18ccf (git merge-tree rc=0)"
+    },
+    {
+      "lane": "thinking-tool-activity-row-parity",
+      "branch": "vm3rem11/thinking-tool-activity-row-parity",
+      "head": "4e66d75ed28efc9d062abf5f4b99a7f1684aaf19",
+      "validation": [
+        "cargo check -p dsh-client-ui-chat passed after parent compile fix 0d79487c",
+        "cargo test -p dsh-client-ui-core process_activity_oracle_counting_rules_skip_missing_calls_and_duplicate_subtrees passed 1/1",
+        "rustfmt and git diff --check passed"
+      ],
+      "parent_validation_additions": [
+        "0d79487c fixes missing serde_json::Value qualification compile regression",
+        "4e66d75e commits required Cargo.lock dependency edge"
+      ],
+      "merge_probe": "clean with cad18ccf before parent follow-up commits; file sets do not overlap central cad18 browser/backend files",
+      "major_residuals": [
+        "flat browser transcript still not using process groups",
+        "reasoning rows not oracle disclosure component",
+        "tool disclosure actions/path context not wired",
+        "paused disconnected clock missing"
+      ]
+    }
+  ],
+  "running_lanes": [
+    "stop-cancel-control-parity",
+    "popover-icon-edge-state-inventory"
+  ],
+  "central_stop_validation_artifact": "central-cad18-browser-stop-oracle-compare.json"
+}
