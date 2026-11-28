@@ -1034,7 +1034,6 @@ impl BrowserBackend {
         let cwd = std::env::current_dir()
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| "/".to_owned());
-        let settings = SettingsBackend::open(state_root).await?;
         let credentials = CredentialsBackend::open(state_root).await?;
         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
         let default_model = AgentModelSelection {
@@ -1299,6 +1298,26 @@ impl BrowserBackend {
         Ok(())
     }
 
+    async fn session_events(&self, request: Value) -> Result<Value, RemoteFailure> {
+        let session_id = request
+            .get("address")
+            .and_then(|address| address.get("sessionId"))
+            .and_then(Value::as_str)
+            .ok_or_else(|| bad_request("session/events requires address.sessionId"))?;
+        let max_messages = request
+            .get("maxMessages")
+            .and_then(Value::as_u64)
+            .unwrap_or(128) as usize;
+        let (_header, events) = self.read_session(session_id).await?;
+        let start = events.len().saturating_sub(max_messages);
+        encode(json!({
+            "records": events[start..]
+                .iter()
+                .map(|event| json!({ "event": wire_event(event) }))
+                .collect::<Vec<_>>(),
+        }))
+    }
+
     /// One non-activating projection read: the exact sequenced baseline at
     /// the session's current cursor. The oracle's migration-required arm has
     /// no analogue here because this host folds exactly rather than serving
@@ -1557,7 +1576,11 @@ impl BrowserBackend {
                 format_status: None,
                 session_id: snapshot.header.id.as_str().into(),
                 updated_at,
-                running: false,
+                running: CommandAgentResolver::live_agent(
+                    &self.agent_host,
+                    snapshot.header.id.as_str(),
+                )
+                .is_some_and(|agent| agent.status() == "running"),
                 blank,
                 parent_session_id: snapshot
                     .header
@@ -1670,13 +1693,18 @@ impl BrowserBackend {
     }
 
     async fn session_create(&self, request: SessionCreateRequest) -> Result<Value, RemoteFailure> {
+        if request.workspace_id.is_some() && request.cwd.is_some() {
+            return Err(bad_request(
+                "session.create accepts workspaceId or cwd, not both",
+            ));
+        }
         let workspace = if let Some(workspace_id) = &request.workspace_id {
             let id =
                 dsh_workspace_workspace::units::u036b::WorkspaceId::from(workspace_id.as_str());
             Some(self.workspace.get(&id).ok_or_else(|| {
                 failure(
                     "workspace/not-found",
-                    format!("unknown workspace '{workspace_id}'"),
+                    format!("workspace \"{workspace_id}\" not found"),
                 )
             })?)
         } else {
@@ -1769,6 +1797,7 @@ impl BrowserBackend {
             self.forward_live_session_events(id.as_str());
             self.remember_stored_header(&header);
         }
+
         if let Some(workspace) = &workspace {
             workspace
                 .attach_session(WorkspaceSessionId::from(id.as_str()))
@@ -1907,11 +1936,16 @@ impl BrowserBackend {
             return encode(value);
         }
         self.read_session(&session_id).await?;
-        if let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, &session_id) {
-            agent
-                .cancel_user_keep_inbox()
-                .map_err(|error| failure("session/cancel-failed", error))?;
-        }
+        let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, &session_id) else {
+            return Err(failure(
+                "session/not-found",
+                format!("session \"{session_id}\" not found (not attached)"),
+            ));
+        };
+        agent.cancel_user_keep_inbox().map_err(|reason| {
+            failure("session/agent-busy", format!("prompt rejected: {reason}"))
+        })?;
+
         encode(json!({"accepted": true}))
     }
 
@@ -2174,6 +2208,16 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
             })
         })
     });
+    register_unary(&mut dispatcher, "session", "events", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/events request")?;
+                backend.session_events(request).await
+            })
+        })
+    });
     register_unary(&mut dispatcher, "session", "fork", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -2210,6 +2254,7 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
             })
         },
     );
+
     register_unary(&mut dispatcher, "session", "cancel", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -2651,6 +2696,93 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    #[tokio::test]
+    async fn session_create_reuses_named_blank_workspace_member() {
+        let root = test_root();
+        let project = root.join("project");
+        std::fs::create_dir_all(&project).expect("project directory");
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let workspace = backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: project.display().to_string(),
+            })
+            .await
+            .expect("create workspace");
+        let workspace_id = workspace["workspace"]["workspaceId"]
+            .as_str()
+            .expect("workspace id")
+            .to_owned();
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.as_str().into()),
+                cwd: None,
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create blank session");
+        let blank_id = created["sessionId"].as_str().expect("blank id").to_owned();
+
+        let reused = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.as_str().into()),
+                cwd: None,
+                session_id: Some(blank_id.as_str().into()),
+                agent_preset: None,
+            })
+            .await
+            .expect("explicit blank id is reused, not treated as a persistence collision");
+
+        assert_eq!(reused["sessionId"], json!(blank_id));
+
+        backend
+            .workspace_archive(
+                WorkspaceArchiveSessionRequest {
+                    session_id: blank_id.as_str().into(),
+                    stop_activity: None,
+                },
+                true,
+            )
+            .await
+            .expect("archive reused blank");
+        let replacement = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.as_str().into()),
+                cwd: None,
+                session_id: Some(blank_id.as_str().into()),
+                agent_preset: None,
+            })
+            .await
+            .expect("archived blank is not reusable but also is not a persistence collision");
+        assert_ne!(replacement["sessionId"], json!(blank_id));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn session_create_mints_when_named_session_has_started_work() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let started = event("turn/start", 0, json!({"turn": 1})).expect("turn start event");
+        backend
+            .append_events(&session_id, vec![started])
+            .await
+            .expect("append turn start");
+
+        let replacement = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(std::env::temp_dir().display().to_string()),
+                session_id: Some(session_id.as_str().into()),
+                agent_preset: None,
+            })
+            .await
+            .expect("started named session mints a replacement instead of colliding");
+
+        assert_ne!(replacement["sessionId"], json!(session_id));
+        let (_header, events) = backend.read_session(&session_id).await.expect("original");
+        assert_eq!(events.len(), 1);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]

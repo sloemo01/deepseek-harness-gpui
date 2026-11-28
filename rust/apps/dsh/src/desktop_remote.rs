@@ -398,7 +398,6 @@ mod tests {
                 .is_some_and(|shells| !shells.is_empty())
         );
 
-
         let sessions = unary(
             state,
             "session/list",
