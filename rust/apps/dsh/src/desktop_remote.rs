@@ -647,6 +647,73 @@ mod tests {
         let frame: Value = serde_json::from_str(&text).expect("frame is JSON");
         assert_eq!(frame["type"], "item", "unexpected mux frame: {frame}");
         assert_eq!(frame["streamId"], "workspace-follow");
+        assert_eq!(frame["value"]["type"], "baseline");
+
+        let project = root.path().join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        let workspace = unary(
+            state.clone(),
+            "workspace/create",
+            json!({"request":{"path":project.display().to_string()}}),
+        )
+        .await;
+        assert_eq!(
+            workspace["result"]["ok"], true,
+            "workspace/create failed: {workspace}"
+        );
+        let workspace_id = workspace["result"]["value"]["workspace"]["workspaceId"]
+            .as_str()
+            .expect("workspace id")
+            .to_owned();
+        let read_frame = async |socket: &mut tokio_tungstenite::WebSocketStream<
+            tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+        >| {
+            let frame = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                futures::StreamExt::next(socket),
+            )
+            .await
+            .expect("workspace/follow increment timeout")
+            .expect("workspace/follow socket remains open")
+            .expect("workspace/follow frame is valid");
+            let text = frame.into_text().expect("workspace/follow frame is text");
+            serde_json::from_str::<Value>(&text).expect("frame is JSON")
+        };
+        let created_upsert = read_frame(&mut socket).await;
+        assert_eq!(created_upsert["value"]["type"], "upsert");
+        let created_order = read_frame(&mut socket).await;
+        assert_eq!(created_order["value"]["type"], "order");
+
+        let create_session = async |state: Arc<HostState>, workspace_id: &str| {
+            let created = unary(
+                state,
+                "session/create",
+                json!({"request":{"workspaceId":workspace_id}}),
+            )
+            .await;
+            assert_eq!(
+                created["result"]["ok"], true,
+                "session/create failed: {created}"
+            );
+            created["result"]["value"]["sessionId"]
+                .as_str()
+                .expect("session id")
+                .to_owned()
+        };
+        let first = create_session(state.clone(), &workspace_id).await;
+        let first_upsert = read_frame(&mut socket).await;
+        assert_eq!(first_upsert["value"]["type"], "upsert");
+        assert_eq!(
+            first_upsert["value"]["workspace"]["sessionIds"],
+            json!([first])
+        );
+        let second = create_session(state.clone(), &workspace_id).await;
+        let second_upsert = read_frame(&mut socket).await;
+        assert_eq!(second_upsert["value"]["type"], "upsert");
+        assert_eq!(
+            second_upsert["value"]["workspace"]["sessionIds"],
+            json!([second, first])
+        );
         drop(socket);
         let _ = stop.send(());
         server
