@@ -155,8 +155,15 @@ impl Manager {
             Action::Load => self.load(),
             Action::Refresh => self.refresh(now),
             Action::OpenInstall => {
+                self.state.add_menu_open = false;
                 self.track(Analytics::AddClick);
                 self.open_dialog();
+            }
+            Action::ToggleAddMenu => {
+                self.state.add_menu_open = !self.state.add_menu_open;
+            }
+            Action::CloseAddMenu => {
+                self.state.add_menu_open = false;
             }
             Action::InstallFrom {
                 spec,
