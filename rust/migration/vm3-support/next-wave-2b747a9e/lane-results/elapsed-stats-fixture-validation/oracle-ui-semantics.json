@@ -1,0 +1,1000 @@
+{
+  "schema": "dsh.wave10.oracle-ui-semantics.v1",
+  "refs": {
+    "turnProcess": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:20-33",
+    "running": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx:33-36",
+    "statsPills": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:155-163,251-348",
+    "contextMeter": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:382-497",
+    "statDialog": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:30-59"
+  },
+  "fixtureStatsPillsExact": {
+    "detailed": {
+      "activity": {
+        "segments": [
+          "1 turns 2 steps",
+          "68 tok/s"
+        ],
+        "text": "1 turns 2 steps · 68 tok/s",
+        "interactive": true,
+        "title": "Session statistics",
+        "titleValue": "1 turns 2 steps",
+        "rows": [
+          {
+            "label": "LLM time",
+            "value": "2.4s"
+          },
+          {
+            "label": "Tool time",
+            "value": "0.4s"
+          },
+          {
+            "label": "Avg time to first token (TTFT)",
+            "value": "0.4s"
+          },
+          {
+            "label": "Tokens per second (TPS)",
+            "value": "68 tok/s"
+          }
+        ]
+      },
+      "usage": {
+        "segments": [
+          "6K tok",
+          "Cache hit 48%"
+        ],
+        "text": "6K tok · Cache hit 48%",
+        "interactive": true,
+        "title": "Token usage",
+        "titleValue": "5,976 tok",
+        "rows": [
+          {
+            "label": "Cache hit",
+            "value": "48%"
+          },
+          {
+            "label": "Uncached input",
+            "value": "3,045 tok"
+          },
+          {
+            "label": "Cached input",
+            "value": "2,816 tok"
+          },
+          {
+            "label": "Output",
+            "value": "115 tok"
+          }
+        ]
+      }
+    },
+    "compact": {
+      "activity": {
+        "segments": [
+          "68 tok/s"
+        ],
+        "text": "68 tok/s",
+        "interactive": false
+      },
+      "usage": {
+        "segments": [
+          "Cache hit 48%"
+        ],
+        "text": "Cache hit 48%",
+        "interactive": false
+      }
+    },
+    "derived": {
+      "promptSideTokens": 5861,
+      "cacheHitPercentText": "48",
+      "decodeSpeedTpsText": "68",
+      "ttftAverageCompact": "0.4s",
+      "totalTokens": 5976,
+      "totalText": "6K tok",
+      "totalExactText": "5,976 tok"
+    }
+  },
+  "fixtureTurnProcess": {
+    "label": "Completed in ",
+    "durationParts": [
+      {
+        "text": "2",
+        "numeric": true
+      },
+      {
+        "text": "s",
+        "numeric": false
+      }
+    ],
+    "duration": "2s",
+    "text": "Completed in 2s"
+  },
+  "matrices": {
+    "runDuration": {
+      "0": [
+        {
+          "text": "0",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "1": [
+        {
+          "text": "0",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "999": [
+        {
+          "text": "0",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "1000": [
+        {
+          "text": "1",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "1001": [
+        {
+          "text": "1",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "1999": [
+        {
+          "text": "1",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "2886": [
+        {
+          "text": "2",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "59000": [
+        {
+          "text": "59",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "59999": [
+        {
+          "text": "59",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "60000": [
+        {
+          "text": "1",
+          "numeric": true
+        },
+        {
+          "text": "m ",
+          "numeric": false
+        },
+        {
+          "text": "0",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "60001": [
+        {
+          "text": "1",
+          "numeric": true
+        },
+        {
+          "text": "m ",
+          "numeric": false
+        },
+        {
+          "text": "0",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "3599999": [
+        {
+          "text": "59",
+          "numeric": true
+        },
+        {
+          "text": "m ",
+          "numeric": false
+        },
+        {
+          "text": "59",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "3600000": [
+        {
+          "text": "1",
+          "numeric": true
+        },
+        {
+          "text": "h ",
+          "numeric": false
+        },
+        {
+          "text": "0",
+          "numeric": true
+        },
+        {
+          "text": "m ",
+          "numeric": false
+        },
+        {
+          "text": "0",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "3661000": [
+        {
+          "text": "1",
+          "numeric": true
+        },
+        {
+          "text": "h ",
+          "numeric": false
+        },
+        {
+          "text": "1",
+          "numeric": true
+        },
+        {
+          "text": "m ",
+          "numeric": false
+        },
+        {
+          "text": "1",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ],
+      "-500": [
+        {
+          "text": "0",
+          "numeric": true
+        },
+        {
+          "text": "s",
+          "numeric": false
+        }
+      ]
+    },
+    "compactDuration": {
+      "0": "0s",
+      "1": "0s",
+      "350": "0.4s",
+      "420": "0.4s",
+      "999": "1s",
+      "1000": "1s",
+      "2400": "2.4s",
+      "59949": "59.9s",
+      "59950": "60s",
+      "60000": "1m0s",
+      "120000": "2m0s"
+    },
+    "cacheHit": [
+      {
+        "read": 0,
+        "prompt": 0,
+        "out": null
+      },
+      {
+        "read": 0,
+        "prompt": 1000,
+        "out": "0"
+      },
+      {
+        "read": 1,
+        "prompt": 1000,
+        "out": "0"
+      },
+      {
+        "read": 499,
+        "prompt": 1000,
+        "out": "50"
+      },
+      {
+        "read": 500,
+        "prompt": 1000,
+        "out": "50"
+      },
+      {
+        "read": 999,
+        "prompt": 1000,
+        "out": "99.9"
+      },
+      {
+        "read": 1000,
+        "prompt": 1000,
+        "out": "100"
+      },
+      {
+        "read": 9999,
+        "prompt": 10000,
+        "out": "99.99"
+      },
+      {
+        "read": 2816,
+        "prompt": 5861,
+        "out": "48"
+      }
+    ],
+    "tokens": [
+      {
+        "v": 0,
+        "compact": "0",
+        "exact": "0"
+      },
+      {
+        "v": 517,
+        "compact": "517",
+        "exact": "517"
+      },
+      {
+        "v": 999,
+        "compact": "999",
+        "exact": "999"
+      },
+      {
+        "v": 1000,
+        "compact": "1K",
+        "exact": "1,000"
+      },
+      {
+        "v": 1499,
+        "compact": "1.5K",
+        "exact": "1,499"
+      },
+      {
+        "v": 1500,
+        "compact": "1.5K",
+        "exact": "1,500"
+      },
+      {
+        "v": 9999,
+        "compact": "10K",
+        "exact": "9,999"
+      },
+      {
+        "v": 12200,
+        "compact": "12.2K",
+        "exact": "12,200"
+      },
+      {
+        "v": 99949,
+        "compact": "99.9K",
+        "exact": "99,949"
+      },
+      {
+        "v": 99950,
+        "compact": "100K",
+        "exact": "99,950"
+      },
+      {
+        "v": 100000,
+        "compact": "100K",
+        "exact": "100,000"
+      },
+      {
+        "v": 477000,
+        "compact": "477K",
+        "exact": "477,000"
+      },
+      {
+        "v": 999499,
+        "compact": "999K",
+        "exact": "999,499"
+      },
+      {
+        "v": 999500,
+        "compact": "1000K",
+        "exact": "999,500"
+      },
+      {
+        "v": 999999,
+        "compact": "1000K",
+        "exact": "999,999"
+      },
+      {
+        "v": 1000000,
+        "compact": "1M",
+        "exact": "1,000,000"
+      },
+      {
+        "v": 1200000,
+        "compact": "1.2M",
+        "exact": "1,200,000"
+      },
+      {
+        "v": 5976,
+        "compact": "6K",
+        "exact": "5,976"
+      }
+    ],
+    "tokensPerSecond": [
+      {
+        "v": 0,
+        "out": "0"
+      },
+      {
+        "v": 0.04,
+        "out": "0"
+      },
+      {
+        "v": 0.05,
+        "out": "0.1"
+      },
+      {
+        "v": 9.94,
+        "out": "9.9"
+      },
+      {
+        "v": 9.95,
+        "out": "10"
+      },
+      {
+        "v": 10,
+        "out": "10"
+      },
+      {
+        "v": 10.04,
+        "out": "10"
+      },
+      {
+        "v": 10.05,
+        "out": "10"
+      },
+      {
+        "v": 67.6470588235294,
+        "out": "68"
+      }
+    ],
+    "turnProcess": {
+      "completed48s": {
+        "label": "Completed in ",
+        "durationParts": [
+          {
+            "text": "48",
+            "numeric": true
+          },
+          {
+            "text": "s",
+            "numeric": false
+          }
+        ],
+        "duration": "48s",
+        "text": "Completed in 48s"
+      },
+      "completedSubsecondClampsTo1s": {
+        "label": "Completed in ",
+        "durationParts": [
+          {
+            "text": "1",
+            "numeric": true
+          },
+          {
+            "text": "s",
+            "numeric": false
+          }
+        ],
+        "duration": "1s",
+        "text": "Completed in 1s"
+      },
+      "completedReversedClampsTo1s": {
+        "label": "Completed in ",
+        "durationParts": [
+          {
+            "text": "1",
+            "numeric": true
+          },
+          {
+            "text": "s",
+            "numeric": false
+          }
+        ],
+        "duration": "1s",
+        "text": "Completed in 1s"
+      },
+      "maxTokensRetainsElapsed": {
+        "label": "Completed in ",
+        "durationParts": [
+          {
+            "text": "48",
+            "numeric": true
+          },
+          {
+            "text": "s",
+            "numeric": false
+          }
+        ],
+        "duration": "48s",
+        "text": "Completed in 48s"
+      },
+      "pluginCustomRetainsElapsed": {
+        "label": "Completed in ",
+        "durationParts": [
+          {
+            "text": "48",
+            "numeric": true
+          },
+          {
+            "text": "s",
+            "numeric": false
+          }
+        ],
+        "duration": "48s",
+        "text": "Completed in 48s"
+      },
+      "cancelledAbortedStops": {
+        "label": "Stopped",
+        "durationParts": [],
+        "duration": "",
+        "text": "Stopped",
+        "stopped": true
+      },
+      "interruptedStops": {
+        "label": "Stopped",
+        "durationParts": [],
+        "duration": "",
+        "text": "Stopped",
+        "stopped": true
+      },
+      "failedReplacesElapsed": {
+        "label": "Failed",
+        "durationParts": [],
+        "duration": "",
+        "text": "Failed"
+      },
+      "missingStartWorked": {
+        "label": "Completed",
+        "durationParts": [],
+        "duration": "",
+        "text": "Completed"
+      },
+      "missingEndWorked": {
+        "label": "Completed",
+        "durationParts": [],
+        "duration": "",
+        "text": "Completed"
+      },
+      "openHidden": null
+    },
+    "running": {
+      "beforeStartBare": "Deep diving",
+      "futureStartClamps1s": "Deep diving for 1s ···",
+      "justStartedClamps1s": "Deep diving for 1s ···",
+      "subsecondClamps1s": "Deep diving for 1s ···",
+      "exact48s": "Deep diving for 48s ···",
+      "hourMinuteSecond": "Deep diving for 1h 1m 1s ···"
+    },
+    "contextOccupancy": {
+      "projectedPreferred": {
+        "percent": 5,
+        "usedTokens": 6000,
+        "contextWindow": 128000
+      },
+      "pressureFallback": {
+        "percent": 25,
+        "usedTokens": 32000,
+        "contextWindow": 128000
+      },
+      "zeroProjectedWins": {
+        "percent": 0,
+        "usedTokens": 0,
+        "contextWindow": 128000
+      },
+      "missingCapacity": null,
+      "missingNumerator": null,
+      "fullClamp": {
+        "percent": 100,
+        "usedTokens": 200000,
+        "contextWindow": 128000
+      },
+      "halfRoundsUp": {
+        "percent": 50,
+        "usedTokens": 640,
+        "contextWindow": 1280
+      },
+      "zeroWindow": {
+        "percent": 100,
+        "usedTokens": 1,
+        "contextWindow": 0
+      }
+    }
+  },
+  "locales": {
+    "zh": {
+      "chat": {
+        "message.turnProcess.worked": "已完成",
+        "message.turnProcess.took": "已完成，用时 ",
+        "message.turnProcess.failed": "处理失败",
+        "message.stopped": "已停止",
+        "chat.deepDiving": "深度求索中",
+        "chat.deepDivingFor": "深度求索中，用时 {duration} ···",
+        "duration.secondUnit": "秒",
+        "duration.minuteUnit": "分",
+        "duration.hourUnit": "小时",
+        "duration.compactSeconds": "{seconds}秒",
+        "duration.compactMinutes": "{minutes}分{seconds}秒",
+        "stats.counts": "{turns} 轮 {steps} 步",
+        "stats.cacheHit": "缓存命中 {percent}%",
+        "stats.dialog.title": "会话统计",
+        "stats.dialog.usageTitle": "Token 用量",
+        "stats.dialog.llmTime": "模型用时",
+        "stats.dialog.toolTime": "工具调用用时",
+        "stats.dialog.ttft": "首 token 平均（TTFT）",
+        "stats.dialog.speed": "输出速度（TPS）",
+        "message.tokensPerSecond": "{tps} tok/s",
+        "message.turnUsage.count": "{count} tok",
+        "message.turnUsage.cacheHit": "缓存命中",
+        "message.turnUsage.input": "未缓存输入",
+        "message.turnUsage.cacheRead": "缓存读取",
+        "message.turnUsage.cacheWrite": "缓存写入",
+        "message.turnUsage.output": "输出",
+        "number.groupSeparator": ","
+      },
+      "conversation": {
+        "context.aria": "上下文已用 {percent}",
+        "context.used": "上下文已用",
+        "context.system": "系统提示词",
+        "context.tools": "工具定义",
+        "context.messages": "对话消息"
+      },
+      "common": {
+        "number.thousand": "{value}K",
+        "number.million": "{value}M"
+      }
+    },
+    "en": {
+      "chat": {
+        "message.turnProcess.worked": "Completed",
+        "message.turnProcess.took": "Completed in ",
+        "message.turnProcess.failed": "Failed",
+        "message.stopped": "Stopped",
+        "chat.deepDiving": "Deep diving",
+        "chat.deepDivingFor": "Deep diving for {duration} ···",
+        "duration.secondUnit": "s",
+        "duration.minuteUnit": "m ",
+        "duration.hourUnit": "h ",
+        "duration.compactSeconds": "{seconds}s",
+        "duration.compactMinutes": "{minutes}m{seconds}s",
+        "stats.counts": "{turns} turns {steps} steps",
+        "stats.cacheHit": "Cache hit {percent}%",
+        "stats.dialog.title": "Session statistics",
+        "stats.dialog.usageTitle": "Token usage",
+        "stats.dialog.llmTime": "LLM time",
+        "stats.dialog.toolTime": "Tool time",
+        "stats.dialog.ttft": "Avg time to first token (TTFT)",
+        "stats.dialog.speed": "Tokens per second (TPS)",
+        "message.tokensPerSecond": "{tps} tok/s",
+        "message.turnUsage.count": "{count} tok",
+        "message.turnUsage.cacheHit": "Cache hit",
+        "message.turnUsage.input": "Uncached input",
+        "message.turnUsage.cacheRead": "Cached input",
+        "message.turnUsage.cacheWrite": "Cache write",
+        "message.turnUsage.output": "Output",
+        "number.groupSeparator": ","
+      },
+      "conversation": {
+        "context.aria": "{percent} of context used",
+        "context.used": "of context used",
+        "context.system": "System prompt",
+        "context.tools": "Tool definitions",
+        "context.messages": "Messages"
+      },
+      "common": {
+        "number.thousand": "{value}K",
+        "number.million": "{value}M"
+      }
+    },
+    "ja": {
+      "chat": {
+        "message.turnProcess.worked": "完了",
+        "message.turnProcess.took": "完了まで ",
+        "message.turnProcess.failed": "失敗",
+        "message.stopped": "停止しました",
+        "chat.deepDiving": "深掘り中",
+        "chat.deepDivingFor": "{duration} の間深く分析中 ···",
+        "duration.secondUnit": "秒",
+        "duration.minuteUnit": "分 ",
+        "duration.hourUnit": "時間 ",
+        "duration.compactSeconds": "{seconds}秒",
+        "duration.compactMinutes": "{minutes}分{seconds}秒",
+        "stats.counts": "{turns}ターン {steps}ステップ",
+        "stats.cacheHit": "キャッシュヒット {percent}%",
+        "stats.dialog.title": "セッション統計",
+        "stats.dialog.usageTitle": "トークン使用量",
+        "stats.dialog.llmTime": "LLM時間",
+        "stats.dialog.toolTime": "ツール時間",
+        "stats.dialog.ttft": "平均初回トークン時間（TTFT）",
+        "stats.dialog.speed": "毎秒トークン数（TPS）",
+        "message.tokensPerSecond": "{tps} tok/s",
+        "message.turnUsage.count": "{count} tok",
+        "message.turnUsage.cacheHit": "キャッシュヒット",
+        "message.turnUsage.input": "未キャッシュの入力",
+        "message.turnUsage.cacheRead": "キャッシュ済み入力",
+        "message.turnUsage.cacheWrite": "キャッシュ書き込み",
+        "message.turnUsage.output": "出力",
+        "number.groupSeparator": ","
+      },
+      "conversation": {
+        "context.aria": "コンテキストの{percent}を使用中",
+        "context.used": "コンテキスト使用量",
+        "context.system": "システムプロンプト",
+        "context.tools": "ツール定義",
+        "context.messages": "メッセージ"
+      },
+      "common": {
+        "number.thousand": "{value}K",
+        "number.million": "{value}M"
+      }
+    },
+    "es": {
+      "chat": {
+        "message.turnProcess.worked": "Completado",
+        "message.turnProcess.took": "Completado en ",
+        "message.turnProcess.failed": "Fallido",
+        "message.stopped": "Detenido",
+        "chat.deepDiving": "Razonamiento profundo",
+        "chat.deepDivingFor": "Razonando a fondo durante {duration} ···",
+        "duration.secondUnit": "s",
+        "duration.minuteUnit": "m ",
+        "duration.hourUnit": "h ",
+        "duration.compactSeconds": "{seconds}s",
+        "duration.compactMinutes": "{minutes}m{seconds}s",
+        "stats.counts": "{turns} turnos, {steps} pasos",
+        "stats.cacheHit": "Aciertos de caché: {percent}%",
+        "stats.dialog.title": "Estadísticas de sesión",
+        "stats.dialog.usageTitle": "Uso de tokens",
+        "stats.dialog.llmTime": "tiempo de maestría",
+        "stats.dialog.toolTime": "tiempo de herramienta",
+        "stats.dialog.ttft": "Tiempo promedio hasta el primer token (TTFT)",
+        "stats.dialog.speed": "Fichas por segundo (TPS)",
+        "message.tokensPerSecond": "{tps} tok/s",
+        "message.turnUsage.count": "Tok {count}",
+        "message.turnUsage.cacheHit": "Aciertos de caché",
+        "message.turnUsage.input": "Entrada sin caché",
+        "message.turnUsage.cacheRead": "Entrada en caché",
+        "message.turnUsage.cacheWrite": "escritura en caché",
+        "message.turnUsage.output": "Salida",
+        "number.groupSeparator": ","
+      },
+      "conversation": {
+        "context.aria": "{percent} de contexto utilizado",
+        "context.used": "de contexto utilizado",
+        "context.system": "Aviso del sistema",
+        "context.tools": "Definiciones de herramientas",
+        "context.messages": "Mensajes"
+      },
+      "common": {
+        "number.thousand": "{value}K",
+        "number.million": "{value}M"
+      }
+    },
+    "fr": {
+      "chat": {
+        "message.turnProcess.worked": "Terminé",
+        "message.turnProcess.took": "Terminé en ",
+        "message.turnProcess.failed": "Échec",
+        "message.stopped": "Arrêté",
+        "chat.deepDiving": "Réflexion approfondie",
+        "chat.deepDivingFor": "Réflexion approfondie depuis {duration} ···",
+        "duration.secondUnit": "s",
+        "duration.minuteUnit": "m ",
+        "duration.hourUnit": "h ",
+        "duration.compactSeconds": "{seconds}s",
+        "duration.compactMinutes": "{minutes}m{seconds}s",
+        "stats.counts": "{turns} tours, {steps} étapes",
+        "stats.cacheHit": "Taux de réussite du cache : {percent} %",
+        "stats.dialog.title": "Statistiques de session",
+        "stats.dialog.usageTitle": "Utilisation des jetons",
+        "stats.dialog.llmTime": "Temps LLM",
+        "stats.dialog.toolTime": "Temps d'outil",
+        "stats.dialog.ttft": "Temps moyen jusqu'au premier jeton (TTFT)",
+        "stats.dialog.speed": "Jetons par seconde (TPS)",
+        "message.tokensPerSecond": "{tps} jetons/s",
+        "message.turnUsage.count": "Jeton {count}",
+        "message.turnUsage.cacheHit": "Taux de réussite du cache",
+        "message.turnUsage.input": "Entrée non mise en cache",
+        "message.turnUsage.cacheRead": "Entrée en cache",
+        "message.turnUsage.cacheWrite": "Écriture en cache",
+        "message.turnUsage.output": "Sortie",
+        "number.groupSeparator": ","
+      },
+      "conversation": {
+        "context.aria": "{percent} de contexte utilisé",
+        "context.used": "du contexte utilisé",
+        "context.system": "Invite système",
+        "context.tools": "Définitions d'outils",
+        "context.messages": "Messages"
+      },
+      "common": {
+        "number.thousand": "{value}K",
+        "number.million": "{value}M"
+      }
+    },
+    "de": {
+      "chat": {
+        "message.turnProcess.worked": "Abgeschlossen",
+        "message.turnProcess.took": "Fertiggestellt in ",
+        "message.turnProcess.failed": "Fehlgeschlagen",
+        "message.stopped": "Angehalten",
+        "chat.deepDiving": "Gründliches Nachdenken",
+        "chat.deepDivingFor": "Gründliches Nachdenken seit {duration} ···",
+        "duration.secondUnit": "s",
+        "duration.minuteUnit": "m ",
+        "duration.hourUnit": "h ",
+        "duration.compactSeconds": "{seconds}s",
+        "duration.compactMinutes": "{minutes}m{seconds}s",
+        "stats.counts": "{turns} Runden, {steps} Schritte",
+        "stats.cacheHit": "Cache-Treffer: {percent}%",
+        "stats.dialog.title": "Sitzungsstatistiken",
+        "stats.dialog.usageTitle": "Token-Nutzung",
+        "stats.dialog.llmTime": "LLM-Zeit",
+        "stats.dialog.toolTime": "Werkzeugzeit",
+        "stats.dialog.ttft": "Durchschnittliche Zeit bis zum ersten Token (TTFT)",
+        "stats.dialog.speed": "Token pro Sekunde (TPS)",
+        "message.tokensPerSecond": "{tps} tok/s",
+        "message.turnUsage.count": "{count}-Token",
+        "message.turnUsage.cacheHit": "Cache-Treffer",
+        "message.turnUsage.input": "Nicht zwischengespeicherte Eingabe",
+        "message.turnUsage.cacheRead": "Zwischengespeicherte Eingabe",
+        "message.turnUsage.cacheWrite": "Cache-Schreiben",
+        "message.turnUsage.output": "Ausgabe",
+        "number.groupSeparator": ","
+      },
+      "conversation": {
+        "context.aria": "{percent} des verwendeten Kontexts",
+        "context.used": "des verwendeten Kontexts",
+        "context.system": "Systemaufforderung",
+        "context.tools": "Werkzeugdefinitionen",
+        "context.messages": "Nachrichten"
+      },
+      "common": {
+        "number.thousand": "{value}K",
+        "number.million": "{value}M"
+      }
+    },
+    "ru": {
+      "chat": {
+        "message.turnProcess.worked": "Завершено",
+        "message.turnProcess.took": "Завершено в ",
+        "message.turnProcess.failed": "Не удалось",
+        "message.stopped": "Остановлено",
+        "chat.deepDiving": "Глубокое размышление",
+        "chat.deepDivingFor": "Глубокое размышление в течение {duration} ···",
+        "duration.secondUnit": "с",
+        "duration.minuteUnit": "м ",
+        "duration.hourUnit": "ч ",
+        "duration.compactSeconds": "{seconds}s",
+        "duration.compactMinutes": "{minutes}m{seconds}s",
+        "stats.counts": "Ходов: {turns}, шагов: {steps}",
+        "stats.cacheHit": "Попадание в кэш: {percent}%",
+        "stats.dialog.title": "Статистика сеансов",
+        "stats.dialog.usageTitle": "Использование токена",
+        "stats.dialog.llmTime": "время магистратуры",
+        "stats.dialog.toolTime": "Время работы инструмента",
+        "stats.dialog.ttft": "Среднее время до первого токена (TTFT)",
+        "stats.dialog.speed": "Токенов в секунду (TPS)",
+        "message.tokensPerSecond": "{tps} ток/с",
+        "message.turnUsage.count": "{count} ток",
+        "message.turnUsage.cacheHit": "Попадание в кэш",
+        "message.turnUsage.input": "Некэшированный ввод",
+        "message.turnUsage.cacheRead": "Кэшированный ввод",
+        "message.turnUsage.cacheWrite": "Запись в кэш",
+        "message.turnUsage.output": "Выход",
+        "number.groupSeparator": ","
+      },
+      "conversation": {
+        "context.aria": "{percent} используемого контекста",
+        "context.used": "используемого контекста",
+        "context.system": "Системная подсказка",
+        "context.tools": "Определения инструментов",
+        "context.messages": "Сообщения"
+      },
+      "common": {
+        "number.thousand": "{value}K",
+        "number.million": "{value}M"
+      }
+    },
+    "pt": {
+      "chat": {
+        "message.turnProcess.worked": "Concluído",
+        "message.turnProcess.took": "Concluído em ",
+        "message.turnProcess.failed": "Falha",
+        "message.stopped": "Parado",
+        "chat.deepDiving": "Raciocínio profundo",
+        "chat.deepDivingFor": "Raciocínio profundo há {duration} ···",
+        "duration.secondUnit": "s",
+        "duration.minuteUnit": "m ",
+        "duration.hourUnit": "h ",
+        "duration.compactSeconds": "{seconds}s",
+        "duration.compactMinutes": "{minutes}m{seconds}s",
+        "stats.counts": "{turns} turnos, {steps} etapas",
+        "stats.cacheHit": "Acertos no cache: {percent}%",
+        "stats.dialog.title": "Estatísticas da sessão",
+        "stats.dialog.usageTitle": "Uso de token",
+        "stats.dialog.llmTime": "Horário do LLM",
+        "stats.dialog.toolTime": "Tempo da ferramenta",
+        "stats.dialog.ttft": "Tempo médio para o primeiro token (TTFT)",
+        "stats.dialog.speed": "Tokens por segundo (TPS)",
+        "message.tokensPerSecond": "{tps} tok/s",
+        "message.turnUsage.count": "{count} tok",
+        "message.turnUsage.cacheHit": "Acertos no cache",
+        "message.turnUsage.input": "Entrada sem cache",
+        "message.turnUsage.cacheRead": "Entrada em cache",
+        "message.turnUsage.cacheWrite": "Gravação em cache",
+        "message.turnUsage.output": "Saída",
+        "number.groupSeparator": ","
+      },
+      "conversation": {
+        "context.aria": "{percent} de contexto usado",
+        "context.used": "do contexto usado",
+        "context.system": "Alerta do sistema",
+        "context.tools": "Definições de ferramentas",
+        "context.messages": "Mensagens"
+      },
+      "common": {
+        "number.thousand": "{value}K",
+        "number.million": "{value}M"
+      }
+    }
+  }
+}

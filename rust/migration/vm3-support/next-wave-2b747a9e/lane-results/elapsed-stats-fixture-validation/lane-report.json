@@ -1,0 +1,134 @@
+{
+  "schema": "dsh.wave10.lane-report.elapsed-stats-fixture-validation.v2",
+  "lane": "elapsed-stats-fixture-validation",
+  "status": "central-e4bc-parity-failed-old-baseline-fixture-pass",
+  "branch": "vm3rem10/elapsed-stats-fixture-validation",
+  "worktree": "/Users/devin/dsh10-lane-elapsed-stats-fixture-validation",
+  "commit": "ec4c41cec3c216f305a01b6bafa9fa550d21ff8d",
+  "centralAuditCommit": "e4bc48122cb24464695cfa5e338dfab7e208a617",
+  "centralCheckoutHeadWhenInspected": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "oracleCommit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "productionChanges": "none; worktree is clean at the old combined candidate. No push/PR/cargo compilation performed.",
+  "artifactDirectory": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/elapsed-stats-fixture-validation",
+  "artifacts": {
+    "centralAudit": "central-e4bc-parity-audit.json",
+    "commandLog": "validation-command-log.txt",
+    "checksums": "artifact-sha256.txt",
+    "fixtureVerdict": "verdict.json",
+    "oracleUiSemantics": "oracle-ui-semantics.json",
+    "staticParity": "static-parity-report.json",
+    "ptcFixture": "ptc-nested.session.v4.fixture.jsonl",
+    "ptcOracleStats": "oracle-ptc-nested-session-stats.json",
+    "ptcPythonFold": "python-ptc-nested-fold.json",
+    "importProbesRetained": "import-probes/"
+  },
+  "commands": [
+    "python3 tools/build_fixture.py /Users/devin/repos/deepseek-harness/snapshots/session/bash-tool-turn/session.v4.jsonl fixtures/bash-tool-turn.session.v4.fixture.jsonl --report fixtures/build-report.json",
+    "python3 tools/verify_fixture.py fixtures/bash-tool-turn.session.v4.fixture.jsonl fixtures/bash-tool-turn.expected.json --out $ART/verdict.json",
+    "/Users/devin/repos/deepseek-harness/node_modules/.bin/tsx tools/oracle_session_stats_driver.mts fixtures/bash-tool-turn.session.v4.fixture.jsonl",
+    "/Users/devin/repos/deepseek-harness/node_modules/.bin/tsx tools/oracle_token_usage_driver.mts fixtures/bash-tool-turn.session.v4.fixture.jsonl",
+    "/Users/devin/repos/deepseek-harness/node_modules/.bin/tsx $ART/oracle_ui_semantics_driver.mts fixtures/bash-tool-turn.expected.json",
+    "python3 $ART/validate_static_parity.py $ART",
+    "python3 tools/build_fixture.py /Users/devin/repos/deepseek-harness/snapshots/session/computer-use-cua-driver-mcp-ptc/session.v4.jsonl $ART/ptc-nested.session.v4.fixture.jsonl --report $ART/ptc-nested-build-report.json",
+    "/Users/devin/repos/deepseek-harness/node_modules/.bin/tsx tools/oracle_session_stats_driver.mts $ART/ptc-nested.session.v4.fixture.jsonl",
+    "git -C /Users/devin/repos/deepseek-harness-gpui diff ec4c41cec3c216f305a01b6bafa9fa550d21ff8d..e4bc48122cb24464695cfa5e338dfab7e208a617 -- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs rust/crates/client/ui-chat/src/units/u126a/running.rs rust/apps/dsh-gpui/src/main.rs",
+    "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'EscapeShortcut\\\\|InputBar::new\\\\|InputBarFacts' e4bc48122cb24464695cfa5e338dfab7e208a617 -- rust/apps/dsh-gpui/src rust/crates/client"
+  ],
+  "oldBaselineEvidence": {
+    "label": "old-baseline only: combined validation candidate ec4c41ce; central moved to e4bc48122c",
+    "canonicalFixture": {
+      "turns": 1,
+      "steps": 2,
+      "llmMs": 2400,
+      "toolMs": 420,
+      "ttftMs": 700,
+      "ttftSteps": 2,
+      "decodeMs": 1700,
+      "decodeTokens": 115,
+      "tokenUsage": {
+        "uncachedInputTokens": 3045,
+        "outputTokens": 115,
+        "cacheReadTokens": 2816,
+        "cacheWriteTokens": 0
+      },
+      "turnWallMs": 2886
+    },
+    "exactEnglishRender": {
+      "turnProcess": "Completed in 2s",
+      "activityCompact": "68 tok/s",
+      "activityDetailed": "1 turns 2 steps · 68 tok/s",
+      "activityRows": [
+        [
+          "LLM time",
+          "2.4s"
+        ],
+        [
+          "Tool time",
+          "0.4s"
+        ],
+        [
+          "Avg time to first token (TTFT)",
+          "0.4s"
+        ],
+        [
+          "Tokens per second (TPS)",
+          "68 tok/s"
+        ]
+      ],
+      "usageCompact": "Cache hit 48%",
+      "usageDetailed": "6K tok · Cache hit 48%",
+      "usageTitleValue": "5,976 tok"
+    },
+    "variantMatrixHighlights": {
+      "completed48s": "Completed in 48s",
+      "subsecond": "Completed in 1s",
+      "maxTokens": "Completed in 48s",
+      "abortedInterrupted": "Stopped",
+      "error": "Failed",
+      "missingBoundary": "Completed",
+      "runningBare": "Deep diving",
+      "running48s": "Deep diving for 48s ···"
+    },
+    "ptcNested": {
+      "events": 23,
+      "toolCallsTimed": 1,
+      "oracleAndPythonToolMs": 420,
+      "meaning": "the root tool/call-tool/result pair contributes once; nested ptc-dispatch events do not create a second independent wall-time contribution"
+    },
+    "staticParity": {
+      "status": "pass",
+      "checks": 34,
+      "failed": []
+    }
+  },
+  "centralE4bcConclusion": {
+    "pass": [
+      "elapsed turn-process branch",
+      "running duration arithmetic",
+      "StatsPills formatting models",
+      "TurnUsagePanel detail projection",
+      "Context occupancy projection",
+      "reusable InputBar decision booleans",
+      "locale keys carried forward"
+    ],
+    "fail": [
+      "production shell has no stop/cancel control and always sends",
+      "stop square artwork does not match oracle rect geometry",
+      "double-Escape cancellation is not integrated and reusable shortcut hard-codes generation identity",
+      "document-scope Escape/outside-pointer dismissal of stats dialogs and ContextMeter is broken/dead in shell",
+      "nested fallback tool wall-time recursion double-counts versus oracle",
+      "running TextShimmer was replaced by plain text"
+    ],
+    "inconclusive": [
+      "New Session blank/explicit-id already-exists defect: intended reuse path is present statically, but runtime reproduction is outside this lane and was not run"
+    ]
+  },
+  "screenshotBlockingEvidence": {
+    "status": "blocked-outside-lane",
+    "refs": [
+      "rust/migration/validation/live-session-fixture-harness/README.md:149-169"
+    ],
+    "evidence": "No keyless/offline fixture-replay entrypoint exists in rust/apps/dsh-gpui; pixel acceptance requires either seeding the host durable session store with the v4 fixture or implementing a Rust-side replay profile. rg found only terminal_rendering_fixtures.json and unrelated replay comments, no session fixture runtime path."
+  },
+  "cleanup": "/tmp/test-import-stats.mts, /tmp/test-import-pure.mts, and /tmp/test-import-context.mts were copied into artifact import-probes/ and removed from /tmp; no evidence remains outside the assigned artifact directory."
+}

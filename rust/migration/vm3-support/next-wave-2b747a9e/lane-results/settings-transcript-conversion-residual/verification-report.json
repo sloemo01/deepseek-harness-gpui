@@ -1,0 +1,267 @@
+{
+  "schema": "dsh.wave10.settings-transcript-conversion-residual.verification.v2",
+  "lane": "settings-transcript-conversion-residual",
+  "status": "partial-fixed-local-commits",
+  "baseline": {
+    "current_central": "e4bc48122cb24464695cfa5e338dfab7e208a617",
+    "reorientation": "Branch was rebased from stale combined candidate ec4c41ce onto central e4bc48122c after coordination notice. Pre-rebase evidence is explicitly stale-candidate evidence; final source conclusions below are against central.",
+    "stale_combined_candidate": "ec4c41ce",
+    "central_before": "2b747a9e"
+  },
+  "branch": "vm3rem10/settings-transcript-conversion-residual",
+  "head": "579875084982fc7e9e0be4b5ed63dea2ecb52ce6",
+  "worktree": "/Users/devin/dsh10-lane-settings-transcript-conversion-residual",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "commits": [
+    {
+      "hash": "2c682fafa81d7185556f6913c1c8cdb61fbbe69f",
+      "subject": "Restore general settings preference rows",
+      "status": "in-scope"
+    },
+    {
+      "hash": "ed0f1cd893561224a31e9c659130473eec3f7a16",
+      "subject": "Match settings menu conversion details",
+      "status": "in-scope"
+    },
+    {
+      "hash": "7497ad081191adaa1535c1fb477d3549b0f83b3d",
+      "subject": "Reuse converted preference row metrics",
+      "status": "in-scope"
+    },
+    {
+      "hash": "579875084982fc7e9e0be4b5ed63dea2ecb52ce6",
+      "subject": "Restore running composer stop control",
+      "status": "exploratory-overlapping-superseded-by-wave11-stop-control-lane"
+    }
+  ],
+  "files_changed": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+    "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs"
+  ],
+  "diff_stat": "rust/apps/dsh-gpui/src/main.rs                     | 376 ++++++++++++++++++++-\n .../ui-chat/src/units/u116d/transcript_view_row.rs |  41 ++-\n .../src/units/u125b/enter_behavior.rs              |  24 +-\n 3 files changed, 415 insertions(+), 26 deletions(-)",
+  "validated_fixes": [
+    {
+      "area": "settings-order-and-composition",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:11096,11163-11248",
+      "oracle": [
+        "packages/client/ui-chat/src/client/apply.ts:176,203,214",
+        "packages/client/ui-conversation/src/client/apply.ts:197"
+      ],
+      "fix": "Composed transcript-view order 12, link-opening order 17, composer-enter order 20, and performance-usage order 30 in General settings. Existing converted u116d TranscriptViewRowView and u125b EnterBehaviorRow are entities; link/performance use the shared mechanical row helper."
+    },
+    {
+      "area": "settings-persistence",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:3358-3407,4558-4593,4595-4603",
+      "oracle": [
+        "packages/client/ui-chat/src/client/transcript-view.ts:40-65",
+        "packages/client/ui-chat/src/client/performance-usage.ts:28-32",
+        "packages/client/ui-chat/src/client/apply.ts:166-185"
+      ],
+      "fix": "Rows write ui-chat transcriptView/collapseTiming/foldedReplies/linkOpening/performanceUsage and ui-conversation busyEnter through settings/mutate; accepted settings snapshots sync row state; optimistic publication mirrors oracle policies for these controls."
+    },
+    {
+      "area": "row-metrics",
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:10263-10359",
+        "rust/crates/client/ui-chat/src/units/u116d/preference_row.rs:14-101",
+        "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:103-205"
+      ],
+      "oracle": "packages/client/ui-chat/src/client/settings/PreferenceRow.module.css:5-54",
+      "fix": "Reused the mechanically transcribed u116d preference_row metrics: gap 8, vertical padding 16, 0.5px border, text gap 4, 48px right gutter with 16px narrow exception, 36px selector with 12px gap and 14px horizontal padding."
+    },
+    {
+      "area": "menu-metrics-and-icons",
+      "rust": [
+        "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:219-274",
+        "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:166-183",
+        "rust/apps/dsh-gpui/src/main.rs:10298-10349"
+      ],
+      "oracle": [
+        "packages/client/ui-primitives/src/Menu.module.css:20-34,190-222,331-341",
+        "packages/client/ui-primitives/src/MenuSurface.module.css:1-27"
+      ],
+      "fix": "Aligned menu row gap 6, row height 34, horizontal padding 8, 13/20 typography, 14px primary-colored trailing check, 144px minimum card width, and large menu radius."
+    },
+    {
+      "area": "transcript-terminal-elapsed",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:472-510",
+      "oracle": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:20-34",
+      "fix": "Verified pre-existing central logic: one-second minimum elapsed; no duration for aborted/interrupted/error; stopped/failed/worked/took labels match oracle. No edit needed."
+    },
+    {
+      "area": "stop-control-exploratory",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:8294-8304,11854-11892",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:368-405,535-580",
+      "fix": "Exploratory only and superseded by wave-11: empty-running primary control becomes a 32px circular Stop button with a centered 10px rounded-square glyph and invokes Session::cancel. Do not treat as complete stop-control parity."
+    }
+  ],
+  "oracle_evidence": [
+    {
+      "path": "packages/client/ui-chat/src/client/apply.ts",
+      "lines": "166-224",
+      "finding": "linkOpening is hidden unless browser tab is registered; transcript rows order 12; performance usage order 30; policies publish locally before host persistence."
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/apply.ts",
+      "lines": "190-200",
+      "finding": "composer-enter is General settings item order 20 and persists busyEnter."
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx",
+      "lines": "1-120",
+      "finding": "TranscriptViewRow is a fragment of three independent PreferenceRow instances; folded-replies row exists iff mode is not verbose."
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/settings/PreferenceRow.module.css",
+      "lines": "5-54",
+      "finding": "Exact row and selector metrics used for the fixes."
+    },
+    {
+      "path": "packages/client/ui-primitives/src/Menu.module.css",
+      "lines": "20-34,190-222,331-341",
+      "finding": "Exact shared menu row/card metrics and trailing-check treatment."
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+      "lines": "20-34",
+      "finding": "Terminal elapsed semantics: minimum 1000ms, no duration for stopped/error, labels stopped/failed/worked/took."
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+      "lines": "24-39",
+      "finding": "Running clock freezes while disconnected/connecting or holding; native implementation still lacks paused state."
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "lines": "368-405,535-580",
+      "finding": "Exact stop/cancel decision, square SVG geometry, tooltip stopKeys, independent stop, and primary stop behavior. Wave-11 owns this now."
+    }
+  ],
+  "locale_parity": {
+    "report": "focused-locale-parity-report.json",
+    "stdout": "focused-locale-parity.stdout.json",
+    "pass_count": 6,
+    "total": 6,
+    "labels": [
+      "chat",
+      "conversation",
+      "settings-general",
+      "settings-account",
+      "permission-settings",
+      "permission-access"
+    ],
+    "note": "The earlier locale-parity-report.json false-positive classes were corrected by raw-oracle-locale-objects.json extraction: account onboarding spreads are merged and permission settings/access are compared as separate functions/namespaces."
+  },
+  "validation": [
+    {
+      "command": "git rebase --onto e4bc48122c ec4c41ce vm3rem10/settings-transcript-conversion-residual",
+      "result": "completed after one manual union conflict resolution in rust/apps/dsh-gpui/src/main.rs; rerere recorded resolution"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+      "result": "exit 0",
+      "log": "rustfmt-check.log"
+    },
+    {
+      "command": "git diff --check e4bc48122c..HEAD",
+      "result": "exit 0",
+      "log": "git-diff-check.log"
+    },
+    {
+      "command": "python3 focused_locale_parity.py",
+      "result": "pass_count 6/6; failures []",
+      "artifact": "focused-locale-parity.stdout.json"
+    },
+    {
+      "command": "python static-settings-order-check generation",
+      "result": "lane_rows_oracle_order_pass true",
+      "artifact": "static-settings-order-check.json"
+    },
+    {
+      "command": "python static-stop-control-check generation",
+      "result": "pass true for exploratory preliminary stop evidence only",
+      "artifact": "static-stop-control-check.json"
+    }
+  ],
+  "compilation": {
+    "cargo_check_run": false,
+    "reason": "Shared-VM instruction forbids cargo check/build/test requiring compilation outside the designated runtime build lane. Validation is static/rustfmt/git only.",
+    "typecheck_risk": "Type-level integration is unverified. The adaptation follows existing GPUI/entity patterns and reference commit 1525bc61, but a downstream compile lane must validate."
+  },
+  "screenshot": {
+    "captured": false,
+    "blocking_evidence": "No binary built from HEAD exists in this lane; /tmp/dsh10-runtime-target/debug/dsh-gpui exists but is owned by another runtime lane and has unknown/stale provenance. Launching or rebuilding was prohibited/shared-state unsafe.",
+    "existing_untrusted_binary": "/tmp/dsh10-runtime-target/debug/dsh-gpui"
+  },
+  "residual_gaps": [
+    {
+      "severity": "critical",
+      "area": "transcript-preference-effect",
+      "finding": "The new transcript settings rows persist/sync values, but main transcript assembly still does not consume TranscriptViewMode/CollapseTiming/FoldedReplies. `presentation_policy_for` exists in rust/crates/client/ui-core/src/chat/settings.rs:217-275, yet no production main.rs use appears. Thus compact/standard/detailed/verbose behavior is not yet user-visible beyond the row."
+    },
+    {
+      "severity": "critical",
+      "area": "link-opening-effect",
+      "finding": "linkOpening is editable but no production use outside the row was found in main.rs; HTTP link routing does not yet honor sidebar/new-tab."
+    },
+    {
+      "severity": "critical",
+      "area": "busy-enter-effect",
+      "finding": "busyEnter is editable but ChatRuntime::send_text still uses PromptMode::Queue unconditionally at rust/apps/dsh-gpui/src/main.rs:645-650; the hand-composed composer is not integrated with the u119c/u117b input-machine submission behavior."
+    },
+    {
+      "severity": "critical",
+      "area": "running-clock-pause",
+      "finding": "render_running_status has no paused parameter and main.rs ticks/renders from current time whenever session.running is true. Oracle freezes elapsed time while connection state is disconnected/connecting."
+    },
+    {
+      "severity": "critical",
+      "area": "hand-composed-composer",
+      "finding": "The production composer remains hand-composed in main.rs rather than the mechanically converted u119c InputBar. Missing or incomplete surfaces include model/permission/plan slots, attachments, command menu, pending submissions, promptError rendering, independent Stop, busy-enter queue/steer behavior, keyboard shortcut tooltip, and double-Escape routing."
+    },
+    {
+      "severity": "major",
+      "area": "stop-control-overlap",
+      "finding": "HEAD contains exploratory stop-control commit 57987508. It is deliberately marked overlapping/superseded by wave-11 and must not be treated as final parity: it covers only empty running primary stop, not independent stop, blocked/subagent/sending states, aria/stopKeys, double-Escape, or failure presentation."
+    },
+    {
+      "severity": "major",
+      "area": "menu-interaction",
+      "finding": "Settings menus reproduce visual metrics but not full Menu primitive behavior: portal/viewport collision handling, keyboard navigation, focus restoration, aria roles, typeahead, scroll clamping, close-on-external-trigger semantics, and exact translucent material/backdrop compositing remain residual. specific_menu is an adaptive native token choice, not proof of exact menu-surface-fill compositing."
+    },
+    {
+      "severity": "major",
+      "area": "tool-activity-thinking-rows",
+      "finding": "The broad wave-11 expansion to every original thinking/running-turn/tool/activity row, popover/dialog/icon/sidebar/edge state is not complete in this lane. No claim is made for those surfaces beyond central elapsed footer verification."
+    },
+    {
+      "severity": "major",
+      "area": "permission-order-baseline",
+      "finding": "Central e4bc48122c still positions permission after shortcuts in the isolated diff context; permission ordering was a wave-9/non-lane fix and was intentionally not reimplemented here. Lane-owned rows are in correct oracle relative order."
+    },
+    {
+      "severity": "minor",
+      "area": "accessibility",
+      "finding": "GPUI rows/buttons generally lack oracle aria roles/labels/live-region behavior; stop tooltip lacks Esc Esc shortcut keys because shell Tooltip is label-only."
+    }
+  ],
+  "stale_candidate_evidence": "Artifacts or conclusions referencing ec4c41ce/2b747a9e are retained only as historical extraction evidence. Final branch is rebased on central e4bc48122c.",
+  "artifacts": [
+    "compare_locale_parity.py",
+    "extract_oracle_locale_objects.cjs",
+    "focused-locale-parity-report.json",
+    "focused-locale-parity.stdout.json",
+    "focused_locale_parity.py",
+    "git-diff-check.exit",
+    "git-diff-check.log",
+    "locale-parity-report.json",
+    "oracle-locales.json",
+    "raw-oracle-locale-objects.json",
+    "rust-line-index.json",
+    "rustfmt-check.exit",
+    "rustfmt-check.log",
+    "static-settings-order-check.json",
+    "static-stop-control-check.json"
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "fn cancel_active_turn": [
+      8294
+    ],
+    "let primary_stops": [
+      11854
+    ],
+    "composer-stop": [
+      11867
+    ],
+    "size(px(10.0))": [
+      11790,
+      11889
+    ],
+    "rounded(px(3.0))": [
+      9591,
+      9603,
+      11890
+    ],
+    "fn publish_local_setting": [
+      4595
+    ],
+    "fn sync_general_preference_rows": [
+      4558
+    ],
+    "fn preference_menu_row": [
+      10263
+    ],
+    "child(self.transcript_preferences.clone())": [
+      11096
+    ],
+    "Oracle order 17": [
+      11163
+    ],
+    "Oracle order 20": [
+      11202
+    ],
+    "Oracle order 30": [
+      11205
+    ],
+    "fn completed_turn_rows": [
+      472
+    ],
+    "(turn.end_time_ms - start).max(1000)": [
+      482
+    ],
+    "Row::RunningStatus": [
+      12340
+    ]
+  },
+  "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs": {
+    "theme::Platform": [
+      8
+    ],
+    "pub width: f32": [
+      41
+    ],
+    "let narrow = self.width": [
+      103
+    ],
+    "pr(px(if narrow": [
+      205
+    ],
+    "gap(px(6.0))": [
+      166
+    ],
+    "size(14.0)": [
+      182
+    ]
+  },
+  "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs": {
+    "pub struct TranscriptViewRowView": [
+      45
+    ],
+    "if self.mode != TranscriptViewMode::Verbose": [
+      327
+    ],
+    "Oracle policies publish": [
+      244
+    ],
+    "gap(px(6.0))": [
+      221
+    ],
+    "min_w(px(144.0))": [
+      273
+    ],
+    "rounded(px(radius::LG))": [
+      274
+    ]
+  },
+  "rust/crates/client/ui-chat/src/units/u126a/running.rs": {
+    "pub fn render_running_status": [
+      41
+    ],
+    "(now_ms - start).max(1000)": [
+      20
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "createdAt": "2026-11-28T14:06:36Z",
+  "workflow": "wfr-952e5236e17849e99369c000f5223c3d",
+  "originalBase": "ec4c41ce",
+  "reorientedCentral": "e4bc48122c",
+  "status": "complete; mixed old-baseline and central-reoriented evidence",
+  "branches": {
+    "vm3rem10/runtime-acceptance": "d002ae757f9c95e4d31a82777aba570af38d2759",
+    "vm3rem10/settings-transcript-conversion-residual": "579875084982fc7e9e0be4b5ed63dea2ecb52ce6",
+    "vm3rem10/webui-backend-composer-surface": "69868fe59220b46525fc7936c1d9486acbd7a2b0",
+    "devin/vm3-terminal-endpoint-composition-e4bc": "e827e527735fa0931b8a1de7703b63c0eab5d55d"
+  },
+  "lanes": {
+    "runtime-build": "success after plugin-manager ContentBlock compile fix d002ae75",
+    "runtime-live-acceptance": "terminal UI passed; base RSS 135.453MiB pass; light-use RSS 151.922MiB fail; transcript blocked in old baseline by Host session is not connected",
+    "hero-right-sidebar-geometry": "evidence only; central hero alignment fixed; WebUI right sidebar absent; GPUI hero/preset geometry residual",
+    "webui-backend-composer-surface": "old-baseline composition blockers documented; stale after central e4bc prompt execution fixes",
+    "elapsed-stats-fixture-validation": "old fixture passes; central e4bc parity audit failed: missing/ incomplete stop control, double-Escape, stats dialog dismissal, TextShimmer, nested tool-time recursion",
+    "settings-transcript-conversion-residual": "4 commits pushed; 3 settings/transcript fixes in scope, stop-control commit exploratory and superseded by wave11"
+  },
+  "integrationCautions": [
+    "Do not blind-union settings stop-control commit with wave11 stop-control branch",
+    "webui composition audit is stale-candidate evidence, not a current-central blocker proof",
+    "runtime evidence is old baseline and needs fresh e4bc validation"
+  ],
+  "noPrs": true
+}

@@ -1,0 +1,28 @@
+{
+  "summary": "Validated the deterministic elapsed/StatsPills fixture against the TS oracle and Python reference on old combined candidate ec4c41ce: canonical fixture passes with zero mismatches, oracle and Python folds agree exactly, exact English StatsPills/TurnProcess render contracts were executed from oracle helpers, locale/static parity passed 34 checks, and nested PTC evidence shows root tool wall time is counted once. Reoriented read-only inspection to central e4bc48122c and found blocking UI parity regressions rather than validating them away: production shell lacks the oracle square Stop/cancel control entirely, stop artwork geometry is wrong, double-Escape cancellation is not wired, document-scope stats/context dialog dismissal is dead, nested fallback tool-time recursion now double-counts versus oracle, and running TextShimmer was replaced by plain text. No production files were changed; lane artifacts contain machine-readable evidence. New Session explicit blank reuse looked intentional statically but the reported already-exists defect was not runtime-reproduced in this lane.",
+  "status": "completed-central-e4bc-parity-failed-old-baseline-pass",
+  "branch": "vm3rem10/elapsed-stats-fixture-validation",
+  "commit": "ec4c41cec3c216f305a01b6bafa9fa550d21ff8d",
+  "validation": [
+    "python3 tools/verify_fixture.py fixtures/bash-tool-turn.session.v4.fixture.jsonl fixtures/bash-tool-turn.expected.json --out $ART/verdict.json => pass, 0 mismatches, stats {turns:1,steps:2,llmMs:2400,toolMs:420,ttftMs:700,ttftSteps:2,decodeMs:1700,decodeTokens:115}",
+    "real TS oracle sessionStats/tokenUsage drivers on the canonical fixture exactly matched the canonical values",
+    "oracle_ui_semantics_driver.mts executed oracle formatting helpers and produced exact render contracts: Completed in 2s, activity detailed `1 turns 2 steps · 68 tok/s`, usage detailed `6K tok · Cache hit 48%`, usage exact total `5,976 tok`",
+    "PTC fixture oracle and Python folds both produced toolMs 420 for one root tool pair, evidencing non-double-counting of nested dispatch work",
+    "validate_static_parity.py => pass, 34 checks, 0 failed on the old baseline, including exact locale keys in zh/en/ja/es/fr/de/ru/pt",
+    "read-only central e4bc audit written to central-e4bc-parity-audit.json: 7 pass, 6 fail, 1 inconclusive",
+    "cargo-independent validation only; no cargo compilation, push, or PR"
+  ],
+  "blockers": [
+    "central e4bc production composer has no Stop/cancel control: rust/apps/dsh-gpui/src/main.rs:11523-11543 always renders send-outline and lines 8672-8678 always submit/clear",
+    "oracle stop square rect x=3 y=3 width=10 height=10 rx=3 differs from Rust stop-fill artwork at rust/crates/ui-prelude/src/generated/icons.rs:357-362; independent stop also uses size 14 at ui-conversation/u119c/input_bar.rs:755-759",
+    "double-Escape StopSequence exists only as an unused unit/test; EscapeShortcut generation is hard-coded to 0 at ui-conversation/u121c/shortcut.rs:116-126 and shell Escape only closes drawers at main.rs:6102-6111",
+    "stats dialog/context meter document-scope Escape closure removed in central: dead helper main.rs:4482-4489, handler main.rs:6102-6111; outside-pointer close routing not found",
+    "central nested fallback tool-time recursion double-counts overlapping PTC child wall time versus oracle StatsPills.tsx:62-65; see stats_pills.rs:126-139 and 195-203",
+    "running TextShimmer oracle contract at RunningStatus.tsx:42-45 regressed to plain text at ui-chat/u126a/running.rs:72-82",
+    "runtime screenshot acceptance remains blocked outside this lane because rust/apps/dsh-gpui has no keyless/offline fixture-replay entrypoint; documented in live-session-fixture-harness/README.md:149-169",
+    "New Session blank/explicit-id already-exists defect not runtime-reproduced; static reuse path exists but runtime owner must validate"
+  ],
+  "worktree": "/Users/devin/dsh10-lane-elapsed-stats-fixture-validation",
+  "binary_path": "",
+  "target_dir": ""
+}

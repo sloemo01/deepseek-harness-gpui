@@ -1,0 +1,73 @@
+{
+  "schema": "dsh.wave10.settings-order-check.v1",
+  "baseline": "e4bc48122cb24464695cfa5e338dfab7e208a617",
+  "oracle_order": [
+    "permission(-20 owned outside lane)",
+    "language(0)",
+    "appearance(10)",
+    "font-size(11)",
+    "transcript-view(12)",
+    "developer-tools(15)",
+    "shortcuts(16)",
+    "link-opening(17)",
+    "composer-enter(20)",
+    "performance-usage(30)",
+    "action-cards(40)",
+    "session-log(90)",
+    "desktop-update-channel(95)",
+    "current-version(100)"
+  ],
+  "positions": [
+    {
+      "id": "language",
+      "position": 5704,
+      "present": true
+    },
+    {
+      "id": "appearance",
+      "position": 5794,
+      "present": true
+    },
+    {
+      "id": "font-size",
+      "position": 5842,
+      "present": true
+    },
+    {
+      "id": "transcript-view",
+      "position": 5895,
+      "present": true
+    },
+    {
+      "id": "developer-tools",
+      "position": 6534,
+      "present": true
+    },
+    {
+      "id": "shortcuts",
+      "position": 8383,
+      "present": true
+    },
+    {
+      "id": "link-opening",
+      "position": 9588,
+      "present": true
+    },
+    {
+      "id": "composer-enter",
+      "position": 9926,
+      "present": true
+    },
+    {
+      "id": "performance-usage",
+      "position": 11002,
+      "present": true
+    },
+    {
+      "id": "action-cards",
+      "position": 13820,
+      "present": true
+    }
+  ],
+  "lane_rows_oracle_order_pass": true
+}

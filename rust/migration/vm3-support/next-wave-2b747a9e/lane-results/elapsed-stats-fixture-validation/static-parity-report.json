@@ -1,0 +1,279 @@
+{
+  "schema": "dsh.wave10.elapsed-stats-static-parity.v1",
+  "status": "pass",
+  "checks": [
+    {
+      "name": "chat locale zh",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "chat locale en",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "chat locale ja",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "chat locale es",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "chat locale fr",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "chat locale de",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "chat locale ru",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "chat locale pt",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "conversation context locale zh",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "conversation context locale en",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "conversation context locale ja",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "conversation context locale es",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "conversation context locale fr",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "conversation context locale de",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "conversation context locale ru",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "conversation context locale pt",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "common number locale zh",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "common number locale en",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "common number locale ja",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "common number locale es",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "common number locale fr",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "common number locale de",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "common number locale ru",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "common number locale pt",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "turn process exact branch arithmetic",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "(end - start).max(1000)": 135,
+          "Some(TurnEndReason::Aborted | TurnEndReason::Interrupted)": 132,
+          "reason != Some(TurnEndReason::Error)": 139,
+          "t(locale, \"message.turnProcess.took\")": 151,
+          "t(locale, \"message.turnProcess.worked\")": 149,
+          "t(locale, \"message.turnProcess.failed\")": 147,
+          "t(locale, \"message.stopped\")": 145,
+          "Some(\"max-tokens\" | \"maxTokens\")": 195
+        },
+        "path": "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs"
+      }
+    },
+    {
+      "name": "running clock exact clamp",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "(now_ms - start).max(1000)": 20,
+          "chat.deepDivingFor": 24,
+          "LIVE_RUN_CLOCK_INTERVAL_MS: u64 = 1000": 9
+        },
+        "path": "rust/crates/client/ui-chat/src/units/u126a/running.rs"
+      }
+    },
+    {
+      "name": "stats pill oracle branches",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "if mode == PerformanceUsageMode::Compact": 390,
+          "if stats.steps == 0": 403,
+          "if stats.llm_ms > 0": 415,
+          "if stats.tool_ms > 0": 421,
+          "if stats.ttft_steps > 0": 427,
+          "let interactive = !rows.is_empty();": 439,
+          "if billed_input_tokens(usage) == 0 && usage.output_tokens == 0": 458,
+          "if usage.cache_write_tokens != 0": 499
+        },
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs"
+      }
+    },
+    {
+      "name": "nested tool wall time root-only fallback",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "only this result node's own": 195,
+          "call.result_time": 198,
+          "sub_calls: vec![": 896,
+          "assert_eq!(stats.tool_ms, 3_000);": 922
+        },
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs"
+      }
+    },
+    {
+      "name": "context meter exact occupancy/dialog state",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "pressure.projected_tokens.or(pressure.pressure_tokens)": 34,
+          "((used_tokens as f64 / context_window as f64) * 100.0).round() as u64": 39,
+          "percent.min(100)": 42,
+          "if self.occupancy().is_none()": 132,
+          "width_percent: percent * tokens as f32 / total as f32": 195,
+          ".filter(|segment| segment.width_percent > 0.0)": 198
+        },
+        "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs"
+      }
+    },
+    {
+      "name": "shell document-scope escape composition",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "close_stats_popover_on_escape(event, cx);": 6043,
+          "if self.context_meter.open {": 6044,
+          "self.context_meter.close();": 6045
+        },
+        "path": "rust/apps/dsh-gpui/src/main.rs"
+      }
+    },
+    {
+      "name": "chat formatting exact rounding arithmetic",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "let rounded = (candidate * 10.0).round() / 10.0;": 14,
+          "let threshold = factor * denominator_quotient": 58,
+          "+ (factor * denominator_remainder).div_ceil(doubled_scale);": 59,
+          "let mut scaled_double_gap = missed_input_tokens.saturating_mul(200);": 102,
+          "let total = (ms.max(0) as u64) / 1000;": 195,
+          "if clamped >= 10.0": 234,
+          "let rounded = (clamped * 10.0).round() / 10.0;": 237
+        },
+        "path": "rust/crates/client/ui-core/src/chat/format.rs"
+      }
+    },
+    {
+      "name": "compact stats duration exact rounding arithmetic",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "let rounded = (seconds * 10.0).round() / 10.0;": 277,
+          "let whole = seconds.round() as u64;": 285
+        },
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs"
+      }
+    },
+    {
+      "name": "rust unit tests cover elapsed variants",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "footer_renders_exact_completed_elapsed_time": 437,
+          "footer_replaces_elapsed_time_for_stopped_turns": 453,
+          "footer_replaces_elapsed_time_for_failed_turns": 463,
+          "other_end_reasons_retain_elapsed_time": 471,
+          "missing_start_uses_completed_without_elapsed_time": 485,
+          "raw_turn_events_project_replacement_statuses": 540
+        },
+        "path": "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs"
+      }
+    },
+    {
+      "name": "rust unit tests cover stats fallback/nesting",
+      "pass": true,
+      "detail": {
+        "missing": [],
+        "lines": {
+          "browser_fallback_folds_only_settled_rows_with_oracle_timing_semantics": 853,
+          "conversation_fallback_counts_only_root_tool_pairs_and_decode_inputs": 940,
+          "durable_session_stats_projection_wins_over_window_fallback": 1016,
+          "sibling_activation_swaps_the_single_open_dialog": 930
+        },
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs"
+      }
+    }
+  ],
+  "failed": [],
+  "note": "Static/locale parity only; compiled Rust and screenshots are owned by the runtime lane."
+}

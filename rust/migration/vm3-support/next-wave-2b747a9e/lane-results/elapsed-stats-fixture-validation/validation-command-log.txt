@@ -1,0 +1,25 @@
++ python3 tools/build_fixture.py /Users/devin/repos/deepseek-harness/snapshots/session/bash-tool-turn/session.v4.jsonl fixtures/bash-tool-turn.session.v4.fixture.jsonl --report fixtures/build-report.json
+{"events": 23, "stepsTimed": 2, "toolCallsTimed": 1}
+exit=0
++ python3 tools/verify_fixture.py fixtures/bash-tool-turn.session.v4.fixture.jsonl fixtures/bash-tool-turn.expected.json --out /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/elapsed-stats-fixture-validation/verdict.json
+{"status": "pass", "mismatches": 0, "sessionStats": {"turns": 1, "steps": 2, "llmMs": 2400, "toolMs": 420, "ttftMs": 700, "ttftSteps": 2, "decodeMs": 1700, "decodeTokens": 115}, "statsPills": {"cacheHitPercent": 48.0, "decodeTokensPerSecond": 68, "ttftAverageMs": 350}}
+exit=0
++ /Users/devin/repos/deepseek-harness/node_modules/.bin/tsx tools/oracle_session_stats_driver.mts fixtures/bash-tool-turn.session.v4.fixture.jsonl
+{"turns":1,"steps":2,"llmMs":2400,"toolMs":420,"ttftMs":700,"ttftSteps":2,"decodeMs":1700,"decodeTokens":115}
+exit=0
++ /Users/devin/repos/deepseek-harness/node_modules/.bin/tsx tools/oracle_token_usage_driver.mts fixtures/bash-tool-turn.session.v4.fixture.jsonl
+{"uncachedInputTokens":3045,"outputTokens":115,"cacheReadTokens":2816,"cacheWriteTokens":0}
+exit=0
++ /Users/devin/repos/deepseek-harness/node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/elapsed-stats-fixture-validation/oracle_ui_semantics_driver.mts fixtures/bash-tool-turn.expected.json
+{
+  "schema": "dsh.wave10.oracle-ui-semantics.v1",
+  "refs": {
+    "turnProcess": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:20-33",
+    "running": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx:33-36",
+    "statsPills": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:155-163,251-348",
+    "contextMeter": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:382-497",
+    "statDialog": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:30-59"
+exit=0
++ python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/elapsed-stats-fixture-validation/validate_static_parity.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/elapsed-stats-fixture-validation
+{"status": "pass", "checks": 34, "failed": []}
+exit=0

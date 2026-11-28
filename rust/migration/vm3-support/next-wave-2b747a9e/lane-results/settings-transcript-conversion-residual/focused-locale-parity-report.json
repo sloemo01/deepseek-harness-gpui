@@ -1,0 +1,182 @@
+{
+  "schema": "dsh.wave10.focused-locale-parity.v2",
+  "baseline": "e4bc48122cb24464695cfa5e338dfab7e208a617",
+  "results": [
+    {
+      "label": "chat",
+      "oracle_counts": {
+        "en": 210,
+        "zh": 210,
+        "ja": 210,
+        "es": 210,
+        "fr": 210,
+        "de": 210,
+        "ru": 210,
+        "pt": 210
+      },
+      "rust_counts": {
+        "en": 210,
+        "zh": 210,
+        "ja": 210,
+        "es": 210,
+        "fr": 210,
+        "de": 210,
+        "ru": 210,
+        "pt": 210
+      },
+      "missing_languages": [],
+      "missing_keys": {},
+      "extra_keys": {},
+      "value_mismatch_count": 0,
+      "value_mismatches": [],
+      "pass": true
+    },
+    {
+      "label": "conversation",
+      "oracle_counts": {
+        "en": 400,
+        "zh": 400,
+        "ja": 400,
+        "es": 400,
+        "fr": 400,
+        "de": 400,
+        "ru": 400,
+        "pt": 400
+      },
+      "rust_counts": {
+        "en": 400,
+        "zh": 400,
+        "ja": 400,
+        "es": 400,
+        "fr": 400,
+        "de": 400,
+        "ru": 400,
+        "pt": 400
+      },
+      "missing_languages": [],
+      "missing_keys": {},
+      "extra_keys": {},
+      "value_mismatch_count": 0,
+      "value_mismatches": [],
+      "pass": true
+    },
+    {
+      "label": "settings-general",
+      "oracle_counts": {
+        "en": 65,
+        "zh": 65,
+        "ja": 65,
+        "es": 65,
+        "fr": 65,
+        "de": 65,
+        "ru": 65,
+        "pt": 65
+      },
+      "rust_counts": {
+        "en": 65,
+        "zh": 65,
+        "ja": 65,
+        "es": 65,
+        "fr": 65,
+        "de": 65,
+        "ru": 65,
+        "pt": 65
+      },
+      "missing_languages": [],
+      "missing_keys": {},
+      "extra_keys": {},
+      "value_mismatch_count": 0,
+      "value_mismatches": [],
+      "pass": true
+    },
+    {
+      "label": "settings-account",
+      "oracle_counts": {
+        "en": 93,
+        "zh": 93,
+        "ja": 93,
+        "es": 93,
+        "fr": 93,
+        "de": 93,
+        "ru": 93,
+        "pt": 93
+      },
+      "rust_counts": {
+        "en": 93,
+        "zh": 93,
+        "ja": 93,
+        "es": 93,
+        "fr": 93,
+        "de": 93,
+        "ru": 93,
+        "pt": 93
+      },
+      "missing_languages": [],
+      "missing_keys": {},
+      "extra_keys": {},
+      "value_mismatch_count": 0,
+      "value_mismatches": [],
+      "pass": true
+    },
+    {
+      "label": "permission-settings",
+      "oracle_counts": {
+        "en": 12,
+        "zh": 12,
+        "ja": 12,
+        "es": 12,
+        "fr": 12,
+        "de": 12,
+        "ru": 12,
+        "pt": 12
+      },
+      "rust_counts": {
+        "en": 12,
+        "zh": 12,
+        "ja": 12,
+        "es": 12,
+        "fr": 12,
+        "de": 12,
+        "ru": 12,
+        "pt": 12
+      },
+      "missing_languages": [],
+      "missing_keys": {},
+      "extra_keys": {},
+      "value_mismatch_count": 0,
+      "value_mismatches": [],
+      "pass": true
+    },
+    {
+      "label": "permission-access",
+      "oracle_counts": {
+        "en": 17,
+        "zh": 17,
+        "ja": 17,
+        "es": 17,
+        "fr": 17,
+        "de": 17,
+        "ru": 17,
+        "pt": 17
+      },
+      "rust_counts": {
+        "en": 17,
+        "zh": 17,
+        "ja": 17,
+        "es": 17,
+        "fr": 17,
+        "de": 17,
+        "ru": 17,
+        "pt": 17
+      },
+      "missing_languages": [],
+      "missing_keys": {},
+      "extra_keys": {},
+      "value_mismatch_count": 0,
+      "value_mismatches": [],
+      "pass": true
+    }
+  ],
+  "pass_count": 6,
+  "total": 6
+}

@@ -1,0 +1,207 @@
+{
+  "schema": "dsh.wave10.central-e4bc-elapsed-stats-ui-parity-audit.v1",
+  "baseline": {
+    "requestedCentral": "e4bc48122cb24464695cfa5e338dfab7e208a617",
+    "centralCheckoutHeadWhenInspected": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+    "oldCombinedCandidate": "ec4c41cec3c216f305a01b6bafa9fa550d21ff8d",
+    "oracleCheckout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "note": "Old-combined evidence is retained but marked old-baseline. e4bc was inspected read-only through git show; no central branch switch or compilation was performed."
+  },
+  "checks": [
+    {
+      "id": "completed-turn-elapsed-branch",
+      "status": "pass",
+      "scope": "central-e4bc",
+      "finding": "Closed-turn copy still implements the oracle: aborted/interrupted => Stopped, error => Failed, missing boundary => Completed, all other end reasons retain Math/max-1s elapsed duration.",
+      "oracleRefs": [
+        "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:21-31"
+      ],
+      "rustRefs": [
+        "rust/apps/dsh-gpui/src/main.rs:464-497",
+        "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs:119-158"
+      ]
+    },
+    {
+      "id": "running-elapsed-label-arithmetic",
+      "status": "pass",
+      "scope": "central-e4bc",
+      "finding": "Bare Deep diving without a start and one-second-minimum live duration remain exact.",
+      "oracleRefs": [
+        "packages/client/ui-chat/src/client/chat/RunningStatus.tsx:33-35"
+      ],
+      "rustRefs": [
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs:16-24"
+      ]
+    },
+    {
+      "id": "running-visual-shimmer",
+      "status": "fail",
+      "scope": "central-e4bc",
+      "finding": "Oracle wraps the label in TextShimmer active={!holding}; e4bc renders a plain div label after removing the shimmer/reduced-motion path.",
+      "oracleRefs": [
+        "packages/client/ui-chat/src/client/chat/RunningStatus.tsx:42-45"
+      ],
+      "rustRefs": [
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs:72-82"
+      ]
+    },
+    {
+      "id": "turn-usage-panel-detail-contract",
+      "status": "pass",
+      "scope": "central-e4bc",
+      "finding": "Rust detail rows preserve oracle ordering/optional facts: routes, cache-hit at one decimal, uncached input, optional cache read/write, output plus optional reasoning suffix; exact/compact token formatting uses the shared exact formatter.",
+      "oracleRefs": [
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx:31-104"
+      ],
+      "rustRefs": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:39-107",
+        "rust/crates/client/ui-chat/src/units/u116c/turn_tail.rs:130-182"
+      ]
+    },
+    {
+      "id": "inputbar-decision-model-reusable-unit",
+      "status": "pass",
+      "scope": "central-e4bc",
+      "finding": "The reusable InputBar decision model mechanically matches the oracle booleans for primaryStops, primaryRetries, interruptible, disabled, queue/steer labels.",
+      "oracleRefs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:366-405"
+      ],
+      "rustRefs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:131-224"
+      ]
+    },
+    {
+      "id": "shell-stop-control-presence-and-action",
+      "status": "fail",
+      "scope": "central-e4bc",
+      "finding": "The production GPUI shell does not instantiate the reusable InputBar. Its custom composer always renders send-outline and unconditionally calls send(); there is no square Stop control, independent continuable-stop control, sending spinner state, retry/continue variant, queue/steer label variant, tooltip stopKeys, or cancellation call.",
+      "oracleRefs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:366-405",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:535-590",
+        "packages/client/ui-conversation/src/client/apply.ts:559"
+      ],
+      "rustRefs": [
+        "rust/apps/dsh-gpui/src/main.rs:11523-11543",
+        "rust/apps/dsh-gpui/src/main.rs:8672-8678"
+      ],
+      "evidence": "git grep for InputBar::new/InputBarFacts in rust/apps/dsh-gpui at e4bc returned no production use."
+    },
+    {
+      "id": "stop-square-artwork",
+      "status": "fail",
+      "scope": "central-e4bc",
+      "finding": "Oracle stop glyph is inline SVG rect x=3 y=3 width=10 height=10 rx=3 fill=currentColor in a 16x16 viewBox. The Rust stop-fill artwork is an 11x11 rounded square spanning 2.5..13.5 with much smaller visual radius; the independent stop is additionally sized 14 instead of oracle's 16.",
+      "oracleRefs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:558-560",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:576-579"
+      ],
+      "rustRefs": [
+        "rust/crates/ui-prelude/src/generated/icons.rs:357-362",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:755-765"
+      ]
+    },
+    {
+      "id": "double-escape-stop-routing",
+      "status": "fail",
+      "scope": "central-e4bc",
+      "finding": "A platform-neutral StopSequence/EscapeShortcut port exists, but no production use exists outside its own tests. The shell's Escape handler closes drawers instead of routing double-Escape cancellation. In the reusable shortcut the generation identity is hard-coded to 0 rather than a binding identity, weakening invalidation even if integrated.",
+      "oracleRefs": [
+        "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:31-63"
+      ],
+      "rustRefs": [
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:116-126",
+        "rust/apps/dsh-gpui/src/main.rs:6102-6111"
+      ],
+      "evidence": "git grep EscapeShortcut/EscapeKeyEvent at e4bc found only the unit and tests, no rust/apps/dsh-gpui production wiring."
+    },
+    {
+      "id": "stats-dialog-and-context-meter-document-escape",
+      "status": "fail",
+      "scope": "central-e4bc",
+      "finding": "Oracle stat dialogs and ContextMeter close on document-scope Escape/outside pointer. e4bc retains close_stats_popover_on_escape as a dead helper but removed its invocation and removed context_meter.close from the shell Escape handler; only focus-local key handlers remain. No production outside-pointer close routing was found.",
+      "oracleRefs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:30-59",
+        "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:382-497"
+      ],
+      "rustRefs": [
+        "rust/apps/dsh-gpui/src/main.rs:4482-4489",
+        "rust/apps/dsh-gpui/src/main.rs:6102-6111",
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:763-768",
+        "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:353-358"
+      ]
+    },
+    {
+      "id": "nested-tool-wall-time-fallback",
+      "status": "fail",
+      "scope": "central-e4bc",
+      "finding": "Oracle fallback deriveStats reads only each legacy tool-result node's own callTime/result pair. Nested PTC children are presentation tree members, not independent legacy nodes; adding their overlapping wall time double-counts. e4bc changed both Rust fallback folds to recurse into sub_calls. Durable sessionStats remains correct, so the defect is the projection-absent fallback path.",
+      "oracleRefs": [
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx:53-84",
+        "packages/client/ui-chat/src/client/model/tool-call-tree.ts",
+        "packages/session/session-stats/src/projection.ts:161-181"
+      ],
+      "rustRefs": [
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:126-139",
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:195-203"
+      ],
+      "fixtureEvidence": [
+        "ptc-nested.session.v4.fixture.jsonl",
+        "oracle-ptc-nested-session-stats.json",
+        "python-ptc-nested-fold.json"
+      ]
+    },
+    {
+      "id": "context-occupancy-and-panel-projection",
+      "status": "pass",
+      "scope": "central-e4bc",
+      "finding": "Context occupancy itself remains exact: projectedTokens wins over pressureTokens, missing numerator/capacity hides, percent rounds then clamps at 100; segments omit zero widths and use the total fallback. This pass covers projection/render model only, not shell dismissal integration.",
+      "oracleRefs": [
+        "packages/client/ui-conversation/src/client/context-occupancy.ts:15-27",
+        "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:382-497"
+      ],
+      "rustRefs": [
+        "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:32-54",
+        "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:311-420"
+      ]
+    },
+    {
+      "id": "stats-pill-formatting-models",
+      "status": "pass",
+      "scope": "central-e4bc",
+      "finding": "Formatting/model composition remains exact for compact/detailed StatsPills: counts, LLM/tool/TTFT/speed row order, cache-hit adaptive precision, total input+output and optional cache-write row. The nested fallback fold above is a separate fail.",
+      "oracleRefs": [
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx:91-119",
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx:251-348"
+      ],
+      "rustRefs": [
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:274-520"
+      ],
+      "evidenceFile": "oracle-ui-semantics.json"
+    },
+    {
+      "id": "locale-keys",
+      "status": "pass",
+      "scope": "old-baseline-carried-forward",
+      "finding": "All selected turn-process/running/stats/context/turn-usage keys matched oracle exactly across zh/en/ja/es/fr/de/ru/pt in the old baseline. e4bc did not touch the locale files implicated by this lane.",
+      "evidenceFile": "static-parity-report.json"
+    },
+    {
+      "id": "new-session-blank-explicit-id",
+      "status": "inconclusive-static-no-reproduction",
+      "scope": "central-e4bc",
+      "finding": "This lane does not own session creation and did not runtime-reproduce the reported `session ... already exists` defect. Static inspection shows the intended reuse path exists: connect_workspace_session passes a compatible blank id; session.create documents named blank reuse; the agent claim path observes the id, requires no turn/start, and resumes the blank. Therefore the defect is not confirmed by this lane, but runtime acceptance remains required.",
+      "rustRefs": [
+        "rust/apps/dsh-gpui/src/main.rs:1032-1084",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:279-321",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:569-614"
+      ]
+    }
+  ],
+  "summary": {
+    "pass": 7,
+    "fail": 6,
+    "inconclusive": 1,
+    "blockingConclusion": "central-e4bc is not UI-equivalent for the running/cancel/stats dialog surface. Even though scalar elapsed/token formatting is mostly exact, production stop/cancel controls and document-scope dialog dismissal are missing, stop artwork is wrong, running shimmer regressed, and nested fallback tool time now violates the oracle."
+  }
+}

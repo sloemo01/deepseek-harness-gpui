@@ -1,0 +1,16 @@
+{
+  "schema": "dsh.wave10.stop-control-static.v1",
+  "baseline": "e4bc48122cb24464695cfa5e338dfab7e208a617",
+  "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 368-405 and 535-580",
+  "checks": {
+    "cancel_uses_session_cancel": true,
+    "primary_stops_when_running_empty": true,
+    "stop_button_id": true,
+    "localized_stop_label": true,
+    "square_geometry_10": true,
+    "square_radius_3": true,
+    "square_on_color": true,
+    "primary_hover_token": true
+  },
+  "pass": true
+}
