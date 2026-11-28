@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 
 use super::model::{
     SidebarRightLayout, SidebarTabState, clamp_sidebar_width, close_tab, dock_tab, float_tab,
-    locate_tab, occurrence_key, open_tab, remove_empty_secondary, split_tab,
+    locate_tab, move_floating, occurrence_key, open_tab, place_tab, raise_floating,
+    remove_empty_secondary, resize_floating, resize_split, split_tab,
 };
 
 /// Session-scoped facade. The persistence owner serializes this exact shape;
@@ -176,6 +177,21 @@ impl SidebarRightController {
     }
     pub fn dock(&mut self, pane: &str) -> Option<String> {
         dock_tab(&mut self.layout, pane)
+    }
+    pub fn place(&mut self, key: &str, pane: &str, index: usize) -> Option<String> {
+        place_tab(&mut self.layout, key, pane, index)
+    }
+    pub fn resize_split(&mut self, ratio: f32) {
+        resize_split(&mut self.layout, ratio);
+    }
+    pub fn move_floating(&mut self, pane: &str, x: f32, y: f32) -> bool {
+        move_floating(&mut self.layout, pane, x, y)
+    }
+    pub fn resize_floating(&mut self, pane: &str, width: f32, height: f32) -> bool {
+        resize_floating(&mut self.layout, pane, width, height)
+    }
+    pub fn raise_floating(&mut self, pane: &str) -> bool {
+        raise_floating(&mut self.layout, pane)
     }
 
     pub fn resize(&mut self, width: f32, container: f32) {
