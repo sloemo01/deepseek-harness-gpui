@@ -17,10 +17,12 @@ pub use controller::{
     checkpoint_json, restore_checkpoint_json,
 };
 pub use model::{
-    DEFAULT_WIDTH, MAX_FLOATING_HEIGHT, MAX_FLOATING_WIDTH, MAX_WIDTH, MIN_WIDTH, PERSISTENCE_KEY,
-    SIDEBAR_RIGHT_ID, SidebarPaneKind, SidebarPaneState, SidebarRightLayout, SidebarSurface,
-    SidebarTabState, TabLocation, clamp_floating_position, clamp_sidebar_width, close_tab,
-    dock_tab, float_tab, locate_tab, occurrence_key, open_tab, same_identity, split_tab,
+    DEFAULT_WIDTH, FLOAT_DEFAULT_HEIGHT, FLOAT_DEFAULT_WIDTH, FLOAT_MIN_HEIGHT, FLOAT_MIN_WIDTH,
+    MAX_FLOATING_HEIGHT, MAX_FLOATING_WIDTH, MAX_WIDTH, MIN_SPLIT_RATIO, MIN_WIDTH,
+    PERSISTENCE_KEY, SIDEBAR_RIGHT_ID, SidebarPaneKind, SidebarPaneState, SidebarRightLayout,
+    SidebarSurface, SidebarTabState, TabLocation, clamp_floating_position, clamp_sidebar_width,
+    clamp_split_ratio, close_tab, dock_tab, float_tab, locate_tab, move_floating, occurrence_key,
+    open_tab, place_tab, raise_floating, resize_floating, resize_split, same_identity, split_tab,
     tab_identity,
 };
 pub use registry::{
