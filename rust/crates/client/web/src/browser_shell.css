@@ -3603,7 +3603,7 @@ textarea {
 
 #root, body > div:first-child { height: 100%; }
 .dsh-wasm-root { height: 100%; }
-.dsh-workspace-menu { box-sizing: border-box; position: absolute; z-index: 1100; min-width: 288px; max-width: min(360px, calc(100vw - 24px)); padding: 4px; border: 0; border-radius: var(--dsw-radius-md); background: var(--dsw-menu-surface-fill); box-shadow: var(--dsw-elevation-prominent); --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); }
+.dsh-workspace-menu { box-sizing: border-box; position: absolute; z-index: 1100; min-width: min(144px, calc(100vw - 24px)); max-width: min(360px, calc(100vw - 24px)); padding: 4px; border: 0; border-radius: var(--dsw-radius-md); background: var(--dsw-menu-surface-fill); box-shadow: var(--dsw-elevation-prominent); --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); }
 .dsh-workspace-menu button { display: flex; width: 100%; min-height: 34px; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: var(--dsw-radius-md); background: transparent; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px; text-align: left; cursor: pointer; }
 .dsh-workspace-menu button:hover, .dsh-workspace-menu button:focus-visible { background: var(--dsw-alias-interactive-bg-hover); outline: none; }
 .dsh-workspace-menu button[data-selected]::after { content: "✓"; flex: none; margin-left: auto; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px; }

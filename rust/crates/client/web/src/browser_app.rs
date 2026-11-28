@@ -166,6 +166,10 @@ fn edit_icon(size: u32) -> impl IntoView {
 fn copy_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><rect vector-effect="non-scaling-stroke" x="1.52075" y="4.07373" width="10.3932" height="10.3932" rx="2" stroke="currentColor"></rect><path d="M11.9792 1.53296C13.36 1.53296 14.4792 2.65225 14.4792 4.03296V9.42847C14.4792 10.3756 13.9521 11.1987 13.1755 11.6228V10.3298C13.3652 10.0787 13.4792 9.7674 13.4792 9.42847V4.03296C13.4792 3.20453 12.8077 2.53296 11.9792 2.53296H6.58374C6.27966 2.53301 5.99684 2.6235 5.7605 2.77905H4.42358C4.85652 2.03463 5.66056 1.53304 6.58374 1.53296H11.9792Z" fill="currentColor"></path></svg> }
 }
+/// Exact oracle `branch-outline` regular artwork (ui-primitives icons/artwork.ts).
+fn fork_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M1.01503 8.0001L5.6964 8.0001C6.41913 8.0001 6.78049 8.0001 7.12115 7.91951C7.4232 7.84804 7.71233 7.73014 7.97821 7.57C8.27809 7.38939 8.5364 7.13669 9.05303 6.63129L11.3281 4.40564" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M1.01221 7.9999L5.6964 7.9999C6.41913 7.9999 6.78049 7.9999 7.12115 8.08049C7.4232 8.15196 7.71233 8.26986 7.97821 8.43C8.27809 8.61061 8.5364 8.86331 9.05303 9.36871L11.3281 11.5944" stroke="currentColor"></path><circle vector-effect="non-scaling-stroke" cx="12.4502" cy="3.3079" r="1.56962" stroke="currentColor"></circle><circle vector-effect="non-scaling-stroke" cx="12.4502" cy="12.6921" r="1.56962" stroke="currentColor"></circle></svg> }
+}
 /// Exact oracle `trash-outline` regular artwork (ui-primitives icons/artwork.ts).
 fn trash_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M1.28149 3.88831H14.7187" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M5.41602 3.88833V2.47962C5.41602 2.29282 5.52492 2.11366 5.71876 1.98157C5.9126 1.84948 6.17551 1.77527 6.44964 1.77527H9.55053C9.82466 1.77527 10.0876 1.84948 10.2814 1.98157C10.4753 2.11366 10.5842 2.29282 10.5842 2.47962V3.88833" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.57349 3.88831L3.19366 13.2943C3.21937 13.5502 3.33952 13.7872 3.53065 13.9593C3.72178 14.1313 3.97016 14.2259 4.22729 14.2246H11.7728C12.0299 14.2259 12.2783 14.1313 12.4694 13.9593C12.6605 13.7872 12.7807 13.5502 12.8064 13.2943L13.4266 3.88831" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M6.44946 6.98926V11.1238" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M9.55054 6.98926V11.1238" stroke="currentColor"></path></svg> }
@@ -354,7 +358,7 @@ fn send_icon(size: u32) -> impl IntoView {
 }
 
 fn stop_icon(size: u32) -> impl IntoView {
-    view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg> }
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z" fill="currentColor"></path></svg> }
 }
 
 fn sending_icon(size: u32) -> impl IntoView {
@@ -668,7 +672,6 @@ enum BrowserAttachmentState {
 struct BrowserAttachment {
     id: String,
     name: String,
-    media_type: String,
     size: u64,
     image: bool,
     preview_url: Option<String>,
@@ -686,6 +689,14 @@ struct ComposerMenuItem {
     section: Option<String>,
     kind: &'static str,
     action: &'static str,
+}
+
+/// Host-published slash command row (`commands/list`), the dynamic half of
+/// the oracle command catalog; built-in faces are localized client-side.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SlashCommandDescriptor {
+    name: String,
+    description: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1020,11 +1031,25 @@ struct ShellState {
     attachments: RwSignal<Vec<BrowserAttachment>>,
     composer_menu: RwSignal<Option<ComposerTriggerMenu>>,
     composer_menu_generation: RwSignal<u64>,
+    /// `(session id, rows)` of the host command catalog once `commands/list`
+    /// answered for that session; `None` until the first answer arrives.
+    command_catalog: RwSignal<Option<(String, Vec<SlashCommandDescriptor>)>>,
+    /// Session identities whose catalog fetch already ran (answered or not);
+    /// bounds the lazy fetch to one attempt per session.
+    command_catalog_attempted: RwSignal<Vec<String>>,
     workspaces: RwSignal<Vec<WorkspaceRow>>,
     selected_workspace: RwSignal<Option<String>>,
     workspace_expansion: RwSignal<Vec<(String, bool)>>,
     workspace_hover_card: RwSignal<Option<WorkspaceHoverCardState>>,
     workspace_hover_generation: RwSignal<u64>,
+    /// Oracle HoverCardGroup warmth: after the first card shows, sibling rows
+    /// skip the first-display dwell until a grace close completes.
+    workspace_hover_warm: RwSignal<bool>,
+    /// Oracle useNewSession draft: the add-session affordance opens a
+    /// client-side draft row plus hero instead of creating the session
+    /// eagerly; the session materializes on the first prompt. Bounded to one
+    /// draft workspace at a time.
+    draft_workspace: RwSignal<Option<String>>,
     active_menu: RwSignal<Option<&'static str>>,
     session_id: RwSignal<Option<String>>,
     sessions: RwSignal<Vec<SessionRow>>,
@@ -1677,6 +1702,21 @@ async fn toggle_archive_session(state: ShellState, session_id: String, archived:
     }
 }
 
+/// Oracle forkSession: fork without changing the current selection; the
+/// rows refresh picks up the child in place.
+async fn fork_session(state: ShellState, session_id: String) {
+    let result = unary_call("session/fork", json!({"request":{"sessionId":session_id}})).await;
+    match result {
+        Ok(_) => {
+            state.notice.set(None);
+            refresh_sessions(state).await;
+        }
+        Err(error) => {
+            state.notice.set(Some(format!("Fork failed: {error}")));
+        }
+    }
+}
+
 async fn submit_session_rename(state: ShellState) {
     let Some(dialog) = state.rename_dialog.get_untracked() else {
         return;
@@ -2296,7 +2336,28 @@ async fn acknowledge_welcome(state: ShellState) {
     state.welcome_saving.set(false);
 }
 
-async fn create_session(state: ShellState, workspace_id: Option<String>) {
+/// Oracle useNewSession draft entry: expand the workspace, clear the session
+/// selection so the hero shows, and wait for the first prompt to materialize.
+fn open_session_draft(state: ShellState, workspace_id: Option<String>) {
+    let workspace_id = workspace_id
+        .or_else(|| state.selected_workspace.get_untracked())
+        .or_else(|| {
+            state
+                .workspaces
+                .get_untracked()
+                .first()
+                .map(|row| row.id.clone())
+        });
+    let Some(workspace_id) = workspace_id else {
+        return;
+    };
+    set_workspace_expanded(state, workspace_id.clone(), true);
+    state.draft_workspace.set(Some(workspace_id));
+    state.session_id.set(None);
+    state.notice.set(None);
+}
+
+async fn create_session_inner(state: ShellState, workspace_id: Option<String>) -> Option<String> {
     refresh_sessions(state).await;
     let preset = state.selected_preset.get_untracked();
     let workspace_id_for_rows = workspace_id.clone();
@@ -2333,11 +2394,16 @@ async fn create_session(state: ShellState, workspace_id: Option<String>) {
                 select_session(state, id.to_owned());
                 state.connection_error.set(None);
                 refresh_sessions(state).await;
+                return Some(id.to_owned());
             }
+            None
         }
-        Err(error) => state
-            .connection_error
-            .set(Some(format!("session/create: {error}"))),
+        Err(error) => {
+            state
+                .connection_error
+                .set(Some(format!("session/create: {error}")));
+            None
+        }
     }
 }
 
@@ -3183,12 +3249,27 @@ fn select_session(state: ShellState, session_id: String) {
     state.session_panel_overlay.set(false);
     state.optimistic_model_selection.set(None);
     state.session_id.set(Some(session_id.clone()));
+    ensure_command_catalog(state, session_id.clone());
     spawn_session_follow(state, session_id);
 }
 
 async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
     let text = state.draft.get_untracked().trim().to_owned();
-    let Some(session_id) = state.session_id.get_untracked() else {
+    // Oracle useNewSession: the first prompt materializes the draft session.
+    let session_id = match state.session_id.get_untracked() {
+        Some(session_id) => Some(session_id),
+        None => match state.draft_workspace.get_untracked() {
+            Some(workspace) => {
+                let created = create_session_inner(state, Some(workspace)).await;
+                if created.is_some() {
+                    state.draft_workspace.set(None);
+                }
+                created
+            }
+            None => None,
+        },
+    };
+    let Some(session_id) = session_id else {
         state
             .notice
             .set(Some("Session is not connected yet".to_owned()));
@@ -3337,7 +3418,7 @@ fn spawn_workspace_adopt(state: ShellState, path: String) {
                         rows.push(row.clone());
                     }
                 });
-                create_session(state, Some(row.id)).await;
+                open_session_draft(state, Some(row.id));
             }
         }
     });
@@ -3497,6 +3578,7 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
             let menu_title = title.clone();
             let pin_id = session_id.clone();
             let rename_id = session_id.clone();
+            let fork_id = session_id.clone();
             let copy_id = session_id.clone();
             let archive_id = session_id.clone();
             view! {
@@ -3526,6 +3608,13 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                           }));
                         }
                       }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span></button>
+                      <button type="button" role="menuitem" on:click={
+                        let fork_id = fork_id.clone();
+                        move |_| {
+                          state.session_menu.set(None);
+                          wasm_bindgen_futures::spawn_local(fork_session(state, fork_id.clone()));
+                        }
+                      }>{fork_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.fork")}</strong></span></button>
                       <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
                         let copy_id = copy_id.clone();
                         move |_| {
@@ -3748,8 +3837,15 @@ fn schedule_workspace_hover_card(state: ShellState, row: WorkspaceRow, event: we
     let generation = state.workspace_hover_generation.get_untracked() + 1;
     state.workspace_hover_generation.set(generation);
     state.workspace_hover_card.set(None);
+    // Oracle HoverCardGroup: once one card in the group has shown, the group
+    // is warm and sibling rows open without the first-display dwell.
+    let dwell = if state.workspace_hover_warm.get_untracked() {
+        0
+    } else {
+        800
+    };
     wasm_bindgen_futures::spawn_local(async move {
-        gloo_timers::future::TimeoutFuture::new(800).await;
+        gloo_timers::future::TimeoutFuture::new(dwell).await;
         if state.workspace_hover_generation.get_untracked() != generation
             || state
                 .workspace_menu
@@ -3779,6 +3875,7 @@ fn schedule_workspace_hover_card(state: ShellState, row: WorkspaceRow, event: we
         } else {
             (viewport_height - estimated_height - 8.0).max(8.0)
         };
+        state.workspace_hover_warm.set(true);
         state
             .workspace_hover_card
             .set(Some(WorkspaceHoverCardState {
@@ -3792,11 +3889,31 @@ fn schedule_workspace_hover_card(state: ShellState, row: WorkspaceRow, event: we
     });
 }
 
-fn dismiss_workspace_hover_card(state: ShellState) {
+/// Instant dismissal for menu-open suppression and explicit closes; the
+/// group warmth survives only through the pointer grace below.
+fn dismiss_workspace_hover_card_now(state: ShellState) {
     state
         .workspace_hover_generation
         .update(|generation| *generation += 1);
     state.workspace_hover_card.set(None);
+    state.workspace_hover_warm.set(false);
+}
+
+/// Oracle pointer-grace close (POINTER_GRACE_MS = 200): leaving the anchor or
+/// the card arms a 200ms close that entering another row or the card itself
+/// cancels, so the pointer may cross the gap without losing the card. When
+/// the close completes the group's warmth ends with it.
+fn dismiss_workspace_hover_card(state: ShellState) {
+    let generation = state.workspace_hover_generation.get_untracked() + 1;
+    state.workspace_hover_generation.set(generation);
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(200).await;
+        if state.workspace_hover_generation.get_untracked() != generation {
+            return;
+        }
+        state.workspace_hover_card.set(None);
+        state.workspace_hover_warm.set(false);
+    });
 }
 
 #[component]
@@ -3863,7 +3980,7 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
           let menu_row = project_row.clone();
           move |event| {
             event.prevent_default();
-            dismiss_workspace_hover_card(state);
+            dismiss_workspace_hover_card_now(state);
             let title = workspace_label_copy(&menu_row, &state.locale.get_untracked());
             open_workspace_menu(state, menu_row.id.clone(), title, f64::from(event.client_x()), f64::from(event.client_y()));
           }
@@ -3890,7 +4007,7 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
           let create_row = project_row.clone();
           move |event| {
             event.stop_propagation();
-            wasm_bindgen_futures::spawn_local(create_session(state, Some(create_row.id.clone())));
+            open_session_draft(state, Some(create_row.id.clone()));
           }
         }>{new_chat_icon(14)}</button></span></div>
         {move || {
@@ -3914,7 +4031,10 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
               .then_with(|| right.updated_at.cmp(&left.updated_at))
               .then_with(|| left.id.cmp(&right.id))
           });
-          if sessions.is_empty() {
+          // Oracle useNewSession draft row: a client-side "New Session" row
+          // sits above the materialized sessions until the first prompt.
+          let draft_active = state.draft_workspace.get().as_deref() == Some(workspace.id.as_str());
+          if sessions.is_empty() && !draft_active {
             sessions.push(SessionRow {
               id: state.session_id.get().unwrap_or_default(),
               title: String::new(),
@@ -3926,7 +4046,24 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
               origin_subagent: false,
             });
           }
-          sessions.into_iter().map(|session| {
+          let draft_row = draft_active.then(|| {
+            view! {
+              <div class=move || if state.session_id.get().is_none() { "wr-sessionRow wr-selected" } else { "wr-sessionRow" } role="treeitem" aria-selected=move || state.session_id.get().is_none().to_string() tabindex="0"
+                on:click=move |_| {
+                  state.session_id.set(None);
+                }
+                on:keydown=move |event| {
+                  if event.key() == "Enter" || event.key() == " " {
+                    event.prevent_default();
+                    state.session_id.set(None);
+                  }
+                }>
+                <span class="wr-slot"></span>
+                <span class="wr-title">{move || copy_value(&locale.get(), "sidebar:session.new")}</span>
+              </div>
+            }
+          });
+          let session_rows = sessions.into_iter().map(|session| {
             let aria_session = session.id.clone();
             let click_session = session.id.clone();
             let selected_id = session.id.clone();
@@ -4029,7 +4166,8 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                 })}
               </div>
             }
-          }).collect_view().into_any()
+          }).collect_view();
+          view! { <>{draft_row}{session_rows}</> }.into_any()
         }}
       </section>
     }
@@ -4232,8 +4370,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
           </button>
         </div>
         <div class="sb-newSessionRow"><button type="button" class="sb-newSession" aria-label=move || copy_value(&locale.get(), "sidebar:session.new.label") on:click=move |_| {
-            let workspace = state.selected_workspace.get_untracked().or_else(|| state.workspaces.get_untracked().first().map(|row| row.id.clone()));
-            wasm_bindgen_futures::spawn_local(create_session(state, workspace));
+            open_session_draft(state, None);
         }><span class="sb-newSessionLabelMask"><span class="sb-newSessionContent">{new_chat_icon(14)}<span class="sb-newSessionLabel sb-wide">{move || copy_value(&locale.get(), "sidebar:session.new")}</span></span></span></button></div>
         <div class="sb-scrollRegion"><div class="sb-scrollArea" data-sidebar-scrollport>
           <nav class="sb-panelList" aria-label=move || copy_value(&locale.get(), "sidebar:panels.label")>
@@ -6436,72 +6573,283 @@ fn composer_trigger_at_end(draft: &str) -> Option<(char, String, usize)> {
     None
 }
 
-fn slash_menu_items(query: &str, locale: &str) -> Vec<ComposerMenuItem> {
-    let query = query.to_lowercase();
-    let mut rows = Vec::new();
-    let file_label = copy_value(locale, "conversation:input.file");
-    if query.is_empty() || "file".contains(&query) || file_label.to_lowercase().contains(&query) {
-        rows.push(ComposerMenuItem {
-            name: "file".to_owned(),
-            label: file_label,
-            description: String::new(),
-            insert: String::new(),
-            section: query
-                .is_empty()
-                .then(|| copy_value(locale, "command:section.add")),
-            kind: "file",
-            action: "pick-file",
-        });
+/// Oracle ui-commands presentation.ts SECTION_ROWS: the Add and Commands
+/// section membership in usage order; unlisted catalog rows close Commands.
+const SLASH_SECTION_ADD: [&str; 4] = ["file", "goal", "plan", "feedback"];
+const SLASH_SECTION_COMMANDS: [&str; 4] = ["compact", "permission", "model", "export"];
+const SLASH_BUILTIN_KINDS: [(&str, &str); 6] = [
+    ("goal", "goal"),
+    ("plan", "plan"),
+    ("feedback", "feedback"),
+    ("compact", "compact"),
+    ("permission", "permission"),
+    ("export", "export"),
+];
+
+/// Subsequence fuzzy match over oracle TextSearchIndex semantics: every query
+/// character must appear in order; contiguous and early matches rank first.
+fn fuzzy_match_score(query: &str, text: &str) -> Option<(bool, usize)> {
+    if query.is_empty() {
+        return Some((false, 0));
     }
-    for name in [
+    let mut query_chars = query.chars().peekable();
+    let mut first = None;
+    let mut contiguous = false;
+    let mut previous_hit = None;
+    for (index, ch) in text.chars().enumerate() {
+        if query_chars.peek() == Some(&ch) {
+            query_chars.next();
+            if first.is_none() {
+                first = Some(index);
+            }
+            if previous_hit.is_some_and(|previous| previous + 1 == index) {
+                contiguous = true;
+            }
+            previous_hit = Some(index);
+        }
+    }
+    if query_chars.peek().is_some() {
+        return None;
+    }
+    Some((contiguous, first.unwrap_or(0)))
+}
+
+/// Whether the oracle shared search filter keeps a row for a typed query:
+/// a fuzzy hit on the command name or its localized label.
+fn slash_query_matches(query: &str, name: &str, label: &str) -> bool {
+    let name = name.to_lowercase();
+    let label = label.to_lowercase();
+    fuzzy_match_score(query, &name).is_some() || fuzzy_match_score(query, &label).is_some()
+}
+
+/// One catalog row in oracle candidate shape: built-in rows take the localized
+/// client face, every other row keeps its catalog description and spells its
+/// own name.
+fn slash_catalog_row(descriptor: &SlashCommandDescriptor, locale: &str) -> ComposerMenuItem {
+    let builtin = SLASH_BUILTIN_KINDS
+        .iter()
+        .any(|(name, _)| *name == descriptor.name);
+    if builtin {
+        let label = copy_value(locale, &format!("command:label.{}", descriptor.name));
+        let description = copy_value(locale, &format!("command:description.{}", descriptor.name));
+        let token = copy_value(locale, &format!("command:token.{}", descriptor.name));
+        return ComposerMenuItem {
+            name: descriptor.name.clone(),
+            label,
+            description,
+            insert: format!("/{token} "),
+            section: None,
+            kind: SLASH_BUILTIN_KINDS
+                .iter()
+                .find(|(name, _)| *name == descriptor.name)
+                .map(|(_, kind)| *kind)
+                .unwrap_or("command"),
+            action: "insert",
+        };
+    }
+    ComposerMenuItem {
+        name: descriptor.name.clone(),
+        label: descriptor.name.clone(),
+        description: descriptor.description.clone(),
+        insert: format!("/{} ", descriptor.name),
+        section: None,
+        kind: "command",
+        action: "insert",
+    }
+}
+
+/// Oracle `candidates()` + `sectionRows()`: the file contribution row, then
+/// the host catalog rows in catalog order; an empty query arranges the Add
+/// and Commands sections in usage order with unlisted rows closing Commands,
+/// a typed query ranks fuzzy matches without sections. Without a host answer
+/// the static built-in spelling stands in for the catalog so the menu keeps
+/// its exact shape (documented degradation: the oracle would surface the
+/// catalog failure instead).
+fn slash_menu_items(
+    query: &str,
+    locale: &str,
+    catalog: Option<&[SlashCommandDescriptor]>,
+) -> Vec<ComposerMenuItem> {
+    let query = query.to_lowercase();
+    let static_fallback = [
         "goal",
         "plan",
         "feedback",
         "compact",
         "permission",
         "export",
-    ] {
-        let label = copy_value(locale, &format!("command:label.{name}"));
-        let description = copy_value(locale, &format!("command:description.{name}"));
-        if !query.is_empty() && !name.contains(&query) && !label.to_lowercase().contains(&query) {
+    ]
+    .into_iter()
+    .map(|name| SlashCommandDescriptor {
+        name: name.to_owned(),
+        description: copy_value(locale, &format!("command:description.{name}")),
+    })
+    .collect::<Vec<_>>();
+    let descriptors = catalog.unwrap_or(static_fallback.as_slice());
+    let file_label = copy_value(locale, "conversation:input.file");
+    let mut rows = Vec::new();
+    if query.is_empty() || slash_query_matches(&query, "file", &file_label) {
+        rows.push(ComposerMenuItem {
+            name: "file".to_owned(),
+            label: file_label,
+            description: String::new(),
+            insert: String::new(),
+            section: None,
+            kind: "file",
+            action: "pick-file",
+        });
+    }
+    for descriptor in descriptors {
+        let row = slash_catalog_row(descriptor, locale);
+        if !query.is_empty() && !slash_query_matches(&query, &row.name, &row.label) {
             continue;
         }
-        let token = copy_value(locale, &format!("command:token.{name}"));
-        rows.push(ComposerMenuItem {
-            name: name.to_owned(),
-            label,
-            description,
-            insert: format!("/{token} "),
-            section: query.is_empty().then(|| {
-                copy_value(
-                    locale,
-                    if matches!(name, "goal" | "plan" | "feedback") {
-                        "command:section.add"
-                    } else {
-                        "command:section.commands"
-                    },
-                )
-            }),
-            kind: match name {
-                "goal" => "goal",
-                "plan" => "plan",
-                "feedback" => "feedback",
-                "compact" => "compact",
-                "permission" => "permission",
-                "export" => "export",
-                _ => "command",
-            },
-            action: "insert",
-        });
-        if rows.len() >= MAX_COMPOSER_MENU_ITEMS {
-            break;
-        }
+        rows.push(row);
     }
+    if query.is_empty() {
+        rows = slash_sectioned_rows(rows, locale);
+    }
+    rows.truncate(MAX_COMPOSER_MENU_ITEMS);
     rows
 }
 
+/// Empty-query arrangement: rows in oracle section order, each section head
+/// carried by its first row exactly like the oracle `section` field.
+fn slash_sectioned_rows(rows: Vec<ComposerMenuItem>, locale: &str) -> Vec<ComposerMenuItem> {
+    let is_add = |name: &str| SLASH_SECTION_ADD.contains(&name);
+    let is_commands = |name: &str| SLASH_SECTION_COMMANDS.contains(&name);
+    let pick =
+        |rows: &[ComposerMenuItem], name: &str| rows.iter().find(|row| row.name == name).cloned();
+    let mut out: Vec<ComposerMenuItem> = Vec::new();
+    let mut first_add = true;
+    for name in SLASH_SECTION_ADD {
+        if let Some(mut row) = pick(&rows, name) {
+            if first_add {
+                row.section = Some(copy_value(locale, "command:section.add"));
+                first_add = false;
+            }
+            out.push(row);
+        }
+    }
+    let mut first_commands = true;
+    for name in SLASH_SECTION_COMMANDS {
+        if let Some(row) = pick(&rows, name) {
+            let mut row = row;
+            if first_commands {
+                row.section = Some(copy_value(locale, "command:section.commands"));
+                first_commands = false;
+            }
+            out.push(row);
+        }
+    }
+    for row in rows.into_iter() {
+        if is_add(&row.name) || is_commands(&row.name) {
+            continue;
+        }
+        let mut row = row;
+        if first_commands {
+            row.section = Some(copy_value(locale, "command:section.commands"));
+            first_commands = false;
+        }
+        out.push(row);
+    }
+    out
+}
+
+/// Parse the host `commands/list` answer into descriptor rows, bounded like
+/// every other catalog surface.
+fn parse_command_catalog(value: &Value) -> Vec<SlashCommandDescriptor> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let name = row.get("name").and_then(Value::as_str)?.to_owned();
+            if name.is_empty() {
+                return None;
+            }
+            Some(SlashCommandDescriptor {
+                name,
+                description: row
+                    .get("description")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+            })
+        })
+        .take(MAX_COMPOSER_MENU_ITEMS * 4)
+        .collect()
+}
+
+/// Fetch the per-session host command catalog once per session identity; the
+/// menu reads whatever answer has arrived and keeps the static built-in
+/// spelling until then.
+async fn load_command_catalog(state: ShellState, session_id: String) {
+    let result = unary_call("commands/list", json!({"agentId": session_id.clone()})).await;
+    if state.session_id.get_untracked().as_deref() != Some(session_id.as_str()) {
+        return;
+    }
+    if let Ok(value) = result {
+        state
+            .command_catalog
+            .set(Some((session_id, parse_command_catalog(&value))));
+        // An open slash menu reseeds its rows in place, mirroring the oracle
+        // group's candidate arrival; highlight and query survive.
+        let open = state
+            .composer_menu
+            .get_untracked()
+            .is_some_and(|menu| menu.trigger == '/');
+        if open {
+            state.composer_menu.update(|menu| {
+                if let Some(menu) = menu {
+                    let catalog = state.command_catalog.get_untracked().map(|(_, rows)| rows);
+                    menu.items = slash_menu_items(
+                        &menu.query,
+                        &state.locale.get_untracked(),
+                        catalog.as_deref(),
+                    );
+                    if menu.highlight >= menu.items.len() {
+                        menu.highlight = menu.items.len().saturating_sub(1);
+                    }
+                }
+            });
+        }
+    }
+}
+
+/// Kick the catalog fetch unless this session already attempted it.
+fn ensure_command_catalog(state: ShellState, session_id: String) {
+    let attempted = state
+        .command_catalog_attempted
+        .get_untracked()
+        .iter()
+        .any(|id| id == &session_id);
+    if attempted {
+        return;
+    }
+    state.command_catalog_attempted.update(|ids| {
+        if ids.len() < MAX_SESSION_ROWS {
+            ids.push(session_id.clone());
+        }
+    });
+    wasm_bindgen_futures::spawn_local(load_command_catalog(state, session_id));
+}
+
+/// The catalog rows for the active session when its answer has arrived.
+fn session_command_catalog(state: ShellState) -> Option<Vec<SlashCommandDescriptor>> {
+    let session_id = state.session_id.get_untracked()?;
+    state
+        .command_catalog
+        .get_untracked()
+        .and_then(|(owner, rows)| (owner == session_id).then_some(rows))
+}
+
 fn open_slash_menu(state: ShellState, start: usize, query: String) {
-    let items = slash_menu_items(&query, &state.locale.get_untracked());
+    if let Some(session_id) = state.session_id.get_untracked() {
+        ensure_command_catalog(state, session_id);
+    }
+    let catalog = session_command_catalog(state);
+    let items = slash_menu_items(&query, &state.locale.get_untracked(), catalog.as_deref());
     state
         .composer_menu
         .set((!items.is_empty()).then(|| ComposerTriggerMenu {
@@ -6945,7 +7293,6 @@ fn intake_composer_files(state: ShellState, files: web_sys::FileList) {
             rows.push(BrowserAttachment {
                 id: id.clone(),
                 name: file.name(),
-                media_type,
                 size: file.size() as u64,
                 image,
                 preview_url,
@@ -9027,7 +9374,7 @@ fn Hero(state: ShellState) -> impl IntoView {
               view! { <button type="button" role="menuitem" data-selected=move || (state.selected_workspace.get().as_deref() == Some(id.as_str())).then_some("true") on:click=move |_| {
                 state.selected_workspace.set(Some(row.id.clone()));
                 state.active_menu.set(None);
-                wasm_bindgen_futures::spawn_local(create_session(state, Some(row.id.clone())));
+                open_session_draft(state, Some(row.id.clone()));
               }>{workspace_label_copy(&row, &locale.get())}</button> }
             }).collect_view()}
             <button type="button" role="menuitem" on:click=move |_| {
@@ -9083,10 +9430,14 @@ fn BrowserApp() -> impl IntoView {
         attachments: RwSignal::new(Vec::new()),
         composer_menu: RwSignal::new(None),
         composer_menu_generation: RwSignal::new(0),
+        command_catalog: RwSignal::new(None),
+        command_catalog_attempted: RwSignal::new(Vec::new()),
         workspaces: RwSignal::new(Vec::new()),
         selected_workspace: RwSignal::new(None),
         workspace_expansion: RwSignal::new(load_workspace_expansion()),
         workspace_hover_card: RwSignal::new(None),
+        workspace_hover_warm: RwSignal::new(false),
+        draft_workspace: RwSignal::new(None),
         workspace_hover_generation: RwSignal::new(0),
         active_menu: RwSignal::new(None),
         session_id: RwSignal::new(None),
@@ -9202,7 +9553,7 @@ fn BrowserApp() -> impl IntoView {
                             rows.push(row.clone());
                         }
                     });
-                    create_session(state, Some(row.id)).await;
+                    open_session_draft(state, Some(row.id));
                 }
                 state.connection_error.set(None);
             }
