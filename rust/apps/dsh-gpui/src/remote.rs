@@ -567,8 +567,8 @@ async fn workspace_follow_generation(
     model: Arc<workspace_api::ClientWorkspaceModel>,
 ) -> WorkspaceFollowOutcome {
     let result: Result<bool, workspace_api::RemoteFailure> = async {
-        let request = mux_request(client.base_url(), client.cookie())
-            .map_err(workspace_frame_failure)?;
+        let request =
+            mux_request(client.base_url(), client.cookie()).map_err(workspace_frame_failure)?;
         let (socket, _) = tokio_tungstenite::connect_async(request)
             .await
             .map_err(workspace_frame_failure)?;
@@ -752,8 +752,8 @@ impl NativeSessionEventStream {
             };
         }
         let result: RemoteResult<()> = async {
-            let request = mux_request(client.base_url(), client.cookie())
-                .map_err(transport_error)?;
+            let request =
+                mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
             let (socket, _) = tokio_tungstenite::connect_async(request)
                 .await
                 .map_err(transport_error)?;
@@ -1033,8 +1033,8 @@ pub(crate) fn mux_request(
         ("cookie", cookie),
         ("origin", base_url.trim_end_matches('/')),
     ] {
-        let value = HeaderValue::from_str(value)
-            .map_err(tokio_tungstenite::tungstenite::Error::from)?;
+        let value =
+            HeaderValue::from_str(value).map_err(tokio_tungstenite::tungstenite::Error::from)?;
         request.headers_mut().insert(name, value);
     }
     Ok(request)
@@ -1708,8 +1708,7 @@ impl Drop for NativeSessionControlControl {
 
 async fn session_control_generation(client: HostUnaryClient, sessions: Arc<ClientSessions>) {
     let result: RemoteResult<()> = async {
-        let request = mux_request(client.base_url(), client.cookie())
-            .map_err(transport_error)?;
+        let request = mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
         let (socket, _) = tokio_tungstenite::connect_async(request)
             .await
             .map_err(transport_error)?;
