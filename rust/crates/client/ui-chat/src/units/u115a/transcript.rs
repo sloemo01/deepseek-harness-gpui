@@ -2156,6 +2156,7 @@ fn render_browser_process_group_row(
     if open {
         root = root.child(
             div()
+                .id("transcript-process-groups-scroll")
                 .flex()
                 .flex_col()
                 .gap(px(4.0))
