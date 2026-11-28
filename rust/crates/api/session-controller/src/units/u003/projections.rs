@@ -84,6 +84,20 @@ impl ProjectionValueStore {
             .collect()
     }
 
+    #[cfg(test)]
+    pub(crate) fn strong_count(&self) -> usize {
+        Arc::strong_count(&self.inner)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn any_listener_count(&self) -> usize {
+        self.inner
+            .read()
+            .expect("projection lock poisoned")
+            .any_listeners
+            .len()
+    }
+
     /// Subscribe to changes of one projection key.
     pub fn subscribe_key(
         &self,

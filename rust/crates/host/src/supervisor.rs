@@ -465,6 +465,17 @@ impl HostProcess {
     }
 }
 
+impl Drop for HostProcess {
+    /// The child itself is owned by the exit monitor, so `kill_on_drop` cannot
+    /// protect owner-abandonment paths. Forward a hard kill to that monitor
+    /// unless the child exit has already been observed.
+    fn drop(&mut self) {
+        if self.exit.borrow().is_none() {
+            let _ = self.shared.signals.send(KillSignal::Kill);
+        }
+    }
+}
+
 impl Shared {
     fn fail(&self, error: HostFailure) {
         self.platform_session.send_replace(None);
@@ -1125,5 +1136,45 @@ mod tests {
         stopping.await.unwrap().unwrap();
         drop(release);
         assert!(controller.host().is_none());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn dropping_host_process_kills_unstopped_child() {
+        let pid_file = std::env::temp_dir().join(format!("dsh-host-drop-test-{}", Uuid::new_v4()));
+        let command = format!("echo $$ > {}; exec sleep 30", pid_file.display());
+        let launch = HostLaunch {
+            program: PathBuf::from("/bin/sh"),
+            args: vec!["-c".into(), command.into()],
+            env: Vec::new(),
+            cwd: None,
+        };
+        let process = HostProcess::spawn(&launch, Generation::FIRST, None).expect("spawn child");
+        let mut pid = None;
+        for _ in 0..50 {
+            if let Ok(contents) = std::fs::read_to_string(&pid_file)
+                && let Ok(parsed) = contents.trim().parse::<libc::pid_t>()
+            {
+                pid = Some(parsed);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let pid = pid.expect("child wrote its pid");
+        drop(process);
+
+        let mut reaped = false;
+        for _ in 0..100 {
+            // SAFETY: signal zero only probes whether this exact test child
+            // still exists; no process is signalled.
+            let result = unsafe { libc::kill(pid, 0) };
+            if result != 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) {
+                reaped = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let _ = std::fs::remove_file(&pid_file);
+        assert!(reaped, "dropped HostProcess left child process alive");
     }
 }
