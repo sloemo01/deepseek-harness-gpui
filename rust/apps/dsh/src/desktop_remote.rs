@@ -164,6 +164,7 @@ pub async fn install_desktop_remote(
         .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
     let events = RemoteEventBroker::new(None);
     backend.install_settings_event_broker(events.clone());
+    backend.install_session_event_broker(events.clone());
     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
         backend,
         llm_runtime,

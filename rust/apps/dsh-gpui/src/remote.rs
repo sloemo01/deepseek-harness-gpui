@@ -1664,6 +1664,77 @@ mod account_tests {
     }
 }
 
+#[cfg(test)]
+mod session_event_tests {
+    use super::*;
+    use dsh_api_session_controller::units::u003::SessionTarget;
+
+    fn offline_remotes() -> SessionRemotes {
+        native_session_remotes("http://127.0.0.1:9", "offline-test-cookie")
+    }
+
+    #[tokio::test]
+    async fn api_session_status_event_reaches_resident_session_snapshot() {
+        let sessions = ClientSessions::new(offline_remotes());
+        let session_id = SessionId::from("status-contract");
+        sessions.handle_session_added(SessionSummary {
+            agent_available: true,
+            format_status: None,
+            session_id: session_id.clone(),
+            updated_at: 1,
+            running: false,
+            blank: false,
+            parent_session_id: None,
+            origin: Some(SessionOrigin::Subagent),
+            cwd: Some("/tmp".into()),
+            projections: None,
+        });
+        let reference = sessions
+            .retain(
+                SessionTarget::Session(session_id.clone()),
+                "status-contract-test",
+                Vec::new(),
+                Some(false),
+                None,
+            )
+            .expect("retain offline session");
+        let session = reference.binding().expect("offline binding").session;
+        assert!(!session.snapshot().running);
+
+        apply_api_session_host_event(
+            &sessions,
+            "api-session/status",
+            &[json!(session_id.as_str()), json!(true)],
+        )
+        .expect("true status frame");
+        assert!(session.snapshot().running);
+
+        apply_api_session_host_event(
+            &sessions,
+            "api-session/status",
+            &[json!(session_id.as_str()), json!(false)],
+        )
+        .expect("false status frame");
+        assert!(!session.snapshot().running);
+
+        apply_api_session_host_event(
+            &sessions,
+            "api-session/status",
+            &[json!(session_id.as_str()), json!(true)],
+        )
+        .expect("subagent true status frame");
+        assert!(session.snapshot().running);
+        apply_api_session_host_event(
+            &sessions,
+            "api-session/removed",
+            &[json!(session_id.as_str())],
+        )
+        .expect("subagent removed frame");
+        assert!(!session.snapshot().running);
+        reference.release();
+    }
+}
+
 /// Owns the reconnecting `session/control` stream generation chain feeding
 /// Host projection frames into the Client Session state. Each carrier
 /// generation reinstalls the client state exactly as the oracle's connection
@@ -1701,6 +1772,71 @@ impl Drop for NativeSessionControl {
     }
 }
 
+fn apply_api_session_host_event(
+    sessions: &Arc<ClientSessions>,
+    event: &str,
+    args: &[Value],
+) -> RemoteResult<()> {
+    let invalid = |message: &str| failure("gateway/result-invalid", message);
+    match event {
+        "api-session/added" => {
+            let summary: SessionSummary = serde_json::from_value(
+                args.first()
+                    .cloned()
+                    .ok_or_else(|| invalid("missing api-session/added summary"))?,
+            )
+            .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+            sessions.handle_session_added(summary);
+        }
+        "api-session/removed" => {
+            let session_id: SessionId = serde_json::from_value(
+                args.first()
+                    .cloned()
+                    .ok_or_else(|| invalid("missing api-session/removed id"))?,
+            )
+            .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+            sessions.handle_session_removed(&session_id);
+        }
+        "api-session/status" => {
+            if args.len() != 2 {
+                return Err(invalid("api-session/status expects exactly two arguments"));
+            }
+            let session_id: SessionId = serde_json::from_value(args[0].clone())
+                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+            let running = args[1]
+                .as_bool()
+                .ok_or_else(|| invalid("api-session/status running argument is not boolean"))?;
+            sessions.handle_session_status(&session_id, running);
+        }
+        "api-session/activity" => {
+            if args.len() != 2 {
+                return Err(invalid(
+                    "api-session/activity expects exactly two arguments",
+                ));
+            }
+            let session_id: SessionId = serde_json::from_value(args[0].clone())
+                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+            let updated_at = args[1]
+                .as_i64()
+                .ok_or_else(|| invalid("api-session/activity timestamp is not an integer"))?;
+            sessions.handle_session_activity(&session_id, updated_at);
+        }
+        "api-session/error" => {
+            if args.len() != 2 {
+                return Err(invalid("api-session/error expects exactly two arguments"));
+            }
+            let session_id: SessionId = serde_json::from_value(args[0].clone())
+                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+            let message = args[1]
+                .as_str()
+                .ok_or_else(|| invalid("api-session/error message is not a string"))?;
+            sessions.handle_session_error(&session_id, message);
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
 async fn session_control_generation(client: HostUnaryClient, sessions: Arc<ClientSessions>) {
     let result: RemoteResult<()> = async {
         let request = mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
@@ -1708,17 +1844,25 @@ async fn session_control_generation(client: HostUnaryClient, sessions: Arc<Clien
             .await
             .map_err(transport_error)?;
         let (mut writer, mut reader) = socket.split();
-        let stream_id = uuid::Uuid::new_v4().to_string();
-        let open = json!({
-            "type": "open",
-            "streamId": stream_id,
-            "endpoint": "session/control",
-            "payload": { "args": {} },
-        });
-        writer
-            .send(Message::Text(open.to_string().into()))
-            .await
-            .map_err(transport_error)?;
+        let control_stream_id = uuid::Uuid::new_v4().to_string();
+        let events_stream_id = uuid::Uuid::new_v4().to_string();
+        // Oracle client subscriptions are installed before the control carrier
+        // restarts. Opening `$events` first preserves that ordering on one mux.
+        for (stream_id, endpoint) in [
+            (&events_stream_id, "$events"),
+            (&control_stream_id, "session/control"),
+        ] {
+            let open = json!({
+                "type": "open",
+                "streamId": stream_id,
+                "endpoint": endpoint,
+                "payload": { "args": {} },
+            });
+            writer
+                .send(Message::Text(open.to_string().into()))
+                .await
+                .map_err(transport_error)?;
+        }
         // The carrier is open: realign every projection sequence space before
         // the generation's opening baseline, mirroring the oracle's
         // connection-generation `handleConnected` ordering.
@@ -1733,8 +1877,12 @@ async fn session_control_generation(client: HostUnaryClient, sessions: Arc<Clien
                 continue;
             };
             let frame: Value = serde_json::from_str(&text).map_err(transport_error)?;
+            let stream_id = frame
+                .get("streamId")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             match frame.get("type").and_then(Value::as_str) {
-                Some("item") => {
+                Some("item") if stream_id == control_stream_id.as_str() => {
                     let value = frame.get("value").cloned().unwrap_or(Value::Null);
                     let control_frame: SessionControlFrame = serde_json::from_value(value)
                         .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
@@ -1756,6 +1904,21 @@ async fn session_control_generation(client: HostUnaryClient, sessions: Arc<Clien
                     }
                     sessions.handle_control_frame(control_frame);
                 }
+                Some("item") if stream_id == events_stream_id.as_str() => {
+                    let value = frame.get("value").cloned().unwrap_or(Value::Null);
+                    if value.get("type").and_then(Value::as_str) == Some("emit") {
+                        let event = value
+                            .get("event")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default();
+                        let empty = Vec::new();
+                        let args = value
+                            .get("args")
+                            .and_then(Value::as_array)
+                            .unwrap_or(&empty);
+                        apply_api_session_host_event(&sessions, event, args)?;
+                    }
+                }
                 Some("error") => {
                     let error = frame.get("error").cloned().unwrap_or(Value::Null);
                     let remote: RemoteFailure =
@@ -1764,7 +1927,7 @@ async fn session_control_generation(client: HostUnaryClient, sessions: Arc<Clien
                         });
                     return Err(remote);
                 }
-                Some("end") => {
+                Some("end") if stream_id == control_stream_id.as_str() => {
                     return Err(failure(
                         "gateway/internal",
                         "session/control stream ended without a terminal result",
