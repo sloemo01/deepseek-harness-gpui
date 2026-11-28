@@ -1,0 +1,29 @@
+{
+  "status": "complete",
+  "branch": "devin/vm3-terminal-endpoint-composition",
+  "commit": "ad39072271910fcfcede086bd69c36d64f9c1013",
+  "summary": "Composed the oracle terminal remote surface into the native browser/desktop backend: registered terminal unary and stream endpoints with object args, added desktop unary routes, implemented a real portable-pty local TerminalHostRuntime, corrected shell discovery ordering and attachment detach Send behavior, and validated shell discovery/create/list/attach-input/close through focused dispatcher plus in-process HTTP API tests. Branch committed locally; not pushed per parent instruction.",
+  "validation": [
+    "PASS cargo test -p dsh-app-web terminal_dispatcher_supports_shells_create_attach_input_and_close --lib: terminal/shells dispatches, exact 3-key shell shape, real shell create/list, attach snapshot, uplink write sequence 1, observed output, close/list removal",
+    "PASS cargo test -p dsh-app-web local_shell_discovery_resolves_posix_shell --lib",
+    "PASS cargo test -p dsh-api-terminal-controller --lib: 13 passed, 0 failed",
+    "PASS cargo test -p dsh desktop_remote_serves_settings_and_session_unary_endpoints: /api/terminal/shells returns ok and exact shell rows",
+    "PASS cargo test -p dsh-app-web wildcard_bind_is_rejected_before_composition --lib",
+    "PASS cargo test -p dsh-app-web wasm_eval_is_not_javascript_eval --lib",
+    "PASS cargo check -p dsh",
+    "PASS rustfmt --edition 2024 --check on edited Rust files and git diff --check",
+    "PASS cargo tree -p dsh-client-web contains no portable-pty/serial2/winreg dependency",
+    "PASS /tmp/dsh-terminal-endpoint-target deleted after validation (was 7.6GiB)"
+  ],
+  "blockers": [],
+  "files_changed": [
+    "rust/Cargo.lock",
+    "rust/apps/dsh/src/desktop_remote.rs",
+    "rust/apps/web/Cargo.toml",
+    "rust/apps/web/src/backend.rs",
+    "rust/apps/web/src/lib.rs",
+    "rust/apps/web/src/terminal.rs",
+    "rust/crates/api/terminal-controller/src/units/u004b/shells.rs",
+    "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs"
+  ]
+}

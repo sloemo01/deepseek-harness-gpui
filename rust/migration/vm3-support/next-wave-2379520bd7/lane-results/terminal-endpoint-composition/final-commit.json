@@ -1,0 +1,8 @@
+{
+  "schema": "dsh.terminal.final-commit.v1",
+  "branch": "devin/vm3-terminal-endpoint-composition",
+  "commit": "ad39072271910fcfcede086bd69c36d64f9c1013",
+  "pushed": false,
+  "targetCleanup": "/tmp/dsh-terminal-endpoint-target deleted",
+  "structuredOutput": "structured-output.json"
+}

@@ -1,0 +1,6 @@
+
+running 1 test
+test terminal::tests::local_shell_discovery_resolves_posix_shell ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 63 filtered out; finished in 0.00s
+

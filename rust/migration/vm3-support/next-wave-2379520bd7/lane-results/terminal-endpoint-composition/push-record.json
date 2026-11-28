@@ -1,0 +1,11 @@
+{
+  "schema": "dsh.terminal.push-record.v1",
+  "generatedAt": "2026-11-28T13:33:18.836268+00:00",
+  "branch": "devin/vm3-terminal-endpoint-composition",
+  "commit": "ad39072271910fcfcede086bd69c36d64f9c1013",
+  "pushed": true,
+  "pushTarget": "origin/devin/vm3-terminal-endpoint-composition",
+  "prOpened": false,
+  "forcePush": false,
+  "parentIndependentValidation": "parent-focused-test-evidence.json"
+}

@@ -1,0 +1,132 @@
+{
+  "schema": "dsh.terminal.oracle-contract.v1",
+  "generatedAt": "2026-11-28T13:31:44.820783+00:00",
+  "baseline": "2379520bd7f49feb2b3bdcfed9b2bfedcddb47dc",
+  "oracleSources": [
+    "packages/api/terminal-controller/src/index.ts",
+    "packages/api/terminal-controller/src/types.ts",
+    "packages/api/terminal-controller/src/shells.ts",
+    "packages/api/terminal-controller/src/client/model.ts"
+  ],
+  "endpoints": [
+    {
+      "endpoint": "terminal/environment",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId"
+      },
+      "result": "TerminalEnvironment"
+    },
+    {
+      "endpoint": "terminal/shells",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId"
+      },
+      "result": "TerminalShell[]"
+    },
+    {
+      "endpoint": "terminal/list",
+      "mode": "unary",
+      "wireArgs": {
+        "sessionId": "SessionId"
+      },
+      "result": "WebTerminalInfo[]"
+    },
+    {
+      "endpoint": "terminal/create",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId",
+        "request": "TerminalCreateRequest"
+      },
+      "result": "WebTerminalInfo"
+    },
+    {
+      "endpoint": "terminal/watch",
+      "mode": "stream",
+      "wireArgs": {
+        "sessionId": "SessionId"
+      },
+      "downlink": "WebTerminalInfo[]"
+    },
+    {
+      "endpoint": "terminal/retain",
+      "mode": "stream",
+      "wireArgs": {
+        "sessionId": "SessionId",
+        "id": "WebTerminalId"
+      },
+      "downlink": "TerminalRetentionFrame"
+    },
+    {
+      "endpoint": "terminal/attach",
+      "mode": "stream",
+      "wireArgs": {
+        "agentId": "SessionId",
+        "id": "WebTerminalId"
+      },
+      "downlink": "TerminalFrame",
+      "uplink": "TerminalInput"
+    },
+    {
+      "endpoint": "terminal/rename",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId",
+        "id": "WebTerminalId",
+        "title": "string"
+      },
+      "result": "void/null"
+    },
+    {
+      "endpoint": "terminal/close",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId",
+        "id": "WebTerminalId"
+      },
+      "result": "void/null"
+    }
+  ],
+  "wireShapes": {
+    "TerminalShell": {
+      "path": "string",
+      "args": "string[]",
+      "name": "string"
+    },
+    "TerminalCreateRequest": {
+      "id": "WebTerminalId",
+      "shellPath?": "string",
+      "cols": "number",
+      "rows": "number"
+    },
+    "TerminalInput": [
+      {
+        "type": "write",
+        "sequence": "number",
+        "data": "string",
+        "typed?": "boolean"
+      },
+      {
+        "type": "resize",
+        "sequence": "number",
+        "cols": "number",
+        "rows": "number"
+      }
+    ],
+    "TerminalFrame": [
+      "snapshot",
+      "output",
+      "state",
+      "ack"
+    ]
+  },
+  "behavior": {
+    "arguments": "object args, never positional arrays; GPUI client already sends agentId/sessionId object fields",
+    "shellDiscovery": "configured or environment default first; candidates are verified executable paths; missing executables ignored; duplicate shell kinds ignored case-insensitively with .exe normalization; POSIX shells use -i, PowerShell uses -NoLogo, cmd no args",
+    "attach": "first frame snapshot, ordered output/state/ack frames, write/resize uplink sequence numbers begin at client sequence 1",
+    "retain": "stream keeps terminal retention hold alive while carrier is connected",
+    "watch": "stream publishes roster snapshots in order"
+  }
+}

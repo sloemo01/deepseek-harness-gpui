@@ -1,0 +1,99 @@
+{
+  "schema": "dsh.terminal.after-endpoint-evidence.v1",
+  "generatedAt": "2026-11-28T13:31:44.820783+00:00",
+  "implementation": {
+    "dispatcherComposition": "rust/apps/web/src/backend.rs registers all oracle terminal endpoints, with attach declared as an uplink-capable stream",
+    "desktopRoutes": "rust/apps/dsh/src/desktop_remote.rs:109-114 registers terminal unary HTTP routes",
+    "runtime": "rust/apps/web/src/terminal.rs implements LocalTerminalRuntime using portable-pty for real local PTY processes",
+    "shellOrdering": "rust/crates/api/terminal-controller/src/units/u004b/shells.rs:122 preserves preferred/default shell first then candidate order",
+    "foregroundPgid": "rust/apps/web/src/terminal.rs:331-342 uses Unix master fd + libc::tcgetpgrp rather than process_group_leader"
+  },
+  "endpoints": [
+    {
+      "endpoint": "terminal/environment",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId"
+      },
+      "result": "TerminalEnvironment"
+    },
+    {
+      "endpoint": "terminal/shells",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId"
+      },
+      "result": "TerminalShell[]"
+    },
+    {
+      "endpoint": "terminal/list",
+      "mode": "unary",
+      "wireArgs": {
+        "sessionId": "SessionId"
+      },
+      "result": "WebTerminalInfo[]"
+    },
+    {
+      "endpoint": "terminal/create",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId",
+        "request": "TerminalCreateRequest"
+      },
+      "result": "WebTerminalInfo"
+    },
+    {
+      "endpoint": "terminal/watch",
+      "mode": "stream",
+      "wireArgs": {
+        "sessionId": "SessionId"
+      },
+      "downlink": "WebTerminalInfo[]"
+    },
+    {
+      "endpoint": "terminal/retain",
+      "mode": "stream",
+      "wireArgs": {
+        "sessionId": "SessionId",
+        "id": "WebTerminalId"
+      },
+      "downlink": "TerminalRetentionFrame"
+    },
+    {
+      "endpoint": "terminal/attach",
+      "mode": "stream",
+      "wireArgs": {
+        "agentId": "SessionId",
+        "id": "WebTerminalId"
+      },
+      "downlink": "TerminalFrame",
+      "uplink": "TerminalInput"
+    },
+    {
+      "endpoint": "terminal/rename",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId",
+        "id": "WebTerminalId",
+        "title": "string"
+      },
+      "result": "void/null"
+    },
+    {
+      "endpoint": "terminal/close",
+      "mode": "unary",
+      "wireArgs": {
+        "agentId": "SessionId",
+        "id": "WebTerminalId"
+      },
+      "result": "void/null"
+    }
+  ],
+  "proof": [
+    "dispatcher test invokes terminal/shells successfully, asserts exact three-key shell object shape, creates a real local shell terminal, sees it in terminal/list, opens terminal/attach, receives snapshot, uplinks write sequence 1, observes terminal-lifecycle-ok output, closes it, and verifies list removal",
+    "desktop axum router test posts /api/terminal/shells with object args and receives ok=true plus nonempty exact shell rows",
+    "dsh-api-terminal-controller unit suite passes after shell ordering fix",
+    "cargo check -p dsh passes"
+  ],
+  "notPerformed": "live native GPUI desktop launch was not performed"
+}

@@ -1,0 +1,35 @@
+{
+  "schema": "dsh.terminal.residual-gaps.v1",
+  "generatedAt": "2026-11-28T13:31:44.820783+00:00",
+  "residualGaps": [
+    {
+      "area": "agent-terminal sandbox confinement",
+      "owner": "rust/apps/web/src/terminal.rs:199-207",
+      "status": "deferred/explicit",
+      "detail": "LocalTerminalRuntime::confine returns Ok(None), so controller-owned agent terminal sandbox modes that require confinement fail loudly as requiring a sandbox provider. User terminal shell creation used by the desktop lane does not silently bypass sandboxing."
+    },
+    {
+      "area": "terminal activity precision",
+      "owner": "rust/apps/web/src/terminal.rs:434-468",
+      "status": "simplified",
+      "detail": "Unix activity uses tcgetpgrp foreground pgid: foreground equal to shell pid is Idle, otherwise Busy. It does not implement the oracle/full subprocess-managed descendant process-range containment or input_waiting heuristic."
+    },
+    {
+      "area": "Windows behavior",
+      "owner": "rust/apps/web/src/terminal.rs",
+      "status": "unvalidated",
+      "detail": "portable-pty is cross-platform and non-Unix fallbacks compile structurally, but this lane validated on macOS POSIX only; foreground signalling/activity are Unknown or unsupported off Unix."
+    },
+    {
+      "area": "live desktop reproduction",
+      "owner": "lane evidence",
+      "status": "not performed",
+      "detail": "No live GPUI desktop launch was attempted. Evidence is static base-gap evidence plus focused dispatcher and in-process HTTP API tests."
+    }
+  ],
+  "explicitNonGaps": [
+    "wildcard bind rejection test passes",
+    "browser CSP/WASM eval test passes",
+    "portable-pty absent from dsh-client-web dependency tree"
+  ]
+}

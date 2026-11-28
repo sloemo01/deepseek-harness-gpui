@@ -1,0 +1,14 @@
+{
+  "schema": "dsh.terminal.files-changed.v1",
+  "generatedAt": "2026-11-28T13:31:44.820783+00:00",
+  "files": [
+    "rust/Cargo.lock",
+    "rust/apps/dsh/src/desktop_remote.rs",
+    "rust/apps/web/Cargo.toml",
+    "rust/apps/web/src/backend.rs",
+    "rust/apps/web/src/lib.rs",
+    "rust/apps/web/src/terminal.rs",
+    "rust/crates/api/terminal-controller/src/units/u004b/shells.rs",
+    "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs"
+  ]
+}

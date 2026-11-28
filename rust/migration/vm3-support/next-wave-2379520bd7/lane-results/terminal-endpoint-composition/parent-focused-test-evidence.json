@@ -1,0 +1,32 @@
+{
+  "schema": "dsh.terminal.parent-validation.v1",
+  "generatedAt": "2026-11-28T13:29:24.161670+00:00",
+  "binary": "/tmp/dsh-terminal-endpoint-target/debug/deps/dsh_app_web-640060cb95e5858e",
+  "tests": [
+    {
+      "name": "backend::tests::terminal_dispatcher_supports_shells_create_attach_input_and_close",
+      "result": "pass",
+      "durationEvidence": "finished in 1.29s",
+      "log": "parent-terminal-lifecycle-test.log"
+    },
+    {
+      "name": "terminal::tests::local_shell_discovery_resolves_posix_shell",
+      "result": "pass",
+      "durationEvidence": "finished in 0.00s",
+      "log": "parent-shell-discovery-test.log"
+    },
+    {
+      "name": "desktop_remote::tests::desktop_remote_serves_settings_and_session_unary_endpoints",
+      "result": "pass",
+      "durationEvidence": "finished in 0.01s",
+      "log": "parent-desktop-remote-unary-test.log",
+      "note": "includes terminal/shells unary assertion"
+    },
+    {
+      "name": "desktop_remote::tests::desktop_remote_accepts_remote_mux_websocket_upgrade",
+      "result": "pass",
+      "durationEvidence": "finished in 0.02s",
+      "log": "parent-desktop-remote-mux-test.log"
+    }
+  ]
+}

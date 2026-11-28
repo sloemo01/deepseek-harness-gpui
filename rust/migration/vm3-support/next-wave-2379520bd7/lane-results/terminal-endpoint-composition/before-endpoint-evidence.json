@@ -1,0 +1,24 @@
+{
+  "schema": "dsh.terminal.before-endpoint-evidence.v1",
+  "generatedAt": "2026-11-28T13:31:44.820783+00:00",
+  "baseline": "2379520bd7f49feb2b3bdcfed9b2bfedcddb47dc",
+  "liveDesktopLaunch": "not attempted; static base evidence plus post-fix in-process API tests are the evidence in this lane",
+  "staticBaseFacts": [
+    {
+      "fact": "compose_dispatcher_with_backend contained zero terminal registrations",
+      "command": "git show 2379520bd7:rust/apps/web/src/backend.rs | grep -c '\"terminal\"'",
+      "observed": 0
+    },
+    {
+      "fact": "desktop install_desktop_remote ENDPOINTS contained zero terminal routes",
+      "command": "git show 2379520bd7:rust/apps/dsh/src/desktop_remote.rs | grep -c '\"terminal/'",
+      "observed": 0
+    },
+    {
+      "fact": "native GPUI client already called terminal/shells",
+      "command": "git show 2379520bd7:rust/apps/dsh-gpui/src/remote.rs | grep -c terminal/shells",
+      "observed": 1
+    }
+  ],
+  "interpretation": "The client invoked terminal/shells and related terminal endpoints over object args, but neither dispatcher composition nor desktop unary routing registered them; dispatch therefore had no terminal/shells implementation and the remote surface was missing."
+}
