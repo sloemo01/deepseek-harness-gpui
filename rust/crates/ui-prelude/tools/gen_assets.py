@@ -3,9 +3,9 @@
 
 Sources: ui-theme design-platform.css (colour tokens), ui-primitives icon
 artwork (SVG glyphs), and every client runtime locale dictionary. Locale
-extraction reads the oracle's compiler output; when the rewrite checkout does
-not contain installed TypeScript workspace links, point DSH_TS_ORACLE_ROOT at a
-read-only full oracle checkout. Run from any directory:
+extraction executes the oracle's current TypeScript sources through that
+checkout's tsx loader; point DSH_TS_ORACLE_ROOT at a read-only full oracle
+checkout with installed workspace links. Run from any directory:
 `python3 rust/crates/ui-prelude/tools/gen_assets.py`.
 """
 import json, os, re, pathlib, subprocess, sys
@@ -14,6 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 CRATE = HERE.parent
 REPO = CRATE.parents[2]
 OUT = CRATE / "src" / "generated"
+UI_CORE_LOCALES = REPO / "rust" / "crates" / "client" / "ui-core" / "src" / "locale" / "generated.rs"
 CLIENT = REPO / "packages" / "client"
 
 # ---------------------------------------------------------------- colours
@@ -234,7 +235,12 @@ def gen_locales():
             f"    ({rust_string(ns)}, {rust_string(lang)}, {rust_string(key)}, {rust_string(message)}),"
         )
     out.append("];")
-    (OUT / "locales.rs").write_text("\n".join(out) + "\n")
+    rendered = "\n".join(out) + "\n"
+    # ui-core owns the active platform-neutral catalog. ui-prelude keeps the
+    # same generated table for its asset-facing consumers; writing both here
+    # prevents a manual copy from drifting away from the oracle extraction.
+    (OUT / "locales.rs").write_text(rendered)
+    UI_CORE_LOCALES.write_text(rendered)
     return len(rows)
 
 
