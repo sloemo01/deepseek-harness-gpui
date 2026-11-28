@@ -21,10 +21,11 @@ pub use events::{
 };
 pub use host::{
     HostFileManager, HostSessionController, HostSessionPorts, NativeDesktopPort, PromptSource,
-    PromptSourceKind, RemoteAccessPort, SessionCommandPort, SessionFilesystemPort,
-    SessionHistoryPort, SessionListPort, SessionMigrationPort, SessionModelPort, SessionStatePort,
-    StreamEndpointIntegration, WorkspaceDesktopValue, canonical_client_time_zone,
-    filter_control_frames, has_prompt_content,
+    PromptSourceKind, RemoteAccessPort, SessionCommandPort, SessionCommandServing,
+    SessionFilesystemPort, SessionHistoryPort, SessionListPort, SessionMigrationPort,
+    SessionModelPort, SessionStatePort, StreamEndpointIntegration, WorkspaceDesktopValue,
+    admit_fork, admit_prompt, canonical_client_time_zone, filter_control_frames,
+    has_prompt_content,
 };
 pub use locale::{SessionControllerLocale, get as session_controller_locale};
 pub use manager::{
