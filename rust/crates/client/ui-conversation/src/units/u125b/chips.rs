@@ -53,11 +53,10 @@ pub const REFERENCE_CHIP_PRESENTATION: ReferenceChipPresentation = ReferenceChip
 
 fn reference_icon_glyph(kind: ReferenceAppearance) -> &'static str {
     match kind {
-        // `new-chat-outline` is the native prelude's current session glyph.
-        // The primitive oracle's dedicated ChatLines artwork is not yet in the
-        // shared generated icon table; integrators should swap this one name
-        // when that asset lane lands.
-        ReferenceAppearance::Session => "new-chat-outline",
+        // The oracle's ChatLines reference artwork is exactly the generated
+        // `queue-outline` geometry (chat bubble around two lines). Do not use
+        // `new-chat-outline`: that product glyph adds a plus sign.
+        ReferenceAppearance::Session => "queue-outline",
         ReferenceAppearance::File => "browse-outline",
         ReferenceAppearance::Folder => "folder-close",
     }
@@ -144,4 +143,25 @@ pub fn decorator_portals(decorators: &[DecoratorChip], cx: &App) -> Vec<AnyEleme
             )
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reference_domains_use_exact_oracle_artwork() {
+        assert_eq!(
+            reference_icon_glyph(ReferenceAppearance::Session),
+            "queue-outline"
+        );
+        assert_eq!(
+            reference_icon_glyph(ReferenceAppearance::File),
+            "browse-outline"
+        );
+        assert_eq!(
+            reference_icon_glyph(ReferenceAppearance::Folder),
+            "folder-close"
+        );
+    }
 }

@@ -101,14 +101,20 @@ impl ComposerFileIntake {
         }
     }
 
-    /// Document focus-in notification.
+    /// Document focus-in notification. Focus moving to chrome outside every
+    /// composer is not a composer change: the browser listener only assigns
+    /// `focused` when the event target is inside a registered card, so the
+    /// most-recent composer remains eligible here as well.
     pub fn focus_in(&mut self) {
         let mut inner = self.inner.lock().expect("file intake poisoned");
-        inner.focused = inner
+        if let Some(id) = inner
             .targets
             .iter()
             .find(|target| target.contains_focus())
-            .map(|target| target.id());
+            .map(|target| target.id())
+        {
+            inner.focused = Some(id);
+        }
     }
 
     fn addressable<'a>(
@@ -174,7 +180,7 @@ mod tests {
         main: bool,
         accepts: bool,
         addressable: bool,
-        focus: bool,
+        focus: Arc<Mutex<bool>>,
         added: Arc<Mutex<Vec<Vec<String>>>>,
     }
 
@@ -192,7 +198,7 @@ mod tests {
             self.main
         }
         fn contains_focus(&self) -> bool {
-            self.focus
+            *self.focus.lock().unwrap()
         }
         fn add(&self, files: Vec<ClipboardFile>, _: Option<BTreeSet<String>>) {
             self.added
@@ -219,7 +225,7 @@ mod tests {
             main: true,
             accepts: true,
             addressable: true,
-            focus: false,
+            focus: Arc::new(Mutex::new(false)),
             added: added.clone(),
         }));
         let _unregister = intake.register(Arc::new(Target {
@@ -227,7 +233,7 @@ mod tests {
             main: false,
             accepts: true,
             addressable: true,
-            focus: true,
+            focus: Arc::new(Mutex::new(true)),
             added: added.clone(),
         }));
         intake.focus_in();
@@ -240,6 +246,33 @@ mod tests {
     }
 
     #[test]
+    fn focus_outside_every_composer_preserves_most_recent_composer() {
+        let added = Arc::new(Mutex::new(Vec::new()));
+        let focused_flag = Arc::new(Mutex::new(true));
+        let mut intake = ComposerFileIntake::default();
+        let _main = intake.register(Arc::new(Target {
+            id: 1,
+            main: true,
+            accepts: true,
+            addressable: true,
+            focus: Arc::new(Mutex::new(false)),
+            added: added.clone(),
+        }));
+        let _secondary = intake.register(Arc::new(Target {
+            id: 2,
+            main: false,
+            accepts: true,
+            addressable: true,
+            focus: Arc::clone(&focused_flag),
+            added,
+        }));
+        intake.focus_in();
+        *focused_flag.lock().unwrap() = false;
+        intake.focus_in();
+        assert_eq!(intake.paste_target().map(|target| target.id()), Some(2));
+    }
+
+    #[test]
     fn main_is_fallback_and_editable_or_empty_paste_is_not_routed() {
         let added = Arc::new(Mutex::new(Vec::new()));
         let mut intake = ComposerFileIntake::default();
@@ -248,7 +281,7 @@ mod tests {
             main: true,
             accepts: true,
             addressable: true,
-            focus: false,
+            focus: Arc::new(Mutex::new(false)),
             added: added.clone(),
         }));
         assert!(!intake.paste(PasteEvent {

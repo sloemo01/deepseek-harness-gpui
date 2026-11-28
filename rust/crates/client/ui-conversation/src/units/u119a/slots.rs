@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use dsh_client_ui_core::composer::draft_editor::EditSelection;
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::Value;
 
@@ -107,8 +108,8 @@ impl ComposerAttachment {
 pub struct FileAttachmentRef {
     #[serde(rename = "attachmentId")]
     pub attachment_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+    /// Sanitized display filename, required by the durable wire contract.
+    pub name: String,
     pub bytes: u64,
 }
 
@@ -136,6 +137,13 @@ impl ImageMediaType {
     }
 }
 
+/// Pixel dimensions of one image attachment.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImageDimensions {
+    pub width: u32,
+    pub height: u32,
+}
+
 /// Durable image reference returned by upload admission.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImageAttachmentRef {
@@ -144,10 +152,21 @@ pub struct ImageAttachmentRef {
     #[serde(rename = "mediaType")]
     pub media_type: ImageMediaType,
     pub bytes: u64,
+    /// Intrinsic encoded width in pixels.
+    pub width: u32,
+    /// Intrinsic encoded height in pixels.
+    pub height: u32,
+    /// Optional display name stripped of local path information.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub width: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub height: Option<u32>,
+    pub name: Option<String>,
+    /// Input dimensions after EXIF orientation and before normalization
+    /// scaling; present only when normalization reduced the image.
+    #[serde(
+        rename = "originalDimensions",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub original_dimensions: Option<ImageDimensions>,
 }
 
 /// Upload lifecycle of one draft that uploads when it is added.
@@ -932,7 +951,7 @@ pub struct ComposerBarInjected {
     pub resolve_draft_attachments:
         Option<Arc<dyn Fn(Vec<DraftAttachmentId>) -> Vec<ComposerAttachment> + Send + Sync>>,
     pub retry_file_upload: Option<Arc<dyn Fn(DraftAttachmentId) + Send + Sync>>,
-    pub toggle_command_menu: Option<Arc<dyn Fn(Value) + Send + Sync>>,
+    pub toggle_command_menu: Option<Arc<dyn Fn(EditSelection) + Send + Sync>>,
     pub stop: Option<Arc<dyn Fn() + Send + Sync>>,
     pub retry: Option<Arc<dyn Fn(SessionSeq) + Send + Sync>>,
     pub stop_shortcut: Value,
