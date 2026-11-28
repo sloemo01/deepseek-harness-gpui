@@ -1,0 +1,4559 @@
+{
+  "schema": "dsh-next-wave-routing-v1",
+  "sourceBaseline": {
+    "main": "2de7d16d3d",
+    "vm4Branch": "9a2c28a3",
+    "mergeBase": "bfcd79f5f5",
+    "aheadBehindMainVm4": [
+      214,
+      40
+    ],
+    "vm4Diff": "95 files, 11872 insertions, 3651 deletions",
+    "mergeTree": {
+      "exit": 1,
+      "textualConflicts": [
+        "rust/crates/llm/token-meter/src/units/u090b/mod.rs"
+      ],
+      "mergedTree": "2c5e31e0f60d2c000aeffbd162c882502bdc7f8d"
+    }
+  },
+  "defectStatusSummary": {
+    "merged-main-needs-verification": 57,
+    "implemented-or-partial-in-vm4-unmerged": 19,
+    "open-not-centrally-implemented": 11,
+    "blocked-on-composer-and-web-backend-composition": 4,
+    "blocked-on-web-backend-composition": 3,
+    "stale-after-b9d3c7dc24": 1,
+    "externally-owned-web-backend-composition": 1
+  },
+  "fleetCounts": {
+    "vm4-backend": 38,
+    "vm5-product-web": 37,
+    "vm3-validation-memory-parity": 38,
+    "primary-integration-composer": 37
+  },
+  "totalLanes": 150,
+  "defectStatuses": {
+    "WTB-002": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "F00-stopship-shell-correctness",
+      "severity": "critical",
+      "title": "Every session switch installs another uncancellable polling task that can overwrite the active transcript"
+    },
+    "SMP-001": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "F00-stopship-shell-correctness",
+      "severity": "critical",
+      "title": "Selecting the General settings page can panic on a nonexistent localization key"
+    },
+    "PS-002": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F01-canonical-tool-wire-contracts",
+      "severity": "critical",
+      "title": "crates/core exposes a shadow simplified tool wire vocabulary that conflicts with canonical LLM/tool contracts"
+    },
+    "PS-003": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F02-core-tool-registration-adapter",
+      "severity": "critical",
+      "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
+    },
+    "TS2RUST-FE4A6A311B-002": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F03-session-surface-contract-unification",
+      "severity": "critical",
+      "title": "Two divergent public Session surface/tool-history ports coexist in sibling units"
+    },
+    "TS2RUST-FE4A6A311B-003": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F03-session-surface-contract-unification",
+      "severity": "high",
+      "title": "SessionPreparation unpublished-session lifetime is absent"
+    },
+    "TS2RUST-FE4A6A311B-005": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F03-session-surface-contract-unification",
+      "severity": "high",
+      "title": "Core session header/event contracts collapse precise oracle types into serde_json::Value"
+    },
+    "WTB-010": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F04-session-persistence-composition-core",
+      "severity": "critical",
+      "title": "Rust session-persistence backends are not composed into any application runtime or profile"
+    },
+    "WTB-011": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F05-jsonl-generation-migration-catalog",
+      "severity": "high",
+      "title": "JSONL historical-generation migration is detected but explicitly refused because the format-catalog hook is not integrated"
+    },
+    "WTB-012": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F05-jsonl-generation-migration-catalog",
+      "severity": "high",
+      "title": "A second divergent JSONL persistence implementation remains exported and rewrites complete logs in place"
+    },
+    "PS-004": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F06-session-projection-registry-publication",
+      "severity": "critical",
+      "title": "Session-projection contributors define fold fixtures but remain disconnected from the implemented projection registry"
+    },
+    "SP-003": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F06-session-projection-registry-publication",
+      "severity": "critical",
+      "title": "sessionStats and token-meter projections are not registered or published by the shipped Rust data plane"
+    },
+    "SP-009": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F06-session-projection-registry-publication",
+      "severity": "medium",
+      "title": "Parallel incompatible projection and chat-node contracts fragment the integration path"
+    },
+    "SP-004": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F07-token-meter-projection-semantics",
+      "severity": "high",
+      "title": "Rust token-meter model is a helper sketch with wrong usage and pressure semantics, and no contextBreakdown fold"
+    },
+    "SP-008": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F07-token-meter-projection-semantics",
+      "severity": "medium",
+      "title": "Heuristic token estimator diverges from oracle edge cases that feed context composition"
+    },
+    "TS2RUST-FE4A6A311B-001": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F08-settingsforms-service-boundary",
+      "severity": "critical",
+      "title": "SettingsForms service lifecycle, enumeration, legacy import, and persistence boundary are missing"
+    },
+    "TS2RUST-FE4A6A311B-009": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F09-workspace-service-composition",
+      "severity": "medium",
+      "title": "Workspace registry is a standalone state machine rather than the oracle service composition"
+    },
+    "PPM-001": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F10-llm-runtime-plane-unification",
+      "severity": "critical",
+      "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed"
+    },
+    "PPM-003": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F11-deepseek-provider-lifecycle",
+      "severity": "critical",
+      "title": "DeepSeek API-key and account crates are configuration helpers only; neither provider plugin is registered"
+    },
+    "TS2RUST-FE4A6A311B-004": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F11-deepseek-provider-lifecycle",
+      "severity": "high",
+      "title": "DeepSeek opaque file/attachment identities are erased to plain String aliases"
+    },
+    "PPM-002": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F12-pi-ai-provider-adapter-auth",
+      "severity": "critical",
+      "title": "The pi-ai provider plugin has no adapter, authentication context, login flows, or Cordis lifecycle"
+    },
+    "PPM-007": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F13-pi-ai-catalog-metadata-completion",
+      "severity": "high",
+      "title": "pi-ai provider metadata parity stops at endpoint/environment rows; the installed provider/model catalog is absent"
+    },
+    "PS-001": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F16-native-product-plugin-factories",
+      "severity": "critical",
+      "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+    },
+    "PPM-008": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F16-native-product-plugin-factories",
+      "severity": "high",
+      "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+    },
+    "PS-005": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F17-system-prompt-persona-registration",
+      "severity": "high",
+      "title": "System-prompt guidance plugins mirror constants and local registration traits after the system-prompt service has landed"
+    },
+    "PPM-006": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F17-system-prompt-persona-registration",
+      "severity": "critical",
+      "title": "Persona rows cannot reach a production system-prompt registry"
+    },
+    "PS-006": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F18-session-checkpoint-waterfall",
+      "severity": "high",
+      "title": "Session checkpoint policy ports canonical types locally and has no real waterfall listener wiring"
+    },
+    "PPM-011": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F19-plugin-lifecycle-backend-service",
+      "severity": "high",
+      "title": "Plugin manager backend operations exist as a facade but no production Cordis service, remote namespace, or tool owner constructs them"
+    },
+    "TS2RUST-FE4A6A311B-008": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F20-win32-process-contract-parity",
+      "severity": "medium",
+      "title": "Win32 process conversion preserves selected helpers but not the exported FFI/process contract surface"
+    },
+    "PPM-004": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F21-agent-preset-runtime-composition",
+      "severity": "critical",
+      "title": "Production preset composition mounting is unwired"
+    },
+    "PPM-005": {
+      "status": "open-not-centrally-implemented",
+      "sourceLane": "F21-agent-preset-runtime-composition",
+      "severity": "critical",
+      "title": "Agent-preset remote API, durable session projection, and composition inheritance are missing from production wiring"
+    },
+    "GAP-COMPOSER-001": {
+      "status": "implemented-or-partial-in-vm4-unmerged",
+      "sourceLane": "F22-composer-turn-execution-composition",
+      "severity": "critical",
+      "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+    },
+    "SMP-004": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D01-settings-shell-infrastructure",
+      "severity": "high",
+      "title": "Settings sections are hard-coded instead of dynamically composed, with wrong ordering and fallback behavior"
+    },
+    "SMP-016": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D01-settings-shell-infrastructure",
+      "severity": "high",
+      "title": "Connection indicator reflects settings-describe failure rather than the connection state machine and omits recovery timing"
+    },
+    "SMP-017": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D01-settings-shell-infrastructure",
+      "severity": "high",
+      "title": "Production modal chrome is the obsolete u158a approximation, not the ported responsive/focusable shell"
+    },
+    "SMP-018": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D01-settings-shell-infrastructure",
+      "severity": "medium",
+      "title": "The settings.open command does not implement oracle modal-aware toggle/close semantics or shortcut metadata"
+    },
+    "SMP-019": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D01-settings-shell-infrastructure",
+      "severity": "medium",
+      "title": "Open-configuration-document action omits visible open errors and conditional host gating"
+    },
+    "SMP-008": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D02-general-settings-core-controls",
+      "severity": "high",
+      "title": "Language, Appearance, and Font rows do not match oracle controls; the entire font settings group is absent"
+    },
+    "SMP-009": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D02-general-settings-core-controls",
+      "severity": "high",
+      "title": "Chat and conversation preference rows are missing from General"
+    },
+    "SMP-011": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D02-general-settings-core-controls",
+      "severity": "high",
+      "title": "Developer Tools and Session Log toggles in the production General page do not persist and lack oracle mutation semantics"
+    },
+    "SMP-012": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D02-general-settings-core-controls",
+      "severity": "high",
+      "title": "Permission settings row is static hard-coded text with no host-backed options or full-access risk confirmation"
+    },
+    "SMP-013": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D02-general-settings-core-controls",
+      "severity": "medium",
+      "title": "Conditional feature rows ignore oracle serving lifetimes; Action Cards is absent and Session Log is unconditional"
+    },
+    "SMP-010": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D03-settings-shortcuts-editor",
+      "severity": "high",
+      "title": "The keyboard shortcuts settings row and editable searchable reference dialog are absent"
+    },
+    "SMP-014": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D04-settings-updates-remote-polish",
+      "severity": "high",
+      "title": "Desktop update channel, update indicator, badge, and channel toast are unwired no-ops"
+    },
+    "SMP-007": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D04-settings-updates-remote-polish",
+      "severity": "medium",
+      "title": "Remote Connection settings is missing"
+    },
+    "SMP-015": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D04-settings-updates-remote-polish",
+      "severity": "medium",
+      "title": "Host release-change reload confirmation is never produced or wired"
+    },
+    "SMP-021": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D04-settings-updates-remote-polish",
+      "severity": "medium",
+      "title": "Current Version uses the wrong value source and row format even after the panic key is fixed"
+    },
+    "SMP-022": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D04-settings-updates-remote-polish",
+      "severity": "low",
+      "title": "French theme locale catalog is missing three font description strings"
+    },
+    "SMP-005": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D06-models-settings-mutation-editors",
+      "severity": "high",
+      "title": "Models settings is a static placeholder rather than the oracle provider/model management page"
+    },
+    "PPM-009": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D05-models-settings-mount-and-catalog",
+      "severity": "high",
+      "title": "The substantial native Models settings implementation is not mounted in the GPUI settings shell"
+    },
+    "SMP-006": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D07-presets-plugins-settings-integration",
+      "severity": "high",
+      "title": "Agent-presets and Plugins settings behavior are placeholders/navigation-inverted"
+    },
+    "PPM-010": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D07-presets-plugins-settings-integration",
+      "severity": "high",
+      "title": "Agent-preset GPUI integration is a read-only roster, not the oracle selection/default/guide/create surface"
+    },
+    "PPM-012": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D07-presets-plugins-settings-integration",
+      "severity": "high",
+      "title": "Plugin settings in GPUI are a static read-only list rather than the oracle lifecycle UI"
+    },
+    "SMP-002": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D09-account-auth-settings-flows",
+      "severity": "critical",
+      "title": "The account More launcher, account menu, sign-in/sign-out dialogs, and real Account settings are absent"
+    },
+    "SMP-020": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D08-account-more-launcher-shell",
+      "severity": "high",
+      "title": "Sidebar panel More menu is not oracle/menu-slot parity and omits plugin browse/create actions"
+    },
+    "SMP-003": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D10-settings-onboarding-flow",
+      "severity": "critical",
+      "title": "The ordered settings onboarding stage is not mounted in production"
+    },
+    "WTB-003": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D12-workspace-ownership-file-context",
+      "severity": "critical",
+      "title": "Workspace management is not integrated: the browser is flat, sessions are created unowned, and Add Workspace is discarded"
+    },
+    "WTB-004": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D11-workspace-browser-controller-integration",
+      "severity": "high",
+      "title": "Archive, unarchive, pin, rename, and session row actions are present as converted components but never wired to Host mutations"
+    },
+    "WTB-005": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D11-workspace-browser-controller-integration",
+      "severity": "medium",
+      "title": "Workspace session search is a local filter of already loaded rows rather than the Host session search contract"
+    },
+    "WTB-006": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D12-workspace-ownership-file-context",
+      "severity": "high",
+      "title": "The file workspace is fixed at process launch/DSH_WORKSPACE and does not follow the selected session workspace"
+    },
+    "WTB-001": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D13-session-branching-ui",
+      "severity": "critical",
+      "title": "GPUI transcript has no branch action, so completed turns cannot be forked"
+    },
+    "WTB-007": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D15-terminal-rendering-scrollback",
+      "severity": "high",
+      "title": "Sidebar terminals bypass the Host terminal-controller and are not session-scoped, reconnectable, or agent-aware"
+    },
+    "WTB-008": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D14-terminal-controller-integration",
+      "severity": "high",
+      "title": "Terminal fit resizes every running terminal to the visible sidebar grid, corrupting background terminal dimensions"
+    },
+    "WTB-009": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D15-terminal-rendering-scrollback",
+      "severity": "medium",
+      "title": "Terminal rendering reduces the emulator to unstyled plain text instead of preserving terminal formatting and true scrollback behavior"
+    },
+    "SP-001": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D16-statspills-contextmeter-composer",
+      "severity": "critical",
+      "title": "Composer StatsPills are absent: catalog names exist, but no native pill implementation or composer-dock render path exists"
+    },
+    "SP-002": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D16-statspills-contextmeter-composer",
+      "severity": "critical",
+      "title": "Context occupancy meter is orphaned and never reaches the production composer"
+    },
+    "TS2RUST-FE4A6A311B-006": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D16-statspills-contextmeter-composer",
+      "severity": "high",
+      "title": "Session statistics pill derivation and rendering did not survive conversion"
+    },
+    "SP-005": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D17-turn-tail-accounting-integration",
+      "severity": "critical",
+      "title": "Production transcript drops the turn-tail accounting surface even though richer orphaned units exist"
+    },
+    "SP-007": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D17-turn-tail-accounting-integration",
+      "severity": "high",
+      "title": "Per-turn usage extraction reads a nonexistent stream field, so retry/attempt usage is dropped"
+    },
+    "SP-006": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D18-conversation-fidelity-cleanup",
+      "severity": "high",
+      "title": "Compaction indicators are omitted by the live transcript and their underlying assembler/gesture wiring is incorrect or dead"
+    },
+    "TS2RUST-FE4A6A311B-007": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D18-conversation-fidelity-cleanup",
+      "severity": "high",
+      "title": "Turn navigator JSX behavior is reduced from a virtualized imperative rail to an unbounded static list"
+    },
+    "TS2RUST-FE4A6A311B-010": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D18-conversation-fidelity-cleanup",
+      "severity": "medium",
+      "title": "u115a oracle code is fragmented across neighboring units, obscuring export and JSX coverage"
+    },
+    "PS-011": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+      "severity": "medium",
+      "title": "Large generated locale/icon/metric assets are exact whole-file duplicates across production crates"
+    },
+    "PS-012": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+      "severity": "medium",
+      "title": "Workspace path/resource-address logic is duplicated verbatim inside ui-chat instead of using the util owner"
+    },
+    "PS-013": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+      "severity": "high",
+      "title": "Open-in-app duplicates the snapshot store locally despite an implemented client-store crate"
+    },
+    "PS-014": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+      "severity": "low",
+      "title": "Two compiled chat locale modules are intentionally empty leftover compatibility files"
+    },
+    "PS-008": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D20-stats-table-experimental-ui",
+      "severity": "high",
+      "title": "Stats table unit is a small invented aggregation helper, not the assigned StatsTable user interface"
+    },
+    "PS-009": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "D22-voice-input-transcription-ui",
+      "severity": "high",
+      "title": "Voice input unit is a state/helper shell without capture device, preparation, transcription, dialog, waveform view, or plugin mounting behavior"
+    },
+    "WEB-UI-004": {
+      "status": "blocked-on-composer-and-web-backend-composition",
+      "sourceLane": "W01-web-transport-route-completion",
+      "severity": "high",
+      "title": "The exact raw-byte file-upload route is absent, so attachments cannot upload"
+    },
+    "WEB-UI-005": {
+      "status": "blocked-on-composer-and-web-backend-composition",
+      "sourceLane": "W01-web-transport-route-completion",
+      "severity": "high",
+      "title": "The browser app bypasses the canonical typed transport, mux, and recovery driver"
+    },
+    "WEB-UI-006": {
+      "status": "blocked-on-composer-and-web-backend-composition",
+      "sourceLane": "W01-web-transport-route-completion",
+      "severity": "medium",
+      "title": "Unary byte attachments cannot cross the current host/client JSON path"
+    },
+    "WEB-UI-007": {
+      "status": "blocked-on-composer-and-web-backend-composition",
+      "sourceLane": "W01-web-transport-route-completion",
+      "severity": "high",
+      "title": "Only a small subset of Session/Workspace Remote APIs is wired; paging and control APIs are missing"
+    },
+    "WEB-UI-003": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "W02-web-boot-routing-assets",
+      "severity": "high",
+      "title": "Boot configuration, API base, workspace/session deep links, and asset manifest are dead"
+    },
+    "WEB-UI-009": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "W07-web-files-terminal-openinapp",
+      "severity": "critical",
+      "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only"
+    },
+    "WEB-UI-008": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "W04-web-conversation-navigation-parity",
+      "severity": "high",
+      "title": "Transcript projection and rendering are lossy compared with the oracle and native shell"
+    },
+    "WEB-UI-010": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "W04-web-conversation-navigation-parity",
+      "severity": "high",
+      "title": "Workspace and session navigation are incomplete and can become stale"
+    },
+    "WEB-UI-013": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "W05-web-interactions-feedback-queue",
+      "severity": "high",
+      "title": "Human-in-the-loop interactions, queue editing/steering, and feedback controls are absent"
+    },
+    "WEB-UI-011": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "W06-web-settings-account-models-presets",
+      "severity": "high",
+      "title": "Settings, model selection/catalog, credentials/account, and agent-preset UI are absent"
+    },
+    "WEB-UI-012": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "W07-web-files-terminal-openinapp",
+      "severity": "high",
+      "title": "File/document sidebars, terminal surfaces, and open-in-app workflows are absent"
+    },
+    "WEB-UI-014": {
+      "status": "blocked-on-web-backend-composition",
+      "sourceLane": "W08-web-deployment-security-host",
+      "severity": "high",
+      "title": "Secure deployment configuration is incomplete: TLS/public-url startup options do not reach the host"
+    },
+    "PS-007": {
+      "status": "blocked-on-web-backend-composition",
+      "sourceLane": "W08-web-deployment-security-host",
+      "severity": "high",
+      "title": "Rust web launcher rejects oracle-supported TLS, public URL, trusted-host, and hostname deployments"
+    },
+    "PS-010": {
+      "status": "blocked-on-web-backend-composition",
+      "sourceLane": "W08-web-deployment-security-host",
+      "severity": "medium",
+      "title": "apps/web is explicitly only a boot compatibility contract, not the assigned web application entry"
+    },
+    "WEB-UI-015": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "W09-web-localization-accessibility-styling",
+      "severity": "medium",
+      "title": "Browser copy, localization, theme tokens, and accessibility behavior are hardcoded or absent"
+    },
+    "WEB-UI-016": {
+      "status": "merged-main-needs-verification",
+      "sourceLane": "W09-web-localization-accessibility-styling",
+      "severity": "medium",
+      "title": "Runtime-injected inline CSS and the CSP unsafe-inline exception replace the declared external stylesheet contract"
+    },
+    "WEB-UI-001": {
+      "status": "stale-after-b9d3c7dc24",
+      "sourceLane": "web-ui-runtime-gaps",
+      "severity": "critical",
+      "title": "WEB-UI-001"
+    },
+    "WEB-UI-002": {
+      "status": "externally-owned-web-backend-composition",
+      "sourceLane": "web-ui-runtime-gaps",
+      "severity": "critical",
+      "title": "WEB-UI-002"
+    }
+  },
+  "fleets": {
+    "vm4-backend": [
+      {
+        "lane": "NX4-001",
+        "title": "Resolve native composition inventory and legacy escape ledger",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-001",
+          "PPM-008"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          }
+        },
+        "dependencies": [],
+        "scope": "Finish oracle row inventory, native factory registry contract, startup assertions, and legacy Node escape accounting.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-002",
+        "title": "Native core plugin factories: session/persistence/projection",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-001",
+          "PPM-008",
+          "WTB-010"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          },
+          "WTB-010": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F04-session-persistence-composition-core",
+            "severity": "critical",
+            "title": "Rust session-persistence backends are not composed into any application runtime or profile"
+          }
+        },
+        "dependencies": [
+          "NX4-001"
+        ],
+        "scope": "Implement remaining core session/persistence/projection plugin factories.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-003",
+        "title": "Native core plugin factories: LLM/provider/runtime",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-001",
+          "PPM-008",
+          "PPM-001"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          },
+          "PPM-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F10-llm-runtime-plane-unification",
+            "severity": "critical",
+            "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed"
+          }
+        },
+        "dependencies": [
+          "NX4-001"
+        ],
+        "scope": "Implement remaining LLM/provider/runtime plugin factories.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-004",
+        "title": "Native core plugin factories: tools/execution",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-001",
+          "PS-003",
+          "PPM-008"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PS-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F02-core-tool-registration-adapter",
+            "severity": "critical",
+            "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          }
+        },
+        "dependencies": [
+          "NX4-001"
+        ],
+        "scope": "Implement remaining tool/executor plugin factories.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-005",
+        "title": "Native product plugin factories wave A",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-001",
+          "PPM-008"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          }
+        },
+        "dependencies": [
+          "NX4-002",
+          "NX4-003",
+          "NX4-004"
+        ],
+        "scope": "Implement product plugin factories for workspace/session/navigation contributions.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-006",
+        "title": "Native product plugin factories wave B",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-001",
+          "PPM-008"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          }
+        },
+        "dependencies": [
+          "NX4-002",
+          "NX4-003",
+          "NX4-004"
+        ],
+        "scope": "Implement product plugin factories for interaction/feedback/deliverable contributions.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-007",
+        "title": "Native product plugin factories wave C",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-001",
+          "PPM-008"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          }
+        },
+        "dependencies": [
+          "NX4-002",
+          "NX4-003",
+          "NX4-004"
+        ],
+        "scope": "Implement product plugin factories for web/search/browser/mcp contributions.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-008",
+        "title": "Remove production Node bridge first-party rows",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-001",
+          "PPM-008"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          }
+        },
+        "dependencies": [
+          "NX4-005",
+          "NX4-006",
+          "NX4-007"
+        ],
+        "scope": "Eliminate or explicitly quarantine remaining first-party production rows that resolve through Node.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-009",
+        "title": "Canonical tool contract residual unification",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-002"
+        ],
+        "defectStatuses": {
+          "PS-002": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F01-canonical-tool-wire-contracts",
+            "severity": "critical",
+            "title": "crates/core exposes a shadow simplified tool wire vocabulary that conflicts with canonical LLM/tool contracts"
+          }
+        },
+        "dependencies": [],
+        "scope": "Audit and remove remaining shadow tool vocabulary consumers after vm4 merge.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-010",
+        "title": "Canonical tool adapter consumer migration batch 1",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-003"
+        ],
+        "defectStatuses": {
+          "PS-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F02-core-tool-registration-adapter",
+            "severity": "critical",
+            "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
+          }
+        },
+        "dependencies": [
+          "NX4-009"
+        ],
+        "scope": "Migrate fs/shell/lsp tool consumers to canonical adapter.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-011",
+        "title": "Canonical tool adapter consumer migration batch 2",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-003"
+        ],
+        "defectStatuses": {
+          "PS-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F02-core-tool-registration-adapter",
+            "severity": "critical",
+            "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
+          }
+        },
+        "dependencies": [
+          "NX4-009"
+        ],
+        "scope": "Migrate web/mcp/browser-use consumers to canonical adapter.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-012",
+        "title": "Canonical tool adapter consumer migration batch 3",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-003"
+        ],
+        "defectStatuses": {
+          "PS-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F02-core-tool-registration-adapter",
+            "severity": "critical",
+            "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
+          }
+        },
+        "dependencies": [
+          "NX4-009"
+        ],
+        "scope": "Migrate todo/present/ask/timeout consumers and delete duplicate seams.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-013",
+        "title": "Session surface residual type exactness",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-002",
+          "TS2RUST-FE4A6A311B-005"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-002": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F03-session-surface-contract-unification",
+            "severity": "critical",
+            "title": "Two divergent public Session surface/tool-history ports coexist in sibling units"
+          },
+          "TS2RUST-FE4A6A311B-005": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F03-session-surface-contract-unification",
+            "severity": "high",
+            "title": "Core session header/event contracts collapse precise oracle types into serde_json::Value"
+          }
+        },
+        "dependencies": [],
+        "scope": "Finish precise session header/event/surface contracts and remove Value erosion hotspots.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-014",
+        "title": "Session preparation lifetime completion",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-003"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F03-session-surface-contract-unification",
+            "severity": "high",
+            "title": "SessionPreparation unpublished-session lifetime is absent"
+          }
+        },
+        "dependencies": [
+          "NX4-013"
+        ],
+        "scope": "Complete unpublished-session lifetime ownership and rollback behavior.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-015",
+        "title": "JSONL format catalog integration",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "WTB-011"
+        ],
+        "defectStatuses": {
+          "WTB-011": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F05-jsonl-generation-migration-catalog",
+            "severity": "high",
+            "title": "JSONL historical-generation migration is detected but explicitly refused because the format-catalog hook is not integrated"
+          }
+        },
+        "dependencies": [],
+        "scope": "Connect format catalog, migration preparation, verifier worker, and immutable successor publication.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-016",
+        "title": "Divergent JSONL implementation quarantine",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "WTB-012"
+        ],
+        "defectStatuses": {
+          "WTB-012": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F05-jsonl-generation-migration-catalog",
+            "severity": "high",
+            "title": "A second divergent JSONL persistence implementation remains exported and rewrites complete logs in place"
+          }
+        },
+        "dependencies": [
+          "NX4-015"
+        ],
+        "scope": "Remove/quarantine u020a duplicate implementation and add static guard.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-017",
+        "title": "Persistence backend profile selection",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "WTB-010"
+        ],
+        "defectStatuses": {
+          "WTB-010": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F04-session-persistence-composition-core",
+            "severity": "critical",
+            "title": "Rust session-persistence backends are not composed into any application runtime or profile"
+          }
+        },
+        "dependencies": [],
+        "scope": "Finish runtime/profile selection, durable roots, lifecycle ownership, and backend policy wiring.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-018",
+        "title": "Projection registration completion",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-004",
+          "SP-003"
+        ],
+        "defectStatuses": {
+          "PS-004": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F06-session-projection-registry-publication",
+            "severity": "critical",
+            "title": "Session-projection contributors define fold fixtures but remain disconnected from the implemented projection registry"
+          },
+          "SP-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F06-session-projection-registry-publication",
+            "severity": "critical",
+            "title": "sessionStats and token-meter projections are not registered or published by the shipped Rust data plane"
+          }
+        },
+        "dependencies": [],
+        "scope": "Register remaining projection contributors and publish baseline/per-event frames.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-019",
+        "title": "Token meter integration reconciliation",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "SP-004",
+          "SP-008"
+        ],
+        "defectStatuses": {
+          "SP-004": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F07-token-meter-projection-semantics",
+            "severity": "high",
+            "title": "Rust token-meter model is a helper sketch with wrong usage and pressure semantics, and no contextBreakdown fold"
+          },
+          "SP-008": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F07-token-meter-projection-semantics",
+            "severity": "medium",
+            "title": "Heuristic token estimator diverges from oracle edge cases that feed context composition"
+          }
+        },
+        "dependencies": [
+          "NX4-018"
+        ],
+        "scope": "Reconcile vm4 token-meter projection modules with main u090b complete modular implementation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-020",
+        "title": "SettingsForms residual lifecycle parity",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-001"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F08-settingsforms-service-boundary",
+            "severity": "critical",
+            "title": "SettingsForms service lifecycle, enumeration, legacy import, and persistence boundary are missing"
+          }
+        },
+        "dependencies": [],
+        "scope": "Close remaining SettingsForms enumeration/import/revision/persistence gaps after vm4 merge.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-021",
+        "title": "Workspace registry service composition",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-009"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-009": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F09-workspace-service-composition",
+            "severity": "medium",
+            "title": "Workspace registry is a standalone state machine rather than the oracle service composition"
+          }
+        },
+        "dependencies": [],
+        "scope": "Convert standalone workspace registry into oracle service composition and remote integration.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-022",
+        "title": "Workspace order/membership persistence",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "WTB-003"
+        ],
+        "defectStatuses": {
+          "WTB-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D12-workspace-ownership-file-context",
+            "severity": "critical",
+            "title": "Workspace management is not integrated: the browser is flat, sessions are created unowned, and Add Workspace is discarded"
+          }
+        },
+        "dependencies": [
+          "NX4-021"
+        ],
+        "scope": "Implement workspace membership ordering and persistence behavior needed by product UI.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-023",
+        "title": "LLM runtime plane residual adapters",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-001"
+        ],
+        "defectStatuses": {
+          "PPM-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F10-llm-runtime-plane-unification",
+            "severity": "critical",
+            "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed"
+          }
+        },
+        "dependencies": [],
+        "scope": "Finish canonical vocabulary/runtime/adapter migration and remove divergent type planes.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-024",
+        "title": "DeepSeek provider lifecycle completion",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-003",
+          "TS2RUST-FE4A6A311B-004"
+        ],
+        "defectStatuses": {
+          "PPM-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F11-deepseek-provider-lifecycle",
+            "severity": "critical",
+            "title": "DeepSeek API-key and account crates are configuration helpers only; neither provider plugin is registered"
+          },
+          "TS2RUST-FE4A6A311B-004": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F11-deepseek-provider-lifecycle",
+            "severity": "high",
+            "title": "DeepSeek opaque file/attachment identities are erased to plain String aliases"
+          }
+        },
+        "dependencies": [
+          "NX4-023"
+        ],
+        "scope": "Complete auth, catalog, retry/stream policy, attachment identity, and registration.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-025",
+        "title": "pi-ai adapter core",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-002"
+        ],
+        "defectStatuses": {
+          "PPM-002": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F12-pi-ai-provider-adapter-auth",
+            "severity": "critical",
+            "title": "The pi-ai provider plugin has no adapter, authentication context, login flows, or Cordis lifecycle"
+          }
+        },
+        "dependencies": [
+          "NX4-023"
+        ],
+        "scope": "Implement pi-ai adapter and lifecycle foundation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-026",
+        "title": "pi-ai auth/login flows",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-002"
+        ],
+        "defectStatuses": {
+          "PPM-002": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F12-pi-ai-provider-adapter-auth",
+            "severity": "critical",
+            "title": "The pi-ai provider plugin has no adapter, authentication context, login flows, or Cordis lifecycle"
+          }
+        },
+        "dependencies": [
+          "NX4-025"
+        ],
+        "scope": "Implement pi-ai authentication context and login flows.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-027",
+        "title": "pi-ai metadata/model catalog",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-002",
+          "PPM-007"
+        ],
+        "defectStatuses": {
+          "PPM-002": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F12-pi-ai-provider-adapter-auth",
+            "severity": "critical",
+            "title": "The pi-ai provider plugin has no adapter, authentication context, login flows, or Cordis lifecycle"
+          },
+          "PPM-007": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F13-pi-ai-catalog-metadata-completion",
+            "severity": "high",
+            "title": "pi-ai provider metadata parity stops at endpoint/environment rows; the installed provider/model catalog is absent"
+          }
+        },
+        "dependencies": [
+          "NX4-025"
+        ],
+        "scope": "Implement provider metadata, installed inventory, and model catalog parity.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-028",
+        "title": "System prompt registration adapter",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-005"
+        ],
+        "defectStatuses": {
+          "PS-005": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F17-system-prompt-persona-registration",
+            "severity": "high",
+            "title": "System-prompt guidance plugins mirror constants and local registration traits after the system-prompt service has landed"
+          }
+        },
+        "dependencies": [],
+        "scope": "Create canonical system-prompt registration adapter and move section ownership.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-029",
+        "title": "Persona/preset system prompt integration",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-006"
+        ],
+        "defectStatuses": {
+          "PPM-006": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F17-system-prompt-persona-registration",
+            "severity": "critical",
+            "title": "Persona rows cannot reach a production system-prompt registry"
+          }
+        },
+        "dependencies": [
+          "NX4-028"
+        ],
+        "scope": "Connect persona rows to production system-prompt registry.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-030",
+        "title": "Agent preset composition mounting",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-004"
+        ],
+        "defectStatuses": {
+          "PPM-004": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F21-agent-preset-runtime-composition",
+            "severity": "critical",
+            "title": "Production preset composition mounting is unwired"
+          }
+        },
+        "dependencies": [
+          "NX4-028"
+        ],
+        "scope": "Mount production preset composition in dependency order.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-031",
+        "title": "Agent preset remote/session projection",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-005"
+        ],
+        "defectStatuses": {
+          "PPM-005": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F21-agent-preset-runtime-composition",
+            "severity": "critical",
+            "title": "Agent-preset remote API, durable session projection, and composition inheritance are missing from production wiring"
+          }
+        },
+        "dependencies": [
+          "NX4-030"
+        ],
+        "scope": "Implement preset remote API, durable projection, and inheritance.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-032",
+        "title": "Plugin lifecycle backend service",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-011"
+        ],
+        "defectStatuses": {
+          "PPM-011": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F19-plugin-lifecycle-backend-service",
+            "severity": "high",
+            "title": "Plugin manager backend operations exist as a facade but no production Cordis service, remote namespace, or tool owner constructs them"
+          }
+        },
+        "dependencies": [],
+        "scope": "Construct plugin manager/inventory services and remote namespaces.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-033",
+        "title": "Plugin lifecycle operations/persistence",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PPM-011"
+        ],
+        "defectStatuses": {
+          "PPM-011": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F19-plugin-lifecycle-backend-service",
+            "severity": "high",
+            "title": "Plugin manager backend operations exist as a facade but no production Cordis service, remote namespace, or tool owner constructs them"
+          }
+        },
+        "dependencies": [
+          "NX4-032"
+        ],
+        "scope": "Implement lifecycle operations, tool ownership, persistence, and rollback.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-034",
+        "title": "Checkpoint waterfall production wiring",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-006"
+        ],
+        "defectStatuses": {
+          "PS-006": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F18-session-checkpoint-waterfall",
+            "severity": "high",
+            "title": "Session checkpoint policy ports canonical types locally and has no real waterfall listener wiring"
+          }
+        },
+        "dependencies": [],
+        "scope": "Integrate checkpoint policy waterfall listeners in real composition.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-035",
+        "title": "Checkpoint failure-path completion",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "PS-006"
+        ],
+        "defectStatuses": {
+          "PS-006": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F18-session-checkpoint-waterfall",
+            "severity": "high",
+            "title": "Session checkpoint policy ports canonical types locally and has no real waterfall listener wiring"
+          }
+        },
+        "dependencies": [
+          "NX4-034"
+        ],
+        "scope": "Cover fail-closed flush/abort-before-dispatch semantics.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-036",
+        "title": "Win32 process contract surface",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-008"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F20-win32-process-contract-parity",
+            "severity": "medium",
+            "title": "Win32 process conversion preserves selected helpers but not the exported FFI/process contract surface"
+          }
+        },
+        "dependencies": [],
+        "scope": "Restore exported Win32 FFI/process contract surface.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-037",
+        "title": "Cross-platform process behavior validation fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-008"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F20-win32-process-contract-parity",
+            "severity": "medium",
+            "title": "Win32 process conversion preserves selected helpers but not the exported FFI/process contract surface"
+          }
+        },
+        "dependencies": [
+          "NX4-036"
+        ],
+        "scope": "Fix platform-specific process behavior gaps found by validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX4-038",
+        "title": "Composer production adapter hardening",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm4-backend",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [],
+        "scope": "Harden vm4 composer adapter against busy/queue/steer/cancel/provider/tool failure edges before central merge.",
+        "sharedAgentSuitable": true
+      }
+    ],
+    "vm5-product-web": [
+      {
+        "lane": "NX5-001",
+        "title": "Settings shell verification fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-004",
+          "SMP-016",
+          "SMP-017",
+          "SMP-018",
+          "SMP-019"
+        ],
+        "defectStatuses": {
+          "SMP-004": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D01-settings-shell-infrastructure",
+            "severity": "high",
+            "title": "Settings sections are hard-coded instead of dynamically composed, with wrong ordering and fallback behavior"
+          },
+          "SMP-016": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D01-settings-shell-infrastructure",
+            "severity": "high",
+            "title": "Connection indicator reflects settings-describe failure rather than the connection state machine and omits recovery timing"
+          },
+          "SMP-017": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D01-settings-shell-infrastructure",
+            "severity": "high",
+            "title": "Production modal chrome is the obsolete u158a approximation, not the ported responsive/focusable shell"
+          },
+          "SMP-018": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D01-settings-shell-infrastructure",
+            "severity": "medium",
+            "title": "The settings.open command does not implement oracle modal-aware toggle/close semantics or shortcut metadata"
+          },
+          "SMP-019": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D01-settings-shell-infrastructure",
+            "severity": "medium",
+            "title": "Open-configuration-document action omits visible open errors and conditional host gating"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-002",
+        "title": "General settings control fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-008",
+          "SMP-009",
+          "SMP-011",
+          "SMP-012",
+          "SMP-013"
+        ],
+        "defectStatuses": {
+          "SMP-008": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D02-general-settings-core-controls",
+            "severity": "high",
+            "title": "Language, Appearance, and Font rows do not match oracle controls; the entire font settings group is absent"
+          },
+          "SMP-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D02-general-settings-core-controls",
+            "severity": "high",
+            "title": "Chat and conversation preference rows are missing from General"
+          },
+          "SMP-011": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D02-general-settings-core-controls",
+            "severity": "high",
+            "title": "Developer Tools and Session Log toggles in the production General page do not persist and lack oracle mutation semantics"
+          },
+          "SMP-012": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D02-general-settings-core-controls",
+            "severity": "high",
+            "title": "Permission settings row is static hard-coded text with no host-backed options or full-access risk confirmation"
+          },
+          "SMP-013": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D02-general-settings-core-controls",
+            "severity": "medium",
+            "title": "Conditional feature rows ignore oracle serving lifetimes; Action Cards is absent and Session Log is unconditional"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-003",
+        "title": "Shortcuts editor behavior fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-010"
+        ],
+        "defectStatuses": {
+          "SMP-010": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D03-settings-shortcuts-editor",
+            "severity": "high",
+            "title": "The keyboard shortcuts settings row and editable searchable reference dialog are absent"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-004",
+        "title": "Updates/remote/version/locale fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-014",
+          "SMP-007",
+          "SMP-015",
+          "SMP-021",
+          "SMP-022"
+        ],
+        "defectStatuses": {
+          "SMP-014": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D04-settings-updates-remote-polish",
+            "severity": "high",
+            "title": "Desktop update channel, update indicator, badge, and channel toast are unwired no-ops"
+          },
+          "SMP-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D04-settings-updates-remote-polish",
+            "severity": "medium",
+            "title": "Remote Connection settings is missing"
+          },
+          "SMP-015": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D04-settings-updates-remote-polish",
+            "severity": "medium",
+            "title": "Host release-change reload confirmation is never produced or wired"
+          },
+          "SMP-021": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D04-settings-updates-remote-polish",
+            "severity": "medium",
+            "title": "Current Version uses the wrong value source and row format even after the panic key is fixed"
+          },
+          "SMP-022": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D04-settings-updates-remote-polish",
+            "severity": "low",
+            "title": "French theme locale catalog is missing three font description strings"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-005",
+        "title": "Models settings catalog/write fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-005",
+          "PPM-009"
+        ],
+        "defectStatuses": {
+          "SMP-005": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D06-models-settings-mutation-editors",
+            "severity": "high",
+            "title": "Models settings is a static placeholder rather than the oracle provider/model management page"
+          },
+          "PPM-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D05-models-settings-mount-and-catalog",
+            "severity": "high",
+            "title": "The substantial native Models settings implementation is not mounted in the GPUI settings shell"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-006",
+        "title": "Preset/plugin settings behavior fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-006",
+          "PPM-010",
+          "PPM-012"
+        ],
+        "defectStatuses": {
+          "SMP-006": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D07-presets-plugins-settings-integration",
+            "severity": "high",
+            "title": "Agent-presets and Plugins settings behavior are placeholders/navigation-inverted"
+          },
+          "PPM-010": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D07-presets-plugins-settings-integration",
+            "severity": "high",
+            "title": "Agent-preset GPUI integration is a read-only roster, not the oracle selection/default/guide/create surface"
+          },
+          "PPM-012": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D07-presets-plugins-settings-integration",
+            "severity": "high",
+            "title": "Plugin settings in GPUI are a static read-only list rather than the oracle lifecycle UI"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-007",
+        "title": "Account launcher/menu fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-002",
+          "SMP-020"
+        ],
+        "defectStatuses": {
+          "SMP-002": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D09-account-auth-settings-flows",
+            "severity": "critical",
+            "title": "The account More launcher, account menu, sign-in/sign-out dialogs, and real Account settings are absent"
+          },
+          "SMP-020": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D08-account-more-launcher-shell",
+            "severity": "high",
+            "title": "Sidebar panel More menu is not oracle/menu-slot parity and omits plugin browse/create actions"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-008",
+        "title": "Account auth/settings flow fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-002"
+        ],
+        "defectStatuses": {
+          "SMP-002": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D09-account-auth-settings-flows",
+            "severity": "critical",
+            "title": "The account More launcher, account menu, sign-in/sign-out dialogs, and real Account settings are absent"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-009",
+        "title": "Onboarding flow fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-003"
+        ],
+        "defectStatuses": {
+          "SMP-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D10-settings-onboarding-flow",
+            "severity": "critical",
+            "title": "The ordered settings onboarding stage is not mounted in production"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-010",
+        "title": "Workspace browser mutation fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WTB-003",
+          "WTB-004",
+          "WTB-005"
+        ],
+        "defectStatuses": {
+          "WTB-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D12-workspace-ownership-file-context",
+            "severity": "critical",
+            "title": "Workspace management is not integrated: the browser is flat, sessions are created unowned, and Add Workspace is discarded"
+          },
+          "WTB-004": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D11-workspace-browser-controller-integration",
+            "severity": "high",
+            "title": "Archive, unarchive, pin, rename, and session row actions are present as converted components but never wired to Host mutations"
+          },
+          "WTB-005": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D11-workspace-browser-controller-integration",
+            "severity": "medium",
+            "title": "Workspace session search is a local filter of already loaded rows rather than the Host session search contract"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-011",
+        "title": "Workspace ownership/file-context fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WTB-003",
+          "WTB-006"
+        ],
+        "defectStatuses": {
+          "WTB-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D12-workspace-ownership-file-context",
+            "severity": "critical",
+            "title": "Workspace management is not integrated: the browser is flat, sessions are created unowned, and Add Workspace is discarded"
+          },
+          "WTB-006": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D12-workspace-ownership-file-context",
+            "severity": "high",
+            "title": "The file workspace is fixed at process launch/DSH_WORKSPACE and does not follow the selected session workspace"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-012",
+        "title": "Session branching UX fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WTB-001"
+        ],
+        "defectStatuses": {
+          "WTB-001": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D13-session-branching-ui",
+            "severity": "critical",
+            "title": "GPUI transcript has no branch action, so completed turns cannot be forked"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-013",
+        "title": "Terminal controller integration fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WTB-007",
+          "WTB-008"
+        ],
+        "defectStatuses": {
+          "WTB-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D15-terminal-rendering-scrollback",
+            "severity": "high",
+            "title": "Sidebar terminals bypass the Host terminal-controller and are not session-scoped, reconnectable, or agent-aware"
+          },
+          "WTB-008": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D14-terminal-controller-integration",
+            "severity": "high",
+            "title": "Terminal fit resizes every running terminal to the visible sidebar grid, corrupting background terminal dimensions"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-014",
+        "title": "Terminal rendering/scrollback fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WTB-007",
+          "WTB-009"
+        ],
+        "defectStatuses": {
+          "WTB-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D15-terminal-rendering-scrollback",
+            "severity": "high",
+            "title": "Sidebar terminals bypass the Host terminal-controller and are not session-scoped, reconnectable, or agent-aware"
+          },
+          "WTB-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D15-terminal-rendering-scrollback",
+            "severity": "medium",
+            "title": "Terminal rendering reduces the emulator to unstyled plain text instead of preserving terminal formatting and true scrollback behavior"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-015",
+        "title": "StatsPills/ContextMeter fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SP-001",
+          "SP-002",
+          "TS2RUST-FE4A6A311B-006"
+        ],
+        "defectStatuses": {
+          "SP-001": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D16-statspills-contextmeter-composer",
+            "severity": "critical",
+            "title": "Composer StatsPills are absent: catalog names exist, but no native pill implementation or composer-dock render path exists"
+          },
+          "SP-002": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D16-statspills-contextmeter-composer",
+            "severity": "critical",
+            "title": "Context occupancy meter is orphaned and never reaches the production composer"
+          },
+          "TS2RUST-FE4A6A311B-006": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D16-statspills-contextmeter-composer",
+            "severity": "high",
+            "title": "Session statistics pill derivation and rendering did not survive conversion"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-016",
+        "title": "Turn-tail usage integration fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SP-005",
+          "SP-007"
+        ],
+        "defectStatuses": {
+          "SP-005": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D17-turn-tail-accounting-integration",
+            "severity": "critical",
+            "title": "Production transcript drops the turn-tail accounting surface even though richer orphaned units exist"
+          },
+          "SP-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D17-turn-tail-accounting-integration",
+            "severity": "high",
+            "title": "Per-turn usage extraction reads a nonexistent stream field, so retry/attempt usage is dropped"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-017",
+        "title": "Compaction/turn navigator fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SP-006",
+          "TS2RUST-FE4A6A311B-007",
+          "TS2RUST-FE4A6A311B-010"
+        ],
+        "defectStatuses": {
+          "SP-006": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D18-conversation-fidelity-cleanup",
+            "severity": "high",
+            "title": "Compaction indicators are omitted by the live transcript and their underlying assembler/gesture wiring is incorrect or dead"
+          },
+          "TS2RUST-FE4A6A311B-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D18-conversation-fidelity-cleanup",
+            "severity": "high",
+            "title": "Turn navigator JSX behavior is reduced from a virtualized imperative rail to an unbounded static list"
+          },
+          "TS2RUST-FE4A6A311B-010": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D18-conversation-fidelity-cleanup",
+            "severity": "medium",
+            "title": "u115a oracle code is fragmented across neighboring units, obscuring export and JSX coverage"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-018",
+        "title": "Shared UI asset/store dedupe completion",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "PS-011",
+          "PS-012",
+          "PS-013",
+          "PS-014"
+        ],
+        "defectStatuses": {
+          "PS-011": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+            "severity": "medium",
+            "title": "Large generated locale/icon/metric assets are exact whole-file duplicates across production crates"
+          },
+          "PS-012": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+            "severity": "medium",
+            "title": "Workspace path/resource-address logic is duplicated verbatim inside ui-chat instead of using the util owner"
+          },
+          "PS-013": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+            "severity": "high",
+            "title": "Open-in-app duplicates the snapshot store locally despite an implemented client-store crate"
+          },
+          "PS-014": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+            "severity": "low",
+            "title": "Two compiled chat locale modules are intentionally empty leftover compatibility files"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-019",
+        "title": "StatsTable experimental behavior completion",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "PS-008"
+        ],
+        "defectStatuses": {
+          "PS-008": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D20-stats-table-experimental-ui",
+            "severity": "high",
+            "title": "Stats table unit is a small invented aggregation helper, not the assigned StatsTable user interface"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-020",
+        "title": "Voice capture/device state completion",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "PS-009"
+        ],
+        "defectStatuses": {
+          "PS-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D22-voice-input-transcription-ui",
+            "severity": "high",
+            "title": "Voice input unit is a state/helper shell without capture device, preparation, transcription, dialog, waveform view, or plugin mounting behavior"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-021",
+        "title": "Voice transcription/dialog completion",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "PS-009"
+        ],
+        "defectStatuses": {
+          "PS-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D22-voice-input-transcription-ui",
+            "severity": "high",
+            "title": "Voice input unit is a state/helper shell without capture device, preparation, transcription, dialog, waveform view, or plugin mounting behavior"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-022",
+        "title": "Web boot/routing/deep-link fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-003"
+        ],
+        "defectStatuses": {
+          "WEB-UI-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W02-web-boot-routing-assets",
+            "severity": "high",
+            "title": "Boot configuration, API base, workspace/session deep links, and asset manifest are dead"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-023",
+        "title": "Web transcript parity fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-008"
+        ],
+        "defectStatuses": {
+          "WEB-UI-008": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W04-web-conversation-navigation-parity",
+            "severity": "high",
+            "title": "Transcript projection and rendering are lossy compared with the oracle and native shell"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-024",
+        "title": "Web navigation freshness fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-010"
+        ],
+        "defectStatuses": {
+          "WEB-UI-010": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W04-web-conversation-navigation-parity",
+            "severity": "high",
+            "title": "Workspace and session navigation are incomplete and can become stale"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-025",
+        "title": "Web interactions/queue/feedback fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-013",
+          "WEB-UI-009"
+        ],
+        "defectStatuses": {
+          "WEB-UI-013": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W05-web-interactions-feedback-queue",
+            "severity": "high",
+            "title": "Human-in-the-loop interactions, queue editing/steering, and feedback controls are absent"
+          },
+          "WEB-UI-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W07-web-files-terminal-openinapp",
+            "severity": "critical",
+            "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-026",
+        "title": "Web settings/account/models/presets fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-011",
+          "WEB-UI-009"
+        ],
+        "defectStatuses": {
+          "WEB-UI-011": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W06-web-settings-account-models-presets",
+            "severity": "high",
+            "title": "Settings, model selection/catalog, credentials/account, and agent-preset UI are absent"
+          },
+          "WEB-UI-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W07-web-files-terminal-openinapp",
+            "severity": "critical",
+            "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-027",
+        "title": "Web files/terminal/open-in-app fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-012",
+          "WEB-UI-009"
+        ],
+        "defectStatuses": {
+          "WEB-UI-012": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W07-web-files-terminal-openinapp",
+            "severity": "high",
+            "title": "File/document sidebars, terminal surfaces, and open-in-app workflows are absent"
+          },
+          "WEB-UI-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W07-web-files-terminal-openinapp",
+            "severity": "critical",
+            "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-028",
+        "title": "Web localization/accessibility fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-015"
+        ],
+        "defectStatuses": {
+          "WEB-UI-015": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W09-web-localization-accessibility-styling",
+            "severity": "medium",
+            "title": "Browser copy, localization, theme tokens, and accessibility behavior are hardcoded or absent"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-029",
+        "title": "Web styling/CSP fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-016"
+        ],
+        "defectStatuses": {
+          "WEB-UI-016": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W09-web-localization-accessibility-styling",
+            "severity": "medium",
+            "title": "Runtime-injected inline CSS and the CSP unsafe-inline exception replace the declared external stylesheet contract"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-030",
+        "title": "Web composition orphan-slot activation fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-009"
+        ],
+        "defectStatuses": {
+          "WEB-UI-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W07-web-files-terminal-openinapp",
+            "severity": "critical",
+            "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-031",
+        "title": "Web exact API transport client fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-005",
+          "WEB-UI-007"
+        ],
+        "defectStatuses": {
+          "WEB-UI-005": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "high",
+            "title": "The browser app bypasses the canonical typed transport, mux, and recovery driver"
+          },
+          "WEB-UI-007": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "high",
+            "title": "Only a small subset of Session/Workspace Remote APIs is wired; paging and control APIs are missing"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-032",
+        "title": "Web binary attachment client fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WEB-UI-004",
+          "WEB-UI-006"
+        ],
+        "defectStatuses": {
+          "WEB-UI-004": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "high",
+            "title": "The exact raw-byte file-upload route is absent, so attachments cannot upload"
+          },
+          "WEB-UI-006": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "medium",
+            "title": "Unary byte attachments cannot cross the current host/client JSON path"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-033",
+        "title": "Desktop composer execution UX wiring",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-034",
+        "title": "GPUI responsive/focus/accessibility residue",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-017",
+          "WEB-UI-015"
+        ],
+        "defectStatuses": {
+          "SMP-017": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D01-settings-shell-infrastructure",
+            "severity": "high",
+            "title": "Production modal chrome is the obsolete u158a approximation, not the ported responsive/focusable shell"
+          },
+          "WEB-UI-015": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W09-web-localization-accessibility-styling",
+            "severity": "medium",
+            "title": "Browser copy, localization, theme tokens, and accessibility behavior are hardcoded or absent"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-035",
+        "title": "Product localization/key regression fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "SMP-001",
+          "SMP-022",
+          "PS-014"
+        ],
+        "defectStatuses": {
+          "SMP-001": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "F00-stopship-shell-correctness",
+            "severity": "critical",
+            "title": "Selecting the General settings page can panic on a nonexistent localization key"
+          },
+          "SMP-022": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D04-settings-updates-remote-polish",
+            "severity": "low",
+            "title": "French theme locale catalog is missing three font description strings"
+          },
+          "PS-014": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+            "severity": "low",
+            "title": "Two compiled chat locale modules are intentionally empty leftover compatibility files"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-036",
+        "title": "Open-in-app/store integration fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "PS-013",
+          "WEB-UI-012"
+        ],
+        "defectStatuses": {
+          "PS-013": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+            "severity": "high",
+            "title": "Open-in-app duplicates the snapshot store locally despite an implemented client-store crate"
+          },
+          "WEB-UI-012": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W07-web-files-terminal-openinapp",
+            "severity": "high",
+            "title": "File/document sidebars, terminal surfaces, and open-in-app workflows are absent"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NX5-037",
+        "title": "Workspace search/result pagination fixes",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "vm5-product-web",
+        "defectIds": [
+          "WTB-005",
+          "WEB-UI-010"
+        ],
+        "defectStatuses": {
+          "WTB-005": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D11-workspace-browser-controller-integration",
+            "severity": "medium",
+            "title": "Workspace session search is a local filter of already loaded rows rather than the Host session search contract"
+          },
+          "WEB-UI-010": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W04-web-conversation-navigation-parity",
+            "severity": "high",
+            "title": "Workspace and session navigation are incomplete and can become stale"
+          }
+        },
+        "dependencies": [],
+        "scope": "Verify the merged implementation against oracle behavior, reproduce concrete failures, implement real focused fixes in an isolated branch, and run focused validation.",
+        "sharedAgentSuitable": true
+      }
+    ],
+    "vm3-validation-memory-parity": [
+      {
+        "lane": "VM3X-001",
+        "title": "Desktop cold-start RSS under 150MiB verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "PS-001"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-002",
+        "title": "Desktop idle memory after session open",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WTB-002"
+        ],
+        "defectStatuses": {
+          "WTB-002": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "F00-stopship-shell-correctness",
+            "severity": "critical",
+            "title": "Every session switch installs another uncancellable polling task that can overwrite the active transcript"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-003",
+        "title": "Long transcript memory boundedness",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SP-005",
+          "TS2RUST-FE4A6A311B-007"
+        ],
+        "defectStatuses": {
+          "SP-005": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D17-turn-tail-accounting-integration",
+            "severity": "critical",
+            "title": "Production transcript drops the turn-tail accounting surface even though richer orphaned units exist"
+          },
+          "TS2RUST-FE4A6A311B-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D18-conversation-fidelity-cleanup",
+            "severity": "high",
+            "title": "Turn navigator JSX behavior is reduced from a virtualized imperative rail to an unbounded static list"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-004",
+        "title": "Workspace browser memory boundedness",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WTB-003"
+        ],
+        "defectStatuses": {
+          "WTB-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D12-workspace-ownership-file-context",
+            "severity": "critical",
+            "title": "Workspace management is not integrated: the browser is flat, sessions are created unowned, and Add Workspace is discarded"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-005",
+        "title": "Terminal scrollback memory boundedness",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WTB-009"
+        ],
+        "defectStatuses": {
+          "WTB-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D15-terminal-rendering-scrollback",
+            "severity": "medium",
+            "title": "Terminal rendering reduces the emulator to unstyled plain text instead of preserving terminal formatting and true scrollback behavior"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-006",
+        "title": "Web browser client memory/asset footprint",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WEB-UI-009"
+        ],
+        "defectStatuses": {
+          "WEB-UI-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W07-web-files-terminal-openinapp",
+            "severity": "critical",
+            "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-007",
+        "title": "Session projection memory/cache boundedness",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SP-003",
+          "SP-009"
+        ],
+        "defectStatuses": {
+          "SP-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F06-session-projection-registry-publication",
+            "severity": "critical",
+            "title": "sessionStats and token-meter projections are not registered or published by the shipped Rust data plane"
+          },
+          "SP-009": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F06-session-projection-registry-publication",
+            "severity": "medium",
+            "title": "Parallel incompatible projection and chat-node contracts fragment the integration path"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-008",
+        "title": "Voice/stats/media memory boundedness",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "PS-008",
+          "PS-009"
+        ],
+        "defectStatuses": {
+          "PS-008": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D20-stats-table-experimental-ui",
+            "severity": "high",
+            "title": "Stats table unit is a small invented aggregation helper, not the assigned StatsTable user interface"
+          },
+          "PS-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D22-voice-input-transcription-ui",
+            "severity": "high",
+            "title": "Voice input unit is a state/helper shell without capture device, preparation, transcription, dialog, waveform view, or plugin mounting behavior"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-009",
+        "title": "Settings shell behavior verification matrix",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SMP-004",
+          "SMP-017"
+        ],
+        "defectStatuses": {
+          "SMP-004": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D01-settings-shell-infrastructure",
+            "severity": "high",
+            "title": "Settings sections are hard-coded instead of dynamically composed, with wrong ordering and fallback behavior"
+          },
+          "SMP-017": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D01-settings-shell-infrastructure",
+            "severity": "high",
+            "title": "Production modal chrome is the obsolete u158a approximation, not the ported responsive/focusable shell"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-010",
+        "title": "General settings oracle diff verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SMP-008",
+          "SMP-009",
+          "SMP-011"
+        ],
+        "defectStatuses": {
+          "SMP-008": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D02-general-settings-core-controls",
+            "severity": "high",
+            "title": "Language, Appearance, and Font rows do not match oracle controls; the entire font settings group is absent"
+          },
+          "SMP-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D02-general-settings-core-controls",
+            "severity": "high",
+            "title": "Chat and conversation preference rows are missing from General"
+          },
+          "SMP-011": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D02-general-settings-core-controls",
+            "severity": "high",
+            "title": "Developer Tools and Session Log toggles in the production General page do not persist and lack oracle mutation semantics"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-011",
+        "title": "Shortcuts editor oracle verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SMP-010"
+        ],
+        "defectStatuses": {
+          "SMP-010": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D03-settings-shortcuts-editor",
+            "severity": "high",
+            "title": "The keyboard shortcuts settings row and editable searchable reference dialog are absent"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-012",
+        "title": "Models settings provider/catalog verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SMP-005",
+          "PPM-009"
+        ],
+        "defectStatuses": {
+          "SMP-005": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D06-models-settings-mutation-editors",
+            "severity": "high",
+            "title": "Models settings is a static placeholder rather than the oracle provider/model management page"
+          },
+          "PPM-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D05-models-settings-mount-and-catalog",
+            "severity": "high",
+            "title": "The substantial native Models settings implementation is not mounted in the GPUI settings shell"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-013",
+        "title": "Preset/plugin settings verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SMP-006",
+          "PPM-010",
+          "PPM-012"
+        ],
+        "defectStatuses": {
+          "SMP-006": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D07-presets-plugins-settings-integration",
+            "severity": "high",
+            "title": "Agent-presets and Plugins settings behavior are placeholders/navigation-inverted"
+          },
+          "PPM-010": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D07-presets-plugins-settings-integration",
+            "severity": "high",
+            "title": "Agent-preset GPUI integration is a read-only roster, not the oracle selection/default/guide/create surface"
+          },
+          "PPM-012": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D07-presets-plugins-settings-integration",
+            "severity": "high",
+            "title": "Plugin settings in GPUI are a static read-only list rather than the oracle lifecycle UI"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-014",
+        "title": "Account/auth/more launcher verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SMP-002",
+          "SMP-020"
+        ],
+        "defectStatuses": {
+          "SMP-002": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D09-account-auth-settings-flows",
+            "severity": "critical",
+            "title": "The account More launcher, account menu, sign-in/sign-out dialogs, and real Account settings are absent"
+          },
+          "SMP-020": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D08-account-more-launcher-shell",
+            "severity": "high",
+            "title": "Sidebar panel More menu is not oracle/menu-slot parity and omits plugin browse/create actions"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-015",
+        "title": "Onboarding sequence verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SMP-003"
+        ],
+        "defectStatuses": {
+          "SMP-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D10-settings-onboarding-flow",
+            "severity": "critical",
+            "title": "The ordered settings onboarding stage is not mounted in production"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-016",
+        "title": "Workspace grouping/actions/search verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WTB-003",
+          "WTB-004",
+          "WTB-005"
+        ],
+        "defectStatuses": {
+          "WTB-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D12-workspace-ownership-file-context",
+            "severity": "critical",
+            "title": "Workspace management is not integrated: the browser is flat, sessions are created unowned, and Add Workspace is discarded"
+          },
+          "WTB-004": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D11-workspace-browser-controller-integration",
+            "severity": "high",
+            "title": "Archive, unarchive, pin, rename, and session row actions are present as converted components but never wired to Host mutations"
+          },
+          "WTB-005": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D11-workspace-browser-controller-integration",
+            "severity": "medium",
+            "title": "Workspace session search is a local filter of already loaded rows rather than the Host session search contract"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-017",
+        "title": "Terminal controller/rendering verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WTB-007",
+          "WTB-008",
+          "WTB-009"
+        ],
+        "defectStatuses": {
+          "WTB-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D15-terminal-rendering-scrollback",
+            "severity": "high",
+            "title": "Sidebar terminals bypass the Host terminal-controller and are not session-scoped, reconnectable, or agent-aware"
+          },
+          "WTB-008": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D14-terminal-controller-integration",
+            "severity": "high",
+            "title": "Terminal fit resizes every running terminal to the visible sidebar grid, corrupting background terminal dimensions"
+          },
+          "WTB-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D15-terminal-rendering-scrollback",
+            "severity": "medium",
+            "title": "Terminal rendering reduces the emulator to unstyled plain text instead of preserving terminal formatting and true scrollback behavior"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-018",
+        "title": "Session branching/fork verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WTB-001"
+        ],
+        "defectStatuses": {
+          "WTB-001": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D13-session-branching-ui",
+            "severity": "critical",
+            "title": "GPUI transcript has no branch action, so completed turns cannot be forked"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-019",
+        "title": "StatsPills/context meter verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SP-001",
+          "SP-002"
+        ],
+        "defectStatuses": {
+          "SP-001": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D16-statspills-contextmeter-composer",
+            "severity": "critical",
+            "title": "Composer StatsPills are absent: catalog names exist, but no native pill implementation or composer-dock render path exists"
+          },
+          "SP-002": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D16-statspills-contextmeter-composer",
+            "severity": "critical",
+            "title": "Context occupancy meter is orphaned and never reaches the production composer"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-020",
+        "title": "Turn-tail/compaction usage verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SP-005",
+          "SP-006",
+          "SP-007"
+        ],
+        "defectStatuses": {
+          "SP-005": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D17-turn-tail-accounting-integration",
+            "severity": "critical",
+            "title": "Production transcript drops the turn-tail accounting surface even though richer orphaned units exist"
+          },
+          "SP-006": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D18-conversation-fidelity-cleanup",
+            "severity": "high",
+            "title": "Compaction indicators are omitted by the live transcript and their underlying assembler/gesture wiring is incorrect or dead"
+          },
+          "SP-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D17-turn-tail-accounting-integration",
+            "severity": "high",
+            "title": "Per-turn usage extraction reads a nonexistent stream field, so retry/attempt usage is dropped"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-021",
+        "title": "Web boot/deep-link verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WEB-UI-003"
+        ],
+        "defectStatuses": {
+          "WEB-UI-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W02-web-boot-routing-assets",
+            "severity": "high",
+            "title": "Boot configuration, API base, workspace/session deep links, and asset manifest are dead"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-022",
+        "title": "Web transcript/navigation verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WEB-UI-008",
+          "WEB-UI-010"
+        ],
+        "defectStatuses": {
+          "WEB-UI-008": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W04-web-conversation-navigation-parity",
+            "severity": "high",
+            "title": "Transcript projection and rendering are lossy compared with the oracle and native shell"
+          },
+          "WEB-UI-010": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W04-web-conversation-navigation-parity",
+            "severity": "high",
+            "title": "Workspace and session navigation are incomplete and can become stale"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-023",
+        "title": "Web interaction/feedback verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WEB-UI-013"
+        ],
+        "defectStatuses": {
+          "WEB-UI-013": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W05-web-interactions-feedback-queue",
+            "severity": "high",
+            "title": "Human-in-the-loop interactions, queue editing/steering, and feedback controls are absent"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-024",
+        "title": "Web settings/account verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WEB-UI-011"
+        ],
+        "defectStatuses": {
+          "WEB-UI-011": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "W06-web-settings-account-models-presets",
+            "severity": "high",
+            "title": "Settings, model selection/catalog, credentials/account, and agent-preset UI are absent"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-025",
+        "title": "Composer execution verification on merged branches",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-026",
+        "title": "Composer cancellation/queue/steer verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-027",
+        "title": "Persistence JSONL roundtrip/migration verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WTB-010",
+          "WTB-011",
+          "WTB-012"
+        ],
+        "defectStatuses": {
+          "WTB-010": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F04-session-persistence-composition-core",
+            "severity": "critical",
+            "title": "Rust session-persistence backends are not composed into any application runtime or profile"
+          },
+          "WTB-011": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F05-jsonl-generation-migration-catalog",
+            "severity": "high",
+            "title": "JSONL historical-generation migration is detected but explicitly refused because the format-catalog hook is not integrated"
+          },
+          "WTB-012": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F05-jsonl-generation-migration-catalog",
+            "severity": "high",
+            "title": "A second divergent JSONL persistence implementation remains exported and rewrites complete logs in place"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-028",
+        "title": "Projection replay/sessionStats/tokenmeter verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "PS-004",
+          "SP-003",
+          "SP-004"
+        ],
+        "defectStatuses": {
+          "PS-004": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F06-session-projection-registry-publication",
+            "severity": "critical",
+            "title": "Session-projection contributors define fold fixtures but remain disconnected from the implemented projection registry"
+          },
+          "SP-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F06-session-projection-registry-publication",
+            "severity": "critical",
+            "title": "sessionStats and token-meter projections are not registered or published by the shipped Rust data plane"
+          },
+          "SP-004": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F07-token-meter-projection-semantics",
+            "severity": "high",
+            "title": "Rust token-meter model is a helper sketch with wrong usage and pressure semantics, and no contextBreakdown fold"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-029",
+        "title": "LLM provider/stream/error parity verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "PPM-001",
+          "PPM-003"
+        ],
+        "defectStatuses": {
+          "PPM-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F10-llm-runtime-plane-unification",
+            "severity": "critical",
+            "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed"
+          },
+          "PPM-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F11-deepseek-provider-lifecycle",
+            "severity": "critical",
+            "title": "DeepSeek API-key and account crates are configuration helpers only; neither provider plugin is registered"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-030",
+        "title": "Tool schema/tool execution parity verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "PS-002",
+          "PS-003"
+        ],
+        "defectStatuses": {
+          "PS-002": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F01-canonical-tool-wire-contracts",
+            "severity": "critical",
+            "title": "crates/core exposes a shadow simplified tool wire vocabulary that conflicts with canonical LLM/tool contracts"
+          },
+          "PS-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F02-core-tool-registration-adapter",
+            "severity": "critical",
+            "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-031",
+        "title": "TS2RUST session conversion quality re-audit",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-002",
+          "TS2RUST-FE4A6A311B-005"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-002": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F03-session-surface-contract-unification",
+            "severity": "critical",
+            "title": "Two divergent public Session surface/tool-history ports coexist in sibling units"
+          },
+          "TS2RUST-FE4A6A311B-005": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F03-session-surface-contract-unification",
+            "severity": "high",
+            "title": "Core session header/event contracts collapse precise oracle types into serde_json::Value"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-032",
+        "title": "TS2RUST settings conversion quality re-audit",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-001"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F08-settingsforms-service-boundary",
+            "severity": "critical",
+            "title": "SettingsForms service lifecycle, enumeration, legacy import, and persistence boundary are missing"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-033",
+        "title": "TS2RUST conversation conversion quality re-audit",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-006",
+          "TS2RUST-FE4A6A311B-007",
+          "TS2RUST-FE4A6A311B-010"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-006": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D16-statspills-contextmeter-composer",
+            "severity": "high",
+            "title": "Session statistics pill derivation and rendering did not survive conversion"
+          },
+          "TS2RUST-FE4A6A311B-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D18-conversation-fidelity-cleanup",
+            "severity": "high",
+            "title": "Turn navigator JSX behavior is reduced from a virtualized imperative rail to an unbounded static list"
+          },
+          "TS2RUST-FE4A6A311B-010": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D18-conversation-fidelity-cleanup",
+            "severity": "medium",
+            "title": "u115a oracle code is fragmented across neighboring units, obscuring export and JSX coverage"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-034",
+        "title": "Placeholder/shallow/duplicate implementation rescan",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "PS-008",
+          "PS-009",
+          "PS-011"
+        ],
+        "defectStatuses": {
+          "PS-008": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D20-stats-table-experimental-ui",
+            "severity": "high",
+            "title": "Stats table unit is a small invented aggregation helper, not the assigned StatsTable user interface"
+          },
+          "PS-009": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D22-voice-input-transcription-ui",
+            "severity": "high",
+            "title": "Voice input unit is a state/helper shell without capture device, preparation, transcription, dialog, waveform view, or plugin mounting behavior"
+          },
+          "PS-011": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+            "severity": "medium",
+            "title": "Large generated locale/icon/metric assets are exact whole-file duplicates across production crates"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-035",
+        "title": "Localization key/asset duplicate verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "SMP-001",
+          "SMP-022",
+          "PS-011",
+          "PS-014"
+        ],
+        "defectStatuses": {
+          "SMP-001": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "F00-stopship-shell-correctness",
+            "severity": "critical",
+            "title": "Selecting the General settings page can panic on a nonexistent localization key"
+          },
+          "SMP-022": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D04-settings-updates-remote-polish",
+            "severity": "low",
+            "title": "French theme locale catalog is missing three font description strings"
+          },
+          "PS-011": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+            "severity": "medium",
+            "title": "Large generated locale/icon/metric assets are exact whole-file duplicates across production crates"
+          },
+          "PS-014": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D19-shared-ui-asset-and-store-dedupe",
+            "severity": "low",
+            "title": "Two compiled chat locale modules are intentionally empty leftover compatibility files"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-036",
+        "title": "Wire/protocol oracle diff harness",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WEB-UI-005",
+          "WEB-UI-007"
+        ],
+        "defectStatuses": {
+          "WEB-UI-005": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "high",
+            "title": "The browser app bypasses the canonical typed transport, mux, and recovery driver"
+          },
+          "WEB-UI-007": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "high",
+            "title": "Only a small subset of Session/Workspace Remote APIs is wired; paging and control APIs are missing"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-037",
+        "title": "Persistence/wire migration fixture harness",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "WTB-010",
+          "WTB-011"
+        ],
+        "defectStatuses": {
+          "WTB-010": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F04-session-persistence-composition-core",
+            "severity": "critical",
+            "title": "Rust session-persistence backends are not composed into any application runtime or profile"
+          },
+          "WTB-011": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F05-jsonl-generation-migration-catalog",
+            "severity": "high",
+            "title": "JSONL historical-generation migration is detected but explicitly refused because the format-catalog hook is not integrated"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "VM3X-038",
+        "title": "Cross-platform path/process verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "vm3-validation-memory-parity",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-008",
+          "WTB-006"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F20-win32-process-contract-parity",
+            "severity": "medium",
+            "title": "Win32 process conversion preserves selected helpers but not the exported FFI/process contract surface"
+          },
+          "WTB-006": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D12-workspace-ownership-file-context",
+            "severity": "high",
+            "title": "The file workspace is fixed at process launch/DSH_WORKSPACE and does not follow the selected session workspace"
+          }
+        },
+        "dependencies": [],
+        "scope": "First reproduce/verify against oracle/current Rust. If a concrete defect is confirmed and isolated, implement the fix in the lane branch; otherwise report exact evidence and residual owner.",
+        "sharedAgentSuitable": true
+      }
+    ],
+    "primary-integration-composer": [
+      {
+        "lane": "NXP-001",
+        "title": "Resolve token-meter merge conflict semantically",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "SP-004",
+          "SP-008"
+        ],
+        "defectStatuses": {
+          "SP-004": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F07-token-meter-projection-semantics",
+            "severity": "high",
+            "title": "Rust token-meter model is a helper sketch with wrong usage and pressure semantics, and no contextBreakdown fold"
+          },
+          "SP-008": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F07-token-meter-projection-semantics",
+            "severity": "medium",
+            "title": "Heuristic token estimator diverges from oracle edge cases that feed context composition"
+          }
+        },
+        "dependencies": [],
+        "scope": "Resolve the sole textual vm4/main conflict in token-meter u090b by preserving main modular completeness and vm4 oracle-exact projection/runtime changes.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-002",
+        "title": "Merge vm4 session-surface changes into main",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-002",
+          "TS2RUST-FE4A6A311B-005"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-002": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F03-session-surface-contract-unification",
+            "severity": "critical",
+            "title": "Two divergent public Session surface/tool-history ports coexist in sibling units"
+          },
+          "TS2RUST-FE4A6A311B-005": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F03-session-surface-contract-unification",
+            "severity": "high",
+            "title": "Core session header/event contracts collapse precise oracle types into serde_json::Value"
+          }
+        },
+        "dependencies": [
+          "NXP-001"
+        ],
+        "scope": "Integrate session contract changes and resolve semantic overlap.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-003",
+        "title": "Merge vm4 canonical tool changes into main",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-002",
+          "PS-003"
+        ],
+        "defectStatuses": {
+          "PS-002": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F01-canonical-tool-wire-contracts",
+            "severity": "critical",
+            "title": "crates/core exposes a shadow simplified tool wire vocabulary that conflicts with canonical LLM/tool contracts"
+          },
+          "PS-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F02-core-tool-registration-adapter",
+            "severity": "critical",
+            "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
+          }
+        },
+        "dependencies": [
+          "NXP-001"
+        ],
+        "scope": "Integrate tool contract/consumer changes and resolve compile conflicts.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-004",
+        "title": "Merge vm4 settingsforms into main",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-001"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F08-settingsforms-service-boundary",
+            "severity": "critical",
+            "title": "SettingsForms service lifecycle, enumeration, legacy import, and persistence boundary are missing"
+          }
+        },
+        "dependencies": [
+          "NXP-001"
+        ],
+        "scope": "Integrate SettingsForms implementation without regressing vm5 settings UI.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-005",
+        "title": "Merge vm4 persistence composition into main",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "WTB-010",
+          "WTB-011",
+          "WTB-012"
+        ],
+        "defectStatuses": {
+          "WTB-010": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F04-session-persistence-composition-core",
+            "severity": "critical",
+            "title": "Rust session-persistence backends are not composed into any application runtime or profile"
+          },
+          "WTB-011": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F05-jsonl-generation-migration-catalog",
+            "severity": "high",
+            "title": "JSONL historical-generation migration is detected but explicitly refused because the format-catalog hook is not integrated"
+          },
+          "WTB-012": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F05-jsonl-generation-migration-catalog",
+            "severity": "high",
+            "title": "A second divergent JSONL persistence implementation remains exported and rewrites complete logs in place"
+          }
+        },
+        "dependencies": [
+          "NXP-001"
+        ],
+        "scope": "Integrate persistence runtime/profile composition.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-006",
+        "title": "Merge vm4 llm-plane into main",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PPM-001",
+          "PPM-003"
+        ],
+        "defectStatuses": {
+          "PPM-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F10-llm-runtime-plane-unification",
+            "severity": "critical",
+            "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed"
+          },
+          "PPM-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F11-deepseek-provider-lifecycle",
+            "severity": "critical",
+            "title": "DeepSeek API-key and account crates are configuration helpers only; neither provider plugin is registered"
+          }
+        },
+        "dependencies": [
+          "NXP-001"
+        ],
+        "scope": "Integrate canonical LLM runtime/provider registration.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-007",
+        "title": "Merge vm4 checkpoint policy into main",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-006"
+        ],
+        "defectStatuses": {
+          "PS-006": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F18-session-checkpoint-waterfall",
+            "severity": "high",
+            "title": "Session checkpoint policy ports canonical types locally and has no real waterfall listener wiring"
+          }
+        },
+        "dependencies": [
+          "NXP-005"
+        ],
+        "scope": "Integrate checkpoint waterfall composition.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-008",
+        "title": "Merge vm4 composer execution into main",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [
+          "NXP-002",
+          "NXP-003",
+          "NXP-005",
+          "NXP-006"
+        ],
+        "scope": "Integrate production composer adapter and smoke coverage.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-009",
+        "title": "Composer REAL-composition happy path",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify session/prompt creates committed streamed assistant turn.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-010",
+        "title": "Composer cancellation during model stream",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify cancellation during stream persists correct outcome and releases resources.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-011",
+        "title": "Composer cancellation during tool execution",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify cancellation during tool execution settles resources and outcome.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-012",
+        "title": "Composer queue/steer/followup matrix",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify oracle admission semantics for queue, steer, followup, and busy states.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-013",
+        "title": "Composer provider failure/retry matrix",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001",
+          "PPM-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          },
+          "PPM-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F10-llm-runtime-plane-unification",
+            "severity": "critical",
+            "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify provider failure, retry, and error surfacing.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-014",
+        "title": "Composer tool failure/unknown outcome matrix",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001",
+          "PS-003"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          },
+          "PS-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F02-core-tool-registration-adapter",
+            "severity": "critical",
+            "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify tool errors, unknown outcomes, and session-visible reporting.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-015",
+        "title": "Composer usage accounting verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001",
+          "SP-003",
+          "SP-004"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          },
+          "SP-003": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F06-session-projection-registry-publication",
+            "severity": "critical",
+            "title": "sessionStats and token-meter projections are not registered or published by the shipped Rust data plane"
+          },
+          "SP-004": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F07-token-meter-projection-semantics",
+            "severity": "high",
+            "title": "Rust token-meter model is a helper sketch with wrong usage and pressure semantics, and no contextBreakdown fold"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify token usage commits and projection publication.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-016",
+        "title": "Composer resume/replay verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001",
+          "WTB-010"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          },
+          "WTB-010": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F04-session-persistence-composition-core",
+            "severity": "critical",
+            "title": "Rust session-persistence backends are not composed into any application runtime or profile"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify persisted session resume and replayed turn behavior.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-017",
+        "title": "Web session/prompt end-to-end verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001",
+          "WEB-UI-007"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          },
+          "WEB-UI-007": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "high",
+            "title": "Only a small subset of Session/Workspace Remote APIs is wired; paging and control APIs are missing"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify browser composer uses production turn execution.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-018",
+        "title": "Desktop session/prompt end-to-end verification",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Verify GPUI composer uses production turn execution.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-019",
+        "title": "Host composition factory integration wave 1",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-001",
+          "PPM-008"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          }
+        },
+        "dependencies": [
+          "NXP-006"
+        ],
+        "scope": "Integrate core host factories into app boot.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-020",
+        "title": "Host composition factory integration wave 2",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-001",
+          "PPM-008"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          }
+        },
+        "dependencies": [
+          "NXP-019"
+        ],
+        "scope": "Integrate product host factories into app boot.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-021",
+        "title": "Host startup assertions/legacy escape enforcement",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-001"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          }
+        },
+        "dependencies": [
+          "NXP-020"
+        ],
+        "scope": "Enable startup assertions and exact legacy escape report.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-022",
+        "title": "Web backend composition coordination",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "WEB-UI-002",
+          "WEB-UI-007"
+        ],
+        "defectStatuses": {
+          "WEB-UI-002": {
+            "status": "externally-owned-web-backend-composition",
+            "sourceLane": "web-ui-runtime-gaps",
+            "severity": "critical",
+            "title": "WEB-UI-002"
+          },
+          "WEB-UI-007": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "high",
+            "title": "Only a small subset of Session/Workspace Remote APIs is wired; paging and control APIs are missing"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Coordinate with devin/web-backend-composition and integrate remaining Session/Workspace APIs.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-023",
+        "title": "Web transport/mux/recovery integration",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "WEB-UI-005"
+        ],
+        "defectStatuses": {
+          "WEB-UI-005": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "high",
+            "title": "The browser app bypasses the canonical typed transport, mux, and recovery driver"
+          }
+        },
+        "dependencies": [
+          "NXP-022"
+        ],
+        "scope": "Integrate canonical typed transport/mux/recovery driver.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-024",
+        "title": "Web byte upload/binary attachment integration",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "WEB-UI-004",
+          "WEB-UI-006"
+        ],
+        "defectStatuses": {
+          "WEB-UI-004": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "high",
+            "title": "The exact raw-byte file-upload route is absent, so attachments cannot upload"
+          },
+          "WEB-UI-006": {
+            "status": "blocked-on-composer-and-web-backend-composition",
+            "sourceLane": "W01-web-transport-route-completion",
+            "severity": "medium",
+            "title": "Unary byte attachments cannot cross the current host/client JSON path"
+          }
+        },
+        "dependencies": [
+          "NXP-022"
+        ],
+        "scope": "Integrate exact upload/binary attachment paths.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-025",
+        "title": "Web TLS/public-url/trusted-host integration",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "WEB-UI-014",
+          "PS-007"
+        ],
+        "defectStatuses": {
+          "WEB-UI-014": {
+            "status": "blocked-on-web-backend-composition",
+            "sourceLane": "W08-web-deployment-security-host",
+            "severity": "high",
+            "title": "Secure deployment configuration is incomplete: TLS/public-url startup options do not reach the host"
+          },
+          "PS-007": {
+            "status": "blocked-on-web-backend-composition",
+            "sourceLane": "W08-web-deployment-security-host",
+            "severity": "high",
+            "title": "Rust web launcher rejects oracle-supported TLS, public URL, trusted-host, and hostname deployments"
+          }
+        },
+        "dependencies": [
+          "NXP-022"
+        ],
+        "scope": "Integrate secure deployment options.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-026",
+        "title": "Workspace controller integration validation",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "WTB-003",
+          "TS2RUST-FE4A6A311B-009"
+        ],
+        "defectStatuses": {
+          "WTB-003": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D12-workspace-ownership-file-context",
+            "severity": "critical",
+            "title": "Workspace management is not integrated: the browser is flat, sessions are created unowned, and Add Workspace is discarded"
+          },
+          "TS2RUST-FE4A6A311B-009": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F09-workspace-service-composition",
+            "severity": "medium",
+            "title": "Workspace registry is a standalone state machine rather than the oracle service composition"
+          }
+        },
+        "dependencies": [
+          "NXP-005"
+        ],
+        "scope": "Validate workspace service composition and product wiring after merge.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-027",
+        "title": "Terminal controller integration validation",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "WTB-007"
+        ],
+        "defectStatuses": {
+          "WTB-007": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D15-terminal-rendering-scrollback",
+            "severity": "high",
+            "title": "Sidebar terminals bypass the Host terminal-controller and are not session-scoped, reconnectable, or agent-aware"
+          }
+        },
+        "dependencies": [
+          "NXP-020"
+        ],
+        "scope": "Validate host controller session scoping/reconnect behavior after merge.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-028",
+        "title": "Settings remote/controller integration validation",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "TS2RUST-FE4A6A311B-001",
+          "SMP-004"
+        ],
+        "defectStatuses": {
+          "TS2RUST-FE4A6A311B-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F08-settingsforms-service-boundary",
+            "severity": "critical",
+            "title": "SettingsForms service lifecycle, enumeration, legacy import, and persistence boundary are missing"
+          },
+          "SMP-004": {
+            "status": "merged-main-needs-verification",
+            "sourceLane": "D01-settings-shell-infrastructure",
+            "severity": "high",
+            "title": "Settings sections are hard-coded instead of dynamically composed, with wrong ordering and fallback behavior"
+          }
+        },
+        "dependencies": [
+          "NXP-004"
+        ],
+        "scope": "Validate settings controller/service roundtrips after merge.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-029",
+        "title": "Preset composition integration validation",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PPM-004",
+          "PPM-005"
+        ],
+        "defectStatuses": {
+          "PPM-004": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F21-agent-preset-runtime-composition",
+            "severity": "critical",
+            "title": "Production preset composition mounting is unwired"
+          },
+          "PPM-005": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F21-agent-preset-runtime-composition",
+            "severity": "critical",
+            "title": "Agent-preset remote API, durable session projection, and composition inheritance are missing from production wiring"
+          }
+        },
+        "dependencies": [
+          "NXP-020"
+        ],
+        "scope": "Validate preset composition inheritance and remote behavior.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-030",
+        "title": "Plugin lifecycle integration validation",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PPM-011",
+          "PPM-008"
+        ],
+        "defectStatuses": {
+          "PPM-011": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F19-plugin-lifecycle-backend-service",
+            "severity": "high",
+            "title": "Plugin manager backend operations exist as a facade but no production Cordis service, remote namespace, or tool owner constructs them"
+          },
+          "PPM-008": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "high",
+            "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset"
+          }
+        },
+        "dependencies": [
+          "NXP-020"
+        ],
+        "scope": "Validate plugin inventory/manager lifecycle behavior.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-031",
+        "title": "Cargo workspace check/fix integration",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-001"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          }
+        },
+        "dependencies": [
+          "NXP-008"
+        ],
+        "scope": "Run workspace cargo check after merge and fix integration compile errors.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-032",
+        "title": "Formatting/typecheck integration gate",
+        "kind": "implementation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-001"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          }
+        },
+        "dependencies": [
+          "NXP-031"
+        ],
+        "scope": "Run formatting and focused type checks; fix integration-only failures.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-033",
+        "title": "Desktop launch smoke validation",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [
+          "NXP-031"
+        ],
+        "scope": "Launch GPUI shell and verify core navigation/composer smoke.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-034",
+        "title": "Web launch smoke validation",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "WEB-UI-001",
+          "GAP-COMPOSER-001"
+        ],
+        "defectStatuses": {
+          "WEB-UI-001": {
+            "status": "stale-after-b9d3c7dc24",
+            "sourceLane": "web-ui-runtime-gaps",
+            "severity": "critical",
+            "title": "WEB-UI-001"
+          },
+          "GAP-COMPOSER-001": {
+            "status": "implemented-or-partial-in-vm4-unmerged",
+            "sourceLane": "F22-composer-turn-execution-composition",
+            "severity": "critical",
+            "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
+          }
+        },
+        "dependencies": [
+          "NXP-031"
+        ],
+        "scope": "Build/run web host/client and verify browser smoke.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-035",
+        "title": "Packaging/resource size validation",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-001"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          }
+        },
+        "dependencies": [
+          "NXP-031"
+        ],
+        "scope": "Validate packaged resources, binary size, and launch behavior.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-036",
+        "title": "Final memory whole-app RSS gate",
+        "kind": "validation+fix",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-001"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          }
+        },
+        "dependencies": [
+          "NXP-031"
+        ],
+        "scope": "Measure whole-app RSS under realistic flows and route/fix regressions.",
+        "sharedAgentSuitable": true
+      },
+      {
+        "lane": "NXP-037",
+        "title": "Final parity defect triage/update",
+        "kind": "validation",
+        "recommendedOwnerFleet": "primary-integration-composer",
+        "defectIds": [
+          "PS-001"
+        ],
+        "defectStatuses": {
+          "PS-001": {
+            "status": "open-not-centrally-implemented",
+            "sourceLane": "F16-native-product-plugin-factories",
+            "severity": "critical",
+            "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories"
+          }
+        },
+        "dependencies": [
+          "NXP-031"
+        ],
+        "scope": "Re-run central defect scan and update exact statuses after integration.",
+        "sharedAgentSuitable": true
+      }
+    ]
+  },
+  "notes": [
+    "Statuses are routing statuses, not proof of parity: merged-main-needs-verification means the corresponding vm5 lane was merged but the defect still requires behavior verification because multiple lanes were partial/qualified.",
+    "vm4 backend branch contains composer execution, persistence, settingsforms, llm-plane, session/tool contract, token-meter, and checkpoint work but is 40 commits ahead of merge-base and not centrally merged.",
+    "All implementation lanes must use isolated worktrees/branches and push no PRs; validation/memory/parity lanes verify first and fix only confirmed isolated defects."
+  ],
+  "initialExecution": {
+    "workflowRun": "wfr-46847bcbca3b48dba38c91a082ad8eff",
+    "startedLanes": [
+      "memory-transcript-boundedness",
+      "settings-shell-behavior",
+      "workspace-actions-search",
+      "terminal-controller-rendering",
+      "stats-usage-surface",
+      "persistence-roundtrip-migration",
+      "tool-schema-execution-parity",
+      "localization-key-asset-audit"
+    ],
+    "mode": "shared-vm verify-and-fix",
+    "note": "These are the first high-confidence vm3 validation/memory/parity lanes; remaining lanes are routed to their owning fleets."
+  }
+}

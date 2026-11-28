@@ -4,6 +4,13 @@ Baseline for current integrated validation: `gpui-rust-rewrite` at `57a22bc1c9`.
 Output branch: `devin/vm3-support-output`.
 
 
+## Next-wave routing — `2de7d16d3d` + vm4 `9a2c28a3`
+
+| Artifact | Use |
+|---|---|
+| `next-wave-2de7d16d3d/next-wave-routing.json` | 150-lane routing inventory split 38/37/38/37 across vm4 backend, vm5 product/web, vm3 validation/memory/parity, and primary integration/composer, with defect statuses and branch-relationship evidence. |
+| `next-wave-2de7d16d3d/lane-results/` | Live results from the first 8 shared-VM verify-and-fix lanes. |
+
 ## Fresh integrated-head audit — `fe4a6a311b`
 
 | Artifact | Use |
