@@ -1465,32 +1465,13 @@ fn running_status(chrome: &ChatChrome, cx: &App) -> AnyElement {
     if !chrome.running {
         return div().into_any_element();
     }
-    let locale = Locale::detect();
-    let elapsed = chrome
-        .running_since_ms
-        .map(|since| chrome.now_ms.saturating_sub(since))
-        .unwrap_or(0);
-    let duration: String = format_run_duration(elapsed, locale)
-        .into_iter()
-        .map(|part| part.text)
-        .collect();
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(6.0))
-        .h(px(28.0))
-        .mt(px(4.0))
-        .text_size(px(12.0))
-        .line_height(px(22.0))
-        .text_color(cx.theme().palette.alias_label_deep_diving)
-        .child(icon("sparkle").size(14.0))
-        .child(if elapsed > 0 {
-            t_with(locale, "chat.deepDivingFor", &[("duration", duration)])
-        } else {
-            t(locale, "chat.deepDiving")
-        })
-        .into_any_element()
+    crate::units::u126a::render_running_status(
+        chrome.running_since_ms,
+        chrome.now_ms,
+        false,
+        Locale::detect(),
+        cx,
+    )
 }
 
 fn turn_mark(
