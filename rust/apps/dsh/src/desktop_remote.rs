@@ -18,7 +18,7 @@ use dsh_core_agent_default_model::units::u041a::ModelSelection;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_prelude::async_trait;
-use dsh_prelude::serde_json::Value;
+use dsh_prelude::serde_json::{Value, json};
 
 struct GatewayEndpoint {
     endpoint: &'static str,
@@ -478,19 +478,31 @@ mod tests {
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
 
         let providers = unary(state.clone(), "llm/listProviders", json!({})).await;
-        assert_eq!(providers["result"]["ok"], true, "listProviders failed: {providers}");
+        assert_eq!(
+            providers["result"]["ok"], true,
+            "listProviders failed: {providers}"
+        );
         let provider_ids: Vec<&str> = providers["result"]["value"]
             .as_array()
             .expect("providers array")
             .iter()
             .filter_map(|provider| provider["id"].as_str())
             .collect();
-        assert!(provider_ids.contains(&"deepseek-official"), "{provider_ids:?}");
-        assert!(provider_ids.contains(&"deepseek-account"), "{provider_ids:?}");
+        assert!(
+            provider_ids.contains(&"deepseek-official"),
+            "{provider_ids:?}"
+        );
+        assert!(
+            provider_ids.contains(&"deepseek-account"),
+            "{provider_ids:?}"
+        );
         assert!(provider_ids.contains(&"nvidia"), "{provider_ids:?}");
 
         let configurable = unary(state.clone(), "llm/listConfigurableProviders", json!({})).await;
-        assert_eq!(configurable["result"]["ok"], true, "listConfigurableProviders failed: {configurable}");
+        assert_eq!(
+            configurable["result"]["ok"], true,
+            "listConfigurableProviders failed: {configurable}"
+        );
         assert!(
             configurable["result"]["value"]
                 .as_array()
@@ -507,7 +519,10 @@ mod tests {
             }),
         )
         .await;
-        assert_eq!(discovered["result"]["ok"], true, "discoverModels failed: {discovered}");
+        assert_eq!(
+            discovered["result"]["ok"], true,
+            "discoverModels failed: {discovered}"
+        );
         assert!(
             discovered["result"]["value"]
                 .as_array()
@@ -516,7 +531,10 @@ mod tests {
         );
 
         let catalog = unary(state, "session/modelCatalog", json!({})).await;
-        assert_eq!(catalog["result"]["ok"], true, "modelCatalog failed: {catalog}");
+        assert_eq!(
+            catalog["result"]["ok"], true,
+            "modelCatalog failed: {catalog}"
+        );
         let catalog_text = catalog["result"]["value"].to_string();
         assert!(
             catalog_text.contains("nvidia/nemotron-3.5-bolt-e4b"),
