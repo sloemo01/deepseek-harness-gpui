@@ -330,3 +330,481 @@ mod fixture_tool_turn {
         assert_eq!(composer.last_error(), None);
     }
 }
+
+mod cancellation_queue_regressions {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    use dsh_api_session_controller::units::u002::composer::{
+        AgentTurnComposer, TurnCompositionServices,
+    };
+    use dsh_core::events::SESSION_FORMAT_VERSION;
+    use dsh_core::ids::SessionId;
+    use dsh_core::session_header::SessionHeader;
+    use dsh_core_agent::units::u031b::AgentOptions;
+    use dsh_core_agent::{CancelCause, InboxTarget, LiveAgentRegistry, UserMessage};
+    use dsh_core_agent_loop::{
+        AssistantFrame, Cancellation, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
+        PreparedModel, StreamChunk,
+    };
+    use dsh_core_session::units::u023a::LiveSession;
+    use dsh_core_tools::units::u022a::ToolRegistry;
+    use dsh_prelude::async_trait;
+    use dsh_prelude::futures::{StreamExt, stream};
+    use dsh_prelude::serde_json::json;
+    use dsh_prelude::tokio::sync::Notify;
+
+    struct PendingThenTextModel {
+        calls: Arc<AtomicUsize>,
+    }
+
+    #[async_trait]
+    impl ModelAdapter for PendingThenTextModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(PendingThenTextPrepared {
+                route: route.clone(),
+                calls: self.calls.clone(),
+            }))
+        }
+    }
+
+    struct PendingThenTextPrepared {
+        route: ModelRoute,
+        calls: Arc<AtomicUsize>,
+    }
+
+    impl PreparedModel for PendingThenTextPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                let first = stream::iter(vec![Ok(StreamChunk::TextDelta {
+                    index: 0,
+                    text: "active partial".into(),
+                })]);
+                return Ok(Box::pin(first.chain(stream::pending())));
+            }
+            Ok(Box::pin(stream::iter(vec![
+                Ok(StreamChunk::TextDelta {
+                    index: 0,
+                    text: "replayed".into(),
+                }),
+                Ok(StreamChunk::Finish {
+                    reason: dsh_core_agent_loop::FinishReason::Stop,
+                    replay_state: None,
+                }),
+            ])))
+        }
+    }
+
+    fn bare_agent(session_id: &str) -> Arc<dsh_core_agent::Agent> {
+        let header = SessionHeader {
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId::from(session_id),
+            created_at: 1,
+            is_seeded: false,
+            cwd: Some("/tmp".into()),
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        };
+        let session = LiveSession::new(header, Vec::new()).unwrap();
+        LiveAgentRegistry::new()
+            .activate(
+                session,
+                AgentOptions {
+                    provider: Some("fixture".into()),
+                    model: Some("fixture-model".into()),
+                    reasoning_effort: None,
+                    max_tokens: None,
+                },
+            )
+            .unwrap()
+    }
+
+    fn install_model(
+        agent: Arc<dsh_core_agent::Agent>,
+        model: Arc<dyn ModelAdapter>,
+    ) -> Arc<AgentTurnComposer> {
+        AgentTurnComposer::install(
+            agent,
+            TurnCompositionServices::new(model, Arc::new(ToolRegistry::new())),
+        )
+    }
+
+    fn fixture_agent(
+        session_id: &str,
+    ) -> (
+        Arc<dsh_core_agent::Agent>,
+        Arc<AgentTurnComposer>,
+        Arc<AtomicUsize>,
+    ) {
+        let agent = bare_agent(session_id);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let composer = install_model(
+            agent.clone(),
+            Arc::new(PendingThenTextModel {
+                calls: calls.clone(),
+            }),
+        );
+        (agent, composer, calls)
+    }
+
+    struct SteeringModel {
+        calls: Arc<AtomicUsize>,
+        requests: Arc<Mutex<Vec<String>>>,
+    }
+
+    #[async_trait]
+    impl ModelAdapter for SteeringModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(SteeringPrepared {
+                route: route.clone(),
+                calls: self.calls.clone(),
+                requests: self.requests.clone(),
+            }))
+        }
+    }
+
+    struct SteeringPrepared {
+        route: ModelRoute,
+        calls: Arc<AtomicUsize>,
+        requests: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl PreparedModel for SteeringPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+
+        fn stream(
+            self: Box<Self>,
+            request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            self.requests.lock().unwrap().push(
+                request
+                    .messages
+                    .iter()
+                    .map(|message| message.message.content.to_string())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
+            let call = self.calls.fetch_add(1, Ordering::SeqCst);
+            let text = if call == 0 {
+                "first reply"
+            } else {
+                "steered reply"
+            };
+            Ok(Box::pin(stream::iter(vec![
+                Ok(StreamChunk::TextDelta {
+                    index: 0,
+                    text: text.into(),
+                }),
+                Ok(StreamChunk::Finish {
+                    reason: dsh_core_agent_loop::FinishReason::Stop,
+                    replay_state: None,
+                }),
+            ])))
+        }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn cancel_keep_inbox_parks_preexisting_queued_work_until_a_new_wake() {
+        let (agent, composer, calls) = fixture_agent("composer-cancel-parks-queue");
+        let chunk_seen = Arc::new(Notify::new());
+        let chunk_observer = chunk_seen.clone();
+        composer.frames().observe(move |frame| {
+            if matches!(frame, AssistantFrame::Chunk { .. }) {
+                chunk_observer.notify_one();
+            }
+        });
+
+        agent
+            .followup(UserMessage::new_text("active", "test"))
+            .unwrap();
+        chunk_seen.notified().await;
+        agent
+            .followup(UserMessage::new_text("preserved", "test"))
+            .unwrap();
+        agent.cancel(CancelCause::User, true).unwrap();
+        dsh_prelude::tokio::time::timeout(Duration::from_secs(2), agent.when_idle())
+            .await
+            .unwrap();
+
+        let pending = agent.inbox_state();
+        assert_eq!(pending.next_turn.len(), 1);
+        assert_eq!(
+            pending.next_turn[0].as_value()["content"][0]["text"],
+            json!("preserved")
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn direct_wake_whose_message_is_removed_still_commits_an_empty_turn() {
+        let (agent, _composer, calls) = fixture_agent("composer-empty-direct-wake");
+        let message = UserMessage::new_text("removed before admission", "test");
+        let id = message.id().to_owned();
+        agent.followup(message).unwrap();
+        let state = agent.inbox_state();
+        let position = state
+            .next_turn
+            .iter()
+            .position(|message| message.id() == id)
+            .unwrap();
+        agent
+            .splice_inbox(InboxTarget::NextTurn, position, 1, Vec::new())
+            .unwrap();
+        for _ in 0..100 {
+            if agent.events().iter().any(|event| event.kind == "turn/end") {
+                break;
+            }
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+
+        let kinds = agent
+            .events()
+            .into_iter()
+            .map(|event| event.kind)
+            .collect::<Vec<_>>();
+        assert!(kinds.iter().any(|kind| kind == "turn/start"), "{kinds:?}");
+        assert!(kinds.iter().any(|kind| kind == "turn/end"), "{kinds:?}");
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn steering_during_a_completing_step_enters_the_same_turn_before_its_next_request() {
+        let agent = bare_agent("composer-steering-same-turn");
+        let calls = Arc::new(AtomicUsize::new(0));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let composer = install_model(
+            agent.clone(),
+            Arc::new(SteeringModel {
+                calls: calls.clone(),
+                requests: requests.clone(),
+            }),
+        );
+        let steering_agent = agent.clone();
+        let steering_sent = Arc::new(AtomicUsize::new(0));
+        let steering_observer = steering_sent.clone();
+        composer.frames().observe(move |frame| {
+            if matches!(frame, AssistantFrame::Chunk { .. })
+                && steering_observer
+                    .compare_exchange(0, 1, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
+            {
+                steering_agent
+                    .steer(UserMessage::new_text("change of plans", "test"))
+                    .unwrap();
+            }
+        });
+
+        agent
+            .followup(UserMessage::new_text("start", "test"))
+            .unwrap();
+        for _ in 0..200 {
+            if calls.load(Ordering::SeqCst) == 2
+                && agent.events().iter().any(|event| event.kind == "turn/end")
+            {
+                break;
+            }
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+
+        let events = agent.events();
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| event.kind == "turn/start")
+                .count(),
+            1,
+            "events: {:?}",
+            events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| event.kind == "step/start")
+                .count(),
+            2
+        );
+        let second_step = events
+            .iter()
+            .filter(|event| event.kind == "step/start")
+            .nth(1)
+            .unwrap();
+        let steering = events
+            .iter()
+            .find(|event| {
+                event.kind == "user/message" && event.data.to_string().contains("change of plans")
+            })
+            .unwrap();
+        assert!(steering.seq.get() > second_step.seq.get());
+        let requests = requests.lock().unwrap();
+        assert_eq!(requests.len(), 2);
+        assert!(!requests[0].contains("change of plans"));
+        assert!(requests[1].contains("change of plans"));
+        assert!(agent.inbox_state().next_step.is_empty());
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn user_cancel_during_a_fast_stream_aborts_before_later_chunks_settle() {
+        let agent = bare_agent("composer-fast-cancel");
+        let calls = Arc::new(AtomicUsize::new(0));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let composer = install_model(agent.clone(), Arc::new(SteeringModel { calls, requests }));
+        let cancelling_agent = agent.clone();
+        let cancelled = Arc::new(AtomicUsize::new(0));
+        let cancel_observer = cancelled.clone();
+        composer.frames().observe(move |frame| {
+            if matches!(frame, AssistantFrame::Chunk { .. })
+                && cancel_observer
+                    .compare_exchange(0, 1, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
+            {
+                cancelling_agent.cancel(CancelCause::User, true).unwrap();
+            }
+        });
+
+        agent
+            .followup(UserMessage::new_text("cancel me", "test"))
+            .unwrap();
+        for _ in 0..200 {
+            if events_turn_end_count(&agent) == 1 {
+                break;
+            }
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+
+        let reason = agent
+            .events()
+            .iter()
+            .find(|event| event.kind == "turn/end")
+            .map(|event| event.data["reason"].clone())
+            .unwrap();
+        assert_eq!(reason["kind"], json!("aborted"), "turn end: {reason}");
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn waking_prompt_after_cancel_replays_at_abort_convergence() {
+        let (agent, composer, calls) = fixture_agent("composer-cancel-replays-wake");
+        let chunk_seen = Arc::new(Notify::new());
+        let chunk_observer = chunk_seen.clone();
+        composer.frames().observe(move |frame| {
+            if matches!(frame, AssistantFrame::Chunk { .. }) {
+                chunk_observer.notify_one();
+            }
+        });
+
+        agent
+            .followup(UserMessage::new_text("active", "test"))
+            .unwrap();
+        chunk_seen.notified().await;
+        agent.cancel(CancelCause::User, true).unwrap();
+        agent
+            .followup(UserMessage::new_text("replacement", "test"))
+            .unwrap();
+        for _ in 0..200 {
+            if calls.load(Ordering::SeqCst) == 2 && events_turn_end_count(&agent) == 2 {
+                break;
+            }
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+
+        let reasons = agent
+            .events()
+            .iter()
+            .filter(|event| event.kind == "turn/end")
+            .map(|event| event.data["reason"].clone())
+            .collect::<Vec<_>>();
+        assert_eq!(reasons.len(), 2);
+        assert_eq!(reasons[0]["kind"], json!("aborted"));
+        assert_eq!(reasons[1]["kind"], json!("completed"));
+        assert!(agent.inbox_state().next_turn.is_empty());
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn queued_followups_run_one_per_turn_in_fifo_order() {
+        let agent = bare_agent("composer-queue-fifo");
+        let calls = Arc::new(AtomicUsize::new(0));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let _composer = install_model(
+            agent.clone(),
+            Arc::new(SteeringModel {
+                calls: calls.clone(),
+                requests: requests.clone(),
+            }),
+        );
+
+        agent
+            .followup(UserMessage::new_text("first queued", "test"))
+            .unwrap();
+        agent
+            .followup(UserMessage::new_text("second queued", "test"))
+            .unwrap();
+        for _ in 0..200 {
+            if calls.load(Ordering::SeqCst) == 2 && events_turn_end_count(&agent) == 2 {
+                break;
+            }
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+
+        let events = agent.events();
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| event.kind == "turn/start")
+                .count(),
+            2
+        );
+        let first_turn_start = events
+            .iter()
+            .position(|event| event.kind == "turn/start")
+            .unwrap();
+        let first_claim = events
+            .iter()
+            .position(|event| {
+                event.kind == "agent/inbox/spliced" && event.data["removedCount"] == 1
+            })
+            .unwrap();
+        assert!(
+            first_turn_start < first_claim,
+            "oracle order is inbox insertion, turn/start, durable claim: {events:?}"
+        );
+        let requests = requests.lock().unwrap();
+        assert_eq!(requests.len(), 2);
+        assert!(requests[0].contains("first queued"));
+        assert!(!requests[0].contains("second queued"));
+        assert!(requests[1].contains("second queued"));
+        assert!(agent.inbox_state().next_turn.is_empty());
+    }
+
+    fn events_turn_end_count(agent: &dsh_core_agent::Agent) -> usize {
+        agent
+            .events()
+            .iter()
+            .filter(|event| event.kind == "turn/end")
+            .count()
+    }
+}

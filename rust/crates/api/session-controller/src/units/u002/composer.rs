@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 use dsh_core::events::MessageRole;
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
+use dsh_core_agent::units::u031b::AgentRuntimeStatus;
 use dsh_core_agent::{Agent, CancelCause, InboxTarget, UserMessage};
 use dsh_core_agent_loop::{
     AgentLoop, AssistantFrame, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
@@ -549,6 +550,22 @@ impl TurnSession for LiveAgentTurnSession {
             });
         }
         Ok(projected)
+    }
+
+    async fn claim_step_input(&self, position: StepPosition) -> Result<Vec<LoopMessage>, Failure> {
+        let target = if position.step == 1 {
+            InboxTarget::NextTurn
+        } else {
+            InboxTarget::NextStep
+        };
+        let claimed = self
+            .agent
+            .claim_inbox(target, position.turn)
+            .map_err(|error| failure("INBOX_CLAIM_FAILED", error.to_string()))?;
+        claimed
+            .iter()
+            .map(|message| loop_message_from_user(message.as_value()))
+            .collect()
     }
 
     fn publish_assistant_frame(&self, frame: AssistantFrame) {
@@ -1105,6 +1122,12 @@ impl AgentTurnComposer {
             driving: AtomicBool::new(false),
             last_error: Mutex::new(None),
         });
+        let weak_driver = Arc::downgrade(&composer.driver);
+        composer.agent.observe_cancel(move |cause| {
+            if let Some(driver) = weak_driver.upgrade() {
+                driver.cancel(cause);
+            }
+        });
         let weak = Arc::downgrade(&composer);
         composer.agent.observe_wake(move || {
             if let Some(composer) = weak.upgrade() {
@@ -1127,6 +1150,17 @@ impl AgentTurnComposer {
 
     pub fn wake(self: &Arc<Self>) {
         if self.driving.swap(true, Ordering::SeqCst) {
+            if self.agent.status() == AgentRuntimeStatus::Idle {
+                let composer = self.clone();
+                tokio::spawn(async move {
+                    while composer.driving.load(Ordering::SeqCst) {
+                        tokio::task::yield_now().await;
+                    }
+                    if composer.agent.inbox_state().has_pending() && !composer.agent.is_disposed() {
+                        composer.wake();
+                    }
+                });
+            }
             return;
         }
         let composer = self.clone();
@@ -1142,9 +1176,6 @@ impl AgentTurnComposer {
         tokio::spawn(async move {
             composer.drive().await;
             composer.driving.store(false, Ordering::SeqCst);
-            if composer.agent.inbox_state().has_pending() && !composer.agent.is_disposed() {
-                composer.wake();
-            }
         });
     }
 
@@ -1155,7 +1186,7 @@ impl AgentTurnComposer {
             }
             let boundary = self.agent.turn_boundary();
             let turn = boundary.last_turn.saturating_add(1);
-            let signal = match self.agent.begin_driver_turn(turn) {
+            let _signal = match self.agent.begin_driver_turn(turn) {
                 Ok(signal) => signal,
                 Err(error) => {
                     *self
@@ -1165,48 +1196,6 @@ impl AgentTurnComposer {
                     return;
                 }
             };
-            let mut claimed = match self.agent.claim_inbox(InboxTarget::NextStep, turn) {
-                Ok(messages) => messages,
-                Err(error) => {
-                    self.agent.end_driver_turn(boundary.last_turn);
-                    *self
-                        .last_error
-                        .lock()
-                        .expect("composer error lock poisoned") = Some(error.to_string());
-                    return;
-                }
-            };
-            match self.agent.claim_inbox(InboxTarget::NextTurn, turn) {
-                Ok(messages) => claimed.extend(messages),
-                Err(error) => {
-                    self.agent.end_driver_turn(boundary.last_turn);
-                    *self
-                        .last_error
-                        .lock()
-                        .expect("composer error lock poisoned") = Some(error.to_string());
-                    return;
-                }
-            }
-            if claimed.is_empty() {
-                self.agent.end_driver_turn(boundary.last_turn);
-                return;
-            }
-            let mut messages = Vec::new();
-            let mut invalid = None;
-            for message in &claimed {
-                match loop_message_from_user(message.as_value()) {
-                    Ok(message) => messages.push(message),
-                    Err(error) => invalid = Some(error),
-                }
-            }
-            if let Some(error) = invalid {
-                self.agent.end_driver_turn(boundary.last_turn);
-                *self
-                    .last_error
-                    .lock()
-                    .expect("composer error lock poisoned") = Some(error.to_string());
-                return;
-            }
             let Some(selection) = self.agent.model_current() else {
                 self.agent.end_driver_turn(boundary.last_turn);
                 *self
@@ -1222,20 +1211,20 @@ impl AgentTurnComposer {
                 reasoning_effort: selection.reasoning_effort,
                 max_tokens: self.agent.options().max_tokens,
             };
-            let driver = self.driver.clone();
-            let cancellation_bridge = tokio::spawn(async move {
-                let cause = signal.cancelled().await;
-                driver.cancel(cause);
-            });
-            let result = self.driver.run_turn(TurnInput { route, messages }).await;
-            cancellation_bridge.abort();
+            let result = self
+                .driver
+                .run_turn(TurnInput {
+                    route,
+                    messages: Vec::new(),
+                })
+                .await;
             let committed_turn = self.agent.turn_boundary().last_turn;
-            self.agent.end_driver_turn(committed_turn);
+            let wake_replayed = self.agent.end_driver_turn(committed_turn);
             match result {
                 Ok(TurnEndReason::Completed | TurnEndReason::MaxTokens) => {}
                 Ok(TurnEndReason::Aborted {
                     reason: CancelCause::User | CancelCause::Parent,
-                }) => {}
+                }) if wake_replayed => {}
                 Ok(TurnEndReason::Aborted { .. }) => return,
                 Ok(TurnEndReason::Error { error }) => {
                     *self

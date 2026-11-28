@@ -28,6 +28,7 @@ enum Observed {
 struct Fixture {
     observed: Mutex<Vec<Observed>>,
     streams: Mutex<VecDeque<ModelStream>>,
+    step_inputs: Mutex<VecDeque<Vec<Message>>>,
     fail_event: Option<&'static str>,
     block_tool: bool,
     tool_started: Notify,
@@ -104,6 +105,15 @@ impl TurnSession for Fixture {
                 _ => None,
             })
             .collect())
+    }
+
+    async fn claim_step_input(&self, _position: StepPosition) -> Result<Vec<Message>, Failure> {
+        Ok(self
+            .step_inputs
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_default())
     }
 
     fn publish_assistant_frame(&self, frame: AssistantFrame) {
@@ -535,5 +545,106 @@ fn max_tokens_omits_tool_calls_and_prunes_aligned_replay_metadata() {
                 if message.blocks == [ContentBlock::Text { text: "answer".into() }]
                 && message.replay_state.as_ref().unwrap().blocks == Some(vec![json!(1)])
         )));
+    });
+}
+
+fn user_text(text: &str) -> Message {
+    Message {
+        role: MessageRole::User,
+        content: json!([{ "type": "text", "text": text }]),
+        id: Some(text.into()),
+        source: Some(json!({ "kind": "user" })),
+        name: None,
+    }
+}
+
+#[test]
+fn steering_claimed_after_a_completing_step_enters_the_same_turn() {
+    run(async {
+        let fixture = Arc::new(Fixture::default());
+        fixture
+            .step_inputs
+            .lock()
+            .unwrap()
+            .push_back(vec![user_text("change of plans")]);
+        fixture.queue([text_delta("first")]);
+        fixture.queue([text_delta("second")]);
+        assert_eq!(
+            fixture.driver().run_turn(input()).await.unwrap(),
+            TurnEndReason::Completed
+        );
+        let observed = fixture.observed.lock().unwrap();
+        let trace = trace(&observed);
+        assert_eq!(
+            trace.iter().filter(|kind| **kind == "turn/start").count(),
+            1
+        );
+        assert_eq!(
+            trace.iter().filter(|kind| **kind == "step/start").count(),
+            2
+        );
+        let second_step = trace.iter().position(|kind| *kind == "step/end").unwrap() + 2;
+        assert_eq!(trace[second_step], "step/start");
+        assert_eq!(trace[second_step + 1], "user/message");
+        let requests = observed
+            .iter()
+            .filter_map(|entry| match entry {
+                Observed::ModelRequest(messages) => Some(messages),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(requests.len(), 2);
+        assert!(
+            requests[1]
+                .iter()
+                .any(|message| message.message.id.as_deref() == Some("change of plans")),
+            "second request did not include steering: {:?}",
+            requests[1]
+                .iter()
+                .map(|message| message.message.id.clone())
+                .collect::<Vec<_>>()
+        );
+    });
+}
+
+#[test]
+fn max_tokens_stays_sticky_when_steering_continues_the_turn() {
+    run(async {
+        let fixture = Arc::new(Fixture::default());
+        fixture
+            .step_inputs
+            .lock()
+            .unwrap()
+            .push_back(vec![user_text("continue after truncation")]);
+        fixture.queue([StreamChunk::Finish {
+            reason: FinishReason::MaxTokens,
+            replay_state: None,
+        }]);
+        fixture.queue([
+            text_delta("completed"),
+            StreamChunk::Finish {
+                reason: FinishReason::Stop,
+                replay_state: None,
+            },
+        ]);
+        assert_eq!(
+            fixture.driver().run_turn(input()).await.unwrap(),
+            TurnEndReason::MaxTokens
+        );
+        let observed = fixture.observed.lock().unwrap();
+        assert_eq!(
+            observed
+                .iter()
+                .filter(|entry| matches!(entry, Observed::ModelRequest(_)))
+                .count(),
+            2
+        );
+        assert!(matches!(
+            observed.last(),
+            Some(Observed::Event(TurnEvent::TurnEnd {
+                reason: TurnEndReason::MaxTokens,
+                ..
+            }))
+        ));
     });
 }

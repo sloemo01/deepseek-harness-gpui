@@ -354,6 +354,7 @@ struct AgentInner {
     inbox_publishing: Mutex<bool>,
     status_observers: Mutex<Vec<Box<dyn Fn(AgentRuntimeStatus) + Send + Sync>>>,
     wake_observers: Mutex<Vec<Box<dyn Fn() + Send + Sync>>>,
+    cancel_observers: Mutex<Vec<Box<dyn Fn(CancelCause) + Send + Sync>>>,
     inbox_observers: Mutex<Vec<Box<dyn Fn(InboxNotification) + Send + Sync>>>,
     idle_watch: watch::Sender<bool>,
     disposed: Mutex<bool>,
@@ -419,6 +420,7 @@ impl Agent {
                 inbox_publishing: Mutex::new(false),
                 status_observers: Mutex::new(Vec::new()),
                 wake_observers: Mutex::new(Vec::new()),
+                cancel_observers: Mutex::new(Vec::new()),
                 inbox_observers: Mutex::new(Vec::new()),
                 idle_watch,
                 disposed: Mutex::new(false),
@@ -624,6 +626,16 @@ impl Agent {
             .push(Box::new(observer));
     }
 
+    /// Subscribe to newly accepted cancellation causes. Observers run
+    /// synchronously after the phase signal settles and must return promptly.
+    pub fn observe_cancel(&self, observer: impl Fn(CancelCause) + Send + Sync + 'static) {
+        self.inner
+            .cancel_observers
+            .lock()
+            .expect("cancel observer lock poisoned")
+            .push(Box::new(observer));
+    }
+
     /// Subscribe to inbox lifecycle notifications.
     pub fn observe_inbox(&self, observer: impl Fn(InboxNotification) + Send + Sync + 'static) {
         self.inner
@@ -645,7 +657,7 @@ impl Agent {
         removed_count: usize,
         inserted: Vec<UserMessage>,
     ) -> Result<Vec<UserMessage>, AgentError> {
-        self.splice_inbox_inner(target, start, removed_count, inserted, false)
+        self.splice_inbox_inner(target, start, removed_count, inserted, true)
     }
 
     fn splice_inbox_inner(
@@ -654,7 +666,7 @@ impl Agent {
         start: usize,
         removed_count: usize,
         inserted: Vec<UserMessage>,
-        outcome_canceled: bool,
+        discard_removed: bool,
     ) -> Result<Vec<UserMessage>, AgentError> {
         // Reentrancy guard: session append publishes synchronously, and an
         // observer re-entering this method must fail rather than deadlock,
@@ -673,7 +685,7 @@ impl Agent {
             *publishing = true;
         }
         let result =
-            self.splice_inbox_guarded(target, start, removed_count, inserted, outcome_canceled);
+            self.splice_inbox_guarded(target, start, removed_count, inserted, discard_removed);
         *self
             .inner
             .inbox_publishing
@@ -688,7 +700,7 @@ impl Agent {
         start: usize,
         removed_count: usize,
         inserted: Vec<UserMessage>,
-        outcome_canceled: bool,
+        discard_removed: bool,
     ) -> Result<Vec<UserMessage>, AgentError> {
         let mut inbox = self.inner.inbox.lock().expect("agent inbox lock poisoned");
         // Validate against a clone so a failed commit leaves the live fold
@@ -697,6 +709,7 @@ impl Agent {
         let removed = staged
             .splice(target, start, removed_count, inserted.clone())
             .map_err(AgentError::InvalidSplice)?;
+        let outcome_canceled = discard_removed && !removed.is_empty();
         let splice = InboxSplice {
             target,
             start,
@@ -714,19 +727,16 @@ impl Agent {
         })?;
         *inbox = staged;
         drop(inbox);
-        let notifications: Vec<InboxNotification> = if outcome_canceled {
+        let mut notifications: Vec<InboxNotification> = if outcome_canceled {
             removed
                 .iter()
                 .cloned()
                 .map(InboxNotification::Discarded)
                 .collect()
         } else {
-            inserted
-                .iter()
-                .cloned()
-                .map(InboxNotification::Inserted)
-                .collect()
+            Vec::new()
         };
+        notifications.extend(inserted.iter().cloned().map(InboxNotification::Inserted));
         self.emit_inbox(notifications);
         Ok(removed)
     }
@@ -805,15 +815,22 @@ impl Agent {
         let mut claimed = Vec::new();
         let next_step_len = self.inbox_state().next_step.len();
         if next_step_len != 0 {
-            claimed.extend(self.splice_inbox(
+            claimed.extend(self.splice_inbox_inner(
                 InboxTarget::NextStep,
                 0,
                 next_step_len,
                 Vec::new(),
+                false,
             )?);
         }
         if target == InboxTarget::NextTurn && !self.inbox_state().next_turn.is_empty() {
-            claimed.extend(self.splice_inbox(InboxTarget::NextTurn, 0, 1, Vec::new())?);
+            claimed.extend(self.splice_inbox_inner(
+                InboxTarget::NextTurn,
+                0,
+                1,
+                Vec::new(),
+                false,
+            )?);
         }
         self.emit_inbox(
             claimed
@@ -852,11 +869,32 @@ impl Agent {
         };
         self.inbox_append(resolved, message)?;
         if wakeup {
-            if waking_after_abort {
+            {
                 let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
                 match &mut guard.phase {
-                    Phase::Maintenance { wake_requested, .. }
-                    | Phase::Running { wake_requested, .. } => *wake_requested = true,
+                    // Maintenance cannot claim input while it runs, so every
+                    // non-disposed wake is latched for convergence.
+                    Phase::Maintenance {
+                        wake_requested,
+                        cancel,
+                        ..
+                    } => {
+                        if cancel.cause() != Some(CancelCause::Disposed) {
+                            *wake_requested = true;
+                        }
+                    }
+                    // A live driver claims queued work itself. Only a wake
+                    // reclassified behind an already-aborted, non-disposed turn
+                    // needs replay at convergence.
+                    Phase::Running {
+                        wake_requested,
+                        cancel,
+                        ..
+                    } => {
+                        if waking_after_abort && cancel.cause() != Some(CancelCause::Disposed) {
+                            *wake_requested = true;
+                        }
+                    }
                     Phase::Idle { .. } => {}
                 }
             }
@@ -906,23 +944,38 @@ impl Agent {
         if !keep_inbox {
             result = self.clear_inbox();
         }
-        let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
-        match &mut guard.phase {
-            Phase::Idle { .. } => {}
-            Phase::Maintenance {
-                cancel,
-                wake_requested,
-                ..
-            }
-            | Phase::Running {
-                cancel,
-                wake_requested,
-                ..
-            } => {
-                if !keep_inbox {
-                    *wake_requested = false;
+        let mut newly_cancelled = None;
+        {
+            let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+            match &mut guard.phase {
+                Phase::Idle { .. } => {}
+                Phase::Maintenance {
+                    cancel,
+                    wake_requested,
+                    ..
                 }
-                cancel.cancel(cause);
+                | Phase::Running {
+                    cancel,
+                    wake_requested,
+                    ..
+                } => {
+                    if !keep_inbox {
+                        *wake_requested = false;
+                    }
+                    if cancel.cancel(cause.clone()) {
+                        newly_cancelled = Some(cause);
+                    }
+                }
+            }
+        }
+        if let Some(cause) = newly_cancelled {
+            let guard = self
+                .inner
+                .cancel_observers
+                .lock()
+                .expect("cancel observer lock poisoned");
+            for observer in guard.iter() {
+                observer(cause.clone());
             }
         }
         result
@@ -934,18 +987,7 @@ impl Agent {
         let _ = receiver.wait_for(|idle| *idle).await;
     }
 
-    /// Run one non-turn maintenance task from the true idle phase. The task
-    /// starts on the current tokio runtime after claiming that phase; later
-    /// waking input stays in the inbox until the task settles, and public
-    /// status stays `idle`. The task receives a signal aborted by `cancel`.
-    pub async fn run_maintenance<T, F, Fut>(&self, task: F) -> Result<T, AgentError>
-    where
-        F: FnOnce(Cancellation) -> Fut + Send + 'static,
-        Fut: std::future::Future<Output = T> + Send + 'static,
-        T: Send + 'static,
-    {
-        let runtime = dsh_prelude::tokio::runtime::Handle::try_current()
-            .map_err(|_| AgentError::NoRuntime)?;
+    fn claim_maintenance(&self) -> Result<Cancellation, AgentError> {
         let (cancel, signal) = CancelSource::new();
         {
             let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
@@ -966,11 +1008,10 @@ impl Agent {
             };
         }
         self.inner.idle_watch.send_replace(false);
-        let inner = self.inner.clone();
-        let join = runtime.spawn(async move { task(signal).await });
-        let outcome = join.await;
-        // Settlement: restore the idle phase, then re-wake when input arrived
-        // during a non-disposed cancellation or while the task ran.
+        Ok(signal)
+    }
+
+    fn settle_maintenance(inner: &AgentInner) {
         let (wake, has_pending) = {
             let mut guard = inner.phase.lock().expect("agent phase lock poisoned");
             let (wake_requested, last_turn) = match &guard.phase {
@@ -1003,6 +1044,39 @@ impl Agent {
                 observer();
             }
         }
+    }
+
+    /// Run one synchronous non-turn mutation from the true idle phase. This is
+    /// the admission shape used for queued continuation mutations: the phase
+    /// exclusion and wake latch are identical to asynchronous maintenance,
+    /// without requiring the borrowed mutation to be `'static`.
+    pub fn run_maintenance_sync<T>(
+        &self,
+        task: impl FnOnce(Cancellation) -> T,
+    ) -> Result<T, AgentError> {
+        let signal = self.claim_maintenance()?;
+        let output = task(signal);
+        Self::settle_maintenance(&self.inner);
+        Ok(output)
+    }
+
+    /// Run one non-turn maintenance task from the true idle phase. The task
+    /// starts on the current tokio runtime after claiming that phase; later
+    /// waking input stays in the inbox until the task settles, and public
+    /// status stays `idle`. The task receives a signal aborted by `cancel`.
+    pub async fn run_maintenance<T, F, Fut>(&self, task: F) -> Result<T, AgentError>
+    where
+        F: FnOnce(Cancellation) -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = T> + Send + 'static,
+        T: Send + 'static,
+    {
+        let runtime = dsh_prelude::tokio::runtime::Handle::try_current()
+            .map_err(|_| AgentError::NoRuntime)?;
+        let signal = self.claim_maintenance()?;
+        let inner = self.inner.clone();
+        let join = runtime.spawn(async move { task(signal).await });
+        let outcome = join.await;
+        Self::settle_maintenance(&inner);
         outcome.map_err(|_| AgentError::Session("maintenance task worker stopped".into()))
     }
 
@@ -1030,8 +1104,9 @@ impl Agent {
     }
 
     /// Release a running phase back to idle after the driver retires.
-    /// `last_turn` is the last committed turn number.
-    pub fn end_driver_turn(&self, last_turn: u64) {
+    /// `last_turn` is the last committed turn number. Returns whether a wake
+    /// latched behind an aborted activity was replayed; disposal never replays.
+    pub fn end_driver_turn(&self, last_turn: u64) -> bool {
         let wake_requested = {
             let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
             let requested = match &guard.phase {
@@ -1043,9 +1118,11 @@ impl Agent {
         };
         self.inner.idle_watch.send_replace(true);
         self.publish_status();
-        if wake_requested && self.inbox_state().has_pending() {
+        let replayed = wake_requested && !self.is_disposed() && self.inbox_state().has_pending();
+        if replayed {
             self.emit_wake();
         }
+        replayed
     }
 
     fn publish_status(&self) {
@@ -1377,6 +1454,42 @@ mod tests {
     }
 
     #[test]
+    fn public_replacement_splice_marks_removal_canceled_and_notifies_both_edges() {
+        let agent = compose("s-4b");
+        let notifications = Arc::new(Mutex::new(Vec::new()));
+        let sink = notifications.clone();
+        agent.observe_inbox(move |notification| {
+            sink.lock().unwrap().push(match notification {
+                InboxNotification::Inserted(message) => ("inserted", message.id().to_owned()),
+                InboxNotification::Discarded(message) => ("discarded", message.id().to_owned()),
+                InboxNotification::Claimed { message, .. } => ("claimed", message.id().to_owned()),
+            });
+        });
+        let original = UserMessage::new_text("before", "user");
+        let id = original.id().to_owned();
+        agent.inbox_append(InboxTarget::NextTurn, original).unwrap();
+        let mut replacement = UserMessage::new_text("after", "user").into_value();
+        replacement.as_object_mut().unwrap()["id"] = json!(id);
+        let replacement = UserMessage::from_value(replacement).unwrap();
+        agent
+            .splice_inbox(InboxTarget::NextTurn, 0, 1, vec![replacement])
+            .unwrap();
+
+        let events = agent.events();
+        let splice = events.last().unwrap();
+        assert_eq!(splice.data["removedCount"], 1);
+        assert_eq!(splice.data["outcome"], "canceled");
+        assert_eq!(
+            notifications.lock().unwrap().as_slice(),
+            [
+                ("inserted", id.clone()),
+                ("discarded", id.clone()),
+                ("inserted", id)
+            ]
+        );
+    }
+
+    #[test]
     fn cold_activation_reconstructs_pending_inbox_from_the_log() {
         let session = session("s-5");
         let warm = Agent::compose(session.clone(), AgentOptions::default()).unwrap();
@@ -1590,6 +1703,16 @@ mod tests {
         assert_eq!(result.unwrap(), true);
         assert_eq!(signal_seen.load(Ordering::SeqCst), 1);
         assert_eq!(agent.status(), AgentRuntimeStatus::Idle);
+    }
+
+    #[test]
+    fn synchronous_maintenance_is_rejected_while_a_driver_turn_is_active() {
+        let agent = compose("s-16b");
+        agent.begin_driver_turn(1).unwrap();
+        let err = agent.run_maintenance_sync(|_| ()).unwrap_err();
+        assert!(matches!(err, AgentError::Busy(_)));
+        agent.end_driver_turn(1);
+        assert!(agent.run_maintenance_sync(|_| "admitted").is_ok());
     }
 
     #[dsh_prelude::tokio::test]

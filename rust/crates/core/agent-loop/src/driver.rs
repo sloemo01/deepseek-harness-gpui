@@ -61,6 +61,7 @@ struct Driver<'a> {
     route: ModelRoute,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum StepOutcome {
     Complete,
     Continue,
@@ -73,12 +74,19 @@ impl Driver<'_> {
         turn: u64,
         messages: Vec<Message>,
     ) -> Result<TurnEndReason, TurnError> {
-        if messages.is_empty() {
-            return Ok(TurnEndReason::Completed);
-        }
-
         let mut messages = messages;
         let mut position = StepPosition { turn, step: 1 };
+        if messages.is_empty() {
+            messages = self
+                .services
+                .session
+                .claim_step_input(position)
+                .await
+                .map_err(|failure| work(position, WorkStage::StepAdmission, failure))?;
+            if messages.is_empty() {
+                return Ok(TurnEndReason::Completed);
+            }
+        }
         if messages.iter().any(|message| {
             !matches!(
                 message.role,
@@ -91,6 +99,7 @@ impl Driver<'_> {
                 Failure::new("INVALID_INPUT_ROLE", "invalid message role in turn input"),
             ));
         }
+        let mut turn_end = None;
         while self.signal.cause().is_none() {
             let tools = self
                 .services
@@ -105,19 +114,35 @@ impl Driver<'_> {
                 .dispose()
                 .await
                 .map_err(|failure| work(position, WorkStage::ToolDisposal, failure));
-            match combine(result, disposal)? {
-                StepOutcome::Complete => return Ok(TurnEndReason::Completed),
-                StepOutcome::MaxTokens => return Ok(TurnEndReason::MaxTokens),
-                StepOutcome::Continue => {
-                    if position.step == MAX_SAFE_INTEGER {
-                        return Err(work(
-                            position,
-                            WorkStage::StepAdmission,
-                            Failure::new("STEP_LIMIT", "the next step exceeds the session limit"),
-                        ));
+            let outcome = combine(result, disposal)?;
+            if self.signal.cause().is_some() {
+                return Ok(TurnEndReason::Completed);
+            }
+            match outcome {
+                StepOutcome::Complete => {
+                    if turn_end.as_ref() != Some(&TurnEndReason::MaxTokens) {
+                        turn_end = Some(TurnEndReason::Completed);
                     }
-                    position.step += 1;
                 }
+                StepOutcome::MaxTokens => turn_end = Some(TurnEndReason::MaxTokens),
+                StepOutcome::Continue => {}
+            }
+            if position.step == MAX_SAFE_INTEGER {
+                return Err(work(
+                    position,
+                    WorkStage::StepAdmission,
+                    Failure::new("STEP_LIMIT", "the next step exceeds the session limit"),
+                ));
+            }
+            position.step += 1;
+            messages = self
+                .services
+                .session
+                .claim_step_input(position)
+                .await
+                .map_err(|failure| work(position, WorkStage::StepAdmission, failure))?;
+            if outcome != StepOutcome::Continue && messages.is_empty() {
+                return Ok(turn_end.unwrap_or(TurnEndReason::Completed));
             }
         }
         Ok(TurnEndReason::Completed)

@@ -440,6 +440,14 @@ pub trait TurnSession: Send + Sync {
     async fn current_header(&self) -> Result<Option<RequestHeader>, Failure>;
     async fn model_messages(&self) -> Result<Vec<ModelMessage>, Failure>;
 
+    /// Claims step-boundary input for `position`. Session-backed implementations
+    /// remove the input from their durable inbox; drivers without an inbox use
+    /// the empty default. The driver commits returned messages after opening
+    /// the step, preserving the oracle's transcript order.
+    async fn claim_step_input(&self, _position: StepPosition) -> Result<Vec<Message>, Failure> {
+        Ok(Vec::new())
+    }
+
     /// Ordered transient notification. The observer must return promptly and without panicking.
     fn publish_assistant_frame(&self, frame: AssistantFrame);
 

@@ -207,7 +207,14 @@ impl CommandAgentFacade for LiveAgentFacade {
             crate::units::u002::wire::SessionPromptValue,
         >,
     ) -> crate::units::u002::error::RemoteResult<crate::units::u002::wire::SessionPromptValue> {
-        operation()
+        match self.agent.run_maintenance_sync(|_| operation()) {
+            Ok(result) => result,
+            Err(error) => Err(RemoteError::new(
+                "session/agent-busy",
+                "generation continuation was not accepted",
+                json!({ "reason": error.to_string() }),
+            )),
+        }
     }
 
     fn followup(&self, message: Value) -> Result<(), String> {
