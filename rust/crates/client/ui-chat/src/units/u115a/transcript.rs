@@ -4,8 +4,9 @@
 //! markdown, step-process groups (consecutive tool/context work between
 //! assistant prose), retry/max-token notices, and turn errors.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::rc::Rc;
+use std::sync::{LazyLock, Mutex};
 
 use dsh_client_ui_conversation::units::u117a::assembler::ConversationSnapshot;
 use dsh_client_ui_conversation::units::u117a::records::{
@@ -20,7 +21,7 @@ use dsh_client_ui_tool::units::u127a::{
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{App, Window};
 use dsh_ui_prelude::locale::Catalog;
-use dsh_ui_prelude::{ActiveTheme, Locale, div, gpui, px};
+use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, gpui, icon, px};
 
 use crate::browser::{
     BrowserAssistantBlock, BrowserSurfaceRow, BrowserToolCall, BrowserTranscriptRow,
@@ -28,17 +29,20 @@ use crate::browser::{
 };
 
 use super::compaction_preview::{CompactionInteractionState, render_compaction_item};
-use super::format::RunDurationPart;
+use super::format::{RunDurationPart, reasoning_text};
 use super::l10n::t;
 use super::locale::t as locale_t;
-use super::markdown_view::markdown_document;
+use super::markdown_view::{MarkdownLinkHandler, markdown_document};
 use super::model::{
-    AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode, TurnTailChatData,
+    AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode,
+    TurnEndReason as ChatTurnEndReason, TurnProcessChatData, TurnStatus as ChatTurnStatus,
+    TurnTailChatData,
 };
 use super::process::{process_title, running_title, summarize};
 use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
+use crate::units::u126a::commands::UiAction;
 use crate::units::u126a::running::render_running_status;
 
 /// Shell-owned interaction state for one rendered turn-tail footer row. The
@@ -67,7 +71,9 @@ pub enum Row {
     },
     Reasoning {
         seq: u64,
+        key: String,
         text: String,
+        streaming: bool,
     },
     Process {
         seq: u64,
@@ -111,6 +117,11 @@ pub enum Row {
         seq: u64,
         text: String,
     },
+    /// Turn-scoped process disclosure footer/control.
+    TurnProcess {
+        seq: u64,
+        row: Box<crate::browser::BrowserTurnRow>,
+    },
     /// Live or held running-turn tail indicator.
     RunningStatus {
         start_time_ms: Option<i64>,
@@ -144,7 +155,8 @@ impl Row {
             | Self::Notice { seq, .. }
             | Self::Error { seq, .. }
             | Self::TurnStatus { seq, .. }
-            | Self::TurnTail { seq, .. } => *seq,
+            | Self::TurnTail { seq, .. }
+            | Self::TurnProcess { seq, .. } => *seq,
             Self::RunningStatus { .. } => u64::MAX,
         }
     }
@@ -215,11 +227,13 @@ impl<'a> Group<'a> {
 }
 
 fn push_blocks(rows: &mut Vec<Row>, seq: u64, blocks: &[AssistantBlock], streaming: bool) {
-    for b in blocks {
+    for (block_index, b) in blocks.iter().enumerate() {
         match b {
             AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
                 seq,
+                key: format!("legacy:{seq}:{block_index}"),
                 text: r.clone(),
+                streaming,
             }),
             AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
                 seq,
@@ -496,7 +510,7 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
         BrowserTranscriptRow::Assistant(row) => {
             let metadata = assistant_metadata(row);
             let mut visible_text = false;
-            for block in &row.blocks {
+            for (block_index, block) in row.blocks.iter().enumerate() {
                 match block {
                     BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
                         visible_text = true;
@@ -510,7 +524,9 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                     BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
                         out(Row::Reasoning {
                             seq: browser_seq(row.anchor_seq),
+                            key: format!("{}:{block_index}", row.key),
                             text: text.clone(),
+                            streaming: row.status == "running",
                         });
                     }
                     _ => {}
@@ -526,12 +542,9 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
             }
         }
         BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
-        BrowserTranscriptRow::Turn(row) => out(Row::Notice {
+        BrowserTranscriptRow::Turn(row) => out(Row::TurnProcess {
             seq: browser_seq(row.anchor_seq),
-            text: format!(
-                "Turn {} · {} · {} tools · {} messages",
-                row.turn, row.status, row.tool_call_count, row.message_count
-            ),
+            row: Box::new(row.clone()),
         }),
         BrowserTranscriptRow::Surface(row) => {
             let seq = browser_seq(row.seq);
@@ -779,7 +792,10 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
                 }
             }
         }
-        Row::Process { .. } | Row::RunningStatus { .. } | Row::TurnStatus { .. } => {}
+        Row::Process { .. }
+        | Row::TurnProcess { .. }
+        | Row::RunningStatus { .. }
+        | Row::TurnStatus { .. } => {}
     }
 }
 
@@ -904,7 +920,7 @@ pub fn row_resident_bytes(row: &Row) -> usize {
             body,
             ..
         } => title.len() + summary.len() + body.as_ref().map_or(0, String::len),
-        Row::RunningStatus { .. } => 0,
+        Row::RunningStatus { .. } | Row::TurnProcess { .. } => 0,
         Row::TurnStatus {
             label, duration, ..
         } => label.len() + duration.iter().map(|part| part.text.len()).sum::<usize>(),
@@ -940,6 +956,231 @@ pub struct CompactionRowBinding {
     pub available: bool,
     pub interaction: CompactionInteractionState,
     pub open: RowCallback,
+}
+
+/// Compatibility disclosure store for the legacy browser-row adapter.
+///
+/// The GPUI shell currently renders rows through a pure list callback and does
+/// not yet pass the Chat store into this adapter. Keep expansion state bounded
+/// here so rows remain interactive; keys are stable row/call identities and the
+/// store is an adapter seam rather than transcript data.
+#[derive(Default)]
+struct LegacyRowDisclosures {
+    open: HashSet<String>,
+    order: VecDeque<String>,
+}
+
+static LEGACY_ROW_DISCLOSURES: LazyLock<Mutex<LegacyRowDisclosures>> =
+    LazyLock::new(|| Mutex::new(LegacyRowDisclosures::default()));
+
+fn legacy_disclosures() -> std::sync::MutexGuard<'static, LegacyRowDisclosures> {
+    LEGACY_ROW_DISCLOSURES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn legacy_row_open(key: &str) -> bool {
+    legacy_disclosures().open.contains(key)
+}
+
+fn toggle_legacy_row(key: String, window: &mut Window) {
+    let mut disclosures = legacy_disclosures();
+    if !disclosures.open.insert(key.clone()) {
+        disclosures.open.remove(&key);
+        disclosures.order.retain(|candidate| candidate != &key);
+    } else {
+        disclosures.order.push_back(key);
+        while disclosures.order.len() > 512 {
+            if let Some(oldest) = disclosures.order.pop_front() {
+                disclosures.open.remove(&oldest);
+            }
+        }
+    }
+    drop(disclosures);
+    window.refresh();
+}
+
+fn transcript_link_handler() -> MarkdownLinkHandler {
+    Rc::new(|destination, _window, cx| cx.open_url(&destination))
+}
+
+fn legacy_session_cwd() -> Option<String> {
+    std::env::current_dir()
+        .ok()
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
+fn legacy_home() -> Option<String> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(std::path::PathBuf::from)
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
+fn file_url(path: &str) -> String {
+    let mut encoded = String::from("file://");
+    for byte in path.as_bytes() {
+        match *byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(*byte as char)
+            }
+            other => encoded.push_str(&format!("%{other:02X}")),
+        }
+    }
+    encoded
+}
+
+fn legacy_tool_actions(key: &str) -> ToolRowActions {
+    let toggle_key = key.to_owned();
+    let cwd = legacy_session_cwd();
+    ToolRowActions {
+        toggle: Some(Rc::new(move |window, _cx| {
+            toggle_legacy_row(toggle_key.clone(), window)
+        })),
+        open_file: Some(Rc::new(move |path, _line, _window, cx| {
+            let resolved =
+                dsh_client_ui_tool::units::u127a::resolve_workspace_path(cwd.as_deref(), &path);
+            cx.open_url(&file_url(&resolved));
+        })),
+        inspect: None,
+        open_url: Some(Rc::new(move |url, _window, cx| cx.open_url(&url))),
+        panel: None,
+    }
+}
+
+fn first_line(text: &str) -> String {
+    text.split_once('\n')
+        .map(|(first, _)| first)
+        .unwrap_or(text)
+        .to_owned()
+}
+
+/// Oracle `latestCompletedParagraphFirstLine`: streaming previews advance only
+/// when a paragraph's first line completes; settled rows use the first line.
+fn reasoning_summary(text: &str, running: bool) -> String {
+    if !running {
+        return first_line(text).replace("**", "");
+    }
+    let mut summary = String::new();
+    let mut paragraph_start = 0usize;
+    let bytes = text.as_bytes();
+    while paragraph_start <= text.len() {
+        let mut separator_end = text.len();
+        let mut paragraph_end = text.len();
+        let mut scan = paragraph_start;
+        while scan + 1 < text.len() {
+            if bytes[scan] == b'\n' {
+                let mut end = scan + 1;
+                while end < text.len() && matches!(bytes[end], b'\t' | b' ' | b'\r' | b'\n') {
+                    end += 1;
+                }
+                if end > scan + 1 && bytes[end - 1] == b'\n' {
+                    paragraph_end = scan;
+                    separator_end = end;
+                    break;
+                }
+            }
+            scan += 1;
+        }
+        let paragraph = &text[paragraph_start..paragraph_end];
+        if let Some(line) = paragraph
+            .lines()
+            .next()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+        {
+            summary = line.to_owned();
+        }
+        if separator_end == text.len() {
+            break;
+        }
+        paragraph_start = separator_end;
+    }
+    summary.replace("**", "")
+}
+
+fn render_legacy_reasoning_row(
+    key: &str,
+    text: &str,
+    streaming: bool,
+    cx: &App,
+) -> gpui::AnyElement {
+    let prepared = reasoning_text(text);
+    if prepared != text && prepared.trim().is_empty() {
+        return div().into_any_element();
+    }
+    let p = cx.theme().palette;
+    let open = legacy_row_open(key);
+    let summary = reasoning_summary(prepared, streaming);
+    let show_preview = !open && !summary.is_empty() && true;
+    let locale = render_locale(cx);
+    let links = transcript_link_handler();
+    let mut header = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(6.0))
+        .h(px(24.0))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(if streaming {
+            p.alias_label_deep_diving
+        } else {
+            p.alias_label_secondary
+        })
+        .child(icon("think-outline").size(14.0))
+        .child(locale_t(locale, "message.think"));
+    if show_preview {
+        header = header.child(
+            div()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_color(p.alias_label_tertiary)
+                .child(summary),
+        );
+    }
+    header = header.child(
+        div().ml_auto().text_color(p.alias_label_tertiary).child(
+            icon(if open {
+                "chevron-up-outline"
+            } else {
+                "chevron-down-outline"
+            })
+            .size(14.0),
+        ),
+    );
+    let mut body = div().flex().flex_col().gap(px(4.0)).child(header);
+    if open {
+        body = body.child(
+            div()
+                .pl(px(20.0))
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .text_color(p.alias_label_secondary)
+                .child(markdown_document(prepared, Some(&links), cx)),
+        );
+    }
+    let key_click = key.to_owned();
+    let key_key = key.to_owned();
+    div()
+        .id(dsh_ui_prelude::gpui::ElementId::Name(
+            format!("legacy-reasoning-{key}").into(),
+        ))
+        .focusable()
+        .tab_index(0)
+        .focus_ring(cx)
+        .cursor_pointer()
+        .on_click(move |_, window, _cx| toggle_legacy_row(key_click.clone(), window))
+        .on_key_down(move |event, window, cx| {
+            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                cx.stop_propagation();
+                toggle_legacy_row(key_key.clone(), window);
+            }
+        })
+        .child(body)
+        .into_any_element()
 }
 
 fn render_locale(cx: &App) -> Locale {
@@ -1222,11 +1463,87 @@ fn browser_native_tool_block(call: &BrowserToolCall) -> NativeToolCallBlock {
 
 /// Render one row with the chat column geometry (16px gaps, 12px bubble padding).
 /// Interactive turn tails require the shell-owned interaction state.
-pub fn render_row(
-    row: &Row,
-    interaction: Option<&TurnTailInteraction>,
+pub fn browser_turn_end_reason(row: &crate::browser::BrowserTurnRow) -> Option<ChatTurnEndReason> {
+    match row
+        .end_reason
+        .as_ref()
+        .and_then(|reason| reason.get("kind"))
+        .and_then(serde_json::Value::as_str)
+    {
+        Some("aborted") => Some(ChatTurnEndReason::Aborted),
+        Some("interrupted") => Some(ChatTurnEndReason::Interrupted),
+        Some("error") => Some(ChatTurnEndReason::Error),
+        Some("max-tokens" | "maxTokens") => Some(ChatTurnEndReason::MaxTokens),
+        Some("completed") => Some(ChatTurnEndReason::Completed),
+        _ => None,
+    }
+}
+
+fn render_browser_turn_process_row(
+    row: &crate::browser::BrowserTurnRow,
     cx: &App,
 ) -> gpui::AnyElement {
+    let turn_status = match row.status.as_str() {
+        "closed" => Some(ChatTurnStatus::Closed),
+        "open" => Some(ChatTurnStatus::Open),
+        _ => None,
+    };
+    let end_reason = browser_turn_end_reason(row);
+    let data = TurnProcessChatData {
+        turn: row.turn,
+        control_anchor_seq: row.control_anchor_seq.round().max(0.0) as u64,
+        process_start_seq: row.process_start_seq.round().max(0.0) as u64,
+        answer_anchor_seq: row.answer_anchor_seq.map(|seq| seq.round().max(0.0) as u64),
+        answer_step: row.answer_step,
+        inline_reasoning: row.inline_reasoning,
+        message_count: row.message_count,
+        tool_call_count: row.tool_call_count,
+        subagent_count: row.subagent_count,
+        turn_status,
+        end_reason,
+        start_time_ms: row.start_time.map(|time| time.round() as i64),
+        end_time_ms: row.end_time.map(|time| time.round() as i64),
+    };
+    let always_open = turn_status == Some(ChatTurnStatus::Open)
+        || matches!(
+            end_reason,
+            Some(
+                ChatTurnEndReason::Aborted
+                    | ChatTurnEndReason::Interrupted
+                    | ChatTurnEndReason::Error
+            )
+        );
+    let has_content = row.inline_reasoning
+        || row.message_count > 0
+        || row.tool_call_count > 0
+        || row.subagent_count > 0;
+    let input = crate::units::u126a::turn_process_view::TurnProcessPresentation {
+        data: &data,
+        turn_status,
+        end_reason,
+        start_time_ms: data.start_time_ms,
+        end_time_ms: data.end_time_ms,
+        foldable: true,
+        has_content,
+        always_open,
+    };
+    let disclosure_key = format!("turn-process:{}", row.key);
+    let open = always_open || legacy_row_open(&disclosure_key);
+    let toggle_key = disclosure_key.clone();
+    let toggle: UiAction = Rc::new(move |window, _cx| {
+        toggle_legacy_row(toggle_key.clone(), window);
+    });
+    let locale = render_locale(cx);
+    crate::units::u126a::turn_process_view::render_turn_process_footer(
+        &input,
+        open,
+        Some(toggle),
+        locale,
+        cx,
+    )
+}
+
+fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) -> gpui::AnyElement {
     let c = cx.theme().palette;
     match row {
         Row::TurnTail { data, .. } => {
@@ -1273,7 +1590,11 @@ pub fn render_row(
             .flex_col()
             .gap(px(4.))
             .text_color(c.alias_label_primary)
-            .child(markdown_document(text, None, cx))
+            .child(markdown_document(
+                text,
+                Some(&transcript_link_handler()),
+                cx,
+            ))
             .children(metadata.iter().map(|metadata| {
                 div()
                     .text_size(px(11.))
@@ -1281,11 +1602,13 @@ pub fn render_row(
                     .child(metadata.clone())
             }))
             .into_any_element(),
-        Row::Reasoning { text, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
-            .child(text.clone())
-            .into_any_element(),
+        Row::Reasoning {
+            key,
+            text,
+            streaming,
+            ..
+        } => render_legacy_reasoning_row(key, text, *streaming, cx),
+        Row::TurnProcess { row: turn, .. } => render_browser_turn_process_row(turn, cx),
         Row::Process { title, running, .. } => div()
             .text_size(px(13.))
             .text_color(c.alias_label_secondary)
@@ -1304,9 +1627,19 @@ pub fn render_row(
                 catalog.text_with("conversation", key, &refs)
             };
             let block = browser_native_tool_block(call);
-            let model =
-                assemble_tool_row(&block, name, None, None, locale.code(), false, &translate);
-            let actions = ToolRowActions::default();
+            let disclosure_key = format!("tool:{}:{depth}", call.call_id);
+            let cwd = legacy_session_cwd();
+            let home = legacy_home();
+            let model = assemble_tool_row(
+                &block,
+                name,
+                cwd.as_deref(),
+                home.as_deref(),
+                locale.code(),
+                legacy_row_open(&disclosure_key),
+                &translate,
+            );
+            let actions = legacy_tool_actions(&disclosure_key);
             div()
                 .pl(px((*depth as f32) * 16.))
                 .child(render_native_tool_row(&model, &actions, &translate, cx))
@@ -1777,6 +2110,22 @@ mod tests {
             source: None,
             data: None,
         })
+    }
+
+    #[test]
+    fn reasoning_summary_matches_oracle_streaming_and_settled_forms() {
+        assert_eq!(reasoning_summary("**first**\nrest", false), "first");
+        assert_eq!(
+            reasoning_summary(
+                "first paragraph line\ncontinued\n\nsecond line partial",
+                true
+            ),
+            "second line partial"
+        );
+        assert_eq!(
+            reasoning_summary("first paragraph line\ncontinued\n\n", true),
+            "first paragraph line"
+        );
     }
 
     #[test]
