@@ -148,6 +148,29 @@ fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
     Ok(())
 }
 
+const PRODUCT_PUBLIC_ASSETS: [&str; 7] = [
+    "apple-touch-icon.png",
+    "favicon-dark.svg",
+    "favicon.svg",
+    "icon-192.png",
+    "icon-512.png",
+    "icon-maskable-512.png",
+    "manifest.webmanifest",
+];
+
+fn copy_product_public_assets(root: &Path, dist: &Path) -> Result<(), String> {
+    let source = root.join("apps/web/public");
+    for name in PRODUCT_PUBLIC_ASSETS {
+        fs::copy(source.join(name), dist.join(name)).map_err(|error| {
+            format!(
+                "cannot copy product web asset {}: {error}",
+                source.join(name).display()
+            )
+        })?;
+    }
+    Ok(())
+}
+
 fn clear_generated_outputs(dist: &Path) -> Result<(), String> {
     // Only the artifact namespaces owned by this builder are removable. An
     // operator mistake in --dist must never recursively delete an arbitrary
@@ -162,6 +185,7 @@ fn clear_generated_outputs(dist: &Path) -> Result<(), String> {
         };
         let owned = name == "index.html"
             || name == "snippets"
+            || PRODUCT_PUBLIC_ASSETS.contains(&name)
             || name.starts_with("dsh_client_web")
             || name.starts_with(".wasm-bindgen-");
         if !owned {
@@ -222,7 +246,7 @@ fn boot_config(glue_js: &str, wasm: &str, css: &str) -> String {
 fn index_html(glue_js: &str, wasm: &str, css: &str) -> String {
     let boot = boot_config(glue_js, wasm, css);
     format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>DeepSeek Harness</title><link rel=\"stylesheet\" href=\"/{css}\"><script type=\"module\" src=\"/{glue_js}\"></script></head><body><script id=\"dsh-boot-config\" type=\"application/json\">{boot}</script><noscript>DeepSeek Harness requires WebAssembly.</noscript></body></html>\n"
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"manifest\" href=\"./manifest.webmanifest\"><link rel=\"apple-touch-icon\" href=\"./apple-touch-icon.png\"><meta name=\"mobile-web-app-capable\" content=\"yes\"><meta name=\"apple-mobile-web-app-title\" content=\"DSH\"><link rel=\"icon\" type=\"image/svg+xml\" href=\"./favicon-dark.svg\" media=\"(prefers-color-scheme: dark)\"><link rel=\"icon\" type=\"image/svg+xml\" href=\"./favicon.svg\" media=\"(prefers-color-scheme: light)\"><title>DeepSeek Harness</title><link rel=\"stylesheet\" href=\"./{css}\"><script type=\"module\" src=\"./{glue_js}\"></script></head><body><script id=\"dsh-boot-config\" type=\"application/json\">{boot}</script><noscript>DeepSeek Harness requires WebAssembly.</noscript></body></html>\n"
     )
 }
 
@@ -330,6 +354,7 @@ fn build(options: &Options) -> Result<(), String> {
     fs::write(options.dist.join(&css_name), css)
         .map_err(|error| format!("cannot write stylesheet: {error}"))?;
     copy_support_files(&staging, &options.dist)?;
+    copy_product_public_assets(&root, &options.dist)?;
     fs::write(
         options.dist.join("index.html"),
         index_html(&glue_name, &wasm_name, &css_name),

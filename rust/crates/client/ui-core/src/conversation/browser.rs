@@ -457,12 +457,29 @@ pub fn project_event(event: &SessionWireEvent) -> Vec<TranscriptRow> {
             0,
             "Turn started".into(),
         )],
-        "turn/end" => vec![TranscriptRow::durable(
-            TranscriptRowKind::Notice,
-            event.seq,
-            0,
-            "Turn finished".into(),
-        )],
+        "turn/end" => {
+            if data.pointer("/reason/kind").and_then(Value::as_str) == Some("error") {
+                let message = data
+                    .pointer("/reason/error/message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Turn failed")
+                    .to_owned();
+                let mut row =
+                    TranscriptRow::durable(TranscriptRowKind::Error, event.seq, 0, message);
+                row.detail = data
+                    .pointer("/reason/error/code")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                vec![row]
+            } else {
+                vec![TranscriptRow::durable(
+                    TranscriptRowKind::Notice,
+                    event.seq,
+                    0,
+                    "Turn finished".into(),
+                )]
+            }
+        }
         "command/run" => vec![TranscriptRow::durable(
             TranscriptRowKind::Process,
             event.seq,
@@ -642,6 +659,21 @@ mod tests {
         assert_eq!(projection.rows[0].detail.as_deref(), Some("2 steps"));
         assert!(projection.rows[0].text.contains("Running read"));
         assert!(projection.rows[0].text.contains("Running write"));
+    }
+
+    #[test]
+    fn failed_turn_end_projects_visible_error() {
+        let rows = project_event(&SessionWireEvent {
+            event_type: "turn/end".into(),
+            seq: 9,
+            time: 0,
+            data: json!({"turn":1,"reason":{"kind":"error","error":{"code":"PROVIDER_AUTH","message":"provider credential rejected","status":401}}}),
+            ignorable: None,
+        });
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].kind, TranscriptRowKind::Error);
+        assert_eq!(rows[0].text, "provider credential rejected");
+        assert_eq!(rows[0].detail.as_deref(), Some("PROVIDER_AUTH"));
     }
 
     #[test]

@@ -1,8 +1,9 @@
 //! Browser security response headers and stylesheet policy.
 //!
 //! The product shell uses external Rust/WASM, generated wasm-bindgen glue, and
-//! compile-time stylesheet assets. Responses therefore permit WebAssembly
-//! execution but never inline JavaScript or inline CSS.
+//! compile-time stylesheet assets. Responses permit WebAssembly execution and
+//! exactly the static boot-readiness fragment emitted by the structured index
+//! renderer, but no open-ended inline JavaScript or inline CSS.
 
 use std::sync::Arc;
 
@@ -16,7 +17,7 @@ use super::WebHostState;
 /// Content-Security-Policy for the product shell document.
 pub const CONTENT_SECURITY_POLICY: &str = concat!(
     "default-src 'none'; ",
-    "script-src 'self' 'wasm-unsafe-eval'; ",
+    "script-src 'self' 'wasm-unsafe-eval' 'sha256-W1J9ifi3GWzqjTB2F6YQEv18k/YCJPpN1tANFrO28pg='; ",
     "style-src 'self'; ",
     "img-src 'self' data: blob:; ",
     "font-src 'self' data:; ",
@@ -24,7 +25,7 @@ pub const CONTENT_SECURITY_POLICY: &str = concat!(
     "worker-src 'self' blob:; ",
     "manifest-src 'self'; ",
     "object-src 'none'; ",
-    "base-uri 'none'; ",
+    "base-uri 'self'; ",
     "form-action 'none'; ",
     "frame-ancestors 'none'"
 );
