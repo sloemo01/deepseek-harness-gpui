@@ -617,14 +617,178 @@ fn settings_defaults() -> Value {
         "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": {"transcriptView": "compact", "performanceUsage": "compact"}, "developerTools": false},
         "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
         "ui-conversation": {"busyEnter": "queue"},
-        "ui-settings": {"enabled": false},
+        "ui-settings": {"enabled": true},
         "locale": {"preference": null},
-        "ui-theme": {"preference": "system"},
+        "ui-theme": {"preference": "system", "fontSize": 14, "codeFontSize": 11, "terminalFontSize": 13, "textFontFamily": "", "codeFontFamily": "", "terminalFontFamily": ""},
         "permission": {"defaultPreset": null},
         "action-cards": {"enabled": true},
         "session-log-deepseek": {"enabled": false},
         "llm": {"providers": {}},
     })
+}
+
+/// Boolean property schema carrying the oracle default.
+fn bool_field(default: bool) -> Value {
+    json!({"type": "boolean", "default": default, "writable": true})
+}
+
+/// Enumerated string property schema carrying every oracle-accepted value.
+fn enum_field(values: &[&str], default: Option<&str>) -> Value {
+    match default {
+        Some(default) => json!({"type": "string", "enum": values, "default": default, "writable": true}),
+        None => json!({"type": "string", "enum": values, "writable": true}),
+    }
+}
+
+/// Integer pixel property schema carrying the oracle range and default.
+fn integer_field(min: u32, max: u32, default: u32) -> Value {
+    json!({"type": "integer", "minimum": min, "maximum": max, "default": default, "writable": true})
+}
+
+/// Free-form string property schema carrying the oracle default.
+fn string_field(default: &str) -> Value {
+    json!({"type": "string", "default": default, "writable": true})
+}
+
+/// Nullable string property schema for volatile oracle fields without a default.
+fn optional_string_field() -> Value {
+    json!({"type": ["string", "null"], "writable": true})
+}
+
+/// Oracle-derived object schema for one settings namespace.
+///
+/// Every entry mirrors the TypeScript oracle's volatile Config fields for the
+/// plugin owning the namespace: `ui-theme` from
+/// `packages/client/ui-theme/src/theme-settings.ts`, `ui-chat` from
+/// `packages/client/ui-chat/src/chat-settings.ts`, `ui-conversation` from
+/// `packages/client/ui-conversation/src/submission-settings.ts`,
+/// `ui-settings` from `packages/client/ui-settings/src/developer-tools-settings.ts`,
+/// `ui-settings-models` from `packages/client/ui-settings-models/src/index.ts`,
+/// and the volatile string preferences of `ui-settings-general` and `locale`.
+/// Namespaces without a mechanically derived oracle schema fall back to an
+/// unconstrained object schema.
+fn settings_namespace_schema(ns: &str) -> Value {
+    let properties = match ns {
+        "ui-settings-general" => json!({
+            "welcomeNoticeVersion": optional_string_field(),
+        }),
+        "ui-settings-models" => json!({
+            "credentialOnboarding": bool_field(true),
+        }),
+        "ui-chat" => json!({
+            "transcriptView": enum_field(
+                &["compact", "standard", "detailed", "verbose", "normal", "expanded"],
+                None,
+            ),
+            "collapseTiming": enum_field(&["completion", "next-input"], Some("completion")),
+            "foldedReplies": enum_field(&["all", "final"], Some("all")),
+            "performanceUsage": enum_field(&["compact", "detailed"], Some("detailed")),
+            "linkOpening": enum_field(&["sidebar", "new-tab"], Some("sidebar")),
+        }),
+        "ui-conversation" => json!({
+            "busyEnter": enum_field(&["queue", "steer"], Some("queue")),
+        }),
+        "ui-settings" => json!({
+            "enabled": bool_field(true),
+        }),
+        "locale" => json!({
+            "preference": optional_string_field(),
+        }),
+        "ui-theme" => json!({
+            "preference": enum_field(&["light", "dark", "system"], Some("system")),
+            "fontSize": integer_field(10, 22, 14),
+            "codeFontSize": integer_field(10, 16, 11),
+            "terminalFontSize": integer_field(10, 20, 13),
+            "textFontFamily": string_field(""),
+            "codeFontFamily": string_field(""),
+            "terminalFontFamily": string_field(""),
+        }),
+        "permission" => json!({
+            "defaultPreset": optional_string_field(),
+        }),
+        "action-cards" => json!({
+            "enabled": bool_field(true),
+        }),
+        "session-log-deepseek" => json!({
+            "enabled": bool_field(false),
+        }),
+        _ => return json!({"type": "object"}),
+    };
+    json!({"type": "object", "properties": properties})
+}
+
+#[cfg(test)]
+mod settings_catalog_tests {
+    use super::*;
+
+    #[test]
+    fn ui_theme_schema_matches_the_oracle_font_and_preference_contract() {
+        let schema = settings_namespace_schema("ui-theme");
+        let properties = schema.get("properties").expect("theme properties");
+        assert_eq!(
+            properties["preference"]["enum"],
+            json!(["light", "dark", "system"])
+        );
+        assert_eq!(properties["preference"]["default"], json!("system"));
+        assert_eq!(properties["fontSize"]["minimum"], json!(10));
+        assert_eq!(properties["fontSize"]["maximum"], json!(22));
+        assert_eq!(properties["fontSize"]["default"], json!(14));
+        assert_eq!(properties["codeFontSize"]["maximum"], json!(16));
+        assert_eq!(properties["codeFontSize"]["default"], json!(11));
+        assert_eq!(properties["terminalFontSize"]["maximum"], json!(20));
+        assert_eq!(properties["terminalFontSize"]["default"], json!(13));
+        for field in ["textFontFamily", "codeFontFamily", "terminalFontFamily"] {
+            assert_eq!(properties[field]["type"], json!("string"));
+            assert_eq!(properties[field]["default"], json!(""));
+        }
+    }
+
+    #[test]
+    fn ui_chat_schema_matches_the_oracle_transcript_contract() {
+        let schema = settings_namespace_schema("ui-chat");
+        let properties = schema.get("properties").expect("chat properties");
+        assert_eq!(
+            properties["transcriptView"]["enum"],
+            json!(["compact", "standard", "detailed", "verbose", "normal", "expanded"])
+        );
+        assert!(properties["transcriptView"].get("default").is_none());
+        assert_eq!(
+            properties["collapseTiming"]["enum"],
+            json!(["completion", "next-input"])
+        );
+        assert_eq!(properties["collapseTiming"]["default"], json!("completion"));
+        assert_eq!(properties["foldedReplies"]["default"], json!("all"));
+        assert_eq!(properties["performanceUsage"]["default"], json!("detailed"));
+        assert_eq!(properties["linkOpening"]["default"], json!("sidebar"));
+    }
+
+    #[test]
+    fn every_catalog_default_exposes_schema_properties_for_each_key() {
+        let defaults = settings_defaults();
+        for (ns, value) in defaults.as_object().expect("defaults object") {
+            let schema = settings_namespace_schema(ns);
+            let Some(properties) = schema.get("properties").and_then(Value::as_object) else {
+                continue;
+            };
+            for key in value.as_object().expect("namespace object").keys() {
+                assert!(
+                    properties.contains_key(key),
+                    "namespace {ns} key {key} is missing from the exposed schema"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn oracle_defaulted_namespaces_carry_effective_defaults() {
+        let defaults = settings_defaults();
+        assert_eq!(defaults["ui-theme"]["fontSize"], json!(14));
+        assert_eq!(defaults["ui-theme"]["codeFontSize"], json!(11));
+        assert_eq!(defaults["ui-theme"]["terminalFontSize"], json!(13));
+        assert_eq!(defaults["ui-settings"]["enabled"], json!(true));
+        assert_eq!(defaults["ui-conversation"]["busyEnter"], json!("queue"));
+        assert_eq!(defaults["action-cards"]["enabled"], json!(true));
+    }
 }
 
 fn merge_json(target: &mut Value, patch: Value) {
@@ -669,7 +833,7 @@ impl SettingsBackend {
         json!({
             "ns": ns,
             "autoGenerate": false,
-            "schema": {"type": "object"},
+            "schema": settings_namespace_schema(ns),
             "value": value,
             "base": value,
             "user": value,
