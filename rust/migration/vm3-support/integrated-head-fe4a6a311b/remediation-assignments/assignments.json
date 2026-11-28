@@ -1,0 +1,3721 @@
+{
+  "schema": "dsh-remediation-assignments-v1",
+  "sourceAuditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "currentReferenceCommit": "b9d3c7dc24",
+  "generatedFrom": "integrated-head-fe4a6a311b/central-defect-register/defects.json",
+  "statusOverrides": [
+    {
+      "id": "WEB-UI-001",
+      "status": "stale-after-audit",
+      "reason": "b9d3c7dc24 added rust/apps/web/src/bin/dsh-web.rs, dsh-web-build.rs, and artifact pipeline."
+    },
+    {
+      "id": "WEB-UI-002",
+      "status": "externally-owned",
+      "reason": "Web backend composition is separately owned by devin/web-backend-composition."
+    }
+  ],
+  "fleetSplitPolicy": {
+    "vm4": "backend/runtime/contracts/composition/plugin/provider/persistence/web-transport lanes",
+    "vm5": "desktop UI/product parity/browser client/web feature-surface lanes"
+  },
+  "statistics": {
+    "sourceDefects": 95,
+    "activeDefects": 93,
+    "staleOrExternallyOwnedDefects": 2,
+    "lanes": 53,
+    "defectReferences": 106,
+    "uniqueActiveDefectsCovered": 93,
+    "phases": {
+      "0": 1,
+      "1": 8,
+      "2": 11,
+      "3": 2,
+      "4": 22,
+      "5": 9
+    },
+    "fleets": {
+      "vm5": 30,
+      "vm4": 23
+    },
+    "laneSizes": {
+      "small": 1,
+      "large": 44,
+      "medium": 8
+    }
+  },
+  "phaseOrder": [
+    "0 stop-ship correctness",
+    "1 runtime foundation",
+    "2 contract/composition unification",
+    "3 remaining backend/platform completion",
+    "4 desktop product parity surfaces",
+    "5 web composition/product parity"
+  ],
+  "lanes": [
+    {
+      "lane": "F00-stopship-shell-correctness",
+      "phase": 0,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "small",
+      "dependencies": [],
+      "objective": "Repair uncancellable session polling and General-settings panic.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-settings-general"
+      ],
+      "defects": [
+        {
+          "id": "WTB-002",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Every session switch installs another uncancellable polling task that can overwrite the active transcript",
+          "coverage": "complete",
+          "area": "navigation/product workflows",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-workspace/src/client/navigation.ts",
+            "packages/api/session-controller/src/client/sessions/service.ts"
+          ],
+          "remediationScope": "Give each installed session runtime a generation/cancellation owner, cancel the prior poller before installing a replacement, and make publishing conditional on the current SessionReference generation.",
+          "dependencies": [
+            "No unrelated transcript redesign required"
+          ]
+        },
+        {
+          "id": "SMP-001",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Selecting the General settings page can panic on a nonexistent localization key",
+          "coverage": "complete",
+          "area": "settings/general/localization",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158a/locales.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/locales.ts",
+            "packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx"
+          ],
+          "remediationScope": "Replace invalid keys with general.currentVersion/copy_with, remove or quarantine obsolete u158a General renderers, and add a static locale-key reference check.",
+          "dependencies": [
+            "SMP-021"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F01-canonical-tool-wire-contracts",
+      "phase": 1,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [],
+      "objective": "Unify canonical LLM/tool wire vocabulary and remove shadow public contracts.",
+      "owningCratePaths": [
+        "rust/crates/core",
+        "rust/crates/core/tools",
+        "rust/crates/fs/fs"
+      ],
+      "defects": [
+        {
+          "id": "PS-002",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "crates/core exposes a shadow simplified tool wire vocabulary that conflicts with canonical LLM/tool contracts",
+          "coverage": "complete",
+          "area": "core wire contracts",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/core/src/lib.rs",
+            "rust/crates/core/tools/src/units/u022a/mod.rs",
+            "rust/crates/core/tools/src/units/u022b/contracts.rs",
+            "rust/crates/fs/fs/src/units/u113a/tool_facade.rs"
+          ],
+          "oraclePaths": [
+            "packages/llm/llm/src/types.ts",
+            "packages/core/tools/src/contracts.ts",
+            "packages/core/tools/src/schema.ts"
+          ],
+          "remediationScope": "Remove or narrow crates/core::tools, re-home canonical ToolSchema in the LLM vocabulary crate, and migrate every consumer to dsh-core-tools/dsh-llm types with wire snapshot checks.",
+          "dependencies": [
+            "PS-003"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F02-core-tool-registration-adapter",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F01-canonical-tool-wire-contracts"
+      ],
+      "objective": "Bind tool consumers to one canonical registration adapter.",
+      "owningCratePaths": [
+        "rust/crates/core/tools",
+        "rust/crates/deliverables/tool-present",
+        "rust/crates/guard/timeout-policy",
+        "rust/crates/interaction/tool-ask-user",
+        "rust/crates/todo/tool-todo"
+      ],
+      "defects": [
+        {
+          "id": "PS-003",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam",
+          "coverage": "complete",
+          "area": "tool execution integration",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/todo/tool-todo/src/units/u026c/errors.rs",
+            "rust/crates/todo/tool-todo/src/units/u026c/facade.rs",
+            "rust/crates/todo/tool-todo/src/units/u026c/tool.rs",
+            "rust/crates/todo/tool-todo/Cargo.toml",
+            "rust/crates/deliverables/tool-present/src/units/u022b/errors.rs",
+            "rust/crates/deliverables/tool-present/src/units/u022b/facades.rs",
+            "rust/crates/interaction/tool-ask-user/src/units/u008c/facade.rs",
+            "rust/crates/guard/timeout-policy/src/units/u042a/policy.rs",
+            "rust/crates/core/tools/src/units/u022a/mod.rs",
+            "rust/crates/core/tools/src/units/u022b/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/core/tools/src/contracts.ts",
+            "packages/core/tools/src/schema.ts",
+            "packages/todo/tool-todo/src/index.ts",
+            "packages/deliverables/tool-present/src/index.ts",
+            "packages/interaction/tool-ask-user/src/index.ts",
+            "packages/guard/timeout-policy/src/index.ts"
+          ],
+          "remediationScope": "Build one canonical tool registration adapter, delete/re-export duplicated error and context types, then port todo_write, present, ask_user, and timeout-policy consumers onto it with real-composition tests.",
+          "dependencies": [
+            "PS-002"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F03-session-surface-contract-unification",
+      "phase": 1,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [],
+      "objective": "Consolidate Session surfaces, lifetime, and precise header/event contracts.",
+      "owningCratePaths": [
+        "rust/crates/core/session"
+      ],
+      "defects": [
+        {
+          "id": "TS2RUST-FE4A6A311B-002",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Two divergent public Session surface/tool-history ports coexist in sibling units",
+          "coverage": "complete",
+          "area": "session-runtime",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/core/session/src/units/u023a/mod.rs",
+            "rust/crates/core/session/src/units/u023a/surface.rs",
+            "rust/crates/core/session/src/units/u023a/tool_history.rs",
+            "rust/crates/core/session/src/units/u023b/mod.rs",
+            "rust/crates/core/session/src/units/u023b/surface.rs",
+            "rust/crates/core/session/src/units/u023b/tool_history.rs"
+          ],
+          "oraclePaths": [
+            "packages/core/session/src/index.ts",
+            "packages/core/session/src/surface.ts",
+            "packages/core/session/src/tool-history.ts",
+            "packages/core/session/src/types.ts"
+          ],
+          "remediationScope": "session-surface-unification",
+          "dependencies": [
+            "choose canonical SessionEvent/EventEnvelope representation",
+            "plugin projection registry ownership",
+            "downstream consumer migration"
+          ]
+        },
+        {
+          "id": "TS2RUST-FE4A6A311B-003",
+          "severity": "high",
+          "confidence": "high",
+          "title": "SessionPreparation unpublished-session lifetime is absent",
+          "coverage": "complete",
+          "area": "session-runtime",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/crates/core/session/src/units/u023a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/core/session/src/preparation.ts"
+          ],
+          "remediationScope": "session-preparation-lifetime",
+          "dependencies": [
+            "session store/publication lifecycle owner",
+            "provider preparation call sites"
+          ]
+        },
+        {
+          "id": "TS2RUST-FE4A6A311B-005",
+          "severity": "high",
+          "confidence": "medium",
+          "title": "Core session header/event contracts collapse precise oracle types into serde_json::Value",
+          "coverage": "complete",
+          "area": "session-runtime",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/core/session/src/units/u023a/request_header.rs",
+            "rust/crates/core/session/src/units/u023b/types.rs"
+          ],
+          "oraclePaths": [
+            "packages/core/session/src/types.ts",
+            "packages/core/session/src/request-header.ts"
+          ],
+          "remediationScope": "session-vocabulary-type-modeling",
+          "dependencies": [
+            "dsh-llm call config/tool schema Rust models",
+            "session event discriminator design",
+            "persistence serde compatibility fixtures"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F04-session-persistence-composition-core",
+      "phase": 1,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F03-session-surface-contract-unification"
+      ],
+      "objective": "Create runtime/profile persistence composition and select JSONL/SQLite backend.",
+      "owningCratePaths": [
+        "rust",
+        "rust/apps/dsh-gpui",
+        "rust/crates/session/session-persistence-jsonl",
+        "rust/crates/session/session-persistence-sqlite"
+      ],
+      "defects": [
+        {
+          "id": "WTB-010",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Rust session-persistence backends are not composed into any application runtime or profile",
+          "coverage": "complete",
+          "area": "session persistence",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/Cargo.toml",
+            "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+            "rust/crates/session/session-persistence-sqlite/src/units/u027c/sqlite.rs",
+            "rust/apps/dsh-gpui/src/remote.rs"
+          ],
+          "oraclePaths": [
+            "packages/bundle/base/cordis.patch.yml",
+            "packages/bundle/base/package.json",
+            "packages/bundle/headless/src/index.ts"
+          ],
+          "remediationScope": "Create the Rust Host/profile composition seam for session persistence: instantiate the selected JSONL/SQLite backend with durable roots, register the service in runtime context, wire session lifecycle/fork/resume/flush ownership, and add profile-level startup/adoption checks equivalent to the oracle.",
+          "dependencies": [
+            "RS-JSONL-MIGRATION format-catalog hook",
+            "Host composition/profile migration lane must expose the service registry"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F05-jsonl-generation-migration-catalog",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F04-session-persistence-composition-core"
+      ],
+      "objective": "Integrate format catalog, migration verification, successor publication, and quarantine divergent JSONL code.",
+      "owningCratePaths": [
+        "rust/crates/session/session-format-catalog",
+        "rust/crates/session/session-persistence-jsonl"
+      ],
+      "defects": [
+        {
+          "id": "WTB-011",
+          "severity": "high",
+          "confidence": "high",
+          "title": "JSONL historical-generation migration is detected but explicitly refused because the format-catalog hook is not integrated",
+          "coverage": "complete",
+          "area": "session persistence",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+            "rust/crates/session/session-format-catalog/src/lib.rs",
+            "rust/crates/session/session-persistence-jsonl/src/units/u020c/migration_verifier.rs"
+          ],
+          "oraclePaths": [
+            "packages/session/session-persistence-jsonl/src/index.ts",
+            "packages/session/session-format-catalog/src/index.ts"
+          ],
+          "remediationScope": "Connect the Rust session-format catalog, child/subagent catalog facts, migration preparation, verifier worker, and immutable successor publication to u020b open/read/write paths, preserving fail-closed unsupported cases.",
+          "dependencies": [
+            "RS-PERSISTENCE-COMPOSITION for service activation",
+            "worker/process execution support required by verifier isolation"
+          ]
+        },
+        {
+          "id": "WTB-012",
+          "severity": "high",
+          "confidence": "high",
+          "title": "A second divergent JSONL persistence implementation remains exported and rewrites complete logs in place",
+          "coverage": "complete",
+          "area": "session persistence",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/session/session-persistence-jsonl/src/units/u020a/mod.rs",
+            "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+            "rust/crates/session/session-persistence-jsonl/src/units/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/session/session-persistence-jsonl/src/index.ts",
+            "packages/session/session-persistence-jsonl/src/storage.ts"
+          ],
+          "remediationScope": "Remove or quarantine u020a as non-production migration residue, make u020b the sole public JsonlSessionPersistence implementation, and add a static guard preventing duplicate production service implementations.",
+          "dependencies": [
+            "RS-PERSISTENCE-COMPOSITION should confirm the intended backend implementation before deletion"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F06-session-projection-registry-publication",
+      "phase": 1,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F03-session-surface-contract-unification",
+        "F04-session-persistence-composition-core"
+      ],
+      "objective": "Register projections, canonicalize serialized projection/chat-node contracts, checkpoint/restore, and publish frames.",
+      "owningCratePaths": [
+        "rust/crates/bundle/base",
+        "rust/crates/bundle/web-app",
+        "rust/crates/client/ui-chat",
+        "rust/crates/client/ui-conversation",
+        "rust/crates/client/ui-core",
+        "rust/crates/llm/token-meter",
+        "rust/crates/session/session-projection",
+        "rust/crates/session/session-stats",
+        "rust/crates/session/session-turn-outline",
+        "rust/crates/todo/tool-todo"
+      ],
+      "defects": [
+        {
+          "id": "PS-004",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Session-projection contributors define fold fixtures but remain disconnected from the implemented projection registry",
+          "coverage": "complete",
+          "area": "session projections",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/session/session-stats/src/units/u028c/mod.rs",
+            "rust/crates/session/session-stats/Cargo.toml",
+            "rust/crates/todo/tool-todo/src/units/u026c/facade.rs",
+            "rust/crates/session/session-turn-outline/src/units/u032b/mod.rs",
+            "rust/crates/session/session-projection/src/units/u038a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/session/session-projection/src/index.ts",
+            "packages/session/session-projection/src/types.ts",
+            "packages/session/session-stats/src/index.ts",
+            "packages/session/session-stats/src/projection.ts",
+            "packages/todo/tool-todo/src/index.ts"
+          ],
+          "remediationScope": "Define the canonical Rust projection registration adapter and migrate todos, sessionStats, turnOutline, permission/user-interaction projections onto it; add durable replay and disposal tests.",
+          "dependencies": [
+            "PS-001"
+          ]
+        },
+        {
+          "id": "SP-003",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "sessionStats and token-meter projections are not registered or published by the shipped Rust data plane",
+          "coverage": "complete",
+          "area": "session projection registration and publication",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/session/session-stats/src/units/u028c/mod.rs",
+            "rust/crates/session/session-stats/Cargo.toml",
+            "rust/crates/llm/token-meter/src/units/u090b/mod.rs",
+            "rust/crates/llm/token-meter/Cargo.toml",
+            "rust/crates/bundle/base/Cargo.toml",
+            "rust/crates/bundle/web-app/Cargo.toml",
+            "rust/crates/session/session-projection/src/units/u038a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/session/session-stats/src/index.ts",
+            "packages/session/session-stats/src/projection.ts",
+            "packages/llm/token-meter/src/index.ts",
+            "packages/bundle/base/cordis.patch.yml",
+            "packages/bundle/web-app/cordis.patch.yml"
+          ],
+          "remediationScope": "Adapt the pure folds to the SessionProjection trait, register them in host/bundle composition, drive the registry for every committed event, checkpoint/restore state, and publish baseline/per-event projection frames to the client.",
+          "dependencies": []
+        },
+        {
+          "id": "SP-009",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Parallel incompatible projection and chat-node contracts fragment the integration path",
+          "coverage": "complete",
+          "area": "client contract integration",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+            "rust/crates/client/ui-conversation/src/units/u121c/contracts.rs",
+            "rust/crates/client/ui-core/src/chat/model.rs",
+            "rust/crates/client/ui-chat/src/units/u116c/chat_nodes.rs",
+            "rust/crates/client/ui-chat/src/units/u126a/contracts.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-conversation/src/client/context-occupancy.ts",
+            "packages/client/ui-chat/src/client/contract/chat-nodes.ts"
+          ],
+          "remediationScope": "Establish canonical serialized wire types for token/context projections and chat nodes, then write narrow adapters from migration-unit internals to those types and delete or quarantine duplicate facades.",
+          "dependencies": []
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F07-token-meter-projection-semantics",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F06-session-projection-registry-publication"
+      ],
+      "objective": "Port token usage, pressure, context breakdown, and estimator semantics.",
+      "owningCratePaths": [
+        "rust/crates/llm/token-meter"
+      ],
+      "defects": [
+        {
+          "id": "SP-004",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Rust token-meter model is a helper sketch with wrong usage and pressure semantics, and no contextBreakdown fold",
+          "coverage": "complete",
+          "area": "token usage and context-pressure projection semantics",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/llm/token-meter/src/units/u090b/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/llm/token-meter/src/usage-projection.ts",
+            "packages/llm/token-meter/src/breakdown-projection.ts",
+            "packages/llm/token-meter/src/surface-projection.ts",
+            "packages/llm/token-meter/src/projection.ts"
+          ],
+          "remediationScope": "Port the three oracle projection folds exactly, including usage replacement, pressure sampling/signed surface deltas, request/context capacity, shadow-price claims, wire schemas, versions, and focused replay tests.",
+          "dependencies": [
+            "SP-003"
+          ]
+        },
+        {
+          "id": "SP-008",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Heuristic token estimator diverges from oracle edge cases that feed context composition",
+          "coverage": "complete",
+          "area": "token estimation heuristic",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/crates/llm/token-meter/src/units/u090b/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/llm/token-meter/src/estimate.ts"
+          ],
+          "remediationScope": "Align estimate_content/estimate_message/estimate_tools with oracle edge cases and port the focused estimator tests before using the values in pressure or breakdown folds.",
+          "dependencies": [
+            "SP-004"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F08-settingsforms-service-boundary",
+      "phase": 1,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [],
+      "objective": "Implement SettingsForms lifecycle, enumeration, legacy import, persistence, and revisions.",
+      "owningCratePaths": [
+        "rust/crates/settings/settings"
+      ],
+      "defects": [
+        {
+          "id": "TS2RUST-FE4A6A311B-001",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "SettingsForms service lifecycle, enumeration, legacy import, and persistence boundary are missing",
+          "coverage": "complete",
+          "area": "settings",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/settings/settings/src/units/u041a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/settings/settings/src/index.ts",
+            "packages/settings/settings/src/types.ts"
+          ],
+          "remediationScope": "settings-service-completion",
+          "dependencies": [
+            "Cordis service lifecycle and effects seam",
+            "configEditor/profileContext/profile document seam",
+            "settings-controller integration contract"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F09-workspace-service-composition",
+      "phase": 1,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "medium",
+      "dependencies": [],
+      "objective": "Turn workspace registry into oracle service composition consumed by remotes.",
+      "owningCratePaths": [
+        "rust/crates/workspace/workspace"
+      ],
+      "defects": [
+        {
+          "id": "TS2RUST-FE4A6A311B-009",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Workspace registry is a standalone state machine rather than the oracle service composition",
+          "coverage": "complete",
+          "area": "workspace",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/workspace/workspace/src/units/u036b/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/workspace/workspace/src/index.ts",
+            "packages/workspace/workspace/src/entity.ts"
+          ],
+          "remediationScope": "workspace-service-integration",
+          "dependencies": [
+            "storage-domain service",
+            "session-persistence service",
+            "Cordis waterfall/parallel event bridge"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F10-llm-runtime-plane-unification",
+      "phase": 1,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [],
+      "objective": "Unify LLM vocabulary, adapter traits, stream errors, runtime construction, and service publication.",
+      "owningCratePaths": [
+        "rust/crates/llm/llm",
+        "rust/crates/llm/llm-deepseek"
+      ],
+      "defects": [
+        {
+          "id": "PPM-001",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed",
+          "coverage": "complete",
+          "area": "model/provider runtime",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+            "rust/crates/llm/llm/src/units/u085a/types.rs",
+            "rust/crates/llm/llm/src/units/u085b/types.rs",
+            "rust/crates/llm/llm/src/units/u085c/runtime.rs",
+            "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/llm/llm/src/index.ts",
+            "packages/llm/llm/src/types.ts"
+          ],
+          "remediationScope": "Unify the canonical LLM vocabulary, adapter trait, stream error model, and runtime service in one ownership plane; update all provider crates and add a production Cordis service/provider registration seam with focused streaming/catalog fixtures.",
+          "dependencies": [
+            "llm core ownership decision",
+            "attachment identity decision"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F11-deepseek-provider-lifecycle",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F10-llm-runtime-plane-unification"
+      ],
+      "objective": "Register DeepSeek provider with auth, identity types, catalog, retry/stream behavior, and lifecycle.",
+      "owningCratePaths": [
+        "rust/crates/llm/llm-deepseek",
+        "rust/crates/llm/llm-deepseek-account",
+        "rust/crates/llm/llm-deepseek-api-key"
+      ],
+      "defects": [
+        {
+          "id": "PPM-003",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "DeepSeek API-key and account crates are configuration helpers only; neither provider plugin is registered",
+          "coverage": "complete",
+          "area": "DeepSeek provider lifecycle",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/llm/llm-deepseek-api-key/src/units/u090a/mod.rs",
+            "rust/crates/llm/llm-deepseek-account/src/units/u090a/mod.rs",
+            "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs",
+            "rust/crates/llm/llm-deepseek/src/units/u087b/listing.rs"
+          ],
+          "oraclePaths": [
+            "packages/llm/llm-deepseek-api-key/src/index.ts",
+            "packages/llm/llm-deepseek-account/src/index.ts",
+            "packages/llm/llm-deepseek/src/index.ts"
+          ],
+          "remediationScope": "Implement both credential-route plugins against the unified LLM runtime: exact config schema, credential/env resolution, configurable-provider directory rows, DeepSeek adapter/listing registration, account revocation cancellation, volatile settings updates, and oracle error payloads.",
+          "dependencies": [
+            "PPM-001 unified LLM runtime",
+            "DeepSeek account/auth facade ownership"
+          ]
+        },
+        {
+          "id": "TS2RUST-FE4A6A311B-004",
+          "severity": "high",
+          "confidence": "high",
+          "title": "DeepSeek opaque file/attachment identities are erased to plain String aliases",
+          "coverage": "complete",
+          "area": "models-providers",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/llm/llm-deepseek/src/units/u087b/types.rs",
+            "rust/crates/llm/llm-deepseek/src/units/u087b/upload_index.rs"
+          ],
+          "oraclePaths": [
+            "packages/llm/llm-deepseek/src/file-id.ts",
+            "packages/llm/llm-deepseek/src/upload-index.ts",
+            "packages/llm/llm-deepseek/src/types.ts"
+          ],
+          "remediationScope": "deepseek-identity-newtypes",
+          "dependencies": [
+            "shared attachment identity newtypes",
+            "serde/wire validation policy for opaque ids"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F12-pi-ai-provider-adapter-auth",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F10-llm-runtime-plane-unification"
+      ],
+      "objective": "Implement pi-ai adapter, authentication context, login foundation, and lifecycle.",
+      "owningCratePaths": [
+        "rust/crates/llm/llm-pi-ai"
+      ],
+      "defects": [
+        {
+          "id": "PPM-002",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "The pi-ai provider plugin has no adapter, authentication context, login flows, or Cordis lifecycle",
+          "coverage": "complete",
+          "area": "pi-ai provider lifecycle",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/llm/llm-pi-ai/src/units/u084a/mod.rs",
+            "rust/crates/llm/llm-pi-ai/src/units/u084b/index.rs",
+            "rust/crates/llm/llm-pi-ai/src/units/u084c/provider.rs"
+          ],
+          "oraclePaths": [
+            "packages/llm/llm-pi-ai/src/adapter.ts",
+            "packages/llm/llm-pi-ai/src/auth.ts",
+            "packages/llm/llm-pi-ai/src/login.ts",
+            "packages/llm/llm-pi-ai/src/index.ts"
+          ],
+          "remediationScope": "Implement the pi-ai adapter and plugin lifecycle: credential/auth facades, header waterfall, attachment/image access, replay degradation logging, login flows, dynamic route registration, model discovery registration, settings volatile-update handling, and exact error taxonomy.",
+          "dependencies": [
+            "PPM-001 unified LLM adapter/runtime plane",
+            "PPM-007 catalog materialization"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F13-pi-ai-catalog-metadata-completion",
+      "phase": 3,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F12-pi-ai-provider-adapter-auth"
+      ],
+      "objective": "Complete pi-ai metadata, installed-provider inventory, model catalog, and login/product behavior.",
+      "owningCratePaths": [
+        "rust/crates/llm/llm-pi-ai"
+      ],
+      "defects": [
+        {
+          "id": "PPM-007",
+          "severity": "high",
+          "confidence": "high",
+          "title": "pi-ai provider metadata parity stops at endpoint/environment rows; the installed provider/model catalog is absent",
+          "coverage": "complete",
+          "area": "provider metadata and model catalog",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/llm/llm-pi-ai/src/units/u084c/provider_data.rs",
+            "rust/crates/llm/llm-pi-ai/src/units/u084c/pi.rs",
+            "rust/crates/llm/llm-pi-ai/src/units/u084c/provider.rs",
+            "rust/crates/llm/llm-pi-ai/src/units/u084b/config.rs"
+          ],
+          "oraclePaths": [
+            "packages/llm/llm-pi-ai/src/catalog.ts",
+            "packages/llm/llm-pi-ai/src/provider-data.generated.ts",
+            "packages/llm/llm-pi-ai/src/models.ts"
+          ],
+          "remediationScope": "Port the installed pi-ai catalog/model materialization: provider order and filtering, model descriptors and compat flags, route merge/override semantics, strict/deferred diagnostics, protocol sharing, reasoning efforts, NVIDIA fixtures, and generated-data drift checks.",
+          "dependencies": [
+            "PPM-002 pi-ai adapter lifecycle",
+            "upstream pi-ai catalog representation decision"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F14-native-composition-inventory-factory-interface",
+      "phase": 1,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "medium",
+      "dependencies": [],
+      "objective": "Inventory oracle composition rows and define native factory interface, order, legacy escapes, and startup assertions.",
+      "owningCratePaths": [
+        "rust/apps/dsh",
+        "rust/crates/boot/app-boot",
+        "rust/crates/bundle/acp-app",
+        "rust/crates/bundle/sdk-app",
+        "rust/crates/bundle/web-app"
+      ],
+      "defects": [
+        {
+          "id": "PS-001",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories",
+          "coverage": "partial",
+          "area": "composition/boot",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh/src/runtime_boot.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+            "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+            "rust/crates/bundle/acp-app/src/units/u103a/startup.rs",
+            "rust/crates/bundle/sdk-app/src/units/u100b/startup.rs"
+          ],
+          "oraclePaths": [
+            "apps/cli/src/profile-boot.ts",
+            "packages/bundle/base/cordis.patch.yml",
+            "packages/bundle/web-app/cordis.patch.yml"
+          ],
+          "remediationScope": "Inventory the standard/web composition rows; implement and register native factories in dependency order, with explicit legacy escape inventory and startup assertions that no first-party production row resolves through Node.",
+          "dependencies": [
+            "PS-002",
+            "PS-003",
+            "PS-004"
+          ]
+        },
+        {
+          "id": "PPM-008",
+          "severity": "high",
+          "confidence": "medium",
+          "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset",
+          "coverage": "partial",
+          "area": "built-in plugin composition",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh/src/runtime_boot.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+            "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+            "rust/crates/bundle/sdk-app/src/units/u100b/startup.rs",
+            "rust/crates/bundle/acp-app/src/units/u103a/startup.rs"
+          ],
+          "oraclePaths": [
+            "packages/bundle/base/cordis.patch.yml",
+            "packages/bundle/web-app/cordis.patch.yml",
+            "packages/bundle/web-app/presets/standard.patch.yml",
+            "packages/bundle/web-app/presets/ptc.patch.yml",
+            "packages/bundle/web-app/presets/minimal.patch.yml",
+            "packages/bundle/web-app/presets/cordis.patch.yml"
+          ],
+          "remediationScope": "Create a native factory admission inventory and implement/register factories profile-by-profile, prioritizing rows in shipped presets; keep legacy resolution explicit and fail-loud, and add boot diffs proving each row activates natively or through an intentional compatibility admission.",
+          "dependencies": [
+            "PPM-004 preset mounting",
+            "per-plugin subsystem migrations"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F15-native-core-plugin-factories",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F14-native-composition-inventory-factory-interface",
+        "F01-canonical-tool-wire-contracts",
+        "F03-session-surface-contract-unification",
+        "F04-session-persistence-composition-core",
+        "F06-session-projection-registry-publication",
+        "F10-llm-runtime-plane-unification"
+      ],
+      "objective": "Implement native factories for core runtime/session/LLM/tool/projection/infrastructure rows.",
+      "owningCratePaths": [
+        "rust/apps/dsh",
+        "rust/crates/boot/app-boot",
+        "rust/crates/bundle/acp-app",
+        "rust/crates/bundle/sdk-app",
+        "rust/crates/bundle/web-app"
+      ],
+      "defects": [
+        {
+          "id": "PS-001",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories",
+          "coverage": "partial",
+          "area": "composition/boot",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh/src/runtime_boot.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+            "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+            "rust/crates/bundle/acp-app/src/units/u103a/startup.rs",
+            "rust/crates/bundle/sdk-app/src/units/u100b/startup.rs"
+          ],
+          "oraclePaths": [
+            "apps/cli/src/profile-boot.ts",
+            "packages/bundle/base/cordis.patch.yml",
+            "packages/bundle/web-app/cordis.patch.yml"
+          ],
+          "remediationScope": "Inventory the standard/web composition rows; implement and register native factories in dependency order, with explicit legacy escape inventory and startup assertions that no first-party production row resolves through Node.",
+          "dependencies": [
+            "PS-002",
+            "PS-003",
+            "PS-004"
+          ]
+        },
+        {
+          "id": "PPM-008",
+          "severity": "high",
+          "confidence": "medium",
+          "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset",
+          "coverage": "partial",
+          "area": "built-in plugin composition",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh/src/runtime_boot.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+            "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+            "rust/crates/bundle/sdk-app/src/units/u100b/startup.rs",
+            "rust/crates/bundle/acp-app/src/units/u103a/startup.rs"
+          ],
+          "oraclePaths": [
+            "packages/bundle/base/cordis.patch.yml",
+            "packages/bundle/web-app/cordis.patch.yml",
+            "packages/bundle/web-app/presets/standard.patch.yml",
+            "packages/bundle/web-app/presets/ptc.patch.yml",
+            "packages/bundle/web-app/presets/minimal.patch.yml",
+            "packages/bundle/web-app/presets/cordis.patch.yml"
+          ],
+          "remediationScope": "Create a native factory admission inventory and implement/register factories profile-by-profile, prioritizing rows in shipped presets; keep legacy resolution explicit and fail-loud, and add boot diffs proving each row activates natively or through an intentional compatibility admission.",
+          "dependencies": [
+            "PPM-004 preset mounting",
+            "per-plugin subsystem migrations"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F16-native-product-plugin-factories",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F15-native-core-plugin-factories"
+      ],
+      "objective": "Implement remaining first-party product plugin factories and remove production Node resolution.",
+      "owningCratePaths": [
+        "rust/apps/dsh",
+        "rust/crates/boot/app-boot",
+        "rust/crates/bundle/acp-app",
+        "rust/crates/bundle/sdk-app",
+        "rust/crates/bundle/web-app"
+      ],
+      "defects": [
+        {
+          "id": "PS-001",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories",
+          "coverage": "partial",
+          "area": "composition/boot",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh/src/runtime_boot.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+            "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+            "rust/crates/bundle/acp-app/src/units/u103a/startup.rs",
+            "rust/crates/bundle/sdk-app/src/units/u100b/startup.rs"
+          ],
+          "oraclePaths": [
+            "apps/cli/src/profile-boot.ts",
+            "packages/bundle/base/cordis.patch.yml",
+            "packages/bundle/web-app/cordis.patch.yml"
+          ],
+          "remediationScope": "Inventory the standard/web composition rows; implement and register native factories in dependency order, with explicit legacy escape inventory and startup assertions that no first-party production row resolves through Node.",
+          "dependencies": [
+            "PS-002",
+            "PS-003",
+            "PS-004"
+          ]
+        },
+        {
+          "id": "PPM-008",
+          "severity": "high",
+          "confidence": "medium",
+          "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset",
+          "coverage": "partial",
+          "area": "built-in plugin composition",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh/src/runtime_boot.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+            "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+            "rust/crates/bundle/sdk-app/src/units/u100b/startup.rs",
+            "rust/crates/bundle/acp-app/src/units/u103a/startup.rs"
+          ],
+          "oraclePaths": [
+            "packages/bundle/base/cordis.patch.yml",
+            "packages/bundle/web-app/cordis.patch.yml",
+            "packages/bundle/web-app/presets/standard.patch.yml",
+            "packages/bundle/web-app/presets/ptc.patch.yml",
+            "packages/bundle/web-app/presets/minimal.patch.yml",
+            "packages/bundle/web-app/presets/cordis.patch.yml"
+          ],
+          "remediationScope": "Create a native factory admission inventory and implement/register factories profile-by-profile, prioritizing rows in shipped presets; keep legacy resolution explicit and fail-loud, and add boot diffs proving each row activates natively or through an intentional compatibility admission.",
+          "dependencies": [
+            "PPM-004 preset mounting",
+            "per-plugin subsystem migrations"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F17-system-prompt-persona-registration",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "F15-native-core-plugin-factories"
+      ],
+      "objective": "Create canonical system-prompt registration and connect persona/preset contributors.",
+      "owningCratePaths": [
+        "rust/crates/core/system-prompt",
+        "rust/crates/deliverables/deliverable-file-references",
+        "rust/crates/plan/plan-mode",
+        "rust/crates/preset/persona"
+      ],
+      "defects": [
+        {
+          "id": "PS-005",
+          "severity": "high",
+          "confidence": "high",
+          "title": "System-prompt guidance plugins mirror constants and local registration traits after the system-prompt service has landed",
+          "coverage": "complete",
+          "area": "system prompt composition",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/deliverables/deliverable-file-references/src/units/u026a/mod.rs",
+            "rust/crates/deliverables/deliverable-file-references/Cargo.toml",
+            "rust/crates/plan/plan-mode/src/units/u032b/controller.rs",
+            "rust/crates/core/system-prompt/src/units/u042a/mod.rs",
+            "rust/crates/core/system-prompt/src/units/u042a/render.rs"
+          ],
+          "oraclePaths": [
+            "packages/core/system-prompt/src/index.ts",
+            "packages/core/system-prompt/src/admission.ts",
+            "packages/deliverables/deliverable-file-references/src/index.ts",
+            "packages/plan/plan-mode/src/index.ts"
+          ],
+          "remediationScope": "Create a canonical system-prompt registration adapter, move section-order constants to the owner, and wire static/dynamic prompt contributors through real Loader composition.",
+          "dependencies": [
+            "PS-001"
+          ]
+        },
+        {
+          "id": "PPM-006",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Persona rows cannot reach a production system-prompt registry",
+          "coverage": "complete",
+          "area": "agent preset persona/system prompt",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/preset/persona/src/units/u103b/mod.rs",
+            "rust/crates/preset/persona/src/units/u103b/contract.rs"
+          ],
+          "oraclePaths": [
+            "packages/preset/persona/src/index.ts",
+            "packages/core/system-prompt/src/index.ts"
+          ],
+          "remediationScope": "Implement the PromptRegistry adapter over the production system-prompt service, including scoped registration ownership, strict interpolation, exact order keys, complete replacement, empty-suffix shadowing, runtime-context suppression, and unload restoration.",
+          "dependencies": [
+            "system-prompt service native ownership",
+            "PPM-004 preset mounting"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F18-session-checkpoint-waterfall",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "F04-session-persistence-composition-core",
+        "F06-session-projection-registry-publication"
+      ],
+      "objective": "Implement checkpoint waterfall listeners with canonical types and fail-closed behavior.",
+      "owningCratePaths": [
+        "rust/crates/session/session-checkpoint-policy"
+      ],
+      "defects": [
+        {
+          "id": "PS-006",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Session checkpoint policy ports canonical types locally and has no real waterfall listener wiring",
+          "coverage": "complete",
+          "area": "session durability",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/session/session-checkpoint-policy/src/units/u038a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/session/session-checkpoint-policy/src/index.ts",
+            "packages/core/tools/src/contracts.ts",
+            "packages/core/tools/src/pipeline.ts"
+          ],
+          "remediationScope": "Replace local copied contracts with canonical types and implement the three waterfall listeners in real Cordis composition, including fail-closed flush and abort-before-dispatch tests.",
+          "dependencies": [
+            "PS-002",
+            "PS-003"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F19-plugin-lifecycle-backend-service",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F16-native-product-plugin-factories"
+      ],
+      "objective": "Construct plugin manager/inventory services, remotes, tool ownership, lifecycle operations, and persistence.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/boot/plugin-manager"
+      ],
+      "defects": [
+        {
+          "id": "PPM-011",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Plugin manager backend operations exist as a facade but no production Cordis service, remote namespace, or tool owner constructs them",
+          "coverage": "complete",
+          "area": "plugin lifecycle backend",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+            "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs",
+            "rust/crates/boot/plugin-manager/src/units/u094c/operations.rs",
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/boot/plugin-manager/src/index.ts",
+            "packages/boot/plugin-manager/src/types.ts"
+          ],
+          "remediationScope": "Implement the plugin-manager service plugin and remote/tool registration: construct config from profile context, inject live inventory/HMR/approval/official-catalog facades, expose exact Remote methods/events, register model tools, and validate rollback/restart-required semantics.",
+          "dependencies": [
+            "profile context/inventory service integration",
+            "HMR apply seam",
+            "official bundle catalog seam"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F20-win32-process-contract-parity",
+      "phase": 3,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [],
+      "objective": "Restore exported Win32 FFI/process contract surface.",
+      "owningCratePaths": [
+        "rust/crates/subprocess/win32-process"
+      ],
+      "defects": [
+        {
+          "id": "TS2RUST-FE4A6A311B-008",
+          "severity": "medium",
+          "confidence": "medium",
+          "title": "Win32 process conversion preserves selected helpers but not the exported FFI/process contract surface",
+          "coverage": "complete",
+          "area": "terminal",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/subprocess/win32-process/src/units/u114b/mod.rs",
+            "rust/crates/subprocess/win32-process/src/units/u114b/windows.rs"
+          ],
+          "oraclePaths": [
+            "packages/subprocess/win32-process/src/index.ts",
+            "packages/subprocess/win32-process/src/ffi.ts",
+            "packages/subprocess/win32-process/src/control-stdio.ts",
+            "packages/subprocess/win32-process/src/process.ts"
+          ],
+          "remediationScope": "win32-process-contract-parity",
+          "dependencies": [
+            "Windows validation host",
+            "windows-sys ownership/lifetime review",
+            "terminal backend integration tests"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "F21-agent-preset-runtime-composition",
+      "phase": 2,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F16-native-product-plugin-factories",
+        "F17-system-prompt-persona-registration"
+      ],
+      "objective": "Mount preset composition, remote APIs, durable projection, inheritance, and persona integration.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/boot/app-boot",
+        "rust/crates/preset/agent-preset-registry"
+      ],
+      "defects": [
+        {
+          "id": "PPM-004",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Production preset composition mounting is unwired",
+          "coverage": "complete",
+          "area": "agent preset runtime",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+            "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+            "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+            "rust/crates/preset/agent-preset-registry/src/units/u103b/registry.rs"
+          ],
+          "oraclePaths": [
+            "packages/preset/agent-preset-registry/src/index.ts",
+            "packages/preset/agent-preset-registry/src/mount.ts"
+          ],
+          "remediationScope": "Implement the production scoped Loader mounter, wire register_presets into boot with the real mounter, reconcile the duplicate Registry/AgentPresetRegistry state machines, and cover activation diagnostics plus revision retention/disposal.",
+          "dependencies": [
+            "Loader scoped mounting and effect disposal semantics",
+            "PPM-008 native built-in plugin factories"
+          ]
+        },
+        {
+          "id": "PPM-005",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Agent-preset remote API, durable session projection, and composition inheritance are missing from production wiring",
+          "coverage": "complete",
+          "area": "agent preset remote/session behavior",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/preset/agent-preset-registry/src/units/u103b/registry.rs",
+            "rust/crates/preset/agent-preset-registry/src/units/u103b/types.rs",
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/preset/agent-preset-registry/src/index.ts",
+            "packages/preset/agent-preset-registry/src/session.ts",
+            "packages/preset/agent-preset-registry/src/mount.ts"
+          ],
+          "remediationScope": "Implement and wire the remote registry service end to end: Typert/Remote endpoints, blank-session selection fencing, durable projection registration/replay, session event forwarding, exact revision inheritance/service lookup, recomposition tool invalidation, and Settings default binding.",
+          "dependencies": [
+            "PPM-004 production preset mounter",
+            "session projection and remote service seams"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D01-settings-shell-infrastructure",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F08-settingsforms-service-boundary"
+      ],
+      "objective": "Implement dynamic settings sections, responsive modal chrome, connection state, document action, and command semantics.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-settings-general"
+      ],
+      "defects": [
+        {
+          "id": "SMP-004",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Settings sections are hard-coded instead of dynamically composed, with wrong ordering and fallback behavior",
+          "coverage": "complete",
+          "area": "settings/shell/sections",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158b/composition.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/index.ts",
+            "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+            "packages/client/ui-settings-general/tests/shell.client.spec.ts"
+          ],
+          "remediationScope": "Introduce a native settings-section contribution registry mirroring slot semantics and wire section factories/icons/labels through it; keep feature pages in owning crates.",
+          "dependencies": [
+            "SMP-005",
+            "SMP-006",
+            "SMP-007",
+            "client slot/composition infrastructure"
+          ]
+        },
+        {
+          "id": "SMP-016",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Connection indicator reflects settings-describe failure rather than the connection state machine and omits recovery timing",
+          "coverage": "complete",
+          "area": "settings/shell/connection-indicator",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158b/shell_runtime.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/SettingsRoot.tsx"
+          ],
+          "remediationScope": "Subscribe to the real connection state, implement transition/recovery timing, invoke connection.reconnect, and coordinate update-indicator suppression.",
+          "dependencies": [
+            "client connection state exposure"
+          ]
+        },
+        {
+          "id": "SMP-017",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Production modal chrome is the obsolete u158a approximation, not the ported responsive/focusable shell",
+          "coverage": "complete",
+          "area": "settings/shell/modal-chrome",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158b/views.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+            "packages/client/ui-settings-general/src/client/SettingsRoot.module.css"
+          ],
+          "remediationScope": "Replace u158a modal wiring with u158b panel composition, then close remaining GPUI accessibility/focus gaps explicitly against the oracle.",
+          "dependencies": [
+            "GPUI accessibility/focus primitives",
+            "SMP-004"
+          ]
+        },
+        {
+          "id": "SMP-018",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "The settings.open command does not implement oracle modal-aware toggle/close semantics or shortcut metadata",
+          "coverage": "complete",
+          "area": "settings/shell/shortcut",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158b/composition.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/index.ts",
+            "packages/client/ui-settings-general/src/client/SettingsRoot.tsx"
+          ],
+          "remediationScope": "Implement the shortcuts-service command contract or native equivalent: profile defaults, regions/modals, settings-modal close resolution, aliases, and trigger shortcut presentation.",
+          "dependencies": [
+            "SMP-010",
+            "shortcuts service parity"
+          ]
+        },
+        {
+          "id": "SMP-019",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Open-configuration-document action omits visible open errors and conditional host gating",
+          "coverage": "complete",
+          "area": "settings/shell/document-action",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/SettingsDocumentAction.tsx",
+            "packages/client/ui-settings-general/src/client/index.ts",
+            "packages/client/ui-settings-general/src/client/settings-document-store.ts"
+          ],
+          "remediationScope": "Use the ported document store/action renderer, display localized errors, disable in-flight opens, and gate registration on the same Host access/loopback rule.",
+          "dependencies": [
+            "remote access loopback facts"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D02-general-settings-core-controls",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D01-settings-shell-infrastructure"
+      ],
+      "objective": "Implement oracle general rows: language, appearance, font, chat, persistence, permission, and conditional visibility.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-theme"
+      ],
+      "defects": [
+        {
+          "id": "SMP-008",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Language, Appearance, and Font rows do not match oracle controls; the entire font settings group is absent",
+          "coverage": "complete",
+          "area": "settings/general/theme-locale",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-theme/src/units/u138b/rows.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/locale/src/client/LanguageRow.tsx",
+            "packages/client/ui-theme/src/client/AppearanceRow.tsx",
+            "packages/client/ui-theme/src/client/FontSettingsGroup.tsx",
+            "packages/client/ui-theme/src/client/FontSizeRow.tsx"
+          ],
+          "remediationScope": "Wire locale and theme settings stores to menu/cube UI and integrate the ported FontSettingsGroup including disclosure, validation, persistence, and font-size shortcuts.",
+          "dependencies": [
+            "theme settings service",
+            "locale settings service",
+            "SMP-022"
+          ]
+        },
+        {
+          "id": "SMP-009",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Chat and conversation preference rows are missing from General",
+          "coverage": "complete",
+          "area": "settings/general/chat-conversation",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-chat/src/client/apply.ts",
+            "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx",
+            "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+            "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx",
+            "packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx"
+          ],
+          "remediationScope": "Implement chat/conversation settings stores and selector rows in their owning feature lanes, then register them in the General item registry.",
+          "dependencies": [
+            "SMP-004",
+            "chat settings persistence",
+            "conversation submission policy",
+            "browser tab availability"
+          ]
+        },
+        {
+          "id": "SMP-011",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Developer Tools and Session Log toggles in the production General page do not persist and lack oracle mutation semantics",
+          "coverage": "complete",
+          "area": "settings/general/persistence",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/DeveloperToolsRow.tsx",
+            "packages/client/ui-settings-general/src/client/index.ts",
+            "packages/client/ui-settings-session-log/src/client/UploadRow.tsx",
+            "packages/client/ui-settings-session-log/src/client/index.ts"
+          ],
+          "remediationScope": "Route both controls through their owning config-form mutation paths, honor served/writable/ready state, implement busy/error/toast/analytics behavior, and remove unconditional placeholder rows.",
+          "dependencies": [
+            "settings mirror/config-form parity",
+            "SMP-013"
+          ]
+        },
+        {
+          "id": "SMP-012",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Permission settings row is static hard-coded text with no host-backed options or full-access risk confirmation",
+          "coverage": "complete",
+          "area": "settings/general/permission",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-permission-presets/src/client/PermissionRow.tsx",
+            "packages/client/ui-permission-presets/src/client/index.ts"
+          ],
+          "remediationScope": "Implement the permission settings controller, descriptor load, option selector, persistence, unavailable/error states, and full-access risk dialog.",
+          "dependencies": [
+            "permission preset catalog/settings host API"
+          ]
+        },
+        {
+          "id": "SMP-013",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Conditional feature rows ignore oracle serving lifetimes; Action Cards is absent and Session Log is unconditional",
+          "coverage": "complete",
+          "area": "settings/general/conditional-rows",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-action-cards/src/client/mount.ts",
+            "packages/client/ui-settings-session-log/src/client/index.ts"
+          ],
+          "remediationScope": "Implement namespace-served lifetime tracking and register action-cards/session-log rows only while their owners are served.",
+          "dependencies": [
+            "SMP-004",
+            "configForms.whileServed parity"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D03-settings-shortcuts-editor",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D02-general-settings-core-controls"
+      ],
+      "objective": "Implement searchable editable keyboard-shortcuts dialog and row behavior.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui"
+      ],
+      "defects": [
+        {
+          "id": "SMP-010",
+          "severity": "high",
+          "confidence": "high",
+          "title": "The keyboard shortcuts settings row and editable searchable reference dialog are absent",
+          "coverage": "complete",
+          "area": "settings/general/shortcuts",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-shortcuts/src/client/index.ts",
+            "packages/client/ui-shortcuts/src/client/Reference.tsx",
+            "packages/client/ui-shortcuts/src/client/Editor.tsx"
+          ],
+          "remediationScope": "Port the shortcuts catalog/config/edit service integration, row, overlay dialog, editor, reset flow, and localized feedback.",
+          "dependencies": [
+            "shortcuts service parity",
+            "SMP-018"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D04-settings-updates-remote-polish",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "D01-settings-shell-infrastructure"
+      ],
+      "objective": "Implement updates, remote connection, release prompt, current-version source, and French font strings.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-settings-general",
+        "rust/crates/client/ui-theme"
+      ],
+      "defects": [
+        {
+          "id": "SMP-014",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Desktop update channel, update indicator, badge, and channel toast are unwired no-ops",
+          "coverage": "complete",
+          "area": "settings/general/desktop-updates",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158b/desktop_channel_source.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158b/desktop_update_source.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158b/views.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/index.ts",
+            "packages/client/ui-settings-general/src/client/DesktopChannelRow.tsx",
+            "packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.tsx"
+          ],
+          "remediationScope": "Integrate the native update carrier bridge, source subscriptions, indicator/badge/toast renderers, channel selector/menu, error classification, and open actions.",
+          "dependencies": [
+            "desktop update carrier/native packaging integration"
+          ]
+        },
+        {
+          "id": "SMP-007",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Remote Connection settings is missing",
+          "coverage": "complete",
+          "area": "settings/remote-connection",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/remote-connection/src/client/index.ts"
+          ],
+          "remediationScope": "Implement the remote-connection section and conditional registration in the remote-connection lane.",
+          "dependencies": [
+            "SMP-004",
+            "remote connection host state"
+          ]
+        },
+        {
+          "id": "SMP-015",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Host release-change reload confirmation is never produced or wired",
+          "coverage": "complete",
+          "area": "settings/shell/release-prompt",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158b/host_release.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/index.ts",
+            "packages/client/ui-settings-general/src/client/HostReleasePrompt.tsx"
+          ],
+          "remediationScope": "Expose module release-change state to the native shell and wire the prompt, transitions, dismiss, and reload/restart action.",
+          "dependencies": [
+            "client module release tracking"
+          ]
+        },
+        {
+          "id": "SMP-021",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Current Version uses the wrong value source and row format even after the panic key is fixed",
+          "coverage": "complete",
+          "area": "settings/general/version",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx"
+          ],
+          "remediationScope": "Thread the client build version into the GPUI shell and render the localized general.currentVersion row, omitting it when metadata is unavailable.",
+          "dependencies": [
+            "SMP-001",
+            "build metadata injection"
+          ]
+        },
+        {
+          "id": "SMP-022",
+          "severity": "low",
+          "confidence": "high",
+          "title": "French theme locale catalog is missing three font description strings",
+          "coverage": "complete",
+          "area": "localization/theme",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/crates/client/ui-theme/src/units/u138a/locales.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-theme/src/client/locales.ts"
+          ],
+          "remediationScope": "Restore the three exact French strings and add the artifact script as a static locale parity gate.",
+          "dependencies": [
+            "SMP-008"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D05-models-settings-mount-and-catalog",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D01-settings-shell-infrastructure",
+        "F11-deepseek-provider-lifecycle",
+        "F13-pi-ai-catalog-metadata-completion"
+      ],
+      "objective": "Mount native Models settings and connect catalog/selection read paths.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-settings-models"
+      ],
+      "defects": [
+        {
+          "id": "SMP-005",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Models settings is a static placeholder rather than the oracle provider/model management page",
+          "coverage": "partial",
+          "area": "settings/models",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-models/src/client/index.ts",
+            "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+            "packages/client/ui-settings-models/tests/components.client.spec.tsx"
+          ],
+          "remediationScope": "Implement the Models settings section in its owning lane and expose it through the dynamic section registry.",
+          "dependencies": [
+            "SMP-004",
+            "model/account credential services"
+          ]
+        },
+        {
+          "id": "PPM-009",
+          "severity": "high",
+          "confidence": "high",
+          "title": "The substantial native Models settings implementation is not mounted in the GPUI settings shell",
+          "coverage": "complete",
+          "area": "model/provider settings UI",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-models/src/units/u150a",
+            "rust/crates/client/ui-settings-models/src/units/u155b",
+            "rust/crates/client/ui-settings-models/src/units/u155c"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-models/src/client/index.ts",
+            "packages/client/ui-settings-models/src/client/store.ts"
+          ],
+          "remediationScope": "Mount the existing GPUI Models section assembly in the shell: connect remote llm/settings/credentials facades, provider directory snapshots, discovery and credential operations, onboarding overlays, invalidation events, and focus/error/locale behavior.",
+          "dependencies": [
+            "PPM-001/PPM-002/PPM-003 provider backend wiring",
+            "remote settings and credentials endpoint availability"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D06-models-settings-mutation-editors",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D05-models-settings-mount-and-catalog"
+      ],
+      "objective": "Complete provider/custom-provider/model-list mutation editors, validation, and persistence.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui"
+      ],
+      "defects": [
+        {
+          "id": "SMP-005",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Models settings is a static placeholder rather than the oracle provider/model management page",
+          "coverage": "partial",
+          "area": "settings/models",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-models/src/client/index.ts",
+            "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+            "packages/client/ui-settings-models/tests/components.client.spec.tsx"
+          ],
+          "remediationScope": "Implement the Models settings section in its owning lane and expose it through the dynamic section registry.",
+          "dependencies": [
+            "SMP-004",
+            "model/account credential services"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D07-presets-plugins-settings-integration",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D01-settings-shell-infrastructure",
+        "F19-plugin-lifecycle-backend-service",
+        "F21-agent-preset-runtime-composition"
+      ],
+      "objective": "Mount oracle preset and plugin lifecycle settings surfaces and mutations.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-agent-preset",
+        "rust/crates/client/ui-plugin-manager"
+      ],
+      "defects": [
+        {
+          "id": "SMP-006",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Agent-presets and Plugins settings behavior are placeholders/navigation-inverted",
+          "coverage": "complete",
+          "area": "settings/agent-presets-plugins",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-agent-preset/src/client/index.ts",
+            "packages/client/ui-plugin-manager/src/client/index.ts",
+            "packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx"
+          ],
+          "remediationScope": "Implement Agent Presets settings in its owning crate and replace the Plugins placeholder with the close-and-navigate entry.",
+          "dependencies": [
+            "SMP-004",
+            "agent preset management UI",
+            "plugin navigation service"
+          ]
+        },
+        {
+          "id": "PPM-010",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Agent-preset GPUI integration is a read-only roster, not the oracle selection/default/guide/create surface",
+          "coverage": "complete",
+          "area": "agent preset settings UI",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-agent-preset/src/units/u154a",
+            "rust/crates/client/ui-agent-preset/src/units/u154b"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-agent-preset/src/client/index.ts",
+            "packages/client/ui-agent-preset/src/client/seat-store.ts",
+            "packages/client/ui-agent-preset/src/client/settings-store.ts",
+            "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx"
+          ],
+          "remediationScope": "Wire the existing ui-agent-preset seat/section stores and views into GPUI: roster loading, session binding and blank-selection RPC, settings writes, coding-tools gating, guide/composition dialogs, Creator-mode navigation, analytics, and error states.",
+          "dependencies": [
+            "PPM-005 remote preset API",
+            "settings remote mutation availability"
+          ]
+        },
+        {
+          "id": "PPM-012",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Plugin settings in GPUI are a static read-only list rather than the oracle lifecycle UI",
+          "coverage": "complete",
+          "area": "plugin lifecycle settings UI",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-plugin-manager/src/units/u153b",
+            "rust/crates/client/ui-plugin-manager/src/units/u153c"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+            "packages/client/ui-plugin-manager/src/client/manager-store.ts"
+          ],
+          "remediationScope": "Mount the GPUI plugin-manager page/store against the backend remote namespace: list/detail state, enable switches, install/update/uninstall dialogs, version checks, install progress/log streaming, build approval, sync notices, and error toasts.",
+          "dependencies": [
+            "PPM-011 plugin manager backend service",
+            "plugin detail/market remote surfaces"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D08-account-more-launcher-shell",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D01-settings-shell-infrastructure"
+      ],
+      "objective": "Build oracle More launcher/menu and plugin browse/create actions as account entry host.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-entry-customization",
+        "rust/crates/client/ui-settings-account",
+        "rust/crates/client/ui-sidebar"
+      ],
+      "defects": [
+        {
+          "id": "SMP-002",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "The account More launcher, account menu, sign-in/sign-out dialogs, and real Account settings are absent",
+          "coverage": "partial",
+          "area": "settings/account/more-launcher",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-account/src/units/u152b",
+            "rust/crates/client/ui-settings-account/src/units/u152c"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-account/src/client/index.ts",
+            "packages/client/ui-settings-account/src/client/AccountMenu.tsx",
+            "packages/client/ui-settings-account/src/client/AccountSection.tsx"
+          ],
+          "remediationScope": "Wire the account host state and operations, implement settings.launcher/menu/dialogs/notices, replace the Account placeholder with the ported account section, and integrate platform-page links.",
+          "dependencies": [
+            "account host RPC/state stream",
+            "platform page/native browser integration",
+            "SMP-003"
+          ]
+        },
+        {
+          "id": "SMP-020",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Sidebar panel More menu is not oracle/menu-slot parity and omits plugin browse/create actions",
+          "coverage": "complete",
+          "area": "sidebar/more-menu",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-sidebar/src/units/u168a/mod.rs",
+            "rust/crates/client/ui-sidebar/src/units/u168b/view.rs",
+            "rust/crates/client/ui-entry-customization/src/units/u139c"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+            "packages/client/ui-sidebar/README.md",
+            "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx"
+          ],
+          "remediationScope": "Wire sidebar.panellist.actions composition, use the ported entry-customization content, correct unpinned-only rows/pin dismissal, portal/focus/keyboard behavior, and analytics.",
+          "dependencies": [
+            "entry customization host actions",
+            "slot/menu composition infrastructure"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D09-account-auth-settings-flows",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D08-account-more-launcher-shell",
+        "F11-deepseek-provider-lifecycle"
+      ],
+      "objective": "Implement sign-in/sign-out dialogs, account settings, credential state, and mutations.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-settings-account"
+      ],
+      "defects": [
+        {
+          "id": "SMP-002",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "The account More launcher, account menu, sign-in/sign-out dialogs, and real Account settings are absent",
+          "coverage": "partial",
+          "area": "settings/account/more-launcher",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-account/src/units/u152b",
+            "rust/crates/client/ui-settings-account/src/units/u152c"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-account/src/client/index.ts",
+            "packages/client/ui-settings-account/src/client/AccountMenu.tsx",
+            "packages/client/ui-settings-account/src/client/AccountSection.tsx"
+          ],
+          "remediationScope": "Wire the account host state and operations, implement settings.launcher/menu/dialogs/notices, replace the Account placeholder with the ported account section, and integrate platform-page links.",
+          "dependencies": [
+            "account host RPC/state stream",
+            "platform page/native browser integration",
+            "SMP-003"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D10-settings-onboarding-flow",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D05-models-settings-mount-and-catalog",
+        "D07-presets-plugins-settings-integration",
+        "D09-account-auth-settings-flows"
+      ],
+      "objective": "Mount ordered settings onboarding and completion/gating state.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-settings-general"
+      ],
+      "defects": [
+        {
+          "id": "SMP-003",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "The ordered settings onboarding stage is not mounted in production",
+          "coverage": "complete",
+          "area": "settings/onboarding",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158a/stores.rs",
+            "rust/crates/client/ui-settings-general/src/units/u158b/composition.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+            "packages/client/ui-settings-models/src/client/index.ts",
+            "packages/client/ui-settings-account/src/client/index.ts"
+          ],
+          "remediationScope": "Implement the onboarding coordinator, slot/step registry, blank-Hero activation, explicit openOnboarding path, completion/reset semantics, and wire account/model step renderers.",
+          "dependencies": [
+            "SMP-002",
+            "model settings onboarding implementation",
+            "session blank state exposure"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D11-workspace-browser-controller-integration",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F09-workspace-service-composition",
+        "F04-session-persistence-composition-core"
+      ],
+      "objective": "Integrate workspace follow/mutations into grouped browser, row actions, remote search, archive/pin/rename, and Add Workspace.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/api/workspace-controller",
+        "rust/crates/client/ui-workspace"
+      ],
+      "defects": [
+        {
+          "id": "WTB-003",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Workspace management is not integrated: the browser is flat, sessions are created unowned, and Add Workspace is discarded",
+          "coverage": "partial",
+          "area": "workspace management",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/api/workspace-controller/src/units/u005a/types.rs",
+            "rust/crates/api/workspace-controller/src/units/u005a/model.rs",
+            "rust/crates/api/workspace-controller/src/units/u005a/service.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-workspace/src/client/index.ts",
+            "packages/client/ui-workspace/src/client/navigation.ts",
+            "packages/client/ui-workspace/src/client/tree.ts",
+            "packages/api/workspace-controller/src/client/index.ts"
+          ],
+          "remediationScope": "Integrate the Rust workspace-controller remote/follow model into the GPUI shell, populate grouped WorkspaceBrowser snapshots, route Add Workspace through directory flow/create, pass workspace_id on session creation, and keep order/membership synchronized.",
+          "dependencies": [
+            "Workspace Remote namespace transport must be exposed to the GPUI shell",
+            "Directory-picker flow is a separable dependency for the create path"
+          ]
+        },
+        {
+          "id": "WTB-004",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Archive, unarchive, pin, rename, and session row actions are present as converted components but never wired to Host mutations",
+          "coverage": "complete",
+          "area": "workspace management",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-workspace/src/units/u163c/archive.rs",
+            "rust/crates/client/ui-workspace/src/units/u163c/pin.rs",
+            "rust/crates/client/ui-workspace/src/units/u163c/rename.rs",
+            "rust/crates/api/workspace-controller/src/units/u005a/types.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-workspace/src/client/index.ts",
+            "packages/client/ui-workspace/src/client/session-actions/context-menus.tsx",
+            "packages/api/workspace-controller/src/client/index.ts"
+          ],
+          "remediationScope": "Wire workspace-controller mutations and baseline pinned/archived sets into the GPUI workspace browser, including row buttons, context menu entries, confirmations, undo/filter toast behavior, and session rename.",
+          "dependencies": [
+            "WTB-003 workspace baseline/follow integration"
+          ]
+        },
+        {
+          "id": "WTB-005",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Workspace session search is a local filter of already loaded rows rather than the Host session search contract",
+          "coverage": "complete",
+          "area": "navigation/product workflows",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-workspace/src/units/u163a/view.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-workspace/src/client/index.ts",
+            "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+            "packages/client/ui-workspace/src/client/tree.ts"
+          ],
+          "remediationScope": "Bind the workspace browser search input to the Rust session/search Remote operation with cancellation, loading state, result limit, snippet/ordering merge, and hasMore presentation.",
+          "dependencies": [
+            "WTB-003 for correct workspace/group context, but can be implemented independently behind the existing flat snapshot"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D12-workspace-ownership-file-context",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D11-workspace-browser-controller-integration"
+      ],
+      "objective": "Make sessions workspace-owned and rebind file workspace state to active workspace identity.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/api/workspace-controller"
+      ],
+      "defects": [
+        {
+          "id": "WTB-003",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Workspace management is not integrated: the browser is flat, sessions are created unowned, and Add Workspace is discarded",
+          "coverage": "partial",
+          "area": "workspace management",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/api/workspace-controller/src/units/u005a/types.rs",
+            "rust/crates/api/workspace-controller/src/units/u005a/model.rs",
+            "rust/crates/api/workspace-controller/src/units/u005a/service.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-workspace/src/client/index.ts",
+            "packages/client/ui-workspace/src/client/navigation.ts",
+            "packages/client/ui-workspace/src/client/tree.ts",
+            "packages/api/workspace-controller/src/client/index.ts"
+          ],
+          "remediationScope": "Integrate the Rust workspace-controller remote/follow model into the GPUI shell, populate grouped WorkspaceBrowser snapshots, route Add Workspace through directory flow/create, pass workspace_id on session creation, and keep order/membership synchronized.",
+          "dependencies": [
+            "Workspace Remote namespace transport must be exposed to the GPUI shell",
+            "Directory-picker flow is a separable dependency for the create path"
+          ]
+        },
+        {
+          "id": "WTB-006",
+          "severity": "high",
+          "confidence": "high",
+          "title": "The file workspace is fixed at process launch/DSH_WORKSPACE and does not follow the selected session workspace",
+          "coverage": "complete",
+          "area": "workspace management",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/workspace_files.rs",
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-workspace/src/client/navigation.ts",
+            "packages/client/ui-sidebar-files/src/client/search-workspace.ts"
+          ],
+          "remediationScope": "Resolve the active session/workspace cwd through workspace/session state, rebind or key the file backend by workspace identity, invalidate stale scans/previews/operations atomically, and keep manual DSH_WORKSPACE launch behavior as an explicit fallback.",
+          "dependencies": [
+            "WTB-003 workspace identity integration"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D13-session-branching-ui",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F03-session-surface-contract-unification",
+        "F04-session-persistence-composition-core"
+      ],
+      "objective": "Wire branch action, access gating, fork invocation, title increment, navigation, and feedback.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-chat"
+      ],
+      "defects": [
+        {
+          "id": "WTB-001",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "GPUI transcript has no branch action, so completed turns cannot be forked",
+          "coverage": "complete",
+          "area": "branching/session branching",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+            "rust/apps/dsh-gpui/src/remote.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-chat/src/client/apply.ts",
+            "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx"
+          ],
+          "remediationScope": "Wire the migrated turn-tail/branch presentation into the GPUI transcript, gate it on session/fork access and completed-turn availability, invoke ClientSessions fork with increaseTitle, and navigate to the child session with success/error feedback.",
+          "dependencies": [
+            "ClientSessions fork/session opening must remain functional",
+            "Use existing ui-chat u116b/u120a/u120c converted units where they match the oracle"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D14-terminal-controller-integration",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [],
+      "objective": "Replace local terminal management with host controller models keyed by session, reconnect/retention, and correct resize ownership.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/api/terminal-controller"
+      ],
+      "defects": [
+        {
+          "id": "WTB-007",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Sidebar terminals bypass the Host terminal-controller and are not session-scoped, reconnectable, or agent-aware",
+          "coverage": "partial",
+          "area": "terminal behavior",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/terminal.rs",
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/api/terminal-controller/src/units/u004c/model.rs",
+            "rust/crates/api/terminal-controller/src/units/u004c/remote.rs"
+          ],
+          "oraclePaths": [
+            "packages/api/terminal-controller/src/types.ts",
+            "packages/api/terminal-controller/src/client/model.ts",
+            "packages/client/ui-sidebar-terminal/src/client/terminal.tsx"
+          ],
+          "remediationScope": "Replace the app-local portable-pty manager with the converted terminal-controller client model and stream transport; key terminal inventory/tabs by SessionId, preserve process retention/reconnect, surface environment limits, shell preference, control state, sandbox badges, and close semantics.",
+          "dependencies": [
+            "Remote streaming transport for terminal attachments",
+            "WTB-002-style session generation discipline when sessions switch"
+          ]
+        },
+        {
+          "id": "WTB-008",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Terminal fit resizes every running terminal to the visible sidebar grid, corrupting background terminal dimensions",
+          "coverage": "complete",
+          "area": "terminal behavior",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+            "packages/api/terminal-controller/src/client/model.ts"
+          ],
+          "remediationScope": "Move resize ownership into each terminal tab/view attachment and issue fit-driven resize only for the active visible writable terminal, preserving independent per-terminal dimensions.",
+          "dependencies": [
+            "None; independent of the larger terminal-controller migration, though WTB-007 will supersede the backend"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D15-terminal-rendering-scrollback",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D14-terminal-controller-integration"
+      ],
+      "objective": "Implement styled cells, themes, encoded output, agent awareness, and true scrollback.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/api/terminal-controller",
+        "rust/crates/client/ui-sidebar-terminal"
+      ],
+      "defects": [
+        {
+          "id": "WTB-007",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Sidebar terminals bypass the Host terminal-controller and are not session-scoped, reconnectable, or agent-aware",
+          "coverage": "partial",
+          "area": "terminal behavior",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/terminal.rs",
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/api/terminal-controller/src/units/u004c/model.rs",
+            "rust/crates/api/terminal-controller/src/units/u004c/remote.rs"
+          ],
+          "oraclePaths": [
+            "packages/api/terminal-controller/src/types.ts",
+            "packages/api/terminal-controller/src/client/model.ts",
+            "packages/client/ui-sidebar-terminal/src/client/terminal.tsx"
+          ],
+          "remediationScope": "Replace the app-local portable-pty manager with the converted terminal-controller client model and stream transport; key terminal inventory/tabs by SessionId, preserve process retention/reconnect, surface environment limits, shell preference, control state, sandbox badges, and close semantics.",
+          "dependencies": [
+            "Remote streaming transport for terminal attachments",
+            "WTB-002-style session generation discipline when sessions switch"
+          ]
+        },
+        {
+          "id": "WTB-009",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Terminal rendering reduces the emulator to unstyled plain text instead of preserving terminal formatting and true scrollback behavior",
+          "coverage": "complete",
+          "area": "terminal behavior",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/terminal.rs",
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+            "rust/crates/client/ui-sidebar-terminal/src/units/u168c/theme.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+            "packages/client/ui-sidebar-terminal/src/client/terminal-theme.ts",
+            "packages/api/terminal-controller/src/client/model.ts"
+          ],
+          "remediationScope": "Extend the GPUI terminal presentation contract to carry styled cells/rows or incrementally consume encoded output, implement palette/theme behavior and scrollback viewport state, and add oracle-derived terminal rendering fixtures.",
+          "dependencies": [
+            "WTB-007 if terminal-controller output streams become the authoritative source"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D16-statspills-contextmeter-composer",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F06-session-projection-registry-publication",
+        "F07-token-meter-projection-semantics"
+      ],
+      "objective": "Implement composer StatsPills and ContextMeter with selectors, modes, dialogs, and slots.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-chat",
+        "rust/crates/client/ui-conversation",
+        "rust/crates/client/ui-core"
+      ],
+      "defects": [
+        {
+          "id": "SP-001",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Composer StatsPills are absent: catalog names exist, but no native pill implementation or composer-dock render path exists",
+          "coverage": "complete",
+          "area": "composer session statistics pills",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-chat/src/units/u120a/mod.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+            "rust/crates/client/ui-conversation/src/units/u119a/slots.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+            "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+            "packages/client/ui-chat/src/client/apply.ts",
+            "packages/client/ui-chat/src/client/chat/stat-dialog.ts"
+          ],
+          "remediationScope": "Implement native composer-dock rendering and the ActivityPill/UsagePill components, including projection selectors, compact/detailed modes, exact/compact formatting, tooltips, anchored dialogs, and replacement-compatible slot entries.",
+          "dependencies": [
+            "SP-003",
+            "SP-004"
+          ]
+        },
+        {
+          "id": "SP-002",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Context occupancy meter is orphaned and never reaches the production composer",
+          "coverage": "complete",
+          "area": "composer context usage indicator",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+            "rust/crates/client/ui-conversation/src/units/u117c/mod.rs",
+            "rust/crates/client/ui-conversation/src/units/u121c/contracts.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+            "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+            "packages/client/ui-conversation/src/client/context-occupancy.ts"
+          ],
+          "remediationScope": "Choose one canonical wire/type representation, subscribe the composer to contextPressure/contextBreakdown projection frames, instantiate ContextMeterState, render the meter in the dock, and implement close/update gestures in the shell.",
+          "dependencies": [
+            "SP-003",
+            "SP-004",
+            "SP-010"
+          ]
+        },
+        {
+          "id": "TS2RUST-FE4A6A311B-006",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Session statistics pill derivation and rendering did not survive conversion",
+          "coverage": "complete",
+          "area": "conversation-ui",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+            "rust/crates/client/ui-core/src/chat/format.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-chat/src/client/chat/StatsPills.tsx"
+          ],
+          "remediationScope": "chat-stats-pills",
+          "dependencies": [
+            "chat projection token/timing inputs",
+            "native dialog/popover primitives",
+            "performance-usage presentation setting"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D17-turn-tail-accounting-integration",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F07-token-meter-projection-semantics",
+        "D13-session-branching-ui"
+      ],
+      "objective": "Replace simplified accounting surface with rich turn-tail usage and correct retry extraction.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-chat"
+      ],
+      "defects": [
+        {
+          "id": "SP-005",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "Production transcript drops the turn-tail accounting surface even though richer orphaned units exist",
+          "coverage": "complete",
+          "area": "per-turn token accounting display",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+            "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs",
+            "rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+            "rust/crates/client/ui-chat/src/units/u116c/turn_tail.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-chat/src/client/conversation-nodes/turn-tail.ts",
+            "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+            "packages/llm/token-meter/src/turn-usage.ts"
+          ],
+          "remediationScope": "Replace or adapter-bridge the simplified transcript projection with the rich turn-tail node pipeline, wire the existing deferred usage panel and open state into the shell, and cover compact/detailed settings behavior.",
+          "dependencies": [
+            "SP-007",
+            "SP-010"
+          ]
+        },
+        {
+          "id": "SP-007",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Per-turn usage extraction reads a nonexistent stream field, so retry/attempt usage is dropped",
+          "coverage": "complete",
+          "area": "turn token usage fold",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/crates/client/ui-chat/src/units/u116c/turn_tail.rs"
+          ],
+          "oraclePaths": [
+            "packages/llm/llm/src/assistant-stream.ts",
+            "packages/llm/token-meter/src/turn-usage.ts"
+          ],
+          "remediationScope": "Decode AssistantStreamRecord correctly (including raw chunk and packed run forms, or reuse a shared assistant-stream reader), then add replay fixtures covering retry-started/retry/attempt/message sequences.",
+          "dependencies": []
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D18-conversation-fidelity-cleanup",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D17-turn-tail-accounting-integration"
+      ],
+      "objective": "Restore compaction behavior, virtualized turn navigation, and consolidate u115a ownership.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-chat",
+        "rust/crates/client/ui-core"
+      ],
+      "defects": [
+        {
+          "id": "SP-006",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Compaction indicators are omitted by the live transcript and their underlying assembler/gesture wiring is incorrect or dead",
+          "coverage": "complete",
+          "area": "compaction indicator and preview wiring",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+            "rust/crates/client/ui-core/src/conversation/assembler.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+            "rust/crates/client/ui-chat/src/units/u116c/compaction.rs",
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-chat/src/client/conversation-nodes/compaction.ts",
+            "packages/client/ui-chat/src/client/chat/CompactionItem.tsx",
+            "packages/compaction/compaction/src/types.ts"
+          ],
+          "remediationScope": "Port checkpoint-correlated compaction node projection, correct shadowedSeqs counting and marker position, render running/interrupted/ended states, and wire asynchronous open/preview failure handling into the shell.",
+          "dependencies": [
+            "SP-010"
+          ]
+        },
+        {
+          "id": "TS2RUST-FE4A6A311B-007",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Turn navigator JSX behavior is reduced from a virtualized imperative rail to an unbounded static list",
+          "coverage": "complete",
+          "area": "conversation-ui",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx"
+          ],
+          "remediationScope": "chat-turn-navigator-parity",
+          "dependencies": [
+            "GPUI scroll/virtualization primitive or lane-owned bounded virtualization",
+            "turn outline/unloaded anchor inputs",
+            "reduced-motion platform preference seam"
+          ]
+        },
+        {
+          "id": "TS2RUST-FE4A6A311B-010",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "u115a oracle code is fragmented across neighboring units, obscuring export and JSX coverage",
+          "coverage": "complete",
+          "area": "conversation-ui",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/client/ui-chat/src/units/u115a/mod.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+            "rust/crates/client/ui-chat/src/units/u116b/assistant.rs",
+            "rust/crates/client/ui-core/src/chat/format.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+            "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+            "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+            "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx"
+          ],
+          "remediationScope": "chat-u115a-ownership-consolidation",
+          "dependencies": [
+            "migration manifest ownership decision",
+            "ui-core/u115a/u116b public API inventory",
+            "JSX map parity review"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D19-shared-ui-asset-and-store-dedupe",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "medium",
+      "dependencies": [],
+      "objective": "Deduplicate generated assets and workspace/path/store compatibility residue.",
+      "owningCratePaths": [
+        "rust/crates/client/store",
+        "rust/crates/client/ui-chat",
+        "rust/crates/client/ui-core",
+        "rust/crates/client/ui-deliverables",
+        "rust/crates/client/ui-open-in-app",
+        "rust/crates/ui-prelude",
+        "rust/crates/util/workspace-path"
+      ],
+      "defects": [
+        {
+          "id": "PS-011",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Large generated locale/icon/metric assets are exact whole-file duplicates across production crates",
+          "coverage": "complete",
+          "area": "client shared assets",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/client/ui-core/src/locale/generated.rs",
+            "rust/crates/ui-prelude/src/generated/locales.rs",
+            "rust/crates/client/ui-deliverables/src/units/u167a/foundation/generated/icons.rs",
+            "rust/crates/ui-prelude/src/generated/icons.rs",
+            "rust/crates/client/ui-core/src/layout/metrics.rs",
+            "rust/crates/client/ui-deliverables/src/units/u167a/foundation/metrics.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-core/src/client/locales.ts",
+            "packages/client/ui-theme/src/client/assets.ts"
+          ],
+          "remediationScope": "Make ui-prelude or ui-core the single owner of generated catalogs/assets and replace copies with re-exports or crate dependencies; regenerate from one source in CI.",
+          "dependencies": []
+        },
+        {
+          "id": "PS-012",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Workspace path/resource-address logic is duplicated verbatim inside ui-chat instead of using the util owner",
+          "coverage": "complete",
+          "area": "workspace/client utilities",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/crates/client/ui-chat/src/units/u120a/workspace_path.rs",
+            "rust/crates/util/workspace-path/src/units/u076c/mod.rs",
+            "rust/crates/client/ui-chat/Cargo.toml"
+          ],
+          "oraclePaths": [
+            "packages/util/workspace-path/src/index.ts"
+          ],
+          "remediationScope": "Depend on the util workspace-path crate or move the browser-safe implementation into client-ui-core, then delete the duplicate and run shared conformance tests.",
+          "dependencies": []
+        },
+        {
+          "id": "PS-013",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Open-in-app duplicates the snapshot store locally despite an implemented client-store crate",
+          "coverage": "complete",
+          "area": "client state stores",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/crates/client/ui-open-in-app/src/units/u169a/store.rs",
+            "rust/crates/client/store/src/units/u139b/mod.rs",
+            "rust/crates/client/ui-open-in-app/Cargo.toml"
+          ],
+          "oraclePaths": [
+            "packages/client/store/src/index.ts",
+            "packages/client/ui-open-in-app/src/client/controller.ts"
+          ],
+          "remediationScope": "Adapt ui-open-in-app to the canonical store contract or document/own a deliberately different single-cell primitive outside the feature crate.",
+          "dependencies": []
+        },
+        {
+          "id": "PS-014",
+          "severity": "low",
+          "confidence": "high",
+          "title": "Two compiled chat locale modules are intentionally empty leftover compatibility files",
+          "coverage": "complete",
+          "area": "client chat compatibility",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/crates/client/ui-chat/src/units/u115a/locale_data.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/locales.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-chat/src/client/locales.ts"
+          ],
+          "remediationScope": "Remove the empty modules or replace them with explicit narrow re-exports from the canonical owner; keep declarative zero-runtime bundle modules separate from accidental empty implementation files.",
+          "dependencies": []
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D20-stats-table-experimental-ui",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F06-session-projection-registry-publication"
+      ],
+      "objective": "Port StatsTable as real GPUI UI connected to sessionStats.",
+      "owningCratePaths": [
+        "rust/crates/experimental/client-ui-stats"
+      ],
+      "defects": [
+        {
+          "id": "PS-008",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Stats table unit is a small invented aggregation helper, not the assigned StatsTable user interface",
+          "coverage": "complete",
+          "area": "experimental client UI",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/experimental/client-ui-stats/src/units/u055a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/experimental/client-ui-stats/src/client/StatsTable.tsx"
+          ],
+          "remediationScope": "Port StatsTable behavior as a GPUI component/model using oracle states and copy, then connect it to the real sessionStats projection and cover interaction snapshots.",
+          "dependencies": [
+            "PS-004"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D21-voice-input-capture-state",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [],
+      "objective": "Port voice capture, readiness, device selection, preparation, and state machines.",
+      "owningCratePaths": [
+        "rust/crates/experimental/client-ui-voice-input"
+      ],
+      "defects": [
+        {
+          "id": "PS-009",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Voice input unit is a state/helper shell without capture device, preparation, transcription, dialog, waveform view, or plugin mounting behavior",
+          "coverage": "partial",
+          "area": "experimental client UI",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/experimental/client-ui-voice-input/src/client/VoiceInput.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/MicrophonePicker.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/PreparationCard.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/VoiceSetupDialog.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/Waveform.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/audio.ts",
+            "packages/experimental/client-ui-voice-input/src/client/mount.ts"
+          ],
+          "remediationScope": "Port the audio/readiness/device state machines and GPUI UI in vertical slices, then integrate transcription and insertion with deterministic fake-device tests.",
+          "dependencies": []
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "D22-voice-input-transcription-ui",
+      "phase": 4,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "D21-voice-input-capture-state"
+      ],
+      "objective": "Integrate transcription, insertion, dialog, waveform, and plugin mounting.",
+      "owningCratePaths": [
+        "rust/crates/experimental/client-ui-voice-input"
+      ],
+      "defects": [
+        {
+          "id": "PS-009",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Voice input unit is a state/helper shell without capture device, preparation, transcription, dialog, waveform view, or plugin mounting behavior",
+          "coverage": "partial",
+          "area": "experimental client UI",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/experimental/client-ui-voice-input/src/client/VoiceInput.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/MicrophonePicker.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/PreparationCard.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/VoiceSetupDialog.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/Waveform.tsx",
+            "packages/experimental/client-ui-voice-input/src/client/audio.ts",
+            "packages/experimental/client-ui-voice-input/src/client/mount.ts"
+          ],
+          "remediationScope": "Port the audio/readiness/device state machines and GPUI UI in vertical slices, then integrate transcription and insertion with deterministic fake-device tests.",
+          "dependencies": []
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "W01-web-transport-route-completion",
+      "phase": 5,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "F04-session-persistence-composition-core",
+        "F09-workspace-service-composition"
+      ],
+      "objective": "Complete typed transport/mux/recovery, byte upload routes, binary attachments, and Session/Workspace APIs; coordinate with web-backend-composition.",
+      "owningCratePaths": [
+        "rust/apps/web",
+        "rust/crates/client/file-upload",
+        "rust/crates/client/web"
+      ],
+      "defects": [
+        {
+          "id": "WEB-UI-004",
+          "severity": "high",
+          "confidence": "high",
+          "title": "The exact raw-byte file-upload route is absent, so attachments cannot upload",
+          "coverage": "complete",
+          "area": "api/exact-routes",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/web/Cargo.toml",
+            "rust/apps/web/src/webhost/mod.rs",
+            "rust/apps/web/src/webhost/unary_api.rs",
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/file-upload/src/units/u167a/http.rs",
+            "rust/crates/client/file-upload/src/units/u167a/protocol.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/file-upload/src/http-route.ts",
+            "packages/client/file-upload/src/protocol.ts"
+          ],
+          "remediationScope": "Wire the file-upload exact-route lane: add the upload unit to web host composition, register exact routes before unary dispatch, and browser-test file/image upload results.",
+          "dependencies": [
+            "WEB-UI-002"
+          ]
+        },
+        {
+          "id": "WEB-UI-005",
+          "severity": "high",
+          "confidence": "high",
+          "title": "The browser app bypasses the canonical typed transport, mux, and recovery driver",
+          "coverage": "complete",
+          "area": "transport/recovery",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/web/src/webclient/transport/fetch.rs",
+            "rust/crates/client/web/src/webclient/transport/websocket.rs",
+            "rust/crates/client/web/src/webclient/transport/recovery_driver.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/connection/src/client/rpc.ts",
+            "packages/client/connection/src/recovery-config.ts",
+            "packages/api/gateway/src/client/stream-client.ts"
+          ],
+          "remediationScope": "Replace hand-rolled app transport with the canonical browser transport lane: construct BrowserFetchUnary/BrowserWebSocketMux from boot config, expose typed stream handles, and drive reconnects through BrowserRecoveryDriver.",
+          "dependencies": [
+            "WEB-UI-003"
+          ]
+        },
+        {
+          "id": "WEB-UI-006",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Unary byte attachments cannot cross the current host/client JSON path",
+          "coverage": "complete",
+          "area": "wire/binary",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/web/src/webhost/unary_api.rs",
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/web/src/webclient/transport/fetch.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/connection/src/client/rpc.ts",
+            "packages/client/connection/src/client/rpc.ts"
+          ],
+          "remediationScope": "Complete canonical multipart/binary unary support in the host and consume it through BrowserFetchUnary; validate one byte-valued endpoint end to end.",
+          "dependencies": [
+            "WEB-UI-005"
+          ]
+        },
+        {
+          "id": "WEB-UI-007",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Only a small subset of Session/Workspace Remote APIs is wired; paging and control APIs are missing",
+          "coverage": "complete",
+          "area": "api/session-workspace",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs"
+          ],
+          "oraclePaths": [
+            "packages/api/session-controller/src/index.ts",
+            "packages/api/workspace-controller/src/index.ts"
+          ],
+          "remediationScope": "Implement the Session/Workspace API coverage lane in vertical slices: model/catalog operations, search/fork/open path, history paging, queue/control state, then workspace delete/reorder parity.",
+          "dependencies": [
+            "WEB-UI-005"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "W02-web-boot-routing-assets",
+      "phase": 5,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "W01-web-transport-route-completion"
+      ],
+      "objective": "Repair boot config, API base, deep links, and asset-manifest consumption.",
+      "owningCratePaths": [
+        "rust/apps/web",
+        "rust/crates/client/web"
+      ],
+      "defects": [
+        {
+          "id": "WEB-UI-003",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Boot configuration, API base, workspace/session deep links, and asset manifest are dead",
+          "coverage": "complete",
+          "area": "boot/routing",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/boot.rs",
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/apps/web/src/webhost/assets.rs"
+          ],
+          "oraclePaths": [
+            "apps/web/index.html",
+            "packages/client/web/src/apply-injections.ts",
+            "packages/client/web/src/boot.ts"
+          ],
+          "remediationScope": "Implement the boot-routing lane: inject and validate boot config in the host, pass it into BrowserApp, resolve API/WebSocket/asset bases, and consume initial workspace/session routing.",
+          "dependencies": [
+            "WEB-UI-001",
+            "WEB-UI-002"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "W03-web-composition-architecture-foundation",
+      "phase": 5,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "W01-web-transport-route-completion"
+      ],
+      "objective": "Create browser manifest/plugin/slot composition architecture and platform-neutral seams.",
+      "owningCratePaths": [
+        "rust/crates/client/ui-chat",
+        "rust/crates/client/web"
+      ],
+      "defects": [
+        {
+          "id": "WEB-UI-009",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only",
+          "coverage": "partial",
+          "area": "ui/client-architecture",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/web/src/lib.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+            "rust/crates/client/web/src/units/u143c/README.md"
+          ],
+          "oraclePaths": [
+            "packages/client/web/src/boot-client.ts",
+            "packages/client/web/src/mount.ts",
+            "packages/client/modules/src/index.ts"
+          ],
+          "remediationScope": "Implement the browser client composition lane: define a WASM-compatible module/plugin registry and lifecycle, browser renderer/slot contracts, a static manifest, activation diagnostics, and migrate shell features behind slots.",
+          "dependencies": [
+            "WEB-UI-001",
+            "WEB-UI-003"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "W04-web-conversation-navigation-parity",
+      "phase": 5,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "W03-web-composition-architecture-foundation",
+        "F06-session-projection-registry-publication",
+        "F07-token-meter-projection-semantics"
+      ],
+      "objective": "Port lossless transcript rendering and complete workspace/session navigation freshness.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-chat",
+        "rust/crates/client/ui-core",
+        "rust/crates/client/ui-leptos",
+        "rust/crates/client/web"
+      ],
+      "defects": [
+        {
+          "id": "WEB-UI-008",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Transcript projection and rendering are lossy compared with the oracle and native shell",
+          "coverage": "complete",
+          "area": "ui/conversation",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/ui-core/src/conversation/browser.rs",
+            "rust/crates/client/ui-core/src/conversation/assembler.rs",
+            "rust/apps/dsh-gpui/src/main.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-conversation/src/index.ts",
+            "packages/client/ui-chat/src/index.ts",
+            "packages/client/ui-action-cards/src/index.ts"
+          ],
+          "remediationScope": "Implement the browser conversation lane: reuse the assembler, port event-to-node semantics, preserve full tool metadata, and add Leptos renderers for tool/turn/attachment rows before advanced cards.",
+          "dependencies": [
+            "WEB-UI-007"
+          ]
+        },
+        {
+          "id": "WEB-UI-010",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Workspace and session navigation are incomplete and can become stale",
+          "coverage": "complete",
+          "area": "ui/navigation",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/ui-leptos/src/workspace/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/api/session-controller/src/index.ts",
+            "packages/api/workspace-controller/src/index.ts",
+            "packages/client/ui-sidebar/src/index.ts"
+          ],
+          "remediationScope": "Implement the navigation-management lane: continuous sidebar projection, session search/fork/open-path actions, workspace delete/reorder, accessible rename dialogs, and invalidation rules.",
+          "dependencies": [
+            "WEB-UI-007"
+          ]
+        },
+        {
+          "id": "WEB-UI-009",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only",
+          "coverage": "partial",
+          "area": "ui/client-architecture",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/web/src/lib.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+            "rust/crates/client/web/src/units/u143c/README.md"
+          ],
+          "oraclePaths": [
+            "packages/client/web/src/boot-client.ts",
+            "packages/client/web/src/mount.ts",
+            "packages/client/modules/src/index.ts"
+          ],
+          "remediationScope": "Implement the browser client composition lane: define a WASM-compatible module/plugin registry and lifecycle, browser renderer/slot contracts, a static manifest, activation diagnostics, and migrate shell features behind slots.",
+          "dependencies": [
+            "WEB-UI-001",
+            "WEB-UI-003"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "W05-web-interactions-feedback-queue",
+      "phase": 5,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "W04-web-conversation-navigation-parity"
+      ],
+      "objective": "Implement interactions, queue editing/steering, and feedback controls.",
+      "owningCratePaths": [
+        "rust/crates/client/ui-chat",
+        "rust/crates/client/ui-core",
+        "rust/crates/client/web"
+      ],
+      "defects": [
+        {
+          "id": "WEB-UI-013",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Human-in-the-loop interactions, queue editing/steering, and feedback controls are absent",
+          "coverage": "complete",
+          "area": "ui/interactions",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/ui-core/src/conversation/browser.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/ui-approval/src/index.ts",
+            "packages/client/ui-approval/src/index.ts",
+            "packages/client/ui-message-feedback/src/index.ts",
+            "packages/api/session-controller/src/index.ts"
+          ],
+          "remediationScope": "Implement the interaction lane: interaction event projections, approval/question/plan cards, prompt steer/queue editing controls, feedback entry points, and cancellation semantics.",
+          "dependencies": [
+            "WEB-UI-007",
+            "WEB-UI-008"
+          ]
+        },
+        {
+          "id": "WEB-UI-009",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only",
+          "coverage": "partial",
+          "area": "ui/client-architecture",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/web/src/lib.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+            "rust/crates/client/web/src/units/u143c/README.md"
+          ],
+          "oraclePaths": [
+            "packages/client/web/src/boot-client.ts",
+            "packages/client/web/src/mount.ts",
+            "packages/client/modules/src/index.ts"
+          ],
+          "remediationScope": "Implement the browser client composition lane: define a WASM-compatible module/plugin registry and lifecycle, browser renderer/slot contracts, a static manifest, activation diagnostics, and migrate shell features behind slots.",
+          "dependencies": [
+            "WEB-UI-001",
+            "WEB-UI-003"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "W06-web-settings-account-models-presets",
+      "phase": 5,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "W03-web-composition-architecture-foundation",
+        "D05-models-settings-mount-and-catalog",
+        "D07-presets-plugins-settings-integration",
+        "D09-account-auth-settings-flows"
+      ],
+      "objective": "Implement browser Settings, model/catalog, credentials/account, and preset surfaces.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-chat",
+        "rust/crates/client/web"
+      ],
+      "defects": [
+        {
+          "id": "WEB-UI-011",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Settings, model selection/catalog, credentials/account, and agent-preset UI are absent",
+          "coverage": "complete",
+          "area": "ui/settings-account",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/api/settings-controller/src/index.ts",
+            "packages/api/session-controller/src/index.ts",
+            "packages/client/ui-settings/src/index.ts",
+            "packages/client/ui-agent-preset/src/index.ts"
+          ],
+          "remediationScope": "Implement the settings/model lane: settings Remote client, modal/document editor, model catalog/selection controls, credential/account status, and preset picker as separate composable panels.",
+          "dependencies": [
+            "WEB-UI-007",
+            "WEB-UI-009"
+          ]
+        },
+        {
+          "id": "WEB-UI-009",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only",
+          "coverage": "partial",
+          "area": "ui/client-architecture",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/web/src/lib.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+            "rust/crates/client/web/src/units/u143c/README.md"
+          ],
+          "oraclePaths": [
+            "packages/client/web/src/boot-client.ts",
+            "packages/client/web/src/mount.ts",
+            "packages/client/modules/src/index.ts"
+          ],
+          "remediationScope": "Implement the browser client composition lane: define a WASM-compatible module/plugin registry and lifecycle, browser renderer/slot contracts, a static manifest, activation diagnostics, and migrate shell features behind slots.",
+          "dependencies": [
+            "WEB-UI-001",
+            "WEB-UI-003"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "W07-web-files-terminal-openinapp",
+      "phase": 5,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "W03-web-composition-architecture-foundation",
+        "D12-workspace-ownership-file-context",
+        "D14-terminal-controller-integration"
+      ],
+      "objective": "Implement browser file/document sidebars, terminals, and open-in-app workflows.",
+      "owningCratePaths": [
+        "rust/apps/dsh-gpui",
+        "rust/crates/client/ui-chat",
+        "rust/crates/client/web"
+      ],
+      "defects": [
+        {
+          "id": "WEB-UI-012",
+          "severity": "high",
+          "confidence": "high",
+          "title": "File/document sidebars, terminal surfaces, and open-in-app workflows are absent",
+          "coverage": "complete",
+          "area": "ui/workspace-files-terminal",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/apps/dsh-gpui/src/main.rs"
+          ],
+          "oraclePaths": [
+            "packages/api/workspace-files/src/index.ts",
+            "packages/api/terminal-controller/src/index.ts",
+            "packages/client/ui-sidebar-files/src/index.ts",
+            "packages/client/ui-sidebar-terminal/src/index.ts"
+          ],
+          "remediationScope": "Implement the workspace-files/terminal lane in two vertical slices: file tree/search/preview using workspaceFiles, then terminal list/attach/watch using terminal streams.",
+          "dependencies": [
+            "WEB-UI-005",
+            "WEB-UI-006",
+            "WEB-UI-009"
+          ]
+        },
+        {
+          "id": "WEB-UI-009",
+          "severity": "critical",
+          "confidence": "high",
+          "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only",
+          "coverage": "partial",
+          "area": "ui/client-architecture",
+          "originalEstimatedLaneSize": "xlarge",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/web/src/lib.rs",
+            "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+            "rust/crates/client/web/src/units/u143c/README.md"
+          ],
+          "oraclePaths": [
+            "packages/client/web/src/boot-client.ts",
+            "packages/client/web/src/mount.ts",
+            "packages/client/modules/src/index.ts"
+          ],
+          "remediationScope": "Implement the browser client composition lane: define a WASM-compatible module/plugin registry and lifecycle, browser renderer/slot contracts, a static manifest, activation diagnostics, and migrate shell features behind slots.",
+          "dependencies": [
+            "WEB-UI-001",
+            "WEB-UI-003"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "W08-web-deployment-security-host",
+      "phase": 5,
+      "recommendedFleet": "vm4",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "W01-web-transport-route-completion"
+      ],
+      "objective": "Complete TLS/public-url/trusted-host/hostname behavior and reconcile remaining apps/web boot contract after b9d3c7dc24.",
+      "owningCratePaths": [
+        "rust/apps/dsh",
+        "rust/apps/web",
+        "rust/crates/bundle/web-app",
+        "rust/crates/host"
+      ],
+      "defects": [
+        {
+          "id": "WEB-UI-014",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Secure deployment configuration is incomplete: TLS/public-url startup options do not reach the host",
+          "coverage": "complete",
+          "area": "deployment/security",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/web/src/webhost/mod.rs",
+            "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+            "rust/apps/web/src/webhost/security.rs"
+          ],
+          "oraclePaths": [
+            "packages/bundle/web-app/src/index.ts"
+          ],
+          "remediationScope": "Implement the deployment lane: validated public URL, TLS termination or explicit proxy contract, trusted-host/connect behavior, secure cookie inference, and startup warnings/errors.",
+          "dependencies": [
+            "WEB-UI-002"
+          ]
+        },
+        {
+          "id": "PS-007",
+          "severity": "high",
+          "confidence": "high",
+          "title": "Rust web launcher rejects oracle-supported TLS, public URL, trusted-host, and hostname deployments",
+          "coverage": "complete",
+          "area": "web host",
+          "originalEstimatedLaneSize": "large",
+          "rustPaths": [
+            "rust/apps/dsh/src/main.rs",
+            "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+            "rust/crates/host/src/lib.rs"
+          ],
+          "oraclePaths": [
+            "packages/bundle/web-app/src/startup.ts",
+            "packages/bundle/web-app/src/index.ts",
+            "packages/bundle/web-app/README.md"
+          ],
+          "remediationScope": "Implement TLS listener configuration, authority admission, public URL propagation, and hostname resolution in the Rust Host/Connection stack with deployment tests.",
+          "dependencies": [
+            "PS-001"
+          ]
+        },
+        {
+          "id": "PS-010",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "apps/web is explicitly only a boot compatibility contract, not the assigned web application entry",
+          "coverage": "complete",
+          "area": "web application",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/apps/web/src/units/u017b/mod.rs"
+          ],
+          "oraclePaths": [
+            "apps/web/src/main.ts",
+            "apps/web/src/preview.ts",
+            "apps/web/vite.config.ts",
+            "apps/web/product-isolation.ts",
+            "apps/web/katex-fonts.ts"
+          ],
+          "remediationScope": "Either mark apps/web out of product scope and exclude it from parity claims/workspace production surfaces, or implement the remaining boot/preview/packaging contract deliberately.",
+          "dependencies": [
+            "PS-001"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    },
+    {
+      "lane": "W09-web-localization-accessibility-styling",
+      "phase": 5,
+      "recommendedFleet": "vm5",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "W03-web-composition-architecture-foundation"
+      ],
+      "objective": "Implement browser localization/theme/accessibility and remove inline-CSS/CSP deviations.",
+      "owningCratePaths": [
+        "rust/apps/web",
+        "rust/crates/client/ui-core",
+        "rust/crates/client/ui-leptos",
+        "rust/crates/client/web"
+      ],
+      "defects": [
+        {
+          "id": "WEB-UI-015",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Browser copy, localization, theme tokens, and accessibility behavior are hardcoded or absent",
+          "coverage": "complete",
+          "area": "ui/localization-design",
+          "originalEstimatedLaneSize": "medium",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/crates/client/ui-leptos/src/composer/mod.rs",
+            "rust/crates/client/ui-leptos/src/workspace/mod.rs",
+            "rust/crates/client/ui-core/src/locale/mod.rs"
+          ],
+          "oraclePaths": [
+            "packages/client/locale/src/index.ts",
+            "packages/client/ui-theme/src/index.ts",
+            "packages/client/ui-chat/src/client/locale.ts"
+          ],
+          "remediationScope": "Implement the localization/theme lane: typed copy dictionaries, locale selection, token-based Leptos theme classes, semantic aria labels, and removal of hardcoded product copy.",
+          "dependencies": [
+            "WEB-UI-009",
+            "WEB-UI-016"
+          ]
+        },
+        {
+          "id": "WEB-UI-016",
+          "severity": "medium",
+          "confidence": "high",
+          "title": "Runtime-injected inline CSS and the CSP unsafe-inline exception replace the declared external stylesheet contract",
+          "coverage": "complete",
+          "area": "ui/styling-security",
+          "originalEstimatedLaneSize": "small",
+          "rustPaths": [
+            "rust/crates/client/web/src/webclient/app.rs",
+            "rust/apps/web/src/webhost/security.rs",
+            "rust/crates/client/web/Cargo.toml",
+            "rust/crates/client/web/src/webclient/boot.rs"
+          ],
+          "oraclePaths": [
+            "apps/web/index.html",
+            "packages/client/web/src/apply-injections.ts",
+            "packages/client/web/src/base.css"
+          ],
+          "remediationScope": "Implement the styling artifact lane: compile Leptos/theme CSS to the declared external asset, use class tokens, remove runtime style injection, and tighten style-src once validated.",
+          "dependencies": [
+            "WEB-UI-001"
+          ]
+        }
+      ],
+      "executionNotes": [
+        "Use hardened TS2RUST artifacts for the owning oracle scope before implementation.",
+        "Do not edit validation artifacts as part of implementation.",
+        "Run focused cargo checks/tests for touched crates."
+      ]
+    }
+  ]
+}
