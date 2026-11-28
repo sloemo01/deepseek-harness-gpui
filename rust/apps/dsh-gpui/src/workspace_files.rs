@@ -165,12 +165,15 @@ impl WorkspaceBackend {
     /// Accept either a workspace-relative reference or an absolute path beneath
     /// the workspace and return the canonical workspace-relative spelling.
     pub fn workspace_relative(&self, path: &str) -> Option<String> {
-        let path = path.replace('\\', "/");
-        if path.starts_with('/') {
-            let candidate = fs::canonicalize(&path).ok()?;
+        if Path::new(path).is_absolute() {
+            let candidate = fs::canonicalize(path).ok()?;
             let relative = candidate.strip_prefix(&self.root).ok()?;
             return Some(relative.to_string_lossy().replace('\\', "/"));
         }
+        // Workspace wire paths are `/`-joined on every platform. Treat `\` as
+        // a portable spelling only after native absolute-path recognition, so
+        // Windows drive/UNC paths are never mistaken for relative children.
+        let path = path.replace('\\', "/");
         self.absolute_child(&path).ok()?;
         Some(path.trim_matches('/').to_string())
     }

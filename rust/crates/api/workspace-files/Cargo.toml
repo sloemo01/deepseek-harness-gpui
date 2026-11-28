@@ -15,3 +15,5 @@ tokio.workspace = true
 futures.workspace = true
 tokio-util = { version = "0.7", features = ["rt"] }
 async-stream = "0.3"
+percent-encoding = "2"
+url = "2"

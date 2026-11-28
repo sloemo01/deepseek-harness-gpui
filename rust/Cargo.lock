@@ -1963,12 +1963,14 @@ dependencies = [
  "async-stream",
  "dsh-prelude",
  "futures",
+ "percent-encoding",
  "serde",
  "serde_bytes",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "url",
 ]
 
 [[package]]

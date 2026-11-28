@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
 use futures::Stream;
+use percent_encoding::percent_decode_str;
 use tokio_util::sync::CancellationToken;
+use url::Url;
 
 #[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
 #[error("{detail}")]
@@ -279,21 +281,24 @@ pub fn cut_file_bytes(
 /// Workspace path of target relative to root using canonical `/` URI-style
 /// paths; empty for the root itself.
 pub fn workspace_path_of(root_url: &str, target_url: &str) -> String {
-    fn strip(value: &str) -> &str {
-        value
-            .strip_prefix("file://")
-            .unwrap_or(value)
-            .trim_end_matches('/')
+    fn url_path(value: &str) -> String {
+        Url::parse(value)
+            .map(|url| url.path().to_owned())
+            .unwrap_or_else(|_| value.strip_prefix("file://").unwrap_or(value).to_owned())
     }
-    let root = strip(root_url);
-    let target = strip(target_url);
+    let root_path = url_path(root_url);
+    let root = root_path.trim_end_matches('/');
+    let target_path = url_path(target_url);
+    let target = target_path.as_str();
     if target == root {
         return String::new();
     }
-    target
-        .strip_prefix(&format!("{root}/"))
-        .unwrap_or(target)
-        .replace('%', "%")
+    let relative = target.strip_prefix(&format!("{root}/")).unwrap_or(target);
+    relative
+        .split('/')
+        .map(|part| percent_decode_str(part).decode_utf8_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// Resolve a workspace-relative path lexically and reject escape outside root.
@@ -485,5 +490,20 @@ mod tests {
     fn search_infers_directories_shallow_first() {
         let result = search_listed_files(vec!["src/deep/file.rs".into()], "src", &[], 10, 10);
         assert_eq!(result.matches[0].path, "src");
+    }
+
+    #[test]
+    fn workspace_paths_decode_file_url_path_segments() {
+        assert_eq!(
+            workspace_path_of(
+                "file:///tmp/root%20space/",
+                "file:///tmp/root%20space/child%20x/%E2%82%AC%25"
+            ),
+            "child x/€%"
+        );
+        assert_eq!(
+            workspace_path_of("file:///tmp/root", "file:///tmp/root"),
+            ""
+        );
     }
 }

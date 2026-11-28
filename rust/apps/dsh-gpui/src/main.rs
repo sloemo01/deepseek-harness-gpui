@@ -3050,7 +3050,7 @@ impl HarnessShell {
             self.publish_workspace_snapshot(cx);
         }
         if let Some(workspace_snapshot) = workspace_snapshot {
-            self.rebind_file_workspace(&workspace_snapshot, &list, active_session_id.as_ref());
+            self.rebind_file_workspace(&workspace_snapshot, &list, active_session_id.as_ref(), cx);
         }
     }
 
@@ -3059,6 +3059,7 @@ impl HarnessShell {
         workspace_snapshot: &workspace_api::WorkspaceSnapshot,
         sessions: &api::SessionListState,
         active_session_id: Option<&api::SessionId>,
+        cx: &mut Context<Self>,
     ) {
         let location = active_session_id.and_then(|session_id| {
             workspace_location_for_session(workspace_snapshot, sessions, session_id)
@@ -3072,6 +3073,7 @@ impl HarnessShell {
         }
         match WorkspaceBackend::for_root(&path) {
             Ok(backend) => {
+                let root = backend.root().display().to_string();
                 self.file_workspace_generation = self.file_workspace_generation.wrapping_add(1);
                 self.scan_generation = self.scan_generation.wrapping_add(1);
                 self.document_generation = self.document_generation.wrapping_add(1);
@@ -3079,13 +3081,31 @@ impl HarnessShell {
                 self.workspace = Some(backend);
                 self.file_workspace_key = Some(key);
                 self.workspace_error = None;
+                self.workspace_status = None;
                 self.base_entries.clear();
                 self.loaded_dirs.clear();
-                self.loaded_dirs.insert(String::new());
                 self.files_query.clear();
                 self.selected_file = None;
                 self.operation = None;
                 self.active_preview_id = None;
+                let wrap = self.preview_tab.wrap;
+                let auto_refresh = self.preview_tab.auto_refresh;
+                self.preview_tab = TextTabState {
+                    wrap,
+                    auto_refresh,
+                    ..TextTabState::default()
+                };
+                *self.open_path_cell.borrow_mut() = Some(root);
+                self.files_navigator.update(cx, |view, cx| {
+                    view.controller.replace_entries(Vec::new());
+                    view.controller.set_query("");
+                    view.controller.clear_selection();
+                    cx.notify();
+                });
+                self.update_document_snapshot(cx);
+                self.update_open_target(cx);
+                self.refresh_workspace(cx);
+                cx.notify();
             }
             Err(error) => {
                 self.workspace_error = Some(error);
