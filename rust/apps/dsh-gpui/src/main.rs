@@ -12,7 +12,7 @@ mod terminal;
 mod workspace_files;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
@@ -88,7 +88,7 @@ use dsh_client_ui_chat::units::u115a::stats_pills::{
     stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
 };
 use dsh_client_ui_chat::units::u115a::transcript::{
-    CompactionRowBinding, Row, SystemPromptInteraction, TurnTailInteraction,
+    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
     browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
     render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
 };
@@ -530,7 +530,9 @@ enum NativeTurnEndReason {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CompletedTurnEvidence {
+    turn: u64,
     seq: u64,
+    start_seq: Option<u64>,
     start_time_ms: Option<i64>,
     end_time_ms: i64,
     reason: Option<NativeTurnEndReason>,
@@ -556,6 +558,7 @@ fn completed_turn_evidence(entries: &[api::SessionEventLikeEntry]) -> Vec<Comple
 
     #[derive(Default)]
     struct OpenTurn {
+        start_seq: Option<u64>,
         start_time_ms: Option<i64>,
         end: Option<CompletedTurnEvidence>,
     }
@@ -575,11 +578,14 @@ fn completed_turn_evidence(entries: &[api::SessionEventLikeEntry]) -> Vec<Comple
         });
         match event.event_type.as_str() {
             "turn/start" if evidence.start_time_ms.is_none() => {
+                evidence.start_seq = Some(event.seq.max(0) as u64);
                 evidence.start_time_ms = Some(event.time);
             }
             "turn/end" if evidence.end.is_none() => {
                 evidence.end = Some(CompletedTurnEvidence {
+                    turn,
                     seq: event.seq.max(0) as u64,
+                    start_seq: evidence.start_seq,
                     start_time_ms: evidence.start_time_ms,
                     end_time_ms: event.time,
                     reason: native_turn_end_reason(&event.data),
@@ -620,7 +626,11 @@ fn project_turn_tail_rows(entries: &[api::SessionEventLikeEntry]) -> Vec<Row> {
     rows
 }
 
-fn completed_turn_rows(turns: &[CompletedTurnEvidence], locale: Locale) -> Vec<Row> {
+fn completed_turn_rows(
+    turns: &[CompletedTurnEvidence],
+    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+    locale: Locale,
+) -> Vec<Row> {
     turns
         .iter()
         .filter_map(|turn| {
@@ -646,10 +656,14 @@ fn completed_turn_rows(turns: &[CompletedTurnEvidence], locale: Locale) -> Vec<R
             } else {
                 chat_t(locale, "message.turnProcess.took")
             };
+            let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
             Some(Row::TurnStatus {
                 seq: turn.seq,
                 label,
                 duration,
+                message_count: facts.map(|facts| facts.message_count),
+                tool_call_count: facts.map(|facts| facts.tool_call_count),
+                subagent_count: facts.map(|facts| facts.subagent_count),
             })
         })
         .collect()
@@ -3062,6 +3076,7 @@ struct HarnessShell {
     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
     system_prompt_open_rows: RefCell<BTreeSet<String>>,
+    process_open_rows: RefCell<VecDeque<String>>,
     sidebar_scroll: ScrollHandle,
     _central_effects: CentralWorkflowEffects,
     central_engine: CentralConversationEngine,
@@ -4329,6 +4344,7 @@ impl HarnessShell {
             compaction_interactions: RefCell::new(BTreeMap::new()),
             compaction_cancellations: RefCell::new(BTreeMap::new()),
             system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+            process_open_rows: RefCell::new(VecDeque::new()),
             sidebar_scroll: ScrollHandle::new(),
             _central_effects: central_effects,
             central_engine,
@@ -14909,10 +14925,17 @@ impl HarnessShell {
                 .into_any_element()
         } else {
             let width = conv::chat_content_width(column);
-            let mut terminal_rows = completed_turn_rows(&turn_statuses, chat_locale);
+            let mut terminal_rows =
+                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+            let mut turn_ranges = Vec::new();
             for row in &mut terminal_rows {
                 if let Row::TurnStatus { seq, .. } = row {
                     *seq *= 1024;
+                }
+            }
+            for turn in &turn_statuses {
+                if let Some(start) = turn.start_seq {
+                    turn_ranges.push((start.saturating_mul(1024), turn.seq.saturating_mul(1024)));
                 }
             }
             let browser_rows = browser_rows_tail_within(
@@ -14925,6 +14948,29 @@ impl HarnessShell {
             let mut base_rows = browser_rows;
             base_rows.extend(terminal_rows);
             base_rows.sort_by_key(Row::seq);
+            if !turn_ranges.is_empty() {
+                let session_prefix = compaction_session
+                    .as_ref()
+                    .map(|session| session.as_str().to_owned())
+                    .unwrap_or_else(|| "offline".to_owned());
+                let open_rows = self.process_open_rows.borrow();
+                base_rows.retain(|row| {
+                    let process = matches!(
+                        row,
+                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+                    );
+                    if !process {
+                        return true;
+                    }
+                    let seq = row.seq();
+                    turn_ranges.iter().all(|(start, end)| {
+                        if seq < *start || seq >= *end {
+                            return true;
+                        }
+                        open_rows.contains(&format!("{session_prefix}:turn:{end}"))
+                    })
+                });
+            }
             let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
             if live_open_state == Some(api::OpenState::Loading)
                 || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
@@ -15081,6 +15127,7 @@ impl HarnessShell {
             let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
                 let turn_tail_interaction;
                 let system_prompt_interaction;
+                let process_interaction;
                 let row = if index < chat_row_count {
                     if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
                         let key = format!("{transcript_session_key}:{seq}");
@@ -15110,6 +15157,40 @@ impl HarnessShell {
                         system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
                     } else {
                         system_prompt_interaction = None;
+                    }
+                    let process_key = match &transcript_rows[index] {
+                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+                        _ => None,
+                    };
+                    if let Some(identity) = process_key {
+                        let key = format!("{transcript_session_key}:{identity}");
+                        let open = shell_entity
+                            .read(cx)
+                            .process_open_rows
+                            .borrow()
+                            .contains(&key);
+                        let entity = shell_entity.clone();
+                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+                            let _ = entity.update(cx, |this, cx| {
+                                let mut rows = this.process_open_rows.borrow_mut();
+                                if let Some(index) = rows.iter().position(|row| row == &key) {
+                                    rows.remove(index);
+                                } else {
+                                    rows.push_back(key.clone());
+                                }
+                                while rows.len() > 128 {
+                                    rows.pop_front();
+                                }
+                                drop(rows);
+                                cx.notify();
+                            });
+                        })
+                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+                    } else {
+                        process_interaction = None;
                     }
                     if let Row::TurnTail {
                         data,
@@ -15211,6 +15292,7 @@ impl HarnessShell {
                         compaction_bindings[index].as_ref(),
                         turn_tail_interaction.as_ref(),
                         system_prompt_interaction.as_ref(),
+                        process_interaction.as_ref(),
                         cx,
                     )
                 } else if index - chat_row_count < workflow_row_count {
