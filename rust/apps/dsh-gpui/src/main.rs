@@ -1,6 +1,7 @@
 //! Native GPUI shell for DeepSeek Harness: AppFrame columns, sidebar, conversation and composer.
 
 mod launch;
+mod plugin_manager;
 mod remote;
 mod resilience;
 mod settings_integrations;
@@ -64,6 +65,8 @@ use dsh_client_ui_permission_presets::units::u147b::{
 use dsh_client_ui_plugin_manager::units::u153b::presentation::translate as plugin_copy;
 use dsh_client_ui_reference::units::u147c::{Kind as ReferenceKind, format_mention, next_mention};
 use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
+use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
+use dsh_client_ui_schedule::units::u149a::{StatusFilter, render_task_manager_list};
 use dsh_client_ui_settings_account::units::u152b::{
     AccountUi, Balance as AccountBalanceUi, Command as AccountCommand,
     Identity as AccountIdentityUi, Phase as AccountPhaseUi, Profile as AccountProfileUi,
@@ -141,6 +144,7 @@ use dsh_ui_prelude::{
     Locale, Localize, Platform, Theme, WindowDragRegion, icon,
 };
 use futures::future::{FutureExt, LocalBoxFuture};
+use plugin_manager::PluginManagerSurface;
 use resilience::ResidencyLimits;
 use serde_json::{Value, json};
 use settings_integrations::{
@@ -675,6 +679,12 @@ impl HostBridge {
         });
     }
 
+    /// Object-shaped generated-Remote call. Typert transports positional args,
+    /// so the object is the first and only positional value.
+    fn spawn_rpc_object(&self, method: &'static str, args: Value, events: mpsc::Sender<HostEvent>) {
+        self.spawn_rpc(method, vec![args], events);
+    }
+
     /// Positional generated-Remote call bridged from the Host Tokio runtime
     /// into a local future. GPUI feature controllers may await it without a
     /// Tokio reactor in their own executor context.
@@ -944,6 +954,7 @@ struct HarnessShell {
     settings_nav_scroll: ScrollHandle,
     settings_options_scroll: ScrollHandle,
     settings_dispatch: settings_shell::Dispatch,
+    plugin_manager: Entity<PluginManagerSurface>,
     host_bridge: HostBridge,
     host_events: mpsc::Sender<HostEvent>,
     settings_values: BTreeMap<String, Value>,
@@ -1331,6 +1342,9 @@ impl HarnessShell {
         sidebar_state.collapsed = !sidebar_open;
         sidebar_state.width = layout::SIDEBAR_DEFAULT;
         let (host_events, host_rx) = mpsc::channel();
+        let plugin_manager = cx.new(|cx| {
+            PluginManagerSurface::new(host_bridge.clone(), host_events.clone(), window, cx)
+        });
         let (terminal_roster_sender, terminal_roster_receiver) = mpsc::channel();
         let mut this = Self {
             sidebar_open,
@@ -1343,6 +1357,7 @@ impl HarnessShell {
             settings_nav_scroll: ScrollHandle::new(),
             settings_options_scroll: ScrollHandle::new(),
             settings_dispatch,
+            plugin_manager,
             host_bridge,
             host_events,
             settings_values: BTreeMap::new(),
@@ -1657,6 +1672,9 @@ impl HarnessShell {
     }
 
     fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+        self.plugin_manager.update(cx, |surface, cx| {
+            surface.handle_rpc(event.method, event.result.clone(), cx);
+        });
         match event.method {
             "settings/describe" => {
                 self.settings_loading = false;
@@ -3096,6 +3114,7 @@ impl HarnessShell {
     }
 
     fn reset_session(&mut self, cx: &mut Context<Self>) {
+        self.sidebar_state.active_panel_id = None;
         self.composer.update(cx, |input, cx| {
             input.set_draft(Draft::new(""), cx);
             input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.hero"), cx);
@@ -6264,6 +6283,43 @@ impl HarnessShell {
             .child(icon("code-outline").size(16.0).color(p.alias_label_primary))
     }
 
+    fn main_panel(&self, panel_id: &str, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        match panel_id {
+            "plugins" => Some(self.plugin_manager.clone().into_any_element()),
+            "schedules" => {
+                let locale = cx.global::<Catalog>().locale();
+                let copy = TaskManagerCopy::new(locale);
+                let dispatch: dsh_client_ui_schedule::units::u149a::TaskManagerDispatch =
+                    Rc::new(|_, _, _| {});
+                let list = render_task_manager_list(
+                    &[],
+                    StatusFilter::All,
+                    "",
+                    true,
+                    None,
+                    false,
+                    chrono::Utc::now().timestamp_millis(),
+                    locale.code(),
+                    "local",
+                    &dispatch,
+                    &copy,
+                    cx,
+                );
+                Some(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .bg(cx.theme().palette.alias_bg_base)
+                        .child(list)
+                        .into_any_element(),
+                )
+            }
+            _ => None,
+        }
+    }
+
     fn conversation(
         &self,
         column: f32,
@@ -6596,13 +6652,17 @@ impl Render for HarnessShell {
             self.ensure_composer_catalogs(cx);
             self.sync_permission_picker(cx);
         }
-        let right_sidebar_width = {
+        let (right_sidebar_width, right_fullscreen) = {
             let controller = &self.right_sidebar.read(cx).controller;
-            if session_present && controller.is_expanded() {
-                controller.layout.width
-            } else {
-                0.0
-            }
+            let expanded = session_present && controller.is_expanded();
+            (
+                if expanded {
+                    controller.layout.width
+                } else {
+                    0.0
+                },
+                expanded && (controller.layout.fullscreen || viewport < 768.0),
+            )
         };
         let terminal_width = if session_present && self.terminal_sidebar.is_expanded() {
             self.terminal_sidebar.layout.width
@@ -6669,8 +6729,14 @@ impl Render for HarnessShell {
         if columns.sidebar > 0.0 {
             root = root.child(self.sidebar(columns.sidebar, false, cx));
         }
-        root = root.child(self.conversation(columns.center, window, cx));
-        if right_sidebar_width > 0.0 {
+        if let Some(panel_id) = self.sidebar_state.active_panel_id.clone()
+            && let Some(panel) = self.main_panel(&panel_id, cx)
+        {
+            root = root.child(panel);
+        } else {
+            root = root.child(self.conversation(columns.center, window, cx));
+        }
+        if right_sidebar_width > 0.0 && !right_fullscreen {
             root = root.child(self.right_sidebar.clone());
         }
         if terminal_width > 0.0 {
@@ -6715,6 +6781,17 @@ impl Render for HarnessShell {
                         cx.stop_propagation();
                         cx.notify();
                     })),
+            );
+        }
+        if right_fullscreen {
+            root = root.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bottom_0()
+                    .w(px(viewport + 1.0))
+                    .child(self.right_sidebar.clone()),
             );
         }
         root = root.child(self.open_toast.clone());
