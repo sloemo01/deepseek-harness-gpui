@@ -777,7 +777,6 @@ impl Driver<'_> {
         })
     }
 
-
     async fn recover_cancelled_tools(
         &self,
         position: StepPosition,

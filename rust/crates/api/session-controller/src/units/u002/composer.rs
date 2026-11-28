@@ -2044,7 +2044,7 @@ fn outcome_from_execution_result(
     })
 }
 
-fn inject_additional_contexts(agent: &Agent, contexts: Vec<dsh_llm_llm::units::u085a::Message>) {
+fn inject_additional_contexts(agent: &Agent, contexts: Vec<impl dsh_prelude::serde::Serialize>) {
     for context in contexts {
         if let Ok(value) = dsh_prelude::serde_json::to_value(&context)
             && let Ok(message) = UserMessage::from_value(value)
