@@ -208,6 +208,10 @@ impl CommandAgentResolver for ClaimingCommandResolver {
 /// integration seam; this root assembles but never simulates them.
 pub struct NativeSessionServices {
     pub materialized: Arc<dyn MaterializedSessionProvider>,
+    /// Durable lifecycle owner mounted by the active persistence backend.
+    /// Presence selects the production durable `LiveAgentHost` construction;
+    /// absence preserves the memory-only composition used by isolated tests.
+    pub persistence: Option<dsh_session_session_persistence::SessionPersistenceRuntime>,
     pub default_model_provider: Arc<dyn DefaultModelProvider>,
     pub fs: Option<Arc<dyn FileSystem>>,
     pub turn_composition: TurnCompositionServices,
@@ -241,12 +245,20 @@ impl NativeSessionComposition {
     /// creates carries the production turn composer, so prompts admitted
     /// through the port drive real composed turns.
     pub fn compose(services: NativeSessionServices) -> Self {
-        let host = LiveAgentHost::new(
-            dsh_core_agent::LiveAgentRegistry::new(),
-            services.materialized,
-            services.default_model_provider,
-            services.fs,
-        )
+        let host = if let Some(persistence) = services.persistence {
+            LiveAgentHost::with_persistence_runtime(
+                persistence,
+                services.default_model_provider,
+                services.fs,
+            )
+        } else {
+            LiveAgentHost::new(
+                dsh_core_agent::LiveAgentRegistry::new(),
+                services.materialized,
+                services.default_model_provider,
+                services.fs,
+            )
+        }
         .with_turn_composition(services.turn_composition);
         let agents = Arc::new(ApiSessionAgentController::new(
             Arc::new(host.clone()),
@@ -509,6 +521,7 @@ mod tests {
     fn composition() -> NativeSessionComposition {
         NativeSessionComposition::compose(NativeSessionServices {
             materialized: Arc::new(MaterializedSessionMap::new()),
+            persistence: None,
             default_model_provider: Arc::new(StaticDefaultModel(model())),
             fs: None,
             turn_composition: TurnCompositionServices::new(

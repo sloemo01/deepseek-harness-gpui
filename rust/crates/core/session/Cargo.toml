@@ -7,8 +7,12 @@ publish = false
 
 [dependencies]
 dsh-core = { path = ".." }
+dsh-cordis = { path = "../../cordis" }
 dsh-prelude = { path = "../../prelude" }
 dsh-llm-llm = { path = "../../llm/llm" }
 
 serde_json = { workspace = true, features = ["preserve_order"] }
 serde = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

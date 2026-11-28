@@ -241,6 +241,79 @@ Examples:\n\
         .to_owned()
 }
 
+fn write_process_streams(stdout: &str, stderr: &str) -> dsh_prelude::anyhow::Result<()> {
+    use std::io::Write;
+    std::io::stdout().lock().write_all(stdout.as_bytes())?;
+    std::io::stdout().lock().flush()?;
+    std::io::stderr().lock().write_all(stderr.as_bytes())?;
+    std::io::stderr().lock().flush()?;
+    Ok(())
+}
+
+fn parse_invocation(
+    args: &[String],
+) -> dsh_boot_cmdline::units::u100a::Parse<HeadlessStartupValues> {
+    use dsh_boot_cmdline::units::u100a::Parse;
+    match parse_headless_args(args, std::io::IsTerminal::is_terminal(&std::io::stdin())) {
+        Ok(values) => Parse::Run(values),
+        Err(error) if error.exit_code == 0 => Parse::Exit {
+            code: 0,
+            stdout: error.message,
+            stderr: String::new(),
+        },
+        Err(error) => Parse::Exit {
+            code: error.exit_code as u8,
+            stdout: String::new(),
+            stderr: format!("error: {}\n", error.message),
+        },
+    }
+}
+
+struct HeadlessStartupPlugin;
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::Plugin for HeadlessStartupPlugin {
+    fn name(&self) -> &'static str {
+        PLUGIN_NAME
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+        let accepted = dsh_boot_cmdline::units::u100a::parse(
+            ctx,
+            "dsh --profile headless",
+            |args| Ok(parse_invocation(args)),
+            write_process_streams,
+        )?;
+        if let Some(values) = accepted {
+            ctx.provide(HEADLESS_STARTUP_SERVICE, std::sync::Arc::new(values))?;
+        }
+        Ok(())
+    }
+}
+
+struct StartupFactory([String; 1]);
+
+impl dsh_vendor_loader::units::u101b::NativeFactory for StartupFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(
+        &self,
+        _: dsh_prelude::serde_json::Value,
+    ) -> dsh_prelude::anyhow::Result<std::sync::Arc<dyn dsh_cordis::Plugin>> {
+        Ok(std::sync::Arc::new(HeadlessStartupPlugin))
+    }
+}
+
+/// Install the shipped startup parser without replacing a launcher override.
+pub fn register_headless_startup(registry: &mut dsh_vendor_loader::units::u101b::Registry) {
+    registry.register_default(
+        "@deepseek-ai/dsh-headless/startup",
+        std::sync::Arc::new(StartupFactory(["cmdlineArgs".into()])),
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

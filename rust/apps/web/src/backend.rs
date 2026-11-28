@@ -39,9 +39,8 @@ use dsh_api_workspace_controller::units::u005a::{
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
-use dsh_session_session_persistence::{
-    SessionAccess, SessionHandle, SessionPersistence, SessionPersistenceCreateOptions,
-};
+use dsh_core_session::units::u023a::SessionEventInput;
+use dsh_session_session_persistence::{SessionPersistence, SessionPersistenceRuntime};
 use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
 use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
@@ -56,7 +55,7 @@ use futures::stream::{BoxStream, StreamExt};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::broadcast;
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
@@ -450,8 +449,8 @@ impl ProjectionSession for BackendProjectionSession {
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
+    runtime: SessionPersistenceRuntime,
     catalog: Arc<MemorySessionCatalog>,
-    handles: Mutex<HashMap<String, Arc<dyn SessionHandle>>>,
     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
     session_events: broadcast::Sender<(String, SessionWireEvent)>,
     control_events: broadcast::Sender<SessionControlFrame>,
@@ -461,6 +460,17 @@ pub struct BrowserBackend {
     next_projection_token: AtomicU64,
     home: String,
     cwd: String,
+}
+
+impl Drop for BrowserBackend {
+    fn drop(&mut self) {
+        let runtime = self.runtime.clone();
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(async move {
+                let _ = runtime.close_all().await;
+            });
+        }
+    }
 }
 
 impl BrowserBackend {
@@ -533,11 +543,12 @@ impl BrowserBackend {
         let cwd = std::env::current_dir()
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| "/".to_owned());
+        let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
         Ok(Arc::new(Self {
             workspace,
             persistence,
+            runtime,
             catalog,
-            handles: Mutex::new(HashMap::new()),
             workspace_events,
             session_events,
             control_events,
@@ -659,53 +670,20 @@ impl BrowserBackend {
         self.catalog.add_live(workspace_header(header));
     }
 
-    async fn open_write_handle(
-        &self,
-        session_id: &str,
-    ) -> Result<Arc<dyn SessionHandle>, RemoteFailure> {
-        if let Some(handle) = self.handles.lock().await.get(session_id).cloned() {
-            return Ok(handle);
-        }
-        let id = CoreSessionId::from(session_id);
-        let handle = self
-            .persistence
-            .open(&id, SessionAccess::Write)
-            .await
-            .map_err(|error| failure("session/unavailable", error.to_string()))?;
-        let handle: Arc<dyn SessionHandle> = Arc::from(handle);
-        self.handles
-            .lock()
-            .await
-            .insert(session_id.to_owned(), handle.clone());
-        Ok(handle)
-    }
-
     async fn read_session(
         &self,
         session_id: &str,
     ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
         let id = CoreSessionId::from(session_id);
-        let handle = self
-            .persistence
-            .open(&id, SessionAccess::Read)
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            return Ok((session.header(), session.events()));
+        }
+        let inspection = self
+            .runtime
+            .inspect_session(&id)
             .await
             .map_err(|error| failure("session/not-found", error.to_string()))?;
-        let header = handle.header().clone();
-        let mut events = Vec::new();
-        let mut offset = 0u64;
-        loop {
-            let page = handle
-                .read(offset, Some(512))
-                .await
-                .map_err(|error| failure("session/read-failed", error.to_string()))?;
-            let count = page.events.len();
-            events.extend(page.events);
-            if count < 512 {
-                break;
-            }
-            offset += count as u64;
-        }
-        Ok((header, events))
+        Ok((inspection.meta, inspection.events))
     }
 
     async fn append_events(
@@ -716,13 +694,31 @@ impl BrowserBackend {
         if events.is_empty() {
             return Ok(());
         }
-        let handle = self.open_write_handle(session_id).await?;
-        handle
-            .append(&events)
-            .await
+        let id = CoreSessionId::from(session_id);
+        let session = match self.runtime.materialized_session(&id) {
+            Some(session) => session,
+            None => self
+                .runtime
+                .resume_session(&id)
+                .await
+                .map_err(|error| failure("session/unavailable", error.to_string()))?,
+        };
+        let inputs = events
+            .iter()
+            .map(|event| SessionEventInput {
+                kind: event.kind.clone(),
+                data: event.data.clone(),
+                surface_op: event.surface_op.clone(),
+                source_event_seqs: event.source_event_seqs.clone(),
+                ignorable: event.ignorable,
+                time: Some(event.time),
+            })
+            .collect::<Vec<_>>();
+        let committed = session
+            .append_many(&inputs)
             .map_err(|error| failure("session/write-failed", error.to_string()))?;
-        handle
-            .flush()
+        self.runtime
+            .flush_session(&session)
             .await
             .map_err(|error| failure("session/write-failed", error.to_string()))?;
         // Drive the projection registry synchronously at the commit point so
@@ -734,13 +730,13 @@ impl BrowserBackend {
         // the session's own size.
         if let Ok((header, full)) = self.read_session(session_id).await {
             let facade = self.projection_facade(session_id, &header, Arc::new(full));
-            for item in &events {
+            for item in &committed {
                 self.projections
                     .registry()
                     .drive(&facade, &projection_event(item));
             }
         }
-        for item in &events {
+        for item in &committed {
             let _ = self
                 .session_events
                 .send((session_id.to_owned(), wire_event(item)));
@@ -766,29 +762,21 @@ impl BrowserBackend {
         }))
     }
 
-    /// Host-wide live control stream: one baseline of every live (open-handle)
+    /// Host-wide live control stream: one baseline of every live agent-attached
     /// session's projections followed by per-event projection frames. The
-    /// browser backend's live set is the open write-handle set — the analogue
-    /// of the oracle's attached-session list, since no agent runtime activates
-    /// sessions here yet.
+    /// browser backend's live set is the persistence runtime's materialized
+    /// Session set, matching the oracle's attached-session list.
     async fn session_control_stream(
         &self,
     ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
         let mut receiver = self.control_events.subscribe();
         let mut blocks = std::collections::BTreeMap::new();
-        for session_id in self
-            .handles
-            .lock()
-            .await
-            .keys()
-            .cloned()
-            .collect::<Vec<_>>()
-        {
-            if let Ok((header, events)) = self.read_session(&session_id).await {
-                let facade = self.projection_facade(&session_id, &header, Arc::new(events));
-                let baseline = self.projection_baseline(&facade);
-                blocks.insert(session_id.into(), baseline);
-            }
+        for session in self.runtime.sessions().list() {
+            let session_id = session.id().as_str().to_owned();
+            let facade =
+                self.projection_facade(&session_id, &session.header(), Arc::new(session.events()));
+            let baseline = self.projection_baseline(&facade);
+            blocks.insert(session_id.into(), baseline);
         }
         Ok(stream! {
             yield Ok(Some(serde_json::to_value(SessionControlFrame::Baseline {
@@ -1008,10 +996,9 @@ impl BrowserBackend {
             }
             items.push(SessionSummary {
                 agent_available: self
-                    .handles
-                    .lock()
-                    .await
-                    .contains_key(snapshot.header.id.as_str()),
+                    .runtime
+                    .materialized_session(&snapshot.header.id)
+                    .is_some(),
                 format_status: None,
                 session_id: snapshot.header.id.as_str().into(),
                 updated_at,
@@ -1079,20 +1066,15 @@ impl BrowserBackend {
         header
             .validate(Some(&id))
             .map_err(|error| bad_request(error.to_string()))?;
-        let handle = self
-            .persistence
-            .create(header.clone(), SessionPersistenceCreateOptions::default())
+        let session = self
+            .runtime
+            .create_session(header.clone())
             .await
             .map_err(|error| failure("session/create-failed", error.to_string()))?;
-        handle
-            .flush()
+        self.runtime
+            .flush_session(&session)
             .await
             .map_err(|error| failure("session/create-failed", error.to_string()))?;
-        let handle: Arc<dyn SessionHandle> = Arc::from(handle);
-        self.handles
-            .lock()
-            .await
-            .insert(id.as_str().to_owned(), handle);
         self.remember_stored_header(&header);
         if let Some(workspace) = &workspace {
             workspace

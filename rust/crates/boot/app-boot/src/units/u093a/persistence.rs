@@ -14,11 +14,11 @@ use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence
 use dsh_session_session_persistence_sqlite::units::u027c::sqlite::SqliteSessionPersistencePlugin;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
-struct JsonlFactory;
+struct JsonlFactory([String; 2]);
 
 impl NativeFactory for JsonlFactory {
     fn required_services(&self) -> &[String] {
-        &[]
+        &self.0
     }
 
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
@@ -26,11 +26,11 @@ impl NativeFactory for JsonlFactory {
     }
 }
 
-struct SqliteFactory;
+struct SqliteFactory([String; 2]);
 
 impl NativeFactory for SqliteFactory {
     fn required_services(&self) -> &[String] {
-        &[]
+        &self.0
     }
 
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
@@ -45,10 +45,10 @@ impl NativeFactory for SqliteFactory {
 pub fn register_persistence_backends(registry: &mut Registry) {
     registry.register_default(
         JsonlSessionPersistencePlugin::PACKAGE_NAME,
-        Arc::new(JsonlFactory),
+        Arc::new(JsonlFactory(["sessions".into(), "agents".into()])),
     );
     registry.register_default(
         SqliteSessionPersistencePlugin::PACKAGE_NAME,
-        Arc::new(SqliteFactory),
+        Arc::new(SqliteFactory(["sessions".into(), "agents".into()])),
     );
 }
