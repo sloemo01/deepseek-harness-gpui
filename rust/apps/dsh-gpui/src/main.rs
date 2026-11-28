@@ -229,6 +229,9 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
     terminal_copy, terminal_cursor_colors, terminal_row_styled_text, terminal_row_window,
     terminal_status, terminal_visible_rows,
 };
+use dsh_client_ui_skill::units::u154c::row::{
+    ResultBlock as SkillResultBlock, SkillCall, SkillRow, ToolError as SkillToolError,
+};
 use dsh_client_ui_theme::units::u138a::{FontRole, ThemeRuntime, ThemeSettings, ThemeSnapshot};
 use dsh_client_ui_theme::units::u138b::{
     AppearanceRow as ThemeAppearanceRow, FontSettingsGroup,
@@ -624,6 +627,65 @@ fn project_turn_tail_rows(entries: &[api::SessionEventLikeEntry]) -> Vec<Row> {
     }
     retain_rows_tail_within(&mut rows, MAX_RESIDENT_TURN_TAILS, limits.max_bytes);
     rows
+}
+
+fn skill_error_from_metadata(metadata: Option<&str>) -> Option<SkillToolError> {
+    let value = serde_json::from_str::<Value>(metadata?).ok()?;
+    let error = value.get("error")?.as_object()?;
+    Some(SkillToolError {
+        name: error.get("name")?.as_str()?.to_owned(),
+        code: error.get("code")?.as_str()?.to_owned(),
+    })
+}
+
+/// Rebuild the exact keyed skill payload retained by the flat transcript row.
+fn skill_call_from_tool_row(row: &Row) -> Option<SkillCall> {
+    let Row::Tool {
+        call_id,
+        name,
+        phase,
+        args_raw,
+        result_content,
+        is_error,
+        metadata,
+        ..
+    } = row
+    else {
+        return None;
+    };
+    if name != "skill" {
+        return None;
+    }
+    let args_raw = (!args_raw.is_empty()).then(|| args_raw.clone());
+    match phase.as_str() {
+        "preparing" => Some(SkillCall::Preparing),
+        "result" => {
+            let content = result_content
+                .iter()
+                .map(|part| {
+                    if part.get("type").and_then(Value::as_str) == Some("text") {
+                        if let Some(text) = part.get("text").and_then(Value::as_str) {
+                            return SkillResultBlock::Text(text.to_owned());
+                        }
+                    }
+                    SkillResultBlock::StructuredJson(
+                        serde_json::to_string_pretty(part).unwrap_or_else(|_| "null".into()),
+                    )
+                })
+                .collect();
+            Some(SkillCall::Settled {
+                call_id: call_id.clone(),
+                args_raw,
+                is_error: *is_error,
+                error: skill_error_from_metadata(metadata.as_deref()),
+                content,
+            })
+        }
+        _ => Some(SkillCall::Started {
+            call_id: call_id.clone(),
+            args_raw,
+        }),
+    }
 }
 
 fn completed_turn_rows(
@@ -3077,6 +3139,7 @@ struct HarnessShell {
     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
     system_prompt_open_rows: RefCell<BTreeSet<String>>,
     process_open_rows: RefCell<VecDeque<String>>,
+    skill_rows: BTreeMap<String, Entity<SkillRow>>,
     sidebar_scroll: ScrollHandle,
     _central_effects: CentralWorkflowEffects,
     central_engine: CentralConversationEngine,
@@ -4345,6 +4408,7 @@ impl HarnessShell {
             compaction_cancellations: RefCell::new(BTreeMap::new()),
             system_prompt_open_rows: RefCell::new(BTreeSet::new()),
             process_open_rows: RefCell::new(VecDeque::new()),
+            skill_rows: BTreeMap::new(),
             sidebar_scroll: ScrollHandle::new(),
             _central_effects: central_effects,
             central_engine,
@@ -14995,6 +15059,44 @@ impl HarnessShell {
                 self.transcript_limits.max_items,
                 self.transcript_limits.max_bytes,
             );
+            let transcript_session_key_for_skills = compaction_session
+                .as_ref()
+                .map(|session| session.as_str().to_owned())
+                .unwrap_or_else(|| "offline".to_owned());
+            let mut active_skill_keys = BTreeSet::new();
+            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+            for row in &transcript_rows {
+                let mut item = None;
+                if let Row::Tool {
+                    call_id,
+                    name,
+                    depth,
+                    ..
+                } = row
+                {
+                    if name == "skill" {
+                        if let Some(call) = skill_call_from_tool_row(row) {
+                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+                            active_skill_keys.insert(key.clone());
+                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+                            {
+                                let _ = existing.update(cx, |skill_row, cx| {
+                                    skill_row.update(&call, None, cx);
+                                });
+                                existing
+                            } else {
+                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+                                self.skill_rows.insert(key, entity.clone());
+                                entity
+                            };
+                            item = Some((entity, *depth));
+                        }
+                    }
+                }
+                skill_row_entities.push(item);
+            }
+            self.skill_rows
+                .retain(|key, _| active_skill_keys.contains(key));
             let compaction_available = session_connected && compaction_session.is_some();
             if let Some(session) = compaction_session.as_ref() {
                 let prefix = format!("{}:", session.as_str());
@@ -15287,14 +15389,23 @@ impl HarnessShell {
                     } else {
                         turn_tail_interaction = None;
                     }
-                    render_row_with_interactions(
-                        &transcript_rows[index],
-                        compaction_bindings[index].as_ref(),
-                        turn_tail_interaction.as_ref(),
-                        system_prompt_interaction.as_ref(),
-                        process_interaction.as_ref(),
-                        cx,
-                    )
+                    if let Some((skill_entity, depth)) =
+                        skill_row_entities.get(index).cloned().flatten()
+                    {
+                        div()
+                            .pl(px((depth as f32) * 16.0))
+                            .child(skill_entity)
+                            .into_any_element()
+                    } else {
+                        render_row_with_interactions(
+                            &transcript_rows[index],
+                            compaction_bindings[index].as_ref(),
+                            turn_tail_interaction.as_ref(),
+                            system_prompt_interaction.as_ref(),
+                            process_interaction.as_ref(),
+                            cx,
+                        )
+                    }
                 } else if index - chat_row_count < workflow_row_count {
                     div()
                         .flex()
