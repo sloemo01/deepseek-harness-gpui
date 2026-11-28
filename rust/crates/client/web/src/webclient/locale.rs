@@ -100,11 +100,10 @@ pub fn resolve_browser_locale(preference: Option<&str>, languages: &[&str]) -> L
 /// Browser-shell localization owner. The catalog is value state, so locale
 /// changes are explicit and testable without a toolkit application global.
 ///
-/// Memory contract: the generated lookup table is immutable and finite after
-/// construction, contains no user/content cache, and is dropped with this
-/// owner. The type deliberately is not `Clone`: cloning would copy the whole
-/// generated catalog and turn renderer/object duplication into hidden linear
-/// memory growth. Browser shell code creates one owner and passes references.
+/// Memory contract: the shared generated lookup table is immutable and finite,
+/// contains no user/content cache, and is never copied into this owner. The
+/// type deliberately is not `Clone`; browser shell code creates one owner and
+/// passes references rather than duplicating localization ownership.
 pub struct BrowserLocalizer {
     catalog: Catalog,
 }

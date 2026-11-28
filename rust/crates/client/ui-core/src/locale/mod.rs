@@ -1,7 +1,5 @@
 //! Locale identity and platform-neutral message catalog lookup.
 
-use std::collections::HashMap;
-
 pub mod dictionaries;
 mod generated;
 pub mod runtime;
@@ -106,19 +104,19 @@ pub fn translate_or_key<'a>(
 
 /// Message catalog. Lookup follows the client contract: the active locale,
 /// then English in the requested namespace, then the same chain in `common`.
+///
+/// The generated rows are sorted by `(namespace, language, key)`, so lookup
+/// needs no per-catalog hash index. Catalog instances therefore retain only
+/// the selected locale; constructing one cannot copy the complete dictionary
+/// into browser heap.
 #[derive(Clone, Debug)]
 pub struct MessageCatalog {
     locale: Locale,
-    table: HashMap<(&'static str, &'static str, &'static str), &'static str>,
 }
 
 impl MessageCatalog {
     pub fn new(locale: Locale) -> Self {
-        let table = generated::MESSAGES
-            .iter()
-            .map(|(n, l, k, m)| ((*n, *l, *k), *m))
-            .collect();
-        Self { locale, table }
+        Self { locale }
     }
 
     pub fn locale(&self) -> Locale {
@@ -132,7 +130,7 @@ impl MessageCatalog {
     fn lookup_in(&self, namespace: &str, key: &str) -> Option<&'static str> {
         [self.locale, Locale::En]
             .iter()
-            .find_map(|locale| self.table.get(&(namespace, locale.code(), key)).copied())
+            .find_map(|locale| lookup_row(namespace, locale.code(), key))
     }
 
     pub fn lookup(&self, namespace: &str, key: &str) -> Option<&'static str> {
@@ -160,6 +158,19 @@ impl MessageCatalog {
     pub fn namespaces(&self) -> &'static [&'static str] {
         generated::NAMESPACES
     }
+}
+
+/// Binary-search the sorted generated rows without constructing a runtime index.
+fn lookup_row(namespace: &str, language: &str, key: &str) -> Option<&'static str> {
+    let index = generated::MESSAGES
+        .binary_search_by(|(row_namespace, row_language, row_key, _)| {
+            (*row_namespace)
+                .cmp(namespace)
+                .then_with(|| (*row_language).cmp(language))
+                .then_with(|| (*row_key).cmp(key))
+        })
+        .ok()?;
+    Some(generated::MESSAGES[index].3)
 }
 
 fn is_word_byte(byte: u8) -> bool {
@@ -251,6 +262,22 @@ mod tests {
         assert_eq!(catalog.lookup("common", "copy"), Some("复制"));
         assert_eq!(catalog.lookup("conversation", "copy"), Some("复制"));
         assert_eq!(catalog.text("sidebar", "missing"), "missing");
+    }
+
+    #[test]
+    fn generated_rows_are_sorted_and_unique_for_zero_heap_lookup() {
+        assert!(generated::MESSAGES.windows(2).all(|rows| {
+            let left = (rows[0].0, rows[0].1, rows[0].2);
+            let right = (rows[1].0, rows[1].1, rows[1].2);
+            left < right
+        }));
+        assert_eq!(
+            std::mem::size_of::<MessageCatalog>(),
+            std::mem::size_of::<Locale>()
+        );
+        for row in generated::MESSAGES {
+            assert_eq!(lookup_row(row.0, row.1, row.2), Some(row.3));
+        }
     }
 
     #[test]
