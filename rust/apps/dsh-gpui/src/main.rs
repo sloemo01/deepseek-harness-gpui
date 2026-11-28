@@ -1165,16 +1165,6 @@ fn install_session_runtime(
     });
 }
 
-/// Oracle sidebar-right state starts collapsed; opening a tab is the operation
-/// that expands the column (`ui-dockkit/src/engine/initial.ts`). The Rust layout
-/// type currently defaults to expanded for legacy callers, so terminal-owned
-/// session layouts correct the seed at this composition boundary.
-fn collapsed_sidebar_right_layout() -> SidebarRightLayout {
-    let mut layout = SidebarRightLayout::default();
-    layout.expanded = false;
-    layout
-}
-
 /// Oracle `PluginArtworkTerminal`, converted as SVG bytes rather than redrawn with native shapes.
 const TERMINAL_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 11L16.606 17.606C16.6841 17.6841 16.6841 17.8107 16.606 17.8888L10 24.4948" stroke="#679EFE" stroke-width="3.5"/><path d="M20.1211 24.4946H26.8685" stroke="#679EFE" stroke-width="3.5"/></svg>"##;
 
@@ -1218,6 +1208,25 @@ fn inline_svg(svg: &'static str, size: f32) -> gpui::Img {
     gpui::img(Arc::new(gpui::Image::from_bytes(
         gpui::ImageFormat::Svg,
         svg.as_bytes().to_vec(),
+    )))
+    .size(px(size))
+    .flex_none()
+}
+
+fn rgba_svg_hex(color: gpui::Rgba) -> String {
+    format!(
+        "#{:02X}{:02X}{:02X}",
+        (color.r.clamp(0.0, 1.0) * 255.0).round() as u8,
+        (color.g.clamp(0.0, 1.0) * 255.0).round() as u8,
+        (color.b.clamp(0.0, 1.0) * 255.0).round() as u8,
+    )
+}
+
+fn inline_svg_current_color(svg: &str, size: f32, color: gpui::Rgba) -> gpui::Img {
+    let recolored = svg.replace("currentColor", &rgba_svg_hex(color));
+    gpui::img(Arc::new(gpui::Image::from_bytes(
+        gpui::ImageFormat::Svg,
+        recolored.into_bytes(),
     )))
     .size(px(size))
     .flex_none()
@@ -10243,6 +10252,10 @@ impl HarnessShell {
             cx.notify();
             return;
         };
+        let guide_key = self
+            .active_right_tab()
+            .filter(|tab| tab.guide)
+            .map(|tab| occurrence_key(&tab));
         let shell = shell_path.or_else(|| self.terminal_selected_shell.clone());
         if let Some(shell) = shell.as_deref() {
             service.select_shell(shell);
@@ -10263,7 +10276,13 @@ impl HarnessShell {
             .or_default()
             .mount(&view);
         self.terminal_error = None;
-        self.terminal_sidebar.layout.primary.active = Some(key);
+        self.terminal_sidebar.layout.primary.active = Some(key.clone());
+        if let Some(guide_key) = guide_key {
+            self.terminal_sidebar.close(&guide_key);
+            self.terminal_sidebar.layout.expanded = true;
+            self.terminal_sidebar.hidden = false;
+            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+        }
         self.sync_terminal_retention();
         self.ensure_terminal_watch();
         window.focus(&self.terminal_focus);
@@ -10340,10 +10359,7 @@ impl HarnessShell {
         let previous = self.terminal_sidebar.session_id.clone();
         self.terminal_layouts
             .insert(previous, self.terminal_sidebar.layout.clone());
-        self.terminal_sidebar.layout = self
-            .terminal_layouts
-            .remove(&session)
-            .unwrap_or_else(collapsed_sidebar_right_layout);
+        self.terminal_sidebar.layout = self.terminal_layouts.remove(&session).unwrap_or_default();
         self.terminal_sidebar.session_id = session;
         self.terminal_sidebar.hidden = !self.terminal_sidebar.layout.expanded;
         self.sync_terminal_retention();
@@ -10522,18 +10538,29 @@ impl HarnessShell {
             self.terminal_sidebar.hidden = false;
             return key;
         }
+        let guide_key = self
+            .active_right_tab()
+            .filter(|tab| tab.guide)
+            .map(|tab| occurrence_key(&tab));
         let content = uuid::Uuid::new_v4().to_string();
-        self.terminal_sidebar.open_content(
+        let key = self.terminal_sidebar.open_content(
             kind,
             Some(format!("sidebar://{kind}/{content}")),
             Some(content),
             Some(title),
-        )
+        );
+        if let Some(guide_key) = guide_key {
+            self.terminal_sidebar.close(&guide_key);
+            self.terminal_sidebar.layout.expanded = true;
+            self.terminal_sidebar.hidden = false;
+            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+        }
+        key
     }
 
     fn open_files_page(&mut self) -> String {
         self.files_open = true;
-        self.open_dock_page("files", "Workspace files".into())
+        self.open_dock_page("files", "Files".into())
     }
 
     fn open_browser_page(&mut self) -> String {
@@ -10639,7 +10666,7 @@ impl HarnessShell {
         } else {
             self.terminal_layouts
                 .entry(session.to_owned())
-                .or_insert_with(collapsed_sidebar_right_layout)
+                .or_insert_with(SidebarRightLayout::default)
         }
     }
 
@@ -11884,13 +11911,19 @@ impl HarnessShell {
         let pane = self
             .right_pane(pane_id)
             .unwrap_or_else(|| SidebarPaneState::new(pane_id, SidebarPaneKind::Primary));
-        let theme = cx.theme();
-        let p = theme.palette;
+        let (platform, p) = {
+            let theme = cx.theme();
+            (theme.platform, theme.palette)
+        };
         let title = terminal_copy(cx, "title", &[]);
         let new_label = terminal_copy(cx, "new", &[]);
         let active_tab = self.right_tab_in_pane(&pane);
         let active_tab_key = active_tab.as_ref().map(occurrence_key);
         let active_tab_kind = active_tab.as_ref().map(|tab| tab.id.clone());
+        if active_tab_kind.as_deref() != Some("files") {
+            self.files_navigator
+                .update(cx, |view, _| view.set_fill_width(false));
+        }
         let body_height = (height - 38.0).max(80.0);
         let terminal_size = self.theme_snapshot.font_sizes.get(FontRole::Terminal) as f32;
         let terminal_scale = terminal_size / 13.0;
@@ -11969,6 +12002,13 @@ impl HarnessShell {
             .min_w_0()
             .overflow_x_scroll()
             .track_scroll(&strip_scroll);
+        let docked_tab_count = self.terminal_sidebar.layout.primary.tabs.len()
+            + self
+                .terminal_sidebar
+                .layout
+                .secondary
+                .as_ref()
+                .map_or(0, |pane| pane.tabs.len());
         for tab in pane.tabs.clone() {
             let key = occurrence_key(&tab);
             let active_key = pane.active.as_deref() == Some(key.as_str());
@@ -11977,11 +12017,15 @@ impl HarnessShell {
                 .terminal_views
                 .get(&view_key)
                 .and_then(|view| view.state.get_snapshot().info);
-            let terminal_title = host_info
-                .as_ref()
-                .map(|info| info.title.clone())
-                .or(tab.title.clone())
-                .unwrap_or_else(|| title.to_string());
+            let terminal_title = if tab.guide {
+                sidebar_copy(cx, "tab.guide.title", &[]).to_string()
+            } else {
+                host_info
+                    .as_ref()
+                    .map(|info| info.title.clone())
+                    .or(tab.title.clone())
+                    .unwrap_or_else(|| title.to_string())
+            };
             let agent_controlled = host_info.as_ref().is_some_and(|info| {
                 info.origin == HostTerminalParty::Agent && info.control == HostTerminalParty::Agent
             });
@@ -11995,6 +12039,7 @@ impl HarnessShell {
             let select_key = key.clone();
             let close_key = key.clone();
             let menu_key = key.clone();
+            let hide_close = tab.guide && !floating && docked_tab_count == 1;
             let drag_key = key.clone();
             let drag_pane_id = pane.id.clone();
             chips = chips.child(
@@ -12049,7 +12094,17 @@ impl HarnessShell {
                         window.focus(&this.terminal_focus);
                         cx.notify();
                     }))
-                    .child(icon("api-outline").size(16.0))
+                    .child(match tab.id.as_str() {
+                        "guide" => inline_svg_current_color(
+                            GUIDE_COMPASS_SVG,
+                            16.0,
+                            p.alias_label_tertiary,
+                        )
+                        .into_any_element(),
+                        "files" => inline_svg(GUIDE_FILES_ARTWORK_SVG, 16.0).into_any_element(),
+                        "browser" => inline_svg(GUIDE_BROWSER_ARTWORK_SVG, 16.0).into_any_element(),
+                        _ => icon("api-outline").size(16.0).into_any_element(),
+                    })
                     .when(agent_controlled, |this| {
                         this.child(
                             div()
@@ -12075,23 +12130,25 @@ impl HarnessShell {
                         )
                     })
                     .child(truncated(terminal_title))
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("terminal-close-{close_key}")))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(20.0))
-                            .rounded(px(6.0))
-                            .cursor_pointer()
-                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.close_terminal_tab(&close_key);
-                                cx.stop_propagation();
-                                cx.notify();
-                            }))
-                            .child(icon("close-outline").size(14.0)),
-                    ),
+                    .when(!hide_close, |this| {
+                        this.child(
+                            div()
+                                .id(SharedString::from(format!("terminal-close-{close_key}")))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .size(px(20.0))
+                                .rounded(px(6.0))
+                                .cursor_pointer()
+                                .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.close_terminal_tab(&close_key);
+                                    cx.stop_propagation();
+                                    cx.notify();
+                                }))
+                                .child(icon("close-outline").size(14.0)),
+                        )
+                    }),
             );
         }
         strip = strip.child(chips);
@@ -12446,6 +12503,90 @@ impl HarnessShell {
                 );
             }
         } else if active_tab_kind.as_deref() == Some("files") {
+            self.files_navigator
+                .update(cx, |view, _| view.set_fill_width(true));
+            let root_path = self
+                .workspace
+                .as_ref()
+                .map(|workspace| workspace.root().display().to_string())
+                .unwrap_or_default();
+            let search_open = self
+                .files_navigator
+                .read(cx)
+                .controller
+                .state()
+                .search_visible;
+            let mut header = div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(4.0))
+                .h(px(38.0))
+                .pl(px(16.0))
+                .pr(px(6.0))
+                .border_b(px(0.5))
+                .border_color(p.alias_border_l3)
+                .text_size(px(13.0))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .mr(px(12.0))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_color(p.alias_label_primary)
+                        .child(truncated(root_path)),
+                )
+                .child(
+                    div()
+                        .id("files-page-reload")
+                        .size(px(28.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.0))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_secondary)
+                        .hover(move |style| {
+                            style
+                                .bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.refresh_workspace(cx);
+                        }))
+                        .child(icon("refresh-outline").size(15.0)),
+                )
+                .child(
+                    div()
+                        .id("files-page-search-toggle")
+                        .size(px(28.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.0))
+                        .cursor_pointer()
+                        .text_color(if search_open {
+                            p.alias_label_primary
+                        } else {
+                            p.alias_label_secondary
+                        })
+                        .when(search_open, |this| this.bg(p.alias_interactive_bg_active))
+                        .hover(move |style| {
+                            style
+                                .bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.files_navigator.update(cx, |view, cx| {
+                                view.toggle_search();
+                                cx.notify();
+                            });
+                        }))
+                        .child(icon("search-outline").size(15.0)),
+                );
             let mut files_body = div()
                 .flex()
                 .flex_col()
@@ -12453,7 +12594,8 @@ impl HarnessShell {
                 .min_h_0()
                 .min_w_0()
                 .overflow_hidden()
-                .bg(p.alias_bg_base);
+                .bg(p.alias_bg_base)
+                .child(header);
             if self.base_entries.is_empty() && !self.scan_in_flight {
                 files_body = files_body.child(
                     div()
@@ -12478,25 +12620,10 @@ impl HarnessShell {
                 files_body.child(
                     div()
                         .flex()
-                        .flex_row()
                         .flex_1()
                         .min_h_0()
                         .min_w_0()
-                        .child(
-                            div()
-                                .flex_none()
-                                .h_full()
-                                .border_r(px(0.5))
-                                .border_color(p.alias_border_l4)
-                                .child(self.files_navigator.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .min_h_0()
-                                .child(self.document_preview.clone()),
-                        ),
+                        .child(self.files_navigator.clone()),
                 ),
             );
         } else if active_tab_kind.as_deref() == Some("browser") {
@@ -12513,14 +12640,16 @@ impl HarnessShell {
             }
         } else {
             let description = terminal_copy(cx, "description", &[]);
+            let terminal_entry_title = terminal_copy(cx, "new", &[]);
             let mut guide = div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .gap(px(16.0))
-                .p(px(24.0))
+                .gap(px(14.0))
+                .px(px(24.0))
+                .py(px(14.0))
                 .id("terminal-guide-scroll")
                 .overflow_y_scroll()
                 .child(
@@ -12530,7 +12659,11 @@ impl HarnessShell {
                         .h(px(56.0))
                         .mb(px(16.0))
                         .text_color(p.specific_guide_hero)
-                        .child(inline_svg(GUIDE_COMPASS_SVG, 56.0)),
+                        .child(inline_svg_current_color(
+                            GUIDE_COMPASS_SVG,
+                            56.0,
+                            p.specific_guide_hero,
+                        )),
                 );
 
             let trigger = div()
@@ -12692,7 +12825,7 @@ impl HarnessShell {
                         .line_height(px(19.6))
                         .text_color(p.alias_label_primary)
                         .truncate()
-                        .child(title.clone()),
+                        .child(terminal_entry_title.clone()),
                 )
                 .child(shell_anchor);
 
@@ -12711,8 +12844,13 @@ impl HarnessShell {
                         .truncate()
                         .child(description),
                 );
-            let shortcut_modifier = if theme.platform == Platform::MacOs {
+            let shortcut_modifier = if platform == Platform::MacOs {
                 "⌃"
+            } else {
+                "Ctrl"
+            };
+            let primary_shortcut_modifier = if platform == Platform::MacOs {
+                "⌘"
             } else {
                 "Ctrl"
             };
@@ -12732,7 +12870,7 @@ impl HarnessShell {
                         .px(px(20.0))
                         .py(px(14.0))
                         .overflow_hidden()
-                        .rounded(px(12.0))
+                        .rounded(px(radius::XL))
                         .border(px(0.5))
                         .border_color(p.alias_border_l3)
                         .bg(p.alias_bg_layer_1)
@@ -12774,6 +12912,19 @@ impl HarnessShell {
                                         .truncate()
                                         .child("Browse files in this session's workspace"),
                                 ),
+                        )
+                        .child(
+                            div()
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .gap(px(3.0))
+                                .text_size(px(12.0))
+                                .line_height(px(16.0))
+                                .text_color(p.alias_label_tertiary)
+                                .whitespace_nowrap()
+                                .child(primary_shortcut_modifier)
+                                .child("P"),
                         ),
                 );
             }
@@ -12789,7 +12940,7 @@ impl HarnessShell {
                     .px(px(20.0))
                     .py(px(14.0))
                     .overflow_hidden()
-                    .rounded(px(12.0))
+                    .rounded(px(radius::XL))
                     .border(px(0.5))
                     .border_color(p.alias_border_l3)
                     .bg(p.alias_bg_layer_1)
@@ -12822,64 +12973,6 @@ impl HarnessShell {
                             .child("`"),
                     ),
             );
-            if !self.right_unpinned_guide_entries.contains("browser:new") {
-                guide = guide.child(
-                    div()
-                        .id("guide-entry-browser-new")
-                        .flex()
-                        .items_center()
-                        .gap(px(14.0))
-                        .w(px(380.0))
-                        .max_w_full()
-                        .min_h(px(56.0))
-                        .px(px(20.0))
-                        .py(px(14.0))
-                        .overflow_hidden()
-                        .rounded(px(12.0))
-                        .border(px(0.5))
-                        .border_color(p.alias_border_l3)
-                        .bg(p.alias_bg_layer_1)
-                        .cursor_pointer()
-                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.open_browser_page();
-                            cx.notify();
-                        }))
-                        .child(
-                            div()
-                                .flex_none()
-                                .w(px(26.0))
-                                .h(px(26.0))
-                                .items_center()
-                                .justify_center()
-                                .child(inline_svg(GUIDE_BROWSER_ARTWORK_SVG, 26.0)),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .flex_1()
-                                .min_w_0()
-                                .gap(px(3.0))
-                                .child(
-                                    div()
-                                        .text_size(px(14.0))
-                                        .line_height(px(19.6))
-                                        .text_color(p.alias_label_primary)
-                                        .truncate()
-                                        .child("Browser"),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(11.0))
-                                        .line_height(px(15.4))
-                                        .text_color(p.alias_label_tertiary)
-                                        .truncate()
-                                        .child("Browse web pages"),
-                                ),
-                        ),
-                );
-            }
             let mut more_card = div()
                 .id("guide-entry-more-tools")
                 .relative()
@@ -12892,7 +12985,7 @@ impl HarnessShell {
                 .px(px(20.0))
                 .py(px(14.0))
                 .overflow_hidden()
-                .rounded(px(12.0))
+                .rounded(px(radius::XL))
                 .border(px(0.5))
                 .border_color(p.alias_border_l3)
                 .bg(if self.right_more_menu_open {
@@ -13001,48 +13094,9 @@ impl HarnessShell {
                 ));
             }
             guide = guide.child(more_card);
-            if self.terminal_shells_requested {
-                guide = guide.child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(terminal_copy(cx, "shellLoading", &[])),
-                );
-            } else if let Some(error) = &self.terminal_error {
-                guide = guide
-                    .child(
-                        div()
-                            .text_size(px(13.0))
-                            .text_color(p.alias_label_primary)
-                            .child(terminal_copy(cx, "failed", &[("message", error)])),
-                    )
-                    .child(
-                        div()
-                            .id("terminal-shells-retry")
-                            .h(px(24.0))
-                            .px(px(9.0))
-                            .flex()
-                            .items_center()
-                            .rounded(px(6.0))
-                            .cursor_pointer()
-                            .bg(p.alias_button_tool_bar_fill)
-                            .text_color(p.alias_label_primary)
-                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.request_terminal_shells(cx);
-                                cx.notify();
-                            }))
-                            .child(terminal_copy(cx, "retry", &[])),
-                    );
-            } else if self.terminal_shells.is_empty() {
-                guide = guide.child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(terminal_copy(cx, "shellEmpty", &[])),
-                );
-            }
+            // Oracle `.guide::after`: a collapsible tenth-height trailing
+            // basis lifts the centred capsule chain by five percent of the pane.
+            guide = guide.child(div().flex_shrink().h(relative(0.10)));
             body = body.child(guide);
         }
 
@@ -13232,10 +13286,9 @@ impl HarnessShell {
     fn settings_rows(&self, cx: &App) -> Rc<Vec<SettingsSectionRow>> {
         let locale = cx.global::<Catalog>().locale();
         let rows = self.settings_sections.rows(locale);
-        if !self.remote_connection_available
-            || rows
-                .iter()
-                .any(|row| row.id.as_str() == "remote-connection")
+        if rows
+            .iter()
+            .any(|row| row.id.as_str() == "remote-connection")
         {
             return rows;
         }
@@ -15263,7 +15316,6 @@ impl HarnessShell {
             .try_global::<Catalog>()
             .map_or(Locale::En, |catalog| catalog.locale());
         let chat_language = chat_locale.code();
-        let right_expanded = self.right_sidebar.read(cx).controller.is_expanded();
         let clearance = if self.sidebar_open {
             0.0
         } else {
@@ -15318,20 +15370,17 @@ impl HarnessShell {
                 h.child(title_row)
             })
             .child(div().flex_1())
-            .when(!blank, |h| h.child(terminal_header_button))
-            .when(session_present && !right_expanded, |h| {
-                h.child(
-                    icon_button("expand-right-sidebar", "panel-left-outline", 16.0, cx).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            this.right_sidebar.update(cx, |view, cx| {
-                                view.controller.toggle_expanded();
-                                cx.notify();
-                            });
-                            cx.notify();
-                        }),
-                    ),
-                )
-            })
+            .when(
+                session_present && !self.terminal_sidebar.is_expanded(),
+                |h| {
+                    h.child(
+                        icon_button("expand-right-sidebar", "panel-left-outline", 16.0, cx)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.toggle_terminal(&ToggleTerminal, window, cx)
+                            })),
+                    )
+                },
+            )
             .when(platform.has_custom_titlebar(), |h| {
                 h.child(windows_caption_controls(cx))
             });
@@ -15979,9 +16028,14 @@ impl Render for HarnessShell {
             )
         };
         let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
-        let terminal_fullscreen = terminal_expanded && self.terminal_sidebar.layout.fullscreen;
+        let terminal_fullscreen =
+            terminal_expanded && (self.terminal_sidebar.layout.fullscreen || viewport < 768.0);
         let terminal_requested = if terminal_expanded {
-            self.terminal_sidebar.layout.width
+            if self.terminal_sidebar.layout.width_customized {
+                self.terminal_sidebar.layout.width
+            } else {
+                layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+            }
         } else {
             0.0
         };
