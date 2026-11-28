@@ -48,7 +48,7 @@ impl EnterBehaviorRow {
             behavior,
             set_behavior: Rc::new(set_behavior),
             open: false,
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
         }
     }
 
@@ -120,7 +120,7 @@ impl Render for EnterBehaviorRow {
                 .child(selected_label)
                 .child(
                     icon("chevron-down-outline")
-                        .size(16.0)
+                        .size(14.0)
                         .color(palette.alias_label_primary),
                 ),
         );

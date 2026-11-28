@@ -187,7 +187,7 @@ impl TranscriptViewRowView {
             .tab_index(0)
             .cursor_pointer()
             .child(selected_label)
-            .child(icon("chevron-down-outline").size(16.0))
+            .child(icon("chevron-down-outline").size(14.0))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 this.open = if this.open == Some(preference) {
                     None
@@ -233,6 +233,18 @@ impl TranscriptViewRowView {
                             if let Some(selection) =
                                 TranscriptViewRowView::selection(preference, id)
                             {
+                                // The oracle policy publishes the selected value before
+                                // queueing its durable Host write, so the row echoes the
+                                // gesture immediately rather than waiting for settings/mutate.
+                                match selection {
+                                    TranscriptPreferenceSelection::Mode(mode) => this.mode = mode,
+                                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+                                        this.collapse_timing = timing
+                                    }
+                                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+                                        this.folded_replies = replies
+                                    }
+                                }
                                 (on_select)(selection, window, cx);
                             }
                         })),

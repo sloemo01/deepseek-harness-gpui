@@ -23,7 +23,7 @@ pub struct LanguageRow {
 impl LanguageRow {
     pub fn new(runtime: Arc<LocaleRuntime>, cx: &mut Context<Self>) -> Self {
         let snapshot = runtime.snapshot();
-        let focus = cx.focus_handle();
+        let focus = cx.focus_handle().tab_stop(true);
         Self {
             runtime,
             snapshot,
@@ -75,7 +75,7 @@ impl Render for LanguageRow {
                 .gap(px(12.0))
                 .h(px(36.0))
                 .px(px(14.0))
-                .rounded(px(8.0))
+                .rounded(px(12.0))
                 .bg(palette.alias_bg_module_platform)
                 .hover(|style| style.bg(palette.alias_interactive_bg_hover))
                 .cursor_pointer()
@@ -89,8 +89,8 @@ impl Render for LanguageRow {
                 .child(active_label)
                 .child(
                     icon("chevron-down-outline")
-                        .size(16.0)
-                        .color(palette.alias_label_secondary),
+                        .size(14.0)
+                        .color(palette.alias_label_primary),
                 ),
         );
         if self.open {

@@ -1522,12 +1522,13 @@ pub fn settings_row<'a>(
                 .flex()
                 .flex_col()
                 .gap(px(4.))
-                .child(truncated(title).text_size(px(14.)).line_height(px(22.)))
+                .child(div().text_size(px(14.)).line_height(px(22.)).child(title))
                 .child(
-                    truncated(description)
+                    div()
                         .text_color(palette.alias_label_tertiary)
                         .text_size(px(12.))
-                        .line_height(px(18.)),
+                        .line_height(px(18.))
+                        .child(description),
                 ),
         )
         .child(
@@ -1550,6 +1551,6 @@ pub fn settings_row<'a>(
                 .cursor_pointer()
                 .hover(move |style| style.bg(palette.alias_interactive_bg_hover))
                 .on_click(move |event, window, cx| on_open(event, window, cx))
-                .child(truncated(view)),
+                .child(view),
         )
 }
