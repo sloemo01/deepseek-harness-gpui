@@ -10,7 +10,7 @@ use dsh_prelude::{
 };
 use std::{
     any::Any,
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -282,6 +282,7 @@ pub struct Registry {
     next_generation: AtomicU64,
     scope_parents: Mutex<HashMap<PresetScopeKey, u64>>,
     scope_bindings: Mutex<HashMap<PresetScopeKey, Arc<Lease>>>,
+    binding_teardowns: Mutex<HashSet<PresetScopeKey>>,
     revisions_by_key: Mutex<HashMap<u64, Arc<Revision>>>,
     event_plane: Mutex<Option<Arc<EventPlane>>>,
     selection_locks: Mutex<HashMap<String, Arc<dsh_prelude::tokio::sync::Mutex<()>>>>,
@@ -301,6 +302,7 @@ impl Registry {
             next_generation: AtomicU64::new(1),
             scope_parents: Mutex::new(HashMap::new()),
             scope_bindings: Mutex::new(HashMap::new()),
+            binding_teardowns: Mutex::new(HashSet::new()),
             revisions_by_key: Mutex::new(HashMap::new()),
             event_plane: Mutex::new(None),
             selection_locks: Mutex::new(HashMap::new()),
@@ -447,47 +449,44 @@ impl Registry {
             .ok_or_else(|| anyhow!("The inherited agent-preset revision is unavailable"))
     }
 
-    fn remove_current_binding(&self, scope: PresetScopeKey, generation: u64) -> Option<Arc<Lease>> {
-        let mut bindings = self.scope_bindings.lock().unwrap();
-        if bindings
-            .get(&scope)
-            .is_some_and(|lease| lease.revision.key == generation)
+    fn ensure_cordis_binding_teardown(self: &Arc<Self>, agent: &Context) -> Result<()> {
+        let scope = PresetScopeKey::Cordis(agent.scope_key());
         {
-            self.scope_parents.lock().unwrap().remove(&scope);
-            return bindings.remove(&scope);
+            let mut teardowns = self.binding_teardowns.lock().unwrap();
+            if teardowns.contains(&scope) {
+                return Ok(());
+            }
+            teardowns.insert(scope);
         }
-        None
+        let owner = Arc::downgrade(self);
+        if let Err(error) = agent.effect(move || async move {
+            let Some(registry) = owner.upgrade() else {
+                return;
+            };
+            registry.binding_teardowns.lock().unwrap().remove(&scope);
+            let binding = registry.scope_bindings.lock().unwrap().remove(&scope);
+            registry.scope_parents.lock().unwrap().remove(&scope);
+            if let Some(binding) = binding {
+                binding.close().await;
+            }
+        }) {
+            self.binding_teardowns.lock().unwrap().remove(&scope);
+            return Err(error.into());
+        }
+        Ok(())
     }
 
-    /// Install or replace the permanent exact-revision binding of one scope.
-    /// Scope teardown closes only the binding current at that time; rebinds
-    /// close the replaced lease immediately.
-    async fn install_cordis_binding(
-        self: &Arc<Self>,
-        agent: &Context,
-        lease: Arc<Lease>,
-    ) -> Result<()> {
+    /// Install or replace the permanent exact-revision binding of one scope
+    /// after the revision bind has succeeded. Scope teardown closes only the
+    /// binding current at that time; rebinds close the replaced lease.
+    async fn install_cordis_binding(&self, agent: &Context, lease: Arc<Lease>) {
         let scope = PresetScopeKey::Cordis(agent.scope_key());
-        if !self.scope_bindings.lock().unwrap().contains_key(&scope) {
-            let owner = Arc::downgrade(self);
-            agent.effect(move || async move {
-                let Some(registry) = owner.upgrade() else {
-                    return;
-                };
-                let binding = registry.scope_bindings.lock().unwrap().remove(&scope);
-                registry.scope_parents.lock().unwrap().remove(&scope);
-                if let Some(binding) = binding {
-                    binding.close().await;
-                }
-            })?;
-        }
         let generation = lease.revision.key;
         let replaced = self.scope_bindings.lock().unwrap().insert(scope, lease);
         self.scope_parents.lock().unwrap().insert(scope, generation);
         if let Some(replaced) = replaced {
             replaced.close().await;
         }
-        Ok(())
     }
 
     async fn bind_lease_to_context(
@@ -511,17 +510,12 @@ impl Registry {
             lease.close().await;
             return Ok(());
         }
-        self.install_cordis_binding(agent, lease.clone()).await?;
+        self.ensure_cordis_binding_teardown(agent)?;
         if let Err(error) = lease.revision.mount.bind(agent).await {
-            if let Some(current) =
-                self.remove_current_binding(PresetScopeKey::Cordis(agent.scope_key()), generation)
-            {
-                current.close().await;
-            } else {
-                lease.close().await;
-            }
+            lease.close().await;
             return Err(error);
         }
+        self.install_cordis_binding(agent, lease).await;
         Ok(())
     }
 
@@ -686,18 +680,11 @@ impl Registry {
             lease.close().await;
             return Ok(id);
         }
-        self.install_external_binding(scope_key, lease.clone())
-            .await;
         if let Err(error) = lease.revision.mount.bind_scope(scope_key).await {
-            if let Some(current) =
-                self.remove_current_binding(PresetScopeKey::External(scope_key), generation)
-            {
-                current.close().await;
-            } else {
-                lease.close().await;
-            }
+            lease.close().await;
             return Err(error);
         }
+        self.install_external_binding(scope_key, lease).await;
         Ok(id)
     }
 
@@ -722,17 +709,11 @@ impl Registry {
         let preset = revision.preset_id.clone();
         let lease = Lease::inherited(revision)
             .ok_or_else(|| anyhow!("The inherited agent-preset revision is unavailable"))?;
-        let generation = lease.revision.key;
-        self.install_external_binding(child_scope_key, lease.clone())
-            .await;
         if let Err(error) = lease.revision.mount.bind_scope(child_scope_key).await {
-            if let Some(current) = self.remove_current_binding(child, generation) {
-                current.close().await;
-            } else {
-                lease.close().await;
-            }
+            lease.close().await;
             return Err(error);
         }
+        self.install_external_binding(child_scope_key, lease).await;
         Ok(Some(preset))
     }
 
@@ -1181,6 +1162,49 @@ mod integration_tests {
         }
     }
 
+    struct SelectiveMounter {
+        rejected_id: &'static str,
+        service: Arc<dyn Any + Send + Sync>,
+        disposed: Arc<AtomicUsize>,
+    }
+
+    struct RejectingMount;
+
+    #[async_trait]
+    impl PresetMounter for SelectiveMounter {
+        async fn mount(
+            &self,
+            _ctx: &Context,
+            definition: &Definition,
+        ) -> Result<Arc<dyn MountedPreset>> {
+            if definition.id == self.rejected_id {
+                return Ok(Arc::new(RejectingMount));
+            }
+            Ok(Arc::new(TestMount {
+                service: self.service.clone(),
+                disposed: self.disposed.clone(),
+                bound_scopes: Mutex::new(Vec::new()),
+            }))
+        }
+    }
+
+    #[async_trait]
+    impl MountedPreset for RejectingMount {
+        async fn diagnostic(&self) -> Option<String> {
+            None
+        }
+
+        async fn bind(&self, _agent: &Context) -> Result<()> {
+            Err(anyhow!("bind rejected"))
+        }
+
+        async fn bind_scope(&self, _scope_key: u64) -> Result<()> {
+            Err(anyhow!("scope bind rejected"))
+        }
+
+        async fn dispose(&self) {}
+    }
+
     fn definition(id: &str, order: Option<f64>) -> Definition {
         Definition {
             id: id.into(),
@@ -1378,6 +1402,58 @@ mod integration_tests {
         assert!(registry.selection_locks.lock().unwrap().is_empty());
         external.close().await;
         assert_eq!(registry.generation_key_for_scope(scope_key), None);
+        runtime.shutdown().await;
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn failed_external_recompose_preserves_the_previous_committed_binding() {
+        let (runtime, contexts) = runtime_contexts().await;
+        let host = contexts.lock().unwrap()[0].clone();
+        let disposed = Arc::new(AtomicUsize::new(0));
+        let registry = Arc::new(Registry::new(
+            Arc::new(SelectiveMounter {
+                rejected_id: "bad",
+                service: Arc::new(String::from("service")),
+                disposed,
+            }),
+            "standard".into(),
+            None,
+        ));
+        registry
+            .register(&host, definition("standard", Some(1.0)))
+            .await
+            .unwrap();
+        registry
+            .register(&host, definition("bad", Some(2.0)))
+            .await
+            .unwrap();
+        let scope_key = 9_004_u64;
+        let external = registry.external_scope(scope_key);
+        registry
+            .bind_external(Some("standard"), scope_key)
+            .await
+            .unwrap();
+        let generation = registry.generation_key_for_scope(scope_key);
+        assert!(
+            registry
+                .bind_external(Some("bad"), scope_key)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("scope bind rejected")
+        );
+        assert_eq!(
+            registry.composed_preset_for_scope(scope_key),
+            Some("standard".into())
+        );
+        assert_eq!(registry.generation_key_for_scope(scope_key), generation);
+        assert!(
+            registry
+                .service_for_scope(scope_key, "test/service")
+                .unwrap()
+                .is_some()
+        );
+        external.close().await;
         runtime.shutdown().await;
     }
 
