@@ -16,6 +16,7 @@ dsh-cordis = { path = "../../cordis" }
 dsh-core-agent-default-model = { path = "../../core/agent-default-model" }
 dsh-core-agent = { path = "../../core/agent" }
 dsh-core-agent-loop = { path = "../../core/agent-loop" }
+dsh-core-agent-default-model = { path = "../../core/agent-default-model" }
 dsh-core-session = { path = "../../core/session" }
 dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-core-tools = { path = "../../core/tools" }
