@@ -6,6 +6,10 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-api-gateway = { path = "../../api/gateway" }
 dsh-cordis = { path = "../../cordis" }
 dsh-prelude = { path = "../../prelude" }
 serde = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

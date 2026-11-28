@@ -1,29 +1,40 @@
 //! Client-safe agent-preset payloads and remote error detail shapes.
 
-use dsh_prelude::serde_json::{Value, json};
+use dsh_prelude::{
+    serde::{Deserialize, Serialize},
+    serde_json::{Value, json},
+};
 
 /// One declared preset as a client reads it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", crate = "dsh_prelude::serde")]
 pub struct AgentPresetRow {
     pub id: String,
     pub is_default: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub broken: Option<String>,
 }
 
 /// The roster one deployment currently supplies.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(crate = "dsh_prelude::serde")]
 pub struct AgentPresetRoster {
     pub presets: Vec<AgentPresetRow>,
 }
 
 /// One preset's declared composition, rendered for reading.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", crate = "dsh_prelude::serde")]
 pub struct AgentPresetDocument {
     pub agent_preset: String,
     pub content: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
 

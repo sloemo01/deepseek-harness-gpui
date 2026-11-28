@@ -5112,9 +5112,11 @@ dependencies = [
 name = "dsh-preset-agent-preset-registry"
 version = "0.0.0"
 dependencies = [
+ "dsh-api-gateway",
  "dsh-cordis",
  "dsh-prelude",
  "serde",
+ "tokio",
 ]
 
 [[package]]

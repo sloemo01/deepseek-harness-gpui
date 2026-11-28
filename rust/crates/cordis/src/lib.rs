@@ -8,7 +8,10 @@ use std::{
     future::Future,
     panic::AssertUnwindSafe,
     pin::Pin,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 pub mod events;
@@ -88,15 +91,26 @@ impl Cancellation {
 type Services = Mutex<HashMap<Cow<'static, str>, Arc<dyn Any + Send + Sync>>>;
 type OwnedEffects = Arc<Mutex<Option<EffectBag>>>;
 
+// Zero is reserved for the host/root fiber in the TypeScript runtime.
+static NEXT_CONTEXT_SCOPE: AtomicU64 = AtomicU64::new(1);
+
 /// A plugin's shared service view and its privately owned effects.
 #[derive(Clone)]
 pub struct Context {
     services: Arc<Services>,
     effects: OwnedEffects,
     cancellation: Cancellation,
+    scope: u64,
 }
 
 impl Context {
+    /// Allocation identity of this activation. Like the oracle's object-keyed
+    /// Cordis scope, the value is unique for the process and carries no
+    /// semantic parentage by itself.
+    pub fn scope_key(&self) -> u64 {
+        self.scope
+    }
+
     pub fn get<T: Any + Send + Sync>(&self, key: &'static str) -> Option<Arc<T>> {
         self.get_str(key)
     }
@@ -267,6 +281,7 @@ impl Runtime {
             services: self.services.clone(),
             effects: effects.clone(),
             cancellation: Cancellation(cancellation),
+            scope: NEXT_CONTEXT_SCOPE.fetch_add(1, Ordering::Relaxed),
         };
         self.activations.push(Activation { effects, cancel });
         if let Err(error) = plugin.apply(&ctx).await {
