@@ -1184,11 +1184,11 @@ fn browser_native_tool_block(call: &BrowserToolCall) -> NativeToolCallBlock {
             parent_call_id: call.parent_call_id.clone(),
             name: call.name.clone(),
             args: NativeToolArgs::from_text(call.args_raw.clone()),
-            call: (!call.args_raw.is_empty()).then(|| ToolCallHead {
-                name: call.name.clone(),
-                args_raw: call.args_raw.clone(),
+            call: call.call.as_ref().map(|head| ToolCallHead {
+                name: head.name.clone(),
+                args_raw: head.args_raw.clone(),
             }),
-            call_time: Some(call.time as i64),
+            call_time: call.call_time.map(|time| time as i64),
             content: call
                 .result_content
                 .iter()
@@ -1410,6 +1410,62 @@ mod tests {
             }),
             has_later_chat_node: false,
         }
+    }
+
+    fn browser_result_call(
+        head: Option<crate::browser::BrowserToolCallSummary>,
+        call_time: Option<f64>,
+        args_raw: &str,
+    ) -> BrowserToolCall {
+        BrowserToolCall {
+            call_id: "call".into(),
+            parent_call_id: None,
+            name: "read".into(),
+            turn: 1,
+            step: 1,
+            time: 30.0,
+            phase: "result".into(),
+            args_raw: args_raw.into(),
+            call: head,
+            call_time,
+            result_seq: Some(3.0),
+            result_time: Some(30.0),
+            result_content: Vec::new(),
+            is_error: false,
+            error: None,
+            meta: None,
+            sub_calls: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn native_tool_conversion_preserves_exact_call_edge_state() {
+        let missing = browser_result_call(None, None, "{\"path\":\"a\"}");
+        let NativeToolCallBlock::Result(result) = browser_native_tool_block(&missing) else {
+            panic!("expected native result");
+        };
+        assert_eq!(result.call, None);
+        assert_eq!(result.call_time, None);
+
+        let paired = browser_result_call(
+            Some(crate::browser::BrowserToolCallSummary {
+                name: "read".into(),
+                args_raw: "{\"path\":\"a\"}".into(),
+            }),
+            Some(10.0),
+            "{\"path\":\"a\"}",
+        );
+        let NativeToolCallBlock::Result(result) = browser_native_tool_block(&paired) else {
+            panic!("expected native result");
+        };
+        assert_eq!(
+            result.call,
+            Some(ToolCallHead {
+                name: "read".into(),
+                args_raw: "{\"path\":\"a\"}".into(),
+            })
+        );
+        assert_eq!(result.call_time, Some(10));
     }
 
     #[test]
