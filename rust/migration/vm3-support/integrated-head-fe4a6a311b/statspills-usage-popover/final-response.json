@@ -1,0 +1,24 @@
+{
+  "summary": "Read-only integrated-head audit completed. The production GPUI shell does not wire StatsPills, context occupancy, per-turn accounting, or compaction indicators end to end: the composer has no dock path, the simplified transcript omits these rows, and session/token projections are not registered or published. Richer migration fragments exist but are orphaned, incompatible, or semantically shallow. Artifacts include README.md, structured-output.json, symbol-scan.json, behavior-matrix.csv, evidence-snippets.txt, extraction IR, and generated comparison skeletons. No production files were edited and no cargo compilation was run.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-head-fe4a6a311b/statspills-usage-popover",
+  "defect_count": 9,
+  "critical_count": 4,
+  "high_count": 3,
+  "top_defects": [
+    "SP-001 critical: composer StatsPills are absent; u120a only names ActivityPill/UsagePill metadata while production main.rs:3671-3747 builds no dock or pills.",
+    "SP-003 critical: sessionStats/tokenUsage/contextPressure/contextBreakdown projections are not registered or published by shipped Rust bundles.",
+    "SP-002 critical: context occupancy meter is orphaned and never reaches the production composer.",
+    "SP-005 critical: production u115a transcript has no turn-tail/per-turn accounting surface despite orphaned richer u116b/u116c units.",
+    "SP-006 high: compaction indicators are omitted; assembler position/count semantics and OpenCompaction wiring are wrong or dead."
+  ],
+  "remediation_scopes": [
+    "RS-1 xlarge: projection registration and publication lane",
+    "RS-2 xlarge: token-meter projection semantics lane",
+    "RS-3 large: composer StatsPills lane",
+    "RS-4 medium: context meter integration lane",
+    "RS-5 large: turn usage lane",
+    "RS-6 large: compaction indicator lane",
+    "RS-7 medium: contract consolidation lane"
+  ],
+  "blockers": []
+}

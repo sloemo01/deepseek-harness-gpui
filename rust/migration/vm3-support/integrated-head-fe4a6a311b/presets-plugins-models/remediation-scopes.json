@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "remediationScopes": [
+    {
+      "id": "RS-LLM-CORE",
+      "title": "Unify LLM core type ownership and production runtime service",
+      "estimatedLaneSize": "xlarge",
+      "defects": [
+        "PPM-001"
+      ],
+      "scope": "Choose one canonical message/model/stream/error plane; reconcile u085a/u085b/u085c; expose production Cordis LLM service; port all provider implementations to it and validate streaming/catalog fixtures."
+    },
+    {
+      "id": "RS-PIAI-CATALOG",
+      "title": "Materialize pi-ai provider/model catalog including NVIDIA",
+      "estimatedLaneSize": "large",
+      "defects": [
+        "PPM-007"
+      ],
+      "scope": "Port installed catalog descriptors, model metadata, ordering, validation/override merge, compat/reasoning metadata, and generated-data parity fixtures."
+    },
+    {
+      "id": "RS-PIAI-LIFECYCLE",
+      "title": "Implement pi-ai adapter, auth, login, and dynamic plugin lifecycle",
+      "estimatedLaneSize": "xlarge",
+      "defects": [
+        "PPM-002"
+      ],
+      "scope": "Implement inference adapter and all settings/credential/registration effects; depends on RS-LLM-CORE and RS-PIAI-CATALOG."
+    },
+    {
+      "id": "RS-DEEPSEEK-PROVIDERS",
+      "title": "Register DeepSeek API-key and account provider plugins",
+      "estimatedLaneSize": "large",
+      "defects": [
+        "PPM-003"
+      ],
+      "scope": "Implement effectful plugin rows, directories, credential resolution, listing caches, account revocation, and exact errors on the unified runtime."
+    },
+    {
+      "id": "RS-PRESET-RUNTIME",
+      "title": "Implement production preset scoped mounting and registry wiring",
+      "estimatedLaneSize": "large",
+      "defects": [
+        "PPM-004"
+      ],
+      "scope": "Implement real mounter/loader integration, reconcile duplicate registries, wire boot factories, and prove revision retention/disposal."
+    },
+    {
+      "id": "RS-PRESET-REMOTE-PERSONA",
+      "title": "Implement preset remote/session projection/settings/persona integration",
+      "estimatedLaneSize": "large",
+      "defects": [
+        "PPM-005",
+        "PPM-006"
+      ],
+      "scope": "Wire Remote list/read/select, durable projection, inheritance/service lookup, tools invalidation, settings default, and production system-prompt adapter."
+    },
+    {
+      "id": "RS-BUILTIN-FACTORIES",
+      "title": "Native built-in factory admission and activation coverage",
+      "estimatedLaneSize": "xlarge",
+      "defects": [
+        "PPM-008"
+      ],
+      "scope": "Inventory 230 surfaces by profile/preset, implement/register native factories in dependency order, retain explicit legacy admissions, and diff active compositions."
+    },
+    {
+      "id": "RS-MODELS-UI",
+      "title": "Mount Models settings provider/credential/discovery UI",
+      "estimatedLaneSize": "large",
+      "defects": [
+        "PPM-009"
+      ],
+      "scope": "Connect existing GPUI components and stores to live remotes, mutations, onboarding, invalidation, discovery, and error states."
+    },
+    {
+      "id": "RS-PRESET-UI",
+      "title": "Mount agent-preset selection/default/guide UI",
+      "estimatedLaneSize": "medium",
+      "defects": [
+        "PPM-010"
+      ],
+      "scope": "Connect existing preset seat/section implementation to GPUI and remote/settings APIs."
+    },
+    {
+      "id": "RS-PLUGIN-LIFECYCLE",
+      "title": "Implement plugin manager backend service and mount lifecycle UI",
+      "estimatedLaneSize": "large",
+      "defects": [
+        "PPM-011",
+        "PPM-012"
+      ],
+      "scope": "Construct/wire backend service/remotes/tools, then connect existing GPUI manager stores/views for install/update/enable/uninstall/version flows."
+    }
+  ]
+}

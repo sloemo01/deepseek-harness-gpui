@@ -1,0 +1,744 @@
+{
+  "schema": "dsh-settings-more-parity-audit/v1",
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "lane": "settings-more-parity",
+  "generatedBy": "Devin read-only integrated-head audit subagent",
+  "statistics": {
+    "defectCount": 22,
+    "criticalCount": 3,
+    "highCount": 12,
+    "mediumCount": 6,
+    "lowCount": 1,
+    "oracleGeneralRowCount": 14,
+    "oracleSettingsSectionCount": 6,
+    "localizationComparison": "settings/sidebar/account exact key-value comparison clean; theme French has 3 missing keys"
+  },
+  "defects": [
+    {
+      "id": "SMP-001",
+      "title": "Selecting the General settings page can panic on a nonexistent localization key",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "settings/general/localization",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158a/locales.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/locales.ts",
+        "packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:3281 requests settings_shell::copy(locale, \"version.label\").",
+        "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:45-47 turns a missing key into expect(\"owned settings shell copy\").",
+        "rust/crates/client/ui-settings-general/src/units/u158a/locales.rs:5-70 defines 65 keys; version.label is absent while general.currentVersion is present.",
+        "The dead u158a fallback renderer repeats the same invalid keys at rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:489,566,587.",
+        "Oracle renders Current version through general.currentVersion in packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx:10-13."
+      ],
+      "userImpact": "A user selecting General can crash/panic the native shell instead of seeing Settings; even integrating the existing fallback renderer would hit additional panic keys.",
+      "remediationScope": "Replace invalid keys with general.currentVersion/copy_with, remove or quarantine obsolete u158a General renderers, and add a static locale-key reference check.",
+      "estimatedLaneSize": "small",
+      "dependencies": [
+        "SMP-021"
+      ]
+    },
+    {
+      "id": "SMP-002",
+      "title": "The account More launcher, account menu, sign-in/sign-out dialogs, and real Account settings are absent",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "settings/account/more-launcher",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-account/src/units/u152b",
+        "rust/crates/client/ui-settings-account/src/units/u152c"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-account/src/client/index.ts",
+        "packages/client/ui-settings-account/src/client/AccountMenu.tsx",
+        "packages/client/ui-settings-account/src/client/AccountSection.tsx"
+      ],
+      "evidence": [
+        "Oracle registers AccountMenu into settings.launcher at packages/client/ui-settings-account/src/client/index.ts:315-317 and registers Account section conditionally at lines 322-338.",
+        "Oracle AccountMenu rows and dialogs are at packages/client/ui-settings-account/src/client/AccountMenu.tsx:59-87: settings, contact, sign-in/sign-out, SignInDialog and SignOutDialog.",
+        "Oracle AccountSection implements avatar/profile/status/balances/usage/top-up/platform links at packages/client/ui-settings-account/src/client/AccountSection.tsx:85-217.",
+        "Rust always calls the plain settings trigger in rust/apps/dsh-gpui/src/main.rs:2433-2442 and uses account copy only for placeholder text at lines 3298-3310.",
+        "No rust/apps/dsh-gpui reference to AccountMenu, u152b, or u152c account rendering was found; only account_copy is imported at main.rs:42."
+      ],
+      "userImpact": "Users cannot use the More account menu, sign in/out, inspect balances, open usage/top-up, or manage account state from the native shell.",
+      "remediationScope": "Wire the account host state and operations, implement settings.launcher/menu/dialogs/notices, replace the Account placeholder with the ported account section, and integrate platform-page links.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "account host RPC/state stream",
+        "platform page/native browser integration",
+        "SMP-003"
+      ]
+    },
+    {
+      "id": "SMP-003",
+      "title": "The ordered settings onboarding stage is not mounted in production",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "settings/onboarding",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158a/stores.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158b/composition.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "packages/client/ui-settings-models/src/client/index.ts",
+        "packages/client/ui-settings-account/src/client/index.ts"
+      ],
+      "evidence": [
+        "Oracle projects settings.onboarding and mounts the first incomplete ordered step in packages/client/ui-settings-general/src/client/SettingsRoot.tsx:144-168 and renders it through the slot around lines 230-284.",
+        "Oracle model onboarding registers welcome-notice and deepseek-official at packages/client/ui-settings-models/src/client/index.ts:154-166.",
+        "Rust declares settings.onboarding as composition data in rust/crates/client/ui-settings-general/src/units/u158b/composition.rs but no production reference or renderer wiring exists; rust/apps/dsh-gpui contains no settings.onboarding/active_onboarding use.",
+        "Rust only keeps dormant requested/completed fields in rust/crates/client/ui-settings-general/src/units/u158a/stores.rs:11-45."
+      ],
+      "userImpact": "First-run credential/setup guidance never appears, blocking the intended path to model credentials and desktop onboarding.",
+      "remediationScope": "Implement the onboarding coordinator, slot/step registry, blank-Hero activation, explicit openOnboarding path, completion/reset semantics, and wire account/model step renderers.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "SMP-002",
+        "model settings onboarding implementation",
+        "session blank state exposure"
+      ]
+    },
+    {
+      "id": "SMP-004",
+      "title": "Settings sections are hard-coded instead of dynamically composed, with wrong ordering and fallback behavior",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/shell/sections",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158b/composition.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/index.ts",
+        "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "packages/client/ui-settings-general/tests/shell.client.spec.ts"
+      ],
+      "evidence": [
+        "Oracle projects the settings.section ledger, labels, orders, locale revision, custom icons, and fallback first row in packages/client/ui-settings-general/src/client/index.ts:137-208 and SettingsRoot.tsx:55-115.",
+        "Oracle slot children and factory are declared in packages/client/ui-settings-general/src/client/index.ts:233-279.",
+        "Rust hard-codes five rows in rust/apps/dsh-gpui/src/main.rs:2994-3024; plugins is order 30 while oracle registers it at order 15.",
+        "Rust dispatches every non-General page to simple_settings_body at main.rs:3441-3449, so custom section bodies/icons cannot participate.",
+        "The exact u158b composition spec exists but is not referenced by production."
+      ],
+      "userImpact": "Feature and deployment-specific settings pages cannot appear, ordering is wrong, and the shell cannot track plugin registration lifetime or locale revision correctly.",
+      "remediationScope": "Introduce a native settings-section contribution registry mirroring slot semantics and wire section factories/icons/labels through it; keep feature pages in owning crates.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "SMP-005",
+        "SMP-006",
+        "SMP-007",
+        "client slot/composition infrastructure"
+      ]
+    },
+    {
+      "id": "SMP-005",
+      "title": "Models settings is a static placeholder rather than the oracle provider/model management page",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/models",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-models/src/client/index.ts",
+        "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+        "packages/client/ui-settings-models/tests/components.client.spec.tsx"
+      ],
+      "evidence": [
+        "Oracle registers models with keyed provider-card and footer child slots at packages/client/ui-settings-models/src/client/index.ts:143-153.",
+        "Rust simple_settings_body emits only the Models title and intro copy at rust/apps/dsh-gpui/src/main.rs:3295-3331."
+      ],
+      "userImpact": "Users cannot inspect or repair providers, credentials, model routes, or recovery states from native Settings.",
+      "remediationScope": "Implement the Models settings section in its owning lane and expose it through the dynamic section registry.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "SMP-004",
+        "model/account credential services"
+      ]
+    },
+    {
+      "id": "SMP-006",
+      "title": "Agent-presets and Plugins settings behavior are placeholders/navigation-inverted",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/agent-presets-plugins",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-agent-preset/src/client/index.ts",
+        "packages/client/ui-plugin-manager/src/client/index.ts",
+        "packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx"
+      ],
+      "evidence": [
+        "Oracle registers agent-presets as a real section at packages/client/ui-agent-preset/src/client/index.ts:283-290.",
+        "Oracle Plugins is order 15 and selecting it closes Settings then opens the Plugins panel: packages/client/ui-plugin-manager/src/client/index.ts:175-182 and PluginsSettingsLink.tsx:21-27.",
+        "Rust displays a read-only preset roster at rust/apps/dsh-gpui/src/main.rs:3333-3378 and a static bundle list at lines 3380-3427, with plugins ordered after agent-presets at lines 3014-3023."
+      ],
+      "userImpact": "Users get incorrect information and cannot use the intended preset management or Plugins navigation flow.",
+      "remediationScope": "Implement Agent Presets settings in its owning crate and replace the Plugins placeholder with the close-and-navigate entry.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "SMP-004",
+        "agent preset management UI",
+        "plugin navigation service"
+      ]
+    },
+    {
+      "id": "SMP-007",
+      "title": "Remote Connection settings is missing",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "settings/remote-connection",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/remote-connection/src/client/index.ts"
+      ],
+      "evidence": [
+        "Oracle can register remote-connection order 25 with content and extension child slots at packages/client/remote-connection/src/client/index.ts:75-83.",
+        "Rust hard-coded rows at rust/apps/dsh-gpui/src/main.rs:2994-3024 contain no remote-connection entry or body."
+      ],
+      "userImpact": "Remote pairing/login link settings are unavailable when the remote feature is composed.",
+      "remediationScope": "Implement the remote-connection section and conditional registration in the remote-connection lane.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "SMP-004",
+        "remote connection host state"
+      ]
+    },
+    {
+      "id": "SMP-008",
+      "title": "Language, Appearance, and Font rows do not match oracle controls; the entire font settings group is absent",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/general/theme-locale",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-theme/src/units/u138b/rows.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/locale/src/client/LanguageRow.tsx",
+        "packages/client/ui-theme/src/client/AppearanceRow.tsx",
+        "packages/client/ui-theme/src/client/FontSettingsGroup.tsx",
+        "packages/client/ui-theme/src/client/FontSizeRow.tsx"
+      ],
+      "evidence": [
+        "Oracle language is a selected menu at packages/client/locale/src/client/LanguageRow.tsx:41-64; appearance is three persistent cubes at ui-theme/AppearanceRow.tsx:31-60; font-size expands into family/code/terminal controls at FontSettingsGroup.tsx:34-55.",
+        "Rust cycles locale and appearance one step per click in rust/apps/dsh-gpui/src/main.rs:2971-2991 and renders single buttons at lines 3144-3178.",
+        "Rust production has no font-size row, no More font settings disclosure, no font-family editing, and no code/terminal steppers even though u138b/rows.rs contains an unused port."
+      ],
+      "userImpact": "Users cannot directly choose a language/theme, cannot inspect all choices, and cannot adjust font families or text/code/terminal sizes.",
+      "remediationScope": "Wire locale and theme settings stores to menu/cube UI and integrate the ported FontSettingsGroup including disclosure, validation, persistence, and font-size shortcuts.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "theme settings service",
+        "locale settings service",
+        "SMP-022"
+      ]
+    },
+    {
+      "id": "SMP-009",
+      "title": "Chat and conversation preference rows are missing from General",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/general/chat-conversation",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-chat/src/client/apply.ts",
+        "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx",
+        "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+        "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx",
+        "packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx"
+      ],
+      "evidence": [
+        "Oracle registers transcript-view order 12, link-opening order 17 conditionally, composer-enter order 20, and performance-usage order 30 (see oracle-inventory.json).",
+        "TranscriptViewRow alone renders three independent selectors at packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx:63-91.",
+        "Rust General rows at rust/apps/dsh-gpui/src/main.rs:3099-3292 contain none of these settings or their namespaces."
+      ],
+      "userImpact": "Users cannot control transcript detail, collapse timing, folded replies, link destination, busy Enter behavior, or performance/usage detail.",
+      "remediationScope": "Implement chat/conversation settings stores and selector rows in their owning feature lanes, then register them in the General item registry.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "SMP-004",
+        "chat settings persistence",
+        "conversation submission policy",
+        "browser tab availability"
+      ]
+    },
+    {
+      "id": "SMP-010",
+      "title": "The keyboard shortcuts settings row and editable searchable reference dialog are absent",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/general/shortcuts",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-shortcuts/src/client/index.ts",
+        "packages/client/ui-shortcuts/src/client/Reference.tsx",
+        "packages/client/ui-shortcuts/src/client/Editor.tsx"
+      ],
+      "evidence": [
+        "Oracle registers the shortcuts row order 16 at packages/client/ui-shortcuts/src/client/index.ts:42-45 and a shell overlay reference command at lines 46-55.",
+        "The oracle reference supports search, editing, reset confirmation, fixed commands, recording, failure toasts, and keyboard shortcut display in Reference.tsx.",
+        "No shortcuts row or shortcut reference overlay exists in rust/apps/dsh-gpui/src/main.rs:3099-3292."
+      ],
+      "userImpact": "Users cannot discover, search, edit, reset, or validate keyboard shortcuts from Settings.",
+      "remediationScope": "Port the shortcuts catalog/config/edit service integration, row, overlay dialog, editor, reset flow, and localized feedback.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "shortcuts service parity",
+        "SMP-018"
+      ]
+    },
+    {
+      "id": "SMP-011",
+      "title": "Developer Tools and Session Log toggles in the production General page do not persist and lack oracle mutation semantics",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/general/persistence",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/DeveloperToolsRow.tsx",
+        "packages/client/ui-settings-general/src/client/index.ts",
+        "packages/client/ui-settings-session-log/src/client/UploadRow.tsx",
+        "packages/client/ui-settings-session-log/src/client/index.ts"
+      ],
+      "evidence": [
+        "The production click handlers at rust/apps/dsh-gpui/src/main.rs:3216-3219 and 3269-3272 only invert local booleans and notify; neither calls persist_setting.",
+        "A correct Gesture::ToggleDeveloperTools branch does persist at main.rs:935-938, but production General does not use that gesture.",
+        "Oracle DeveloperToolsRow writes through configForms.developerTools with busy and localized failure state at packages/client/ui-settings-general/src/client/DeveloperToolsRow.tsx:19-36; apply also tracks successful changes at index.ts:86-100.",
+        "Oracle session-log row is conditional on whileServed, honors writable/ready/busy, persists, and has an overlay toast at packages/client/ui-settings-session-log/src/client/index.ts:36-40 and UploadRow.tsx:26-49."
+      ],
+      "userImpact": "Two visible toggles revert after reload/re-read and mislead users; failures are silent and analytics/feedback are absent.",
+      "remediationScope": "Route both controls through their owning config-form mutation paths, honor served/writable/ready state, implement busy/error/toast/analytics behavior, and remove unconditional placeholder rows.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "settings mirror/config-form parity",
+        "SMP-013"
+      ]
+    },
+    {
+      "id": "SMP-012",
+      "title": "Permission settings row is static hard-coded text with no host-backed options or full-access risk confirmation",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/general/permission",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-permission-presets/src/client/PermissionRow.tsx",
+        "packages/client/ui-permission-presets/src/client/index.ts"
+      ],
+      "evidence": [
+        "Oracle loads descriptors, hides unavailable state, renders writable option menu, propagates errors, and gates FULL_ACCESS behind RiskConfirmation at packages/client/ui-permission-presets/src/client/PermissionRow.tsx:41-127.",
+        "Rust prints preset.workspaceWrite as plain text at rust/apps/dsh-gpui/src/main.rs:3227-3240 with no load, menu, select, writable state, error, or confirmation."
+      ],
+      "userImpact": "The displayed permission default can be false and users cannot change or safely acknowledge dangerous permission presets.",
+      "remediationScope": "Implement the permission settings controller, descriptor load, option selector, persistence, unavailable/error states, and full-access risk dialog.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "permission preset catalog/settings host API"
+      ]
+    },
+    {
+      "id": "SMP-013",
+      "title": "Conditional feature rows ignore oracle serving lifetimes; Action Cards is absent and Session Log is unconditional",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "settings/general/conditional-rows",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-action-cards/src/client/mount.ts",
+        "packages/client/ui-settings-session-log/src/client/index.ts"
+      ],
+      "evidence": [
+        "Oracle action-cards row is registered only while its settings namespace is served at packages/client/ui-action-cards/src/client/mount.ts:58-62.",
+        "Oracle session-log row and toast are registered only while session-log-deepseek is served at packages/client/ui-settings-session-log/src/client/index.ts:36-40.",
+        "Rust never renders action-cards and always renders session-log upload at rust/apps/dsh-gpui/src/main.rs:3242-3277 regardless of namespace availability."
+      ],
+      "userImpact": "Users either miss an available feature setting or see a setting unsupported by the current Host composition.",
+      "remediationScope": "Implement namespace-served lifetime tracking and register action-cards/session-log rows only while their owners are served.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "SMP-004",
+        "configForms.whileServed parity"
+      ]
+    },
+    {
+      "id": "SMP-014",
+      "title": "Desktop update channel, update indicator, badge, and channel toast are unwired no-ops",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/general/desktop-updates",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158b/desktop_channel_source.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158b/desktop_update_source.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158b/views.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/index.ts",
+        "packages/client/ui-settings-general/src/client/DesktopChannelRow.tsx",
+        "packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.tsx"
+      ],
+      "evidence": [
+        "Oracle creates DesktopUpdateSource and conditionally registers channel row/toast at packages/client/ui-settings-general/src/client/index.ts:106-123 plus the sidebar badge at lines 125-127.",
+        "Rust settings_desktop_update is initialized once at rust/apps/dsh-gpui/src/main.rs:638 and never receives presentations; SelectDesktopChannel/OpenDesktopUpdate gestures are empty at lines 948-952.",
+        "Ported sources/renderers exist in u158b but no production references were found."
+      ],
+      "userImpact": "Users cannot see update state, change stable/development channels, inspect failures, or open update configuration from native Settings.",
+      "remediationScope": "Integrate the native update carrier bridge, source subscriptions, indicator/badge/toast renderers, channel selector/menu, error classification, and open actions.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "desktop update carrier/native packaging integration"
+      ]
+    },
+    {
+      "id": "SMP-015",
+      "title": "Host release-change reload confirmation is never produced or wired",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "settings/shell/release-prompt",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158b/host_release.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/index.ts",
+        "packages/client/ui-settings-general/src/client/HostReleasePrompt.tsx"
+      ],
+      "evidence": [
+        "Oracle registers shell.overlay host-release-change and wires dismiss/reload at packages/client/ui-settings-general/src/client/index.ts:281-291.",
+        "Rust DismissReleasePrompt and ReloadPage gestures are empty at rust/apps/dsh-gpui/src/main.rs:948-952 and no host-release state field or event integration exists in main.rs."
+      ],
+      "userImpact": "After a Host/module release change users are not told to reload and may continue running mixed versions.",
+      "remediationScope": "Expose module release-change state to the native shell and wire the prompt, transitions, dismiss, and reload/restart action.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "client module release tracking"
+      ]
+    },
+    {
+      "id": "SMP-016",
+      "title": "Connection indicator reflects settings-describe failure rather than the connection state machine and omits recovery timing",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/shell/connection-indicator",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158b/shell_runtime.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/SettingsRoot.tsx"
+      ],
+      "evidence": [
+        "Oracle derives disconnected/connecting/recovered from connection.state, enforces 800ms minimum connecting visibility and 2s recovery confirmation in packages/client/ui-settings-general/src/client/SettingsRoot.tsx:171-223, and supplies reconnect/restart labels around lines 230-284.",
+        "Rust initializes connection_indicator to Connecting at main.rs:650, clears or sets it only from settings/describe results at lines 739-767, and Reconnect merely requests settings describe at lines 953-956.",
+        "No use of ConnectionIndicatorController from u158b/shell_runtime.rs exists in production."
+      ],
+      "userImpact": "Users see misleading connection status and cannot perform the real reconnect/restart action.",
+      "remediationScope": "Subscribe to the real connection state, implement transition/recovery timing, invoke connection.reconnect, and coordinate update-indicator suppression.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "client connection state exposure"
+      ]
+    },
+    {
+      "id": "SMP-017",
+      "title": "Production modal chrome is the obsolete u158a approximation, not the ported responsive/focusable shell",
+      "severity": "high",
+      "confidence": "high",
+      "area": "settings/shell/modal-chrome",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158b/views.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsRoot.module.css"
+      ],
+      "evidence": [
+        "Oracle uses a body portal, role=dialog/aria-modal/labelledby, useModalLayer, autofocus markers, focus scrollIntoView, hidden close label, independent scrolling, and responsive narrow layout in SettingsRoot.tsx:55-115 and SettingsRoot.module.css:98-132,267-341.",
+        "Production imports u158a at rust/apps/dsh-gpui/src/main.rs:43-46 and calls render_settings_modal at lines 4138-4155.",
+        "u158a uses fixed 824x800 dimensions and 36px nav rows at rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:228-420; it lacks dialog accessibility structure, initial focus, focus containment, scroll-into-view, slot-supplied header/close/icons, and the narrow-strip adaptation.",
+        "The closer u158b render_settings_panel exists at u158b/views.rs:753-999 but is unreferenced."
+      ],
+      "userImpact": "Keyboard and assistive-technology users get incomplete navigation; narrow/small windows render incorrect geometry; visual proportions diverge from product design.",
+      "remediationScope": "Replace u158a modal wiring with u158b panel composition, then close remaining GPUI accessibility/focus gaps explicitly against the oracle.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "GPUI accessibility/focus primitives",
+        "SMP-004"
+      ]
+    },
+    {
+      "id": "SMP-018",
+      "title": "The settings.open command does not implement oracle modal-aware toggle/close semantics or shortcut metadata",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "settings/shell/shortcut",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158b/composition.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/index.ts",
+        "packages/client/ui-settings-general/src/client/SettingsRoot.tsx"
+      ],
+      "evidence": [
+        "Oracle registers settings.open with aliases, regions, platform defaults, modal settings resolution, and pressing it inside Settings closes the top modal at packages/client/ui-settings-general/src/client/index.ts:214-231.",
+        "Rust binds secondary-comma once at rust/apps/dsh-gpui/src/main.rs:4311 and open_settings always opens at lines 961-965; it never closes an already-open Settings panel.",
+        "Rust does not surface shortcut keys/aria in the trigger tooltip as oracle SettingsRoot.tsx:234-245 does.",
+        "Exact shortcut metadata exists as dead data in u158b/composition.rs:151-194."
+      ],
+      "userImpact": "Keyboard users cannot toggle Settings closed with its documented shortcut, modal conflicts are not respected, and discoverability metadata is missing.",
+      "remediationScope": "Implement the shortcuts-service command contract or native equivalent: profile defaults, regions/modals, settings-modal close resolution, aliases, and trigger shortcut presentation.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "SMP-010",
+        "shortcuts service parity"
+      ]
+    },
+    {
+      "id": "SMP-019",
+      "title": "Open-configuration-document action omits visible open errors and conditional host gating",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "settings/shell/document-action",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/SettingsDocumentAction.tsx",
+        "packages/client/ui-settings-general/src/client/index.ts",
+        "packages/client/ui-settings-general/src/client/settings-document-store.ts"
+      ],
+      "evidence": [
+        "Oracle shows localized openDocument.error with role=alert and disables while opening at packages/client/ui-settings-general/src/client/SettingsDocumentAction.tsx:36-49.",
+        "Oracle registers the action only for loopback Host metadata at packages/client/ui-settings-general/src/client/index.ts:190-209 and 256-264.",
+        "Rust modal renders only the button when ready at rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:307-329; state.error is stored but never displayed there.",
+        "Rust invokes openSettingsDocument directly in main.rs:939-946 without an obvious loopback gate."
+      ],
+      "userImpact": "Users receive no actionable visible error when opening fails, and non-loopback compositions may expose an invalid local-document action.",
+      "remediationScope": "Use the ported document store/action renderer, display localized errors, disable in-flight opens, and gate registration on the same Host access/loopback rule.",
+      "estimatedLaneSize": "small",
+      "dependencies": [
+        "remote access loopback facts"
+      ]
+    },
+    {
+      "id": "SMP-020",
+      "title": "Sidebar panel More menu is not oracle/menu-slot parity and omits plugin browse/create actions",
+      "severity": "high",
+      "confidence": "high",
+      "area": "sidebar/more-menu",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-sidebar/src/units/u168a/mod.rs",
+        "rust/crates/client/ui-sidebar/src/units/u168b/view.rs",
+        "rust/crates/client/ui-entry-customization/src/units/u139c"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+        "packages/client/ui-sidebar/README.md",
+        "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx"
+      ],
+      "evidence": [
+        "Oracle More is a portal autoFocus Menu with aria-haspopup/expanded at packages/client/ui-sidebar/src/client/SidebarRoot.tsx:120-138 and rows supplied by sidebar.panellist.actions.",
+        "Oracle EntryMenuContent lists only unpinned panels, dismisses before open/pin, then offers browse plugins and create plugin at packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx:38-69.",
+        "Rust production manually renders all panels at rust/apps/dsh-gpui/src/main.rs:2357-2427, toggles pin state both ways, leaves dismissal semantics incomplete, and has no browse/create rows.",
+        "Rust has_entry_actions defaults true rather than reflecting sidebar.panellist.actions registrations at rust/crates/client/ui-sidebar/src/units/u168a/mod.rs:96-107.",
+        "u168b and ui-entry-customization u139c contain closer implementations but are not referenced by production."
+      ],
+      "userImpact": "Users cannot restore expected unpinned-panel flow or discover/create plugins from More, and keyboard/menu behavior is incomplete.",
+      "remediationScope": "Wire sidebar.panellist.actions composition, use the ported entry-customization content, correct unpinned-only rows/pin dismissal, portal/focus/keyboard behavior, and analytics.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "entry customization host actions",
+        "slot/menu composition infrastructure"
+      ]
+    },
+    {
+      "id": "SMP-021",
+      "title": "Current Version uses the wrong value source and row format even after the panic key is fixed",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "settings/general/version",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx"
+      ],
+      "evidence": [
+        "Oracle emits one localized sentence general.currentVersion using process.env.DSH_CLIENT_VERSION and omits the row if metadata is absent at packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx:10-13.",
+        "Rust uses env!(\"CARGO_PKG_VERSION\") as a separate value beside a label at rust/apps/dsh-gpui/src/main.rs:3279-3292, not the embedded client version contract or localized interpolation."
+      ],
+      "userImpact": "The displayed version can identify the wrong artifact and does not match product copy/layout.",
+      "remediationScope": "Thread the client build version into the GPUI shell and render the localized general.currentVersion row, omitting it when metadata is unavailable.",
+      "estimatedLaneSize": "small",
+      "dependencies": [
+        "SMP-001",
+        "build metadata injection"
+      ]
+    },
+    {
+      "id": "SMP-022",
+      "title": "French theme locale catalog is missing three font description strings",
+      "severity": "low",
+      "confidence": "high",
+      "area": "localization/theme",
+      "rustPaths": [
+        "rust/crates/client/ui-theme/src/units/u138a/locales.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-theme/src/client/locales.ts"
+      ],
+      "evidence": [
+        "localization-comparison.json reports zero mismatches for settings/sidebar/account but three missing French theme keys: fontSize.code.description, fontFamily.text.description, fontFamily.code.description.",
+        "Rust FR array at rust/crates/client/ui-theme/src/units/u138a/locales.rs:202-246 skips those three description entries while oracle French dictionary contains them."
+      ],
+      "userImpact": "When font settings are integrated, French users see missing/fallback/placeholder descriptions for code and font-family rows.",
+      "remediationScope": "Restore the three exact French strings and add the artifact script as a static locale parity gate.",
+      "estimatedLaneSize": "small",
+      "dependencies": [
+        "SMP-008"
+      ]
+    }
+  ],
+  "remediationScopes": [
+    {
+      "id": "RSL-01",
+      "title": "Unblock General crash and version row",
+      "defectIds": [
+        "SMP-001",
+        "SMP-021"
+      ],
+      "estimatedLaneSize": "small",
+      "summary": "Fix invalid locale references, use client build metadata, add locale-key static validation.",
+      "dependencies": []
+    },
+    {
+      "id": "RSL-02",
+      "title": "Integrate account More launcher, account settings, and onboarding stage",
+      "defectIds": [
+        "SMP-002",
+        "SMP-003"
+      ],
+      "estimatedLaneSize": "xlarge",
+      "summary": "Wire account state/operations, menu/dialogs/notices, platform links, and ordered onboarding steps.",
+      "dependencies": [
+        "account host RPC/state stream",
+        "model onboarding implementation"
+      ]
+    },
+    {
+      "id": "RSL-03",
+      "title": "Build dynamic settings shell composition and modal chrome",
+      "defectIds": [
+        "SMP-004",
+        "SMP-017",
+        "SMP-018",
+        "SMP-019"
+      ],
+      "estimatedLaneSize": "large",
+      "summary": "Replace hard-coded rows/obsolete u158a shell with contribution registry, ported panel, shortcut contract, and document action.",
+      "dependencies": [
+        "slot/composition infrastructure",
+        "shortcuts service parity"
+      ]
+    },
+    {
+      "id": "RSL-04",
+      "title": "Implement feature settings sections",
+      "defectIds": [
+        "SMP-005",
+        "SMP-006",
+        "SMP-007"
+      ],
+      "estimatedLaneSize": "xlarge",
+      "summary": "Owning lanes implement Models, Agent Presets, Plugins navigation, and Remote Connection behind the registry.",
+      "dependencies": [
+        "RSL-03",
+        "feature-specific host services"
+      ]
+    },
+    {
+      "id": "RSL-05",
+      "title": "Implement General preference rows",
+      "defectIds": [
+        "SMP-008",
+        "SMP-009",
+        "SMP-010",
+        "SMP-011",
+        "SMP-012",
+        "SMP-013",
+        "SMP-022"
+      ],
+      "estimatedLaneSize": "xlarge",
+      "summary": "Owning lanes implement locale/theme/font, chat/conversation, shortcuts, toggles, permission, and conditional rows; split by feature owner if needed.",
+      "dependencies": [
+        "RSL-03",
+        "configForms/whileServed parity",
+        "theme/chat/conversation/permission/shortcuts services"
+      ]
+    },
+    {
+      "id": "RSL-06",
+      "title": "Integrate desktop update, release, and connection state surfaces",
+      "defectIds": [
+        "SMP-014",
+        "SMP-015",
+        "SMP-016"
+      ],
+      "estimatedLaneSize": "large",
+      "summary": "Wire update carrier/channel/toast/badge, host release prompt, and real connection state/reconnect behavior.",
+      "dependencies": [
+        "desktop update carrier",
+        "module release tracking",
+        "client connection state"
+      ]
+    },
+    {
+      "id": "RSL-07",
+      "title": "Implement sidebar panel More menu composition",
+      "defectIds": [
+        "SMP-020"
+      ],
+      "estimatedLaneSize": "large",
+      "summary": "Use entry-customization actions and menu semantics for unpinned panels, pinning, browse, create, focus, dismissal, and analytics.",
+      "dependencies": [
+        "entry customization host actions",
+        "menu composition infrastructure"
+      ]
+    }
+  ],
+  "validationNotes": [
+    "Read-only static audit; no production files edited and no cargo build/check/test run.",
+    "Oracle extraction used unmodified rust/tools/ts2rust-extract.mjs and ts2rust-skeleton.mjs; outputs are in ts2rust/.",
+    "Localization comparison used compare-locales.mjs with TypeScript AST parsing; exact values matched for settings, sidebar, and account catalogs.",
+    "No runtime GPUI execution was performed, so purely visual pixel equality and runtime focus behavior require a follow-up interactive validation lane.",
+    "u158b/u168b/u139c/u152c/u138b often contain closer ports, but production wiring was judged by rust/apps/dsh-gpui/src/main.rs and reference reachability, not by file existence alone."
+  ]
+}

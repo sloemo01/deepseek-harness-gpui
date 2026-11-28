@@ -1,0 +1,108 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/session/session-persistence/src/index.ts",
+      "lines": 237,
+      "bytes": 10322,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/session/session-persistence/src/handle.ts",
+      "lines": 118,
+      "bytes": 5319,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/session/session-persistence-jsonl/src/index.ts",
+      "lines": 1956,
+      "bytes": 80851,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+      "lines": 585,
+      "bytes": 24799,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+      "lines": 207,
+      "bytes": 9625,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+      "lines": 1199,
+      "bytes": 59812,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "SessionPersistenceSnapshot",
+    "SessionPersistenceCreateOptions",
+    "SessionStorageMetadata",
+    "SessionInspection",
+    "SessionPersistenceOpenOptions",
+    "SessionPersistenceStatOptions",
+    "SessionPersistenceListOptions",
+    "SessionHandleReadOptions",
+    "SessionHandleReadResult",
+    "SessionHandleAppendOptions",
+    "SessionHandleFlushOptions",
+    "SessionHandle",
+    "LegacySessionSnapshot",
+    "PreparedLegacySession",
+    "Config",
+    "GenerationHeader",
+    "FrozenStoredEvents",
+    "StoredLogBase",
+    "CurrentStoredLog",
+    "PreparedStoredLog",
+    "ResolvedJsonlGeneration",
+    "ListedHeader",
+    "MigrationPreparation",
+    "JsonlHandleStorage",
+    "StorageHandleState",
+    "PendingSession",
+    "PendingAppend",
+    "SqliteStoreOptions"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "SessionAccess",
+    "StoredLog",
+    "SegmentId",
+    "Metadata",
+    "Segment"
+  ],
+  "classes": [
+    "SessionPersistence",
+    "JsonlSessionPersistence",
+    "JsonlSessionHandle",
+    "JsonlBackendTracker",
+    "SqliteSessionPersistence",
+    "SqliteStore",
+    "SqliteSessionHandle"
+  ],
+  "functions": [
+    "assertZstdHeaderFrame",
+    "freezeStoredEvent",
+    "freezeStoredEvents",
+    "fileRevision",
+    "corpusDigest",
+    "isENOENT",
+    "settleLimited",
+    "settledValues",
+    "isErrnoException",
+    "abortError",
+    "waitWithAbort",
+    "apply",
+    "segmentId",
+    "isAbsent",
+    "asError",
+    "unknownOutcome"
+  ],
+  "jsxRoots": 0,
+  "typeConversionNotes": 48
+}

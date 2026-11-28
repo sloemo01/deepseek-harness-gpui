@@ -1,0 +1,5872 @@
+{
+  "u023a": {
+    "area": "session-runtime",
+    "stats": {
+      "oracleFileCount": 8,
+      "rustFileCount": 5,
+      "exportCount": 45,
+      "coveredExportCount": 14,
+      "missingExportCount": 31,
+      "functionCount": 21,
+      "coveredFunctionCount": 6,
+      "missingFunctionCount": 15,
+      "classCount": 5,
+      "coveredClassCount": 3,
+      "typeCount": 7,
+      "coveredTypeCount": 1,
+      "jsxRootCount": 0,
+      "jsxMissingComponentRootCount": 0,
+      "todoCount": 0,
+      "serdeValueLineCount": 5
+    },
+    "rustScopes": [
+      "rust/crates/core/session/src/units/u023a"
+    ],
+    "oracleFiles": [
+      "packages/core/session/src/fork-error.ts",
+      "packages/core/session/src/fork.ts",
+      "packages/core/session/src/index.ts",
+      "packages/core/session/src/known-event-types.ts",
+      "packages/core/session/src/preparation.ts",
+      "packages/core/session/src/repair.ts",
+      "packages/core/session/src/request-header.ts",
+      "packages/core/session/src/seq-ranges.ts"
+    ],
+    "missingExports": [
+      {
+        "name": "AssistantMessage",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "DeveloperMessage",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "EncodedSeq",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/session/src/seq-ranges.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "KNOWN_SESSION_EVENT_TYPES",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "SessionForkError",
+        "kind": "ClassDeclaration",
+        "file": "packages/core/session/src/fork-error.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SessionForkErrorCode",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/session/src/fork-error.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SessionForkSource",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SessionMessageProjection",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "SessionMessageProjectionContext",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "SessionPreparation",
+        "kind": "ClassDeclaration",
+        "file": "packages/core/session/src/preparation.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SessionPreparationOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/session/src/preparation.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SessionSurface",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "SurfaceFoldReplacement",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "SurfaceFoldResult",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "SystemMessage",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "SystemSurfaceNode",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "TOOL_NOT_STARTED",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "TOOL_OUTCOME_UNKNOWN",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "ToolResultMessage",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "UserMessage",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "adoptSessionEvent",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "appendPluginRecord",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "buildSessionHeader",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "decodeSeqRanges",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/seq-ranges.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "deriveEventMessage",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "encodeSeqRanges",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/seq-ranges.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "isSurfaceEligibleType",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "needsInheritedSeedMarker",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "pluginRecordOf",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "snapshotSessionEvent",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "validateSessionLog",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": null,
+        "reexport": true
+      }
+    ],
+    "presentExports": [
+      {
+        "name": "OpenTurnCloseCause",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/session/src/repair.ts",
+        "matched": "OpenTurnCloseCause",
+        "reexport": false
+      },
+      {
+        "name": "Session",
+        "kind": "ClassDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "matched": "Session",
+        "reexport": false
+      },
+      {
+        "name": "SessionStore",
+        "kind": "ClassDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "matched": "SessionStore",
+        "reexport": false
+      },
+      {
+        "name": "ToolCallRecovery",
+        "kind": "ClassDeclaration",
+        "file": "packages/core/session/src/repair.ts",
+        "matched": "ToolCallRecovery",
+        "reexport": false
+      },
+      {
+        "name": "buildForkSeed",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/fork.ts",
+        "matched": "build_fork_seed",
+        "reexport": false
+      },
+      {
+        "name": "canonicalHeader",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/request-header.ts",
+        "matched": "canonical_header",
+        "reexport": false
+      },
+      {
+        "name": "foldRequestHeader",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/request-header.ts",
+        "matched": "fold_request_header",
+        "reexport": false
+      },
+      {
+        "name": "foldSurface",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": "fold_surface",
+        "reexport": true
+      },
+      {
+        "name": "headerEquals",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/request-header.ts",
+        "matched": "header_equals",
+        "reexport": false
+      },
+      {
+        "name": "interruptedTurnClosers",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/repair.ts",
+        "matched": "interrupted_turn_closers",
+        "reexport": false
+      },
+      {
+        "name": "isAppendSurfaceEvent",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": "is_append_surface_event",
+        "reexport": true
+      },
+      {
+        "name": "isReplacementSurfaceEvent",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": "is_replacement_surface_event",
+        "reexport": true
+      },
+      {
+        "name": "isSurfaceEvent",
+        "kind": "ReExport",
+        "file": "packages/core/session/src/index.ts",
+        "matched": "is_surface_event",
+        "reexport": true
+      },
+      {
+        "name": "openTurnClosers",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/session/src/repair.ts",
+        "matched": "open_turn_closers",
+        "reexport": false
+      }
+    ],
+    "missingFunctions": [
+      {
+        "name": "adoptSessionEvent",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "snapshotSessionEvent",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "collectSessionCallbacks",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "invokeContainedSessionObservers",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "isPluginRecordType",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "assertPluginRecordEvent",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "appendPluginRecord",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "pluginRecordOf",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "snapshotAppend",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "createAppendEvent",
+        "kind": "function",
+        "file": "packages/core/session/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "sameSchema",
+        "kind": "function",
+        "file": "packages/core/session/src/request-header.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "isStrictlyIncreasing",
+        "kind": "function",
+        "file": "packages/core/session/src/seq-ranges.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "encodeSeqRanges",
+        "kind": "function",
+        "file": "packages/core/session/src/seq-ranges.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "decodeSeqRanges",
+        "kind": "function",
+        "file": "packages/core/session/src/seq-ranges.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "assertSeq",
+        "kind": "function",
+        "file": "packages/core/session/src/seq-ranges.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      }
+    ],
+    "presentFunctions": [
+      {
+        "name": "buildForkSeed",
+        "kind": "function",
+        "file": "packages/core/session/src/fork.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "build_fork_seed"
+      },
+      {
+        "name": "openTurnClosers",
+        "kind": "function",
+        "file": "packages/core/session/src/repair.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "open_turn_closers"
+      },
+      {
+        "name": "interruptedTurnClosers",
+        "kind": "function",
+        "file": "packages/core/session/src/repair.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "interrupted_turn_closers"
+      },
+      {
+        "name": "canonicalHeader",
+        "kind": "function",
+        "file": "packages/core/session/src/request-header.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "canonical_header"
+      },
+      {
+        "name": "headerEquals",
+        "kind": "function",
+        "file": "packages/core/session/src/request-header.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "header_equals"
+      },
+      {
+        "name": "foldRequestHeader",
+        "kind": "function",
+        "file": "packages/core/session/src/request-header.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "fold_request_header"
+      }
+    ],
+    "classes": [
+      {
+        "name": "SessionForkError",
+        "file": "packages/core/session/src/fork-error.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 1,
+        "present": false,
+        "matched": null,
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "Session",
+        "file": "packages/core/session/src/index.ts",
+        "exported": true,
+        "methods": [
+          "surface",
+          "id",
+          "create",
+          "fromRestore",
+          "eventAt",
+          "snapshotEvents",
+          "ownEvents",
+          "isOwnSeq",
+          "seq",
+          "currentBatchPublication",
+          "append",
+          "append",
+          "append",
+          "#appendEvents",
+          "#appendRecord",
+          "publicationEntry",
+          "commit",
+          "requestHeader",
+          "requestContext",
+          "toolHistory",
+          "deriveMessages",
+          "deriveEventMessage"
+        ],
+        "memberCount": 41,
+        "present": true,
+        "matched": "Session",
+        "missingMethods": [
+          "surface",
+          "create",
+          "fromRestore",
+          "eventAt",
+          "snapshotEvents",
+          "ownEvents",
+          "isOwnSeq",
+          "seq",
+          "currentBatchPublication",
+          "#appendEvents",
+          "#appendRecord",
+          "publicationEntry",
+          "commit",
+          "requestHeader",
+          "requestContext",
+          "toolHistory",
+          "deriveEventMessage"
+        ],
+        "presentMethods": [
+          "id",
+          "append",
+          "append",
+          "append",
+          "deriveMessages"
+        ]
+      },
+      {
+        "name": "SessionStore",
+        "file": "packages/core/session/src/index.ts",
+        "exported": true,
+        "methods": [
+          "messageProjections",
+          "registerMessageProjection",
+          "create",
+          "prepare",
+          "enter",
+          "detachEntered",
+          "announce",
+          "emitDisposed",
+          "flush",
+          "liveEntryFor",
+          "get",
+          "list",
+          "fork",
+          "_forkBoundary",
+          "_resolveForkSource"
+        ],
+        "memberCount": 19,
+        "present": true,
+        "matched": "SessionStore",
+        "missingMethods": [
+          "messageProjections",
+          "registerMessageProjection",
+          "create",
+          "prepare",
+          "enter",
+          "detachEntered",
+          "announce",
+          "emitDisposed",
+          "flush",
+          "liveEntryFor",
+          "list",
+          "_forkBoundary",
+          "_resolveForkSource"
+        ],
+        "presentMethods": [
+          "get",
+          "fork"
+        ]
+      },
+      {
+        "name": "SessionPreparation",
+        "file": "packages/core/session/src/preparation.ts",
+        "exported": true,
+        "methods": [
+          "create",
+          "[Symbol.dispose]"
+        ],
+        "memberCount": 5,
+        "present": false,
+        "matched": null,
+        "missingMethods": [
+          "create",
+          "[Symbol.dispose]"
+        ],
+        "presentMethods": []
+      },
+      {
+        "name": "ToolCallRecovery",
+        "file": "packages/core/session/src/repair.ts",
+        "exported": true,
+        "methods": [
+          "observe",
+          "results"
+        ],
+        "memberCount": 5,
+        "present": true,
+        "matched": "ToolCallRecovery",
+        "missingMethods": [],
+        "presentMethods": [
+          "observe",
+          "results"
+        ]
+      }
+    ],
+    "types": [
+      {
+        "name": "SessionForkErrorCode",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/session/src/fork-error.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SessionCallback",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SessionEntry",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SessionForkSource",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/session/src/index.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SessionPreparationOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/session/src/preparation.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "OpenTurnCloseCause",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/session/src/repair.ts",
+        "exported": true,
+        "present": true,
+        "matched": "OpenTurnCloseCause"
+      },
+      {
+        "name": "EncodedSeq",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/session/src/seq-ranges.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      }
+    ],
+    "jsx": [],
+    "jsxMissingComponents": [],
+    "todos": [],
+    "serdeValueLines": [
+      {
+        "path": "rust/crates/core/session/src/units/u023a/mod.rs",
+        "line": 18,
+        "text": "use dsh_prelude::serde_json::{Map, Value, json};"
+      },
+      {
+        "path": "rust/crates/core/session/src/units/u023a/repair.rs",
+        "line": 11,
+        "text": "use dsh_prelude::serde_json::{Value, json};"
+      },
+      {
+        "path": "rust/crates/core/session/src/units/u023a/request_header.rs",
+        "line": 8,
+        "text": "use dsh_prelude::serde_json::{Map, Value};"
+      },
+      {
+        "path": "rust/crates/core/session/src/units/u023a/surface.rs",
+        "line": 11,
+        "text": "use dsh_prelude::serde_json::{Value, json};"
+      },
+      {
+        "path": "rust/crates/core/session/src/units/u023a/tool_history.rs",
+        "line": 10,
+        "text": "use dsh_prelude::serde_json::Value;"
+      }
+    ]
+  },
+  "u036b": {
+    "area": "workspace",
+    "stats": {
+      "oracleFileCount": 9,
+      "rustFileCount": 3,
+      "exportCount": 43,
+      "coveredExportCount": 40,
+      "missingExportCount": 3,
+      "functionCount": 11,
+      "coveredFunctionCount": 10,
+      "missingFunctionCount": 1,
+      "classCount": 10,
+      "coveredClassCount": 10,
+      "typeCount": 28,
+      "coveredTypeCount": 27,
+      "jsxRootCount": 0,
+      "jsxMissingComponentRootCount": 0,
+      "todoCount": 0,
+      "serdeValueLineCount": 5
+    },
+    "rustScopes": [
+      "rust/crates/subagent/subagent-spawn-in-process/src/units/u036b",
+      "rust/crates/workflow/workflow/src/units/u036b",
+      "rust/crates/workspace/workspace/src/units/u036b"
+    ],
+    "oracleFiles": [
+      "packages/subagent/subagent-spawn-in-process/src/index.ts",
+      "packages/workflow/workflow/src/index.ts",
+      "packages/workflow/workflow/src/runtime-types.ts",
+      "packages/workflow/workflow/src/types.ts",
+      "packages/workspace/workspace/src/entity.ts",
+      "packages/workspace/workspace/src/index.ts",
+      "packages/workspace/workspace/src/paths.ts",
+      "packages/workspace/workspace/src/spec.ts",
+      "packages/workspace/workspace/src/types.ts"
+    ],
+    "missingExports": [
+      {
+        "name": "WorkspaceEntityHost",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/entity.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "workspaceDomainState",
+        "kind": "ReExport",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "workspaceRecord",
+        "kind": "ReExport",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": null,
+        "reexport": true
+      }
+    ],
+    "presentExports": [
+      {
+        "name": "ArchiveSessionOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": "ArchiveSessionOptions",
+        "reexport": false
+      },
+      {
+        "name": "Config",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subagent/subagent-spawn-in-process/src/index.ts",
+        "matched": "Config",
+        "reexport": false
+      },
+      {
+        "name": "SessionActivity",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "matched": "SessionActivity",
+        "reexport": false
+      },
+      {
+        "name": "SessionActivityItem",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "matched": "SessionActivityItem",
+        "reexport": false
+      },
+      {
+        "name": "SessionActivityKind",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "matched": "SessionActivityKind",
+        "reexport": false
+      },
+      {
+        "name": "SessionActivityKindMap",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "matched": "SessionActivityKindMap",
+        "reexport": false
+      },
+      {
+        "name": "SessionActivityRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": "SessionActivityRequest",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowAgentEndInfo",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "WorkflowAgentEndInfo",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowAgentInfo",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "WorkflowAgentInfo",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowAgentOutcome",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "WorkflowAgentOutcome",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowEngine",
+        "kind": "ClassDeclaration",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "matched": "WorkflowEngine",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowError",
+        "kind": "ClassDeclaration",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "matched": "WorkflowError",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowErrorCode",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "matched": "WorkflowErrorCode",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowEventName",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "matched": "WorkflowEventName",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowMeta",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "WorkflowMeta",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowPhase",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "WorkflowPhase",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "WorkflowResult",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowResultInfo",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "WorkflowResultInfo",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowRun",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/runtime-types.ts",
+        "matched": "WorkflowRun",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowRunId",
+        "kind": "FunctionDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "workflow_run_id",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowRunInfo",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "WorkflowRunInfo",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowStartRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/runtime-types.ts",
+        "matched": "WorkflowStartRequest",
+        "reexport": false
+      },
+      {
+        "name": "WorkflowStopReason",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "matched": "WorkflowStopReason",
+        "reexport": false
+      },
+      {
+        "name": "Workspace",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "matched": "Workspace",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceActiveSessionError",
+        "kind": "ClassDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": "WorkspaceActiveSessionError",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceArchivedSessionPinError",
+        "kind": "ClassDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": "WorkspaceArchivedSessionPinError",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceDomainState",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workspace/workspace/src/spec.ts",
+        "matched": "WorkspaceDomainState",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceEntity",
+        "kind": "ClassDeclaration",
+        "file": "packages/workspace/workspace/src/entity.ts",
+        "matched": "WorkspaceEntity",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceId",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "matched": "WorkspaceId",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceMoveInvalidError",
+        "kind": "ClassDeclaration",
+        "file": "packages/workspace/workspace/src/entity.ts",
+        "matched": "WorkspaceMoveInvalidError",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceOrderInvalidError",
+        "kind": "ClassDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": "WorkspaceOrderInvalidError",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceRecord",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workspace/workspace/src/spec.ts",
+        "matched": "WorkspaceRecord",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceRegistry",
+        "kind": "ClassDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": "WorkspaceRegistry",
+        "reexport": false
+      },
+      {
+        "name": "WorkspaceUnknownSessionError",
+        "kind": "ClassDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": "WorkspaceUnknownSessionError",
+        "reexport": false
+      },
+      {
+        "name": "apply",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subagent/subagent-spawn-in-process/src/index.ts",
+        "matched": "apply",
+        "reexport": false
+      },
+      {
+        "name": "defaultWorkspaceTitle",
+        "kind": "FunctionDeclaration",
+        "file": "packages/workspace/workspace/src/paths.ts",
+        "matched": "default_workspace_title",
+        "reexport": false
+      },
+      {
+        "name": "fullyQualifiedWorkspacePath",
+        "kind": "FunctionDeclaration",
+        "file": "packages/workspace/workspace/src/paths.ts",
+        "matched": "fully_qualified_workspace_path",
+        "reexport": false
+      },
+      {
+        "name": "isFatalWorkflowError",
+        "kind": "FunctionDeclaration",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "matched": "is_fatal_workflow_error",
+        "reexport": false
+      },
+      {
+        "name": "realpathNormalize",
+        "kind": "FunctionDeclaration",
+        "file": "packages/workspace/workspace/src/paths.ts",
+        "matched": "realpath_normalize",
+        "reexport": false
+      },
+      {
+        "name": "workspaceDomainSpec",
+        "kind": "ReExport",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "matched": "workspace_domain_spec",
+        "reexport": true
+      }
+    ],
+    "missingFunctions": [
+      {
+        "name": "sameSessionIds",
+        "kind": "variable-callable",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      }
+    ],
+    "presentFunctions": [
+      {
+        "name": "apply",
+        "kind": "function",
+        "file": "packages/subagent/subagent-spawn-in-process/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "apply"
+      },
+      {
+        "name": "isFatalWorkflowError",
+        "kind": "function",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "is_fatal_workflow_error"
+      },
+      {
+        "name": "renderListenerError",
+        "kind": "function",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "render_listener_error"
+      },
+      {
+        "name": "WorkflowRunId",
+        "kind": "function",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "workflow_run_id"
+      },
+      {
+        "name": "WorkspaceId",
+        "kind": "function",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "workspace_id"
+      },
+      {
+        "name": "sameIds",
+        "kind": "variable-callable",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "same_ids"
+      },
+      {
+        "name": "compareHeaders",
+        "kind": "variable-callable",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "compare_headers"
+      },
+      {
+        "name": "fullyQualifiedWorkspacePath",
+        "kind": "function",
+        "file": "packages/workspace/workspace/src/paths.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "fully_qualified_workspace_path"
+      },
+      {
+        "name": "defaultWorkspaceTitle",
+        "kind": "function",
+        "file": "packages/workspace/workspace/src/paths.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "default_workspace_title"
+      },
+      {
+        "name": "realpathNormalize",
+        "kind": "function",
+        "file": "packages/workspace/workspace/src/paths.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "realpath_normalize"
+      }
+    ],
+    "classes": [
+      {
+        "name": "SpawnInProcessProvider",
+        "file": "packages/subagent/subagent-spawn-in-process/src/index.ts",
+        "exported": false,
+        "methods": [
+          "prepareContinuable"
+        ],
+        "memberCount": 4,
+        "present": true,
+        "matched": "SpawnInProcessProvider",
+        "missingMethods": [],
+        "presentMethods": [
+          "prepareContinuable"
+        ]
+      },
+      {
+        "name": "WorkflowError",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 3,
+        "present": true,
+        "matched": "WorkflowError",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "WorkflowEngine",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "exported": true,
+        "methods": [
+          "start",
+          "emitWorkflowEvent"
+        ],
+        "memberCount": 3,
+        "present": true,
+        "matched": "WorkflowEngine",
+        "missingMethods": [
+          "emitWorkflowEvent"
+        ],
+        "presentMethods": [
+          "start"
+        ]
+      },
+      {
+        "name": "WorkspaceMoveInvalidError",
+        "file": "packages/workspace/workspace/src/entity.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 1,
+        "present": true,
+        "matched": "WorkspaceMoveInvalidError",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "WorkspaceEntity",
+        "file": "packages/workspace/workspace/src/entity.ts",
+        "exported": true,
+        "methods": [
+          "path",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "sessionIds",
+          "getSessionHeaders",
+          "setTitle",
+          "attachSession",
+          "insertSessionBefore",
+          "detachSession",
+          "status",
+          "mutate"
+        ],
+        "memberCount": 14,
+        "present": true,
+        "matched": "WorkspaceEntity",
+        "missingMethods": [
+          "getSessionHeaders"
+        ],
+        "presentMethods": [
+          "path",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "sessionIds",
+          "setTitle",
+          "attachSession",
+          "insertSessionBefore",
+          "detachSession",
+          "status",
+          "mutate"
+        ]
+      },
+      {
+        "name": "WorkspaceUnknownSessionError",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 1,
+        "present": true,
+        "matched": "WorkspaceUnknownSessionError",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "WorkspaceActiveSessionError",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 1,
+        "present": true,
+        "matched": "WorkspaceActiveSessionError",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "WorkspaceArchivedSessionPinError",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 1,
+        "present": true,
+        "matched": "WorkspaceArchivedSessionPinError",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "WorkspaceOrderInvalidError",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 1,
+        "present": true,
+        "matched": "WorkspaceOrderInvalidError",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "WorkspaceRegistry",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": true,
+        "methods": [
+          "[Service.init]",
+          "create",
+          "initializeDefault",
+          "get",
+          "list",
+          "delete",
+          "insertBefore",
+          "archivedSessionIds",
+          "archiveSession",
+          "unarchiveSession",
+          "pinnedSessionIds",
+          "pinSession",
+          "unpinSession",
+          "sessionKnown",
+          "stopSessionActivity",
+          "resolveByPath",
+          "createCanonical",
+          "deleteKnown",
+          "recoverPendingMutation",
+          "bootstrap",
+          "validateStoredState",
+          "rebuildEntities",
+          "replaceHeaderIndex",
+          "indexHeaders",
+          "indexHeader",
+          "listStoredHeaders",
+          "indexLiveSessions",
+          "reportFilteredCandidates",
+          "readSessionHeader",
+          "requireTable",
+          "requireState",
+          "setState",
+          "enqueueOperation"
+        ],
+        "memberCount": 45,
+        "present": true,
+        "matched": "WorkspaceRegistry",
+        "missingMethods": [
+          "[Service.init]",
+          "stopSessionActivity",
+          "deleteKnown",
+          "rebuildEntities",
+          "indexLiveSessions",
+          "requireTable",
+          "requireState",
+          "enqueueOperation"
+        ],
+        "presentMethods": [
+          "create",
+          "initializeDefault",
+          "get",
+          "list",
+          "delete",
+          "insertBefore",
+          "archivedSessionIds",
+          "archiveSession",
+          "unarchiveSession",
+          "pinnedSessionIds",
+          "pinSession",
+          "unpinSession",
+          "sessionKnown",
+          "resolveByPath",
+          "createCanonical",
+          "recoverPendingMutation",
+          "bootstrap",
+          "validateStoredState",
+          "replaceHeaderIndex",
+          "indexHeaders",
+          "indexHeader",
+          "listStoredHeaders",
+          "reportFilteredCandidates",
+          "readSessionHeader",
+          "setState"
+        ]
+      }
+    ],
+    "types": [
+      {
+        "name": "Config",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subagent/subagent-spawn-in-process/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "Config"
+      },
+      {
+        "name": "WorkflowEventName",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowEventName"
+      },
+      {
+        "name": "WorkflowErrorCode",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workflow/workflow/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowErrorCode"
+      },
+      {
+        "name": "WorkflowStartRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/runtime-types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowStartRequest"
+      },
+      {
+        "name": "WorkflowRun",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/runtime-types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowRun"
+      },
+      {
+        "name": "WorkflowRunId",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowRunId"
+      },
+      {
+        "name": "WorkflowPhase",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowPhase"
+      },
+      {
+        "name": "WorkflowMeta",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowMeta"
+      },
+      {
+        "name": "WorkflowStopReason",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowStopReason"
+      },
+      {
+        "name": "WorkflowResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowResult"
+      },
+      {
+        "name": "WorkflowRunInfo",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowRunInfo"
+      },
+      {
+        "name": "WorkflowAgentInfo",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowAgentInfo"
+      },
+      {
+        "name": "WorkflowAgentOutcome",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowAgentOutcome"
+      },
+      {
+        "name": "WorkflowAgentEndInfo",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowAgentEndInfo"
+      },
+      {
+        "name": "WorkflowResultInfo",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workflow/workflow/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkflowResultInfo"
+      },
+      {
+        "name": "WorkspaceEntityHost",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/entity.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "WorkspaceId",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkspaceId"
+      },
+      {
+        "name": "SessionActivityRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "SessionActivityRequest"
+      },
+      {
+        "name": "ArchiveSessionOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ArchiveSessionOptions"
+      },
+      {
+        "name": "BootstrapGroup",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/index.ts",
+        "exported": false,
+        "present": true,
+        "matched": "BootstrapGroup"
+      },
+      {
+        "name": "WorkspaceRecord",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workspace/workspace/src/spec.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkspaceRecord"
+      },
+      {
+        "name": "WorkspaceDomainState",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workspace/workspace/src/spec.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkspaceDomainState"
+      },
+      {
+        "name": "WorkspaceId",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WorkspaceId"
+      },
+      {
+        "name": "SessionActivityKindMap",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "SessionActivityKindMap"
+      },
+      {
+        "name": "SessionActivityKind",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "SessionActivityKind"
+      },
+      {
+        "name": "SessionActivityItem",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "SessionActivityItem"
+      },
+      {
+        "name": "SessionActivity",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "SessionActivity"
+      },
+      {
+        "name": "Workspace",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/workspace/workspace/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "Workspace"
+      }
+    ],
+    "jsx": [],
+    "jsxMissingComponents": [],
+    "todos": [],
+    "serdeValueLines": [
+      {
+        "path": "rust/crates/subagent/subagent-spawn-in-process/src/units/u036b/mod.rs",
+        "line": 19,
+        "text": "use dsh_prelude::serde_json::{Map, Value};"
+      },
+      {
+        "path": "rust/crates/workflow/workflow/src/units/u036b/mod.rs",
+        "line": 14,
+        "text": "use dsh_prelude::serde_json::Value;"
+      },
+      {
+        "path": "rust/crates/workspace/workspace/src/units/u036b/mod.rs",
+        "line": 207,
+        "text": "value: dsh_prelude::serde_json::Value,"
+      },
+      {
+        "path": "rust/crates/workspace/workspace/src/units/u036b/mod.rs",
+        "line": 216,
+        "text": "value: dsh_prelude::serde_json::Value,"
+      },
+      {
+        "path": "rust/crates/workspace/workspace/src/units/u036b/mod.rs",
+        "line": 223,
+        "text": ".is_some_and(dsh_prelude::serde_json::Value::is_null)"
+      }
+    ]
+  },
+  "u041a": {
+    "area": "settings",
+    "stats": {
+      "oracleFileCount": 7,
+      "rustFileCount": 3,
+      "exportCount": 36,
+      "coveredExportCount": 22,
+      "missingExportCount": 14,
+      "functionCount": 28,
+      "coveredFunctionCount": 17,
+      "missingFunctionCount": 11,
+      "classCount": 6,
+      "coveredClassCount": 5,
+      "typeCount": 19,
+      "coveredTypeCount": 9,
+      "jsxRootCount": 0,
+      "jsxMissingComponentRootCount": 0,
+      "todoCount": 0,
+      "serdeValueLineCount": 1
+    },
+    "rustScopes": [
+      "rust/crates/core/agent-default-model/src/units/u041a",
+      "rust/crates/core/scope/src/units/u041a",
+      "rust/crates/settings/settings/src/units/u041a"
+    ],
+    "oracleFiles": [
+      "packages/core/agent-default-model/src/index.ts",
+      "packages/core/scope/src/index.ts",
+      "packages/core/scope/src/store.ts",
+      "packages/settings/settings/src/index.ts",
+      "packages/settings/settings/src/redact.ts",
+      "packages/settings/settings/src/schema.ts",
+      "packages/settings/settings/src/types.ts"
+    ],
+    "missingExports": [
+      {
+        "name": "CreateScopeOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "Scope",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "Scoped",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SettingsDescribeOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SettingsDescribeValue",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SettingsDescriptor",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SettingsForms",
+        "kind": "ClassDeclaration",
+        "file": "packages/settings/settings/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SettingsNamespace",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SettingsPathOpView",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SettingsSecretView",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "carrierKeyOf",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "createScope",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "isScopeCarrier",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "scopeOf",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": null,
+        "reexport": false
+      }
+    ],
+    "presentExports": [
+      {
+        "name": "AgentDefaultModelConfig",
+        "kind": "ClassDeclaration",
+        "file": "packages/core/agent-default-model/src/index.ts",
+        "matched": "AgentDefaultModelConfig",
+        "reexport": false
+      },
+      {
+        "name": "AnonymousEntries",
+        "kind": "ClassDeclaration",
+        "file": "packages/core/scope/src/store.ts",
+        "matched": "AnonymousEntries",
+        "reexport": false
+      },
+      {
+        "name": "Config",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/agent-default-model/src/index.ts",
+        "matched": "Config",
+        "reexport": false
+      },
+      {
+        "name": "NamedEntries",
+        "kind": "ClassDeclaration",
+        "file": "packages/core/scope/src/store.ts",
+        "matched": "NamedEntries",
+        "reexport": false
+      },
+      {
+        "name": "RedactedSecret",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/redact.ts",
+        "matched": "RedactedSecret",
+        "reexport": false
+      },
+      {
+        "name": "RedactedValue",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/redact.ts",
+        "matched": "RedactedValue",
+        "reexport": false
+      },
+      {
+        "name": "ScopeKey",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": "ScopeKey",
+        "reexport": false
+      },
+      {
+        "name": "ScopeLayer",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/scope/src/store.ts",
+        "matched": "ScopeLayer",
+        "reexport": false
+      },
+      {
+        "name": "ScopeParentBinding",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": "ScopeParentBinding",
+        "reexport": false
+      },
+      {
+        "name": "ScopedLayers",
+        "kind": "ClassDeclaration",
+        "file": "packages/core/scope/src/store.ts",
+        "matched": "ScopedLayers",
+        "reexport": false
+      },
+      {
+        "name": "SettingsConflictError",
+        "kind": "ClassDeclaration",
+        "file": "packages/settings/settings/src/index.ts",
+        "matched": "SettingsConflictError",
+        "reexport": false
+      },
+      {
+        "name": "SettingsNamespaceView",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "matched": "SettingsNamespaceView",
+        "reexport": false
+      },
+      {
+        "name": "SettingsPathOp",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/settings/settings/src/index.ts",
+        "matched": "SettingsPathOp",
+        "reexport": false
+      },
+      {
+        "name": "bindScopeParent",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": "bind_scope_parent",
+        "reexport": false
+      },
+      {
+        "name": "isVolatilePath",
+        "kind": "FunctionDeclaration",
+        "file": "packages/settings/settings/src/schema.ts",
+        "matched": "is_volatile_path",
+        "reexport": false
+      },
+      {
+        "name": "plainConfig",
+        "kind": "FunctionDeclaration",
+        "file": "packages/settings/settings/src/schema.ts",
+        "matched": "plain_config",
+        "reexport": false
+      },
+      {
+        "name": "projectForm",
+        "kind": "FunctionDeclaration",
+        "file": "packages/settings/settings/src/schema.ts",
+        "matched": "project_form",
+        "reexport": false
+      },
+      {
+        "name": "redactSecrets",
+        "kind": "FunctionDeclaration",
+        "file": "packages/settings/settings/src/redact.ts",
+        "matched": "redact_secrets",
+        "reexport": false
+      },
+      {
+        "name": "scopeChainOf",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": "scope_chain_of",
+        "reexport": false
+      },
+      {
+        "name": "scopeParentOf",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": "scope_parent_of",
+        "reexport": false
+      },
+      {
+        "name": "scopeTarget",
+        "kind": "FunctionDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "matched": "scope_target",
+        "reexport": false
+      },
+      {
+        "name": "volatileForm",
+        "kind": "FunctionDeclaration",
+        "file": "packages/settings/settings/src/schema.ts",
+        "matched": "volatile_form",
+        "reexport": false
+      }
+    ],
+    "missingFunctions": [
+      {
+        "name": "selection",
+        "kind": "function",
+        "file": "packages/core/agent-default-model/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "quiesceFiber",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "scope",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "createScope",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "scopeOf",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "isScopeCarrier",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "carrierKeyOf",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "isPlainObject",
+        "kind": "function",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "describeRejected",
+        "kind": "function",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "inheritedConfig",
+        "kind": "function",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "isRecord",
+        "kind": "function",
+        "file": "packages/settings/settings/src/redact.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      }
+    ],
+    "presentFunctions": [
+      {
+        "name": "linkScopeParent",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "link_scope_parent"
+      },
+      {
+        "name": "bindScopeParent",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "bind_scope_parent"
+      },
+      {
+        "name": "scopeParentOf",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "scope_parent_of"
+      },
+      {
+        "name": "scopeChainOf",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "scope_chain_of"
+      },
+      {
+        "name": "scopeTarget",
+        "kind": "function",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "scope_target"
+      },
+      {
+        "name": "applyPathOp",
+        "kind": "function",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "apply_path_op"
+      },
+      {
+        "name": "cloneJsonShaped",
+        "kind": "function",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "clone_json_shaped"
+      },
+      {
+        "name": "mergeLayers",
+        "kind": "function",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "merge_layers"
+      },
+      {
+        "name": "member",
+        "kind": "function",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "member"
+      },
+      {
+        "name": "walk",
+        "kind": "function",
+        "file": "packages/settings/settings/src/redact.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "walk"
+      },
+      {
+        "name": "redactSecrets",
+        "kind": "function",
+        "file": "packages/settings/settings/src/redact.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "redact_secrets"
+      },
+      {
+        "name": "plainConfig",
+        "kind": "function",
+        "file": "packages/settings/settings/src/schema.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "plain_config"
+      },
+      {
+        "name": "plainSchema",
+        "kind": "function",
+        "file": "packages/settings/settings/src/schema.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "plain_schema"
+      },
+      {
+        "name": "volatileForm",
+        "kind": "function",
+        "file": "packages/settings/settings/src/schema.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "volatile_form"
+      },
+      {
+        "name": "isExpression",
+        "kind": "function",
+        "file": "packages/settings/settings/src/schema.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "is_expression"
+      },
+      {
+        "name": "projectForm",
+        "kind": "function",
+        "file": "packages/settings/settings/src/schema.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "project_form"
+      },
+      {
+        "name": "isVolatilePath",
+        "kind": "function",
+        "file": "packages/settings/settings/src/schema.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "is_volatile_path"
+      }
+    ],
+    "classes": [
+      {
+        "name": "AgentDefaultModelConfig",
+        "file": "packages/core/agent-default-model/src/index.ts",
+        "exported": true,
+        "methods": [
+          "currentSelection",
+          "saveSelection"
+        ],
+        "memberCount": 5,
+        "present": true,
+        "matched": "AgentDefaultModelConfig",
+        "missingMethods": [],
+        "presentMethods": [
+          "currentSelection",
+          "saveSelection"
+        ]
+      },
+      {
+        "name": "NamedEntries",
+        "file": "packages/core/scope/src/store.ts",
+        "exported": true,
+        "methods": [
+          "insert",
+          "get",
+          "has",
+          "keys",
+          "entries",
+          "values",
+          "isEmpty"
+        ],
+        "memberCount": 9,
+        "present": true,
+        "matched": "NamedEntries",
+        "missingMethods": [
+          "keys"
+        ],
+        "presentMethods": [
+          "insert",
+          "get",
+          "has",
+          "entries",
+          "values",
+          "isEmpty"
+        ]
+      },
+      {
+        "name": "AnonymousEntries",
+        "file": "packages/core/scope/src/store.ts",
+        "exported": true,
+        "methods": [
+          "append",
+          "values",
+          "isEmpty"
+        ],
+        "memberCount": 4,
+        "present": true,
+        "matched": "AnonymousEntries",
+        "missingMethods": [],
+        "presentMethods": [
+          "append",
+          "values",
+          "isEmpty"
+        ]
+      },
+      {
+        "name": "ScopedLayers",
+        "file": "packages/core/scope/src/store.ts",
+        "exported": true,
+        "methods": [
+          "peek",
+          "chainLayers",
+          "merge",
+          "effect"
+        ],
+        "memberCount": 7,
+        "present": true,
+        "matched": "ScopedLayers",
+        "missingMethods": [
+          "effect"
+        ],
+        "presentMethods": [
+          "peek",
+          "chainLayers",
+          "merge"
+        ]
+      },
+      {
+        "name": "SettingsConflictError",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 4,
+        "present": true,
+        "matched": "SettingsConflictError",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "SettingsForms",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": true,
+        "methods": [
+          "importLegacyDocument",
+          "configure",
+          "invalidate",
+          "writable",
+          "documentPath",
+          "prepareDocument",
+          "describe",
+          "update",
+          "replace",
+          "mutate",
+          "write",
+          "schema"
+        ],
+        "memberCount": 18,
+        "present": false,
+        "matched": null,
+        "missingMethods": [
+          "importLegacyDocument",
+          "configure",
+          "invalidate",
+          "writable",
+          "documentPath",
+          "prepareDocument",
+          "describe",
+          "write"
+        ],
+        "presentMethods": [
+          "update",
+          "replace",
+          "mutate",
+          "schema"
+        ]
+      }
+    ],
+    "types": [
+      {
+        "name": "Config",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/agent-default-model/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "Config"
+      },
+      {
+        "name": "ScopeKey",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ScopeKey"
+      },
+      {
+        "name": "Scoped",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "ScopeParentBinding",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ScopeParentBinding"
+      },
+      {
+        "name": "Scope",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "CreateScopeOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/scope/src/index.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "ScopeLayer",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/scope/src/store.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ScopeLayer"
+      },
+      {
+        "name": "EntryValues",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/core/scope/src/store.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SettingsDescriptor",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SettingsDescribeOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SettingsPathOp",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/settings/settings/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "SettingsPathOp"
+      },
+      {
+        "name": "SchemaNode",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/redact.ts",
+        "exported": false,
+        "present": true,
+        "matched": "SchemaNode"
+      },
+      {
+        "name": "RedactedSecret",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/redact.ts",
+        "exported": true,
+        "present": true,
+        "matched": "RedactedSecret"
+      },
+      {
+        "name": "RedactedValue",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/redact.ts",
+        "exported": true,
+        "present": true,
+        "matched": "RedactedValue"
+      },
+      {
+        "name": "SettingsNamespace",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SettingsSecretView",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SettingsNamespaceView",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "SettingsNamespaceView"
+      },
+      {
+        "name": "SettingsPathOpView",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SettingsDescribeValue",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/settings/settings/src/types.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      }
+    ],
+    "jsx": [],
+    "jsxMissingComponents": [],
+    "todos": [],
+    "serdeValueLines": [
+      {
+        "path": "rust/crates/settings/settings/src/units/u041a/mod.rs",
+        "line": 15,
+        "text": "use serde_json::{Map, Value};"
+      }
+    ]
+  },
+  "u087b": {
+    "area": "models-providers",
+    "stats": {
+      "oracleFileCount": 17,
+      "rustFileCount": 19,
+      "exportCount": 51,
+      "coveredExportCount": 50,
+      "missingExportCount": 1,
+      "functionCount": 54,
+      "coveredFunctionCount": 50,
+      "missingFunctionCount": 4,
+      "classCount": 5,
+      "coveredClassCount": 4,
+      "typeCount": 29,
+      "coveredTypeCount": 27,
+      "jsxRootCount": 0,
+      "jsxMissingComponentRootCount": 0,
+      "todoCount": 0,
+      "serdeValueLineCount": 25
+    },
+    "rustScopes": [
+      "rust/crates/llm/llm-deepseek/src/units/u087b"
+    ],
+    "oracleFiles": [
+      "packages/llm/llm-deepseek/src/listing-cache.ts",
+      "packages/llm/llm-deepseek/src/listing-config.ts",
+      "packages/llm/llm-deepseek/src/listing.ts",
+      "packages/llm/llm-deepseek/src/messages-api.ts",
+      "packages/llm/llm-deepseek/src/model-info.ts",
+      "packages/llm/llm-deepseek/src/models.ts",
+      "packages/llm/llm-deepseek/src/replay.ts",
+      "packages/llm/llm-deepseek/src/request-extensions.ts",
+      "packages/llm/llm-deepseek/src/request-files.ts",
+      "packages/llm/llm-deepseek/src/request-pricing.ts",
+      "packages/llm/llm-deepseek/src/serialize.ts",
+      "packages/llm/llm-deepseek/src/sse.ts",
+      "packages/llm/llm-deepseek/src/translate.ts",
+      "packages/llm/llm-deepseek/src/transport.ts",
+      "packages/llm/llm-deepseek/src/types.ts",
+      "packages/llm/llm-deepseek/src/upload-index.ts",
+      "packages/llm/llm-deepseek/src/wire-types.ts"
+    ],
+    "missingExports": [
+      {
+        "name": "translate",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "matched": null,
+        "reexport": false
+      }
+    ],
+    "presentExports": [
+      {
+        "name": "ClientRequirement",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "matched": "ClientRequirement",
+        "reexport": false
+      },
+      {
+        "name": "DeepSeekAdapterOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "matched": "DeepSeekAdapterOptions",
+        "reexport": false
+      },
+      {
+        "name": "DeepSeekCatalogModel",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "matched": "DeepSeekCatalogModel",
+        "reexport": false
+      },
+      {
+        "name": "DeepSeekConnectionOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "matched": "DeepSeekConnectionOptions",
+        "reexport": false
+      },
+      {
+        "name": "DeepSeekRequestAuth",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "matched": "DeepSeekRequestAuth",
+        "reexport": false
+      },
+      {
+        "name": "DeepSeekUploadIndex",
+        "kind": "ClassDeclaration",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "matched": "DeepSeekUploadIndex",
+        "reexport": false
+      },
+      {
+        "name": "DeepSeekUploadRecord",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "matched": "DeepSeekUploadRecord",
+        "reexport": false
+      },
+      {
+        "name": "FileResolutionFailure",
+        "kind": "ClassDeclaration",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "matched": "FileResolutionFailure",
+        "reexport": false
+      },
+      {
+        "name": "ImageWireLocation",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "matched": "ImageWireLocation",
+        "reexport": false
+      },
+      {
+        "name": "ListedBadge",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "matched": "ListedBadge",
+        "reexport": false
+      },
+      {
+        "name": "ListedCapabilities",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "matched": "ListedCapabilities",
+        "reexport": false
+      },
+      {
+        "name": "ListedFacts",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "matched": "ListedFacts",
+        "reexport": false
+      },
+      {
+        "name": "ListingCacheDependencies",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-cache.ts",
+        "matched": "ListingCacheDependencies",
+        "reexport": false
+      },
+      {
+        "name": "ListingEntry",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "matched": "ListingEntry",
+        "reexport": false
+      },
+      {
+        "name": "ListingSettings",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "matched": "ListingSettings",
+        "reexport": false
+      },
+      {
+        "name": "ListingTiming",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "matched": "ListingTiming",
+        "reexport": false
+      },
+      {
+        "name": "ListingView",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-cache.ts",
+        "matched": "ListingView",
+        "reexport": false
+      },
+      {
+        "name": "ModelListing",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "matched": "ModelListing",
+        "reexport": false
+      },
+      {
+        "name": "ModelListingCache",
+        "kind": "ClassDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-cache.ts",
+        "matched": "ModelListingCache",
+        "reexport": false
+      },
+      {
+        "name": "ModelListingConfig",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "matched": "ModelListingConfig",
+        "reexport": false
+      },
+      {
+        "name": "ModelListingOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "matched": "ModelListingOptions",
+        "reexport": false
+      },
+      {
+        "name": "ReplayBlock",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/replay.ts",
+        "matched": "ReplayBlock",
+        "reexport": false
+      },
+      {
+        "name": "RequestDefaults",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "matched": "RequestDefaults",
+        "reexport": false
+      },
+      {
+        "name": "RequestFiles",
+        "kind": "ClassDeclaration",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "matched": "RequestFiles",
+        "reexport": false
+      },
+      {
+        "name": "UploadIndexCommit",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "matched": "UploadIndexCommit",
+        "reexport": false
+      },
+      {
+        "name": "WireBlock",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/wire-types.ts",
+        "matched": "WireBlock",
+        "reexport": false
+      },
+      {
+        "name": "WireInput",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/wire-types.ts",
+        "matched": "WireInput",
+        "reexport": false
+      },
+      {
+        "name": "WireMessage",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/wire-types.ts",
+        "matched": "WireMessage",
+        "reexport": false
+      },
+      {
+        "name": "WireRequest",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/wire-types.ts",
+        "matched": "WireRequest",
+        "reexport": false
+      },
+      {
+        "name": "catalogModelInfo",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/model-info.ts",
+        "matched": "catalog_model_info",
+        "reexport": false
+      },
+      {
+        "name": "deepSeekFileScope",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "matched": "deep_seek_file_scope",
+        "reexport": false
+      },
+      {
+        "name": "deepSeekImageRequestPricing",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/request-pricing.ts",
+        "matched": "deep_seek_image_request_pricing",
+        "reexport": false
+      },
+      {
+        "name": "messagesApiRoot",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/messages-api.ts",
+        "matched": "messages_api_root",
+        "reexport": false
+      },
+      {
+        "name": "modelInfo",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/model-info.ts",
+        "matched": "model_info",
+        "reexport": false
+      },
+      {
+        "name": "modelListingURL",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "matched": "model_listing_url",
+        "reexport": false
+      },
+      {
+        "name": "object",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/replay.ts",
+        "matched": "object",
+        "reexport": false
+      },
+      {
+        "name": "parseModelListing",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "matched": "parse_model_listing",
+        "reexport": false
+      },
+      {
+        "name": "parseSse",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/sse.ts",
+        "matched": "parse_sse",
+        "reexport": false
+      },
+      {
+        "name": "prepareRequestExtensions",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/request-extensions.ts",
+        "matched": "prepare_request_extensions",
+        "reexport": false
+      },
+      {
+        "name": "providerError",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/transport.ts",
+        "matched": "provider_error",
+        "reexport": false
+      },
+      {
+        "name": "providerErrorDetail",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/transport.ts",
+        "matched": "provider_error_detail",
+        "reexport": false
+      },
+      {
+        "name": "readReplay",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/replay.ts",
+        "matched": "read_replay",
+        "reexport": false
+      },
+      {
+        "name": "replayState",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/replay.ts",
+        "matched": "replay_state",
+        "reexport": false
+      },
+      {
+        "name": "requestModelListing",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "matched": "request_model_listing",
+        "reexport": false
+      },
+      {
+        "name": "resolveListingTiming",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "matched": "resolve_listing_timing",
+        "reexport": false
+      },
+      {
+        "name": "resolveRequestImageTarget",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/request-pricing.ts",
+        "matched": "resolve_request_image_target",
+        "reexport": false
+      },
+      {
+        "name": "resolveRequestImageTargetBytes",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/request-pricing.ts",
+        "matched": "resolve_request_image_target_bytes",
+        "reexport": false
+      },
+      {
+        "name": "retryAfterMs",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/transport.ts",
+        "matched": "retry_after_ms",
+        "reexport": false
+      },
+      {
+        "name": "serialize",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/serialize.ts",
+        "matched": "serialize",
+        "reexport": false
+      },
+      {
+        "name": "string",
+        "kind": "FunctionDeclaration",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "matched": "string",
+        "reexport": false
+      }
+    ],
+    "missingFunctions": [
+      {
+        "name": "abandonable",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing-cache.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "assistant",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/serialize.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "translate",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "absent",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      }
+    ],
+    "presentFunctions": [
+      {
+        "name": "resolveListingTiming",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "resolve_listing_timing"
+      },
+      {
+        "name": "modelListingURL",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "model_listing_url"
+      },
+      {
+        "name": "fieldsOf",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "fields_of"
+      },
+      {
+        "name": "knownModalities",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "known_modalities"
+      },
+      {
+        "name": "capacity",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "capacity"
+      },
+      {
+        "name": "requirementOf",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "requirement_of"
+      },
+      {
+        "name": "badgeText",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "badge_text"
+      },
+      {
+        "name": "localizedBadgeText",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "localized_badge_text"
+      },
+      {
+        "name": "optionalFields",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "optional_fields"
+      },
+      {
+        "name": "badgeOf",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "badge_of"
+      },
+      {
+        "name": "capabilitiesOf",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "capabilities_of"
+      },
+      {
+        "name": "parseModelListing",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "parse_model_listing"
+      },
+      {
+        "name": "requestModelListing",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "request_model_listing"
+      },
+      {
+        "name": "messagesApiRoot",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/messages-api.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "messages_api_root"
+      },
+      {
+        "name": "catalogModelInfo",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/model-info.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "catalog_model_info"
+      },
+      {
+        "name": "modelInfo",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/model-info.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "model_info"
+      },
+      {
+        "name": "object",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/replay.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "object"
+      },
+      {
+        "name": "replayState",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/replay.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "replay_state"
+      },
+      {
+        "name": "readReplay",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/replay.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "read_replay"
+      },
+      {
+        "name": "validateReplay",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/replay.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "validate_replay"
+      },
+      {
+        "name": "prepareRequestExtensions",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-extensions.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "prepare_request_extensions"
+      },
+      {
+        "name": "providerRejectedNormalizedImage",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "provider_rejected_normalized_image"
+      },
+      {
+        "name": "providerRejectedFileId",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "provider_rejected_file_id"
+      },
+      {
+        "name": "detailNamesFileId",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "detail_names_file_id"
+      },
+      {
+        "name": "staleMappings",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "stale_mappings"
+      },
+      {
+        "name": "normalizedImageFacts",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "normalized_image_facts"
+      },
+      {
+        "name": "normalizedImageDiagnostic",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "normalized_image_diagnostic"
+      },
+      {
+        "name": "resolveRequestImageTargetBytes",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-pricing.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "resolve_request_image_target_bytes"
+      },
+      {
+        "name": "resolveRequestImageTarget",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-pricing.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "resolve_request_image_target"
+      },
+      {
+        "name": "textOnlyPrice",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-pricing.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "text_only_price"
+      },
+      {
+        "name": "deepSeekImageRequestPricing",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/request-pricing.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "deep_seek_image_request_pricing"
+      },
+      {
+        "name": "unsupported",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/serialize.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "unsupported"
+      },
+      {
+        "name": "toolInput",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/serialize.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "tool_input"
+      },
+      {
+        "name": "serialize",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/serialize.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "serialize"
+      },
+      {
+        "name": "parseSse",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/sse.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "parse_sse"
+      },
+      {
+        "name": "string",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "string"
+      },
+      {
+        "name": "malformed",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "malformed"
+      },
+      {
+        "name": "indexOf",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "index_of"
+      },
+      {
+        "name": "updateUsage",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "update_usage"
+      },
+      {
+        "name": "startBlock",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "start_block"
+      },
+      {
+        "name": "deltaChunk",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "delta_chunk"
+      },
+      {
+        "name": "refusal",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "refusal"
+      },
+      {
+        "name": "stopReason",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "stop_reason"
+      },
+      {
+        "name": "providerErrorDetail",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/transport.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "provider_error_detail"
+      },
+      {
+        "name": "retryAfterMs",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/transport.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "retry_after_ms"
+      },
+      {
+        "name": "providerError",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/transport.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "provider_error"
+      },
+      {
+        "name": "deepSeekFileScope",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "deep_seek_file_scope"
+      },
+      {
+        "name": "parseRecord",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "parse_record"
+      },
+      {
+        "name": "parseIndex",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "parse_index"
+      },
+      {
+        "name": "reusable",
+        "kind": "function",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "reusable"
+      }
+    ],
+    "classes": [
+      {
+        "name": "ModelListingCache",
+        "file": "packages/llm/llm-deepseek/src/listing-cache.ts",
+        "exported": true,
+        "methods": [
+          "current",
+          "view",
+          "invalidate",
+          "dispose",
+          "rescope",
+          "start",
+          "notify",
+          "schedule",
+          "refresh"
+        ],
+        "memberCount": 20,
+        "present": true,
+        "matched": "ModelListingCache",
+        "missingMethods": [],
+        "presentMethods": [
+          "current",
+          "view",
+          "invalidate",
+          "dispose",
+          "rescope",
+          "start",
+          "notify",
+          "schedule",
+          "refresh"
+        ]
+      },
+      {
+        "name": "FileResolutionFailure",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 1,
+        "present": true,
+        "matched": "FileResolutionFailure",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "RequestFiles",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": true,
+        "methods": [
+          "beginAttempt",
+          "resolveAll",
+          "record",
+          "retry",
+          "errorMessage"
+        ],
+        "memberCount": 9,
+        "present": true,
+        "matched": "RequestFiles",
+        "missingMethods": [],
+        "presentMethods": [
+          "beginAttempt",
+          "resolveAll",
+          "record",
+          "retry",
+          "errorMessage"
+        ]
+      },
+      {
+        "name": "InvalidUploadIndexError",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": false,
+        "methods": [],
+        "memberCount": 0,
+        "present": false,
+        "matched": null,
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "DeepSeekUploadIndex",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": true,
+        "methods": [
+          "load",
+          "save",
+          "get",
+          "commit",
+          "remove",
+          "clear"
+        ],
+        "memberCount": 8,
+        "present": true,
+        "matched": "DeepSeekUploadIndex",
+        "missingMethods": [],
+        "presentMethods": [
+          "load",
+          "save",
+          "get",
+          "commit",
+          "remove",
+          "clear"
+        ]
+      }
+    ],
+    "types": [
+      {
+        "name": "ListingCacheDependencies",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-cache.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ListingCacheDependencies"
+      },
+      {
+        "name": "ListingView",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-cache.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ListingView"
+      },
+      {
+        "name": "ModelListingConfig",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ModelListingConfig"
+      },
+      {
+        "name": "ModelListingOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ModelListingOptions"
+      },
+      {
+        "name": "ListingTiming",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ListingTiming"
+      },
+      {
+        "name": "ListingSettings",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing-config.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ListingSettings"
+      },
+      {
+        "name": "ClientRequirement",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ClientRequirement"
+      },
+      {
+        "name": "ListedFacts",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ListedFacts"
+      },
+      {
+        "name": "ListedBadge",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ListedBadge"
+      },
+      {
+        "name": "ListedCapabilities",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ListedCapabilities"
+      },
+      {
+        "name": "ListingEntry",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ListingEntry"
+      },
+      {
+        "name": "ModelListing",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ModelListing"
+      },
+      {
+        "name": "Fields",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/listing.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "ReplayBlock",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/replay.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ReplayBlock"
+      },
+      {
+        "name": "ImageWireLocation",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": true,
+        "present": true,
+        "matched": "ImageWireLocation"
+      },
+      {
+        "name": "UsedRequestFile",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/request-files.ts",
+        "exported": false,
+        "present": true,
+        "matched": "UsedRequestFile"
+      },
+      {
+        "name": "Block",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/translate.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "DeepSeekCatalogModel",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "DeepSeekCatalogModel"
+      },
+      {
+        "name": "DeepSeekConnectionOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "DeepSeekConnectionOptions"
+      },
+      {
+        "name": "DeepSeekRequestAuth",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "DeepSeekRequestAuth"
+      },
+      {
+        "name": "DeepSeekAdapterOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "DeepSeekAdapterOptions"
+      },
+      {
+        "name": "RequestDefaults",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "RequestDefaults"
+      },
+      {
+        "name": "DeepSeekUploadRecord",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "DeepSeekUploadRecord"
+      },
+      {
+        "name": "StoredIndex",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": false,
+        "present": true,
+        "matched": "StoredIndex"
+      },
+      {
+        "name": "UploadIndexCommit",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/llm/llm-deepseek/src/upload-index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "UploadIndexCommit"
+      },
+      {
+        "name": "WireInput",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/wire-types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WireInput"
+      },
+      {
+        "name": "WireBlock",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/wire-types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WireBlock"
+      },
+      {
+        "name": "WireMessage",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/wire-types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WireMessage"
+      },
+      {
+        "name": "WireRequest",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/llm/llm-deepseek/src/wire-types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "WireRequest"
+      }
+    ],
+    "jsx": [],
+    "jsxMissingComponents": [],
+    "todos": [],
+    "serdeValueLines": [
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/listing.rs",
+        "line": 7,
+        "text": "use serde_json::Value;"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/listing.rs",
+        "line": 136,
+        "text": "fn fields_of(value: &Value) -> Option<&serde_json::Map<String, Value>> {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/listing.rs",
+        "line": 181,
+        "text": "fn requirement_of(entry: &serde_json::Map<String, Value>) -> ClientRequirement {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/listing.rs",
+        "line": 287,
+        "text": ") -> Option<Option<&'a serde_json::Map<String, Value>>> {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/listing.rs",
+        "line": 298,
+        "text": "fn badge_of(entry: &serde_json::Map<String, Value>) -> Option<ListedBadge> {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/listing.rs",
+        "line": 336,
+        "text": "fn capabilities_of(entry: &serde_json::Map<String, Value>) -> ListedCapabilities {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/listing.rs",
+        "line": 548,
+        "text": "let body: Value = serde_json::from_str(&text).map_err(|error| {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/replay.rs",
+        "line": 4,
+        "text": "use serde_json::{Map, Value, json};"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/request_extensions.rs",
+        "line": 5,
+        "text": "use serde_json::Value;"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/request_extensions.rs",
+        "line": 37,
+        "text": "fn stringify(value: &Value) -> Result<String, serde_json::Error> {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/request_extensions.rs",
+        "line": 124,
+        "text": "fn prepare(fields: serde_json::Map<String, Value>) -> PrepareExtensions {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/request_extensions.rs",
+        "line": 160,
+        "text": "serde_json::from_str::<Value>(&prepared.payload).unwrap()[\"extra\"],"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/serialize.rs",
+        "line": 5,
+        "text": "use serde_json::{Map, Value};"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/serialize.rs",
+        "line": 30,
+        "text": "serde_json::from_str::<Value>(raw)"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/sse.rs",
+        "line": 4,
+        "text": "use serde_json::Value;"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/sse.rs",
+        "line": 170,
+        "text": "let raw: Value = match serde_json::from_str(&frame.data) {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs",
+        "line": 6,
+        "text": "use serde_json::Value;"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs",
+        "line": 77,
+        "text": "fn index_of(event: &serde_json::Map<String, Value>) -> Result<usize, LlmError> {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs",
+        "line": 110,
+        "text": "event: &serde_json::Map<String, Value>,"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/translate.rs",
+        "line": 423,
+        "text": "match serde_json::from_str::<Value>(arguments) {"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/transport.rs",
+        "line": 5,
+        "text": "use serde_json::Value;"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/types.rs",
+        "line": 15,
+        "text": "use serde_json::{Map, Value};"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/upload_index.rs",
+        "line": 8,
+        "text": "use serde_json::Value;"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/upload_index.rs",
+        "line": 137,
+        "text": "let value: Value = serde_json::from_str(text)"
+      },
+      {
+        "path": "rust/crates/llm/llm-deepseek/src/units/u087b/wire_types.rs",
+        "line": 4,
+        "text": "use serde_json::{Map, Value};"
+      }
+    ]
+  },
+  "u114b": {
+    "area": "terminal",
+    "stats": {
+      "oracleFileCount": 10,
+      "rustFileCount": 4,
+      "exportCount": 66,
+      "coveredExportCount": 31,
+      "missingExportCount": 35,
+      "functionCount": 46,
+      "coveredFunctionCount": 11,
+      "missingFunctionCount": 35,
+      "classCount": 4,
+      "coveredClassCount": 3,
+      "typeCount": 40,
+      "coveredTypeCount": 20,
+      "jsxRootCount": 0,
+      "jsxMissingComponentRootCount": 0,
+      "todoCount": 0,
+      "serdeValueLineCount": 0
+    },
+    "rustScopes": [
+      "rust/crates/subprocess/win32-process/src/units/u114b",
+      "rust/crates/terminal/terminal/src/units/u114b"
+    ],
+    "oracleFiles": [
+      "packages/subprocess/win32-process/src/abi.ts",
+      "packages/subprocess/win32-process/src/control-stdio.ts",
+      "packages/subprocess/win32-process/src/errors.ts",
+      "packages/subprocess/win32-process/src/ffi.ts",
+      "packages/subprocess/win32-process/src/index.ts",
+      "packages/subprocess/win32-process/src/koffi.ts",
+      "packages/subprocess/win32-process/src/process.ts",
+      "packages/terminal/terminal/src/error.ts",
+      "packages/terminal/terminal/src/index.ts",
+      "packages/terminal/terminal/src/types.ts"
+    ],
+    "missingExports": [
+      {
+        "name": "CurrentTokenProcessBindings",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "CurrentTokenProcessSpawnOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "CurrentTokenStdioFileDescriptors",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "ERROR_INSUFFICIENT_BUFFER",
+        "kind": "ReExport",
+        "file": "packages/subprocess/win32-process/src/index.ts",
+        "matched": null,
+        "reexport": true
+      },
+      {
+        "name": "InheritedControlStdio",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/control-stdio.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "Koffi",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/subprocess/win32-process/src/koffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "NativePtr",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "ProcessInfoOutput",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "RestrictedProcessSpawnOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "SpawnedJobProcess",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "StartupInfoInput",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "TerminalSessionService",
+        "kind": "ClassDeclaration",
+        "file": "packages/terminal/terminal/src/index.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "Win32BindingContext",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "Win32ProcessBindings",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "allocProcessInfo",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "allocPtrSlot",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "allocStartupInfo",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "allocUint32",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "decodeProcessInfo",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "decodePtr",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "decodeUint32",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "encodeStartupInfo",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "errorText",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "extendWin32ProcessBindings",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "inheritedControlStdio",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/control-stdio.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "isNullPtr",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "loadWin32ProcessBindings",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "pollProcessExit",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "probeCurrentTokenJobSupport",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "processInformationType",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "startupInfoType",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "terminateJob",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "throwLastError",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "throwWin32",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "waitForProcessExit",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": null,
+        "reexport": false
+      }
+    ],
+    "presentExports": [
+      {
+        "name": "SpawnedPipedProcess",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": "SpawnedPipedProcess",
+        "reexport": false
+      },
+      {
+        "name": "TerminalBackend",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalBackend",
+        "reexport": false
+      },
+      {
+        "name": "TerminalBackendCleanupError",
+        "kind": "ClassDeclaration",
+        "file": "packages/terminal/terminal/src/error.ts",
+        "matched": "TerminalBackendCleanupError",
+        "reexport": false
+      },
+      {
+        "name": "TerminalBackendSession",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalBackendSession",
+        "reexport": false
+      },
+      {
+        "name": "TerminalBackendSpawnSpec",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalBackendSpawnSpec",
+        "reexport": false
+      },
+      {
+        "name": "TerminalError",
+        "kind": "ClassDeclaration",
+        "file": "packages/terminal/terminal/src/error.ts",
+        "matched": "TerminalError",
+        "reexport": false
+      },
+      {
+        "name": "TerminalErrorCode",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/error.ts",
+        "matched": "TerminalErrorCode",
+        "reexport": false
+      },
+      {
+        "name": "TerminalReadRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalReadRequest",
+        "reexport": false
+      },
+      {
+        "name": "TerminalReadResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalReadResult",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSendOperation",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSendOperation",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSendRead",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSendRead",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSendRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSendRequest",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSendResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSendResult",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSessionId",
+        "kind": "FunctionDeclaration",
+        "file": "packages/terminal/terminal/src/index.ts",
+        "matched": "terminal_session_id",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSessionIdValue",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSessionIdValue",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSessionSnapshot",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSessionSnapshot",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSessionStatus",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSessionStatus",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSignal",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSignal",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSignalResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSignalResult",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSpawnRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSpawnRequest",
+        "reexport": false
+      },
+      {
+        "name": "TerminalSpawnResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalSpawnResult",
+        "reexport": false
+      },
+      {
+        "name": "TerminalWaitReason",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "matched": "TerminalWaitReason",
+        "reexport": false
+      },
+      {
+        "name": "Win32Error",
+        "kind": "ClassDeclaration",
+        "file": "packages/subprocess/win32-process/src/errors.ts",
+        "matched": "Win32Error",
+        "reexport": false
+      },
+      {
+        "name": "buildCommandLine",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": "build_command_line",
+        "reexport": false
+      },
+      {
+        "name": "closeHandleChecked",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": "close_handle_checked",
+        "reexport": false
+      },
+      {
+        "name": "drainPipe",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": "drain_pipe",
+        "reexport": false
+      },
+      {
+        "name": "isJobEmpty",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": "is_job_empty",
+        "reexport": false
+      },
+      {
+        "name": "quoteArg",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": "quote_arg",
+        "reexport": false
+      },
+      {
+        "name": "spawnCurrentTokenJobProcess",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": "spawn_current_token_job_process",
+        "reexport": false
+      },
+      {
+        "name": "spawnInheritedJobProcess",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": "spawn_inherited_job_process",
+        "reexport": false
+      },
+      {
+        "name": "spawnPipedProcess",
+        "kind": "FunctionDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "matched": "spawn_piped_process",
+        "reexport": false
+      }
+    ],
+    "missingFunctions": [
+      {
+        "name": "inheritedControlStdio",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/control-stdio.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "isNullPtr",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "win32Types",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "startupInfoType",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "processInformationType",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "allocPtrSlot",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "allocUint32",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "decodePtr",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "decodeUint32",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "allocStartupInfo",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "encodeStartupInfo",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "allocProcessInfo",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "decodeProcessInfo",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "bindingContext",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "bindings",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "extendWin32ProcessBindings",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "loadWin32ProcessBindings",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "errorText",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "throwLastError",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "throwWin32",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "compareWindowsEnvironmentKeys",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "encodeWindowsEnvironment",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "freeNative",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "closeBestEffort",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "createPipe",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "closeOwned",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "closeAllOwned",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "createRestrictedProcess",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "waitForProcessExit",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "descriptorHandle",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "targetCarrierHandles",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "spawnJobProcess",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "probeCurrentTokenJobSupport",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "pollProcessExit",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "terminateJob",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      }
+    ],
+    "presentFunctions": [
+      {
+        "name": "quoteArg",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "quote_arg"
+      },
+      {
+        "name": "buildCommandLine",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "build_command_line"
+      },
+      {
+        "name": "spawnPipedProcess",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "spawn_piped_process"
+      },
+      {
+        "name": "drainPipe",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "drain_pipe"
+      },
+      {
+        "name": "createKillOnCloseJob",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "create_kill_on_close_job"
+      },
+      {
+        "name": "inheritedStandardHandles",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "methods": [],
+        "matched": "inherited_standard_handles"
+      },
+      {
+        "name": "spawnInheritedJobProcess",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "spawn_inherited_job_process"
+      },
+      {
+        "name": "spawnCurrentTokenJobProcess",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "spawn_current_token_job_process"
+      },
+      {
+        "name": "isJobEmpty",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "is_job_empty"
+      },
+      {
+        "name": "closeHandleChecked",
+        "kind": "function",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "close_handle_checked"
+      },
+      {
+        "name": "TerminalSessionId",
+        "kind": "function",
+        "file": "packages/terminal/terminal/src/index.ts",
+        "exported": true,
+        "methods": [],
+        "matched": "terminal_session_id"
+      }
+    ],
+    "classes": [
+      {
+        "name": "Win32Error",
+        "file": "packages/subprocess/win32-process/src/errors.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 3,
+        "present": true,
+        "matched": "Win32Error",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "TerminalError",
+        "file": "packages/terminal/terminal/src/error.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 2,
+        "present": true,
+        "matched": "TerminalError",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "TerminalBackendCleanupError",
+        "file": "packages/terminal/terminal/src/error.ts",
+        "exported": true,
+        "methods": [],
+        "memberCount": 2,
+        "present": true,
+        "matched": "TerminalBackendCleanupError",
+        "missingMethods": [],
+        "presentMethods": []
+      },
+      {
+        "name": "TerminalSessionService",
+        "file": "packages/terminal/terminal/src/index.ts",
+        "exported": true,
+        "methods": [
+          "registerBackend",
+          "listBackends",
+          "spawn",
+          "hasOwnerActivity",
+          "startSend",
+          "read",
+          "signal",
+          "kill",
+          "list",
+          "assertActive",
+          "isLiveOwner",
+          "ensureOwnerCleanup",
+          "reserveName",
+          "reserveSpawn",
+          "removePendingSpawn",
+          "abortPendingSpawns",
+          "expectOwned",
+          "snapshot",
+          "snapshot",
+          "snapshot",
+          "abortAndClose",
+          "disposeOwned",
+          "disposeAll",
+          "closeRecords"
+        ],
+        "memberCount": 33,
+        "present": false,
+        "matched": null,
+        "missingMethods": [
+          "assertActive",
+          "isLiveOwner",
+          "ensureOwnerCleanup",
+          "reserveName",
+          "reserveSpawn",
+          "removePendingSpawn",
+          "expectOwned",
+          "disposeOwned",
+          "disposeAll"
+        ],
+        "presentMethods": [
+          "registerBackend",
+          "listBackends",
+          "spawn",
+          "hasOwnerActivity",
+          "startSend",
+          "read",
+          "signal",
+          "kill",
+          "list",
+          "abortPendingSpawns",
+          "snapshot",
+          "snapshot",
+          "snapshot",
+          "abortAndClose",
+          "closeRecords"
+        ]
+      }
+    ],
+    "types": [
+      {
+        "name": "InheritedControlStdio",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/control-stdio.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "NativePtr",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "Ptr",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "Win32BindingContext",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "StartupInfoInput",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "ProcessInfoOutput",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "Win32ProcessBindings",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "CurrentTokenProcessBindings",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "Win32Types",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/ffi.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "Koffi",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/subprocess/win32-process/src/koffi.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "ProcessSpawnOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "CurrentTokenProcessSpawnOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "CurrentTokenStdioFileDescriptors",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "RestrictedProcessSpawnOptions",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SpawnedPipedProcess",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "present": true,
+        "matched": "SpawnedPipedProcess"
+      },
+      {
+        "name": "SpawnedJobProcess",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "PipePair",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "ProcessStandardHandles",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/subprocess/win32-process/src/process.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "TerminalErrorCode",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/error.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalErrorCode"
+      },
+      {
+        "name": "TerminalSessionId",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/index.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSessionId"
+      },
+      {
+        "name": "SessionRecord",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/index.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "PendingSpawn",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/index.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SpawnReservation",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/index.ts",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "TerminalSessionIdValue",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSessionIdValue"
+      },
+      {
+        "name": "TerminalWaitReason",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalWaitReason"
+      },
+      {
+        "name": "TerminalSignal",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSignal"
+      },
+      {
+        "name": "TerminalSessionStatus",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSessionStatus"
+      },
+      {
+        "name": "TerminalSpawnRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSpawnRequest"
+      },
+      {
+        "name": "TerminalBackendSpawnSpec",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalBackendSpawnSpec"
+      },
+      {
+        "name": "TerminalSendRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSendRequest"
+      },
+      {
+        "name": "TerminalSendRead",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSendRead"
+      },
+      {
+        "name": "TerminalSendResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSendResult"
+      },
+      {
+        "name": "TerminalSendOperation",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSendOperation"
+      },
+      {
+        "name": "TerminalReadRequest",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalReadRequest"
+      },
+      {
+        "name": "TerminalReadResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalReadResult"
+      },
+      {
+        "name": "TerminalSignalResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSignalResult"
+      },
+      {
+        "name": "TerminalSessionSnapshot",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSessionSnapshot"
+      },
+      {
+        "name": "TerminalBackendSession",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalBackendSession"
+      },
+      {
+        "name": "TerminalBackend",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalBackend"
+      },
+      {
+        "name": "TerminalSpawnResult",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/terminal/terminal/src/types.ts",
+        "exported": true,
+        "present": true,
+        "matched": "TerminalSpawnResult"
+      }
+    ],
+    "jsx": [],
+    "jsxMissingComponents": [],
+    "todos": [],
+    "serdeValueLines": []
+  },
+  "u115a": {
+    "area": "conversation-ui",
+    "stats": {
+      "oracleFileCount": 6,
+      "rustFileCount": 15,
+      "exportCount": 9,
+      "coveredExportCount": 0,
+      "missingExportCount": 9,
+      "functionCount": 23,
+      "coveredFunctionCount": 1,
+      "missingFunctionCount": 22,
+      "classCount": 0,
+      "coveredClassCount": 0,
+      "typeCount": 16,
+      "coveredTypeCount": 1,
+      "jsxRootCount": 40,
+      "jsxMissingComponentRootCount": 29,
+      "todoCount": 0,
+      "serdeValueLineCount": 1
+    },
+    "rustScopes": [
+      "rust/crates/client/ui-chat/src/units/u115a"
+    ],
+    "oracleFiles": [
+      "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+      "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+      "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+      "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+      "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx"
+    ],
+    "missingExports": [
+      {
+        "name": "AssistantMarkdownProps",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "ChatView",
+        "kind": "FunctionDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "StatPillProps",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "TurnNavigatorHandle",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "billedInputTokens",
+        "kind": "FunctionDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "cacheHitPercent",
+        "kind": "FunctionDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "deriveStats",
+        "kind": "FunctionDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "formatDuration",
+        "kind": "FunctionDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "matched": null,
+        "reexport": false
+      },
+      {
+        "name": "localPathMediaUrl",
+        "kind": "FunctionDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "matched": null,
+        "reexport": false
+      }
+    ],
+    "presentExports": [],
+    "missingFunctions": [
+      {
+        "name": "localPathMediaUrl",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "ProcessReasoning",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "NOOP",
+        "kind": "variable-callable",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "sameLiveProcessTitle",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "useStableLiveProcessTitle",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "turnDataOf",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "turnOf",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "openFailureMessage",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "observedInputs",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "ChatView",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "FileOpenErrorDialog",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "deriveStats",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "formatDuration",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "cacheHitPercent",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "billedInputTokens",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": true,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "exactCount",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "reading",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "useSessionStats",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "PlainPill",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "DialogPill",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "preferredScrollBehavior",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      },
+      {
+        "name": "TurnNavigatorRail",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": null
+      }
+    ],
+    "presentFunctions": [
+      {
+        "name": "decodeSpeed",
+        "kind": "function",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "methods": [],
+        "matched": "decode_speed"
+      }
+    ],
+    "classes": [],
+    "types": [
+      {
+        "name": "AssistantMarkdownProps",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "SeatProps",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "ChatGroupSeatProps",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "ProcessTitleActivity",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "LiveProcessTitle",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "ChatNodeSeatProps",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "RoutedChatNodeOwner",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "PendingInput",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "WindowStats",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "present": true,
+        "matched": "WindowStats"
+      },
+      {
+        "name": "Translate",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "StatPillProps",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "StatId",
+        "kind": "TypeAliasDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "PillContent",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "TurnNavigatorProps",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "TurnNavigatorHandle",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "exported": true,
+        "present": false,
+        "matched": null
+      },
+      {
+        "name": "TurnMarkProps",
+        "kind": "InterfaceDeclaration",
+        "file": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "exported": false,
+        "present": false,
+        "matched": null
+      }
+    ],
+    "jsx": [
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "MarkdownText",
+        "signature": "<MarkdownText></MarkdownText>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "ProcessReasoning",
+        "signature": "<ProcessReasoning><ReasoningRow></ReasoningRow></ProcessReasoning>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "Fragment",
+        "signature": "<Fragment><expression></expression></Fragment>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "JsonBlock",
+        "signature": "<JsonBlock></JsonBlock>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "div",
+        "signature": "<div><div><expression></expression><expression></expression></div></div>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "div",
+        "signature": "<div><expression></expression></div>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconThinkOutlineRegular",
+        "signature": "<IconThinkOutlineRegular></IconThinkOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconBrowseOutlineRegular",
+        "signature": "<IconBrowseOutlineRegular></IconBrowseOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconBrowseOutlineRegular",
+        "signature": "<IconBrowseOutlineRegular></IconBrowseOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconSearchOutlineRegular",
+        "signature": "<IconSearchOutlineRegular></IconSearchOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconEditOutlineRegular",
+        "signature": "<IconEditOutlineRegular></IconEditOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconEditOutlineRegular",
+        "signature": "<IconEditOutlineRegular></IconEditOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconApiOutlineRegular",
+        "signature": "<IconApiOutlineRegular></IconApiOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconCodeOutlineRegular",
+        "signature": "<IconCodeOutlineRegular></IconCodeOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconGlobeOutlineRegular",
+        "signature": "<IconGlobeOutlineRegular></IconGlobeOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconBrowseOutlineRegular",
+        "signature": "<IconBrowseOutlineRegular></IconBrowseOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconAgentPresetOutlineRegular",
+        "signature": "<IconAgentPresetOutlineRegular></IconAgentPresetOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconPlanOutlineRegular",
+        "signature": "<IconPlanOutlineRegular></IconPlanOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconQuestionOutlineRegular",
+        "signature": "<IconQuestionOutlineRegular></IconQuestionOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconSparkleRegular",
+        "signature": "<IconSparkleRegular></IconSparkleRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconContextInjectionOutlineRegular",
+        "signature": "<IconContextInjectionOutlineRegular></IconContextInjectionOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "ChatNodeSeat",
+        "signature": "<ChatNodeSeat></ChatNodeSeat>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "button",
+        "signature": "<button><span><span><expression></expression></span><span><expression></expression></span></span><TextShimmer><TextShimmer><expression></expression></TextShimmer></TextShimmer></button>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "div",
+        "signature": "<div><div><ProcessGroupHeader></ProcessGroupHeader></div><div><div><GroupMembers></GroupMembers></div></div></div>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "rootTag": "div",
+        "signature": "<div><expression></expression></div>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "rootTag": "FenceCodeBlock",
+        "signature": "<FenceCodeBlock></FenceCodeBlock>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "rootTag": "div",
+        "signature": "<div><expression></expression><ChatAside></ChatAside><div><div><div><expression></expression><expression></expression><expression></expression><MarkdownDelegateProvider><expression></expression></MarkdownDelegateProvider><div><expression></expression></div><expression></expression></div><expression>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "rootTag": "Modal",
+        "signature": "<Modal></Modal>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "fragment",
+        "signature": "<fragment><expression></expression><span><text></text></span><expression></expression></fragment>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "span",
+        "signature": "<span><expression></expression><Tooltip><span><expression></expression><span><expression></expression></span></span></Tooltip></span>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "span",
+        "signature": "<span><expression></expression><Tooltip><button><expression></expression><span><expression></expression></span></button></Tooltip><expression></expression></span>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "IconGaugeOutlineRegular",
+        "signature": "<IconGaugeOutlineRegular></IconGaugeOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "PlainPill",
+        "signature": "<PlainPill></PlainPill>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "PlainPill",
+        "signature": "<PlainPill></PlainPill>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "DialogPill",
+        "signature": "<DialogPill><dl><expression></expression><expression></expression><expression></expression><expression></expression></dl></DialogPill>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "IconDatabaseOutlineRegular",
+        "signature": "<IconDatabaseOutlineRegular></IconDatabaseOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "PlainPill",
+        "signature": "<PlainPill></PlainPill>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "DialogPill",
+        "signature": "<DialogPill><expression></expression><dl><expression></expression><dt><expression></expression></dt><dd><expression></expression></dd><dt><expression></expression></dt><dd><expression></expression></dd><expression></expression><dt><expression></expression></dt><dd><expression></expression></dd></dl>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "rootTag": "button",
+        "signature": "<button></button>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "rootTag": "div",
+        "signature": "<div><nav><div><div><expression></expression></div></div><expression></expression></nav></div>"
+      }
+    ],
+    "jsxMissingComponents": [
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "MarkdownText",
+        "signature": "<MarkdownText></MarkdownText>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "ProcessReasoning",
+        "signature": "<ProcessReasoning><ReasoningRow></ReasoningRow></ProcessReasoning>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "Fragment",
+        "signature": "<Fragment><expression></expression></Fragment>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "rootTag": "JsonBlock",
+        "signature": "<JsonBlock></JsonBlock>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconThinkOutlineRegular",
+        "signature": "<IconThinkOutlineRegular></IconThinkOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconBrowseOutlineRegular",
+        "signature": "<IconBrowseOutlineRegular></IconBrowseOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconBrowseOutlineRegular",
+        "signature": "<IconBrowseOutlineRegular></IconBrowseOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconSearchOutlineRegular",
+        "signature": "<IconSearchOutlineRegular></IconSearchOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconEditOutlineRegular",
+        "signature": "<IconEditOutlineRegular></IconEditOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconEditOutlineRegular",
+        "signature": "<IconEditOutlineRegular></IconEditOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconApiOutlineRegular",
+        "signature": "<IconApiOutlineRegular></IconApiOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconCodeOutlineRegular",
+        "signature": "<IconCodeOutlineRegular></IconCodeOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconGlobeOutlineRegular",
+        "signature": "<IconGlobeOutlineRegular></IconGlobeOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconBrowseOutlineRegular",
+        "signature": "<IconBrowseOutlineRegular></IconBrowseOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconAgentPresetOutlineRegular",
+        "signature": "<IconAgentPresetOutlineRegular></IconAgentPresetOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconPlanOutlineRegular",
+        "signature": "<IconPlanOutlineRegular></IconPlanOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconQuestionOutlineRegular",
+        "signature": "<IconQuestionOutlineRegular></IconQuestionOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconSparkleRegular",
+        "signature": "<IconSparkleRegular></IconSparkleRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "IconContextInjectionOutlineRegular",
+        "signature": "<IconContextInjectionOutlineRegular></IconContextInjectionOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "rootTag": "ChatNodeSeat",
+        "signature": "<ChatNodeSeat></ChatNodeSeat>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "rootTag": "FenceCodeBlock",
+        "signature": "<FenceCodeBlock></FenceCodeBlock>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "rootTag": "Modal",
+        "signature": "<Modal></Modal>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "IconGaugeOutlineRegular",
+        "signature": "<IconGaugeOutlineRegular></IconGaugeOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "PlainPill",
+        "signature": "<PlainPill></PlainPill>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "PlainPill",
+        "signature": "<PlainPill></PlainPill>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "DialogPill",
+        "signature": "<DialogPill><dl><expression></expression><expression></expression><expression></expression><expression></expression></dl></DialogPill>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "IconDatabaseOutlineRegular",
+        "signature": "<IconDatabaseOutlineRegular></IconDatabaseOutlineRegular>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "PlainPill",
+        "signature": "<PlainPill></PlainPill>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "rootTag": "DialogPill",
+        "signature": "<DialogPill><expression></expression><dl><expression></expression><dt><expression></expression></dt><dd><expression></expression></dd><dt><expression></expression></dt><dd><expression></expression></dd><expression></expression><dt><expression></expression></dt><dd><expression></expression></dd></dl>"
+      }
+    ],
+    "todos": [],
+    "serdeValueLines": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "line": 206,
+        "text": "fn ev(seq: u64, kind: &str, data: dsh_ui_prelude::serde_json::Value) -> Event {"
+      }
+    ]
+  }
+}

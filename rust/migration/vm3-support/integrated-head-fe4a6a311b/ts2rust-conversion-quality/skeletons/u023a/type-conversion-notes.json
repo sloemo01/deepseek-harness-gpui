@@ -1,0 +1,173 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(...args: unknown[]) => unknown",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SessionCallback"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'session/event' | 'session/disposed'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "invokeContainedSessionObservers"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'pending' | 'dispatching' | 'complete' | 'failed'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "SessionEntry.announcement"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "type is PluginRecordType",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "isPluginRecordType"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "asserts value is SessionEvent",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "assertPluginRecordEvent"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "PluginRecordMap[K]",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "appendPluginRecord"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "SessionEventMap[SessionEventType]",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "snapshotAppend"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "typeof snapshotAppend",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "createAppendEvent"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "SessionEventMap[T]",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "Session.append"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "T extends SurfaceEventType ? [opts: SurfaceIntent<T>] :",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "Session.append"
+    },
+    {
+      "kind": "variadic-parameter-erasure",
+      "typescript": "opts",
+      "rust": "Vec<serde_json::Value>",
+      "reason": "TypeScript rest parameter needs explicit Rust Vec/slice calling convention",
+      "context": "Session.append"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "SessionEventType | readonly SessionEventInput[]",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "Session.append"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "SessionEventMap[SessionEventType]",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "Session.append"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "[opts?: SurfaceIntent]",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "Session.append"
+    },
+    {
+      "kind": "variadic-parameter-erasure",
+      "typescript": "opts",
+      "rust": "serde_json::Value",
+      "reason": "TypeScript rest parameter needs explicit Rust Vec/slice calling convention",
+      "context": "Session.append"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "SessionEvent | readonly SessionEvent[]",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "Session.append"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "Session | SessionId",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "SessionForkSource"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SessionStore.registerMessageProjection"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SessionStore.enter"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SessionPreparationOptions.release"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "{ readonly kind: 'interrupted' } | { readonly kind: 'forked' }",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "OpenTurnCloseCause"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'seq' | 'time'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "ToolCallRecovery.last"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "number | [number, number]",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "EncodedSeq"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "asserts value is number",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "assertSeq"
+    }
+  ]
+}

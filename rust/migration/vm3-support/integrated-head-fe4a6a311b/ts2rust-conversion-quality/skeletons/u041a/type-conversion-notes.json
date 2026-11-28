@@ -1,0 +1,166 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ provider: string; model: string; reasoningEffort?: string }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "selection"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "object & { readonly [ScopedBrand]: T }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "Scoped"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "() => Promise<void> | void",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "Scope.rawDispose"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "value is Scoped<object>",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "isScopeCarrier"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(name: string) => Error",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "NamedEntries.new"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "NamedEntries.insert"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "AnonymousEntries.append"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(scope: ScopeKey | undefined) => L",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ScopedLayers.new"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ScopedLayers.new"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(layer: L) => NamedEntries<V>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ScopedLayers.merge"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(layer: L) => () => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ScopedLayers.effect"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ label: string; notify?: boolean }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "ScopedLayers.effect"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ScopedLayers.effect"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "value is Record<string, unknown>",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "isPlainObject"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "| { op: 'set'; path: readonly string[]; value: unknown } | { op: 'unset'; path: readonly string[] }",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "SettingsPathOp"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "Fiber['runtime'] & object",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "inheritedConfig"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ auto?: boolean }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SettingsForms.configure"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SettingsForms.configure"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(current: Record<string, unknown>, base: Record<string, unknown>, schema: z) => Record<string, unknown>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SettingsForms.write"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ role?: unknown }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SchemaNode.meta"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "value is Record<string, unknown>",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "isRecord"
+    },
+    {
+      "kind": "branded-type-erasure",
+      "typescript": "Branded<'SettingsNamespace'>",
+      "rust": "String",
+      "reason": "branded identity needs a Rust newtype; skeleton uses String rather than inventing a corrupt identifier",
+      "context": "SettingsNamespace"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "| { op: 'set'; path: string[]; value: JsonValue } | { op: 'unset'; path: string[] }",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "SettingsPathOpView"
+    }
+  ]
+}

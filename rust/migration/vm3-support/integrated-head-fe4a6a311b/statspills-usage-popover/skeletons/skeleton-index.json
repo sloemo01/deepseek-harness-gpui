@@ -1,0 +1,55 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+      "lines": 349,
+      "bytes": 13993,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+      "lines": 174,
+      "bytes": 7305,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+      "lines": 111,
+      "bytes": 4289,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "WindowStats",
+    "StatPillProps",
+    "PillContent",
+    "ContextMeterProps",
+    "TurnUsagePanelProps"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "Translate",
+    "StatId"
+  ],
+  "classes": [],
+  "functions": [
+    "deriveStats",
+    "formatDuration",
+    "cacheHitPercent",
+    "billedInputTokens",
+    "exactCount",
+    "reading",
+    "useSessionStats",
+    "decodeSpeed",
+    "PlainPill",
+    "DialogPill",
+    "formatTokens",
+    "ContextMeter",
+    "formatCompactCount",
+    "formatExactCount",
+    "TurnUsagePanel"
+  ],
+  "jsxRoots": 12,
+  "typeConversionNotes": 15
+}

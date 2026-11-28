@@ -1,0 +1,27 @@
+{
+  "summary": "Completed read-only static parity audit for Settings/More/General at integrated head fe4a6a311b. Found 22 defects: 3 critical, 12 high, 6 medium, 1 low. Core findings: General can panic on a missing locale key; account More/menu/sign-in/onboarding are absent; settings sections and rows are hard-coded placeholders while closer migrated u158b/u168b/u139c/u152c/u138b units are orphaned; key preference, update, connection, shortcut, modal, and sidebar More behaviors are missing or non-persistent. Artifacts include README.md, structured-output.json, oracle-inventory.json, rust-wiring-index.json, localization-comparison.json, line-evidence.csv, and TS2RUST IR/skeleton outputs.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-head-fe4a6a311b/settings-more-parity",
+  "defect_count": 22,
+  "critical_count": 3,
+  "high_count": 12,
+  "top_defects": [
+    "SMP-001 General page panic on nonexistent version.label locale key",
+    "SMP-002 Account More launcher/menu/sign-in/sign-out/real Account settings absent",
+    "SMP-003 Ordered settings onboarding never mounted",
+    "SMP-004 Hard-coded settings sections and placeholder bodies replace oracle composition",
+    "SMP-008 Language/appearance/font controls diverge and font settings are absent",
+    "SMP-011 Developer Tools and Session Log toggles do not persist",
+    "SMP-017 Production uses obsolete u158a modal approximation instead of ported u158b shell",
+    "SMP-020 Sidebar panel More menu lacks oracle unpinned/pin/browse/create semantics"
+  ],
+  "remediation_scopes": [
+    "RSL-01 Unblock General crash and version row (small)",
+    "RSL-02 Integrate account More launcher, account settings, and onboarding (xlarge)",
+    "RSL-03 Build dynamic settings shell composition and modal chrome (large)",
+    "RSL-04 Implement feature settings sections (xlarge)",
+    "RSL-05 Implement General preference rows (xlarge)",
+    "RSL-06 Integrate desktop update, release, and connection state surfaces (large)",
+    "RSL-07 Implement sidebar panel More menu composition (large)"
+  ],
+  "blockers": []
+}

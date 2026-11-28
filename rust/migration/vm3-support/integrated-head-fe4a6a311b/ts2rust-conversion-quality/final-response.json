@@ -1,0 +1,28 @@
+{
+  "summary": "Completed read-only integrated-head TS2RUST conversion-quality audit for six representative units at commit fe4a6a311b4462f759e848d44f13435995e67ab2. Hardened extraction/skeleton artifacts, lexical coverage evidence, exact line evidence, README.md, defects.json, and schema-valid structured-output.json are present in the artifact directory. Ten defects were confirmed: two critical, five high, three medium. No production files were edited; no cargo build/check/test or broad compilation was run.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-head-fe4a6a311b/ts2rust-conversion-quality",
+  "defect_count": 10,
+  "critical_count": 2,
+  "high_count": 5,
+  "top_defects": [
+    "TS2RUST-FE4A6A311B-001 critical settings: SettingsForms service lifecycle, live enumeration, legacy import, and configEditor persistence boundary are missing; Rust u041a is an in-memory document only.",
+    "TS2RUST-FE4A6A311B-002 critical session-runtime: divergent sibling u023a/u023b surface and tool-history folds coexist and can produce incompatible model-visible history.",
+    "TS2RUST-FE4A6A311B-003 high session-runtime: SessionPreparation unpublished-session/release lifetime is absent.",
+    "TS2RUST-FE4A6A311B-004 high models-providers: DeepSeek opaque file/attachment identities are plain String aliases rather than validated newtypes.",
+    "TS2RUST-FE4A6A311B-006 high conversation-ui: stats pill derivation/rendering is absent; only orphan WindowStats/decode_speed helpers remain.",
+    "TS2RUST-FE4A6A311B-007 high conversation-ui: TurnNavigator is a static unbounded list rather than the virtualized imperative rail."
+  ],
+  "remediation_scopes": [
+    "settings-service-completion",
+    "session-surface-unification",
+    "session-preparation-lifetime",
+    "deepseek-identity-newtypes",
+    "session-vocabulary-type-modeling",
+    "chat-stats-pills",
+    "chat-turn-navigator-parity",
+    "win32-process-contract-parity",
+    "workspace-service-integration",
+    "chat-u115a-ownership-consolidation"
+  ],
+  "blockers": []
+}

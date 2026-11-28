@@ -1,0 +1,55 @@
+{
+  "productionEntry": "rust/apps/dsh-gpui/src/main.rs",
+  "productionModal": {
+    "imports": "main.rs:43-46",
+    "call": "main.rs:4138-4155",
+    "module": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs"
+  },
+  "sections": {
+    "rows": "main.rs:2994-3024",
+    "rendererDispatch": "main.rs:3441-3449",
+    "placeholderBodies": "main.rs:3295-3449"
+  },
+  "generalRows": {
+    "layout": "main.rs:3099-3292",
+    "language": "main.rs:3144-3157",
+    "appearance": "main.rs:3159-3178",
+    "developerTools": "main.rs:3192-3225",
+    "permission": "main.rs:3227-3240",
+    "sessionLog": "main.rs:3242-3277",
+    "version": "main.rs:3279-3292"
+  },
+  "nonPersistentHandlers": {
+    "developerTools": "main.rs:3216-3219",
+    "sessionLogUpload": "main.rs:3269-3272"
+  },
+  "emptyGestures": "main.rs:948-952",
+  "settingsOpenShortcut": {
+    "binding": "main.rs:4311",
+    "handler": "main.rs:961-965"
+  },
+  "settingsLauncher": "main.rs:2433-2442",
+  "moreMenu": "main.rs:2357-2427",
+  "orphanedPortedUnits": [
+    {
+      "unit": "rust/crates/client/ui-settings-general/src/units/u158b",
+      "evidence": "render_settings_panel exists at views.rs:753; no production reference in rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "unit": "rust/crates/client/ui-sidebar/src/units/u168b",
+      "evidence": "no production reference in rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "unit": "rust/crates/client/ui-entry-customization/src/units/u139c",
+      "evidence": "no production reference in rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "unit": "rust/crates/client/ui-settings-account/src/units/u152b and u152c",
+      "evidence": "no production reference in rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "unit": "rust/crates/client/ui-theme/src/units/u138b",
+      "evidence": "rows exist but production uses custom cycling controls"
+    }
+  ]
+}

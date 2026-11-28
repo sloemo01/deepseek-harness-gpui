@@ -1,0 +1,187 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ fileDescriptor: 7; handle: NativePtr }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "InheritedControlStdio.control"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "bigint & { readonly [nativePtr]: true }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "NativePtr"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "Koffi['pointer']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "Ptr"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "Koffi['load']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "Win32BindingContext.kernel32"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "Koffi['load']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "Win32BindingContext.advapi32"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "( library: ReturnType<Koffi['load']>, name: string, result: Ptr | string, args: Array<Ptr | string>, ) => unknown",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "Win32BindingContext.bind"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "value is null",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "isNullPtr"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "Koffi['struct']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "Win32Types.STARTUPINFOW"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "Koffi['struct']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "Win32Types.PROCESS_INFORMATION"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "Koffi['struct']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "startupInfoType"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "Koffi['struct']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "processInformationType"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(context: Win32BindingContext) => Extension",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "extendWin32ProcessBindings"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "CurrentTokenProcessBindings & Extension",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "extendWin32ProcessBindings"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "typeof koffi",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "Koffi"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "[left]",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "compareWindowsEnvironmentKeys"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "[right]",
+      "rust": "arg_1",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "compareWindowsEnvironmentKeys"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ fileDescriptor: 7; handle: NativePtr }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "ProcessStandardHandles.control"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => ProcessStandardHandles",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "spawnJobProcess"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'CreateProcessAsUserW' | 'CreateProcessW'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "spawnJobProcess"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(startupInfo: NativePtr, processInfo: NativePtr) => number",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "spawnJobProcess"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ error: unknown }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "PendingSpawn.cleanupFailure"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "TerminalSessionService.registerBackend"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "TerminalSessionService.reserveName"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "TerminalSpawnResult | TerminalSessionSnapshot",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "TerminalSessionService.snapshot"
+    },
+    {
+      "kind": "branded-type-erasure",
+      "typescript": "Branded<'TerminalSessionId'>",
+      "rust": "String",
+      "reason": "branded identity needs a Rust newtype; skeleton uses String rather than inventing a corrupt identifier",
+      "context": "TerminalSessionIdValue"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "| { kind: 'running' } | { kind: 'exited'; exitCode: number | null; signal: NodeJS.Signals | null }",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "TerminalSessionStatus"
+    }
+  ]
+}

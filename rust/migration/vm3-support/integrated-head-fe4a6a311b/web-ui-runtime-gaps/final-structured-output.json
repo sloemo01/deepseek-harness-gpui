@@ -1,0 +1,30 @@
+{
+  "summary": "Completed a read-only, cargo-independent integrated-head audit of the Rust web UI at fe4a6a311b4462f759e848d44f13435995e67ab2. The implementation has substantial canonical unary/WebSocket mux protocol pieces and correct partial wire shapes, but it is not yet a runnable product: there is no executable/artifact pipeline, no production host composition, boot config is discarded, upload exact routes are missing, canonical browser transport/recovery is bypassed, and the UI is a narrow shell rather than oracle/native-shell parity. Compilation remains unverified because cargo commands were forbidden.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-head-fe4a6a311b/web-ui-runtime-gaps",
+  "defect_count": 16,
+  "critical_count": 3,
+  "high_count": 10,
+  "top_defects": [
+    "WEB-UI-001: No launchable Rust web binary or browser artifact build pipeline exists",
+    "WEB-UI-002: The web host has no production composition root or real backend wiring",
+    "WEB-UI-009: The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only",
+    "WEB-UI-004: The exact raw-byte file-upload route is absent, so attachments cannot upload",
+    "WEB-UI-005: The browser app bypasses the canonical typed transport, mux, and recovery driver"
+  ],
+  "remediation_scopes": [
+    "RS-ARTIFACT: Browser artifact and executable build pipeline",
+    "RS-LAUNCH: Web host launch composition and secure deployment wiring",
+    "RS-BOOT: Boot configuration, deep links, and base-path routing",
+    "RS-UPLOAD: Exact fetch routes and file/image upload",
+    "RS-TRANSPORT: Canonical browser transport, streams, recovery, and binary responses",
+    "RS-SESSIONS: Session/Workspace API and navigation coverage",
+    "RS-COMPOSITION: WASM-compatible client composition and slot architecture",
+    "RS-CONVERSATION: Faithful browser conversation projection and rendering",
+    "RS-INTERACTIONS: Human-in-loop interaction surfaces",
+    "RS-SETTINGS: Settings, models, credentials/account, and presets",
+    "RS-WORKSPACE-SURFACES: Workspace files/document preview and terminal panels",
+    "RS-LOCALIZATION: Locale-owned copy, accessibility, and browser theme tokens",
+    "RS-STYLING: External styling artifact and CSP tightening"
+  ],
+  "blockers": []
+}

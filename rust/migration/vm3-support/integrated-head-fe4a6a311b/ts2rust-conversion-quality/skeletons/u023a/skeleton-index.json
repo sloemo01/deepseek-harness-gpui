@@ -1,0 +1,97 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/core/session/src/fork-error.ts",
+      "lines": 23,
+      "bytes": 773,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/core/session/src/fork.ts",
+      "lines": 31,
+      "bytes": 1397,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/core/session/src/index.ts",
+      "lines": 1222,
+      "bytes": 55933,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/core/session/src/known-event-types.ts",
+      "lines": 94,
+      "bytes": 2863,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/core/session/src/preparation.ts",
+      "lines": 50,
+      "bytes": 1610,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/core/session/src/repair.ts",
+      "lines": 212,
+      "bytes": 9428,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/core/session/src/request-header.ts",
+      "lines": 70,
+      "bytes": 2762,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/core/session/src/seq-ranges.ts",
+      "lines": 74,
+      "bytes": 2908,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "SessionEntry",
+    "SessionPreparationOptions"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "SessionForkErrorCode",
+    "SessionCallback",
+    "SessionForkSource",
+    "OpenTurnCloseCause",
+    "EncodedSeq"
+  ],
+  "classes": [
+    "SessionForkError",
+    "Session",
+    "SessionStore",
+    "SessionPreparation",
+    "ToolCallRecovery"
+  ],
+  "functions": [
+    "buildForkSeed",
+    "adoptSessionEvent",
+    "snapshotSessionEvent",
+    "collectSessionCallbacks",
+    "invokeContainedSessionObservers",
+    "isPluginRecordType",
+    "assertPluginRecordEvent",
+    "appendPluginRecord",
+    "pluginRecordOf",
+    "snapshotAppend",
+    "createAppendEvent",
+    "openTurnClosers",
+    "interruptedTurnClosers",
+    "canonicalHeader",
+    "sameSchema",
+    "headerEquals",
+    "foldRequestHeader",
+    "isStrictlyIncreasing",
+    "encodeSeqRanges",
+    "decodeSeqRanges",
+    "assertSeq"
+  ],
+  "jsxRoots": 0,
+  "typeConversionNotes": 24
+}

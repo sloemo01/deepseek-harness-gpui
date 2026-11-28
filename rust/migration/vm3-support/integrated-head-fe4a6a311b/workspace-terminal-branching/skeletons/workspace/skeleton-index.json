@@ -1,0 +1,73 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/workspace/workspace/src/index.ts",
+      "lines": 941,
+      "bytes": 38880,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workspace/workspace/src/entity.ts",
+      "lines": 236,
+      "bytes": 8998,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workspace/workspace/src/paths.ts",
+      "lines": 58,
+      "bytes": 2286,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workspace/workspace/src/spec.ts",
+      "lines": 85,
+      "bytes": 3627,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workspace/workspace/src/types.ts",
+      "lines": 160,
+      "bytes": 6768,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "SessionActivityRequest",
+    "ArchiveSessionOptions",
+    "BootstrapGroup",
+    "WorkspaceEntityHost",
+    "SessionActivityKindMap",
+    "SessionActivityItem",
+    "SessionActivity",
+    "Workspace"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "WorkspaceId",
+    "WorkspaceRecord",
+    "WorkspaceDomainState",
+    "WorkspaceId",
+    "SessionActivityKind"
+  ],
+  "classes": [
+    "WorkspaceUnknownSessionError",
+    "WorkspaceActiveSessionError",
+    "WorkspaceArchivedSessionPinError",
+    "WorkspaceOrderInvalidError",
+    "WorkspaceRegistry",
+    "WorkspaceMoveInvalidError",
+    "WorkspaceEntity"
+  ],
+  "functions": [
+    "WorkspaceId",
+    "sameIds",
+    "compareHeaders",
+    "sameSessionIds",
+    "fullyQualifiedWorkspacePath",
+    "defaultWorkspaceTitle",
+    "realpathNormalize"
+  ],
+  "jsxRoots": 0,
+  "typeConversionNotes": 9
+}

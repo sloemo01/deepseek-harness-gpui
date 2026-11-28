@@ -1,0 +1,672 @@
+[
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/skill-catalog.ts",
+    "line": 35,
+    "decorator": "@Remote",
+    "method": "list",
+    "probableWireEndpoint": "skills/list",
+    "stream": false,
+    "namespace": "skills"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/file-references.ts",
+    "line": 32,
+    "decorator": "@Remote",
+    "method": "list",
+    "probableWireEndpoint": "fileReferences/list",
+    "stream": false,
+    "namespace": "fileReferences"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 254,
+    "decorator": "@Remote('list')",
+    "method": "list",
+    "probableWireEndpoint": "session/list",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 268,
+    "decorator": "@Remote('search')",
+    "method": "search",
+    "probableWireEndpoint": "session/search",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 279,
+    "decorator": "@Remote('create')",
+    "method": "create",
+    "probableWireEndpoint": "session/create",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 289,
+    "decorator": "@Remote('selectModel')",
+    "method": "selectModel",
+    "probableWireEndpoint": "session/selectModel",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 298,
+    "decorator": "@Remote",
+    "method": "initializeDefaultModel",
+    "probableWireEndpoint": "session/initializeDefaultModel",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 317,
+    "decorator": "@Remote('modelCatalog')",
+    "method": "modelCatalog",
+    "probableWireEndpoint": "session/modelCatalog",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 326,
+    "decorator": "@Remote",
+    "method": "canOpenWorkspacePath",
+    "probableWireEndpoint": "session/canOpenWorkspacePath",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 347,
+    "decorator": "@Remote('openWorkspacePath')",
+    "method": "openWorkspacePath",
+    "probableWireEndpoint": "session/openWorkspacePath",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 377,
+    "decorator": "@Remote('workspacePathApplications')",
+    "method": "workspacePathApplications",
+    "probableWireEndpoint": "session/workspacePathApplications",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 410,
+    "decorator": "@Remote('rename')",
+    "method": "rename",
+    "probableWireEndpoint": "session/rename",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 422,
+    "decorator": "@Remote('fork')",
+    "method": "fork",
+    "probableWireEndpoint": "session/fork",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 441,
+    "decorator": "@Remote('prompt')",
+    "method": "prompt",
+    "probableWireEndpoint": "session/prompt",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 473,
+    "decorator": "@Remote('attachment')",
+    "method": "attachment",
+    "probableWireEndpoint": "session/attachment",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 483,
+    "decorator": "@Remote('updateQueue')",
+    "method": "updateQueue",
+    "probableWireEndpoint": "session/updateQueue",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 493,
+    "decorator": "@Remote('cancel')",
+    "method": "cancel",
+    "probableWireEndpoint": "session/cancel",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 505,
+    "decorator": "@Remote('page')",
+    "method": "page",
+    "probableWireEndpoint": "session/page",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 516,
+    "decorator": "@Remote",
+    "method": "events",
+    "probableWireEndpoint": "session/events",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 527,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "observeEvent",
+    "probableWireEndpoint": "session/observeEvent",
+    "stream": true,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 538,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "observeProjections",
+    "probableWireEndpoint": "session/observeProjections",
+    "stream": true,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 549,
+    "decorator": "@Remote",
+    "method": "state",
+    "probableWireEndpoint": "session/state",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 560,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "observeState",
+    "probableWireEndpoint": "session/observeState",
+    "stream": true,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 571,
+    "decorator": "@Remote",
+    "method": "wait",
+    "probableWireEndpoint": "session/wait",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 583,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "follow",
+    "probableWireEndpoint": "session/follow",
+    "stream": true,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 594,
+    "decorator": "@Remote('projections')",
+    "method": "projections",
+    "probableWireEndpoint": "session/projections",
+    "stream": false,
+    "namespace": "session"
+  },
+  {
+    "package": "session-controller",
+    "oraclePath": "packages/api/session-controller/src/index.ts",
+    "line": 604,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "control",
+    "probableWireEndpoint": "session/control",
+    "stream": true,
+    "namespace": "session"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 90,
+    "decorator": "@Remote('create')",
+    "method": "create",
+    "probableWireEndpoint": "workspace/create",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 103,
+    "decorator": "@Remote('initializeDefault')",
+    "method": "initializeDefault",
+    "probableWireEndpoint": "workspace/initializeDefault",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 119,
+    "decorator": "@Remote('rename')",
+    "method": "rename",
+    "probableWireEndpoint": "workspace/rename",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 129,
+    "decorator": "@Remote('delete')",
+    "method": "delete",
+    "probableWireEndpoint": "workspace/delete",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 139,
+    "decorator": "@Remote('insertBefore')",
+    "method": "insertBefore",
+    "probableWireEndpoint": "workspace/insertBefore",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 149,
+    "decorator": "@Remote('insertSessionBefore')",
+    "method": "insertSessionBefore",
+    "probableWireEndpoint": "workspace/insertSessionBefore",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 159,
+    "decorator": "@Remote('archiveSession')",
+    "method": "archiveSession",
+    "probableWireEndpoint": "workspace/archiveSession",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 169,
+    "decorator": "@Remote('unarchiveSession')",
+    "method": "unarchiveSession",
+    "probableWireEndpoint": "workspace/unarchiveSession",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 179,
+    "decorator": "@Remote('pinSession')",
+    "method": "pinSession",
+    "probableWireEndpoint": "workspace/pinSession",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 189,
+    "decorator": "@Remote('unpinSession')",
+    "method": "unpinSession",
+    "probableWireEndpoint": "workspace/unpinSession",
+    "stream": false,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/index.ts",
+    "line": 205,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "follow",
+    "probableWireEndpoint": "workspace/follow",
+    "stream": true,
+    "namespace": "workspace"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/directory-picker.ts",
+    "line": 54,
+    "decorator": "@Remote('pick')",
+    "method": "pick",
+    "probableWireEndpoint": "directoryPicker/pick",
+    "stream": false,
+    "namespace": "directoryPicker"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/directory-picker.ts",
+    "line": 71,
+    "decorator": "@Remote('list')",
+    "method": "list",
+    "probableWireEndpoint": "directoryPicker/list",
+    "stream": false,
+    "namespace": "directoryPicker"
+  },
+  {
+    "package": "workspace-controller",
+    "oraclePath": "packages/api/workspace-controller/src/directory-picker.ts",
+    "line": 87,
+    "decorator": "@Remote('createDirectory')",
+    "method": "createDirectory",
+    "probableWireEndpoint": "directoryPicker/createDirectory",
+    "stream": false,
+    "namespace": "directoryPicker"
+  },
+  {
+    "package": "settings-controller",
+    "oraclePath": "packages/api/settings-controller/src/credentials.ts",
+    "line": 83,
+    "decorator": "@Remote",
+    "method": "describe",
+    "probableWireEndpoint": "credentials/describe",
+    "stream": false,
+    "namespace": "credentials"
+  },
+  {
+    "package": "settings-controller",
+    "oraclePath": "packages/api/settings-controller/src/credentials.ts",
+    "line": 100,
+    "decorator": "@Remote",
+    "method": "set",
+    "probableWireEndpoint": "credentials/set",
+    "stream": false,
+    "namespace": "credentials"
+  },
+  {
+    "package": "settings-controller",
+    "oraclePath": "packages/api/settings-controller/src/credentials.ts",
+    "line": 113,
+    "decorator": "@Remote",
+    "method": "unset",
+    "probableWireEndpoint": "credentials/unset",
+    "stream": false,
+    "namespace": "credentials"
+  },
+  {
+    "package": "settings-controller",
+    "oraclePath": "packages/api/settings-controller/src/index.ts",
+    "line": 97,
+    "decorator": "@Remote",
+    "method": "describe",
+    "probableWireEndpoint": "settings/describe",
+    "stream": false,
+    "namespace": "settings"
+  },
+  {
+    "package": "settings-controller",
+    "oraclePath": "packages/api/settings-controller/src/index.ts",
+    "line": 115,
+    "decorator": "@Remote",
+    "method": "update",
+    "probableWireEndpoint": "settings/update",
+    "stream": false,
+    "namespace": "settings"
+  },
+  {
+    "package": "settings-controller",
+    "oraclePath": "packages/api/settings-controller/src/index.ts",
+    "line": 132,
+    "decorator": "@Remote",
+    "method": "replace",
+    "probableWireEndpoint": "settings/replace",
+    "stream": false,
+    "namespace": "settings"
+  },
+  {
+    "package": "settings-controller",
+    "oraclePath": "packages/api/settings-controller/src/index.ts",
+    "line": 151,
+    "decorator": "@Remote",
+    "method": "mutate",
+    "probableWireEndpoint": "settings/mutate",
+    "stream": false,
+    "namespace": "settings"
+  },
+  {
+    "package": "settings-controller",
+    "oraclePath": "packages/api/settings-controller/src/index.ts",
+    "line": 166,
+    "decorator": "@Remote",
+    "method": "openSettingsDocument",
+    "probableWireEndpoint": "settings/openSettingsDocument",
+    "stream": false,
+    "namespace": "settings"
+  },
+  {
+    "package": "terminal-controller",
+    "oraclePath": "packages/api/terminal-controller/src/index.ts",
+    "line": 152,
+    "decorator": "@Remote",
+    "method": "environment",
+    "probableWireEndpoint": "terminal/environment",
+    "stream": false,
+    "namespace": "terminal"
+  },
+  {
+    "package": "terminal-controller",
+    "oraclePath": "packages/api/terminal-controller/src/index.ts",
+    "line": 167,
+    "decorator": "@Remote",
+    "method": "shells",
+    "probableWireEndpoint": "terminal/shells",
+    "stream": false,
+    "namespace": "terminal"
+  },
+  {
+    "package": "terminal-controller",
+    "oraclePath": "packages/api/terminal-controller/src/index.ts",
+    "line": 178,
+    "decorator": "@Remote",
+    "method": "list",
+    "probableWireEndpoint": "terminal/list",
+    "stream": false,
+    "namespace": "terminal"
+  },
+  {
+    "package": "terminal-controller",
+    "oraclePath": "packages/api/terminal-controller/src/index.ts",
+    "line": 192,
+    "decorator": "@Remote",
+    "method": "create",
+    "probableWireEndpoint": "terminal/create",
+    "stream": false,
+    "namespace": "terminal"
+  },
+  {
+    "package": "terminal-controller",
+    "oraclePath": "packages/api/terminal-controller/src/index.ts",
+    "line": 277,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "watch",
+    "probableWireEndpoint": "terminal/watch",
+    "stream": true,
+    "namespace": "terminal"
+  },
+  {
+    "package": "terminal-controller",
+    "oraclePath": "packages/api/terminal-controller/src/index.ts",
+    "line": 311,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "retain",
+    "probableWireEndpoint": "terminal/retain",
+    "stream": true,
+    "namespace": "terminal"
+  },
+  {
+    "package": "terminal-controller",
+    "oraclePath": "packages/api/terminal-controller/src/index.ts",
+    "line": 328,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "attach",
+    "probableWireEndpoint": "terminal/attach",
+    "stream": true,
+    "namespace": "terminal"
+  },
+  {
+    "package": "terminal-controller",
+    "oraclePath": "packages/api/terminal-controller/src/index.ts",
+    "line": 341,
+    "decorator": "@Remote",
+    "method": "rename",
+    "probableWireEndpoint": "terminal/rename",
+    "stream": false,
+    "namespace": "terminal"
+  },
+  {
+    "package": "terminal-controller",
+    "oraclePath": "packages/api/terminal-controller/src/index.ts",
+    "line": 353,
+    "decorator": "@Remote",
+    "method": "close",
+    "probableWireEndpoint": "terminal/close",
+    "stream": false,
+    "namespace": "terminal"
+  },
+  {
+    "package": "job-controller",
+    "oraclePath": "packages/api/job-controller/src/index.ts",
+    "line": 78,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "list",
+    "probableWireEndpoint": "jobs/list",
+    "stream": true,
+    "namespace": "jobs"
+  },
+  {
+    "package": "job-controller",
+    "oraclePath": "packages/api/job-controller/src/index.ts",
+    "line": 93,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "follow",
+    "probableWireEndpoint": "jobs/follow",
+    "stream": true,
+    "namespace": "jobs"
+  },
+  {
+    "package": "job-controller",
+    "oraclePath": "packages/api/job-controller/src/index.ts",
+    "line": 112,
+    "decorator": "@Remote('kill')",
+    "method": "kill",
+    "probableWireEndpoint": "jobs/kill",
+    "stream": false,
+    "namespace": "jobs"
+  },
+  {
+    "package": "workspace-files",
+    "oraclePath": "packages/api/workspace-files/src/index.ts",
+    "line": 272,
+    "decorator": "@Remote",
+    "method": "read",
+    "probableWireEndpoint": "workspaceFiles/read",
+    "stream": false,
+    "namespace": "workspaceFiles"
+  },
+  {
+    "package": "workspace-files",
+    "oraclePath": "packages/api/workspace-files/src/index.ts",
+    "line": 296,
+    "decorator": "@Remote",
+    "method": "readBytes",
+    "probableWireEndpoint": "workspaceFiles/readBytes",
+    "stream": false,
+    "namespace": "workspaceFiles"
+  },
+  {
+    "package": "workspace-files",
+    "oraclePath": "packages/api/workspace-files/src/index.ts",
+    "line": 329,
+    "decorator": "@Remote",
+    "method": "stat",
+    "probableWireEndpoint": "workspaceFiles/stat",
+    "stream": false,
+    "namespace": "workspaceFiles"
+  },
+  {
+    "package": "workspace-files",
+    "oraclePath": "packages/api/workspace-files/src/index.ts",
+    "line": 342,
+    "decorator": "@Remote",
+    "method": "list",
+    "probableWireEndpoint": "workspaceFiles/list",
+    "stream": false,
+    "namespace": "workspaceFiles"
+  },
+  {
+    "package": "workspace-files",
+    "oraclePath": "packages/api/workspace-files/src/index.ts",
+    "line": 384,
+    "decorator": "@Remote",
+    "method": "search",
+    "probableWireEndpoint": "workspaceFiles/search",
+    "stream": false,
+    "namespace": "workspaceFiles"
+  },
+  {
+    "package": "workspace-files",
+    "oraclePath": "packages/api/workspace-files/src/index.ts",
+    "line": 425,
+    "decorator": "@Remote({ mode: 'stream' })",
+    "method": "changes",
+    "probableWireEndpoint": "workspaceFiles/changes",
+    "stream": true,
+    "namespace": "workspaceFiles"
+  }
+]

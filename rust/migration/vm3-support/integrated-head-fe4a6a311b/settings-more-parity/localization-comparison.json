@@ -1,0 +1,273 @@
+{
+  "generatedBy": "compare-locales.mjs",
+  "report": [
+    {
+      "name": "settings",
+      "locales": {
+        "zh": {
+          "oracleCount": 65,
+          "rustCount": 65,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "en": {
+          "oracleCount": 65,
+          "rustCount": 65,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "ja": {
+          "oracleCount": 65,
+          "rustCount": 65,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "es": {
+          "oracleCount": 65,
+          "rustCount": 65,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "fr": {
+          "oracleCount": 65,
+          "rustCount": 65,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "de": {
+          "oracleCount": 65,
+          "rustCount": 65,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "ru": {
+          "oracleCount": 65,
+          "rustCount": 65,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "pt": {
+          "oracleCount": 65,
+          "rustCount": 65,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        }
+      },
+      "totals": {
+        "missingKeys": 0,
+        "extraKeys": 0,
+        "valueMismatches": 0
+      }
+    },
+    {
+      "name": "sidebar",
+      "locales": {
+        "zh": {
+          "oracleCount": 10,
+          "rustCount": 10,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "en": {
+          "oracleCount": 10,
+          "rustCount": 10,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "ja": {
+          "oracleCount": 10,
+          "rustCount": 10,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "es": {
+          "oracleCount": 10,
+          "rustCount": 10,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "fr": {
+          "oracleCount": 10,
+          "rustCount": 10,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "de": {
+          "oracleCount": 10,
+          "rustCount": 10,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "ru": {
+          "oracleCount": 10,
+          "rustCount": 10,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "pt": {
+          "oracleCount": 10,
+          "rustCount": 10,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        }
+      },
+      "totals": {
+        "missingKeys": 0,
+        "extraKeys": 0,
+        "valueMismatches": 0
+      }
+    },
+    {
+      "name": "theme",
+      "locales": {
+        "zh": {
+          "oracleCount": 25,
+          "rustCount": 25,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "en": {
+          "oracleCount": 25,
+          "rustCount": 25,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "ja": {
+          "oracleCount": 25,
+          "rustCount": 25,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "es": {
+          "oracleCount": 25,
+          "rustCount": 25,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "fr": {
+          "oracleCount": 25,
+          "rustCount": 22,
+          "missing": [
+            "fontFamily.code.description",
+            "fontFamily.text.description",
+            "fontSize.code.description"
+          ],
+          "extra": [],
+          "mismatches": []
+        },
+        "de": {
+          "oracleCount": 25,
+          "rustCount": 25,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "ru": {
+          "oracleCount": 25,
+          "rustCount": 25,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "pt": {
+          "oracleCount": 25,
+          "rustCount": 25,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        }
+      },
+      "totals": {
+        "missingKeys": 3,
+        "extraKeys": 0,
+        "valueMismatches": 0
+      }
+    },
+    {
+      "name": "account",
+      "locales": {
+        "zh": {
+          "oracleCount": 93,
+          "rustCount": 93,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "en": {
+          "oracleCount": 93,
+          "rustCount": 93,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "ja": {
+          "oracleCount": 93,
+          "rustCount": 93,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "es": {
+          "oracleCount": 93,
+          "rustCount": 93,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "fr": {
+          "oracleCount": 93,
+          "rustCount": 93,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "de": {
+          "oracleCount": 93,
+          "rustCount": 93,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "ru": {
+          "oracleCount": 93,
+          "rustCount": 93,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        },
+        "pt": {
+          "oracleCount": 93,
+          "rustCount": 93,
+          "missing": [],
+          "extra": [],
+          "mismatches": []
+        }
+      },
+      "totals": {
+        "missingKeys": 0,
+        "extraKeys": 0,
+        "valueMismatches": 0
+      }
+    }
+  ]
+}

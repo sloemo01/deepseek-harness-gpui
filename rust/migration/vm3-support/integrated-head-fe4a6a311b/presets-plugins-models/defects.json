@@ -1,0 +1,422 @@
+{
+  "schema": 1,
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "defects": [
+    {
+      "id": "PPM-001",
+      "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "model/provider runtime",
+      "rustPaths": [
+        "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+        "rust/crates/llm/llm/src/units/u085a/types.rs",
+        "rust/crates/llm/llm/src/units/u085b/types.rs",
+        "rust/crates/llm/llm/src/units/u085c/runtime.rs",
+        "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/llm/llm/src/index.ts",
+        "packages/llm/llm/src/types.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "u085a defines one LlmAdapter trait at rust/crates/llm/llm/src/units/u085a/runtime.rs:92; u085c defines a different LlmAdapter trait at u085c/runtime.rs:43 and the production-shaped LlmRuntime at line 263. DeepSeek implements the u085a trait at llm-deepseek/src/units/u087a/mod.rs:1177, so it is not the trait u085c::LlmRuntime::register_adapter accepts."
+        },
+        {
+          "type": "static-inspection",
+          "text": "The same crate republishes parallel LlmError/LlmFailure/model metadata/message types from u085a and u085b. rg found LlmRuntime::new only inside u085c inline tests (lines 1490 onward); no production construction or ctx service publication exists in rust/crates or rust/apps."
+        }
+      ],
+      "userImpact": "No native provider adapter can actually be registered in the native LLM runtime without a type conversion/rewrite, and no production runtime exists even for a corrected adapter. Native model calls, model catalogs, retry policy, streaming interception, image preparation, and provider topology are therefore non-functional as migrated Rust behavior.",
+      "remediationScope": "Unify the canonical LLM vocabulary, adapter trait, stream error model, and runtime service in one ownership plane; update all provider crates and add a production Cordis service/provider registration seam with focused streaming/catalog fixtures.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "llm core ownership decision",
+        "attachment identity decision"
+      ]
+    },
+    {
+      "id": "PPM-002",
+      "title": "The pi-ai provider plugin has no adapter, authentication context, login flows, or Cordis lifecycle",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "pi-ai provider lifecycle",
+      "rustPaths": [
+        "rust/crates/llm/llm-pi-ai/src/units/u084a/mod.rs",
+        "rust/crates/llm/llm-pi-ai/src/units/u084b/index.rs",
+        "rust/crates/llm/llm-pi-ai/src/units/u084c/provider.rs"
+      ],
+      "oraclePaths": [
+        "packages/llm/llm-pi-ai/src/adapter.ts",
+        "packages/llm/llm-pi-ai/src/auth.ts",
+        "packages/llm/llm-pi-ai/src/login.ts",
+        "packages/llm/llm-pi-ai/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "ts2rust extraction of the oracle found exported PiAiAdapterOptions/PiAiAuthInjection/PiAiAdapter in adapter.ts, RECORD_SCOPE/recordKeyFor/credentialStoreFrom/authContextFrom in auth.ts, registerPiAiFlows in login.ts, and inject/apply in index.ts; none of those names or equivalents exists in the Rust crate."
+        },
+        {
+          "type": "static-inspection",
+          "text": "Rust u084b/index.rs is explicitly \u201cPlugin-level pure facts\u201d and its fallback directory_entries passes an empty catalog at lines 110-124. rg found no impl Plugin, register_adapter/registerConfigurableProviders/registerModelDiscovery, PiAiAdapter, credential_store_from, auth_context_from, or register_pi_ai_flows production surface in the pi-ai crate."
+        }
+      ],
+      "userImpact": "Every pi-ai-backed provider family is inert in the native rewrite: configured routes cannot authenticate, prepare headers, stream inference, perform OAuth/sign-in, dynamically register routes, or refresh the provider directory.",
+      "remediationScope": "Implement the pi-ai adapter and plugin lifecycle: credential/auth facades, header waterfall, attachment/image access, replay degradation logging, login flows, dynamic route registration, model discovery registration, settings volatile-update handling, and exact error taxonomy.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "PPM-001 unified LLM adapter/runtime plane",
+        "PPM-007 catalog materialization"
+      ]
+    },
+    {
+      "id": "PPM-003",
+      "title": "DeepSeek API-key and account crates are configuration helpers only; neither provider plugin is registered",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "DeepSeek provider lifecycle",
+      "rustPaths": [
+        "rust/crates/llm/llm-deepseek-api-key/src/units/u090a/mod.rs",
+        "rust/crates/llm/llm-deepseek-account/src/units/u090a/mod.rs",
+        "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs",
+        "rust/crates/llm/llm-deepseek/src/units/u087b/listing.rs"
+      ],
+      "oraclePaths": [
+        "packages/llm/llm-deepseek-api-key/src/index.ts",
+        "packages/llm/llm-deepseek-account/src/index.ts",
+        "packages/llm/llm-deepseek/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "Oracle llm-deepseek-api-key apply starts at index.ts:34, calls ctx.llm.registerConfigurableProviders at line 89, and registerDeepSeekProvider at line 92. Oracle account apply starts at line 27, registers directory entries at line 99 and the provider at line 111."
+        },
+        {
+          "type": "static-inspection",
+          "text": "The Rust API-key unit ends at small helpers such as resolve_api_key_config (u090a/mod.rs:37), missing_api_key, headers, and native-auth metadata. The account unit likewise ends at resolve_account_config, override merge helpers, task cancellation, and error constructors. Repository-wide rg found no production use of resolve_api_key_config/resolve_account_config and no Cordis Plugin or provider registration for either crate."
+        }
+      ],
+      "userImpact": "The two shipped DeepSeek routes cannot become usable through native configuration or sign-in. Users can store credentials or sign in, but no native adapter route, configurable provider directory entry, model listing cache, credential rejection, or revocation behavior is mounted.",
+      "remediationScope": "Implement both credential-route plugins against the unified LLM runtime: exact config schema, credential/env resolution, configurable-provider directory rows, DeepSeek adapter/listing registration, account revocation cancellation, volatile settings updates, and oracle error payloads.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PPM-001 unified LLM runtime",
+        "DeepSeek account/auth facade ownership"
+      ]
+    },
+    {
+      "id": "PPM-004",
+      "title": "Production preset composition mounting is unwired",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "agent preset runtime",
+      "rustPaths": [
+        "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+        "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+        "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+        "rust/crates/preset/agent-preset-registry/src/units/u103b/registry.rs"
+      ],
+      "oraclePaths": [
+        "packages/preset/agent-preset-registry/src/index.ts",
+        "packages/preset/agent-preset-registry/src/mount.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "Oracle registration eagerly activates a scoped plugin tree in agent-preset-registry/src/index.ts:96-137 using mount.ts."
+        },
+        {
+          "type": "static-inspection",
+          "text": "Rust exposes register_presets at boot/app-boot/u093a/presets.rs:58, but the production boot path calls only register_preset_declarations at u093a/mod.rs:109. rg finds PresetMounter implementations only in inline test doubles (presets.rs test and agent-preset unit tests); the newer PresetMountDriver in registry.rs:86-89 likewise has only test drivers. The app boot callers pass no mounter."
+        }
+      ],
+      "userImpact": "Declarative preset rows can parse, but the native runtime cannot actually mount standard/ptc/minimal/cordis plugin compositions in isolated scopes, audit rows, bind agents to retained revisions, or collect revisions. Any apparently working behavior is dependent on non-native compatibility execution rather than the migrated Rust implementation.",
+      "remediationScope": "Implement the production scoped Loader mounter, wire register_presets into boot with the real mounter, reconcile the duplicate Registry/AgentPresetRegistry state machines, and cover activation diagnostics plus revision retention/disposal.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "Loader scoped mounting and effect disposal semantics",
+        "PPM-008 native built-in plugin factories"
+      ]
+    },
+    {
+      "id": "PPM-005",
+      "title": "Agent-preset remote API, durable session projection, and composition inheritance are missing from production wiring",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "agent preset remote/session behavior",
+      "rustPaths": [
+        "rust/crates/preset/agent-preset-registry/src/units/u103b/registry.rs",
+        "rust/crates/preset/agent-preset-registry/src/units/u103b/types.rs",
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/preset/agent-preset-registry/src/index.ts",
+        "packages/preset/agent-preset-registry/src/session.ts",
+        "packages/preset/agent-preset-registry/src/mount.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "Oracle Service.init registers agentPresetProjectionDefinition and forwards session events at index.ts:71-77; @Remote select is at line 363; composeFrom/serviceFor/recompose/acquireScope are lines 312-397; recompose emits tools/change at line 351."
+        },
+        {
+          "type": "static-inspection",
+          "text": "The Rust registry.rs state machine contains pure helpers such as read_document/assert_selection_unlocked, and types.rs contains pure projection helpers, but rg found no production sessionProjections registration, Remote endpoint wiring, settings volatile binding, select/recompose/composeFrom/acquireScope/serviceFor implementation, session append, or tools/change emission. GPUI only issues agentPresets/list at apps/dsh-gpui/src/main.rs:874-879."
+        }
+      ],
+      "userImpact": "Users cannot reliably inspect or switch a blank session preset through the native Host API; selections are not durable across replay/restart, children cannot inherit exact parent revisions, cold transcript reads cannot acquire the correct scope, and tool catalogs do not refresh after recomposition.",
+      "remediationScope": "Implement and wire the remote registry service end to end: Typert/Remote endpoints, blank-session selection fencing, durable projection registration/replay, session event forwarding, exact revision inheritance/service lookup, recomposition tool invalidation, and Settings default binding.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PPM-004 production preset mounter",
+        "session projection and remote service seams"
+      ]
+    },
+    {
+      "id": "PPM-006",
+      "title": "Persona rows cannot reach a production system-prompt registry",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "agent preset persona/system prompt",
+      "rustPaths": [
+        "rust/crates/preset/persona/src/units/u103b/mod.rs",
+        "rust/crates/preset/persona/src/units/u103b/contract.rs"
+      ],
+      "oraclePaths": [
+        "packages/preset/persona/src/index.ts",
+        "packages/core/system-prompt/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "Rust persona expects trait PromptRegistry at rust/crates/preset/persona/src/units/u103b/mod.rs:169 and a PromptService wrapper at line 175; apply fails with \u201csystemPrompt service is unavailable\u201d when it is absent at lines 668-696."
+        },
+        {
+          "type": "static-inspection",
+          "text": "Repository-wide rg found impl PromptRegistry only in the persona unit test (around mod.rs:280) and no production PromptService construction. No integration with the system-prompt crate exists."
+        }
+      ],
+      "userImpact": "Preset persona configuration is accepted but cannot affect the model-visible system prompt. Minimal mode cannot perform its complete prompt replacement or suppress runtime context, and custom presets silently lose their defining behavior when run through the native stack.",
+      "remediationScope": "Implement the PromptRegistry adapter over the production system-prompt service, including scoped registration ownership, strict interpolation, exact order keys, complete replacement, empty-suffix shadowing, runtime-context suppression, and unload restoration.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "system-prompt service native ownership",
+        "PPM-004 preset mounting"
+      ]
+    },
+    {
+      "id": "PPM-007",
+      "title": "pi-ai provider metadata parity stops at endpoint/environment rows; the installed provider/model catalog is absent",
+      "severity": "high",
+      "confidence": "high",
+      "area": "provider metadata and model catalog",
+      "rustPaths": [
+        "rust/crates/llm/llm-pi-ai/src/units/u084c/provider_data.rs",
+        "rust/crates/llm/llm-pi-ai/src/units/u084c/pi.rs",
+        "rust/crates/llm/llm-pi-ai/src/units/u084c/provider.rs",
+        "rust/crates/llm/llm-pi-ai/src/units/u084b/config.rs"
+      ],
+      "oraclePaths": [
+        "packages/llm/llm-pi-ai/src/catalog.ts",
+        "packages/llm/llm-pi-ai/src/provider-data.generated.ts",
+        "packages/llm/llm-pi-ai/src/models.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "Positive parity: Rust provider_data.rs contains all 42 generated provider keys in oracle order, including nvidia at line 160 with NVIDIA_API_KEY and https://integrate.api.nvidia.com/v1."
+        },
+        {
+          "type": "static-inspection",
+          "text": "Missing parity: oracle catalog.ts imports builtinProviders/getBuiltinModels at line 15, exposes catalogProvider/catalogProviderIds/catalogModels at lines 199/208/217, and merges installed defaults in resolveRouteModels at line 858. Rust has no catalogProviderIds/catalogModels implementation and no static model records; PiProvider merely has a models Vec at pi.rs:450-457, while provider.rs says catalog integration must pass the installed provider once the seam is available (lines 88-92)."
+        }
+      ],
+      "userImpact": "NVIDIA and the other 41 pi-ai providers may appear as metadata rows in carefully supplied data, but they have no native model metadata, protocol capabilities, reasoning levels, context windows, input modalities, pricing defaults, or inference dispatch. Models settings and configuration validation cannot offer or validate the oracle catalog.",
+      "remediationScope": "Port the installed pi-ai catalog/model materialization: provider order and filtering, model descriptors and compat flags, route merge/override semantics, strict/deferred diagnostics, protocol sharing, reasoning efforts, NVIDIA fixtures, and generated-data drift checks.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PPM-002 pi-ai adapter lifecycle",
+        "upstream pi-ai catalog representation decision"
+      ]
+    },
+    {
+      "id": "PPM-008",
+      "title": "Built-in plugin execution still depends on the legacy TypeScript/Node compatibility boundary; native factory coverage is only a small subset",
+      "severity": "high",
+      "confidence": "medium",
+      "area": "built-in plugin composition",
+      "rustPaths": [
+        "rust/apps/dsh/src/runtime_boot.rs",
+        "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+        "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+        "rust/crates/bundle/sdk-app/src/units/u100b/startup.rs",
+        "rust/crates/bundle/acp-app/src/units/u103a/startup.rs"
+      ],
+      "oraclePaths": [
+        "packages/bundle/base/cordis.patch.yml",
+        "packages/bundle/web-app/cordis.patch.yml",
+        "packages/bundle/web-app/presets/standard.patch.yml",
+        "packages/bundle/web-app/presets/ptc.patch.yml",
+        "packages/bundle/web-app/presets/minimal.patch.yml",
+        "packages/bundle/web-app/presets/cordis.patch.yml"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "Inventory generated for this audit found 4 shipped presets, 109 flattened preset rows, 271 bundle rows, and 230 unique built-in plugin implementation surfaces across 225 packages. Ownership mapping is complete, and 229 surfaces have some non-placeholder Rust target-scope source."
+        },
+        {
+          "type": "static-inspection",
+          "text": "Only 6 unique surfaces had exact native factory registration evidence: @deepseek-ai/dsh-acp-app, @deepseek-ai/dsh-agent-preset, @deepseek-ai/dsh-agent-preset-registry, @deepseek-ai/dsh-persona, @deepseek-ai/dsh-sdk-app, and @deepseek-ai/dsh-web-app/startup. runtime_boot.rs instead instantiates NodeJsBridge at line 394 and RuntimeLegacyResolver at line 224, explicitly admitting unmigrated product plugins at a compatibility boundary."
+        }
+      ],
+      "userImpact": "Most built-in plugin behavior is not owned by migrated Rust production code. A runtime without the TypeScript package tree/Node bridge cannot activate the shipped compositions, and even when compatibility execution works it preserves the old implementation rather than validating the Rust ports.",
+      "remediationScope": "Create a native factory admission inventory and implement/register factories profile-by-profile, prioritizing rows in shipped presets; keep legacy resolution explicit and fail-loud, and add boot diffs proving each row activates natively or through an intentional compatibility admission.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "PPM-004 preset mounting",
+        "per-plugin subsystem migrations"
+      ]
+    },
+    {
+      "id": "PPM-009",
+      "title": "The substantial native Models settings implementation is not mounted in the GPUI settings shell",
+      "severity": "high",
+      "confidence": "high",
+      "area": "model/provider settings UI",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-settings-models/src/units/u150a",
+        "rust/crates/client/ui-settings-models/src/units/u155b",
+        "rust/crates/client/ui-settings-models/src/units/u155c"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-settings-models/src/client/index.ts",
+        "packages/client/ui-settings-models/src/client/store.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "The ui-settings-models crate contains about 19,661 lines of Rust across provider cards, credential controls, endpoint discovery, retry/model editing, onboarding, and operations. Yet apps/dsh-gpui imports only ModelsCopy from u155b (main.rs:47); \u201cmodels\u201d renders title/intro at main.rs:3302/3311 inside simple_settings_body beginning at line 3295."
+        },
+        {
+          "type": "static-inspection",
+          "text": "Oracle ui-settings-models registers settings.section at client/index.ts:143-153, joins llm/listProviders and llm/listConfigurableProviders in store.ts:45 and 233-247, refreshes on settings/credential/provider topology events at index.ts:128-141, and supplies credential/discovery operations. None of those surfaces appears in GPUI."
+        }
+      ],
+      "userImpact": "Users cannot natively view provider health, add/edit custom providers, store or remove API keys, discover endpoint models, choose model metadata/retry behavior, or complete DeepSeek onboarding from Settings. The visible Models page is effectively a label despite the migrated components existing nearby.",
+      "remediationScope": "Mount the existing GPUI Models section assembly in the shell: connect remote llm/settings/credentials facades, provider directory snapshots, discovery and credential operations, onboarding overlays, invalidation events, and focus/error/locale behavior.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PPM-001/PPM-002/PPM-003 provider backend wiring",
+        "remote settings and credentials endpoint availability"
+      ]
+    },
+    {
+      "id": "PPM-010",
+      "title": "Agent-preset GPUI integration is a read-only roster, not the oracle selection/default/guide/create surface",
+      "severity": "high",
+      "confidence": "high",
+      "area": "agent preset settings UI",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-agent-preset/src/units/u154a",
+        "rust/crates/client/ui-agent-preset/src/units/u154b"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-agent-preset/src/client/index.ts",
+        "packages/client/ui-agent-preset/src/client/seat-store.ts",
+        "packages/client/ui-agent-preset/src/client/settings-store.ts",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "Oracle index.ts describes and mounts the hero seat, session-header label, settings section, default editing, composition view, Creator-mode path, and coding-tools gating (notably lines 1-18 and apply at line 73). seat-store.ts calls remote.agentPresets.select at line 244."
+        },
+        {
+          "type": "static-inspection",
+          "text": "GPUI imports only AgentPresetCopy (main.rs:22). simple_settings_body renders the same sectionIntro as title and detail (main.rs:3303/3312), then loops roster rows at main.rs:3333-3378 with no select control, default write, composition document action, guide dialog, create-plugin menu item, or session seat."
+        }
+      ],
+      "userImpact": "Users can at most see preset names/descriptions. They cannot select a preset for a blank session, change the new-task default, inspect composition YAML, open usage guidance, create custom presets, or receive locked/broken error behavior in the native shell.",
+      "remediationScope": "Wire the existing ui-agent-preset seat/section stores and views into GPUI: roster loading, session binding and blank-selection RPC, settings writes, coding-tools gating, guide/composition dialogs, Creator-mode navigation, analytics, and error states.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "PPM-005 remote preset API",
+        "settings remote mutation availability"
+      ]
+    },
+    {
+      "id": "PPM-011",
+      "title": "Plugin manager backend operations exist as a facade but no production Cordis service, remote namespace, or tool owner constructs them",
+      "severity": "high",
+      "confidence": "high",
+      "area": "plugin lifecycle backend",
+      "rustPaths": [
+        "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+        "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs",
+        "rust/crates/boot/plugin-manager/src/units/u094c/operations.rs",
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/boot/plugin-manager/src/index.ts",
+        "packages/boot/plugin-manager/src/types.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "Oracle PluginManager is a TypertRemoteService at index.ts:325 with listBundles at 506, updateBundle at 746, setPluginEnabled/setBundleEnabled at 937/955, installBundle at 977, and removeBundle at 1156."
+        },
+        {
+          "type": "static-inspection",
+          "text": "Rust u094b/manager.rs has PluginManagerConfig/PluginManager at lines 51/124 and methods such as list_bundles line 355 and install_bundle line 872, and u094c/tools.rs has a management tool schema. Repository-wide rg found no PluginManager::new or PluginManagerConfig::new production call, no impl Plugin/service provide, and no remote endpoint implementation; GPUI only issues pluginManager/listBundles at main.rs:878-883."
+        }
+      ],
+      "userImpact": "Even a correct UI cannot manage plugins natively: enable/disable, install, uninstall, update, version listing, build approval, HMR application, cancellation, progress events, and model-facing management tools have no owning production service.",
+      "remediationScope": "Implement the plugin-manager service plugin and remote/tool registration: construct config from profile context, inject live inventory/HMR/approval/official-catalog facades, expose exact Remote methods/events, register model tools, and validate rollback/restart-required semantics.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "profile context/inventory service integration",
+        "HMR apply seam",
+        "official bundle catalog seam"
+      ]
+    },
+    {
+      "id": "PPM-012",
+      "title": "Plugin settings in GPUI are a static read-only list rather than the oracle lifecycle UI",
+      "severity": "high",
+      "confidence": "high",
+      "area": "plugin lifecycle settings UI",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-plugin-manager/src/units/u153b",
+        "rust/crates/client/ui-plugin-manager/src/units/u153c"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+        "packages/client/ui-plugin-manager/src/client/manager-store.ts"
+      ],
+      "evidence": [
+        {
+          "type": "static-inspection",
+          "text": "Oracle PluginManagerPage includes row switches, install dialog and folded pnpm output, uninstall confirmation, update/version flows, detail pages, and toasts; examples are AddPluginMenu at line 74, EnableSwitch at 413, uninstall/update callbacks at 772-823, install dialog at 1061, and the page at 1592."
+        },
+        {
+          "type": "static-inspection",
+          "text": "GPUI simple_settings_body handles \u201cplugins\u201d at main.rs:3380-3432 by iterating bundle name/description and drawing only a check/close icon for enabled state. It imports only presentation translate from ui-plugin-manager (main.rs:39), not the manager store/detail/version components."
+        }
+      ],
+      "userImpact": "Users cannot install, remove, enable, disable, update, inspect versions, read diagnostics, approve build scripts, or resolve plugin errors from the native settings UI. The UI can misleadingly show a static enabled icon for software it cannot control.",
+      "remediationScope": "Mount the GPUI plugin-manager page/store against the backend remote namespace: list/detail state, enable switches, install/update/uninstall dialogs, version checks, install progress/log streaming, build approval, sync notices, and error toasts.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "PPM-011 plugin manager backend service",
+        "plugin detail/market remote surfaces"
+      ]
+    }
+  ]
+}

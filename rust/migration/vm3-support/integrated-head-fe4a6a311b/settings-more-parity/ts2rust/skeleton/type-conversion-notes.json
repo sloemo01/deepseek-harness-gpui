@@ -1,0 +1,257 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "function-type-erasure",
+      "typescript": "{ rows: readonly SettingsSectionRow[] renderSlot: SettingsRootComponentProps['renderSlot'] renderFactorySlot: SettingsRootComponentProps['renderFactorySlot'] activeId: string | undefined onSelect: (id: string) => void onClose: () => void }",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "PanelProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ rows, renderSlot, renderFactorySlot, activeId, onSelect, onClose }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "SettingsPanel"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'settings.section'> & PropsRenderSlots<'settings.general.item'>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "GeneralSectionComponentProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ renderSlot }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "GeneralSection"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ developerTools: ObservableSnapshot<boolean> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "DeveloperToolsRowInjected.hooks"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ useDeveloperTools, setEnabled, t }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "DeveloperToolsRow"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'settings.general.item'> & PropsLocale<'settings'> & InjectFace<DeveloperToolsRowInjected>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "DeveloperToolsRow"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ channel: DesktopChannelSource['store'] }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "DesktopChannelRowInjected.hooks"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ useChannel, select, t }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "DesktopChannelRow"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'settings.general.item'> & PropsLocale<'settings'> & InjectFace<DesktopChannelRowInjected>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "DesktopChannelRow"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ channel: DesktopChannelSource['store'] }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "DesktopChannelToastInjected.hooks"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ useChannel, dismiss, openConfiguration, t }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "DesktopChannelToast"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'shell.overlay'> & PropsLocale<'settings'> & InjectFace<DesktopChannelToastInjected>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "DesktopChannelToast"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ t }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "CurrentVersionRow"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'settings.general.item'> & PropsLocale<'settings'>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "CurrentVersionRow"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(id: string) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "LanguageRowInjected.setLocale"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'settings.general.item'> & PropsStore<ReturnType<typeof createLanguageRowStore>> & PropsLocale<'settings.locale'> & LanguageRowInjected",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "LanguageRowComponentProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ t, setLocale, useStore }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "LanguageRow"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(id: ThemePreference) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "AppearanceRowInjected.setTheme"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'settings.general.item'> & PropsStore<ReturnType<typeof createAppearanceRowStore>> & PropsLocale<'settings.theme'> & AppearanceRowInjected",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "AppearanceRowComponentProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ t, setTheme, useStore }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "AppearanceRow"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(role: FontRole, value: string) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "FontSettingsInjected.setFontFamily"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(role: FontRole, px: number) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "FontSettingsInjected.setFontSize"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'settings.general.item'> & PropsStore<ReturnType<typeof createFontRowStore>> & PropsLocale<'settings.theme'> & FontSettingsInjected",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "FontSettingsGroupProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ setFontFamily, setFontSize, ...shared }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "FontSettingsGroup"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "Pick<SidebarPanelMetadata, 'id' | 'label'> & Pick<SidebarSectionOwnerProps, 'wide'> & Pick<PropsRuntime<'sidebar'>, 'usePanelInfo'> & Pick<InjectFace<SidebarRootInjected>, 'selectPanel' | 'trackEntryClick' | 'setPinned'> & { readonly unpinLabel: string; readonly unpinTooltip: string; readonly canUnpin: boolean } & PropsRenderFactories",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "PanelRowProps"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'plugin' | 'cron' | undefined",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "officialEntry"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  id, label, wide, unpinLabel, unpinTooltip, canUnpin, usePanelInfo, selectPanel, setPinned, trackEntryClick, renderFactorySlot,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "PanelRow"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "Pick<SidebarSectionOwnerProps, 'wide'> & Omit<SidebarPanelActionsOwnerProps, 'onDismiss'> & PropsRenderSlots<'sidebar.panellist.actions'> & Pick<InjectFace<SidebarRootInjected>, 'trackEntryClick'> & { readonly label: string }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "PanelMoreMenuProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ wide, label, entries, onOpen, onPinnedChange, trackEntryClick, renderSlot }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "PanelMoreMenu"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  collapsed,\n  width,\n  drawer,\n  startSession,\n  toggleSidebar,\n  selectPanel,\n  setPinned,\n  trackEntryClick,\n  useRemoteAccess,\n  usePanels,\n  useEntryPins,\n  useEntryActions,\n  useShortcuts,\n  usePanelInfo,\n  t,\n  renderSlot,\n  renderFactorySlot,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "SidebarRoot"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ /** Whether the Plugins page navigation service is present; the discovery row shows only while it is. */ readonly pluginNavigation: HostObservable<boolean> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "EntryMenuInjected.hooks"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "EntryMenuInjected.browsePlugins"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "EntryMenuInjected.createPlugin"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'sidebar.panellist.actions'> & PropsRenderFactories & PropsLocale<'entryCustomization'> & InjectFace<EntryMenuInjected>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "EntryMenuContentProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  entries, onOpen, onPinnedChange, region, onDismiss, usePluginNavigation, browsePlugins, createPlugin, t, renderFactorySlot,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "EntryMenuContent"
+    }
+  ]
+}

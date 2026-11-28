@@ -1,0 +1,23 @@
+{
+  "rustFiles": 4423,
+  "rustUnits": 660,
+  "classifications": {
+    "module-wiring-only": 847,
+    "substantive-or-mixed": 3059,
+    "facade-reexport-only": 396,
+    "type-constant-only": 113,
+    "truly-empty-comment-only": 8
+  },
+  "filesWithEchoFunctions": 315,
+  "echoFunctionCount": 712,
+  "crossLaneFacadeFiles": 62,
+  "placeholderPhraseFiles": 16,
+  "compatibilityProjectionFiles": 5,
+  "exactDuplicateFileGroups": 16,
+  "exactDuplicateFiles": 35,
+  "duplicateFunctionGroups": 1639,
+  "duplicateFunctionInstances": 3687,
+  "unitsWithManifestLoc": 660,
+  "unitsRatioUnderPoint2": 25,
+  "unitsRatioUnderPoint35": 63
+}

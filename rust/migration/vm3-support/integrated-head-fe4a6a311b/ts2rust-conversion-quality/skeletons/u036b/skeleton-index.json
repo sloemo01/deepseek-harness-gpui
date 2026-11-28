@@ -1,0 +1,119 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/subagent/subagent-spawn-in-process/src/index.ts",
+      "lines": 60,
+      "bytes": 2175,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workflow/workflow/src/index.ts",
+      "lines": 210,
+      "bytes": 7733,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workflow/workflow/src/runtime-types.ts",
+      "lines": 50,
+      "bytes": 1822,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workflow/workflow/src/types.ts",
+      "lines": 140,
+      "bytes": 5629,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workspace/workspace/src/entity.ts",
+      "lines": 236,
+      "bytes": 8998,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workspace/workspace/src/index.ts",
+      "lines": 941,
+      "bytes": 38880,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workspace/workspace/src/paths.ts",
+      "lines": 58,
+      "bytes": 2286,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workspace/workspace/src/spec.ts",
+      "lines": 85,
+      "bytes": 3627,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/workspace/workspace/src/types.ts",
+      "lines": 160,
+      "bytes": 6768,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "Config",
+    "WorkflowStartRequest",
+    "WorkflowRun",
+    "WorkflowPhase",
+    "WorkflowMeta",
+    "WorkflowResult",
+    "WorkflowRunInfo",
+    "WorkflowAgentInfo",
+    "WorkflowAgentEndInfo",
+    "WorkflowResultInfo",
+    "WorkspaceEntityHost",
+    "SessionActivityRequest",
+    "ArchiveSessionOptions",
+    "BootstrapGroup",
+    "SessionActivityKindMap",
+    "SessionActivityItem",
+    "SessionActivity",
+    "Workspace"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "WorkflowEventName",
+    "WorkflowErrorCode",
+    "WorkflowRunId",
+    "WorkflowStopReason",
+    "WorkflowAgentOutcome",
+    "WorkspaceId",
+    "WorkspaceRecord",
+    "WorkspaceDomainState",
+    "WorkspaceId",
+    "SessionActivityKind"
+  ],
+  "classes": [
+    "SpawnInProcessProvider",
+    "WorkflowError",
+    "WorkflowEngine",
+    "WorkspaceMoveInvalidError",
+    "WorkspaceEntity",
+    "WorkspaceUnknownSessionError",
+    "WorkspaceActiveSessionError",
+    "WorkspaceArchivedSessionPinError",
+    "WorkspaceOrderInvalidError",
+    "WorkspaceRegistry"
+  ],
+  "functions": [
+    "apply",
+    "isFatalWorkflowError",
+    "renderListenerError",
+    "WorkflowRunId",
+    "WorkspaceId",
+    "sameIds",
+    "compareHeaders",
+    "sameSessionIds",
+    "fullyQualifiedWorkspacePath",
+    "defaultWorkspaceTitle",
+    "realpathNormalize"
+  ],
+  "jsxRoots": 0,
+  "typeConversionNotes": 12
+}

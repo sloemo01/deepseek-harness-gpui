@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "evidence": {
+    "inventory": {
+      "source": "generate-preset-plugin-inventory.mjs run against the exact integrated checkout; raw matrix in parity-matrix.json/csv",
+      "counts": {
+        "presets": 4,
+        "flattenedPresetRows": 109,
+        "bundlePluginRows": 271,
+        "uniqueBuiltInPluginSurfaces": 230,
+        "uniqueBuiltInPluginPackages": 225,
+        "ownershipMappedSurfaces": 230,
+        "surfacesWithNonPlaceholderRustStaticSource": 229,
+        "exactNativeFactoryRegistrationEvidenceSurfaces": 6
+      },
+      "note": "The one heuristic partial surface is ui-schedule u160a, whose oracle host entry is intentionally an empty apply; it is not counted as a defect here."
+    },
+    "piAiProviderMetadata": {
+      "oracleGeneratedRows": 42,
+      "rustGeneratedRows": 42,
+      "nvidiaOracle": {
+        "env": [
+          "NVIDIA_API_KEY"
+        ],
+        "defaultBaseURL": "https://integrate.api.nvidia.com/v1"
+      },
+      "nvidiaRust": "rust/crates/llm/llm-pi-ai/src/units/u084c/provider_data.rs:160-163",
+      "missingRustCatalogSymbols": [
+        "catalogProvider",
+        "catalogProviderIds",
+        "catalogModels",
+        "resolveRouteModels",
+        "PiAiAdapter",
+        "credentialStoreFrom",
+        "authContextFrom",
+        "registerPiAiFlows"
+      ],
+      "evidenceScript": "llm-pi-ai-oracle-ir.json was produced with rust/tools/ts2rust-extract.mjs and contains the exact oracle declarations/exports."
+    },
+    "negativeSpaceChecks": [
+      {
+        "query": "LlmRuntime::new",
+        "result": "only inline unit-test constructions in rust/crates/llm/llm/src/units/u085c/runtime.rs; no production hit in rust/crates or rust/apps"
+      },
+      {
+        "query": "register_presets(...)",
+        "result": "production caller absent; only definition and inline unit-test call; boot calls register_preset_declarations instead"
+      },
+      {
+        "query": "impl PromptRegistry / PromptService construction",
+        "result": "only persona unit-test implementation; no production implementation"
+      },
+      {
+        "query": "PluginManager::new or PluginManagerConfig::new",
+        "result": "no production construction hit in rust/crates or rust/apps"
+      },
+      {
+        "query": "PiAiAdapter/credentialStoreFrom/authContextFrom/registerPiAiFlows",
+        "result": "no Rust production equivalent; oracle exports confirmed in extraction IR"
+      }
+    ],
+    "positiveCompatibilityEvidence": [
+      "rust/apps/dsh/src/runtime_boot.rs:394 constructs NodeJsBridge and runtime_boot.rs:224 defines RuntimeLegacyResolver, so conditional composition expressions and unmigrated TypeScript plugins may run through a compatibility boundary; this does not constitute native Rust behavior parity.",
+      "u093d/u093b/u093c app-boot placeholder findings in older support audits are stale at fe4a6a311b and were not reported as defects here.",
+      "client/ui-schedule u160a is intentionally an empty host apply matching the oracle and was excluded from defects."
+    ]
+  }
+}

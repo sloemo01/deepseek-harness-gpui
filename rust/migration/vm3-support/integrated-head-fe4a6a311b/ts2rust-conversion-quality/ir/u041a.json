@@ -1,0 +1,3538 @@
+{
+  "schema": "dsh-ts2rust-ir-v2",
+  "root": "/Users/devin/repos/deepseek-harness",
+  "fileCount": 7,
+  "files": [
+    {
+      "path": "packages/core/agent-default-model/src/index.ts",
+      "bytes": 3565,
+      "lines": 99,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "@deepseek-ai/dsh-settings",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/cordis",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Volatile",
+                "local": "Volatile"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/cordis",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Context",
+                "local": "Context"
+              },
+              {
+                "imported": "Service",
+                "local": "Service"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/schemastery",
+          "clause": {
+            "default": "z",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-agent",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ModelSelection",
+                "local": "ModelSelection"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-brand",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "brandString",
+                "local": "brandString"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-llm",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ReasoningEffortId",
+                "local": "ReasoningEffortId"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-config-editor",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        }
+      ],
+      "exports": [
+        "Config",
+        "AgentDefaultModelConfig"
+      ],
+      "exportDetails": [
+        {
+          "name": "Config",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "AgentDefaultModelConfig",
+          "kind": "ClassDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "ModuleDeclaration",
+          "name": "'@deepseek-ai/cordis'",
+          "exported": false,
+          "modifiers": [
+            "DeclareKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "declare module '@deepseek-ai/cordis' {\n  interface Context {\n    /** Default model selection for Agents created without an explicit model. */\n    agentDefaultModel: AgentDefaultModelConfig\n  }\n}",
+          "moduleBody": "{\n  interface Context {\n    /** Default model selection for Agents created without an explicit model. */\n    agentDefaultModel: AgentDefaultModelConfig\n  }\n}"
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "Config",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface Config {\n  /** Registered provider route. */\n  provider: Volatile<string>\n  /** Provider-owned model id. */\n  model: Volatile<string>\n  /** Adapter-owned reasoning effort; omission follows the provider default. */\n  reasoningEffort: Volatile<string | undefined>\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "provider",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Volatile<string>",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "model",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Volatile<string>",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "reasoningEffort",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Volatile<string | undefined>",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "selection",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function selection(settings: { provider: string; model: string; reasoningEffort?: string }): ModelSelection {\n  return {\n    provider: settings.provider,\n    model: settings.model,\n    ...settings.reasoningEffort === undefined\n      ? {}\n      : { reasoningEffort: brandString<ReasoningEffortId>(settings.reasoningEffort) },\n  }\n}",
+          "params": [
+            {
+              "name": "settings",
+              "type": "{ provider: string; model: string; reasoningEffort?: string }",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "ModelSelection",
+          "body": "{\n  return {\n    provider: settings.provider,\n    model: settings.model,\n    ...settings.reasoningEffort === undefined\n      ? {}\n      : { reasoningEffort: brandString<ReasoningEffortId>(settings.reasoningEffort) },\n  }\n}",
+          "async": false
+        },
+        {
+          "kind": "ClassDeclaration",
+          "name": "AgentDefaultModelConfig",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export class AgentDefaultModelConfig extends Service {\n  private saves: Promise<void> = Promise.resolve()\n\n  static Config = z.object({\n    provider: z.string().required().volatile(),\n    model: z.string().required().volatile(),\n    reasoningEffort: z.string().volatile(),\n  })\n\n  constructor(private readonly ownerContext: Context, private config: Config) {\n    super(ownerContext, 'agentDefaultModel')\n\n    ownerContext.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ownerContext.fiber)) })\n  }\n\n  /**\n   * Read the current default model selection.\n   * @returns a detached provider, model, and optional reasoning selection.\n   */\n  currentSelection(): ModelSelection {\n    const reasoningEffort = this.config.reasoningEffort.get()\n    return selection({\n      provider: this.config.provider.get(), model: this.config.model.get(),\n      ...reasoningEffort === undefined ? {} : { reasoningEffort },\n    })\n  }\n\n  /**\n   * Save the complete default model selection. A deployment without a configuration\n   * editor keeps its composition entry. Saves commit in submission order; a failed\n   * save rejects its caller without blocking later saves.\n   * @param next - resolved selection accepted by an entry point.\n   * @returns fulfillment after the optional profile write settles.\n   */\n  async saveSelection(next: ModelSelection): Promise<void> {\n    const entry = this.ownerContext.fiber.entry\n    if (entry === undefined) return\n    const editor = this.ctx.get('configEditor')\n    if (editor === undefined) return\n    const config = {\n      provider: next.provider, model: next.model,\n      ...next.reasoningEffort === undefined ? {} : { reasoningEffort: String(next.reasoningEffort) },\n    }\n    const saved = this.saves.then(() => editor.edit(entry, () => config))\n    this.saves = saved.catch(() => {})\n    await saved\n  }\n}",
+          "heritage": [
+            "extends Service"
+          ],
+          "members": [
+            {
+              "kind": "PropertyDeclaration",
+              "name": "saves",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": "Promise<void>",
+              "optional": false,
+              "readonly": false,
+              "initializer": "Promise.resolve()",
+              "initializerKind": "CallExpression",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "Config",
+              "modifiers": [
+                "StaticKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "initializer": "z.object({\n    provider: z.string().required().volatile(),\n    model: z.string().required().volatile(),\n    reasoningEffort: z.string().volatile(),\n  })",
+              "initializerKind": "CallExpression",
+              "callable": null
+            },
+            {
+              "kind": "Constructor",
+              "name": null,
+              "modifiers": [],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "ownerContext",
+                  "type": "Context",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "config",
+                  "type": "Config",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": null,
+              "body": "{\n    super(ownerContext, 'agentDefaultModel')\n\n    ownerContext.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ownerContext.fiber)) })\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "currentSelection",
+              "modifiers": [],
+              "decorators": [],
+              "type": "ModelSelection",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "ModelSelection",
+              "body": "{\n    const reasoningEffort = this.config.reasoningEffort.get()\n    return selection({\n      provider: this.config.provider.get(), model: this.config.model.get(),\n      ...reasoningEffort === undefined ? {} : { reasoningEffort },\n    })\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "saveSelection",
+              "modifiers": [
+                "AsyncKeyword"
+              ],
+              "decorators": [],
+              "type": "Promise<void>",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "next",
+                  "type": "ModelSelection",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "Promise<void>",
+              "body": "{\n    const entry = this.ownerContext.fiber.entry\n    if (entry === undefined) return\n    const editor = this.ctx.get('configEditor')\n    if (editor === undefined) return\n    const config = {\n      provider: next.provider, model: next.model,\n      ...next.reasoningEffort === undefined ? {} : { reasoningEffort: String(next.reasoningEffort) },\n    }\n    const saved = this.saves.then(() => editor.edit(entry, () => config))\n    this.saves = saved.catch(() => {})\n    await saved\n  }",
+              "async": true,
+              "typeParameters": []
+            }
+          ]
+        },
+        {
+          "kind": "ExportAssignment",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export default AgentDefaultModelConfig",
+          "expression": "AgentDefaultModelConfig"
+        }
+      ],
+      "jsxRoots": []
+    },
+    {
+      "path": "packages/core/scope/src/index.ts",
+      "bytes": 8123,
+      "lines": 205,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "@deepseek-ai/cordis",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Context",
+                "local": "Context"
+              },
+              {
+                "imported": "Fiber",
+                "local": "Fiber"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/cordis",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Context",
+                "local": "CordisContext"
+              }
+            ]
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "ScopeKey",
+        "Scoped",
+        "ScopeParentBinding",
+        "bindScopeParent",
+        "scopeParentOf",
+        "scopeChainOf",
+        "Scope",
+        "CreateScopeOptions",
+        "createScope",
+        "scopeOf",
+        "scopeTarget",
+        "isScopeCarrier",
+        "carrierKeyOf"
+      ],
+      "exportDetails": [
+        {
+          "name": "ScopeKey",
+          "kind": "TypeAliasDeclaration",
+          "default": false
+        },
+        {
+          "name": "Scoped",
+          "kind": "TypeAliasDeclaration",
+          "default": false
+        },
+        {
+          "name": "ScopeParentBinding",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "bindScopeParent",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "scopeParentOf",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "scopeChainOf",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "Scope",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "CreateScopeOptions",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "createScope",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "scopeOf",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "scopeTarget",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "isScopeCarrier",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "carrierKeyOf",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "ExportDeclaration",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export { AnonymousEntries, NamedEntries, ScopedLayers } from './store.ts'",
+          "module": "./store.ts",
+          "typeOnly": false,
+          "exportClause": "{ AnonymousEntries, NamedEntries, ScopedLayers }"
+        },
+        {
+          "kind": "ExportDeclaration",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type { ScopeLayer } from './store.ts'",
+          "module": "./store.ts",
+          "typeOnly": true,
+          "exportClause": "{ ScopeLayer }"
+        },
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "ScopeKey",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type ScopeKey = object",
+          "aliasType": "object"
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const kScope = Symbol('dsh.scope')",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "kScope",
+              "type": null,
+              "initializer": "Symbol('dsh.scope')",
+              "initializerKind": "CallExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [
+            "DeclareKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "declare const ScopedBrand: unique symbol",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "ScopedBrand",
+              "type": "unique symbol",
+              "initializer": null,
+              "initializerKind": null,
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "Scoped",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraint": "object",
+              "default": null
+            }
+          ],
+          "text": "export type Scoped<T extends object> = object & { readonly [ScopedBrand]: T }",
+          "aliasType": "object & { readonly [ScopedBrand]: T }"
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const carrierKeys = new WeakMap<object, ScopeKey | undefined>()",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "carrierKeys",
+              "type": null,
+              "initializer": "new WeakMap<object, ScopeKey | undefined>()",
+              "initializerKind": "NewExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const scopeParents = new WeakMap<ScopeKey, ScopeKey>()",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "scopeParents",
+              "type": null,
+              "initializer": "new WeakMap<ScopeKey, ScopeKey>()",
+              "initializerKind": "NewExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "ScopeParentBinding",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface ScopeParentBinding {\n  /**\n   * Re-link the bound key to a different parent, with the same cycle check as\n   * the bind. Valid only while nothing produced under the old parent is\n   * retained — the blank-session recompose contract, which the holder upholds\n   * because this relation cannot see what a session logged.\n   * @param parent - the new enclosing scope key.\n   */\n  rebind(parent: ScopeKey): void\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "MethodSignature",
+              "name": "rebind",
+              "modifiers": [],
+              "decorators": [],
+              "type": "void",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "parent",
+                  "type": "ScopeKey",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "void",
+              "body": null,
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "linkScopeParent",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function linkScopeParent(key: ScopeKey, parent: ScopeKey): void {\n  for (let cursor: ScopeKey | undefined = parent; cursor !== undefined; cursor = scopeParents.get(cursor)) {\n    if (cursor === key) throw new Error('dsh-scope: scope parent link would form a cycle')\n  }\n  scopeParents.set(key, parent)\n}",
+          "params": [
+            {
+              "name": "key",
+              "type": "ScopeKey",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "parent",
+              "type": "ScopeKey",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "void",
+          "body": "{\n  for (let cursor: ScopeKey | undefined = parent; cursor !== undefined; cursor = scopeParents.get(cursor)) {\n    if (cursor === key) throw new Error('dsh-scope: scope parent link would form a cycle')\n  }\n  scopeParents.set(key, parent)\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "bindScopeParent",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function bindScopeParent(key: ScopeKey, parent: ScopeKey): ScopeParentBinding {\n  if (scopeParents.has(key)) {\n    throw new Error('dsh-scope: scope key is already bound to a parent; re-linking requires the binding returned by the original bind')\n  }\n  linkScopeParent(key, parent)\n  return {\n    rebind(next: ScopeKey): void {\n      linkScopeParent(key, next)\n    },\n  }\n}",
+          "params": [
+            {
+              "name": "key",
+              "type": "ScopeKey",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "parent",
+              "type": "ScopeKey",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "ScopeParentBinding",
+          "body": "{\n  if (scopeParents.has(key)) {\n    throw new Error('dsh-scope: scope key is already bound to a parent; re-linking requires the binding returned by the original bind')\n  }\n  linkScopeParent(key, parent)\n  return {\n    rebind(next: ScopeKey): void {\n      linkScopeParent(key, next)\n    },\n  }\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "scopeParentOf",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function scopeParentOf(key: ScopeKey): ScopeKey | undefined {\n  return scopeParents.get(key)\n}",
+          "params": [
+            {
+              "name": "key",
+              "type": "ScopeKey",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "ScopeKey | undefined",
+          "body": "{\n  return scopeParents.get(key)\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "scopeChainOf",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function scopeChainOf(key: ScopeKey | undefined): ScopeKey[] {\n  const chain: ScopeKey[] = []\n  for (let cursor = key; cursor !== undefined; cursor = scopeParents.get(cursor)) chain.push(cursor)\n  return chain\n}",
+          "params": [
+            {
+              "name": "key",
+              "type": "ScopeKey | undefined",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "ScopeKey[]",
+          "body": "{\n  const chain: ScopeKey[] = []\n  for (let cursor = key; cursor !== undefined; cursor = scopeParents.get(cursor)) chain.push(cursor)\n  return chain\n}",
+          "async": false
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "Scope",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface Scope {\n  /** Context through which scope-owned registrations are made. */\n  ctx: Context\n  /** Exact Cordis disposer, used when nesting this scope in an ordered composite effect. */\n  rawDispose: () => Promise<void> | void\n  /** Dispose every scope-owned registration; racing calls await the same completion. */\n  dispose(): Promise<void>\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "ctx",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Context",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "rawDispose",
+              "modifiers": [],
+              "decorators": [],
+              "type": "() => Promise<void> | void",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "MethodSignature",
+              "name": "dispose",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Promise<void>",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "Promise<void>",
+              "body": null,
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "quiesceFiber",
+          "exported": false,
+          "modifiers": [
+            "AsyncKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "async function quiesceFiber(fiber: Fiber): Promise<void> {\n  await Promise.resolve(fiber.dispose())\n  while (fiber.inertia !== undefined) await fiber.inertia\n}",
+          "params": [
+            {
+              "name": "fiber",
+              "type": "Fiber",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "Promise<void>",
+          "body": "{\n  await Promise.resolve(fiber.dispose())\n  while (fiber.inertia !== undefined) await fiber.inertia\n}",
+          "async": true
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "scope",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function scope(): void {}",
+          "params": [],
+          "returnType": "void",
+          "body": "{}",
+          "async": false
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "CreateScopeOptions",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface CreateScopeOptions {\n  /** Enclosing scope bound via {@link bindScopeParent} before the scope is usable; the binding stays internal. */\n  parent?: ScopeKey\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "parent",
+              "modifiers": [],
+              "decorators": [],
+              "type": "ScopeKey",
+              "optional": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "createScope",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function createScope(ctx: Context, key: ScopeKey, options?: CreateScopeOptions): Scope {\n  if (options?.parent !== undefined) bindScopeParent(key, options.parent)\n  const fiber = ctx.plugin(scope)\n  const scoped: Context = fiber.ctx.extend({ [kScope]: key })\n  let disposing: Promise<void> | undefined\n  return {\n    ctx: scoped,\n    rawDispose: fiber.dispose,\n    dispose: () => (disposing ??= quiesceFiber(fiber)),\n  }\n}",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "Context",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "key",
+              "type": "ScopeKey",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "options",
+              "type": "CreateScopeOptions",
+              "optional": true,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "Scope",
+          "body": "{\n  if (options?.parent !== undefined) bindScopeParent(key, options.parent)\n  const fiber = ctx.plugin(scope)\n  const scoped: Context = fiber.ctx.extend({ [kScope]: key })\n  let disposing: Promise<void> | undefined\n  return {\n    ctx: scoped,\n    rawDispose: fiber.dispose,\n    dispose: () => (disposing ??= quiesceFiber(fiber)),\n  }\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "scopeOf",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function scopeOf(ctx: Context): ScopeKey | undefined {\n  return (ctx as Context & { [kScope]?: ScopeKey })[kScope]\n}",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "Context",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "ScopeKey | undefined",
+          "body": "{\n  return (ctx as Context & { [kScope]?: ScopeKey })[kScope]\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "scopeTarget",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraint": "object",
+              "default": null
+            }
+          ],
+          "text": "export function scopeTarget<T extends object>(base: T, key: ScopeKey | undefined): Scoped<T> {\n  const baseFilter = (base as { [CordisContext.filter]?: (ctx: Context) => boolean })[CordisContext.filter]\n  const carrier = {\n    [CordisContext.filter](ctx: Context): boolean {\n      if (baseFilter !== undefined && !baseFilter.call(base, ctx)) return false\n      const tag = scopeOf(ctx)\n      if (tag === undefined) return true\n      for (let cursor = key; cursor !== undefined; cursor = scopeParents.get(cursor)) {\n        if (cursor === tag) return true\n      }\n      return false\n    },\n  }\n  carrierKeys.set(carrier, key)\n  return carrier as unknown as Scoped<T>\n}",
+          "params": [
+            {
+              "name": "base",
+              "type": "T",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "key",
+              "type": "ScopeKey | undefined",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "Scoped<T>",
+          "body": "{\n  const baseFilter = (base as { [CordisContext.filter]?: (ctx: Context) => boolean })[CordisContext.filter]\n  const carrier = {\n    [CordisContext.filter](ctx: Context): boolean {\n      if (baseFilter !== undefined && !baseFilter.call(base, ctx)) return false\n      const tag = scopeOf(ctx)\n      if (tag === undefined) return true\n      for (let cursor = key; cursor !== undefined; cursor = scopeParents.get(cursor)) {\n        if (cursor === tag) return true\n      }\n      return false\n    },\n  }\n  carrierKeys.set(carrier, key)\n  return carrier as unknown as Scoped<T>\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "isScopeCarrier",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function isScopeCarrier(value: unknown): value is Scoped<object> {\n  return typeof value === 'object' && value !== null && carrierKeys.has(value)\n}",
+          "params": [
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "value is Scoped<object>",
+          "body": "{\n  return typeof value === 'object' && value !== null && carrierKeys.has(value)\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "carrierKeyOf",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function carrierKeyOf(value: unknown): ScopeKey | undefined {\n  if (!isScopeCarrier(value)) return undefined\n  return carrierKeys.get(value)\n}",
+          "params": [
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "ScopeKey | undefined",
+          "body": "{\n  if (!isScopeCarrier(value)) return undefined\n  return carrierKeys.get(value)\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": []
+    },
+    {
+      "path": "packages/core/scope/src/store.ts",
+      "bytes": 8013,
+      "lines": 268,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "@deepseek-ai/cordis",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Context",
+                "local": "Context"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "./index.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "scopeChainOf",
+                "local": "scopeChainOf"
+              },
+              {
+                "imported": "scopeOf",
+                "local": "scopeOf"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./index.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ScopeKey",
+                "local": "ScopeKey"
+              }
+            ]
+          },
+          "typeOnly": true
+        }
+      ],
+      "exports": [
+        "ScopeLayer",
+        "NamedEntries",
+        "AnonymousEntries",
+        "ScopedLayers"
+      ],
+      "exportDetails": [
+        {
+          "name": "ScopeLayer",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "NamedEntries",
+          "kind": "ClassDeclaration",
+          "default": false
+        },
+        {
+          "name": "AnonymousEntries",
+          "kind": "ClassDeclaration",
+          "default": false
+        },
+        {
+          "name": "ScopedLayers",
+          "kind": "ClassDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "ScopeLayer",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface ScopeLayer {\n  /** Whether every table in this layer is empty. */\n  isEmpty(): boolean\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "MethodSignature",
+              "name": "isEmpty",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "boolean",
+              "body": null,
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "EntryValues",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [
+            {
+              "name": "V",
+              "constraint": null,
+              "default": null
+            }
+          ],
+          "text": "interface EntryValues<V> {\n  values(): IterableIterator<V>\n  isEmpty(): boolean\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "MethodSignature",
+              "name": "values",
+              "modifiers": [],
+              "decorators": [],
+              "type": "IterableIterator<V>",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "IterableIterator<V>",
+              "body": null,
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodSignature",
+              "name": "isEmpty",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "boolean",
+              "body": null,
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        },
+        {
+          "kind": "ClassDeclaration",
+          "name": "NamedEntries",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [
+            {
+              "name": "V",
+              "constraint": null,
+              "default": null
+            }
+          ],
+          "text": "export class NamedEntries<V> implements EntryValues<V> {\n  private data = new Map<string, V>()\n\n  constructor(\n    private readonly duplicateError: (name: string) => Error,\n  ) {}\n\n  /**\n   * Insert one unique name.\n   * @param name - name unique within this table.\n   * @param value - borrowed value to retain.\n   * @returns an idempotent undo that removes only this insertion.\n   */\n  insert(name: string, value: V): () => void {\n    const data = this.data\n    if (data.has(name)) throw this.duplicateError(name)\n    data.set(name, value)\n    let active = true\n    return () => {\n      if (!active) return\n      active = false\n      data.delete(name)\n      if (data.size === 0 && this.data === data) this.data = new Map()\n    }\n  }\n\n  /**\n   * Read one named value.\n   * @param name - name to resolve.\n   * @returns the retained value, or `undefined` when absent.\n   */\n  get(name: string): V | undefined {\n    return this.data.get(name)\n  }\n\n  /**\n   * Test one name for membership.\n   * @param name - name to test.\n   * @returns whether the table contains that name.\n   */\n  has(name: string): boolean {\n    return this.data.has(name)\n  }\n\n  /**\n   * Iterate live names in insertion order.\n   * @returns the native live key iterator.\n   */\n  keys(): IterableIterator<string> {\n    return this.data.keys()\n  }\n\n  /**\n   * Iterate live entries in insertion order.\n   * @returns the native live entry iterator.\n   */\n  entries(): IterableIterator<[string, V]> {\n    return this.data.entries()\n  }\n\n  /**\n   * Iterate live values in insertion order.\n   * @returns the native live value iterator.\n   */\n  values(): IterableIterator<V> {\n    return this.data.values()\n  }\n\n  /**\n   * Test whether this table has no entries.\n   * @returns whether the table is empty.\n   */\n  isEmpty(): boolean {\n    return this.data.size === 0\n  }\n}",
+          "heritage": [
+            "implements EntryValues<V>"
+          ],
+          "members": [
+            {
+              "kind": "PropertyDeclaration",
+              "name": "data",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "initializer": "new Map<string, V>()",
+              "initializerKind": "NewExpression",
+              "callable": null
+            },
+            {
+              "kind": "Constructor",
+              "name": null,
+              "modifiers": [],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "duplicateError",
+                  "type": "(name: string) => Error",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": null,
+              "body": "{}",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "insert",
+              "modifiers": [],
+              "decorators": [],
+              "type": "() => void",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "name",
+                  "type": "string",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "value",
+                  "type": "V",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "() => void",
+              "body": "{\n    const data = this.data\n    if (data.has(name)) throw this.duplicateError(name)\n    data.set(name, value)\n    let active = true\n    return () => {\n      if (!active) return\n      active = false\n      data.delete(name)\n      if (data.size === 0 && this.data === data) this.data = new Map()\n    }\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "get",
+              "modifiers": [],
+              "decorators": [],
+              "type": "V | undefined",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "name",
+                  "type": "string",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "V | undefined",
+              "body": "{\n    return this.data.get(name)\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "has",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "name",
+                  "type": "string",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "boolean",
+              "body": "{\n    return this.data.has(name)\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "keys",
+              "modifiers": [],
+              "decorators": [],
+              "type": "IterableIterator<string>",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "IterableIterator<string>",
+              "body": "{\n    return this.data.keys()\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "entries",
+              "modifiers": [],
+              "decorators": [],
+              "type": "IterableIterator<[string, V]>",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "IterableIterator<[string, V]>",
+              "body": "{\n    return this.data.entries()\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "values",
+              "modifiers": [],
+              "decorators": [],
+              "type": "IterableIterator<V>",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "IterableIterator<V>",
+              "body": "{\n    return this.data.values()\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "isEmpty",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "boolean",
+              "body": "{\n    return this.data.size === 0\n  }",
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        },
+        {
+          "kind": "ClassDeclaration",
+          "name": "AnonymousEntries",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [
+            {
+              "name": "V",
+              "constraint": null,
+              "default": null
+            }
+          ],
+          "text": "export class AnonymousEntries<V> implements EntryValues<V> {\n  private data = new Map<symbol, V>()\n\n  /**\n   * Append one independently owned value.\n   * @param value - borrowed value to retain.\n   * @returns an idempotent undo for this exact append.\n   */\n  append(value: V): () => void {\n    const data = this.data\n    const key = Symbol()\n    data.set(key, value)\n    let active = true\n    return () => {\n      if (!active) return\n      active = false\n      data.delete(key)\n      if (data.size === 0 && this.data === data) this.data = new Map()\n    }\n  }\n\n  /**\n   * Iterate live values in insertion order.\n   * @returns the native live value iterator.\n   */\n  values(): IterableIterator<V> {\n    return this.data.values()\n  }\n\n  /**\n   * Test whether this table has no entries.\n   * @returns whether the table is empty.\n   */\n  isEmpty(): boolean {\n    return this.data.size === 0\n  }\n}",
+          "heritage": [
+            "implements EntryValues<V>"
+          ],
+          "members": [
+            {
+              "kind": "PropertyDeclaration",
+              "name": "data",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "initializer": "new Map<symbol, V>()",
+              "initializerKind": "NewExpression",
+              "callable": null
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "append",
+              "modifiers": [],
+              "decorators": [],
+              "type": "() => void",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "value",
+                  "type": "V",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "() => void",
+              "body": "{\n    const data = this.data\n    const key = Symbol()\n    data.set(key, value)\n    let active = true\n    return () => {\n      if (!active) return\n      active = false\n      data.delete(key)\n      if (data.size === 0 && this.data === data) this.data = new Map()\n    }\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "values",
+              "modifiers": [],
+              "decorators": [],
+              "type": "IterableIterator<V>",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "IterableIterator<V>",
+              "body": "{\n    return this.data.values()\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "isEmpty",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "boolean",
+              "body": "{\n    return this.data.size === 0\n  }",
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        },
+        {
+          "kind": "ClassDeclaration",
+          "name": "ScopedLayers",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [
+            {
+              "name": "L",
+              "constraint": "ScopeLayer",
+              "default": null
+            }
+          ],
+          "text": "export class ScopedLayers<L extends ScopeLayer> {\n  /** The eagerly constructed context-global layer. */\n  readonly global: L\n\n  private readonly scoped = new Map<ScopeKey, L>()\n\n  constructor(\n    private readonly createLayer: (scope: ScopeKey | undefined) => L,\n    private readonly onChange: () => void,\n  ) {\n    this.global = createLayer(undefined)\n  }\n\n  /**\n   * Read an existing exact-scope overlay. Deliberately chain-blind: callers\n   * addressing one scope's OWN contributions (its restrictions, its guards)\n   * must not silently pick up an ancestor's — use {@link chainLayers} where\n   * inheritance is the point.\n   * @param scope - exact scope key; `undefined` denotes no overlay.\n   * @returns the existing scoped layer, or `undefined` without creating one.\n   */\n  peek(scope: ScopeKey | undefined): L | undefined {\n    if (scope === undefined) return undefined\n    return this.scoped.get(scope)\n  }\n\n  /**\n   * Existing overlays along the scope's parent chain ({@link scopeChainOf}),\n   * farthest ancestor first and the exact scope last, so a caller layering\n   * them in order gives the nearest scope the final word.\n   * @param scope - viewing scope, or `undefined` for no overlays.\n   * @returns the existing layers, nearest last; absent overlays are skipped.\n   */\n  chainLayers(scope: ScopeKey | undefined): L[] {\n    const layers: L[] = []\n    for (const key of scopeChainOf(scope).reverse()) {\n      const layer = this.scoped.get(key)\n      if (layer !== undefined) layers.push(layer)\n    }\n    return layers\n  }\n\n  /**\n   * Materialize global named entries followed by scope-chain shadows,\n   * farthest ancestor first, so the nearest scope's entry wins a name.\n   * @param scope - viewing scope, or `undefined` for the global view.\n   * @param pick - select the named table from a layer.\n   * @returns an insertion-ordered effective map.\n   */\n  merge<V>(\n    scope: ScopeKey | undefined,\n    pick: (layer: L) => NamedEntries<V>,\n  ): Map<string, V> {\n    const merged = new Map(pick(this.global).entries())\n    for (const layer of this.chainLayers(scope)) {\n      for (const [name, value] of pick(layer).entries()) merged.set(name, value)\n    }\n    return merged\n  }\n\n  /**\n   * Attach one synchronous layer mutation to its registration context.\n   * @param ctx - context that determines both scope visibility and effect ownership.\n   * @param action - atomic mutation returning its synchronous undo.\n   * @param options - Cordis effect label and optional change notification.\n   * @returns the exact disposer returned by `ctx.effect()`.\n   */\n  effect(\n    ctx: Context,\n    action: (layer: L) => () => void,\n    options: { label: string; notify?: boolean },\n  ): () => void {\n    const scope = scopeOf(ctx)\n    const notify = options.notify ?? true\n    const dispose = ctx.effect(function* (this: ScopedLayers<L>) {\n      let layer: L\n      let created = false\n      if (scope === undefined) {\n        layer = this.global\n      } else {\n        const existing = this.scoped.get(scope)\n        if (existing === undefined) {\n          layer = this.createLayer(scope)\n          this.scoped.set(scope, layer)\n          created = true\n        } else {\n          layer = existing\n        }\n      }\n\n      let undo: () => void\n      try {\n        undo = action(layer)\n      } catch (error) {\n        if (scope !== undefined && created && layer.isEmpty()) this.scoped.delete(scope)\n        throw error\n      }\n\n      yield () => {\n        undo()\n        if (scope !== undefined && layer.isEmpty()) this.scoped.delete(scope)\n        if (notify) this.onChange()\n      }\n      if (notify) this.onChange()\n    }.bind(this), options.label)\n    // oxlint-disable-next-line typescript/no-misused-promises -- exact synchronous disposer preserves Cordis effect identity\n    return dispose\n  }\n}",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertyDeclaration",
+              "name": "global",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "L",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "scoped",
+              "modifiers": [
+                "PrivateKeyword",
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": true,
+              "initializer": "new Map<ScopeKey, L>()",
+              "initializerKind": "NewExpression",
+              "callable": null
+            },
+            {
+              "kind": "Constructor",
+              "name": null,
+              "modifiers": [],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "createLayer",
+                  "type": "(scope: ScopeKey | undefined) => L",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "onChange",
+                  "type": "() => void",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": null,
+              "body": "{\n    this.global = createLayer(undefined)\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "peek",
+              "modifiers": [],
+              "decorators": [],
+              "type": "L | undefined",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "scope",
+                  "type": "ScopeKey | undefined",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "L | undefined",
+              "body": "{\n    if (scope === undefined) return undefined\n    return this.scoped.get(scope)\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "chainLayers",
+              "modifiers": [],
+              "decorators": [],
+              "type": "L[]",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "scope",
+                  "type": "ScopeKey | undefined",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "L[]",
+              "body": "{\n    const layers: L[] = []\n    for (const key of scopeChainOf(scope).reverse()) {\n      const layer = this.scoped.get(key)\n      if (layer !== undefined) layers.push(layer)\n    }\n    return layers\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "merge",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Map<string, V>",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "scope",
+                  "type": "ScopeKey | undefined",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "pick",
+                  "type": "(layer: L) => NamedEntries<V>",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "Map<string, V>",
+              "body": "{\n    const merged = new Map(pick(this.global).entries())\n    for (const layer of this.chainLayers(scope)) {\n      for (const [name, value] of pick(layer).entries()) merged.set(name, value)\n    }\n    return merged\n  }",
+              "async": false,
+              "typeParameters": [
+                {
+                  "name": "V",
+                  "constraint": null,
+                  "default": null
+                }
+              ]
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "effect",
+              "modifiers": [],
+              "decorators": [],
+              "type": "() => void",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "ctx",
+                  "type": "Context",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "action",
+                  "type": "(layer: L) => () => void",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "options",
+                  "type": "{ label: string; notify?: boolean }",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "() => void",
+              "body": "{\n    const scope = scopeOf(ctx)\n    const notify = options.notify ?? true\n    const dispose = ctx.effect(function* (this: ScopedLayers<L>) {\n      let layer: L\n      let created = false\n      if (scope === undefined) {\n        layer = this.global\n      } else {\n        const existing = this.scoped.get(scope)\n        if (existing === undefined) {\n          layer = this.createLayer(scope)\n          this.scoped.set(scope, layer)\n          created = true\n        } else {\n          layer = existing\n        }\n      }\n\n      let undo: () => void\n      try {\n        undo = action(layer)\n      } catch (error) {\n        if (scope !== undefined && created && layer.isEmpty()) this.scoped.delete(scope)\n        throw error\n      }\n\n      yield () => {\n        undo()\n        if (scope !== undefined && layer.isEmpty()) this.scoped.delete(scope)\n        if (notify) this.onChange()\n      }\n      if (notify) this.onChange()\n    }.bind(this), options.label)\n    // oxlint-disable-next-line typescript/no-misused-promises -- exact synchronous disposer preserves Cordis effect identity\n    return dispose\n  }",
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        }
+      ],
+      "jsxRoots": []
+    },
+    {
+      "path": "packages/settings/settings/src/index.ts",
+      "bytes": 20973,
+      "lines": 433,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "node:fs",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "existsSync",
+                "local": "existsSync"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "node:fs/promises",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "readFile",
+                "local": "readFile"
+              },
+              {
+                "imported": "rename",
+                "local": "rename"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "node:path",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "join",
+                "local": "join"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "yaml",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "parse",
+                "local": "parse"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/cordis",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Context",
+                "local": "Context"
+              },
+              {
+                "imported": "FiberState",
+                "local": "FiberState"
+              },
+              {
+                "imported": "Service",
+                "local": "Service"
+              },
+              {
+                "imported": "resolveConfig",
+                "local": "resolveConfig"
+              },
+              {
+                "imported": "Fiber",
+                "local": "Fiber"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/schemastery",
+          "clause": {
+            "default": "z",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/cordis-plugin-loader",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "interpolate",
+                "local": "interpolate"
+              },
+              {
+                "imported": "Entry",
+                "local": "Entry"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-config-editor",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-app-boot",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "./redact.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "redactSecrets",
+                "local": "redactSecrets"
+              },
+              {
+                "imported": "RedactedSecret",
+                "local": "RedactedSecret"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./schema.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "isVolatilePath",
+                "local": "isVolatilePath"
+              },
+              {
+                "imported": "plainConfig",
+                "local": "plainConfig"
+              },
+              {
+                "imported": "projectForm",
+                "local": "projectForm"
+              },
+              {
+                "imported": "volatileForm",
+                "local": "volatileForm"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./types.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "SettingsNamespace",
+                "local": "SettingsNamespace"
+              }
+            ]
+          },
+          "typeOnly": true
+        }
+      ],
+      "exports": [
+        "SettingsDescriptor",
+        "SettingsDescribeOptions",
+        "SettingsConflictError",
+        "SettingsPathOp",
+        "SettingsForms"
+      ],
+      "exportDetails": [
+        {
+          "name": "SettingsDescriptor",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "SettingsDescribeOptions",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "SettingsConflictError",
+          "kind": "ClassDeclaration",
+          "default": false
+        },
+        {
+          "name": "SettingsPathOp",
+          "kind": "TypeAliasDeclaration",
+          "default": false
+        },
+        {
+          "name": "SettingsForms",
+          "kind": "ClassDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "ExportDeclaration",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export { redactSecrets } from './redact.ts'",
+          "module": "./redact.ts",
+          "typeOnly": false,
+          "exportClause": "{ redactSecrets }"
+        },
+        {
+          "kind": "ExportDeclaration",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type { RedactedSecret, RedactedValue } from './redact.ts'",
+          "module": "./redact.ts",
+          "typeOnly": true,
+          "exportClause": "{ RedactedSecret, RedactedValue }"
+        },
+        {
+          "kind": "ExportDeclaration",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type { SettingsNamespace } from './types.ts'",
+          "module": "./types.ts",
+          "typeOnly": true,
+          "exportClause": "{ SettingsNamespace }"
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "SettingsDescriptor",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface SettingsDescriptor {\n  ns: SettingsNamespace\n  /** Whether the UI may generate a page when no custom page exists. */\n  autoGenerate: boolean\n  schema: unknown\n  value: unknown\n  revision: number\n  base?: unknown\n  user?: unknown\n  applies: 'live'\n  secrets?: RedactedSecret[]\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "ns",
+              "modifiers": [],
+              "decorators": [],
+              "type": "SettingsNamespace",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "autoGenerate",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "schema",
+              "modifiers": [],
+              "decorators": [],
+              "type": "unknown",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "value",
+              "modifiers": [],
+              "decorators": [],
+              "type": "unknown",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "revision",
+              "modifiers": [],
+              "decorators": [],
+              "type": "number",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "base",
+              "modifiers": [],
+              "decorators": [],
+              "type": "unknown",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "user",
+              "modifiers": [],
+              "decorators": [],
+              "type": "unknown",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "applies",
+              "modifiers": [],
+              "decorators": [],
+              "type": "'live'",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "secrets",
+              "modifiers": [],
+              "decorators": [],
+              "type": "RedactedSecret[]",
+              "optional": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "SettingsDescribeOptions",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface SettingsDescribeOptions {\n  redactSecrets?: boolean\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "redactSecrets",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "ModuleDeclaration",
+          "name": "'@deepseek-ai/cordis'",
+          "exported": false,
+          "modifiers": [
+            "DeclareKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "declare module '@deepseek-ai/cordis' {\n  interface Context {\n    /** Schema-derived plugin configuration forms. */\n    settings: SettingsForms\n  }\n}",
+          "moduleBody": "{\n  interface Context {\n    /** Schema-derived plugin configuration forms. */\n    settings: SettingsForms\n  }\n}"
+        },
+        {
+          "kind": "ClassDeclaration",
+          "name": "SettingsConflictError",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export class SettingsConflictError extends Error {\n  /** Stable machine code for wire layers mapping this to their own taxonomy. */\n  readonly code = 'SETTINGS_CONFLICT'\n  /** The revision the write expected. */\n  readonly expected: number\n  /** The revision the namespace actually stands at. */\n  readonly actual: number\n\n  /**\n   * @param ns - the namespace whose write was refused.\n   * @param expected - the revision the caller sent.\n   * @param actual - the revision now stored.\n   */\n  constructor(ns: SettingsNamespace, expected: number, actual: number) {\n    super(`settings namespace \"${ns}\" changed since it was read (expected revision ${String(expected)}, now ${String(actual)})`)\n    this.name = 'SettingsConflictError'\n    this.expected = expected\n    this.actual = actual\n  }\n}",
+          "heritage": [
+            "extends Error"
+          ],
+          "members": [
+            {
+              "kind": "PropertyDeclaration",
+              "name": "code",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": true,
+              "initializer": "'SETTINGS_CONFLICT'",
+              "initializerKind": "StringLiteral",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "expected",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "number",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "actual",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "number",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "Constructor",
+              "name": null,
+              "modifiers": [],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "ns",
+                  "type": "SettingsNamespace",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "expected",
+                  "type": "number",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "actual",
+                  "type": "number",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": null,
+              "body": "{\n    super(`settings namespace \"${ns}\" changed since it was read (expected revision ${String(expected)}, now ${String(actual)})`)\n    this.name = 'SettingsConflictError'\n    this.expected = expected\n    this.actual = actual\n  }",
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "isPlainObject",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function isPlainObject(value: unknown): value is Record<string, unknown> {\n  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false\n  const proto: unknown = Object.getPrototypeOf(value)\n  return proto === Object.prototype || proto === null\n}",
+          "params": [
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "value is Record<string, unknown>",
+          "body": "{\n  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false\n  const proto: unknown = Object.getPrototypeOf(value)\n  return proto === Object.prototype || proto === null\n}",
+          "async": false
+        },
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "SettingsPathOp",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type SettingsPathOp =\n  | { op: 'set'; path: readonly string[]; value: unknown }\n  | { op: 'unset'; path: readonly string[] }",
+          "aliasType": "| { op: 'set'; path: readonly string[]; value: unknown }\n  | { op: 'unset'; path: readonly string[] }"
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "applyPathOp",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function applyPathOp(section: Record<string, unknown>, op: SettingsPathOp, schema: z): Record<string, unknown> {\n  const edit = (input: unknown, path: readonly string[], node?: z): unknown => {\n    const [head, ...rest] = path\n    if (head === undefined) return op.op === 'set' ? op.value : undefined\n    const value: unknown = input === undefined ? node?.meta.default : input\n    if (Array.isArray(value)) {\n      if (!/^(0|[1-9][0-9]*)$/.test(head) || (Number(head) > value.length || Number(head) === value.length && (rest.length > 0 || op.op === 'unset'))) {\n        throw new TypeError(`Config array index \"${head}\" is out of range`)\n      }\n      const result: unknown[] = [...value as unknown[]]\n      const index = Number(head)\n      if (rest.length === 0 && op.op === 'unset') result.splice(index, 1)\n      else result[index] = edit(value[index], rest, node?.inner)\n      return result\n    }\n    const result = isPlainObject(value) ? { ...value } : {}\n    const child = edit(Object.hasOwn(result, head) ? result[head] : undefined, rest, node?.dict?.[head] ?? node?.inner)\n    if (child === undefined) Reflect.deleteProperty(result, head)\n    else Object.defineProperty(result, head, { value: child, enumerable: true, writable: true, configurable: true })\n    return result\n  }\n  const result = edit(section, op.path, schema)\n  if (!isPlainObject(result)) throw new TypeError('Config root must be a plain object')\n  return result\n}",
+          "params": [
+            {
+              "name": "section",
+              "type": "Record<string, unknown>",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "op",
+              "type": "SettingsPathOp",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "schema",
+              "type": "z",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "Record<string, unknown>",
+          "body": "{\n  const edit = (input: unknown, path: readonly string[], node?: z): unknown => {\n    const [head, ...rest] = path\n    if (head === undefined) return op.op === 'set' ? op.value : undefined\n    const value: unknown = input === undefined ? node?.meta.default : input\n    if (Array.isArray(value)) {\n      if (!/^(0|[1-9][0-9]*)$/.test(head) || (Number(head) > value.length || Number(head) === value.length && (rest.length > 0 || op.op === 'unset'))) {\n        throw new TypeError(`Config array index \"${head}\" is out of range`)\n      }\n      const result: unknown[] = [...value as unknown[]]\n      const index = Number(head)\n      if (rest.length === 0 && op.op === 'unset') result.splice(index, 1)\n      else result[index] = edit(value[index], rest, node?.inner)\n      return result\n    }\n    const result = isPlainObject(value) ? { ...value } : {}\n    const child = edit(Object.hasOwn(result, head) ? result[head] : undefined, rest, node?.dict?.[head] ?? node?.inner)\n    if (child === undefined) Reflect.deleteProperty(result, head)\n    else Object.defineProperty(result, head, { value: child, enumerable: true, writable: true, configurable: true })\n    return result\n  }\n  const result = edit(section, op.path, schema)\n  if (!isPlainObject(result)) throw new TypeError('Config root must be a plain object')\n  return result\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "describeRejected",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function describeRejected(value: unknown): string {\n  if (value === undefined) return 'undefined'\n  if (typeof value === 'object' && value !== null) {\n    const proto = Object.getPrototypeOf(value) as { constructor?: { name?: string } } | null\n    const name = proto?.constructor?.name\n    return name === undefined || name === 'Object' ? 'a non-plain object' : `a ${name}`\n  }\n  return `a ${typeof value}`\n}",
+          "params": [
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "string",
+          "body": "{\n  if (value === undefined) return 'undefined'\n  if (typeof value === 'object' && value !== null) {\n    const proto = Object.getPrototypeOf(value) as { constructor?: { name?: string } } | null\n    const name = proto?.constructor?.name\n    return name === undefined || name === 'Object' ? 'a non-plain object' : `a ${name}`\n  }\n  return `a ${typeof value}`\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "cloneJsonShaped",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function cloneJsonShaped(root: object): Record<string, unknown> {\n  const reject = (label: string, path: string): TypeError => new TypeError(`Config ${path} contains ${label}`)\n  if (!isPlainObject(root)) throw reject('a non-plain root', '$')\n  const visiting = new WeakSet<object>()\n  const clone = (value: unknown, path: string): unknown => {\n    if (value === null || typeof value === 'string' || typeof value === 'boolean') return value\n    if (typeof value === 'number') {\n      if (!Number.isFinite(value)) throw reject('a non-finite number', path)\n      return value\n    }\n    if (Array.isArray(value)) {\n      if (visiting.has(value)) throw reject('a circular reference', path)\n      visiting.add(value)\n      const entries = value.map((entry, index) => clone(entry, `${path}[${index}]`))\n      // Un-mark on exit so one object referenced twice without a cycle passes.\n      visiting.delete(value)\n      return entries\n    }\n    if (isPlainObject(value)) {\n      if (visiting.has(value)) throw reject('a circular reference', path)\n      visiting.add(value)\n      const out: Record<string, unknown> = {}\n      for (const [key, entry] of Object.entries(value)) {\n        if (entry === undefined) continue\n        Object.defineProperty(out, key, { value: clone(entry, `${path}.${key}`), enumerable: true, configurable: true, writable: true })\n      }\n      visiting.delete(value)\n      return out\n    }\n    throw reject(describeRejected(value), path)\n  }\n  return clone(root, '$') as Record<string, unknown>\n}",
+          "params": [
+            {
+              "name": "root",
+              "type": "object",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "Record<string, unknown>",
+          "body": "{\n  const reject = (label: string, path: string): TypeError => new TypeError(`Config ${path} contains ${label}`)\n  if (!isPlainObject(root)) throw reject('a non-plain root', '$')\n  const visiting = new WeakSet<object>()\n  const clone = (value: unknown, path: string): unknown => {\n    if (value === null || typeof value === 'string' || typeof value === 'boolean') return value\n    if (typeof value === 'number') {\n      if (!Number.isFinite(value)) throw reject('a non-finite number', path)\n      return value\n    }\n    if (Array.isArray(value)) {\n      if (visiting.has(value)) throw reject('a circular reference', path)\n      visiting.add(value)\n      const entries = value.map((entry, index) => clone(entry, `${path}[${index}]`))\n      // Un-mark on exit so one object referenced twice without a cycle passes.\n      visiting.delete(value)\n      return entries\n    }\n    if (isPlainObject(value)) {\n      if (visiting.has(value)) throw reject('a circular reference', path)\n      visiting.add(value)\n      const out: Record<string, unknown> = {}\n      for (const [key, entry] of Object.entries(value)) {\n        if (entry === undefined) continue\n        Object.defineProperty(out, key, { value: clone(entry, `${path}.${key}`), enumerable: true, configurable: true, writable: true })\n      }\n      visiting.delete(value)\n      return out\n    }\n    throw reject(describeRejected(value), path)\n  }\n  return clone(root, '$') as Record<string, unknown>\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "mergeLayers",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function mergeLayers(under: unknown, over: unknown): unknown {\n  if (!isPlainObject(under) || !isPlainObject(over)) return over\n  const merged: Record<string, unknown> = { ...under }\n  for (const [key, value] of Object.entries(over)) {\n    Object.defineProperty(merged, key, {\n      value: Object.hasOwn(merged, key) ? mergeLayers(merged[key], value) : value,\n      enumerable: true, configurable: true, writable: true,\n    })\n  }\n  return merged\n}",
+          "params": [
+            {
+              "name": "under",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "over",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "unknown",
+          "body": "{\n  if (!isPlainObject(under) || !isPlainObject(over)) return over\n  const merged: Record<string, unknown> = { ...under }\n  for (const [key, value] of Object.entries(over)) {\n    Object.defineProperty(merged, key, {\n      value: Object.hasOwn(merged, key) ? mergeLayers(merged[key], value) : value,\n      enumerable: true, configurable: true, writable: true,\n    })\n  }\n  return merged\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "member",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function member(node: unknown, key: string, own = false): unknown {\n  if (!(isPlainObject(node) || Array.isArray(node)) || (own && !Object.hasOwn(node, key))) return undefined\n  const value: unknown = Reflect.get(node, key)\n  return value\n}",
+          "params": [
+            {
+              "name": "node",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "own",
+              "type": null,
+              "optional": false,
+              "variadic": false,
+              "default": "false"
+            }
+          ],
+          "returnType": "unknown",
+          "body": "{\n  if (!(isPlainObject(node) || Array.isArray(node)) || (own && !Object.hasOwn(node, key))) return undefined\n  const value: unknown = Reflect.get(node, key)\n  return value\n}",
+          "async": false
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const LEGACY_SECTION_ENTRIES: Record<string, string> = {\n  'ui-developer-tools': 'ui-settings',\n  'ui-onboarding': 'ui-settings-general',\n  /* v8 ignore next -- the base bundle composes one shell executor per platform */\n  shell: process.platform === 'win32' ? 'pwsh-sandbox' : 'bash-sandbox',\n}",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "LEGACY_SECTION_ENTRIES",
+              "type": "Record<string, string>",
+              "initializer": "{\n  'ui-developer-tools': 'ui-settings',\n  'ui-onboarding': 'ui-settings-general',\n  /* v8 ignore next -- the base bundle composes one shell executor per platform */\n  shell: process.platform === 'win32' ? 'pwsh-sandbox' : 'bash-sandbox',\n}",
+              "initializerKind": "ObjectLiteralExpression",
+              "callable": null,
+              "objectLiteral": [
+                {
+                  "kind": "PropertyAssignment",
+                  "name": "'ui-developer-tools'",
+                  "text": "'ui-developer-tools': 'ui-settings'",
+                  "initializer": "'ui-settings'",
+                  "initializerKind": "StringLiteral",
+                  "callable": null
+                },
+                {
+                  "kind": "PropertyAssignment",
+                  "name": "'ui-onboarding'",
+                  "text": "'ui-onboarding': 'ui-settings-general'",
+                  "initializer": "'ui-settings-general'",
+                  "initializerKind": "StringLiteral",
+                  "callable": null
+                },
+                {
+                  "kind": "PropertyAssignment",
+                  "name": "shell",
+                  "text": "shell: process.platform === 'win32' ? 'pwsh-sandbox' : 'bash-sandbox'",
+                  "initializer": "process.platform === 'win32' ? 'pwsh-sandbox' : 'bash-sandbox'",
+                  "initializerKind": "ConditionalExpression",
+                  "callable": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "inheritedConfig",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function inheritedConfig(runtime: Fiber['runtime'] & object, inherited: unknown): unknown {\n  try {\n    return resolveConfig(runtime, inherited)\n  } catch (_error) {\n    // The profile override supplies fields the inherited layers lack; the form shows their raw values as the base.\n    return inherited\n  }\n}",
+          "params": [
+            {
+              "name": "runtime",
+              "type": "Fiber['runtime'] & object",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "inherited",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "unknown",
+          "body": "{\n  try {\n    return resolveConfig(runtime, inherited)\n  } catch (_error) {\n    // The profile override supplies fields the inherited layers lack; the form shows their raw values as the base.\n    return inherited\n  }\n}",
+          "async": false
+        },
+        {
+          "kind": "ClassDeclaration",
+          "name": "SettingsForms",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export class SettingsForms extends Service {\n  static inject = ['configEditor', 'profileContext']\n  private revisions = new Map<string, { raw: string | undefined; revision: number; ns: SettingsNamespace; autoGenerate: boolean }>()\n  private closed = false\n  private scheduled = false\n  private readonly presentations = new Map<Fiber, { auto?: boolean }>()\n\n  constructor(private readonly ownerContext: Context) {\n    super(ownerContext, 'settings')\n    const ctx = ownerContext\n    ctx.effect(() => () => { this.closed = true })\n    ctx.on('app-boot/config-reload', () => { this.invalidate() })\n    void ctx[Context.root].loader.await().then(() => this.importLegacyDocument()).catch((error: unknown) => { ctx.logger.error(error) })\n  }\n\n  /** Move the sections of the removed `settings.yaml` into the active profile once the Loader has settled every entry.\n   * The document is renamed before the first write, so a partial import never repeats; a section the running\n   * composition rejects is logged and remains only in the renamed file. */\n  private async importLegacyDocument(): Promise<void> {\n    const profile = this.ownerContext.profileContext\n    const path = join(profile.home, 'settings.yaml')\n    if (!existsSync(path)) return\n    const imported = `${path}.imported`\n    await rename(path, imported)\n    const sections = parse(await readFile(imported, 'utf8')) as Record<string, object> | null\n    for (const [section, values] of Object.entries(sections ?? {})) {\n      const ns = LEGACY_SECTION_ENTRIES[section] ?? section\n      try {\n        await this.update(ns, values)\n      } catch (error) {\n        this.ownerContext.logger.warn('settings: section %s of %s was not imported into entry %s', section, imported, ns)\n        this.ownerContext.logger.warn(error)\n      }\n    }\n    this.ownerContext.logger.info('settings: imported %s into profile %s', imported, profile.name)\n  }\n\n  /** Register the calling plugin instance's page policy without changing its Config.\n   * @param presentation Automatic-page policy for this instance; `auto` defaults to true.\n   * @param owner Plugin instance the policy belongs to; defaults to the calling fiber.\n   * @returns Disposer; register it with the calling plugin's effects.\n   * @throws If this instance already has a registered policy.\n   */\n  configure(presentation: { auto?: boolean }, owner: Fiber = this.ctx.fiber): () => void {\n    const fiber = owner.ctx.fiber\n    if (this.presentations.has(fiber)) throw new Error('Settings presentation is already configured for this plugin instance')\n    const policy = { ...presentation }\n    this.presentations.set(fiber, policy)\n    this.invalidate()\n    return () => {\n      if (this.presentations.get(fiber) !== policy) return\n      this.presentations.delete(fiber)\n      this.invalidate()\n    }\n  }\n\n  private invalidate(): void {\n    if (this.scheduled || this.closed) return\n    this.scheduled = true\n    queueMicrotask(() => {\n      this.scheduled = false\n      if (this.closed || this.ownerContext.fiber.state !== FiberState.ACTIVE) return\n      try { this.describe() } catch (error) { this.ownerContext.logger.error(error) }\n    })\n  }\n\n  /** Whether the active profile accepts form edits. */\n  get writable(): boolean { return true }\n  /** Current profile patch shown by the native configuration editor. */\n  get documentPath(): string { return this.ownerContext.configEditor.documentPath }\n  /** Locate the profile patch for native editing.\n   * @returns The existing profile patch path.\n   */\n  prepareDocument(): Promise<string> { return Promise.resolve(this.documentPath) }\n\n  /** Read active plugin schemas and their live values.\n   * @param options Redaction required for remote callers.\n   * @returns Forms keyed by unique profile entry ids.\n   */\n  describe(options?: SettingsDescribeOptions): SettingsDescriptor[] {\n    const active = new Set<string>()\n    const descriptors = this.ownerContext.configEditor.configuration().flatMap(({ entry, inherited, override }) => {\n      const schema = this.schema(entry)\n      if (schema === undefined || entry.fiber === undefined\n        || entry.fiber.runtime === null || entry.fiber.state !== FiberState.ACTIVE) return []\n      const form = volatileForm(schema)\n      if (form === undefined) return []\n      active.add(entry.id)\n      const raw = JSON.stringify([entry.fiber.uid, schema.toJSON(), entry.options.config ?? {}])\n      const autoGenerate = this.presentations.get(entry.fiber.ctx.fiber)?.auto ?? true\n      const previous = this.revisions.get(entry.id)\n      const revision = previous === undefined ? 0 : previous.revision + Number(previous.raw !== raw)\n      this.revisions.set(entry.id, { raw, revision, ns: entry.options.id as SettingsNamespace, autoGenerate })\n      if (previous?.raw !== raw || previous.autoGenerate !== autoGenerate) {\n        this.ownerContext.emit('settings/document-updated', entry.options.id as SettingsNamespace, revision)\n      }\n      const value = projectForm(form, plainConfig(entry.fiber.effectiveConfig))\n      // Inherited layers omit profile fields, so only interpolate and validate them, without the running fiber's config hooks.\n      const resolved: unknown = interpolate(entry.fiber.ctx, inherited)\n      const base = projectForm(form, plainConfig(inheritedConfig(entry.fiber.runtime, resolved)))\n      const user = projectForm(form, override)\n      const redacted = redactSecrets(form as z<never>, value)\n      return [{\n        autoGenerate,\n        ns: entry.options.id as SettingsNamespace, schema: form.toJSON(), revision, applies: 'live' as const,\n        value: options?.redactSecrets ? redacted.value : value,\n        base: options?.redactSecrets ? redactSecrets(form as z<never>, base).value : base,\n        user: options?.redactSecrets ? redactSecrets(form as z<never>, user).value : user,\n        ...options?.redactSecrets ? { secrets: redacted.secrets } : {},\n      }]\n    })\n    for (const [id, previous] of this.revisions) {\n      if (active.has(id) || previous.raw === undefined) continue\n      const revision = previous.revision + 1\n      this.revisions.set(id, { ...previous, raw: undefined, revision })\n      this.ownerContext.emit('settings/document-updated', previous.ns, revision)\n    }\n    return descriptors\n  }\n\n  /** Merge editable fields into an entry's config.\n   * @param ns Profile entry id.\n   * @param patch Fields to merge.\n   * @param expectedRevision Revision returned by describe.\n   */\n  async update(ns: string, patch: object, expectedRevision?: number): Promise<void> {\n    const input = cloneJsonShaped(patch)\n    await this.write(ns, current => mergeLayers(current, input) as Record<string, unknown>, expectedRevision)\n  }\n\n  /** Reset all live fields, then set the supplied fields; ordinary config is preserved.\n   * @param ns Profile entry id.\n   * @param section Complete form values.\n   * @param expectedRevision Revision returned by describe.\n   */\n  async replace(ns: string, section: object, expectedRevision?: number): Promise<void> {\n    const input = cloneJsonShaped(section)\n    await this.write(ns, (_current, base) => mergeLayers(base, input) as Record<string, unknown>, expectedRevision)\n  }\n\n  /** Apply field edits without restating redacted secrets; unsetting an array index removes its element.\n   * @param ns Profile entry id.\n   * @param ops Ordered form edits.\n   * @param expectedRevision Revision returned by describe.\n   */\n  async mutate(ns: string, ops: readonly SettingsPathOp[], expectedRevision?: number): Promise<void> {\n    await this.write(ns, (current, base, schema) => ops.reduce((value, op) => {\n      if (op.op === 'set') return applyPathOp(value, op, schema)\n      const parent = op.path.slice(0, -1).reduce<unknown>((node, key) => member(node, key), value)\n      if (Array.isArray(parent)) return applyPathOp(value, op, schema)\n      const inherited = op.path.reduce<unknown>((node, key) => member(node, key, true), base)\n      return applyPathOp(value, inherited === undefined ? op : { op: 'set', path: op.path, value: inherited }, schema)\n    }, current), expectedRevision, ops.map(op => op.path))\n  }\n\n  private async write(\n    ns: string,\n    change: (current: Record<string, unknown>, base: Record<string, unknown>, schema: z) => Record<string, unknown>,\n    expected?: number, paths: readonly (readonly string[])[] = [],\n  ): Promise<void> {\n    const entry = this.ownerContext.configEditor.entries().find(row => row.options.id === ns)\n    const schema = entry === undefined ? undefined : this.schema(entry)\n    if (entry === undefined || schema === undefined) throw new Error(`No configurable plugin entry \"${ns}\"`)\n    const form = volatileForm(schema)\n    if (form === undefined) throw new Error(`Plugin entry \"${ns}\" has no volatile fields`)\n    for (const path of paths) {\n      if (path.length && !isVolatilePath(schema, path)) throw new Error(`Config field \"${path.join('.')}\" is not volatile`)\n    }\n    await this.ownerContext.configEditor.edit(entry, (raw, inherited) => {\n      const descriptor = this.describe().find(row => row.ns === ns)\n      if (descriptor === undefined) throw new Error(`Plugin entry \"${ns}\" is no longer configurable`)\n      if (expected !== undefined && descriptor.revision !== expected) {\n        throw new SettingsConflictError(ns as SettingsNamespace, expected, descriptor.revision)\n      }\n      const current = projectForm(form, raw) as Record<string, unknown>\n      const base = projectForm(form, inherited) as Record<string, unknown>\n      const next = cloneJsonShaped(change(current, base, schema))\n      const validatePaths = (value: Record<string, unknown>, node: z, path: string[] = []): void => {\n        for (const [key, child] of Object.entries(value)) {\n          const target = [...path, key]\n          if (isVolatilePath(schema, target)) continue\n          const fields = node.dict as Record<string, z>\n          const field = Object.hasOwn(fields, key) ? fields[key] : undefined\n          if (isPlainObject(child) && field !== undefined) validatePaths(child, field, target)\n          else throw new Error(`Config field \"${target.join('.')}\" is not volatile`)\n        }\n      }\n      validatePaths(next, form)\n      const strip = (value: Record<string, unknown>, node: z, path: string[] = []): Record<string, unknown> => {\n        if (isVolatilePath(schema, path)) return {}\n        const result = { ...value }\n        for (const [key, field] of Object.entries(node.dict as Record<string, z>)) {\n          const target = [...path, key]\n          if (isVolatilePath(schema, target)) Reflect.deleteProperty(result, key)\n          else if (isPlainObject(result[key])) result[key] = strip(result[key], field, target)\n        }\n        return result\n      }\n      return mergeLayers(strip(raw, form), next) as Record<string, unknown>\n    })\n    this.describe()\n  }\n\n  private schema(entry: Entry): z | undefined {\n    const schema = entry.fiber?.runtime?.Config\n    return schema !== undefined && 'toJSON' in schema ? schema as z : undefined\n  }\n}",
+          "heritage": [
+            "extends Service"
+          ],
+          "members": [
+            {
+              "kind": "PropertyDeclaration",
+              "name": "inject",
+              "modifiers": [
+                "StaticKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "initializer": "['configEditor', 'profileContext']",
+              "initializerKind": "ArrayLiteralExpression",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "revisions",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "initializer": "new Map<string, { raw: string | undefined; revision: number; ns: SettingsNamespace; autoGenerate: boolean }>()",
+              "initializerKind": "NewExpression",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "closed",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "initializer": "false",
+              "initializerKind": "FalseKeyword",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "scheduled",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "initializer": "false",
+              "initializerKind": "FalseKeyword",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "presentations",
+              "modifiers": [
+                "PrivateKeyword",
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": true,
+              "initializer": "new Map<Fiber, { auto?: boolean }>()",
+              "initializerKind": "NewExpression",
+              "callable": null
+            },
+            {
+              "kind": "Constructor",
+              "name": null,
+              "modifiers": [],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "ownerContext",
+                  "type": "Context",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": null,
+              "body": "{\n    super(ownerContext, 'settings')\n    const ctx = ownerContext\n    ctx.effect(() => () => { this.closed = true })\n    ctx.on('app-boot/config-reload', () => { this.invalidate() })\n    void ctx[Context.root].loader.await().then(() => this.importLegacyDocument()).catch((error: unknown) => { ctx.logger.error(error) })\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "importLegacyDocument",
+              "modifiers": [
+                "PrivateKeyword",
+                "AsyncKeyword"
+              ],
+              "decorators": [],
+              "type": "Promise<void>",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "Promise<void>",
+              "body": "{\n    const profile = this.ownerContext.profileContext\n    const path = join(profile.home, 'settings.yaml')\n    if (!existsSync(path)) return\n    const imported = `${path}.imported`\n    await rename(path, imported)\n    const sections = parse(await readFile(imported, 'utf8')) as Record<string, object> | null\n    for (const [section, values] of Object.entries(sections ?? {})) {\n      const ns = LEGACY_SECTION_ENTRIES[section] ?? section\n      try {\n        await this.update(ns, values)\n      } catch (error) {\n        this.ownerContext.logger.warn('settings: section %s of %s was not imported into entry %s', section, imported, ns)\n        this.ownerContext.logger.warn(error)\n      }\n    }\n    this.ownerContext.logger.info('settings: imported %s into profile %s', imported, profile.name)\n  }",
+              "async": true,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "configure",
+              "modifiers": [],
+              "decorators": [],
+              "type": "() => void",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "presentation",
+                  "type": "{ auto?: boolean }",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "owner",
+                  "type": "Fiber",
+                  "optional": false,
+                  "variadic": false,
+                  "default": "this.ctx.fiber"
+                }
+              ],
+              "returnType": "() => void",
+              "body": "{\n    const fiber = owner.ctx.fiber\n    if (this.presentations.has(fiber)) throw new Error('Settings presentation is already configured for this plugin instance')\n    const policy = { ...presentation }\n    this.presentations.set(fiber, policy)\n    this.invalidate()\n    return () => {\n      if (this.presentations.get(fiber) !== policy) return\n      this.presentations.delete(fiber)\n      this.invalidate()\n    }\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "invalidate",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": "void",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "void",
+              "body": "{\n    if (this.scheduled || this.closed) return\n    this.scheduled = true\n    queueMicrotask(() => {\n      this.scheduled = false\n      if (this.closed || this.ownerContext.fiber.state !== FiberState.ACTIVE) return\n      try { this.describe() } catch (error) { this.ownerContext.logger.error(error) }\n    })\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "GetAccessor",
+              "name": "writable",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "boolean",
+              "body": "{ return true }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "GetAccessor",
+              "name": "documentPath",
+              "modifiers": [],
+              "decorators": [],
+              "type": "string",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "string",
+              "body": "{ return this.ownerContext.configEditor.documentPath }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "prepareDocument",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Promise<string>",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "Promise<string>",
+              "body": "{ return Promise.resolve(this.documentPath) }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "describe",
+              "modifiers": [],
+              "decorators": [],
+              "type": "SettingsDescriptor[]",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "options",
+                  "type": "SettingsDescribeOptions",
+                  "optional": true,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "SettingsDescriptor[]",
+              "body": "{\n    const active = new Set<string>()\n    const descriptors = this.ownerContext.configEditor.configuration().flatMap(({ entry, inherited, override }) => {\n      const schema = this.schema(entry)\n      if (schema === undefined || entry.fiber === undefined\n        || entry.fiber.runtime === null || entry.fiber.state !== FiberState.ACTIVE) return []\n      const form = volatileForm(schema)\n      if (form === undefined) return []\n      active.add(entry.id)\n      const raw = JSON.stringify([entry.fiber.uid, schema.toJSON(), entry.options.config ?? {}])\n      const autoGenerate = this.presentations.get(entry.fiber.ctx.fiber)?.auto ?? true\n      const previous = this.revisions.get(entry.id)\n      const revision = previous === undefined ? 0 : previous.revision + Number(previous.raw !== raw)\n      this.revisions.set(entry.id, { raw, revision, ns: entry.options.id as SettingsNamespace, autoGenerate })\n      if (previous?.raw !== raw || previous.autoGenerate !== autoGenerate) {\n        this.ownerContext.emit('settings/document-updated', entry.options.id as SettingsNamespace, revision)\n      }\n      const value = projectForm(form, plainConfig(entry.fiber.effectiveConfig))\n      // Inherited layers omit profile fields, so only interpolate and validate them, without the running fiber's config hooks.\n      const resolved: unknown = interpolate(entry.fiber.ctx, inherited)\n      const base = projectForm(form, plainConfig(inheritedConfig(entry.fiber.runtime, resolved)))\n      const user = projectForm(form, override)\n      const redacted = redactSecrets(form as z<never>, value)\n      return [{\n        autoGenerate,\n        ns: entry.options.id as SettingsNamespace, schema: form.toJSON(), revision, applies: 'live' as const,\n        value: options?.redactSecrets ? redacted.value : value,\n        base: options?.redactSecrets ? redactSecrets(form as z<never>, base).value : base,\n        user: options?.redactSecrets ? redactSecrets(form as z<never>, user).value : user,\n        ...options?.redactSecrets ? { secrets: redacted.secrets } : {},\n      }]\n    })\n    for (const [id, previous] of this.revisions) {\n      if (active.has(id) || previous.raw === undefined) continue\n      const revision = previous.revision + 1\n      this.revisions.set(id, { ...previous, raw: undefined, revision })\n      this.ownerContext.emit('settings/document-updated', previous.ns, revision)\n    }\n    return descriptors\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "update",
+              "modifiers": [
+                "AsyncKeyword"
+              ],
+              "decorators": [],
+              "type": "Promise<void>",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "ns",
+                  "type": "string",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "patch",
+                  "type": "object",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "expectedRevision",
+                  "type": "number",
+                  "optional": true,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "Promise<void>",
+              "body": "{\n    const input = cloneJsonShaped(patch)\n    await this.write(ns, current => mergeLayers(current, input) as Record<string, unknown>, expectedRevision)\n  }",
+              "async": true,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "replace",
+              "modifiers": [
+                "AsyncKeyword"
+              ],
+              "decorators": [],
+              "type": "Promise<void>",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "ns",
+                  "type": "string",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "section",
+                  "type": "object",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "expectedRevision",
+                  "type": "number",
+                  "optional": true,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "Promise<void>",
+              "body": "{\n    const input = cloneJsonShaped(section)\n    await this.write(ns, (_current, base) => mergeLayers(base, input) as Record<string, unknown>, expectedRevision)\n  }",
+              "async": true,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "mutate",
+              "modifiers": [
+                "AsyncKeyword"
+              ],
+              "decorators": [],
+              "type": "Promise<void>",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "ns",
+                  "type": "string",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "ops",
+                  "type": "readonly SettingsPathOp[]",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "expectedRevision",
+                  "type": "number",
+                  "optional": true,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "Promise<void>",
+              "body": "{\n    await this.write(ns, (current, base, schema) => ops.reduce((value, op) => {\n      if (op.op === 'set') return applyPathOp(value, op, schema)\n      const parent = op.path.slice(0, -1).reduce<unknown>((node, key) => member(node, key), value)\n      if (Array.isArray(parent)) return applyPathOp(value, op, schema)\n      const inherited = op.path.reduce<unknown>((node, key) => member(node, key, true), base)\n      return applyPathOp(value, inherited === undefined ? op : { op: 'set', path: op.path, value: inherited }, schema)\n    }, current), expectedRevision, ops.map(op => op.path))\n  }",
+              "async": true,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "write",
+              "modifiers": [
+                "PrivateKeyword",
+                "AsyncKeyword"
+              ],
+              "decorators": [],
+              "type": "Promise<void>",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "ns",
+                  "type": "string",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "change",
+                  "type": "(current: Record<string, unknown>, base: Record<string, unknown>, schema: z) => Record<string, unknown>",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "expected",
+                  "type": "number",
+                  "optional": true,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "paths",
+                  "type": "readonly (readonly string[])[]",
+                  "optional": false,
+                  "variadic": false,
+                  "default": "[]"
+                }
+              ],
+              "returnType": "Promise<void>",
+              "body": "{\n    const entry = this.ownerContext.configEditor.entries().find(row => row.options.id === ns)\n    const schema = entry === undefined ? undefined : this.schema(entry)\n    if (entry === undefined || schema === undefined) throw new Error(`No configurable plugin entry \"${ns}\"`)\n    const form = volatileForm(schema)\n    if (form === undefined) throw new Error(`Plugin entry \"${ns}\" has no volatile fields`)\n    for (const path of paths) {\n      if (path.length && !isVolatilePath(schema, path)) throw new Error(`Config field \"${path.join('.')}\" is not volatile`)\n    }\n    await this.ownerContext.configEditor.edit(entry, (raw, inherited) => {\n      const descriptor = this.describe().find(row => row.ns === ns)\n      if (descriptor === undefined) throw new Error(`Plugin entry \"${ns}\" is no longer configurable`)\n      if (expected !== undefined && descriptor.revision !== expected) {\n        throw new SettingsConflictError(ns as SettingsNamespace, expected, descriptor.revision)\n      }\n      const current = projectForm(form, raw) as Record<string, unknown>\n      const base = projectForm(form, inherited) as Record<string, unknown>\n      const next = cloneJsonShaped(change(current, base, schema))\n      const validatePaths = (value: Record<string, unknown>, node: z, path: string[] = []): void => {\n        for (const [key, child] of Object.entries(value)) {\n          const target = [...path, key]\n          if (isVolatilePath(schema, target)) continue\n          const fields = node.dict as Record<string, z>\n          const field = Object.hasOwn(fields, key) ? fields[key] : undefined\n          if (isPlainObject(child) && field !== undefined) validatePaths(child, field, target)\n          else throw new Error(`Config field \"${target.join('.')}\" is not volatile`)\n        }\n      }\n      validatePaths(next, form)\n      const strip = (value: Record<string, unknown>, node: z, path: string[] = []): Record<string, unknown> => {\n        if (isVolatilePath(schema, path)) return {}\n        const result = { ...value }\n        for (const [key, field] of Object.entries(node.dict as Record<string, z>)) {\n          const target = [...path, key]\n          if (isVolatilePath(schema, target)) Reflect.deleteProperty(result, key)\n          else if (isPlainObject(result[key])) result[key] = strip(result[key], field, target)\n        }\n        return result\n      }\n      return mergeLayers(strip(raw, form), next) as Record<string, unknown>\n    })\n    this.describe()\n  }",
+              "async": true,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "schema",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": "z | undefined",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "entry",
+                  "type": "Entry",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "z | undefined",
+              "body": "{\n    const schema = entry.fiber?.runtime?.Config\n    return schema !== undefined && 'toJSON' in schema ? schema as z : undefined\n  }",
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        },
+        {
+          "kind": "ExportAssignment",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export default SettingsForms",
+          "expression": "SettingsForms"
+        }
+      ],
+      "jsxRoots": []
+    },
+    {
+      "path": "packages/settings/settings/src/redact.ts",
+      "bytes": 4482,
+      "lines": 117,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "@deepseek-ai/schemastery",
+          "clause": {
+            "default": "z",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        }
+      ],
+      "exports": [
+        "RedactedSecret",
+        "RedactedValue",
+        "redactSecrets"
+      ],
+      "exportDetails": [
+        {
+          "name": "RedactedSecret",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "RedactedValue",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "redactSecrets",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "SchemaNode",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "interface SchemaNode {\n  type?: string\n  meta?: { role?: unknown }\n  /** `object` properties, keyed by property name. */\n  dict?: Record<string, SchemaNode>\n  /** `dict`/`array` element schema. */\n  inner?: SchemaNode\n  list?: SchemaNode[]\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "type",
+              "modifiers": [],
+              "decorators": [],
+              "type": "string",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "meta",
+              "modifiers": [],
+              "decorators": [],
+              "type": "{ role?: unknown }",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "dict",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Record<string, SchemaNode>",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "inner",
+              "modifiers": [],
+              "decorators": [],
+              "type": "SchemaNode",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "list",
+              "modifiers": [],
+              "decorators": [],
+              "type": "SchemaNode[]",
+              "optional": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "RedactedSecret",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface RedactedSecret {\n  /** Path from the section root to the removed field (concrete dict keys and array indexes included). */\n  path: string[]\n  /** Whether the field held a value before redaction. */\n  set: boolean\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "path",
+              "modifiers": [],
+              "decorators": [],
+              "type": "string[]",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "set",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "RedactedValue",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface RedactedValue {\n  /** Detached copy of the input with secret fields absent. */\n  value: unknown\n  /**\n   * Every reachable secret position: object properties always (even unset, so\n   * a form knows the slot exists), dict entries and array items only where the\n   * value has them.\n   */\n  secrets: RedactedSecret[]\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "value",
+              "modifiers": [],
+              "decorators": [],
+              "type": "unknown",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "secrets",
+              "modifiers": [],
+              "decorators": [],
+              "type": "RedactedSecret[]",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "isRecord",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function isRecord(value: unknown): value is Record<string, unknown> {\n  return typeof value === 'object' && value !== null && !Array.isArray(value)\n}",
+          "params": [
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "value is Record<string, unknown>",
+          "body": "{\n  return typeof value === 'object' && value !== null && !Array.isArray(value)\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "walk",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function walk(node: SchemaNode | undefined, value: unknown, path: string[], secrets: RedactedSecret[]): unknown {\n  if (node === undefined) return value\n  if (node.meta?.role === 'secret') {\n    secrets.push({ path, set: value !== undefined })\n    return undefined\n  }\n  switch (node.type) {\n    case 'object': {\n      const properties = node.dict ?? {}\n      const source = isRecord(value) ? value : undefined\n      const rebuilt: Record<string, unknown> = {}\n      if (source !== undefined) {\n        for (const [key, entry] of Object.entries(source)) {\n          if (key in properties) continue\n          rebuilt[key] = entry\n        }\n      }\n      for (const [key, child] of Object.entries(properties)) {\n        const stripped = walk(child, source?.[key], [...path, key], secrets)\n        if (stripped !== undefined) rebuilt[key] = stripped\n      }\n      return source === undefined && Object.keys(rebuilt).length === 0 ? value : rebuilt\n    }\n    case 'dict': {\n      if (!isRecord(value)) return value\n      const rebuilt: Record<string, unknown> = {}\n      for (const [key, entry] of Object.entries(value)) {\n        const stripped = walk(node.inner, entry, [...path, key], secrets)\n        if (stripped !== undefined) rebuilt[key] = stripped\n      }\n      return rebuilt\n    }\n    case 'array': {\n      if (!Array.isArray(value)) return value\n      return value.map((entry, index) => walk(node.inner, entry, [...path, String(index)], secrets))\n    }\n    case 'union':\n    case 'intersect':\n      return (node.list ?? []).reduce((current, child) => walk(child, current, path, secrets), value)\n    case 'transform':\n      return walk(node.inner, value, path, secrets)\n    default:\n      return value\n  }\n}",
+          "params": [
+            {
+              "name": "node",
+              "type": "SchemaNode | undefined",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "path",
+              "type": "string[]",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "secrets",
+              "type": "RedactedSecret[]",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "unknown",
+          "body": "{\n  if (node === undefined) return value\n  if (node.meta?.role === 'secret') {\n    secrets.push({ path, set: value !== undefined })\n    return undefined\n  }\n  switch (node.type) {\n    case 'object': {\n      const properties = node.dict ?? {}\n      const source = isRecord(value) ? value : undefined\n      const rebuilt: Record<string, unknown> = {}\n      if (source !== undefined) {\n        for (const [key, entry] of Object.entries(source)) {\n          if (key in properties) continue\n          rebuilt[key] = entry\n        }\n      }\n      for (const [key, child] of Object.entries(properties)) {\n        const stripped = walk(child, source?.[key], [...path, key], secrets)\n        if (stripped !== undefined) rebuilt[key] = stripped\n      }\n      return source === undefined && Object.keys(rebuilt).length === 0 ? value : rebuilt\n    }\n    case 'dict': {\n      if (!isRecord(value)) return value\n      const rebuilt: Record<string, unknown> = {}\n      for (const [key, entry] of Object.entries(value)) {\n        const stripped = walk(node.inner, entry, [...path, key], secrets)\n        if (stripped !== undefined) rebuilt[key] = stripped\n      }\n      return rebuilt\n    }\n    case 'array': {\n      if (!Array.isArray(value)) return value\n      return value.map((entry, index) => walk(node.inner, entry, [...path, String(index)], secrets))\n    }\n    case 'union':\n    case 'intersect':\n      return (node.list ?? []).reduce((current, child) => walk(child, current, path, secrets), value)\n    case 'transform':\n      return walk(node.inner, value, path, secrets)\n    default:\n      return value\n  }\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "redactSecrets",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function redactSecrets(schema: z<never>, value: unknown): RedactedValue {\n  const secrets: RedactedSecret[] = []\n  const stripped = walk(schema, value, [], secrets)\n  const positions = new Map<string, RedactedSecret>()\n  for (const secret of secrets) {\n    const key = JSON.stringify(secret.path)\n    const previous = positions.get(key)\n    positions.set(key, { ...secret, set: secret.set || previous?.set === true })\n  }\n  return { value: stripped, secrets: [...positions.values()] }\n}",
+          "params": [
+            {
+              "name": "schema",
+              "type": "z<never>",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "RedactedValue",
+          "body": "{\n  const secrets: RedactedSecret[] = []\n  const stripped = walk(schema, value, [], secrets)\n  const positions = new Map<string, RedactedSecret>()\n  for (const secret of secrets) {\n    const key = JSON.stringify(secret.path)\n    const previous = positions.get(key)\n    positions.set(key, { ...secret, set: secret.set || previous?.set === true })\n  }\n  return { value: stripped, secrets: [...positions.values()] }\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": []
+    },
+    {
+      "path": "packages/settings/settings/src/schema.ts",
+      "bytes": 3335,
+      "lines": 80,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "./redact.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "redactSecrets",
+                "local": "redactSecrets"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/schemastery",
+          "clause": {
+            "default": "z",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/cosmokit",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "isVolatile",
+                "local": "isVolatile"
+              }
+            ]
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "plainConfig",
+        "volatileForm",
+        "projectForm",
+        "isVolatilePath"
+      ],
+      "exportDetails": [
+        {
+          "name": "plainConfig",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "volatileForm",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "projectForm",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "isVolatilePath",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "FunctionDeclaration",
+          "name": "plainConfig",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function plainConfig(value: unknown): unknown {\n  if (isVolatile(value)) return plainConfig(value.get())\n  if (Array.isArray(value)) return value.map(plainConfig)\n  if (value !== null && typeof value === 'object') {\n    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, plainConfig(child)]))\n  }\n  return value\n}",
+          "params": [
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "unknown",
+          "body": "{\n  if (isVolatile(value)) return plainConfig(value.get())\n  if (Array.isArray(value)) return value.map(plainConfig)\n  if (value !== null && typeof value === 'object') {\n    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, plainConfig(child)]))\n  }\n  return value\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "plainSchema",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function plainSchema(schema: z): z {\n  const result = new z(schema.toJSON())\n  const walk = (node: z): void => {\n    delete node.meta.volatile\n    if (node.meta.role === 'secret') { delete node.meta.default; delete node.meta.required }\n    else if (node.meta.default !== undefined) node.meta.default = redactSecrets(node as z<never>, node.meta.default).value\n    for (const child of Object.values(node.dict ?? {})) walk(child)\n    if (node.inner) walk(node.inner)\n    for (const child of node.list ?? []) walk(child)\n  }\n  walk(result)\n  return result\n}",
+          "params": [
+            {
+              "name": "schema",
+              "type": "z",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "z",
+          "body": "{\n  const result = new z(schema.toJSON())\n  const walk = (node: z): void => {\n    delete node.meta.volatile\n    if (node.meta.role === 'secret') { delete node.meta.default; delete node.meta.required }\n    else if (node.meta.default !== undefined) node.meta.default = redactSecrets(node as z<never>, node.meta.default).value\n    for (const child of Object.values(node.dict ?? {})) walk(child)\n    if (node.inner) walk(node.inner)\n    for (const child of node.list ?? []) walk(child)\n  }\n  walk(result)\n  return result\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "volatileForm",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function volatileForm(schema: z): z | undefined {\n  if (schema.meta.volatile) return plainSchema(schema)\n  if (schema.type === 'object') {\n    const dict = Object.fromEntries(Object.entries(schema.dict ?? {}).flatMap(([key, child]) => {\n      const field = volatileForm(child)\n      return field === undefined ? [] : [[key, field]]\n    }))\n    return Object.keys(dict).length === 0 ? undefined : z.object(dict)\n  }\n  return undefined\n}",
+          "params": [
+            {
+              "name": "schema",
+              "type": "z",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "z | undefined",
+          "body": "{\n  if (schema.meta.volatile) return plainSchema(schema)\n  if (schema.type === 'object') {\n    const dict = Object.fromEntries(Object.entries(schema.dict ?? {}).flatMap(([key, child]) => {\n      const field = volatileForm(child)\n      return field === undefined ? [] : [[key, field]]\n    }))\n    return Object.keys(dict).length === 0 ? undefined : z.object(dict)\n  }\n  return undefined\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "isExpression",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function isExpression(value: object): boolean {\n  return Object.keys(value).length === 1 && typeof Reflect.get(value, '__jsExpr') === 'string'\n}",
+          "params": [
+            {
+              "name": "value",
+              "type": "object",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "boolean",
+          "body": "{\n  return Object.keys(value).length === 1 && typeof Reflect.get(value, '__jsExpr') === 'string'\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "projectForm",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function projectForm(schema: z, value: unknown): unknown {\n  if (schema.type === 'object' && value !== null && typeof value === 'object' && !isExpression(value)) {\n    return Object.fromEntries(Object.entries(schema.dict ?? {}).flatMap(([key, child]) => {\n      const field: unknown = Reflect.get(value, key)\n      return field === undefined ? [] : [[key, projectForm(child, field)]]\n    }))\n  }\n  return value\n}",
+          "params": [
+            {
+              "name": "schema",
+              "type": "z",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "unknown",
+          "body": "{\n  if (schema.type === 'object' && value !== null && typeof value === 'object' && !isExpression(value)) {\n    return Object.fromEntries(Object.entries(schema.dict ?? {}).flatMap(([key, child]) => {\n      const field: unknown = Reflect.get(value, key)\n      return field === undefined ? [] : [[key, projectForm(child, field)]]\n    }))\n  }\n  return value\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "isVolatilePath",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function isVolatilePath(schema: z, path: readonly string[]): boolean {\n  if (schema.meta.volatile) return true\n  const [key, ...rest] = path\n  const child = key === undefined ? undefined : schema.dict?.[key]\n  return child !== undefined && isVolatilePath(child, rest)\n}",
+          "params": [
+            {
+              "name": "schema",
+              "type": "z",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "path",
+              "type": "readonly string[]",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "boolean",
+          "body": "{\n  if (schema.meta.volatile) return true\n  const [key, ...rest] = path\n  const child = key === undefined ? undefined : schema.dict?.[key]\n  return child !== undefined && isVolatilePath(child, rest)\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": []
+    },
+    {
+      "path": "packages/settings/settings/src/types.ts",
+      "bytes": 3065,
+      "lines": 78,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "@deepseek-ai/dsh-brand",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Branded",
+                "local": "Branded"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-util-values",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "JsonValue",
+                "local": "JsonValue"
+              }
+            ]
+          },
+          "typeOnly": true
+        }
+      ],
+      "exports": [
+        "SettingsNamespace",
+        "SettingsSecretView",
+        "SettingsNamespaceView",
+        "SettingsPathOpView",
+        "SettingsDescribeValue"
+      ],
+      "exportDetails": [
+        {
+          "name": "SettingsNamespace",
+          "kind": "TypeAliasDeclaration",
+          "default": false
+        },
+        {
+          "name": "SettingsSecretView",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "SettingsNamespaceView",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "SettingsPathOpView",
+          "kind": "TypeAliasDeclaration",
+          "default": false
+        },
+        {
+          "name": "SettingsDescribeValue",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "SettingsNamespace",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type SettingsNamespace = Branded<'SettingsNamespace'>",
+          "aliasType": "Branded<'SettingsNamespace'>"
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "SettingsSecretView",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface SettingsSecretView {\n  /** Path from the section root to the removed field. */\n  path: string[]\n  /** Whether the slot currently holds a value; the value itself never rides. */\n  set: boolean\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "path",
+              "modifiers": [],
+              "decorators": [],
+              "type": "string[]",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "set",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "SettingsNamespaceView",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface SettingsNamespaceView {\n  /** Generate a page if no custom page is registered for this instance. */\n  autoGenerate: boolean\n  /** Namespace key (`llm-deepseek`, `llm-pi-ai`, …). */\n  ns: string\n  /** Serialized schemastery schema envelope (`schema.toJSON()`); rehydrate with `new Schema(json)`. */\n  schema: JsonValue\n  /** Redacted resolved value (schema defaults → composition base → user layer). */\n  value: JsonValue\n  /** Redacted composition base layer, with defaults resolved. */\n  base?: JsonValue\n  /** Redacted raw user section, when one exists; a field's presence here marks it user-overridden. */\n  user?: JsonValue\n  /** When the owner applies changes. */\n  applies: 'live'\n  /** Every schema-declared secret slot with its configured state. */\n  secrets: SettingsSecretView[]\n  /**\n   * Monotonic revision of the raw entry configuration this view was read at. Send it\n   * back as `expectedRevision` on a write so a stale editor is refused rather\n   * than silently overwriting a concurrent change.\n   */\n  revision: number\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "autoGenerate",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "ns",
+              "modifiers": [],
+              "decorators": [],
+              "type": "string",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "schema",
+              "modifiers": [],
+              "decorators": [],
+              "type": "JsonValue",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "value",
+              "modifiers": [],
+              "decorators": [],
+              "type": "JsonValue",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "base",
+              "modifiers": [],
+              "decorators": [],
+              "type": "JsonValue",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "user",
+              "modifiers": [],
+              "decorators": [],
+              "type": "JsonValue",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "applies",
+              "modifiers": [],
+              "decorators": [],
+              "type": "'live'",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "secrets",
+              "modifiers": [],
+              "decorators": [],
+              "type": "SettingsSecretView[]",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "revision",
+              "modifiers": [],
+              "decorators": [],
+              "type": "number",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "SettingsPathOpView",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type SettingsPathOpView =\n  | { op: 'set'; path: string[]; value: JsonValue }\n  | { op: 'unset'; path: string[] }",
+          "aliasType": "| { op: 'set'; path: string[]; value: JsonValue }\n  | { op: 'unset'; path: string[] }"
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "SettingsDescribeValue",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface SettingsDescribeValue {\n  /** Whether the profile accepts writes; `false` disables every write control. */\n  writable: boolean\n  /** Whether the configuration editor owns a local document, without exposing its Host path. */\n  hasDocument: boolean\n  /** One view per profile plugin entry. */\n  namespaces: SettingsNamespaceView[]\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "writable",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "hasDocument",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "namespaces",
+              "modifiers": [],
+              "decorators": [],
+              "type": "SettingsNamespaceView[]",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "ModuleDeclaration",
+          "name": "'@deepseek-ai/cordis'",
+          "exported": false,
+          "modifiers": [
+            "DeclareKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "declare module '@deepseek-ai/cordis' {\n  interface Events {\n    /**\n     * One profile entry's form values, availability, or page policy changed.\n     * Form clients re-read its schema, resolved values, and revision.\n     * @param ns Profile entry id.\n     * @param revision The entry's new revision.\n     * @mode emit\n     */\n    'settings/document-updated'(ns: SettingsNamespace, revision: number): void\n  }\n}",
+          "moduleBody": "{\n  interface Events {\n    /**\n     * One profile entry's form values, availability, or page policy changed.\n     * Form clients re-read its schema, resolved values, and revision.\n     * @param ns Profile entry id.\n     * @param revision The entry's new revision.\n     * @mode emit\n     */\n    'settings/document-updated'(ns: SettingsNamespace, revision: number): void\n  }\n}"
+        }
+      ],
+      "jsxRoots": []
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "u023a": {
+    "total": 24,
+    "byKind": {
+      "function-type-erasure": 4,
+      "literal-union-erasure": 3,
+      "unrepresented-type": 8,
+      "advanced-type-erasure": 2,
+      "variadic-parameter-erasure": 2,
+      "union-erasure": 5
+    }
+  },
+  "u036b": {
+    "total": 12,
+    "byKind": {
+      "intersection-erasure": 1,
+      "variadic-parameter-erasure": 1,
+      "branded-type-erasure": 2,
+      "literal-union-erasure": 2,
+      "function-type-erasure": 3,
+      "advanced-type-erasure": 3
+    }
+  },
+  "u041a": {
+    "total": 23,
+    "byKind": {
+      "advanced-type-erasure": 4,
+      "intersection-erasure": 2,
+      "union-erasure": 3,
+      "unrepresented-type": 3,
+      "function-type-erasure": 10,
+      "branded-type-erasure": 1
+    }
+  },
+  "u087b": {
+    "total": 54,
+    "byKind": {
+      "function-type-erasure": 29,
+      "advanced-type-erasure": 6,
+      "union-erasure": 8,
+      "literal-union-erasure": 7,
+      "unrepresented-type": 4
+    }
+  },
+  "u114b": {
+    "total": 26,
+    "byKind": {
+      "advanced-type-erasure": 4,
+      "intersection-erasure": 2,
+      "unrepresented-type": 8,
+      "function-type-erasure": 6,
+      "destructured-parameter-erasure": 2,
+      "literal-union-erasure": 1,
+      "union-erasure": 2,
+      "branded-type-erasure": 1
+    }
+  },
+  "u115a": {
+    "total": 39,
+    "byKind": {
+      "function-type-erasure": 7,
+      "unrepresented-type": 15,
+      "destructured-parameter-erasure": 6,
+      "advanced-type-erasure": 3,
+      "literal-union-erasure": 3,
+      "intersection-erasure": 2,
+      "union-erasure": 3
+    }
+  }
+}

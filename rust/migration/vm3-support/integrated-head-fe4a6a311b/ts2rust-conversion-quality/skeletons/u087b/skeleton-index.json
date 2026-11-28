@@ -1,0 +1,206 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/llm/llm-deepseek/src/listing-cache.ts",
+      "lines": 206,
+      "bytes": 8734,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/listing-config.ts",
+      "lines": 65,
+      "bytes": 2963,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/listing.ts",
+      "lines": 270,
+      "bytes": 13055,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/messages-api.ts",
+      "lines": 18,
+      "bytes": 808,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/model-info.ts",
+      "lines": 104,
+      "bytes": 3824,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/models.ts",
+      "lines": 24,
+      "bytes": 840,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/replay.ts",
+      "lines": 65,
+      "bytes": 3633,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+      "lines": 60,
+      "bytes": 2660,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/request-files.ts",
+      "lines": 180,
+      "bytes": 7569,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/request-pricing.ts",
+      "lines": 112,
+      "bytes": 5656,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/serialize.ts",
+      "lines": 170,
+      "bytes": 9781,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/sse.ts",
+      "lines": 29,
+      "bytes": 1403,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/translate.ts",
+      "lines": 181,
+      "bytes": 8939,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/transport.ts",
+      "lines": 56,
+      "bytes": 3430,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/types.ts",
+      "lines": 158,
+      "bytes": 8289,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/upload-index.ts",
+      "lines": 226,
+      "bytes": 9220,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/llm/llm-deepseek/src/wire-types.ts",
+      "lines": 42,
+      "bytes": 1613,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "ListingCacheDependencies",
+    "ListingView",
+    "ModelListingConfig",
+    "ModelListingOptions",
+    "ListingTiming",
+    "ListingSettings",
+    "ListedFacts",
+    "ListingEntry",
+    "ModelListing",
+    "ReplayBlock",
+    "ImageWireLocation",
+    "UsedRequestFile",
+    "Block",
+    "DeepSeekCatalogModel",
+    "DeepSeekConnectionOptions",
+    "DeepSeekRequestAuth",
+    "DeepSeekAdapterOptions",
+    "RequestDefaults",
+    "DeepSeekUploadRecord",
+    "StoredIndex",
+    "UploadIndexCommit"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "ClientRequirement",
+    "ListedBadge",
+    "ListedCapabilities",
+    "Fields",
+    "WireInput",
+    "WireBlock",
+    "WireMessage",
+    "WireRequest"
+  ],
+  "classes": [
+    "ModelListingCache",
+    "FileResolutionFailure",
+    "RequestFiles",
+    "InvalidUploadIndexError",
+    "DeepSeekUploadIndex"
+  ],
+  "functions": [
+    "abandonable",
+    "resolveListingTiming",
+    "modelListingURL",
+    "fieldsOf",
+    "knownModalities",
+    "capacity",
+    "requirementOf",
+    "badgeText",
+    "localizedBadgeText",
+    "optionalFields",
+    "badgeOf",
+    "capabilitiesOf",
+    "parseModelListing",
+    "requestModelListing",
+    "messagesApiRoot",
+    "catalogModelInfo",
+    "modelInfo",
+    "object",
+    "replayState",
+    "readReplay",
+    "validateReplay",
+    "prepareRequestExtensions",
+    "providerRejectedNormalizedImage",
+    "providerRejectedFileId",
+    "detailNamesFileId",
+    "staleMappings",
+    "normalizedImageFacts",
+    "normalizedImageDiagnostic",
+    "resolveRequestImageTargetBytes",
+    "resolveRequestImageTarget",
+    "textOnlyPrice",
+    "deepSeekImageRequestPricing",
+    "unsupported",
+    "toolInput",
+    "assistant",
+    "serialize",
+    "parseSse",
+    "string",
+    "malformed",
+    "indexOf",
+    "updateUsage",
+    "startBlock",
+    "deltaChunk",
+    "refusal",
+    "stopReason",
+    "translate",
+    "providerErrorDetail",
+    "retryAfterMs",
+    "providerError",
+    "deepSeekFileScope",
+    "absent",
+    "parseRecord",
+    "parseIndex",
+    "reusable"
+  ],
+  "jsxRoots": 0,
+  "typeConversionNotes": 54
+}

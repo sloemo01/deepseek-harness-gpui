@@ -1,0 +1,74 @@
+defectId,side,path,lines,claim
+SMP-001,evidence,see defect evidence,,"rust/apps/dsh-gpui/src/main.rs:3281 requests settings_shell::copy(locale, ""version.label"")."
+SMP-001,evidence,see defect evidence,,"rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:45-47 turns a missing key into expect(""owned settings shell copy"")."
+SMP-001,evidence,see defect evidence,,rust/crates/client/ui-settings-general/src/units/u158a/locales.rs:5-70 defines 65 keys; version.label is absent while general.currentVersion is present.
+SMP-001,evidence,see defect evidence,,"The dead u158a fallback renderer repeats the same invalid keys at rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:489,566,587."
+SMP-001,evidence,see defect evidence,,Oracle renders Current version through general.currentVersion in packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx:10-13.
+SMP-002,evidence,see defect evidence,,Oracle registers AccountMenu into settings.launcher at packages/client/ui-settings-account/src/client/index.ts:315-317 and registers Account section conditionally at lines 322-338.
+SMP-002,evidence,see defect evidence,,"Oracle AccountMenu rows and dialogs are at packages/client/ui-settings-account/src/client/AccountMenu.tsx:59-87: settings, contact, sign-in/sign-out, SignInDialog and SignOutDialog."
+SMP-002,evidence,see defect evidence,,Oracle AccountSection implements avatar/profile/status/balances/usage/top-up/platform links at packages/client/ui-settings-account/src/client/AccountSection.tsx:85-217.
+SMP-002,evidence,see defect evidence,,Rust always calls the plain settings trigger in rust/apps/dsh-gpui/src/main.rs:2433-2442 and uses account copy only for placeholder text at lines 3298-3310.
+SMP-002,evidence,see defect evidence,,"No rust/apps/dsh-gpui reference to AccountMenu, u152b, or u152c account rendering was found; only account_copy is imported at main.rs:42."
+SMP-003,evidence,see defect evidence,,Oracle projects settings.onboarding and mounts the first incomplete ordered step in packages/client/ui-settings-general/src/client/SettingsRoot.tsx:144-168 and renders it through the slot around lines 230-284.
+SMP-003,evidence,see defect evidence,,Oracle model onboarding registers welcome-notice and deepseek-official at packages/client/ui-settings-models/src/client/index.ts:154-166.
+SMP-003,evidence,see defect evidence,,Rust declares settings.onboarding as composition data in rust/crates/client/ui-settings-general/src/units/u158b/composition.rs but no production reference or renderer wiring exists; rust/apps/dsh-gpui contains no settings.onboarding/active_onboarding use.
+SMP-003,evidence,see defect evidence,,Rust only keeps dormant requested/completed fields in rust/crates/client/ui-settings-general/src/units/u158a/stores.rs:11-45.
+SMP-004,evidence,see defect evidence,,"Oracle projects the settings.section ledger, labels, orders, locale revision, custom icons, and fallback first row in packages/client/ui-settings-general/src/client/index.ts:137-208 and SettingsRoot.tsx:55-115."
+SMP-004,evidence,see defect evidence,,Oracle slot children and factory are declared in packages/client/ui-settings-general/src/client/index.ts:233-279.
+SMP-004,evidence,see defect evidence,,Rust hard-codes five rows in rust/apps/dsh-gpui/src/main.rs:2994-3024; plugins is order 30 while oracle registers it at order 15.
+SMP-004,evidence,see defect evidence,,"Rust dispatches every non-General page to simple_settings_body at main.rs:3441-3449, so custom section bodies/icons cannot participate."
+SMP-004,evidence,see defect evidence,,The exact u158b composition spec exists but is not referenced by production.
+SMP-005,evidence,see defect evidence,,Oracle registers models with keyed provider-card and footer child slots at packages/client/ui-settings-models/src/client/index.ts:143-153.
+SMP-005,evidence,see defect evidence,,Rust simple_settings_body emits only the Models title and intro copy at rust/apps/dsh-gpui/src/main.rs:3295-3331.
+SMP-006,evidence,see defect evidence,,Oracle registers agent-presets as a real section at packages/client/ui-agent-preset/src/client/index.ts:283-290.
+SMP-006,evidence,see defect evidence,,Oracle Plugins is order 15 and selecting it closes Settings then opens the Plugins panel: packages/client/ui-plugin-manager/src/client/index.ts:175-182 and PluginsSettingsLink.tsx:21-27.
+SMP-006,evidence,see defect evidence,,"Rust displays a read-only preset roster at rust/apps/dsh-gpui/src/main.rs:3333-3378 and a static bundle list at lines 3380-3427, with plugins ordered after agent-presets at lines 3014-3023."
+SMP-007,evidence,see defect evidence,,Oracle can register remote-connection order 25 with content and extension child slots at packages/client/remote-connection/src/client/index.ts:75-83.
+SMP-007,evidence,see defect evidence,,Rust hard-coded rows at rust/apps/dsh-gpui/src/main.rs:2994-3024 contain no remote-connection entry or body.
+SMP-008,evidence,see defect evidence,,Oracle language is a selected menu at packages/client/locale/src/client/LanguageRow.tsx:41-64; appearance is three persistent cubes at ui-theme/AppearanceRow.tsx:31-60; font-size expands into family/code/terminal controls at FontSettingsGroup.tsx:34-55.
+SMP-008,evidence,see defect evidence,,Rust cycles locale and appearance one step per click in rust/apps/dsh-gpui/src/main.rs:2971-2991 and renders single buttons at lines 3144-3178.
+SMP-008,evidence,see defect evidence,,"Rust production has no font-size row, no More font settings disclosure, no font-family editing, and no code/terminal steppers even though u138b/rows.rs contains an unused port."
+SMP-009,evidence,see defect evidence,,"Oracle registers transcript-view order 12, link-opening order 17 conditionally, composer-enter order 20, and performance-usage order 30 (see oracle-inventory.json)."
+SMP-009,evidence,see defect evidence,,TranscriptViewRow alone renders three independent selectors at packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx:63-91.
+SMP-009,evidence,see defect evidence,,Rust General rows at rust/apps/dsh-gpui/src/main.rs:3099-3292 contain none of these settings or their namespaces.
+SMP-010,evidence,see defect evidence,,Oracle registers the shortcuts row order 16 at packages/client/ui-shortcuts/src/client/index.ts:42-45 and a shell overlay reference command at lines 46-55.
+SMP-010,evidence,see defect evidence,,"The oracle reference supports search, editing, reset confirmation, fixed commands, recording, failure toasts, and keyboard shortcut display in Reference.tsx."
+SMP-010,evidence,see defect evidence,,No shortcuts row or shortcut reference overlay exists in rust/apps/dsh-gpui/src/main.rs:3099-3292.
+SMP-011,evidence,see defect evidence,,The production click handlers at rust/apps/dsh-gpui/src/main.rs:3216-3219 and 3269-3272 only invert local booleans and notify; neither calls persist_setting.
+SMP-011,evidence,see defect evidence,,"A correct Gesture::ToggleDeveloperTools branch does persist at main.rs:935-938, but production General does not use that gesture."
+SMP-011,evidence,see defect evidence,,Oracle DeveloperToolsRow writes through configForms.developerTools with busy and localized failure state at packages/client/ui-settings-general/src/client/DeveloperToolsRow.tsx:19-36; apply also tracks successful changes at index.ts:86-100.
+SMP-011,evidence,see defect evidence,,"Oracle session-log row is conditional on whileServed, honors writable/ready/busy, persists, and has an overlay toast at packages/client/ui-settings-session-log/src/client/index.ts:36-40 and UploadRow.tsx:26-49."
+SMP-012,evidence,see defect evidence,,"Oracle loads descriptors, hides unavailable state, renders writable option menu, propagates errors, and gates FULL_ACCESS behind RiskConfirmation at packages/client/ui-permission-presets/src/client/PermissionRow.tsx:41-127."
+SMP-012,evidence,see defect evidence,,"Rust prints preset.workspaceWrite as plain text at rust/apps/dsh-gpui/src/main.rs:3227-3240 with no load, menu, select, writable state, error, or confirmation."
+SMP-013,evidence,see defect evidence,,Oracle action-cards row is registered only while its settings namespace is served at packages/client/ui-action-cards/src/client/mount.ts:58-62.
+SMP-013,evidence,see defect evidence,,Oracle session-log row and toast are registered only while session-log-deepseek is served at packages/client/ui-settings-session-log/src/client/index.ts:36-40.
+SMP-013,evidence,see defect evidence,,Rust never renders action-cards and always renders session-log upload at rust/apps/dsh-gpui/src/main.rs:3242-3277 regardless of namespace availability.
+SMP-014,evidence,see defect evidence,,Oracle creates DesktopUpdateSource and conditionally registers channel row/toast at packages/client/ui-settings-general/src/client/index.ts:106-123 plus the sidebar badge at lines 125-127.
+SMP-014,evidence,see defect evidence,,Rust settings_desktop_update is initialized once at rust/apps/dsh-gpui/src/main.rs:638 and never receives presentations; SelectDesktopChannel/OpenDesktopUpdate gestures are empty at lines 948-952.
+SMP-014,evidence,see defect evidence,,Ported sources/renderers exist in u158b but no production references were found.
+SMP-015,evidence,see defect evidence,,Oracle registers shell.overlay host-release-change and wires dismiss/reload at packages/client/ui-settings-general/src/client/index.ts:281-291.
+SMP-015,evidence,see defect evidence,,Rust DismissReleasePrompt and ReloadPage gestures are empty at rust/apps/dsh-gpui/src/main.rs:948-952 and no host-release state field or event integration exists in main.rs.
+SMP-016,evidence,see defect evidence,,"Oracle derives disconnected/connecting/recovered from connection.state, enforces 800ms minimum connecting visibility and 2s recovery confirmation in packages/client/ui-settings-general/src/client/SettingsRoot.tsx:171-223, and supplies reconnect/restart labels around lines 230-284."
+SMP-016,evidence,see defect evidence,,"Rust initializes connection_indicator to Connecting at main.rs:650, clears or sets it only from settings/describe results at lines 739-767, and Reconnect merely requests settings describe at lines 953-956."
+SMP-016,evidence,see defect evidence,,No use of ConnectionIndicatorController from u158b/shell_runtime.rs exists in production.
+SMP-017,evidence,see defect evidence,,"Oracle uses a body portal, role=dialog/aria-modal/labelledby, useModalLayer, autofocus markers, focus scrollIntoView, hidden close label, independent scrolling, and responsive narrow layout in SettingsRoot.tsx:55-115 and SettingsRoot.module.css:98-132,267-341."
+SMP-017,evidence,see defect evidence,,Production imports u158a at rust/apps/dsh-gpui/src/main.rs:43-46 and calls render_settings_modal at lines 4138-4155.
+SMP-017,evidence,see defect evidence,,"u158a uses fixed 824x800 dimensions and 36px nav rows at rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:228-420; it lacks dialog accessibility structure, initial focus, focus containment, scroll-into-view, slot-supplied header/close/icons, and the narrow-strip adaptation."
+SMP-017,evidence,see defect evidence,,The closer u158b render_settings_panel exists at u158b/views.rs:753-999 but is unreferenced.
+SMP-018,evidence,see defect evidence,,"Oracle registers settings.open with aliases, regions, platform defaults, modal settings resolution, and pressing it inside Settings closes the top modal at packages/client/ui-settings-general/src/client/index.ts:214-231."
+SMP-018,evidence,see defect evidence,,Rust binds secondary-comma once at rust/apps/dsh-gpui/src/main.rs:4311 and open_settings always opens at lines 961-965; it never closes an already-open Settings panel.
+SMP-018,evidence,see defect evidence,,Rust does not surface shortcut keys/aria in the trigger tooltip as oracle SettingsRoot.tsx:234-245 does.
+SMP-018,evidence,see defect evidence,,Exact shortcut metadata exists as dead data in u158b/composition.rs:151-194.
+SMP-019,evidence,see defect evidence,,Oracle shows localized openDocument.error with role=alert and disables while opening at packages/client/ui-settings-general/src/client/SettingsDocumentAction.tsx:36-49.
+SMP-019,evidence,see defect evidence,,Oracle registers the action only for loopback Host metadata at packages/client/ui-settings-general/src/client/index.ts:190-209 and 256-264.
+SMP-019,evidence,see defect evidence,,Rust modal renders only the button when ready at rust/crates/client/ui-settings-general/src/units/u158a/mod.rs:307-329; state.error is stored but never displayed there.
+SMP-019,evidence,see defect evidence,,Rust invokes openSettingsDocument directly in main.rs:939-946 without an obvious loopback gate.
+SMP-020,evidence,see defect evidence,,Oracle More is a portal autoFocus Menu with aria-haspopup/expanded at packages/client/ui-sidebar/src/client/SidebarRoot.tsx:120-138 and rows supplied by sidebar.panellist.actions.
+SMP-020,evidence,see defect evidence,,"Oracle EntryMenuContent lists only unpinned panels, dismisses before open/pin, then offers browse plugins and create plugin at packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx:38-69."
+SMP-020,evidence,see defect evidence,,"Rust production manually renders all panels at rust/apps/dsh-gpui/src/main.rs:2357-2427, toggles pin state both ways, leaves dismissal semantics incomplete, and has no browse/create rows."
+SMP-020,evidence,see defect evidence,,Rust has_entry_actions defaults true rather than reflecting sidebar.panellist.actions registrations at rust/crates/client/ui-sidebar/src/units/u168a/mod.rs:96-107.
+SMP-020,evidence,see defect evidence,,u168b and ui-entry-customization u139c contain closer implementations but are not referenced by production.
+SMP-021,evidence,see defect evidence,,Oracle emits one localized sentence general.currentVersion using process.env.DSH_CLIENT_VERSION and omits the row if metadata is absent at packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx:10-13.
+SMP-021,evidence,see defect evidence,,"Rust uses env!(""CARGO_PKG_VERSION"") as a separate value beside a label at rust/apps/dsh-gpui/src/main.rs:3279-3292, not the embedded client version contract or localized interpolation."
+SMP-022,evidence,see defect evidence,,"localization-comparison.json reports zero mismatches for settings/sidebar/account but three missing French theme keys: fontSize.code.description, fontFamily.text.description, fontFamily.code.description."
+SMP-022,evidence,see defect evidence,,Rust FR array at rust/crates/client/ui-theme/src/units/u138a/locales.rs:202-246 skips those three description entries while oracle French dictionary contains them.

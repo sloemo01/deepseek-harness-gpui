@@ -1,0 +1,1999 @@
+{
+  "nativeFactoryRegistrations": [
+    {
+      "path": "crates/boot/app-boot/src/units/u093a/presets.rs",
+      "line": 47,
+      "package": "@deepseek-ai/dsh-agent-preset",
+      "text": "registry.register_default("
+    },
+    {
+      "path": "crates/boot/app-boot/src/units/u093a/presets.rs",
+      "line": 51,
+      "package": "@deepseek-ai/dsh-persona",
+      "text": "registry.register_default("
+    },
+    {
+      "path": "crates/boot/app-boot/src/units/u093a/presets.rs",
+      "line": 59,
+      "package": "@deepseek-ai/dsh-agent-preset-registry",
+      "text": "registry.register("
+    },
+    {
+      "path": "crates/bundle/web-app/src/units/u099c/startup.rs",
+      "line": 239,
+      "package": "@deepseek-ai/dsh-web-app/startup",
+      "text": "registry.register_default("
+    },
+    {
+      "path": "crates/bundle/acp-app/src/units/u103a/startup.rs",
+      "line": 284,
+      "package": "@deepseek-ai/dsh-acp-app",
+      "text": "registry.register_default("
+    },
+    {
+      "path": "crates/bundle/sdk-app/src/units/u100b/startup.rs",
+      "line": 344,
+      "package": "@deepseek-ai/dsh-sdk-app",
+      "text": "registry.register_default("
+    }
+  ],
+  "nativeFactoryRegistrationCount": 6,
+  "oraclePatchFiles": [
+    "packages/bundle/base/cordis.patch.yml",
+    "packages/bundle/web-app/cordis.patch.yml",
+    "packages/bundle/web-app/presets/cordis.patch.yml",
+    "packages/bundle/web-app/presets/ptc.patch.yml",
+    "packages/bundle/web-app/presets/standard.patch.yml",
+    "packages/bundle/web-app/presets/minimal.patch.yml"
+  ],
+  "oraclePatchRowCount": 324,
+  "oraclePatchUniquePluginNames": 224,
+  "oraclePatchUniqueEntryIds": 231,
+  "oraclePatchRows": [
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 1,
+      "id": "tool-plugin-manager",
+      "name": "@deepseek-ai/dsh-plugin-manager/tools"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 2,
+      "id": "plugin-manager",
+      "name": "@deepseek-ai/dsh-plugin-manager"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 3,
+      "id": "timer",
+      "name": "@deepseek-ai/cordis-plugin-timer"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 4,
+      "id": "hmr",
+      "name": "@deepseek-ai/dsh-hmr"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 5,
+      "id": "llm",
+      "name": "@deepseek-ai/dsh-llm"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 6,
+      "id": "deepseek-llm-api-extensions",
+      "name": "@deepseek-ai/dsh-deepseek-llm-api-extensions"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 7,
+      "id": "session",
+      "name": "@deepseek-ai/dsh-session"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 8,
+      "id": "session-log-deepseek",
+      "name": "@deepseek-ai/dsh-session-log-deepseek"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 9,
+      "id": "typert",
+      "name": "@deepseek-ai/dsh-typert-registry"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 10,
+      "id": "typert-loader",
+      "name": "@deepseek-ai/dsh-typert-loader"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 11,
+      "id": "typert-gateway",
+      "name": "@deepseek-ai/dsh-api-gateway"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 12,
+      "id": "remote-access",
+      "name": "@deepseek-ai/dsh-api-remote-access"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 13,
+      "id": "session-title",
+      "name": "@deepseek-ai/dsh-session-title"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 14,
+      "id": "session-title-llm",
+      "name": "@deepseek-ai/dsh-session-title-first-prompt-llm"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 15,
+      "id": "user-questions",
+      "name": "@deepseek-ai/dsh-user-questions"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 16,
+      "id": "agent",
+      "name": "@deepseek-ai/dsh-agent"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 17,
+      "id": "plugin-package-inventory-deepseek",
+      "name": "@deepseek-ai/dsh-plugin-package-inventory-deepseek"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 18,
+      "id": "agent-default-model",
+      "name": "@deepseek-ai/dsh-agent-default-model"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 19,
+      "id": "jobs",
+      "name": "@deepseek-ai/dsh-jobs-local"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 20,
+      "id": "llm-retry",
+      "name": "@deepseek-ai/dsh-llm-retry"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 21,
+      "id": "config-editor",
+      "name": "@deepseek-ai/dsh-config-editor"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 22,
+      "id": "settings",
+      "name": "@deepseek-ai/dsh-settings"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 23,
+      "id": "authorization",
+      "name": "@deepseek-ai/dsh-authorization"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 24,
+      "id": "deepseek-account",
+      "name": "@deepseek-ai/dsh-deepseek-account"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 25,
+      "id": "deepseek-auth",
+      "name": "@deepseek-ai/dsh-deepseek-auth"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 26,
+      "id": "credentials",
+      "name": "@deepseek-ai/dsh-credentials-local"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 27,
+      "id": "llm-pi-ai",
+      "name": "@deepseek-ai/dsh-llm-pi-ai"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 28,
+      "id": "session-persistence-jsonl",
+      "name": "@deepseek-ai/dsh-session-persistence-jsonl"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 29,
+      "id": "attachment-local",
+      "name": "@deepseek-ai/dsh-attachment-local"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 30,
+      "id": "session-query-sqlite",
+      "name": "@deepseek-ai/dsh-session-query-sqlite"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 31,
+      "id": "working-directory",
+      "name": "@deepseek-ai/dsh-working-directory"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 32,
+      "id": "session-projection",
+      "name": "@deepseek-ai/dsh-session-projection"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 33,
+      "id": "storage",
+      "name": "@deepseek-ai/dsh-storage"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 34,
+      "id": "storage-json",
+      "name": "@deepseek-ai/dsh-storage-json"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 35,
+      "id": "storage-domain",
+      "name": "@deepseek-ai/dsh-storage-domain"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 36,
+      "id": "session-projection-cache",
+      "name": "@deepseek-ai/dsh-session-projection-cache"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 37,
+      "id": "otel",
+      "name": "@deepseek-ai/dsh-otel"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 38,
+      "id": "session-telemetry-otel",
+      "name": "@deepseek-ai/dsh-session-telemetry-otel"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 39,
+      "id": "subprocess",
+      "name": "@deepseek-ai/dsh-subprocess-local"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 40,
+      "id": "cli-account",
+      "name": "@deepseek-ai/dsh-cli-account"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 41,
+      "id": "sandbox",
+      "name": "@deepseek-ai/dsh-sandbox-local"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 42,
+      "id": "sandbox-policy",
+      "name": "@deepseek-ai/dsh-sandbox-policy"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 43,
+      "id": "bash-sandbox",
+      "name": "@deepseek-ai/dsh-bash-sandbox"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 44,
+      "id": "pwsh-sandbox",
+      "name": "@deepseek-ai/dsh-pwsh-sandbox"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 45,
+      "id": "approval",
+      "name": "@deepseek-ai/dsh-user-approval"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 46,
+      "id": "permission",
+      "name": "@deepseek-ai/dsh-permission-presets"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 47,
+      "id": "shell-env",
+      "name": "@deepseek-ai/dsh-shell-env"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 48,
+      "id": "tool-bash",
+      "name": "@deepseek-ai/dsh-tool-bash"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 49,
+      "id": "tool-pwsh",
+      "name": "@deepseek-ai/dsh-tool-pwsh"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 50,
+      "id": "tool-jobs",
+      "name": "@deepseek-ai/dsh-tool-jobs"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 51,
+      "id": "fs-observation-policy",
+      "name": "@deepseek-ai/dsh-fs-observation-policy"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 52,
+      "id": "tool-fs",
+      "name": "@deepseek-ai/dsh-tool-fs"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 53,
+      "id": "tool-fs-search",
+      "name": "@deepseek-ai/dsh-tool-fs-search"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 54,
+      "id": "agent-instructions",
+      "name": "@deepseek-ai/dsh-agent-instructions"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 55,
+      "id": "skill",
+      "name": "@deepseek-ai/dsh-skill"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 56,
+      "id": "skill-filesystem",
+      "name": "@deepseek-ai/dsh-skill-filesystem"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 57,
+      "id": "tool-skill",
+      "name": "@deepseek-ai/dsh-tool-skill"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 58,
+      "id": "upstream-skills",
+      "name": "@deepseek-ai/dsh-upstream-skills"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 59,
+      "id": "commands",
+      "name": "@deepseek-ai/dsh-commands"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 60,
+      "id": "command-feedback",
+      "name": "@deepseek-ai/dsh-command-feedback"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 61,
+      "id": "goal",
+      "name": "@deepseek-ai/dsh-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 62,
+      "id": "goal-round-driver",
+      "name": "@deepseek-ai/dsh-goal-round-driver"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 63,
+      "id": "command-goal",
+      "name": "@deepseek-ai/dsh-command-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 64,
+      "id": "plan-mode",
+      "name": "@deepseek-ai/dsh-plan-mode"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 65,
+      "id": "token-meter",
+      "name": "@deepseek-ai/dsh-token-meter"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 66,
+      "id": "compaction-basic",
+      "name": "@deepseek-ai/dsh-compaction-basic"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 67,
+      "id": "command-compact",
+      "name": "@deepseek-ai/dsh-command-compact"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 68,
+      "id": "subagent",
+      "name": "@deepseek-ai/dsh-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 69,
+      "id": "agent-team",
+      "name": "@deepseek-ai/dsh-agent-team"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 70,
+      "id": "tool-agent-team",
+      "name": "@deepseek-ai/dsh-tool-agent-team"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 71,
+      "id": "subagent-spawn-in-process",
+      "name": "@deepseek-ai/dsh-subagent-spawn-in-process"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 72,
+      "id": "subagent-fork-in-process",
+      "name": "@deepseek-ai/dsh-subagent-fork-in-process"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 73,
+      "id": "tool-subagent-control",
+      "name": "@deepseek-ai/dsh-tool-subagent-control"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 74,
+      "id": "tool-subagent",
+      "name": "@deepseek-ai/dsh-tool-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 75,
+      "id": "tool-subagent-fork",
+      "name": "@deepseek-ai/dsh-tool-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 76,
+      "id": "ptc-runtime",
+      "name": "@deepseek-ai/dsh-ptc-runtime-node"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 77,
+      "id": "workflow-ptc",
+      "name": "@deepseek-ai/dsh-workflow-ptc"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 78,
+      "id": "tool-workflow",
+      "name": "@deepseek-ai/dsh-tool-workflow"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 79,
+      "id": "timeout-policy",
+      "name": "@deepseek-ai/dsh-tool-call-timeout-policy"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 80,
+      "id": "spill-local",
+      "name": "@deepseek-ai/dsh-spill-local"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 81,
+      "id": "spill-policy",
+      "name": "@deepseek-ai/dsh-spill-policy"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 82,
+      "id": "session-checkpoint-policy",
+      "name": "@deepseek-ai/dsh-session-checkpoint-policy"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 83,
+      "id": "tool-result-pruner",
+      "name": "@deepseek-ai/dsh-compaction-tool-result-pruner"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 84,
+      "id": "image-offload",
+      "name": "@deepseek-ai/dsh-compaction-image-offload"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 85,
+      "id": "tool-todo",
+      "name": "@deepseek-ai/dsh-tool-todo"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 86,
+      "id": "tool-goal",
+      "name": "@deepseek-ai/dsh-tool-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 87,
+      "id": "repeat-tool-reminder",
+      "name": "@deepseek-ai/dsh-repeat-tool-reminder"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 88,
+      "id": "web",
+      "name": "@deepseek-ai/dsh-web"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 89,
+      "id": "web-search-deepseek",
+      "name": "@deepseek-ai/dsh-web-search-deepseek"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 90,
+      "id": "web-deepseek-api",
+      "name": "@deepseek-ai/dsh-web-deepseek-api"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 91,
+      "id": "web-fetch-http",
+      "name": "@deepseek-ai/dsh-web-fetch-http"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 92,
+      "id": "tool-web",
+      "name": "@deepseek-ai/dsh-tool-web"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 93,
+      "id": "mcp-resources",
+      "name": "@deepseek-ai/dsh-mcp-resources"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 94,
+      "id": "tools",
+      "name": "@deepseek-ai/dsh-tools"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 95,
+      "id": "tool-executor-native",
+      "name": "@deepseek-ai/dsh-tool-executor-native"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 96,
+      "id": "tool-executor-ptc",
+      "name": "@deepseek-ai/dsh-tool-executor-ptc"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 97,
+      "id": "system-prompt",
+      "name": "@deepseek-ai/dsh-system-prompt"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 98,
+      "id": "agent-loop",
+      "name": "@deepseek-ai/dsh-agent-loop"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 99,
+      "id": "fs-sandbox",
+      "name": "@deepseek-ai/dsh-fs-sandbox"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 100,
+      "id": "llm-deepseek",
+      "name": "@deepseek-ai/dsh-llm-deepseek-api-key"
+    },
+    {
+      "oraclePath": "packages/bundle/base/cordis.patch.yml",
+      "ordinal": 101,
+      "id": "llm-deepseek-account",
+      "name": "@deepseek-ai/dsh-llm-deepseek-account"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 1,
+      "id": "system-prompt",
+      "name": "@deepseek-ai/dsh-host-product-telemetry-otel"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 2,
+      "id": "desktop-product-telemetry",
+      "name": "@deepseek-ai/dsh-client-product-analytics"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 3,
+      "id": "product-analytics",
+      "name": "@deepseek-ai/dsh-tool-subagent/model-selection-settings"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 4,
+      "id": "subagent-model-selection-settings",
+      "name": "@deepseek-ai/dsh-message-feedback"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 5,
+      "id": "message-feedback",
+      "name": "@deepseek-ai/dsh-session-log-export"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 6,
+      "id": "session-log-download",
+      "name": "@deepseek-ai/dsh-host-open-in-app"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 7,
+      "id": "open-in-app",
+      "name": "@deepseek-ai/dsh-client-ui-file-actions"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 8,
+      "id": "ui-file-actions",
+      "name": "@deepseek-ai/dsh-client-ui-context-menu"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 9,
+      "id": "ui-context-menu",
+      "name": "@deepseek-ai/dsh-client-ui-open-in-app"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 10,
+      "id": "ui-open-in-app",
+      "name": "@deepseek-ai/dsh-workspace"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 11,
+      "id": "workspace",
+      "name": "@deepseek-ai/dsh-session-reference"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 12,
+      "id": "session-reference",
+      "name": "@deepseek-ai/dsh-file-reference-local"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 13,
+      "id": "file-reference-local",
+      "name": "@deepseek-ai/dsh-session-stats"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 14,
+      "id": "session-stats",
+      "name": "@deepseek-ai/dsh-session-turn-outline"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 15,
+      "id": "session-turn-outline",
+      "name": "@deepseek-ai/dsh-host-directory-picker-auto"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 16,
+      "id": "directory-picker",
+      "name": "@deepseek-ai/dsh-host-plugin-inventory"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 17,
+      "id": "plugin-inventory",
+      "name": "@deepseek-ai/dsh-api-session-controller"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 18,
+      "id": "session-controller",
+      "name": "@deepseek-ai/dsh-tool-session-control"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 19,
+      "id": "tool-session-control",
+      "name": "@deepseek-ai/dsh-api-job-controller"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 20,
+      "id": "job-controller",
+      "name": "@deepseek-ai/dsh-api-terminal-controller"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 21,
+      "id": "terminal-controller",
+      "name": "@deepseek-ai/dsh-api-workspace-files"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 22,
+      "id": "workspace-files",
+      "name": "@deepseek-ai/dsh-schedule"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 23,
+      "id": "schedule",
+      "name": "@deepseek-ai/dsh-client-ui-settings-account"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 24,
+      "id": "ui-settings-account",
+      "name": "@deepseek-ai/dsh-client-ui-account-notifications"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 25,
+      "id": "ui-account-notifications",
+      "name": "@deepseek-ai/dsh-api-settings-controller"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 26,
+      "id": "settings-controller",
+      "name": "@deepseek-ai/dsh-mcp-manager"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 27,
+      "id": "mcp-manager",
+      "name": "@deepseek-ai/dsh-mcp-account"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 28,
+      "id": "mcp-account",
+      "name": "@deepseek-ai/dsh-api-workspace-controller"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 29,
+      "id": "workspace-controller",
+      "name": "@deepseek-ai/dsh-cordis-host-runner"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 30,
+      "id": "cordis-host-runner",
+      "name": "@deepseek-ai/dsh-tool-cordis/host"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 31,
+      "id": "cordis-inspect-providers",
+      "name": "@deepseek-ai/dsh-web-app/startup"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 32,
+      "id": "web-startup",
+      "name": "@deepseek-ai/dsh-host-webserver"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 33,
+      "id": "webserver",
+      "name": "@deepseek-ai/dsh-web-app"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 34,
+      "id": "web-runtime",
+      "name": "@deepseek-ai/dsh-harness-dev-context"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 35,
+      "id": "harness-dev-context",
+      "name": "@deepseek-ai/dsh-client-hmr"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 36,
+      "id": "client-hmr",
+      "name": "@deepseek-ai/dsh-client-modules"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 37,
+      "id": "modules",
+      "name": "@deepseek-ai/dsh-client-connection"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 38,
+      "id": "connection",
+      "name": "@deepseek-ai/dsh-host-authentication-token"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 39,
+      "id": "authentication-token",
+      "name": "@deepseek-ai/dsh-client-file-upload"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 40,
+      "id": "file-upload",
+      "name": "@deepseek-ai/dsh-api-remotes"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 41,
+      "id": "api-remotes",
+      "name": "@deepseek-ai/dsh-cordis-client-runner"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 42,
+      "id": "cordis-client-runner",
+      "name": "@deepseek-ai/dsh-client-ui-theme"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 43,
+      "id": "ui-theme",
+      "name": "@deepseek-ai/dsh-client-locale"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 44,
+      "id": "locale",
+      "name": "@deepseek-ai/dsh-client-shortcuts"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 45,
+      "id": "shortcuts",
+      "name": "@deepseek-ai/dsh-client-ui-shortcuts"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 46,
+      "id": "ui-shortcuts",
+      "name": "@deepseek-ai/dsh-client-ui-layout"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 47,
+      "id": "ui-layout",
+      "name": "@deepseek-ai/dsh-client-ui-renderer"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 48,
+      "id": "ui-renderer",
+      "name": "@deepseek-ai/dsh-client-ui-session"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 49,
+      "id": "ui-session",
+      "name": "@deepseek-ai/dsh-client-ui-session-status"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 50,
+      "id": "ui-session-status",
+      "name": "@deepseek-ai/dsh-client-resources"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 51,
+      "id": "resources",
+      "name": "@deepseek-ai/dsh-client-ui-sidebar"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 52,
+      "id": "ui-sidebar",
+      "name": "@deepseek-ai/dsh-client-ui-sidebar-right"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 53,
+      "id": "ui-sidebar-right",
+      "name": "@deepseek-ai/dsh-office-kit"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 54,
+      "id": "office-kit",
+      "name": "@deepseek-ai/dsh-tool-workspace-dependencies"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 55,
+      "id": "workspace-dependencies",
+      "name": "@deepseek-ai/dsh-skill-office"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 56,
+      "id": "skill-office",
+      "name": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 57,
+      "id": "ui-sidebar-documentpreview",
+      "name": "@deepseek-ai/dsh-client-ui-sidebar-browser"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 58,
+      "id": "ui-sidebar-browser",
+      "name": "@deepseek-ai/dsh-client-ui-sidebar-terminal"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 59,
+      "id": "ui-sidebar-terminal",
+      "name": "@deepseek-ai/dsh-client-ui-sidebar-files"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 60,
+      "id": "ui-sidebar-files",
+      "name": "@deepseek-ai/dsh-client-ui-settings"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 61,
+      "id": "ui-settings",
+      "name": "@deepseek-ai/dsh-client-ui-settings-general"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 62,
+      "id": "ui-settings-general",
+      "name": "@deepseek-ai/dsh-client-remote-connection"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 63,
+      "id": "remote-connection",
+      "name": "@deepseek-ai/dsh-client-ui-settings-models"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 64,
+      "id": "ui-settings-models",
+      "name": "@deepseek-ai/dsh-client-ui-plugin-manager"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 65,
+      "id": "ui-plugin-manager",
+      "name": "@deepseek-ai/dsh-client-ui-connector-account"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 66,
+      "id": "ui-connector-account",
+      "name": "@deepseek-ai/dsh-client-ui-conversation"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 67,
+      "id": "ui-conversation",
+      "name": "@deepseek-ai/dsh-client-ui-approval"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 68,
+      "id": "ui-approval",
+      "name": "@deepseek-ai/dsh-message-quotes"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 69,
+      "id": "message-quotes",
+      "name": "@deepseek-ai/dsh-client-ui-chat"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 70,
+      "id": "ui-chat",
+      "name": "@deepseek-ai/dsh-client-ui-brand-official"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 71,
+      "id": "ui-brand-official",
+      "name": "@deepseek-ai/dsh-client-ui-attachment"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 72,
+      "id": "ui-attachment",
+      "name": "@deepseek-ai/dsh-client-ui-file-drag"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 73,
+      "id": "ui-file-drag",
+      "name": "@deepseek-ai/dsh-client-ui-tool"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 74,
+      "id": "ui-tool",
+      "name": "@deepseek-ai/dsh-client-ui-cordis"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 75,
+      "id": "ui-cordis",
+      "name": "@deepseek-ai/dsh-deliverable-file-references"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 76,
+      "id": "deliverable-file-references",
+      "name": "@deepseek-ai/dsh-client-ui-deliverables"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 77,
+      "id": "ui-deliverables",
+      "name": "@deepseek-ai/dsh-workspace-changes"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 78,
+      "id": "workspace-changes",
+      "name": "@deepseek-ai/dsh-action-cards"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 79,
+      "id": "action-cards",
+      "name": "@deepseek-ai/dsh-client-ui-action-cards"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 80,
+      "id": "client-ui-action-cards",
+      "name": "@deepseek-ai/dsh-creation-recommendations"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 81,
+      "id": "creation-recommendations",
+      "name": "@deepseek-ai/dsh-client-ui-creation-recommendations"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 82,
+      "id": "client-ui-creation-recommendations",
+      "name": "@deepseek-ai/dsh-plugin-recommendations"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 83,
+      "id": "plugin-recommendations",
+      "name": "@deepseek-ai/dsh-client-ui-plugin-recommendations"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 84,
+      "id": "client-ui-plugin-recommendations",
+      "name": "@deepseek-ai/dsh-client-ui-workspace"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 85,
+      "id": "ui-workspace",
+      "name": "@deepseek-ai/dsh-client-ui-workflow-run"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 86,
+      "id": "ui-workflow-run",
+      "name": "@deepseek-ai/dsh-client-ui-input-trigger"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 87,
+      "id": "ui-input-trigger",
+      "name": "@deepseek-ai/dsh-client-ui-commands"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 88,
+      "id": "ui-commands",
+      "name": "@deepseek-ai/dsh-client-ui-skill"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 89,
+      "id": "ui-skill",
+      "name": "@deepseek-ai/dsh-client-ui-agent-team"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 90,
+      "id": "ui-agent-team",
+      "name": "@deepseek-ai/dsh-client-ui-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 91,
+      "id": "ui-subagent",
+      "name": "@deepseek-ai/dsh-client-ui-reference"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 92,
+      "id": "ui-reference",
+      "name": "@deepseek-ai/dsh-client-ui-secret-mask"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 93,
+      "id": "ui-secret-mask",
+      "name": "@deepseek-ai/dsh-client-ui-jobs"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 94,
+      "id": "ui-jobs",
+      "name": "@deepseek-ai/dsh-client-ui-schedule"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 95,
+      "id": "ui-schedule",
+      "name": "@deepseek-ai/dsh-client-ui-session-panel"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 96,
+      "id": "ui-session-panel",
+      "name": "@deepseek-ai/dsh-client-ui-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 97,
+      "id": "ui-goal",
+      "name": "@deepseek-ai/dsh-client-ui-message-feedback"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 98,
+      "id": "ui-message-feedback",
+      "name": "@deepseek-ai/dsh-client-ui-model-selection"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 99,
+      "id": "ui-model-selection",
+      "name": "@deepseek-ai/dsh-client-ui-permission-presets"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 100,
+      "id": "ui-permission",
+      "name": "@deepseek-ai/dsh-client-ui-agent-preset"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 101,
+      "id": "ui-agent-preset",
+      "name": "@deepseek-ai/dsh-client-ui-entry-customization"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 102,
+      "id": "entry-customization",
+      "name": "@deepseek-ai/dsh-client-ui-settings-session-log"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 103,
+      "id": "ui-settings-session-log",
+      "name": "@deepseek-ai/dsh-client-ui-settings-shell"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 104,
+      "id": "ui-settings-shell",
+      "name": "@deepseek-ai/dsh-client-ui-settings-agent-loop"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 105,
+      "id": "ui-settings-agent-loop",
+      "name": "@deepseek-ai/dsh-client-ui-settings-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 106,
+      "id": "ui-settings-subagent",
+      "name": "@deepseek-ai/dsh-client-ui-settings-web-search"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 107,
+      "id": "ui-settings-web-search",
+      "name": "@deepseek-ai/dsh-client-ui-plan"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 108,
+      "id": "ui-plan",
+      "name": "@deepseek-ai/dsh-client-ui-user-questions"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 109,
+      "id": "ui-user-questions",
+      "name": "@deepseek-ai/dsh-client-ui-trajectory"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/cordis.patch.yml",
+      "ordinal": 110,
+      "id": "ui-trajectory",
+      "name": "@deepseek-ai/dsh-agent-preset-registry"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 1,
+      "id": "preset-cordis",
+      "name": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 2,
+      "id": "persona",
+      "name": "@deepseek-ai/dsh-persona"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 3,
+      "id": "agent-instructions",
+      "name": "@deepseek-ai/dsh-agent-instructions"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 4,
+      "id": "time-context",
+      "name": "@deepseek-ai/dsh-time-context"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 5,
+      "id": "tool-bash",
+      "name": "@deepseek-ai/dsh-tool-bash"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 6,
+      "id": "tool-pwsh",
+      "name": "@deepseek-ai/dsh-tool-pwsh"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 7,
+      "id": "tool-fs",
+      "name": "@deepseek-ai/dsh-tool-fs"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 8,
+      "id": "tool-fs-search",
+      "name": "@deepseek-ai/dsh-tool-fs-search"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 9,
+      "id": "tool-jobs",
+      "name": "@deepseek-ai/dsh-tool-jobs"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 10,
+      "id": "tool-schedule",
+      "name": "@deepseek-ai/dsh-tool-schedule"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 11,
+      "id": "command-goal",
+      "name": "@deepseek-ai/dsh-command-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 12,
+      "id": "tool-goal",
+      "name": "@deepseek-ai/dsh-tool-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 13,
+      "id": "planning",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 14,
+      "id": "plan-mode",
+      "name": "@deepseek-ai/dsh-plan-mode"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 15,
+      "id": "compaction",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 16,
+      "id": "compaction-basic",
+      "name": "@deepseek-ai/dsh-compaction-basic"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 17,
+      "id": "command-compact",
+      "name": "@deepseek-ai/dsh-command-compact"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 18,
+      "id": "tool-result-pruner",
+      "name": "@deepseek-ai/dsh-compaction-tool-result-pruner"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 19,
+      "id": "delegation",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 20,
+      "id": "tool-subagent-control",
+      "name": "@deepseek-ai/dsh-tool-subagent-control"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 21,
+      "id": "tool-subagent",
+      "name": "@deepseek-ai/dsh-tool-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 22,
+      "id": "tool-subagent-fork",
+      "name": "@deepseek-ai/dsh-tool-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 23,
+      "id": "workflow-ptc",
+      "name": "@deepseek-ai/dsh-workflow-ptc"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 24,
+      "id": "tool-workflow",
+      "name": "@deepseek-ai/dsh-tool-workflow"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 25,
+      "id": "tool-ask-user",
+      "name": "@deepseek-ai/dsh-tool-ask-user"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 26,
+      "id": "tool-todo",
+      "name": "@deepseek-ai/dsh-tool-todo"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 27,
+      "id": "tool-web",
+      "name": "@deepseek-ai/dsh-tool-web"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 28,
+      "id": "tool-cordis",
+      "name": "@deepseek-ai/dsh-tool-cordis"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 29,
+      "id": "skill-filesystem",
+      "name": "@deepseek-ai/dsh-skill-filesystem"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 30,
+      "id": "tool-skill",
+      "name": "@deepseek-ai/dsh-tool-skill"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 31,
+      "id": "present",
+      "name": "@deepseek-ai/dsh-tool-present"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 32,
+      "id": "tool-plugin-manager",
+      "name": "@deepseek-ai/dsh-plugin-manager/tools"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/cordis.patch.yml",
+      "ordinal": 33,
+      "id": "tool-plugin-market",
+      "name": "@deepseek-ai/dsh-plugin-market/tools"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 1,
+      "id": "preset-ptc",
+      "name": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 2,
+      "id": "persona",
+      "name": "@deepseek-ai/dsh-persona"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 3,
+      "id": "agent-instructions",
+      "name": "@deepseek-ai/dsh-agent-instructions"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 4,
+      "id": "time-context",
+      "name": "@deepseek-ai/dsh-time-context"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 5,
+      "id": "tool-bash",
+      "name": "@deepseek-ai/dsh-tool-bash"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 6,
+      "id": "tool-pwsh",
+      "name": "@deepseek-ai/dsh-tool-pwsh"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 7,
+      "id": "tool-fs",
+      "name": "@deepseek-ai/dsh-tool-fs"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 8,
+      "id": "tool-fs-search",
+      "name": "@deepseek-ai/dsh-tool-fs-search"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 9,
+      "id": "tool-jobs",
+      "name": "@deepseek-ai/dsh-tool-jobs"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 10,
+      "id": "tool-schedule",
+      "name": "@deepseek-ai/dsh-tool-schedule"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 11,
+      "id": "skill-filesystem",
+      "name": "@deepseek-ai/dsh-skill-filesystem"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 12,
+      "id": "tool-skill",
+      "name": "@deepseek-ai/dsh-tool-skill"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 13,
+      "id": "command-goal",
+      "name": "@deepseek-ai/dsh-command-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 14,
+      "id": "tool-goal",
+      "name": "@deepseek-ai/dsh-tool-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 15,
+      "id": "planning",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 16,
+      "id": "plan-mode",
+      "name": "@deepseek-ai/dsh-plan-mode"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 17,
+      "id": "compaction",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 18,
+      "id": "compaction-basic",
+      "name": "@deepseek-ai/dsh-compaction-basic"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 19,
+      "id": "command-compact",
+      "name": "@deepseek-ai/dsh-command-compact"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 20,
+      "id": "tool-result-pruner",
+      "name": "@deepseek-ai/dsh-compaction-tool-result-pruner"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 21,
+      "id": "delegation",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 22,
+      "id": "tool-subagent-control",
+      "name": "@deepseek-ai/dsh-tool-subagent-control"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 23,
+      "id": "tool-subagent",
+      "name": "@deepseek-ai/dsh-tool-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 24,
+      "id": "tool-subagent-fork",
+      "name": "@deepseek-ai/dsh-tool-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 25,
+      "id": "workflow-ptc",
+      "name": "@deepseek-ai/dsh-workflow-ptc"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 26,
+      "id": "tool-workflow",
+      "name": "@deepseek-ai/dsh-tool-workflow"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 27,
+      "id": "tool-ask-user",
+      "name": "@deepseek-ai/dsh-tool-ask-user"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 28,
+      "id": "tool-todo",
+      "name": "@deepseek-ai/dsh-tool-todo"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 29,
+      "id": "tool-web",
+      "name": "@deepseek-ai/dsh-tool-web"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 30,
+      "id": "tool-executor-ptc",
+      "name": "@deepseek-ai/dsh-tool-executor-ptc"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 31,
+      "id": "present",
+      "name": "@deepseek-ai/dsh-tool-present"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 32,
+      "id": "tool-office",
+      "name": "@deepseek-ai/dsh-tool-office"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 33,
+      "id": "tool-plugin-manager",
+      "name": "@deepseek-ai/dsh-plugin-manager/tools"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/ptc.patch.yml",
+      "ordinal": 34,
+      "id": "tool-plugin-market",
+      "name": "@deepseek-ai/dsh-plugin-market/tools"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 1,
+      "id": "preset-standard",
+      "name": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 2,
+      "id": "persona",
+      "name": "@deepseek-ai/dsh-persona"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 3,
+      "id": "agent-instructions",
+      "name": "@deepseek-ai/dsh-agent-instructions"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 4,
+      "id": "time-context",
+      "name": "@deepseek-ai/dsh-time-context"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 5,
+      "id": "tool-bash",
+      "name": "@deepseek-ai/dsh-tool-bash"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 6,
+      "id": "tool-pwsh",
+      "name": "@deepseek-ai/dsh-tool-pwsh"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 7,
+      "id": "tool-fs",
+      "name": "@deepseek-ai/dsh-tool-fs"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 8,
+      "id": "tool-fs-search",
+      "name": "@deepseek-ai/dsh-tool-fs-search"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 9,
+      "id": "tool-jobs",
+      "name": "@deepseek-ai/dsh-tool-jobs"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 10,
+      "id": "tool-schedule",
+      "name": "@deepseek-ai/dsh-tool-schedule"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 11,
+      "id": "skill-filesystem",
+      "name": "@deepseek-ai/dsh-skill-filesystem"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 12,
+      "id": "tool-skill",
+      "name": "@deepseek-ai/dsh-tool-skill"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 13,
+      "id": "command-goal",
+      "name": "@deepseek-ai/dsh-command-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 14,
+      "id": "tool-goal",
+      "name": "@deepseek-ai/dsh-tool-goal"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 15,
+      "id": "planning",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 16,
+      "id": "plan-mode",
+      "name": "@deepseek-ai/dsh-plan-mode"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 17,
+      "id": "compaction",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 18,
+      "id": "compaction-basic",
+      "name": "@deepseek-ai/dsh-compaction-basic"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 19,
+      "id": "command-compact",
+      "name": "@deepseek-ai/dsh-command-compact"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 20,
+      "id": "tool-result-pruner",
+      "name": "@deepseek-ai/dsh-compaction-tool-result-pruner"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 21,
+      "id": "delegation",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 22,
+      "id": "tool-subagent-control",
+      "name": "@deepseek-ai/dsh-tool-subagent-control"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 23,
+      "id": "tool-subagent",
+      "name": "@deepseek-ai/dsh-tool-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 24,
+      "id": "tool-subagent-fork",
+      "name": "@deepseek-ai/dsh-tool-subagent"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 25,
+      "id": "workflow-ptc",
+      "name": "@deepseek-ai/dsh-workflow-ptc"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 26,
+      "id": "tool-workflow",
+      "name": "@deepseek-ai/dsh-tool-workflow"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 27,
+      "id": "tool-ask-user",
+      "name": "@deepseek-ai/dsh-tool-ask-user"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 28,
+      "id": "tool-todo",
+      "name": "@deepseek-ai/dsh-tool-todo"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 29,
+      "id": "tool-web",
+      "name": "@deepseek-ai/dsh-tool-web"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 30,
+      "id": "tool-cordis",
+      "name": "@deepseek-ai/dsh-tool-cordis"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 31,
+      "id": "present",
+      "name": "@deepseek-ai/dsh-tool-present"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 32,
+      "id": "tool-office",
+      "name": "@deepseek-ai/dsh-tool-office"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 33,
+      "id": "tool-plugin-manager",
+      "name": "@deepseek-ai/dsh-plugin-manager/tools"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/standard.patch.yml",
+      "ordinal": 34,
+      "id": "tool-plugin-market",
+      "name": "@deepseek-ai/dsh-plugin-market/tools"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 1,
+      "id": "preset-minimal",
+      "name": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 2,
+      "id": "persona",
+      "name": "@deepseek-ai/dsh-persona"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 3,
+      "id": "tool-fs",
+      "name": "@deepseek-ai/dsh-tool-fs"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 4,
+      "id": "compaction",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 5,
+      "id": "compaction-basic",
+      "name": "@deepseek-ai/dsh-compaction-basic"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 6,
+      "id": "command-compact",
+      "name": "@deepseek-ai/dsh-command-compact"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 7,
+      "id": "persistent-shell",
+      "name": "cordis:group"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 8,
+      "id": "pty",
+      "name": "@deepseek-ai/dsh-terminal"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 9,
+      "id": "terminal-bash",
+      "name": "@deepseek-ai/dsh-terminal-bash"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 10,
+      "id": "persistent-bash",
+      "name": "@deepseek-ai/dsh-tool-bash-persistent"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 11,
+      "id": "terminal-pwsh",
+      "name": "@deepseek-ai/dsh-terminal-bash"
+    },
+    {
+      "oraclePath": "packages/bundle/web-app/presets/minimal.patch.yml",
+      "ordinal": 12,
+      "id": "persistent-pwsh",
+      "name": "@deepseek-ai/dsh-tool-pwsh-persistent"
+    }
+  ],
+  "interpretation": "Static count of rows in the base, web, and web preset patch layers. Rows may be disabled by deployment expressions; the count is composition breadth, not active-row count. Only the listed native Rust factories are registered at the Rust composition root; unresolved product rows fall to RuntimeLegacyResolver/NodeJsBridge."
+}

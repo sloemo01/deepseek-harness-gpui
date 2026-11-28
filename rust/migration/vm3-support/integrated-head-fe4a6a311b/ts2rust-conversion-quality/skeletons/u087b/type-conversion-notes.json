@@ -1,0 +1,383 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => ListingSettings",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ListingCacheDependencies.settings"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(url: string) => Promise<Readonly<Record<string, string>> | undefined>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ListingCacheDependencies.credential"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(url: string, headers: Readonly<Record<string, string>>, signal: AbortSignal) => Promise<ModelListing>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ListingCacheDependencies.load"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => number",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ListingCacheDependencies.now"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(message: string) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ListingCacheDependencies.info"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(message: string) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ListingCacheDependencies.warn"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ListingCacheDependencies.changed"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "typeof setTimeout",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "ModelListingCache.timer"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "| { readonly kind: 'none' } | { readonly kind: 'min-version'; readonly version: string } | { readonly kind: 'invalid' }",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "ClientRequirement"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'in-history' | 'leading-only'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "ListedFacts.systemPromptUpdate"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'in-history' | 'addition-only' | 'leading-only'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "ListedFacts.toolUpdate"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "| { readonly kind: 'badge'; readonly badge: LlmModelBadge } | { readonly kind: 'invalid'; readonly reason: string }",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "ListedBadge"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "| { readonly usable: true; readonly facts: ListedFacts } | { readonly usable: false; readonly reason: string }",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "ListedCapabilities"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "number | undefined | false",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "capacity"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "LlmModelBadge['text']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "localizedBadgeText"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "Fields | undefined | false",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "optionalFields"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'text' | 'reasoning' | 'tool-call'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "ReplayBlock.type"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(reason: string) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "readReplay"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "DeepSeekLlmApiExtensionRequest['body']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "prepareRequestExtensions"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "DeepSeekAdapterOptions['prepareExtensions']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "prepareRequestExtensions"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(fields: readonly string[], error: unknown) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "prepareRequestExtensions"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(error: unknown) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "prepareRequestExtensions"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ payload: string; accept(): Promise<void> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "prepareRequestExtensions"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ version: RequestImageAttachment; location: ImageWireLocation }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "normalizedImageFacts"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "RequestFiles.new"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'width' | 'height'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "resolveRequestImageTarget"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(reason: string) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "assistant"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "ImageAttachmentRef['attachmentId']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "serialize"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(reason: string) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "serialize"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "parseSse"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ type: ReplayBlock['type'] }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "Block.content"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "number | 'low'",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "DeepSeekCatalogModel.imagePixelBudget"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(error: unknown) => Promise<unknown>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekRequestAuth.onRequestError"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(detail: { provider: string; model: string; reason: string }) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.onReplayDegrade"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(detail: { provider: string; model: string; fields: readonly string[]; error: unknown }) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.onExtensionsOmitted"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(detail: { provider: string; model: string; error: unknown }) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.onExtensionsUnaccepted"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(provider: string) => Promise<LlmModelInfo[]>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.discoverModels"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Connection",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.options"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(signal?: AbortSignal) => Promise<Connection>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.connect"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(connection: Connection, model: string) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.admit"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(connection: Connection, endpoint: string) => Promise<DeepSeekRequestAuth | undefined>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.resolveAuth"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(connection: Connection, provider: string) => LlmError",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.missingCredential"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => AnonymousUserId",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.resolveUserId"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => AttachmentStore",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.resolveAttachments"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(attachments: AttachmentStore, ref: ImageAttachmentRef) => ImageAttachmentAccess",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.resolveImageAccess"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => DeepSeekFileStore",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.resolveFiles"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(request: DeepSeekLlmApiExtensionRequest) => Promise<PreparedDeepSeekLlmApiExtensions>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "DeepSeekAdapterOptions.prepareExtensions"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'enabled' | 'disabled' | undefined",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "RequestDefaults.thinking"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'off' | 'low' | 'high' | 'max' | undefined",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "RequestDefaults.reasoningEffort"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'variantId' | 'fileId'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "DeepSeekUploadIndex.remove"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "| { type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } } | { type: 'image'; source: { type: 'file'; file_id: string } }",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "WireInput"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "WireInput /** Activates or removes a declared tool by name in conversation order. */ | { type: 'tool_addition' | 'tool_removal'; tool: { type: 'tool_reference'; name: string } } | { type: 'thinking'; thinking: string; signature?: string } | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> } | { type: 'tool_result'; tool_use_id: string; content: WireInput[]; is_error?: boolean }",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "WireBlock"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ role: 'user' | 'assistant' | 'system' content: WireBlock[] }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "WireMessage"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ model: string stream: true max_tokens: number messages: WireMessage[] system?: string thinking: { type: 'enabled' | 'disabled' } output_config?: { effort: 'low' | 'high' | 'max' } temperature?: number stop_sequences?: string[] tools?: { name: string description: string input_schema: Record<string, unknown> /** Delays tool availability until a tool_addition block activates it. */ defer_loading?: true }[] }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "WireRequest"
+    }
+  ]
+}

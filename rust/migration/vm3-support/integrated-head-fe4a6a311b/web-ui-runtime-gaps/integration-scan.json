@@ -1,0 +1,52 @@
+{
+  "rustAppsWebHasMainRs": false,
+  "rustAppsWebHtmlFiles": [],
+  "productionCallSites": [],
+  "bootConfigInjectionSites": [],
+  "wasmArtifactBuildScripts": [
+    {
+      "path": "rust/crates/client/web/Cargo.toml",
+      "line": 14,
+      "text": "wasm = \"dsh_client_web_bg.wasm\""
+    },
+    {
+      "path": "rust/crates/client/web/src/webclient/boot.rs",
+      "line": 28,
+      "text": "wasm: \"dsh_client_web_bg.wasm\".into(),"
+    }
+  ],
+  "appUsesCanonicalTransport": [],
+  "fileUploadDependencyInAppWeb": [],
+  "counts": {
+    "rustAppsWebHasMainRs": false,
+    "rustAppsWebHtmlFiles": 0,
+    "productionCallSites": 0,
+    "bootConfigInjectionSites": 0,
+    "wasmArtifactBuildScripts": 2,
+    "appUsesCanonicalTransport": 0,
+    "fileUploadDependencyInAppWeb": 0
+  },
+  "rustClientUnaryEndpoints": [
+    "commands/execute",
+    "session/cancel",
+    "session/create",
+    "session/list",
+    "session/prompt",
+    "session/rename",
+    "workspace/archiveSession",
+    "workspace/create",
+    "workspace/initializeDefault",
+    "workspace/pinSession",
+    "workspace/rename",
+    "workspace/unarchiveSession",
+    "workspace/unpinSession"
+  ],
+  "rustClientStreamEndpoints": [
+    "session/follow",
+    "workspace/follow"
+  ],
+  "oracleAppsWebE2eCount": 263,
+  "oracleClientUiPackageCount": 65,
+  "oracleClientSourceFileCount": 1565,
+  "oracleClientSourceLineCount": 230858
+}

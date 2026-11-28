@@ -1,0 +1,158 @@
+{
+  "rows": [
+    {
+      "manifest": "crates/client/remote-connection/Cargo.toml",
+      "target": "dsh-client-store"
+    },
+    {
+      "manifest": "crates/client/shortcuts/Cargo.toml",
+      "target": "dsh-client-store"
+    },
+    {
+      "manifest": "crates/client/ui-chat/Cargo.toml",
+      "target": "dsh-client-store"
+    },
+    {
+      "manifest": "crates/client/ui-conversation/Cargo.toml",
+      "target": "dsh-client-store"
+    },
+    {
+      "manifest": "crates/client/ui-settings-general/Cargo.toml",
+      "target": "dsh-client-store"
+    },
+    {
+      "manifest": "crates/client/ui-sidebar-files/Cargo.toml",
+      "target": "dsh-client-store"
+    },
+    {
+      "manifest": "crates/compaction/compaction/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/compaction/compaction-image-offload/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/core/agent/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/core/agent-loop/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/core/session/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/core/tool-executor-ptc/Cargo.toml",
+      "target": "dsh-core-tools"
+    },
+    {
+      "manifest": "crates/deliverables/tool-present/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/experimental/timeline/Cargo.toml",
+      "target": "dsh-client-store"
+    },
+    {
+      "manifest": "crates/fs/fs/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/host/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/interaction/permission-presets/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/interaction/user-approval/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/interaction/user-questions/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/jobs/jobs/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/mcp/mcp-client/Cargo.toml",
+      "target": "dsh-core-tools"
+    },
+    {
+      "manifest": "crates/session/session-format/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session/session-format-catalog/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session/session-persistence/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session/session-persistence-jsonl/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session/session-persistence-sqlite/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session/session-stats/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session/session-telemetry/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session/session-telemetry-otel/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session/session-turn-outline/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session/tool-session-control/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/session-query/tool-session-list/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/subagent/subagent/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/test-support/agent-loop-testkit/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/test-support/llm-replay/Cargo.toml",
+      "target": "dsh-core"
+    },
+    {
+      "manifest": "crates/test-support/session-snapshot/Cargo.toml",
+      "target": "dsh-core"
+    }
+  ],
+  "counts": {
+    "dsh-core": 27,
+    "dsh-core-tools": 2,
+    "dsh-core-system-prompt": 0,
+    "dsh-session-session-projection": 0,
+    "dsh-client-store": 7
+  },
+  "notes": [
+    "dsh-core count includes the compatibility root crates/core, not crates/core/tools; dependency presence alone does not prove correct API use."
+  ]
+}

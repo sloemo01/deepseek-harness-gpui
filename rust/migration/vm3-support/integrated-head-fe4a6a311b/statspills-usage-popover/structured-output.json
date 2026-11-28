@@ -1,0 +1,359 @@
+{
+  "schema": "dsh-integrated-head-statspills-usage-popover-audit-v1",
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "lane": "statspills-usage-popover",
+  "generatedBy": "read-only integrated-head validation subagent",
+  "statistics": {
+    "defectCount": 9,
+    "criticalCount": 4,
+    "highCount": 3,
+    "mediumCount": 2,
+    "lowCount": 0,
+    "oracleFilesInspected": 14,
+    "rustFilesInspected": 24,
+    "ts2rustExtractedSourceFiles": 3,
+    "ts2rustSkeletonFunctions": 15,
+    "ts2rustSkeletonJsxRoots": 12
+  },
+  "defects": [
+    {
+      "id": "SP-001",
+      "title": "Composer StatsPills are absent: catalog names exist, but no native pill implementation or composer-dock render path exists",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "composer session statistics pills",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-chat/src/units/u120a/mod.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "rust/crates/client/ui-conversation/src/units/u119a/slots.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "packages/client/ui-chat/src/client/apply.ts",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts"
+      ],
+      "evidence": [
+        "Oracle InputBar.tsx:598-603 renders conversation.composer.dock and then ContextMeter; StatsPills.tsx:251-348 implements ActivityPill and UsagePill with compact/detailed modes and dialogs.",
+        "Rust main.rs:3671-3747 constructs only the editor card and the add/send row; it never creates a dock row, reads projection values, or renders a stats pill.",
+        "Rust u120a/mod.rs:182-200 contains only SlotRegistration metadata naming component strings ActivityPill/UsagePill. symbol-scan.json finds exactly one occurrence of each name and no implementation.",
+        "The oracle ts2rust extraction in statspills-contextmeter-ir.json / skeletons/skeleton-index.json identifies 15 behavior-bearing functions and 12 JSX roots across StatsPills, ContextMeter, and TurnUsagePanel; Rust has no PlainPill/DialogPill/useSessionStats/billedInputTokens equivalents and no derive_stats function."
+      ],
+      "userImpact": "Users cannot see whole-session turn/step counts, decode speed, token totals, cache-hit percentage, or the detailed activity/usage accounting popovers in the integrated GPUI app. Compact/detailed performance-mode behavior is also unreachable.",
+      "remediationScope": "Implement native composer-dock rendering and the ActivityPill/UsagePill components, including projection selectors, compact/detailed modes, exact/compact formatting, tooltips, anchored dialogs, and replacement-compatible slot entries.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "SP-003",
+        "SP-004"
+      ]
+    },
+    {
+      "id": "SP-002",
+      "title": "Context occupancy meter is orphaned and never reaches the production composer",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "composer context usage indicator",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "rust/crates/client/ui-conversation/src/units/u117c/mod.rs",
+        "rust/crates/client/ui-conversation/src/units/u121c/contracts.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+        "packages/client/ui-conversation/src/client/context-occupancy.ts"
+      ],
+      "evidence": [
+        "Oracle InputBar.tsx:598-603 always mounts ContextMeter in the dock outside an expanded activity; ContextMeter.tsx:56-173 reads contextPressure/contextBreakdown, renders a ring and percentage, and opens the breakdown panel.",
+        "Rust main.rs:3671-3747 has no context meter or dock at all.",
+        "symbol-scan.json finds render_context_meter only at its definition (u117c/context_meter.rs:294) and re-export (u117c/mod.rs:20); no production caller exists.",
+        "u121c/contracts.rs:20-48 defines a second, incompatible f64 ContextPressureProjection/context_occupancy facade while u117c/context_meter.rs:15-54 defines u64 versions, with no adapter or live projection source."
+      ],
+      "userImpact": "Users receive no ring, percentage, used/context-window figures, or system/tools/messages breakdown before compaction; model/context pressure is invisible.",
+      "remediationScope": "Choose one canonical wire/type representation, subscribe the composer to contextPressure/contextBreakdown projection frames, instantiate ContextMeterState, render the meter in the dock, and implement close/update gestures in the shell.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "SP-003",
+        "SP-004",
+        "SP-010"
+      ]
+    },
+    {
+      "id": "SP-003",
+      "title": "sessionStats and token-meter projections are not registered or published by the shipped Rust data plane",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "session projection registration and publication",
+      "rustPaths": [
+        "rust/crates/session/session-stats/src/units/u028c/mod.rs",
+        "rust/crates/session/session-stats/Cargo.toml",
+        "rust/crates/llm/token-meter/src/units/u090b/mod.rs",
+        "rust/crates/llm/token-meter/Cargo.toml",
+        "rust/crates/bundle/base/Cargo.toml",
+        "rust/crates/bundle/web-app/Cargo.toml",
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/session/session-stats/src/index.ts",
+        "packages/session/session-stats/src/projection.ts",
+        "packages/llm/token-meter/src/index.ts",
+        "packages/bundle/base/cordis.patch.yml",
+        "packages/bundle/web-app/cordis.patch.yml"
+      ],
+      "evidence": [
+        "Oracle session-stats/src/index.ts:27-30 registers sessionStatsProjectionDefinition; token-meter/src/index.ts:105-108 registers measurement, tokenUsage, contextPressure, and contextBreakdown units.",
+        "Oracle bundle/base/cordis.patch.yml:363-364 ships token-meter and bundle/web-app/cordis.patch.yml:96-99 ships session-stats.",
+        "Rust bundle/base/Cargo.toml:8-9 depends only on dsh-prelude; bundle/web-app/Cargo.toml:8-14 has neither dsh-llm-token-meter nor dsh-session-session-stats.",
+        "session-stats/Cargo.toml and token-meter/Cargo.toml have no dependency on dsh-session-session-projection. u028c/mod.rs:15-20 explicitly describes a seam facade rather than registration, and neither crate implements the SessionProjection trait for its unit.",
+        "symbol-scan.json finds ProjectionRegistry::new only in session-projection tests, not production composition."
+      ],
+      "userImpact": "Even perfect UI components would have no sessionStats, tokenUsage, contextPressure, or contextBreakdown values to consume after reloads, paging, compaction, or live updates.",
+      "remediationScope": "Adapt the pure folds to the SessionProjection trait, register them in host/bundle composition, drive the registry for every committed event, checkpoint/restore state, and publish baseline/per-event projection frames to the client.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": []
+    },
+    {
+      "id": "SP-004",
+      "title": "Rust token-meter model is a helper sketch with wrong usage and pressure semantics, and no contextBreakdown fold",
+      "severity": "high",
+      "confidence": "high",
+      "area": "token usage and context-pressure projection semantics",
+      "rustPaths": [
+        "rust/crates/llm/token-meter/src/units/u090b/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/llm/token-meter/src/usage-projection.ts",
+        "packages/llm/token-meter/src/breakdown-projection.ts",
+        "packages/llm/token-meter/src/surface-projection.ts",
+        "packages/llm/token-meter/src/projection.ts"
+      ],
+      "evidence": [
+        "Oracle usage-projection.ts:111-144 tracks turn/step replacement slots: llm/retry-started closes a slot and later usage replaces the prior attempt rather than adding blindly.",
+        "Rust u090b/mod.rs:197-218 implements UsageProjection.apply as unconditional cumulative addition with no event type, turn/step identity, or retry replacement semantics.",
+        "Oracle usage-projection.ts:167-213 stores latest pressureTokens, sampledSurfaceTokens, signed surface movement, and request/context capacity, then publishes projectedTokens = max(0, sample + surface delta).",
+        "Rust u090b/mod.rs:221-235 instead stores cumulative usage plus surface_tokens and defines projected_tokens as their sum; it has no context_window, sampled baseline, signed compaction delta, or claim state.",
+        "Oracle breakdown-projection.ts:493-533 implements the complete system/tools/messages fold with compaction shadow-price claims; no corresponding implementation or projection key exists in the Rust token-meter crate, and symbol-scan.json finds zero contextBreakdown key occurrences in production code."
+      ],
+      "userImpact": "If wired as-is, retries double-count tokens, compaction cannot lower projected occupancy correctly, model-capacity changes are invisible, and the breakdown rows either disappear or report composition unrelated to the oracle.",
+      "remediationScope": "Port the three oracle projection folds exactly, including usage replacement, pressure sampling/signed surface deltas, request/context capacity, shadow-price claims, wire schemas, versions, and focused replay tests.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "SP-003"
+      ]
+    },
+    {
+      "id": "SP-005",
+      "title": "Production transcript drops the turn-tail accounting surface even though richer orphaned units exist",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "per-turn token accounting display",
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs",
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+        "rust/crates/client/ui-chat/src/units/u116c/turn_tail.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-tail.ts",
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+        "packages/llm/token-meter/src/turn-usage.ts"
+      ],
+      "evidence": [
+        "Oracle turn-tail.ts:91 derives exact per-turn usage and TurnUsagePanel.tsx renders the consumed-token pill plus exact route/cache/input/output/reasoning dialog.",
+        "Rust main.rs:23 imports only u115a::transcript::{Row,render_row,rows}; main.rs:3926-3957 renders exactly those rows.",
+        "u115a/transcript.rs:18-47 defines only User/Assistant/Reasoning/Process/Notice/Error rows, and rows() at 89-142 never emits a turn-tail or usage row.",
+        "u116b/usage.rs:186-230 and u116c/turn_tail.rs are richer migration fragments, but no production caller or adapter connects them to main.rs."
+      ],
+      "userImpact": "Completed turns show no consumed-token pill or exact per-turn accounting, so users cannot audit cache reads/writes, input/output totals, reasoning tokens, or provider/model routes.",
+      "remediationScope": "Replace or adapter-bridge the simplified transcript projection with the rich turn-tail node pipeline, wire the existing deferred usage panel and open state into the shell, and cover compact/detailed settings behavior.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "SP-007",
+        "SP-010"
+      ]
+    },
+    {
+      "id": "SP-006",
+      "title": "Compaction indicators are omitted by the live transcript and their underlying assembler/gesture wiring is incorrect or dead",
+      "severity": "high",
+      "confidence": "high",
+      "area": "compaction indicator and preview wiring",
+      "rustPaths": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "rust/crates/client/ui-core/src/conversation/assembler.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "rust/crates/client/ui-chat/src/units/u116c/compaction.rs",
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-chat/src/client/conversation-nodes/compaction.ts",
+        "packages/client/ui-chat/src/client/chat/CompactionItem.tsx",
+        "packages/compaction/compaction/src/types.ts"
+      ],
+      "evidence": [
+        "Oracle compaction.ts:64-82 keeps the visible marker at the replacement checkpoint and derives item count from shadowedSeqs.length; CompactionItem.tsx:64-105 opens the associated summary asynchronously and disables unavailable previews.",
+        "Rust u115a/transcript.rs:112-133 explicitly falls through ConversationNode::Compaction in the catch-all `_ => {}` and emits no row.",
+        "Rust ui-core assembler.rs:370-382 instead pushes a node at compaction/summary, uses summary_event_seq=e.seq, and reads shadowedItemCount even though the oracle durable shape carries shadowedSeqs plus shadowedTokenCount, not shadowedItemCount.",
+        "Rust u115a/view.rs:46 declares OpenCompaction and line 737 emits it, but symbol-scan.json finds those as the only occurrences; no reducer or GPUI handler exists.",
+        "The more faithful u116c/compaction.rs checkpoint projection is not connected to the production transcript."
+      ],
+      "userImpact": "Automatic and manual compaction are invisible in the live transcript; if the rich row were enabled without fixes it would appear at the wrong position, lose the shadowed-item count, and clicking it would do nothing.",
+      "remediationScope": "Port checkpoint-correlated compaction node projection, correct shadowedSeqs counting and marker position, render running/interrupted/ended states, and wire asynchronous open/preview failure handling into the shell.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "SP-010"
+      ]
+    },
+    {
+      "id": "SP-007",
+      "title": "Per-turn usage extraction reads a nonexistent stream field, so retry/attempt usage is dropped",
+      "severity": "high",
+      "confidence": "high",
+      "area": "turn token usage fold",
+      "rustPaths": [
+        "rust/crates/client/ui-chat/src/units/u116c/turn_tail.rs"
+      ],
+      "oraclePaths": [
+        "packages/llm/llm/src/assistant-stream.ts",
+        "packages/llm/token-meter/src/turn-usage.ts"
+      ],
+      "evidence": [
+        "Oracle assistant-stream.ts:19-40 defines compact stream records; usage arrives as a raw record shaped {type:\"chunk\",time,chunk:{type:\"usage\",usage}}.",
+        "Oracle turn-usage.ts uses lastAssistantStreamChunk(stream,\"usage\") to read that nested chunk.",
+        "Rust u116c/turn_tail.rs:69-75 instead tests chunk.get(\"kind\") == \"usage\" at the top level. Compact records have no such kind field, so stream_usage is always None for usage chunks.",
+        "The same file lines 282-318 relies on that helper for assistant/attempt usage and as a fallback for assistant/message usage."
+      ],
+      "userImpact": "Turns containing retries or attempts whose usage exists only in the embedded stream lose those billed tokens; the exact accounting dialog is absent or incomplete precisely in the cases it is most needed.",
+      "remediationScope": "Decode AssistantStreamRecord correctly (including raw chunk and packed run forms, or reuse a shared assistant-stream reader), then add replay fixtures covering retry-started/retry/attempt/message sequences.",
+      "estimatedLaneSize": "small",
+      "dependencies": []
+    },
+    {
+      "id": "SP-008",
+      "title": "Heuristic token estimator diverges from oracle edge cases that feed context composition",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "token estimation heuristic",
+      "rustPaths": [
+        "rust/crates/llm/token-meter/src/units/u090b/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/llm/token-meter/src/estimate.ts"
+      ],
+      "evidence": [
+        "Oracle estimate.ts:76-112 prices an empty system message as 0, serializes non-text system blocks into the system price, and returns 0 for absent/empty tool schemas.",
+        "Rust u090b/mod.rs:31-53 drops non-text system blocks, still adds ROLE_OVERHEAD for an empty system message, and estimate_tools serializes even an empty slice; an empty tool list therefore costs five heuristic tokens rather than zero.",
+        "Oracle estimateStructuralBlock removes the image offload mark before structural pricing; the Rust fallback serializes the whole block."
+      ],
+      "userImpact": "Once contextBreakdown is wired, system/tools/message rows and pressure deltas can be systematically inflated or misclassified, especially for empty prompts/tools, non-text system content, and offloaded images.",
+      "remediationScope": "Align estimate_content/estimate_message/estimate_tools with oracle edge cases and port the focused estimator tests before using the values in pressure or breakdown folds.",
+      "estimatedLaneSize": "small",
+      "dependencies": [
+        "SP-004"
+      ]
+    },
+    {
+      "id": "SP-009",
+      "title": "Parallel incompatible projection and chat-node contracts fragment the integration path",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "client contract integration",
+      "rustPaths": [
+        "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "rust/crates/client/ui-conversation/src/units/u121c/contracts.rs",
+        "rust/crates/client/ui-core/src/chat/model.rs",
+        "rust/crates/client/ui-chat/src/units/u116c/chat_nodes.rs",
+        "rust/crates/client/ui-chat/src/units/u126a/contracts.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-conversation/src/client/context-occupancy.ts",
+        "packages/client/ui-chat/src/client/contract/chat-nodes.ts"
+      ],
+      "evidence": [
+        "u117c/context_meter.rs:15-54 defines u64 ContextPressureProjection/ContextOccupancy while u121c/contracts.rs:20-48 independently defines f64 versions; neither references the token-meter wire schema or a projection-frame adapter.",
+        "ui-core chat/model.rs:876-905 defines ChatNodeData::Compaction(CompactionSummaryNode) directly, while u116c/chat_nodes.rs:18-35 defines a separate CompactionChatData enum with Summary/Progress and u116c/chat_nodes.rs:93-105 defines a parallel ChatNodeData.",
+        "u126a/contracts.rs re-exports or consumes pieces of these parallel models, but there is no canonical conversion layer or production composition showing which contract is authoritative."
+      ],
+      "userImpact": "Implementers cannot safely connect projection frames, rich chat nodes, and native row renderers without inventing ad-hoc casts; this explains the orphaned fragments and increases the risk of silently dropping progress or compaction states.",
+      "remediationScope": "Establish canonical serialized wire types for token/context projections and chat nodes, then write narrow adapters from migration-unit internals to those types and delete or quarantine duplicate facades.",
+      "estimatedLaneSize": "medium",
+      "dependencies": []
+    }
+  ],
+  "remediationScopes": [
+    {
+      "id": "RS-1",
+      "title": "Projection registration and publication lane",
+      "size": "xlarge",
+      "defects": [
+        "SP-003"
+      ],
+      "summary": "Adapt/register sessionStats and token-meter units, drive folds, checkpoint state, and publish projection frames."
+    },
+    {
+      "id": "RS-2",
+      "title": "Token-meter semantics lane",
+      "size": "xlarge",
+      "defects": [
+        "SP-004",
+        "SP-008"
+      ],
+      "summary": "Port exact tokenUsage/contextPressure/contextBreakdown folds and estimator edge cases with replay fixtures."
+    },
+    {
+      "id": "RS-3",
+      "title": "Composer StatsPills lane",
+      "size": "large",
+      "defects": [
+        "SP-001"
+      ],
+      "summary": "Implement native activity/usage pills, dialogs, compact/detailed behavior, and dock slot composition."
+    },
+    {
+      "id": "RS-4",
+      "title": "Context meter lane",
+      "size": "medium",
+      "defects": [
+        "SP-002"
+      ],
+      "summary": "Integrate one canonical context meter with live projections, popover positioning, dismissal, and accessibility."
+    },
+    {
+      "id": "RS-5",
+      "title": "Turn usage lane",
+      "size": "large",
+      "defects": [
+        "SP-005",
+        "SP-007"
+      ],
+      "summary": "Bridge rich turn-tail nodes into production and fix embedded-stream usage extraction."
+    },
+    {
+      "id": "RS-6",
+      "title": "Compaction indicator lane",
+      "size": "large",
+      "defects": [
+        "SP-006"
+      ],
+      "summary": "Correct checkpoint correlation/counts/position, render lifecycle states, and wire preview opening."
+    },
+    {
+      "id": "RS-7",
+      "title": "Contract consolidation lane",
+      "size": "medium",
+      "defects": [
+        "SP-009"
+      ],
+      "summary": "Canonicalize projection/chat-node serialized contracts and adapters before further UI integration."
+    }
+  ],
+  "validationNotes": [
+    "Read-only static audit; no production files were edited and no cargo check/build/test was run.",
+    "Evidence snippets with exact line numbers are in evidence-snippets.txt; symbol negative-space evidence is in symbol-scan.json; behavior comparison is in behavior-matrix.csv.",
+    "rust/tools/ts2rust-extract.mjs and rust/tools/ts2rust-skeleton.mjs were run unmodified against the oracle StatsPills/ContextMeter/TurnUsagePanel sources; outputs are statspills-contextmeter-ir.json and skeletons/.",
+    "No runtime UI was launched; user impact statements are static end-to-end wiring conclusions from the integrated production main.rs path and negative symbol scans."
+  ]
+}

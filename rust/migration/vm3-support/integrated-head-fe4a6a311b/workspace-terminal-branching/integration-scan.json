@@ -1,0 +1,1241 @@
+{
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "method": "cargo-independent textual integration scan of rust/**/*.rs and rust/**/*.toml; matches are raw references, not proof of runtime activation",
+  "results": {
+    "jsonl_persistence_production_references": {
+      "patterns": [
+        "dsh-session-session-persistence-jsonl",
+        "JsonlSessionPersistence"
+      ],
+      "matchCount": 17,
+      "matches": [
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 802,
+          "text": "service: JsonlSessionPersistence,"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 821,
+          "text": "service: JsonlSessionPersistence,"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 1111,
+          "text": "pub struct JsonlSessionPersistence {"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 1127,
+          "text": "impl JsonlSessionPersistence {"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 2260,
+          "text": "impl SessionPersistence for JsonlSessionPersistence {"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 2618,
+          "text": "let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 2649,
+          "text": "let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::Zstd).unwrap();"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 2669,
+          "text": "let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 2684,
+          "text": "let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 2719,
+          "text": "let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::Zstd).unwrap();"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+          "line": 2759,
+          "text": "let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020a/mod.rs",
+          "line": 148,
+          "text": "pub struct JsonlSessionPersistence {"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020a/mod.rs",
+          "line": 154,
+          "text": "impl JsonlSessionPersistence {"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020a/mod.rs",
+          "line": 219,
+          "text": "service: Arc<JsonlSessionPersistence>,"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020a/mod.rs",
+          "line": 372,
+          "text": "impl SessionPersistence for JsonlSessionPersistence {"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/src/units/u020a/mod.rs",
+          "line": 543,
+          "text": "let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();"
+        },
+        {
+          "path": "crates/session/session-persistence-jsonl/Cargo.toml",
+          "line": 2,
+          "text": "name = \"dsh-session-session-persistence-jsonl\""
+        }
+      ]
+    },
+    "workspace_controller_gpui_references": {
+      "patterns": [
+        "dsh-api-workspace-controller",
+        "WorkspaceController",
+        "workspace/",
+        "WorkspaceRemote"
+      ],
+      "matchCount": 131,
+      "matches": [
+        {
+          "path": "crates/experimental/webhook/src/units/u070a/mod.rs",
+          "line": 4,
+          "text": "//! runtime. The agent/workspace/preset services are cross-lane; this crate"
+        },
+        {
+          "path": "crates/experimental/webhook/src/units/u070a/mod.rs",
+          "line": 185,
+          "text": "/// covering the cross-lane agents/workspace/preset/title services as one seam."
+        },
+        {
+          "path": "crates/experimental/webworker-runtime/src/units/u052a/image_layout.rs",
+          "line": 10,
+          "text": "pub const IMAGE_EMPTY_DIRECTORIES: [&str; 3] = [\"home/\", \"workspace/\", \"tmp/\"];"
+        },
+        {
+          "path": "crates/experimental/webworker-runtime/src/units/u060b/node_path.rs",
+          "line": 566,
+          "text": "assert_eq!(resolve(&[\"notes.txt\"]), \"/dsh/workspace/notes.txt\");"
+        },
+        {
+          "path": "crates/experimental/webworker-runtime/src/units/u060b/node_path.rs",
+          "line": 567,
+          "text": "assert_eq!(relative(\"/dsh/workspace\", \"/dsh/workspace/a/b\"), \"a/b\");"
+        },
+        {
+          "path": "crates/experimental/webworker-runtime/src/units/u076b/layout.rs",
+          "line": 16,
+          "text": "pub const IMAGE_EMPTY_DIRECTORIES: [&str; 3] = [\"home/\", \"workspace/\", \"tmp/\"];"
+        },
+        {
+          "path": "crates/experimental/webworker-runtime/src/units/u060a/worker_host.rs",
+          "line": 892,
+          "text": "path: \"workspace/blob.bin\".into(),"
+        },
+        {
+          "path": "crates/experimental/webworker-runtime/src/units/u060a/worker_host.rs",
+          "line": 926,
+          "text": "vec![(\"workspace/blob.bin\".into(), 12)]"
+        },
+        {
+          "path": "crates/experimental/client-ui-forge/src/units/u051c/mount.rs",
+          "line": 152,
+          "text": "/// The worktree-cleanup status a `workspace/archive-notice` answer reports."
+        },
+        {
+          "path": "crates/experimental/client-ui-forge/src/units/u051c/mount.rs",
+          "line": 188,
+          "text": "* The followup event of a completed cleanup: `workspace/archive-followup-failed`"
+        },
+        {
+          "path": "crates/experimental/client-ui-forge/src/units/u051c/mount.rs",
+          "line": 189,
+          "text": "* when it failed, `workspace/archive-followup-settled` when the worktree was"
+        },
+        {
+          "path": "crates/experimental/client-ui-forge/src/units/u051c/mount.rs",
+          "line": 194,
+          "text": "\"failed\" => Some(\"workspace/archive-followup-failed\"),"
+        },
+        {
+          "path": "crates/experimental/client-ui-forge/src/units/u051c/mount.rs",
+          "line": 195,
+          "text": "\"retained\" => Some(\"workspace/archive-followup-settled\"),"
+        },
+        {
+          "path": "crates/experimental/client-ui-forge/src/units/u051c/mount.rs",
+          "line": 369,
+          "text": "Some(\"workspace/archive-followup-failed\")"
+        },
+        {
+          "path": "crates/experimental/client-ui-forge/src/units/u051c/mount.rs",
+          "line": 373,
+          "text": "Some(\"workspace/archive-followup-settled\")"
+        },
+        {
+          "path": "crates/experimental/client-ui-forge/src/units/u056c/review_mount.rs",
+          "line": 7,
+          "text": "//! Remote, and workspace/session services — host-runtime seams the native"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049a/access.rs",
+          "line": 403,
+          "text": "actions: vec![\"workspace/follow\".into()],"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs",
+          "line": 140,
+          "text": "\"workspace/follow\","
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs",
+          "line": 181,
+          "text": "\"workspace/follow\","
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs",
+          "line": 219,
+          "text": "&[\"workspace/follow\"],"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049b/viewer_session_plugin.rs",
+          "line": 589,
+          "text": "/// It resolves workspace/session binding and selection side effects; this plugin only states when"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 90,
+          "text": "\"workspace/follow\" => ViewerEndpointClass::ReaderWorkspaceRead,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 139,
+          "text": "\"workspace/archiveSession\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 140,
+          "text": "\"workspace/create\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 141,
+          "text": "\"workspace/delete\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 142,
+          "text": "\"workspace/initializeDefault\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 143,
+          "text": "\"workspace/insertBefore\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 144,
+          "text": "\"workspace/insertSessionBefore\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 145,
+          "text": "\"workspace/pinSession\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 146,
+          "text": "\"workspace/rename\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 147,
+          "text": "\"workspace/unarchiveSession\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 148,
+          "text": "\"workspace/unpinSession\" => ViewerEndpointClass::OwnerOnly,"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 358,
+          "text": "(\"workspace/follow\", ViewerEndpointClass::ReaderWorkspaceRead),"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 428,
+          "text": "(\"workspace/archiveSession\", ViewerEndpointClass::OwnerOnly),"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 429,
+          "text": "(\"workspace/create\", ViewerEndpointClass::OwnerOnly),"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 430,
+          "text": "(\"workspace/delete\", ViewerEndpointClass::OwnerOnly),"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 432,
+          "text": "\"workspace/initializeDefault\","
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 435,
+          "text": "(\"workspace/insertBefore\", ViewerEndpointClass::OwnerOnly),"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 437,
+          "text": "\"workspace/insertSessionBefore\","
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 440,
+          "text": "(\"workspace/pinSession\", ViewerEndpointClass::OwnerOnly),"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 441,
+          "text": "(\"workspace/rename\", ViewerEndpointClass::OwnerOnly),"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 442,
+          "text": "(\"workspace/unarchiveSession\", ViewerEndpointClass::OwnerOnly),"
+        },
+        {
+          "path": "crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs",
+          "line": 443,
+          "text": "(\"workspace/unpinSession\", ViewerEndpointClass::OwnerOnly),"
+        },
+        {
+          "path": "crates/experimental/deepseek-chat-import/src/units/u071a/mod.rs",
+          "line": 1279,
+          "text": "/// deterministic while this narrow seam owns workspace/session persistence."
+        },
+        {
+          "path": "crates/core/src/events.rs",
+          "line": 81,
+          "text": "\"workspace/changes\","
+        },
+        {
+          "path": "crates/boot/app-boot/src/legacy_resolver.rs",
+          "line": 19,
+          "text": "/// Resolver bound to one immutable workspace/install root."
+        },
+        {
+          "path": "crates/skill/tool-skill/src/units/u039c/mod.rs",
+          "line": 2383,
+          "text": "Ok(\"/workspace/project\".into())"
+        },
+        {
+          "path": "crates/skill/tool-skill/src/units/u039c/mod.rs",
+          "line": 2498,
+          "text": ".all(|lookup| lookup.cwd.as_deref() == Some(\"/workspace/project\")"
+        },
+        {
+          "path": "crates/util/native-command/src/units/u082c/path_opener.rs",
+          "line": 1015,
+          "text": "vec![\"file:///C:/workspace/page.html\".to_string()],"
+        },
+        {
+          "path": "crates/workspace/workspace/src/lib.rs",
+          "line": 1,
+          "text": "//! Rust migration crate for `packages/workspace/workspace`."
+        },
+        {
+          "path": "crates/workspace/workspace/src/units/u036b/mod.rs",
+          "line": 5,
+          "text": "//! Ported from `packages/workspace/workspace/src/{entity,index,paths,spec,types}.ts`."
+        },
+        {
+          "path": "crates/lsp/lsp-stdio/src/units/u109a/connection.rs",
+          "line": 301,
+          "text": "\"workspace/configuration\" => {"
+        },
+        {
+          "path": "crates/lsp/lsp-stdio/src/units/u109a/connection.rs",
+          "line": 308,
+          "text": "\"workspace/applyEdit\" => {"
+        },
+        {
+          "path": "crates/lsp/lsp-stdio/src/units/u109a/connection.rs",
+          "line": 309,
+          "text": "json!({\"error\":{\"code\":-32601,\"message\":\"workspace/applyEdit is not permitted by this host\"}})"
+        },
+        {
+          "path": "crates/document/office-kit/src/units/u037a/provider_tests.rs",
+          "line": 268,
+          "text": "absolute_path: format!(\"/workspace/{path}\"),"
+        },
+        {
+          "path": "crates/document/office-kit/src/units/u037a/provider_tests.rs",
+          "line": 287,
+          "text": "absolute_path: format!(\"/workspace/{path}\"),"
+        },
+        {
+          "path": "crates/document/office-kit/src/units/u037a/provider_tests.rs",
+          "line": 360,
+          "text": "assert_eq!(result.absolute_path, \"/workspace/report.DOCX\");"
+        },
+        {
+          "path": "crates/deliverables/workspace-changes/src/units/u040a/types.rs",
+          "line": 8,
+          "text": "pub const WORKSPACE_CHANGES_EVENT: &str = \"workspace/changes\";"
+        },
+        {
+          "path": "crates/deliverables/workspace-changes/src/units/u040a/types.rs",
+          "line": 10,
+          "text": "/// Payload of the `workspace/changes` event. The summary itself remains host-side."
+        },
+        {
+          "path": "crates/deliverables/workspace-changes/src/units/u040a/recorder.rs",
+          "line": 33,
+          "text": "/// Emits the `workspace/changes` session event and returns its sequence number."
+        },
+        {
+          "path": "crates/deliverables/workspace-changes/src/units/u040a/recorder.rs",
+          "line": 857,
+          "text": "/// The summary announced by one `workspace/changes` event of this session."
+        },
+        {
+          "path": "crates/deliverables/workspace-changes/src/units/u040a/plugin.rs",
+          "line": 311,
+          "text": "/// The summary announced by one `workspace/changes` event."
+        },
+        {
+          "path": "crates/deliverables/workspace-changes/src/units/u040a/plugin.rs",
+          "line": 486,
+          "text": "/// The summary announced by one `workspace/changes` event."
+        },
+        {
+          "path": "crates/sandbox/sandbox-windows-acl/src/units/u108c/sandbox.rs",
+          "line": 32,
+          "text": "/// Construction options: workspace/temp allowlists and distinct SID identities."
+        },
+        {
+          "path": "crates/sandbox/sandbox-windows-acl/src/units/u108b/token_ops.rs",
+          "line": 233,
+          "text": "/// distinct workspace/temp capability SID."
+        },
+        {
+          "path": "crates/sandbox/sandbox-windows-acl/src/units/u108a/grant.rs",
+          "line": 90,
+          "text": "/// Everyone keep-alive group; workspace-write appends distinct workspace/temp"
+        },
+        {
+          "path": "crates/sandbox/sandbox-local/src/units/u110b/mod.rs",
+          "line": 6,
+          "text": "//! metadata; and windows-acl per-workspace/per-session grant ownership behind"
+        },
+        {
+          "path": "crates/api/session-controller/src/units/u010b/wire_event.rs",
+          "line": 87,
+          "text": "\"workspace/changes\","
+        },
+        {
+          "path": "crates/api/session-controller/src/units/u002/commands.rs",
+          "line": 290,
+          "text": "\"workspace/not-found\","
+        },
+        {
+          "path": "crates/api/remote-access/src/units/u009a/mod.rs",
+          "line": 825,
+          "text": "actions: vec![\"workspace/create\".into()],"
+        },
+        {
+          "path": "crates/api/remote-access/src/units/u009a/mod.rs",
+          "line": 829,
+          "text": "assert!(state.global(\"workspace/create\").get());"
+        },
+        {
+          "path": "crates/api/remote-access/src/units/u009a/mod.rs",
+          "line": 831,
+          "text": "assert!(!state.global(\"workspace/create\").get());"
+        },
+        {
+          "path": "crates/api/remotes/src/units/u010b/client.rs",
+          "line": 187,
+          "text": "\"@deepseek-ai/dsh-api-workspace-controller/remote\","
+        },
+        {
+          "path": "crates/api/workspace-controller/src/units/u005a/service.rs",
+          "line": 9,
+          "text": "/// Access decision for one workspace/session resource pair."
+        },
+        {
+          "path": "crates/api/workspace-controller/src/units/u005a/mod.rs",
+          "line": 14,
+          "text": "WorkspaceRemote, WorkspaceSnapshot, insert_id_before,"
+        },
+        {
+          "path": "crates/api/workspace-controller/src/units/u005a/model.rs",
+          "line": 13,
+          "text": "pub trait WorkspaceRemote: Send + Sync {"
+        },
+        {
+          "path": "crates/api/workspace-controller/src/units/u005a/model.rs",
+          "line": 126,
+          "text": "remote: Arc<dyn WorkspaceRemote>,"
+        },
+        {
+          "path": "crates/api/workspace-controller/src/units/u005a/model.rs",
+          "line": 132,
+          "text": "pub fn new(remote: Arc<dyn WorkspaceRemote>) -> Self {"
+        },
+        {
+          "path": "crates/test-support/client-runtime/src/units/u070c/remote.rs",
+          "line": 82,
+          "text": "\"workspace/initializeDefault\".to_owned(),"
+        },
+        {
+          "path": "crates/test-support/client-runtime/src/units/u070c/remote.rs",
+          "line": 166,
+          "text": "\"workspace/follow\".to_owned(),"
+        },
+        {
+          "path": "crates/test-support/client-runtime/src/units/u070c/remote.rs",
+          "line": 655,
+          "text": "\"workspace/follow\".into(),"
+        },
+        {
+          "path": "crates/test-support/client-runtime/src/units/u070c/remote.rs",
+          "line": 672,
+          "text": "assert!(table.stream.contains_key(\"workspace/follow\"));"
+        },
+        {
+          "path": "crates/test-support/client-runtime/src/units/u070b/assembly/remote_default_responses.rs",
+          "line": 32,
+          "text": "(\"workspace/initializeDefault\".into(), ok(Value::Null)),"
+        },
+        {
+          "path": "crates/test-support/client-runtime/src/units/u070b/assembly/remote_default_responses.rs",
+          "line": 102,
+          "text": "\"workspace/follow\".into(),"
+        },
+        {
+          "path": "crates/jobs/jobs/src/units/u042b/archive_admission.rs",
+          "line": 163,
+          "text": "/// The workspace/cordis integration owns dispatch. Implementations must invoke"
+        },
+        {
+          "path": "crates/jobs/jobs/src/units/u042b/archive_admission.rs",
+          "line": 242,
+          "text": "/// The current Rust workspace/cordis integration does not yet provide the stop"
+        },
+        {
+          "path": "crates/fs/tool-fs/src/units/u107b/tests.rs",
+          "line": 671,
+          "text": "\"/workspace/file\","
+        },
+        {
+          "path": "crates/client/ui-sidebar-documentpreview/src/units/u166a/html.rs",
+          "line": 669,
+          "text": "absolute_path: \"/workspace/asset\".into(),"
+        },
+        {
+          "path": "crates/client/ui-sidebar-documentpreview/src/units/u164a/face.rs",
+          "line": 105,
+          "text": "/// through their workspace/Host backend and write its result into TextState."
+        },
+        {
+          "path": "crates/client/web/src/webclient/app.rs",
+          "line": 430,
+          "text": "let stream_id = mux.open_stream(\"workspace/follow\", json!({}), on_item, on_terminal);"
+        },
+        {
+          "path": "crates/client/web/src/webclient/app.rs",
+          "line": 880,
+          "text": "\"workspace/rename\","
+        },
+        {
+          "path": "crates/client/web/src/webclient/app.rs",
+          "line": 942,
+          "text": "let _ = unary(\"workspace/initializeDefault\", json!({})).await;"
+        },
+        {
+          "path": "crates/client/web/src/webclient/app.rs",
+          "line": 987,
+          "text": "match unary(\"workspace/create\", json!({\"request\":{\"path\":path}})).await {"
+        },
+        {
+          "path": "crates/client/web/src/webclient/app.rs",
+          "line": 1044,
+          "text": "\"workspace/unarchiveSession\""
+        },
+        {
+          "path": "crates/client/web/src/webclient/app.rs",
+          "line": 1046,
+          "text": "\"workspace/archiveSession\""
+        },
+        {
+          "path": "crates/client/web/src/webclient/app.rs",
+          "line": 1073,
+          "text": "\"workspace/unpinSession\""
+        },
+        {
+          "path": "crates/client/web/src/webclient/app.rs",
+          "line": 1075,
+          "text": "\"workspace/pinSession\""
+        },
+        {
+          "path": "crates/client/ui-sidebar-files/src/units/u162c/workspace_tree.rs",
+          "line": 1,
+          "text": "//! Conversion of listed workspace/search levels into the controlled file tree's flat input."
+        },
+        {
+          "path": "crates/client/ui-subagent/src/units/u156a/plugin.rs",
+          "line": 3,
+          "text": "//! The GPUI slot registry and workspace/sidebar services are owned by other"
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u165a/locales.rs",
+          "line": 1,
+          "text": "//! Generated verbatim from `packages/client/ui-workspace/src/client/locales.ts`."
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163c/menus.rs",
+          "line": 21,
+          "text": "/// Access snapshot per endpoint (`workspace/pinSession`, `session/fork`,"
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163c/menus.rs",
+          "line": 103,
+          "text": "\"workspace/unpinSession\""
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163c/menus.rs",
+          "line": 105,
+          "text": "\"workspace/pinSession\""
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163c/menus.rs",
+          "line": 211,
+          "text": "\"workspace/unarchiveSession\""
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163c/menus.rs",
+          "line": 213,
+          "text": "\"workspace/archiveSession\""
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163c/menus.rs",
+          "line": 295,
+          "text": "\"workspace/pinSession\","
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163c/menus.rs",
+          "line": 296,
+          "text": "\"workspace/unpinSession\","
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163c/menus.rs",
+          "line": 297,
+          "text": "\"workspace/archiveSession\","
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163c/menus.rs",
+          "line": 298,
+          "text": "\"workspace/unarchiveSession\","
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163b/contract.rs",
+          "line": 1,
+          "text": "//! Contract types of `packages/client/ui-workspace/src/client/contract/slots.ts`"
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u163a/locales.rs",
+          "line": 1,
+          "text": "//! Generated verbatim from `packages/client/ui-workspace/src/client/locales.ts`."
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u165c/mod.rs",
+          "line": 2,
+          "text": "//! `client/rows/WorkspaceBrowser.tsx` — the workspace/session browsing region"
+        },
+        {
+          "path": "crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 1,
+          "text": "//! GPUI rendering of the workspace/session browsing region filling the sidebar"
+        },
+        {
+          "path": "crates/client/ui-file-actions/src/units/u166a/context_menus.rs",
+          "line": 655,
+          "text": "let controller = make_controller(Some(\"/workspace/image.png\".to_owned()), false);"
+        },
+        {
+          "path": "crates/client/ui-file-actions/src/units/u166a/context_menus.rs",
+          "line": 697,
+          "text": "let desktop = make_controller(Some(\"/workspace/report.txt\".to_owned()), true);"
+        },
+        {
+          "path": "crates/client/ui-workflow-run/src/units/u156c/panel.rs",
+          "line": 35,
+          "text": "/// Navigation action injected by the workspace/session owner. The full slot"
+        },
+        {
+          "path": "crates/client/central-workflows/src/lib.rs",
+          "line": 458,
+          "text": "\"workspace/changes\","
+        },
+        {
+          "path": "crates/client/central-workflows/src/deliverables.rs",
+          "line": 82,
+          "text": "\"workspace/changes\" if is_changes_event(data) => Some(MatchRole::Update),"
+        },
+        {
+          "path": "crates/client/central-workflows/src/deliverables.rs",
+          "line": 129,
+          "text": "\"workspace/changes\" => {"
+        },
+        {
+          "path": "crates/client/ui-deliverables/src/units/u167b/changes_summary.rs",
+          "line": 2,
+          "text": "//! `workspace/changes` events, ported from `client/changes-summary.ts`."
+        },
+        {
+          "path": "crates/client/ui-deliverables/src/units/u167c/turn_deliverables.rs",
+          "line": 46,
+          "text": "/// The latest `workspace/changes` announcement of one Turn; the Host serves"
+        },
+        {
+          "path": "crates/client/ui-deliverables/src/units/u167c/turn_deliverables.rs",
+          "line": 118,
+          "text": "/// Fold one `workspace/changes` announcement: the latest one wins."
+        },
+        {
+          "path": "crates/client/ui-deliverables/src/units/u167a/turn.rs",
+          "line": 276,
+          "text": "state.tool_result(\"ok\", false, Some(&json!({\"path\":\"/workspace/rel\"})));"
+        },
+        {
+          "path": "crates/client/ui-deliverables/src/units/u167a/turn.rs",
+          "line": 277,
+          "text": "assert_eq!(state.produced[0].path, \"/workspace/rel\");"
+        },
+        {
+          "path": "crates/session/session-format-v3-to-v4/src/units/u034b/migration.rs",
+          "line": 78,
+          "text": "| \"workspace/changes\""
+        },
+        {
+          "path": "crates/session/session-log-deepseek/src/units/u032b/types.rs",
+          "line": 101,
+          "text": "\"workspace/changes\","
+        },
+        {
+          "path": "apps/desktop-host/src/units/u019a/control.rs",
+          "line": 132,
+          "text": "/// Fold workspace/session-activity kinds for loaded sessions."
+        },
+        {
+          "path": "apps/dsh-gpui/src/main.rs",
+          "line": 1034,
+          "text": "/// Drain recorded subagent-navigation intents for the workspace/session"
+        },
+        {
+          "path": "Cargo.toml",
+          "line": 429,
+          "text": "\"crates/workspace/workspace\","
+        },
+        {
+          "path": "crates/api/workspace-controller/Cargo.toml",
+          "line": 2,
+          "text": "name = \"dsh-api-workspace-controller\""
+        },
+        {
+          "path": "apps/dsh-gpui/Cargo.toml",
+          "line": 48,
+          "text": "dsh-workspace-workspace = { path = \"../../crates/workspace/workspace\" }"
+        }
+      ]
+    },
+    "terminal_controller_gpui_references": {
+      "patterns": [
+        "dsh-api-terminal-controller",
+        "TerminalView",
+        "terminal-controller"
+      ],
+      "matchCount": 83,
+      "matches": [
+        {
+          "path": "crates/api/remotes/src/units/u010b/client.rs",
+          "line": 195,
+          "text": "\"@deepseek-ai/dsh-api-terminal-controller/remote\","
+        },
+        {
+          "path": "crates/api/terminal-controller/src/lib.rs",
+          "line": 1,
+          "text": "//! Rust migration crate for `packages/api/terminal-controller`."
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004a/mod.rs",
+          "line": 1,
+          "text": "//! Migration unit `u004a` for `packages/api/terminal-controller`."
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004a/mod.rs",
+          "line": 3,
+          "text": "//! The assigned input of this unit is `packages/api/terminal-controller/tsdown.config.ts` — the package's"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004a/mod.rs",
+          "line": 12,
+          "text": "/// In the Rust rewrite the crate root (`dsh-api-terminal-controller`) is the single artifact; integration agents"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004a/mod.rs",
+          "line": 24,
+          "text": "/// `packages/api/terminal-controller`. Recorded for completeness; cargo's crate root is"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004a/mod.rs",
+          "line": 25,
+          "text": "/// `rust/crates/api/terminal-controller`."
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004a/mod.rs",
+          "line": 26,
+          "text": "pub const ORACLE_PACKAGE_ROOT: &str = \"packages/api/terminal-controller\";"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/client.rs",
+          "line": 6,
+          "text": "use super::model::TerminalView;"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/client.rs",
+          "line": 49,
+          "text": "views: Mutex<HashMap<SessionId, HashMap<String, Arc<TerminalView>>>>,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/client.rs",
+          "line": 117,
+          "text": ") -> Arc<TerminalView> {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/client.rs",
+          "line": 128,
+          "text": "let view = TerminalView::new("
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/client.rs",
+          "line": 445,
+          "text": "fn cleanup(self: &Arc<Self>, record: TerminalCloseRequest, view: Option<Arc<TerminalView>>) {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/mod.rs",
+          "line": 1,
+          "text": "//! Client-side terminal models migrated from `packages/api/terminal-controller/src/client`."
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/mod.rs",
+          "line": 26,
+          "text": "TerminalRenderFrame, TerminalView, TerminalViewIssue, TerminalViewPhase, TerminalViewState,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 22,
+          "text": "pub enum TerminalViewIssue {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 40,
+          "text": "pub enum TerminalViewPhase {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 55,
+          "text": "pub struct TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 56,
+          "text": "pub phase: TerminalViewPhase,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 63,
+          "text": "pub issue: Option<TerminalViewIssue>,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 92,
+          "text": "pub struct TerminalView {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 93,
+          "text": "pub state: SnapshotStore<TerminalViewState>,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 110,
+          "text": "impl TerminalView {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 121,
+          "text": "state: SnapshotStore::new(TerminalViewState::default()),"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 143,
+          "text": "if state.phase == TerminalViewPhase::Idle {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 151,
+          "text": "TerminalViewPhase::Failed | TerminalViewPhase::Closed"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 167,
+          "text": "|| self.state.get_snapshot().phase == TerminalViewPhase::Closing"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 171,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 172,
+          "text": "phase: TerminalViewPhase::Loading,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 191,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 207,
+          "text": "self.fail_issue(TerminalViewIssue::MissingTerminal, \"missingTerminal\");"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 247,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 248,
+          "text": "phase: TerminalViewPhase::Creating,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 283,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 324,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 325,
+          "text": "phase: TerminalViewPhase::Connecting,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 386,
+          "text": "self.fail_input(TerminalViewIssue::InputFull, \"inputFull\");"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 402,
+          "text": "self.fail_input(TerminalViewIssue::InputFull, \"inputFull\");"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 452,
+          "text": "self.fail_input(TerminalViewIssue::InputFull, \"inputFull\");"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 512,
+          "text": "fn fail_input(&self, issue: TerminalViewIssue, message: &str) {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 547,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 548,
+          "text": "phase: TerminalViewPhase::Closing,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 558,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 559,
+          "text": "phase: TerminalViewPhase::Closed,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 634,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 635,
+          "text": "phase: TerminalViewPhase::Closed,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 653,
+          "text": "TerminalViewIssue::InvalidOutput,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 671,
+          "text": "TerminalViewIssue::InvalidOutput,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 678,
+          "text": "TerminalViewIssue::InvalidOutput,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 695,
+          "text": "TerminalViewIssue::InvalidOutput,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 702,
+          "text": "TerminalViewIssue::InvalidOutput,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 715,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 730,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 733,
+          "text": "phase: TerminalViewPhase::Connected,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 751,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 779,
+          "text": "self.fail_issue(TerminalViewIssue::AttachmentEnded, \"attachmentEnded\");"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 784,
+          "text": "self.lifetime.is_aborted() || self.state.get_snapshot().phase == TerminalViewPhase::Closing"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 787,
+          "text": "fn patch(&self, patch: TerminalViewState) {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 795,
+          "text": "Some(TerminalViewIssue::TerminalLimit)"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 797,
+          "text": "Some(TerminalViewIssue::MissingTerminal)"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 801,
+          "text": "if !self.stopped() && issue == Some(TerminalViewIssue::MissingTerminal) {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 804,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 805,
+          "text": "phase: TerminalViewPhase::Failed,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 813,
+          "text": "fn fail_issue(&self, issue: TerminalViewIssue, message: &str) {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 814,
+          "text": "self.patch(TerminalViewState {"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004c/model.rs",
+          "line": 815,
+          "text": "phase: TerminalViewPhase::Failed,"
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004b/shells.rs",
+          "line": 9,
+          "text": "/// Execution-provider shell lookup surface required by terminal-controller."
+        },
+        {
+          "path": "crates/api/terminal-controller/src/units/u004b/mod.rs",
+          "line": 1,
+          "text": "//! Host-side terminal controller behavior migrated from `packages/api/terminal-controller/src`."
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs",
+          "line": 6,
+          "text": "//! attachment remains behind the terminal-controller capability seam; this unit"
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs",
+          "line": 17,
+          "text": "TerminalProcessState, TerminalStatus, TerminalViewState, fit_grid, is_typed_input,"
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/model.rs",
+          "line": 62,
+          "text": "pub struct TerminalViewState {"
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/model.rs",
+          "line": 81,
+          "text": "impl Default for TerminalViewState {"
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/model.rs",
+          "line": 116,
+          "text": "pub fn terminal_status(state: &TerminalViewState) -> Option<TerminalStatus> {"
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+          "line": 9,
+          "text": "TerminalIssue, TerminalStatus, TerminalViewState, status_locale_key, terminal_status,"
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+          "line": 25,
+          "text": "/// Native terminal presentation. Process I/O belongs to the terminal-controller"
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+          "line": 28,
+          "text": "pub state: TerminalViewState,"
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+          "line": 36,
+          "text": "pub fn new(state: TerminalViewState) -> Self {"
+        },
+        {
+          "path": "crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+          "line": 247,
+          "text": "state: &TerminalViewState,"
+        },
+        {
+          "path": "apps/dsh-gpui/src/main.rs",
+          "line": 73,
+          "text": "TerminalPhase, TerminalProcessState, TerminalStatus, TerminalViewState, fit_grid,"
+        },
+        {
+          "path": "apps/dsh-gpui/src/main.rs",
+          "line": 2002,
+          "text": "fn terminal_view_state(snapshot: &TerminalSnapshot) -> TerminalViewState {"
+        },
+        {
+          "path": "apps/dsh-gpui/src/main.rs",
+          "line": 2004,
+          "text": "TerminalViewState {"
+        },
+        {
+          "path": "Cargo.toml",
+          "line": 21,
+          "text": "\"crates/api/terminal-controller\","
+        },
+        {
+          "path": "crates/api/terminal-controller/Cargo.toml",
+          "line": 2,
+          "text": "name = \"dsh-api-terminal-controller\""
+        }
+      ]
+    },
+    "jsonl_persistence_outside_owning_crate": {
+      "matchCount": 0,
+      "matches": []
+    },
+    "gpui_workspace_controller_references": {
+      "patterns": [
+        "workspace-controller",
+        "WorkspaceController",
+        "dsh_api_workspace_controller",
+        "workspace/"
+      ],
+      "matchCount": 2,
+      "matches": [
+        {
+          "path": "apps/dsh-gpui/src/main.rs",
+          "line": 1034,
+          "text": "/// Drain recorded subagent-navigation intents for the workspace/session"
+        },
+        {
+          "path": "apps/dsh-gpui/Cargo.toml",
+          "line": 48,
+          "text": "dsh-workspace-workspace = { path = \"../../crates/workspace/workspace\" }"
+        }
+      ]
+    },
+    "gpui_terminal_controller_references": {
+      "patterns": [
+        "terminal-controller",
+        "TerminalView",
+        "dsh_api_terminal_controller"
+      ],
+      "matchCount": 3,
+      "matches": [
+        {
+          "path": "apps/dsh-gpui/src/main.rs",
+          "line": 73,
+          "text": "TerminalPhase, TerminalProcessState, TerminalStatus, TerminalViewState, fit_grid,"
+        },
+        {
+          "path": "apps/dsh-gpui/src/main.rs",
+          "line": 2002,
+          "text": "fn terminal_view_state(snapshot: &TerminalSnapshot) -> TerminalViewState {"
+        },
+        {
+          "path": "apps/dsh-gpui/src/main.rs",
+          "line": 2004,
+          "text": "TerminalViewState {"
+        }
+      ]
+    }
+  }
+}

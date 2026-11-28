@@ -1,0 +1,118 @@
+{
+  "u023a": {
+    "area": "session-runtime",
+    "oracleFiles": [
+      "packages/core/session/src/fork-error.ts",
+      "packages/core/session/src/fork.ts",
+      "packages/core/session/src/index.ts",
+      "packages/core/session/src/known-event-types.ts",
+      "packages/core/session/src/preparation.ts",
+      "packages/core/session/src/repair.ts",
+      "packages/core/session/src/request-header.ts",
+      "packages/core/session/src/seq-ranges.ts"
+    ],
+    "rustScopes": [
+      "rust/crates/core/session/src/units/u023a"
+    ],
+    "ir": "ir/u023a.json"
+  },
+  "u036b": {
+    "area": "workspace",
+    "oracleFiles": [
+      "packages/subagent/subagent-spawn-in-process/src/index.ts",
+      "packages/workflow/workflow/src/index.ts",
+      "packages/workflow/workflow/src/runtime-types.ts",
+      "packages/workflow/workflow/src/types.ts",
+      "packages/workspace/workspace/src/entity.ts",
+      "packages/workspace/workspace/src/index.ts",
+      "packages/workspace/workspace/src/paths.ts",
+      "packages/workspace/workspace/src/spec.ts",
+      "packages/workspace/workspace/src/types.ts"
+    ],
+    "rustScopes": [
+      "rust/crates/subagent/subagent-spawn-in-process/src/units/u036b",
+      "rust/crates/workflow/workflow/src/units/u036b",
+      "rust/crates/workspace/workspace/src/units/u036b"
+    ],
+    "ir": "ir/u036b.json"
+  },
+  "u041a": {
+    "area": "settings",
+    "oracleFiles": [
+      "packages/core/agent-default-model/src/index.ts",
+      "packages/core/scope/src/index.ts",
+      "packages/core/scope/src/store.ts",
+      "packages/settings/settings/src/index.ts",
+      "packages/settings/settings/src/redact.ts",
+      "packages/settings/settings/src/schema.ts",
+      "packages/settings/settings/src/types.ts"
+    ],
+    "rustScopes": [
+      "rust/crates/core/agent-default-model/src/units/u041a",
+      "rust/crates/core/scope/src/units/u041a",
+      "rust/crates/settings/settings/src/units/u041a"
+    ],
+    "ir": "ir/u041a.json"
+  },
+  "u087b": {
+    "area": "models-providers",
+    "oracleFiles": [
+      "packages/llm/llm-deepseek/src/listing-cache.ts",
+      "packages/llm/llm-deepseek/src/listing-config.ts",
+      "packages/llm/llm-deepseek/src/listing.ts",
+      "packages/llm/llm-deepseek/src/messages-api.ts",
+      "packages/llm/llm-deepseek/src/model-info.ts",
+      "packages/llm/llm-deepseek/src/models.ts",
+      "packages/llm/llm-deepseek/src/replay.ts",
+      "packages/llm/llm-deepseek/src/request-extensions.ts",
+      "packages/llm/llm-deepseek/src/request-files.ts",
+      "packages/llm/llm-deepseek/src/request-pricing.ts",
+      "packages/llm/llm-deepseek/src/serialize.ts",
+      "packages/llm/llm-deepseek/src/sse.ts",
+      "packages/llm/llm-deepseek/src/translate.ts",
+      "packages/llm/llm-deepseek/src/transport.ts",
+      "packages/llm/llm-deepseek/src/types.ts",
+      "packages/llm/llm-deepseek/src/upload-index.ts",
+      "packages/llm/llm-deepseek/src/wire-types.ts"
+    ],
+    "rustScopes": [
+      "rust/crates/llm/llm-deepseek/src/units/u087b"
+    ],
+    "ir": "ir/u087b.json"
+  },
+  "u114b": {
+    "area": "terminal",
+    "oracleFiles": [
+      "packages/subprocess/win32-process/src/abi.ts",
+      "packages/subprocess/win32-process/src/control-stdio.ts",
+      "packages/subprocess/win32-process/src/errors.ts",
+      "packages/subprocess/win32-process/src/ffi.ts",
+      "packages/subprocess/win32-process/src/index.ts",
+      "packages/subprocess/win32-process/src/koffi.ts",
+      "packages/subprocess/win32-process/src/process.ts",
+      "packages/terminal/terminal/src/error.ts",
+      "packages/terminal/terminal/src/index.ts",
+      "packages/terminal/terminal/src/types.ts"
+    ],
+    "rustScopes": [
+      "rust/crates/subprocess/win32-process/src/units/u114b",
+      "rust/crates/terminal/terminal/src/units/u114b"
+    ],
+    "ir": "ir/u114b.json"
+  },
+  "u115a": {
+    "area": "conversation-ui",
+    "oracleFiles": [
+      "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+      "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+      "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+      "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+      "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx"
+    ],
+    "rustScopes": [
+      "rust/crates/client/ui-chat/src/units/u115a"
+    ],
+    "ir": "ir/u115a.json"
+  }
+}

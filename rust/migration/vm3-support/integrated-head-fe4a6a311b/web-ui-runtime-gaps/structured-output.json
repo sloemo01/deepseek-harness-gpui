@@ -1,0 +1,989 @@
+{
+  "schema": "dsh.integrated-head.web-ui-runtime-gaps.v1",
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "lane": "web-ui-runtime-gaps",
+  "generatedBy": "Devin static integrated-head audit (read-only; cargo-independent)",
+  "statistics": {
+    "defectCount": 16,
+    "criticalCount": 3,
+    "highCount": 10,
+    "mediumCount": 3,
+    "lowCount": 0,
+    "rustBrowserUnaryEndpointsWired": 13,
+    "rustBrowserStreamEndpointsWired": 2,
+    "oracleAppsWebE2eCount": 263,
+    "oracleClientUiPackageCount": 65,
+    "oracleClientSourceFileCount": 1565,
+    "oracleClientSourceLineCount": 230858,
+    "oracleApiDecoratorEvidenceRows": 67
+  },
+  "defects": [
+    {
+      "id": "WEB-UI-001",
+      "title": "No launchable Rust web binary or browser artifact build pipeline exists",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "build/launch",
+      "rustPaths": [
+        "rust/apps/web/Cargo.toml",
+        "rust/apps/web/src/lib.rs",
+        "rust/crates/client/web/Cargo.toml",
+        "rust/crates/client/web/src/webclient/boot.rs"
+      ],
+      "oraclePaths": [
+        "apps/web/package.json",
+        "apps/web/index.html",
+        "apps/web/src/main.ts"
+      ],
+      "evidence": [
+        {
+          "source": "integration-scan.json",
+          "path": "integration-scan.json",
+          "lines": "rustAppsWebHasMainRs / rustAppsWebHtmlFiles / wasmArtifactBuildScripts",
+          "fact": "Static scan found no rust/apps/web/src/main.rs, no HTML file under rust/apps/web, and only metadata mentions of dsh_client_web_bg.wasm (not a generator)."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/Cargo.toml",
+          "lines": "7-16",
+          "fact": "The crate declares cdylib/rlib output and browser artifact metadata for dsh_client_web.js, dsh_client_web_bg.wasm, and dsh_client_web.css, but no checked-in or scripted producer is present."
+        },
+        {
+          "source": "oracle",
+          "path": "apps/web/src/main.ts",
+          "lines": "1-37",
+          "fact": "The oracle has a browser entry that imports the web boot kernel and runs AppWebEntry from a real index page."
+        }
+      ],
+      "userImpact": "There is no reproducible way to produce the browser bundle or start the migrated web product, so end users cannot run it at all.",
+      "remediationScope": "Create the Rust web artifact/build lane: wasm-bindgen glue generation, stylesheet hashing/copying, index template generation, executable target, and smoke fixture validation.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": []
+    },
+    {
+      "id": "WEB-UI-002",
+      "title": "The web host has no production composition root or real backend wiring",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "host/composition",
+      "rustPaths": [
+        "rust/apps/web/src/webhost/mod.rs",
+        "rust/apps/web/src/webhost/assets.rs",
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/bundle/web-app/src/units/u099c/startup.rs"
+      ],
+      "oraclePaths": [
+        "apps/web/package.json",
+        "packages/bundle/web-app/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "source": "integration-scan.json",
+          "path": "integration-scan.json",
+          "lines": "productionCallSites",
+          "fact": "Static scan found zero WebHostState::production(...) call sites in rust/."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/web/src/webhost/mod.rs",
+          "lines": "169-177",
+          "fact": "production(config, gateway, process_owner, credentials) requires an already-composed TypertGatewayRuntime, ProcessOwner, and CredentialProvider."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/web/src/webhost/mod.rs",
+          "lines": "40-54",
+          "fact": "WebHostConfig carries only bind/dist_index/security/app metadata; no composition root supplies gateway, credentials, process ownership, assets, or a dist index."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/client/web/src/boot-client.ts",
+          "lines": "62-84",
+          "fact": "The oracle web boot composes a manifest-driven client plugin tree before mounting the renderer."
+        }
+      ],
+      "userImpact": "Even if the library compiles, there is no integrated process that connects the browser host to the real harness gateway and serves real assets.",
+      "remediationScope": "Implement the web launch composition lane: profile/CLI entry, gateway/bundle composition, credential provider/process owner wiring, static dist discovery, and startup failure reporting.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "WEB-UI-001"
+      ]
+    },
+    {
+      "id": "WEB-UI-003",
+      "title": "Boot configuration, API base, workspace/session deep links, and asset manifest are dead",
+      "severity": "high",
+      "confidence": "high",
+      "area": "boot/routing",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/boot.rs",
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/apps/web/src/webhost/assets.rs"
+      ],
+      "oraclePaths": [
+        "apps/web/index.html",
+        "packages/client/web/src/apply-injections.ts",
+        "packages/client/web/src/boot.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/boot.rs",
+          "lines": "37-45",
+          "fact": "BootConfig declares api_base, asset_manifest, workspace_id, and session_id."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/boot.rs",
+          "lines": "107-108",
+          "fact": "mount_boot(_config) explicitly discards the parsed config and mounts BrowserApp without parameters."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "61,82",
+          "fact": "Browser transport hardcodes the current-origin /api/remote.mux and /api/{endpoint} paths."
+        },
+        {
+          "source": "integration-scan.json",
+          "path": "integration-scan.json",
+          "lines": "bootConfigInjectionSites",
+          "fact": "No host-side dsh-boot-config or BOOT_CONFIG_ELEMENT_ID injection site exists outside the client parser."
+        }
+      ],
+      "userImpact": "Hosted/non-root deployments, desktop/browser transport overrides, deep links to a workspace or session, and cache-aware asset selection cannot work.",
+      "remediationScope": "Implement the boot-routing lane: inject and validate boot config in the host, pass it into BrowserApp, resolve API/WebSocket/asset bases, and consume initial workspace/session routing.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "WEB-UI-001",
+        "WEB-UI-002"
+      ]
+    },
+    {
+      "id": "WEB-UI-004",
+      "title": "The exact raw-byte file-upload route is absent, so attachments cannot upload",
+      "severity": "high",
+      "confidence": "high",
+      "area": "api/exact-routes",
+      "rustPaths": [
+        "rust/apps/web/Cargo.toml",
+        "rust/apps/web/src/webhost/mod.rs",
+        "rust/apps/web/src/webhost/unary_api.rs",
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/crates/client/file-upload/src/units/u167a/http.rs",
+        "rust/crates/client/file-upload/src/units/u167a/protocol.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/file-upload/src/http-route.ts",
+        "packages/client/file-upload/src/protocol.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "27,567-590",
+          "fact": "The browser posts application/octet-stream bytes to /api/session/uploadFileBinary."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/web/src/webhost/mod.rs",
+          "lines": "263-264",
+          "fact": "The host registers only /api/remote.mux and a catch-all /api/{*endpoint} unary route; no exact-route registry is consulted first."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/web/src/webhost/unary_api.rs",
+          "lines": "105-116",
+          "fact": "The catch-all route validates JSON unary requests and therefore rejects non-application/json upload bytes."
+        },
+        {
+          "source": "integration-scan.json",
+          "path": "integration-scan.json",
+          "lines": "fileUploadDependencyInAppWeb",
+          "fact": "rust/apps/web has no dsh-client-file-upload dependency or wiring."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/client/file-upload/src/http-route.ts",
+          "lines": "29-68",
+          "fact": "The oracle exact route accepts POST application/octet-stream, sessionId/name/mediaType query parameters, and returns a JSON result with status 200."
+        }
+      ],
+      "userImpact": "Every attachment upload reaches the JSON-only catch-all and fails with 415 before reaching the implemented Rust upload service.",
+      "remediationScope": "Wire the file-upload exact-route lane: add the upload unit to web host composition, register exact routes before unary dispatch, and browser-test file/image upload results.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "WEB-UI-002"
+      ]
+    },
+    {
+      "id": "WEB-UI-005",
+      "title": "The browser app bypasses the canonical typed transport, mux, and recovery driver",
+      "severity": "high",
+      "confidence": "high",
+      "area": "transport/recovery",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/crates/client/web/src/webclient/transport/fetch.rs",
+        "rust/crates/client/web/src/webclient/transport/websocket.rs",
+        "rust/crates/client/web/src/webclient/transport/recovery_driver.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/connection/src/client/rpc.ts",
+        "packages/client/connection/src/recovery-config.ts",
+        "packages/api/gateway/src/client/stream-client.ts"
+      ],
+      "evidence": [
+        {
+          "source": "integration-scan.json",
+          "path": "integration-scan.json",
+          "lines": "appUsesCanonicalTransport",
+          "fact": "No BrowserFetchUnary, BrowserWebSocketMux, BrowserRecoveryDriver, or transport::wire reference occurs in app.rs or boot.rs."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "67-101,140-190",
+          "fact": "BrowserApp hand-rolls fetch JSON unary calls and its own WebSocket open/item/end parsing."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "26,969",
+          "fact": "Reconnection uses a fixed 700 ms timer rather than the shared recovery driver."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/client/connection/src/client/rpc.ts",
+          "lines": "34-66",
+          "fact": "The oracle browser transport uses the canonical client-request envelope and handles multipart binary responses."
+        }
+      ],
+      "userImpact": "The app loses multipart byte support, uplink-stream support, typed carrier-loss classification, cancellation generation semantics, network-aware backoff/jitter, and future protocol fixes made in the canonical transport.",
+      "remediationScope": "Replace hand-rolled app transport with the canonical browser transport lane: construct BrowserFetchUnary/BrowserWebSocketMux from boot config, expose typed stream handles, and drive reconnects through BrowserRecoveryDriver.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "WEB-UI-003"
+      ]
+    },
+    {
+      "id": "WEB-UI-006",
+      "title": "Unary byte attachments cannot cross the current host/client JSON path",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "wire/binary",
+      "rustPaths": [
+        "rust/apps/web/src/webhost/unary_api.rs",
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/crates/client/web/src/webclient/transport/fetch.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/connection/src/client/rpc.ts",
+        "packages/client/connection/src/client/rpc.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/apps/web/src/webhost/unary_api.rs",
+          "lines": "147-157",
+          "fact": "The host explicitly drops detached byte values because the serde_json facade cannot carry them and always returns attachments: Vec::new()."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "96-99",
+          "fact": "The hand-rolled browser caller always parses the response as JSON."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/client/connection/src/client/rpc.ts",
+          "lines": "57-66",
+          "fact": "The oracle dispatches multipart responses through parseBinaryResponse rather than assuming JSON."
+        }
+      ],
+      "userImpact": "Any byte-returning API such as workspace file bytes cannot produce correct results on the current browser path, blocking file/media features.",
+      "remediationScope": "Complete canonical multipart/binary unary support in the host and consume it through BrowserFetchUnary; validate one byte-valued endpoint end to end.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "WEB-UI-005"
+      ]
+    },
+    {
+      "id": "WEB-UI-007",
+      "title": "Only a small subset of Session/Workspace Remote APIs is wired; paging and control APIs are missing",
+      "severity": "high",
+      "confidence": "high",
+      "area": "api/session-workspace",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs"
+      ],
+      "oraclePaths": [
+        "packages/api/session-controller/src/index.ts",
+        "packages/api/workspace-controller/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "source": "integration-scan.json",
+          "path": "integration-scan.json",
+          "lines": "rustClientUnaryEndpoints / rustClientStreamEndpoints",
+          "fact": "The browser wires 13 unary endpoints and 2 stream endpoints: session list/create/rename/prompt/cancel, workspace create/initializeDefault/rename/pin/archive variants, session/follow, workspace/follow, and commands/execute."
+        },
+        {
+          "source": "endpoint-coverage.csv",
+          "path": "endpoint-coverage.csv",
+          "lines": "all rows",
+          "fact": "Oracle core decorators expose session search/create/selectModel/modelCatalog/openWorkspacePath/rename/fork/prompt/attachment/updateQueue/cancel/page/events/state/wait/follow/projections/control and workspace create/delete/reorder/follow operations; most are not wired."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "451-457",
+          "fact": "Session follow requests maxMessages: 50."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "no session/page match",
+          "fact": "There is no session/page call, so history older than the follow snapshot cannot be loaded."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/api/session-controller/src/index.ts",
+          "lines": "483-604",
+          "fact": "Oracle methods include updateQueue, cancel, page, events, observeEvent/observeProjections/observeState, wait, follow, projections, and control."
+        }
+      ],
+      "userImpact": "Users cannot search or fork sessions, choose models, page older history, inspect/control state, edit queued prompts, use workspace-path opening, or perform several workspace operations.",
+      "remediationScope": "Implement the Session/Workspace API coverage lane in vertical slices: model/catalog operations, search/fork/open path, history paging, queue/control state, then workspace delete/reorder parity.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "WEB-UI-005"
+      ]
+    },
+    {
+      "id": "WEB-UI-008",
+      "title": "Transcript projection and rendering are lossy compared with the oracle and native shell",
+      "severity": "high",
+      "confidence": "high",
+      "area": "ui/conversation",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/crates/client/ui-core/src/conversation/browser.rs",
+        "rust/crates/client/ui-core/src/conversation/assembler.rs",
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-conversation/src/index.ts",
+        "packages/client/ui-chat/src/index.ts",
+        "packages/client/ui-action-cards/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/crates/client/ui-core/src/conversation/browser.rs",
+          "lines": "400-499",
+          "fact": "TranscriptProjection handles only a small set of user/assistant/tool/turn/command/error events and returns empty rows for unknown events."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/ui-core/src/conversation/browser.rs",
+          "lines": "419-442",
+          "fact": "Tool output is flattened to text and truncated at 400 characters."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/ui-core/src/conversation/assembler.rs",
+          "lines": "1-80",
+          "fact": "A richer ConversationAssembler exists in ui-core but BrowserApp uses the simplified browser projection instead."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "23,3956",
+          "fact": "The native shell uses dsh_client_ui_chat rows and render_row."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/client/ui-chat/src/index.ts",
+          "lines": "1-40",
+          "fact": "The oracle Chat package owns rich browser transcript behavior and cards."
+        }
+      ],
+      "userImpact": "Tool calls/results, reasoning, process details, rich cards, attachments, turn navigation, fork/copy interactions, and long output are missing or flattened, making real sessions hard to inspect.",
+      "remediationScope": "Implement the browser conversation lane: reuse the assembler, port event-to-node semantics, preserve full tool metadata, and add Leptos renderers for tool/turn/attachment rows before advanced cards.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "WEB-UI-007"
+      ]
+    },
+    {
+      "id": "WEB-UI-009",
+      "title": "The browser client has no manifest/plugin/slot composition architecture; almost all migrated feature UI is GPUI-only",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "ui/client-architecture",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/crates/client/web/src/lib.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "rust/crates/client/web/src/units/u143c/README.md"
+      ],
+      "oraclePaths": [
+        "packages/client/web/src/boot-client.ts",
+        "packages/client/web/src/mount.ts",
+        "packages/client/modules/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "1153-1194",
+          "fact": "BrowserApp mounts a fixed main layout with WorkspaceNavigator, ConversationTranscript, and ComposerPanel only."
+        },
+        {
+          "source": "ui-crate-inventory.csv",
+          "path": "ui-crate-inventory.csv",
+          "lines": "all rows",
+          "fact": "Most migrated ui-* crates contain zero Leptos components and hundreds/thousands of GPUI references; only ui-leptos contains browser components."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+          "lines": "1-30",
+          "fact": "The migrated Chat view is explicitly native GPUI presentation."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/lib.rs",
+          "lines": "8-12",
+          "fact": "Generated migration units are compiled only for non-wasm native-boot, not the browser target."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/client/web/src/boot-client.ts",
+          "lines": "22-32,71-84",
+          "fact": "The oracle requires module-system, renderer, layout, session, chat, sidebar, and status entries, composes all manifest rows through Loader, and audits activation."
+        }
+      ],
+      "userImpact": "The browser build cannot grow into the oracle product by activating feature plugins or replacing renderers; porting GPUI units does not produce browser UI, so feature parity is structurally absent rather than merely incomplete.",
+      "remediationScope": "Implement the browser client composition lane: define a WASM-compatible module/plugin registry and lifecycle, browser renderer/slot contracts, a static manifest, activation diagnostics, and migrate shell features behind slots.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "WEB-UI-001",
+        "WEB-UI-003"
+      ]
+    },
+    {
+      "id": "WEB-UI-010",
+      "title": "Workspace and session navigation are incomplete and can become stale",
+      "severity": "high",
+      "confidence": "high",
+      "area": "ui/navigation",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/crates/client/ui-leptos/src/workspace/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/api/session-controller/src/index.ts",
+        "packages/api/workspace-controller/src/index.ts",
+        "packages/client/ui-sidebar/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "517-527",
+          "fact": "refresh_sessions is a one-shot session/list request rather than a continuously projected query."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "733-779",
+          "fact": "Archive/pin actions are exposed, but there is no workspace delete/reorder, session search/fork/open-path, or richer navigation control."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/api/workspace-controller/src/index.ts",
+          "lines": "129-189",
+          "fact": "Oracle workspace operations include delete, insertBefore, insertSessionBefore, archive/unarchive, pin/unpin."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/api/session-controller/src/index.ts",
+          "lines": "268,347,422",
+          "fact": "Oracle session operations include search, openWorkspacePath, and fork."
+        }
+      ],
+      "userImpact": "Users cannot manage the full workspace hierarchy or find/fork/open sessions; renamed/created/deleted entities can disappear or remain stale until manual refresh/reload.",
+      "remediationScope": "Implement the navigation-management lane: continuous sidebar projection, session search/fork/open-path actions, workspace delete/reorder, accessible rename dialogs, and invalidation rules.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "WEB-UI-007"
+      ]
+    },
+    {
+      "id": "WEB-UI-011",
+      "title": "Settings, model selection/catalog, credentials/account, and agent-preset UI are absent",
+      "severity": "high",
+      "confidence": "high",
+      "area": "ui/settings-account",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/api/settings-controller/src/index.ts",
+        "packages/api/session-controller/src/index.ts",
+        "packages/client/ui-settings/src/index.ts",
+        "packages/client/ui-agent-preset/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "source": "integration-scan.json",
+          "path": "integration-scan.json",
+          "lines": "rustClientUnaryEndpoints",
+          "fact": "No settings/*, credentials/*, session/selectModel, session/modelCatalog, or agent-preset endpoint is wired in the browser app."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "397,4145",
+          "fact": "The native shell owns settings state and renders a settings modal."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/api/settings-controller/src/index.ts",
+          "lines": "97-166",
+          "fact": "Oracle settings Remote methods include describe/update/replace/mutate/openSettingsDocument."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/api/session-controller/src/index.ts",
+          "lines": "289-317",
+          "fact": "Oracle session methods include selectModel and modelCatalog."
+        }
+      ],
+      "userImpact": "Browser users cannot configure providers/settings, choose or inspect models, manage credentials/account state, or select agent presets.",
+      "remediationScope": "Implement the settings/model lane: settings Remote client, modal/document editor, model catalog/selection controls, credential/account status, and preset picker as separate composable panels.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "WEB-UI-007",
+        "WEB-UI-009"
+      ]
+    },
+    {
+      "id": "WEB-UI-012",
+      "title": "File/document sidebars, terminal surfaces, and open-in-app workflows are absent",
+      "severity": "high",
+      "confidence": "high",
+      "area": "ui/workspace-files-terminal",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/api/workspace-files/src/index.ts",
+        "packages/api/terminal-controller/src/index.ts",
+        "packages/client/ui-sidebar-files/src/index.ts",
+        "packages/client/ui-sidebar-terminal/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "1153-1194",
+          "fact": "The browser layout contains only the workspace list, transcript, and composer; no left/right sidebar, file tree, document preview, or terminal container exists."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "425,442,3592,4135",
+          "fact": "The native shell owns terminal manager/shells, files navigator, workspace panel, and related rendering."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/api/workspace-files/src/index.ts",
+          "lines": "272-425",
+          "fact": "Oracle workspace file APIs include read/readBytes/stat/list/search/changes."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/api/terminal-controller/src/index.ts",
+          "lines": "152-353",
+          "fact": "Oracle terminal APIs include environment/shells/list/create/watch/retain/attach/rename/close."
+        }
+      ],
+      "userImpact": "Users cannot inspect workspace files/documents, use integrated terminals, or open workspace paths in external applications from the browser client.",
+      "remediationScope": "Implement the workspace-files/terminal lane in two vertical slices: file tree/search/preview using workspaceFiles, then terminal list/attach/watch using terminal streams.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "WEB-UI-005",
+        "WEB-UI-006",
+        "WEB-UI-009"
+      ]
+    },
+    {
+      "id": "WEB-UI-013",
+      "title": "Human-in-the-loop interactions, queue editing/steering, and feedback controls are absent",
+      "severity": "high",
+      "confidence": "high",
+      "area": "ui/interactions",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/crates/client/ui-core/src/conversation/browser.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-approval/src/index.ts",
+        "packages/client/ui-approval/src/index.ts",
+        "packages/client/ui-message-feedback/src/index.ts",
+        "packages/api/session-controller/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "784-791",
+          "fact": "Prompt submission hardcodes mode queue and has no steer/edit-queue/control affordance."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/ui-core/src/conversation/browser.rs",
+          "lines": "400-499",
+          "fact": "The projection has no dedicated approval, user-question, plan-review, feedback, or interaction row states."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/api/session-controller/src/index.ts",
+          "lines": "441-604",
+          "fact": "The oracle exposes prompt modes, updateQueue, wait, follow, projections, and control surfaces needed by interactive sessions."
+        }
+      ],
+      "userImpact": "Users cannot approve or reject actions, answer agent questions, review plans, steer running work, edit queued prompts, or submit structured feedback.",
+      "remediationScope": "Implement the interaction lane: interaction event projections, approval/question/plan cards, prompt steer/queue editing controls, feedback entry points, and cancellation semantics.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "WEB-UI-007",
+        "WEB-UI-008"
+      ]
+    },
+    {
+      "id": "WEB-UI-014",
+      "title": "Secure deployment configuration is incomplete: TLS/public-url startup options do not reach the host",
+      "severity": "high",
+      "confidence": "high",
+      "area": "deployment/security",
+      "rustPaths": [
+        "rust/apps/web/src/webhost/mod.rs",
+        "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+        "rust/apps/web/src/webhost/security.rs"
+      ],
+      "oraclePaths": [
+        "packages/bundle/web-app/src/index.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/apps/web/src/webhost/mod.rs",
+          "lines": "40-48",
+          "fact": "WebHostConfig has bind, secure_cookies, trusted_hosts, cookie lifetime, websocket options, and app metadata but no TLS or public URL fields."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/web/src/webhost/mod.rs",
+          "lines": "83-92",
+          "fact": "WebserverConfig is constructed with tls: None unconditionally."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+          "lines": "26-46,154-182",
+          "fact": "The startup unit parses host/port/public-url/trusted-host/TLS-shaped options, but no composition passes them into WebHostConfig because there is no call graph."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/web/src/webhost/security.rs",
+          "lines": "21-40",
+          "fact": "The host hardens CSP/cookies for plain HTTP but cannot terminate TLS itself."
+        }
+      ],
+      "userImpact": "Non-loopback or production browser deployment cannot be configured securely through the migrated stack; secure-cookie and public-origin behavior is incomplete.",
+      "remediationScope": "Implement the deployment lane: validated public URL, TLS termination or explicit proxy contract, trusted-host/connect behavior, secure cookie inference, and startup warnings/errors.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "WEB-UI-002"
+      ]
+    },
+    {
+      "id": "WEB-UI-015",
+      "title": "Browser copy, localization, theme tokens, and accessibility behavior are hardcoded or absent",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "ui/localization-design",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/crates/client/ui-leptos/src/composer/mod.rs",
+        "rust/crates/client/ui-leptos/src/workspace/mod.rs",
+        "rust/crates/client/ui-core/src/locale/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/locale/src/index.ts",
+        "packages/client/ui-theme/src/index.ts",
+        "packages/client/ui-chat/src/client/locale.ts"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "898-916",
+          "fact": "shell_styles hardcodes colors, spacing, and layout CSS in Rust source."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "1000-1150",
+          "fact": "User-visible English strings such as status, empty state, rename prompt, and composer copy are hardcoded."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/client/ui-theme/brand-font.css",
+          "lines": "1-20",
+          "fact": "The oracle browser entry imports theme/brand assets and uses design-system-owned styling."
+        },
+        {
+          "source": "oracle",
+          "path": "packages/client/locale/src/index.ts",
+          "lines": "1-80",
+          "fact": "The oracle owns typed locale infrastructure and dictionaries."
+        }
+      ],
+      "userImpact": "The browser UI cannot be localized or consistently themed; hardcoded browser prompts and sparse labels also weaken accessibility and copy review.",
+      "remediationScope": "Implement the localization/theme lane: typed copy dictionaries, locale selection, token-based Leptos theme classes, semantic aria labels, and removal of hardcoded product copy.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "WEB-UI-009",
+        "WEB-UI-016"
+      ]
+    },
+    {
+      "id": "WEB-UI-016",
+      "title": "Runtime-injected inline CSS and the CSP unsafe-inline exception replace the declared external stylesheet contract",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "ui/styling-security",
+      "rustPaths": [
+        "rust/crates/client/web/src/webclient/app.rs",
+        "rust/apps/web/src/webhost/security.rs",
+        "rust/crates/client/web/Cargo.toml",
+        "rust/crates/client/web/src/webclient/boot.rs"
+      ],
+      "oraclePaths": [
+        "apps/web/index.html",
+        "packages/client/web/src/apply-injections.ts",
+        "packages/client/web/src/base.css"
+      ],
+      "evidence": [
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/src/webclient/app.rs",
+          "lines": "919-932",
+          "fact": "install_styles creates a <style id=\"dsh-rust-web-styles\"> element and injects hardcoded CSS at runtime."
+        },
+        {
+          "source": "rust",
+          "path": "rust/apps/web/src/webhost/security.rs",
+          "lines": "16-31",
+          "fact": "The CSP permits style-src unsafe-inline; the comment says this is temporary until generated stylesheet/class policy lands."
+        },
+        {
+          "source": "rust",
+          "path": "rust/crates/client/web/Cargo.toml",
+          "lines": "7-16",
+          "fact": "Browser metadata declares dsh_client_web.css, but no generation/copy pipeline exists."
+        },
+        {
+          "source": "oracle",
+          "path": "apps/web/src/main.ts",
+          "lines": "1-5",
+          "fact": "The oracle entry imports theme CSS through the build/bundler instead of runtime inline style injection."
+        }
+      ],
+      "userImpact": "The CSP remains weaker than necessary, styles are not cacheable/hashed artifacts, and visual output cannot be validated or versioned as the declared CSS asset.",
+      "remediationScope": "Implement the styling artifact lane: compile Leptos/theme CSS to the declared external asset, use class tokens, remove runtime style injection, and tighten style-src once validated.",
+      "estimatedLaneSize": "small",
+      "dependencies": [
+        "WEB-UI-001"
+      ]
+    }
+  ],
+  "remediationScopes": [
+    {
+      "id": "RS-ARTIFACT",
+      "title": "Browser artifact and executable build pipeline",
+      "defects": [
+        "WEB-UI-001"
+      ],
+      "estimatedLaneSize": "xlarge",
+      "boundary": "Own wasm-bindgen/static asset generation, index template, executable target, and artifact smoke validation only.",
+      "dependsOn": []
+    },
+    {
+      "id": "RS-LAUNCH",
+      "title": "Web host launch composition and secure deployment wiring",
+      "defects": [
+        "WEB-UI-002",
+        "WEB-UI-014"
+      ],
+      "estimatedLaneSize": "xlarge",
+      "boundary": "Own profile/CLI composition, gateway/credential/process wiring, public URL/TLS/proxy configuration, and startup diagnostics.",
+      "dependsOn": [
+        "RS-ARTIFACT"
+      ]
+    },
+    {
+      "id": "RS-BOOT",
+      "title": "Boot configuration, deep links, and base-path routing",
+      "defects": [
+        "WEB-UI-003"
+      ],
+      "estimatedLaneSize": "medium",
+      "boundary": "Own boot JSON injection/parsing, api_base/asset manifest consumption, and initial workspace/session routing.",
+      "dependsOn": [
+        "RS-ARTIFACT"
+      ]
+    },
+    {
+      "id": "RS-UPLOAD",
+      "title": "Exact fetch routes and file/image upload",
+      "defects": [
+        "WEB-UI-004"
+      ],
+      "estimatedLaneSize": "medium",
+      "boundary": "Own exact-route precedence, upload service wiring, upload response handling, and browser validation.",
+      "dependsOn": [
+        "RS-LAUNCH"
+      ]
+    },
+    {
+      "id": "RS-TRANSPORT",
+      "title": "Canonical browser transport, streams, recovery, and binary responses",
+      "defects": [
+        "WEB-UI-005",
+        "WEB-UI-006"
+      ],
+      "estimatedLaneSize": "large",
+      "boundary": "Own replacement of hand-rolled browser transport with canonical unary/mux/recovery and multipart bytes.",
+      "dependsOn": [
+        "RS-BOOT"
+      ]
+    },
+    {
+      "id": "RS-SESSIONS",
+      "title": "Session/Workspace API and navigation coverage",
+      "defects": [
+        "WEB-UI-007",
+        "WEB-UI-010"
+      ],
+      "estimatedLaneSize": "large",
+      "boundary": "Own session/workspace endpoint coverage, history paging, search/fork/open-path, queue prerequisites, and navigation invalidation.",
+      "dependsOn": [
+        "RS-TRANSPORT"
+      ]
+    },
+    {
+      "id": "RS-COMPOSITION",
+      "title": "WASM-compatible client composition and slot architecture",
+      "defects": [
+        "WEB-UI-009"
+      ],
+      "estimatedLaneSize": "xlarge",
+      "boundary": "Own browser plugin/module registry, lifecycle/activation diagnostics, renderer contracts, and slot points only.",
+      "dependsOn": [
+        "RS-BOOT"
+      ]
+    },
+    {
+      "id": "RS-CONVERSATION",
+      "title": "Faithful browser conversation projection and rendering",
+      "defects": [
+        "WEB-UI-008"
+      ],
+      "estimatedLaneSize": "large",
+      "boundary": "Own event assembly, transcript rows, tool/turn/attachment renderers, and transcript interactions.",
+      "dependsOn": [
+        "RS-SESSIONS"
+      ]
+    },
+    {
+      "id": "RS-INTERACTIONS",
+      "title": "Human-in-loop interaction surfaces",
+      "defects": [
+        "WEB-UI-013"
+      ],
+      "estimatedLaneSize": "large",
+      "boundary": "Own approvals/questions/plan review/steer/queue editing/feedback interaction UI and API calls.",
+      "dependsOn": [
+        "RS-CONVERSATION"
+      ]
+    },
+    {
+      "id": "RS-SETTINGS",
+      "title": "Settings, models, credentials/account, and presets",
+      "defects": [
+        "WEB-UI-011"
+      ],
+      "estimatedLaneSize": "large",
+      "boundary": "Own settings document/modal, model catalog/selection, account/credential status, and preset selection.",
+      "dependsOn": [
+        "RS-SESSIONS",
+        "RS-COMPOSITION"
+      ]
+    },
+    {
+      "id": "RS-WORKSPACE-SURFACES",
+      "title": "Workspace files/document preview and terminal panels",
+      "defects": [
+        "WEB-UI-012"
+      ],
+      "estimatedLaneSize": "large",
+      "boundary": "Own file tree/search/preview and terminal list/attach panels; does not own core conversation or composition.",
+      "dependsOn": [
+        "RS-TRANSPORT",
+        "RS-COMPOSITION"
+      ]
+    },
+    {
+      "id": "RS-LOCALIZATION",
+      "title": "Locale-owned copy, accessibility, and browser theme tokens",
+      "defects": [
+        "WEB-UI-015"
+      ],
+      "estimatedLaneSize": "medium",
+      "boundary": "Own typed copy dictionaries, aria semantics, locale selection, and theme-token usage.",
+      "dependsOn": [
+        "RS-COMPOSITION"
+      ]
+    },
+    {
+      "id": "RS-STYLING",
+      "title": "External styling artifact and CSP tightening",
+      "defects": [
+        "WEB-UI-016"
+      ],
+      "estimatedLaneSize": "small",
+      "boundary": "Own CSS generation/copying, class-token migration, removal of inline style injection, and CSP validation.",
+      "dependsOn": [
+        "RS-ARTIFACT"
+      ]
+    }
+  ],
+  "validationNotes": [
+    "No cargo check/build/test or broad compilation was run, per lane constraints. Compilation is therefore unverified; inspected files show no obvious static syntax blocker, but this report does not claim successful compilation.",
+    "No production implementation files were modified. Helper scripts and report artifacts were written only in this artifact directory.",
+    "Evidence files endpoint-coverage.csv, oracle-api-decorators.json, ui-crate-inventory.csv, and integration-scan.json are generated from static source scans and are intended to be auditable inputs to the defect records.",
+    "The browser client does use correct Typert envelope keys, correct workspace/session follow frame shapes, correct commands/execute agentId/line/submittedAttachments keys, and correct upload byte framing intent; those are partial wirings, not defects.",
+    "The Rust web client currently wires 13 unary endpoints plus session/follow and workspace/follow streams. This is a first-useful shell surface, not oracle or native-shell parity.",
+    "The host unary and mux protocol implementations are substantial, but runtime product readiness is blocked by missing artifact/build/launch composition before UI parity work can be validated in a browser.",
+    "Root workspace duplicate member entries were observed as a possible cargo manifest risk, but no cargo command was run; this is not counted as a defect because the behavior is unverified."
+  ]
+}

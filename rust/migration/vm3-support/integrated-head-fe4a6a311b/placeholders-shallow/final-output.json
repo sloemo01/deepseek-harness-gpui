@@ -1,0 +1,27 @@
+{
+  "summary": "Read-only static audit completed at fe4a6a311b. Found 14 curated defects: 4 critical, 6 high, 3 medium, 1 low. Highest-risk finding is that native Rust composition still resolves most product rows through the TypeScript/Node legacy bridge; additionally, dsh-core exposes an incompatible shadow tool vocabulary, canonical core-tools/session-projection seams exist but consumers still use local facades, and several assigned UI lanes are helper shells rather than oracle behavior. Artifacts include README.md, structured-output.json, defect CSV, inventory evidence, duplicate hashes, Cargo dependency evidence, and composition evidence.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/integrated-head-fe4a6a311b/placeholders-shallow",
+  "defect_count": 14,
+  "critical_count": 4,
+  "high_count": 6,
+  "top_defects": [
+    "PS-001 Rust composition root still activates product behavior through TypeScript/Node legacy bridge instead of native factories",
+    "PS-002 crates/core exposes shadow simplified tool wire vocabulary conflicting with canonical LLM/tool contracts",
+    "PS-003 core-tool consumer plugins duplicate errors/schemas/contexts instead of binding to implemented core-tools seam",
+    "PS-004 session-projection contributors remain disconnected from implemented projection registry",
+    "PS-007 Rust web launcher rejects oracle-supported TLS/public-url/trusted-host/hostname deployments"
+  ],
+  "remediation_scopes": [
+    "Composition truth lane (xlarge): implement/register native factories and prevent first-party rows from silently falling through the TypeScript bridge",
+    "Canonical core vocabulary lane (large): remove/narrow shadow dsh-core tool types and align schema/result wire shapes",
+    "Tool-seam integration lane (large): move todo/present/ask-user/timeout consumers onto canonical core-tools types and registration",
+    "Projection integration lane (large): register todos/sessionStats/turnOutline through dsh-session-session-projection",
+    "Web deployment lane (large): implement TLS, public URL, trusted authorities, and hostname support",
+    "Durability/policy lane (medium): real checkpoint waterfall listeners using canonical types",
+    "System-prompt lane (medium): central constants and real section registration",
+    "Stats/voice vertical UI lanes (large/xlarge): implement assigned oracle user-visible behavior rather than helper shells",
+    "Asset/store deduplication lanes (small/medium): single-owner generated assets, workspace-path, and client-store adoption",
+    "Compatibility cleanup lane (small): remove accidental empty modules or convert them to explicit owner re-exports"
+  ],
+  "blockers": []
+}

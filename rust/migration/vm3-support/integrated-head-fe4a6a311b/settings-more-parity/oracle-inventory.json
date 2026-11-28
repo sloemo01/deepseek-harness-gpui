@@ -1,0 +1,162 @@
+{
+  "settingsSections": [
+    {
+      "id": "account",
+      "order": -10,
+      "condition": "registered only while account snapshot is credential-stored",
+      "oracle": "packages/client/ui-settings-account/src/client/index.ts:322-338"
+    },
+    {
+      "id": "general",
+      "order": 0,
+      "condition": "always",
+      "oracle": "packages/client/ui-settings-general/src/client/index.ts:272-279"
+    },
+    {
+      "id": "models",
+      "order": 10,
+      "condition": "always in composed product",
+      "oracle": "packages/client/ui-settings-models/src/client/index.ts:143-153"
+    },
+    {
+      "id": "plugins",
+      "order": 15,
+      "condition": "plugin manager composed; selecting it closes Settings and opens Plugins panel",
+      "oracle": "packages/client/ui-plugin-manager/src/client/index.ts:175-182; packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx:21-27"
+    },
+    {
+      "id": "agent-presets",
+      "order": 20,
+      "condition": "always in composed product",
+      "oracle": "packages/client/ui-agent-preset/src/client/index.ts:283-290"
+    },
+    {
+      "id": "remote-connection",
+      "order": 25,
+      "condition": "remote-connection feature scope composed",
+      "oracle": "packages/client/remote-connection/src/client/index.ts:75-83"
+    }
+  ],
+  "generalRows": [
+    {
+      "id": "permission",
+      "order": -20,
+      "oracle": "packages/client/ui-permission-presets/src/client/index.ts:169-175"
+    },
+    {
+      "id": "language",
+      "order": 0,
+      "oracle": "packages/client/locale/src/client/index.ts:622-629"
+    },
+    {
+      "id": "appearance",
+      "order": 10,
+      "oracle": "packages/client/ui-theme/src/client/index.ts:630-637"
+    },
+    {
+      "id": "font-size",
+      "order": 11,
+      "oracle": "packages/client/ui-theme/src/client/index.ts:639-651"
+    },
+    {
+      "id": "transcript-view",
+      "order": 12,
+      "oracle": "packages/client/ui-chat/src/client/apply.ts:212-224",
+      "note": "renders work-details, collapse-timing, and conditionally folded-reply rows"
+    },
+    {
+      "id": "developer-tools",
+      "order": 15,
+      "oracle": "packages/client/ui-settings-general/src/client/index.ts:86-100"
+    },
+    {
+      "id": "shortcuts",
+      "order": 16,
+      "oracle": "packages/client/ui-shortcuts/src/client/index.ts:42-45"
+    },
+    {
+      "id": "link-opening",
+      "order": 17,
+      "condition": "built-in browser tab registered",
+      "oracle": "packages/client/ui-chat/src/client/apply.ts:174-186"
+    },
+    {
+      "id": "composer-enter",
+      "order": 20,
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:195-204"
+    },
+    {
+      "id": "performance-usage",
+      "order": 30,
+      "oracle": "packages/client/ui-chat/src/client/apply.ts:201-210"
+    },
+    {
+      "id": "action-cards",
+      "order": 40,
+      "condition": "whileServed action-cards namespace",
+      "oracle": "packages/client/ui-action-cards/src/client/mount.ts:58-62"
+    },
+    {
+      "id": "session-log-deepseek",
+      "order": 90,
+      "condition": "whileServed session-log-deepseek namespace",
+      "oracle": "packages/client/ui-settings-session-log/src/client/index.ts:36-40"
+    },
+    {
+      "id": "desktop-update-channel",
+      "order": 95,
+      "condition": "desktop protocol v1 channel bridge",
+      "oracle": "packages/client/ui-settings-general/src/client/index.ts:110-122"
+    },
+    {
+      "id": "current-version",
+      "order": 100,
+      "oracle": "packages/client/ui-settings-general/src/client/index.ts:102-104"
+    }
+  ],
+  "settingsShellSurfaces": [
+    "settings.launcher slot with AccountMenu override and settings trigger fallback",
+    "settings.notice floating account/quota notices",
+    "centered dialog with title, dynamically projected navigation, slot icons, action list, close button, and factory-rendered active section",
+    "mask click, Escape, close button, and settings.open command close paths",
+    "connection indicator with disconnected/connecting/recovered states, minimum-visible hold, reconnect/restart labels",
+    "desktop update indicator and sidebar toggle badge",
+    "settings.onboarding ordered stage",
+    "host release-change reload confirmation",
+    "desktop channel toast",
+    "optional open-configuration-document action"
+  ],
+  "moreSurfaces": [
+    {
+      "surface": "account More launcher",
+      "oracle": "packages/client/ui-settings-account/src/client/AccountMenu.tsx:59-87",
+      "rows": [
+        "settings",
+        "contactUs",
+        "signIn or signOut"
+      ]
+    },
+    {
+      "surface": "sidebar panel More menu",
+      "oracle": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx:120-138; packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx:35-70",
+      "rows": [
+        "unpinned panels",
+        "pin action",
+        "browse plugins when navigation exists",
+        "create plugin"
+      ]
+    }
+  ],
+  "rustProductionObservations": {
+    "sections": "rust/apps/dsh-gpui/src/main.rs:2994-3024 hard-codes account/general/models/agent-presets/plugins with plugins order 30",
+    "sectionBodies": "rust/apps/dsh-gpui/src/main.rs:3295-3449 routes non-General sections to simple placeholder renderer",
+    "generalRows": "rust/apps/dsh-gpui/src/main.rs:3099-3292 contains only language, appearance, developer tools, permission text, session-log text/toggle, and version",
+    "settingsLauncher": "rust/apps/dsh-gpui/src/main.rs:2433-2442 always calls render_trigger; no AccountMenu or settings.launcher override",
+    "orphanedImplementations": [
+      "ui-settings-general u158b render_settings_panel is not referenced by rust/apps/dsh-gpui",
+      "ui-theme u138b rows are not referenced by rust/apps/dsh-gpui",
+      "ui-sidebar u168b and ui-entry-customization u139c are not referenced by rust/apps/dsh-gpui",
+      "ui-settings-account u152b/u152c render/model units are not referenced by rust/apps/dsh-gpui"
+    ]
+  }
+}

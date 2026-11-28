@@ -3,6 +3,20 @@
 Baseline for current integrated validation: `gpui-rust-rewrite` at `57a22bc1c9`.
 Output branch: `devin/vm3-support-output`.
 
+
+## Fresh integrated-head audit — `fe4a6a311b`
+
+| Artifact | Use |
+|---|---|
+| `integrated-head-fe4a6a311b/central-defect-register/README.md` | Prioritized central register: 95 defects — 26 critical, 48 high, 19 medium, 2 low — with exact paths and lane-sized remediation scopes. |
+| `integrated-head-fe4a6a311b/placeholders-shallow/` | Integrated placeholder, duplicate, facade, echo-function, and composition-projection audit. |
+| `integrated-head-fe4a6a311b/settings-more-parity/` | Settings/More/General parity and localization audit. |
+| `integrated-head-fe4a6a311b/presets-plugins-models/` | Agent presets, built-in plugins, model/provider runtime and settings audit. |
+| `integrated-head-fe4a6a311b/workspace-terminal-branching/` | Workspace management, terminal integration, session branching, and persistence audit. |
+| `integrated-head-fe4a6a311b/statspills-usage-popover/` | StatsPills, ContextMeter, turn-tail usage, compaction, and token-projection audit. |
+| `integrated-head-fe4a6a311b/web-ui-runtime-gaps/` | Rust web UI launchability, runtime, endpoint, and product-surface gap audit. |
+| `integrated-head-fe4a6a311b/ts2rust-conversion-quality/` | Hardened TS2RUST conversion-quality validation for representative high-risk units. |
+
 ## Highest-value integrated-head artifacts
 
 | Artifact | Use |

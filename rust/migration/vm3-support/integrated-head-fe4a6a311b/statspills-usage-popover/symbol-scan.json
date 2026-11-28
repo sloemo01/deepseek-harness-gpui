@@ -1,0 +1,225 @@
+{
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "scanRoots": [
+    "rust/apps",
+    "rust/crates/client",
+    "rust/crates/session",
+    "rust/crates/llm/token-meter",
+    "rust/crates/bundle"
+  ],
+  "symbols": {
+    "ActivityPill": {
+      "pattern": "ActivityPill",
+      "count": 1,
+      "hits": [
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u120a/mod.rs",
+          "line": 187,
+          "text": "component: \"ActivityPill\","
+        }
+      ]
+    },
+    "UsagePill": {
+      "pattern": "UsagePill",
+      "count": 1,
+      "hits": [
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u120a/mod.rs",
+          "line": 197,
+          "text": "component: \"UsagePill\","
+        }
+      ]
+    },
+    "render_context_meter": {
+      "pattern": "render_context_meter",
+      "count": 2,
+      "hits": [
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+          "line": 294,
+          "text": "pub fn render_context_meter("
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/mod.rs",
+          "line": 20,
+          "text": "format_tokens, render_context_meter,"
+        }
+      ]
+    },
+    "ContextMeterState": {
+      "pattern": "ContextMeterState",
+      "count": 7,
+      "hits": [
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+          "line": 99,
+          "text": "pub struct ContextMeterState {"
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+          "line": 105,
+          "text": "impl Default for ContextMeterState {"
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+          "line": 115,
+          "text": "impl ContextMeterState {"
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+          "line": 295,
+          "text": "state: &ContextMeterState,"
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+          "line": 499,
+          "text": "let mut state = ContextMeterState {"
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+          "line": 521,
+          "text": "let mut state = ContextMeterState {"
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/mod.rs",
+          "line": 19,
+          "text": "ContextMeterState, ContextOccupancy, ContextPressureProjection, context_occupancy,"
+        }
+      ]
+    },
+    "tokenUsage projection key": {
+      "pattern": "\"tokenUsage\"",
+      "count": 0,
+      "hits": []
+    },
+    "contextPressure projection key": {
+      "pattern": "\"contextPressure\"",
+      "count": 0,
+      "hits": []
+    },
+    "contextBreakdown projection key": {
+      "pattern": "\"contextBreakdown\"",
+      "count": 0,
+      "hits": []
+    },
+    "ProjectionRegistry instantiation": {
+      "pattern": "ProjectionRegistry::new",
+      "count": 2,
+      "hits": [
+        {
+          "path": "rust/crates/session/session-projection/src/units/u038a/tests.rs",
+          "line": 175,
+          "text": "ProjectionRegistry::new()"
+        },
+        {
+          "path": "rust/crates/session/session-projection/src/units/u038a/tests.rs",
+          "line": 509,
+          "text": "let empty = ProjectionRegistry::new();"
+        }
+      ]
+    },
+    "impl SessionProjection": {
+      "pattern": "impl SessionProjection",
+      "count": 10,
+      "hits": [
+        {
+          "path": "rust/crates/session/session-projection-cache/src/units/u031c/mod.rs",
+          "line": 185,
+          "text": "impl SessionProjectionCache {"
+        },
+        {
+          "path": "rust/crates/session/session-projection/src/units/u038a/tests.rs",
+          "line": 73,
+          "text": "impl SessionProjection for MarksUnit {"
+        },
+        {
+          "path": "rust/crates/session/session-projection/src/units/u038a/tests.rs",
+          "line": 109,
+          "text": "impl SessionProjection for CountUnit {"
+        },
+        {
+          "path": "rust/crates/session/session-projection/src/units/u038a/tests.rs",
+          "line": 126,
+          "text": "impl SessionProjection for CutUnit {"
+        },
+        {
+          "path": "rust/crates/session/session-projection/src/units/u038a/tests.rs",
+          "line": 146,
+          "text": "impl SessionProjection for QuietMarksUnit {"
+        },
+        {
+          "path": "rust/crates/session/session-projection/src/units/u038a/tests.rs",
+          "line": 294,
+          "text": "impl SessionProjection for CountingViewUnit {"
+        },
+        {
+          "path": "rust/crates/session/session-projection/src/units/u038a/tests.rs",
+          "line": 384,
+          "text": "impl SessionProjection for MarksV2 {"
+        },
+        {
+          "path": "rust/crates/session/session-projection/src/units/u038a/tests.rs",
+          "line": 410,
+          "text": "impl SessionProjection for LoudMarks {"
+        },
+        {
+          "path": "rust/crates/session/session-turn-outline/src/units/u032b/mod.rs",
+          "line": 544,
+          "text": "impl SessionProjectionRegistryService {"
+        },
+        {
+          "path": "rust/crates/session/session-turn-outline/src/units/u032b/mod.rs",
+          "line": 885,
+          "text": "impl SessionProjectionRegistryFacade for FakeRegistry {"
+        }
+      ]
+    },
+    "composer dock slot": {
+      "pattern": "conversation.composer.dock",
+      "count": 5,
+      "hits": [
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u120a/mod.rs",
+          "line": 182,
+          "text": "name: \"conversation.composer.dock\","
+        },
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u120a/mod.rs",
+          "line": 192,
+          "text": "name: \"conversation.composer.dock\","
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u119a/slots.rs",
+          "line": 600,
+          "text": "\"conversation.composer.dock\","
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u119a/slots.rs",
+          "line": 694,
+          "text": "\"conversation.composer.dock\","
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u119a/slots.rs",
+          "line": 743,
+          "text": "\"conversation.composer.dock\","
+        }
+      ]
+    },
+    "OpenCompaction handler": {
+      "pattern": "OpenCompaction",
+      "count": 2,
+      "hits": [
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+          "line": 46,
+          "text": "OpenCompaction(u64),"
+        },
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+          "line": 737,
+          "text": "ChatGesture::OpenCompaction(seq),"
+        }
+      ]
+    }
+  }
+}

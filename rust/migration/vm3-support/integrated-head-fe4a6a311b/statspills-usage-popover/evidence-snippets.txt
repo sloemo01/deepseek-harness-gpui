@@ -1,0 +1,1616 @@
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/apps/dsh-gpui/src/main.rs:3671-3750
+  3671	    fn composer(
+  3672	        &self,
+  3673	        hero: bool,
+  3674	        column: f32,
+  3675	        _window: &mut Window,
+  3676	        cx: &mut Context<Self>,
+  3677	    ) -> impl IntoElement {
+  3678	        let theme = cx.theme();
+  3679	        let p = theme.palette;
+  3680	        let token = theme.typography.composer();
+  3681	        let family = theme.typography.text_family.clone();
+  3682	        let shadow = theme.elevation_soft(p.alias_border_l2);
+  3683	        let empty = self.composer.read(cx).draft().text().is_empty();
+  3684	        let input = div()
+  3685	            .relative()
+  3686	            .min_h(px(if hero {
+  3687	                cm::INPUT_MIN_HERO
+  3688	            } else {
+  3689	                cm::INPUT_MIN_DOCKED
+  3690	            }))
+  3691	            .max_h(px(cm::TEXT_MAX_HEIGHT))
+  3692	            .mr(px(cm::SCROLL_MARGIN_RIGHT))
+  3693	            .pt(px(cm::INPUT_PADDING.0))
+  3694	            .pr(px(cm::INPUT_PADDING.1))
+  3695	            .pl(px(cm::INPUT_PADDING.3))
+  3696	            .font_family(family)
+  3697	            .text_color(p.alias_label_primary)
+  3698	            .child(self.composer.clone());
+  3699	        let round = |id: &'static str, glyph: &'static str, bg, fg| {
+  3700	            div()
+  3701	                .id(id)
+  3702	                .flex()
+  3703	                .flex_none()
+  3704	                .items_center()
+  3705	                .justify_center()
+  3706	                .size(px(cm::ROUND_BUTTON))
+  3707	                .rounded(px(radius::PILL))
+  3708	                .cursor_pointer()
+  3709	                .bg(bg)
+  3710	                .child(icon(glyph).size(16.0).color(fg))
+  3711	        };
+  3712	        let send = round(
+  3713	            "composer-send",
+  3714	            "send-outline",
+  3715	            p.alias_button_info_fill,
+  3716	            p.alias_label_on_color,
+  3717	        )
+  3718	        .when(empty, |b| b.opacity(0.4).cursor_default())
+  3719	        .on_click(cx.listener(|this, _, window, cx| this.send(&SendMessage, window, cx)));
+  3720	        let card = div()
+  3721	            .id("composer-card")
+  3722	            .flex()
+  3723	            .flex_col()
+  3724	            .gap(px(cm::CARD_GAP))
+  3725	            .w_full()
+  3726	            .max_w(px(cm::card_max_width(column)))
+  3727	            .pt(px(cm::CARD_PADDING_TOP))
+  3728	            .rounded(px(cm::CARD_RADIUS))
+  3729	            .bg(p.specific_input_major)
+  3730	            .shadow(shadow)
+  3731	            .text_size(px(token.size))
+  3732	            .line_height(px(token.line_height))
+  3733	            .on_mouse_down(
+  3734	                MouseButton::Left,
+  3735	                cx.listener(move |this, _, window, cx| {
+  3736	                    let focus = this.composer.read(cx).focus_handle(cx);
+  3737	                    window.focus(&focus);
+  3738	                    cx.notify();
+  3739	                }),
+  3740	            )
+  3741	            .child(input)
+  3742	            .child(
+  3743	                div()
+  3744	                    .flex()
+  3745	                    .items_center()
+  3746	                    .justify_between()
+  3747	                    .gap(px(cm::ROW_GAP))
+  3748	                    .pt(px(cm::ROW_PADDING.0))
+  3749	                    .px(px(cm::ROW_PADDING.1))
+  3750	                    .pb(px(cm::ROW_PADDING.2))
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/apps/dsh-gpui/src/main.rs:3924-3965
+  3924	        } else {
+  3925	            let width = conv::chat_content_width(column);
+  3926	            let mut transcript_rows = Vec::new();
+  3927	            let mut resident_bytes = 0usize;
+  3928	            for row in rows(&snapshot, chat_language).into_iter().rev() {
+  3929	                let row_bytes = row_resident_bytes(&row);
+  3930	                if transcript_rows.len() >= self.transcript_limits.max_items
+  3931	                    || resident_bytes + row_bytes > self.transcript_limits.max_bytes
+  3932	                {
+  3933	                    break;
+  3934	                }
+  3935	                resident_bytes += row_bytes;
+  3936	                transcript_rows.push(row);
+  3937	            }
+  3938	            transcript_rows.reverse();
+  3939	            if let Some(error) = runtime_error {
+  3940	                transcript_rows.push(Row::Error {
+  3941	                    seq: 0,
+  3942	                    text: error,
+  3943	                });
+  3944	            }
+  3945	            let workflow_rows: Vec<_> = workflow_nodes
+  3946	                .iter()
+  3947	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+  3948	                .collect();
+  3949	            let chat_row_count = transcript_rows.len();
+  3950	            let row_count = chat_row_count + workflow_rows.len();
+  3951	            if self.transcript_list.item_count() != row_count {
+  3952	                self.transcript_list.reset(row_count);
+  3953	            }
+  3954	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+  3955	                let row = if index < chat_row_count {
+  3956	                    render_row(&transcript_rows[index], cx)
+  3957	                } else {
+  3958	                    div()
+  3959	                        .flex()
+  3960	                        .flex_col()
+  3961	                        .w_full()
+  3962	                        .child(workflow_rows[index - chat_row_count].clone())
+  3963	                        .into_any_element()
+  3964	                };
+  3965	                div()
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-chat/src/units/u120a/mod.rs:178-203
+   178	            children: vec![child("shell.quota-notice", "chain", "root")],
+   179	            inject_face: Some("QuotaNoticeInjected"),
+   180	        },
+   181	        SlotRegistration {
+   182	            name: "conversation.composer.dock",
+   183	            id: Some("activity"),
+   184	            order: Some(0),
+   185	            locale: Some(LOCALE_NAMESPACE),
+   186	            scope: "session",
+   187	            component: "ActivityPill",
+   188	            children: Vec::new(),
+   189	            inject_face: Some("PerformanceUsageInjected"),
+   190	        },
+   191	        SlotRegistration {
+   192	            name: "conversation.composer.dock",
+   193	            id: Some("usage"),
+   194	            order: Some(1),
+   195	            locale: Some(LOCALE_NAMESPACE),
+   196	            scope: "session",
+   197	            component: "UsagePill",
+   198	            children: Vec::new(),
+   199	            inject_face: Some("PerformanceUsageInjected"),
+   200	        },
+   201	        SlotRegistration {
+   202	            name: "conversation.approval.detail",
+   203	            id: None,
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/session/session-stats/src/units/u028c/mod.rs:1-30
+     1	//! Migration unit `u028c`: the `sessionStats` projection unit, ported from
+     2	//! `packages/session/session-stats` (`projection.ts`, `types.ts`, `client.ts`,
+     3	//! `index.ts`).
+     4	//!
+     5	//! A pure fold of step boundaries, embedded streams, tool pairs, and assembled
+     6	//! assistant messages into whole-log counts and wall times. `step/end` — not
+     7	//! `assistant/message` — is the counted step event because it is the step
+     8	//! lifecycle authority: the loop appends exactly one per entered step, in a
+     9	//! `finally`, so completed, failed, cancelled, and max-tokens steps all land
+    10	//! one. Counting assembled assistant messages instead would overcount
+    11	//! max-tokens usage-host messages (empty content, excluded from the surface)
+    12	//! and undercount cancelled steps (aborted before the message assembles).
+    13	//!
+    14	//! Cross-lane seam facade: in TypeScript the plugin registers this definition
+    15	//! on `ctx.sessionProjections` (`@deepseek-ai/dsh-session-projection`, unit
+    16	//! `u038a`, still a placeholder in this workspace). The seam contract this
+    17	//! unit satisfies is: a projection key (`sessionStats`), a monotonic
+    18	//! `state_version` (1), a plain-JSON fold state validated at the persisted
+    19	//! cache boundary, a total `apply` fold, and a wire view excluded from Session
+    20	//! summary payloads (`SUMMARY == false`, the type-only
+    21	//! `SessionProjectionSummaryExcluded` mark in TypeScript). Uninteresting
+    22	//! events fold to a value-equal state; the registry seam gates its change feed
+    23	//! on equality (the TypeScript `Object.is` reference gate) — see
+    24	//! [`SessionStatsProjectionDefinition::apply`].
+    25	
+    26	use std::collections::BTreeMap;
+    27	
+    28	use dsh_core::events::EventEnvelope;
+    29	use dsh_llm_llm::units::u085a::{AssistantStreamRecord, assistant_stream_first_token_time};
+    30	use serde::{Deserialize, Serialize};
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/session/session-stats/Cargo.toml:1-30
+     1	[package]
+     2	name = "dsh-session-session-stats"
+     3	version = "0.0.0"
+     4	edition = "2024"
+     5	license = "MIT"
+     6	publish = false
+     7	
+     8	[dependencies]
+     9	dsh-prelude = { path = "../../prelude" }
+    10	dsh-core = { path = "../../core" }
+    11	dsh-llm-llm = { path = "../../llm/llm" }
+    12	serde.workspace = true
+    13	serde_json.workspace = true
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/llm/token-meter/src/units/u090b/mod.rs:175-245
+   175	    prices: &[LlmImageRequestPrice],
+   176	) -> Result<u64, String> {
+   177	    if prices.len() != images.len() {
+   178	        return Err(format!(
+   179	            "token meter: route image pricing answered {} prices for {} occurrences",
+   180	            prices.len(),
+   181	            images.len()
+   182	        ));
+   183	    }
+   184	    let mut total = structural.iter().sum::<u64>();
+   185	    for (occurrence, price) in images.iter().zip(prices) {
+   186	        total = total
+   187	            .saturating_sub(occurrence.structural_tokens)
+   188	            .saturating_sub(occurrence.estimated_text_tokens);
+   189	        total += price.visual_tokens + text_tokens(&price.text);
+   190	    }
+   191	    Ok(total)
+   192	}
+   193	
+   194	/// Fixed-size usage projection state.
+   195	#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+   196	#[serde(rename_all = "camelCase")]
+   197	pub struct UsageProjection {
+   198	    pub uncached_input_tokens: u64,
+   199	    pub output_tokens: u64,
+   200	    pub cache_read_tokens: u64,
+   201	    pub cache_write_tokens: u64,
+   202	}
+   203	
+   204	impl UsageProjection {
+   205	    pub fn apply(&mut self, usage: &TokenUsage) {
+   206	        self.uncached_input_tokens += usage.input_tokens;
+   207	        self.output_tokens += usage.output_tokens;
+   208	        self.cache_read_tokens += usage.cache_read_tokens.unwrap_or(0);
+   209	        self.cache_write_tokens += usage.cache_write_tokens.unwrap_or(0);
+   210	    }
+   211	    pub fn prompt_side_tokens(&self) -> u64 {
+   212	        self.uncached_input_tokens + self.cache_read_tokens + self.cache_write_tokens
+   213	    }
+   214	    pub fn total_tokens(&self) -> u64 {
+   215	        self.prompt_side_tokens() + self.output_tokens
+   216	    }
+   217	}
+   218	
+   219	/// Context pressure combines committed prompt usage and projected surface movement.
+   220	#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+   221	#[serde(rename_all = "camelCase")]
+   222	pub struct ContextPressureProjection {
+   223	    pub usage: UsageProjection,
+   224	    pub surface_tokens: u64,
+   225	}
+   226	
+   227	impl ContextPressureProjection {
+   228	    pub fn projected_tokens(&self) -> u64 {
+   229	        self.usage.prompt_side_tokens() + self.surface_tokens
+   230	    }
+   231	    pub fn ratio(&self, context_window: u64) -> f64 {
+   232	        if context_window == 0 {
+   233	            return 0.0;
+   234	        }
+   235	        self.projected_tokens() as f64 / context_window as f64
+   236	    }
+   237	}
+   238	
+   239	/// Fixed-size measurement fold. Invalid input is retained so measurement replays validation exactly.
+   240	#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+   241	#[serde(rename_all = "camelCase")]
+   242	pub struct MeasurementProjection {
+   243	    pub header_seq: Option<u64>,
+   244	    pub step_start: Option<u64>,
+   245	    pub anchor: Option<u64>,
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/llm/token-meter/Cargo.toml:1-30
+     1	[package]
+     2	name = "dsh-llm-token-meter"
+     3	version = "0.0.0"
+     4	edition = "2024"
+     5	license = "MIT"
+     6	publish = false
+     7	
+     8	[dependencies]
+     9	dsh-prelude = { path = "../../prelude" }
+    10	dsh-llm-llm = { path = "../llm" }
+    11	serde.workspace = true
+    12	serde_json.workspace = true
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-chat/src/units/u116c/turn_tail.rs:65-82
+    65	    }
+    66	    record.get(key).and_then(Value::as_u64).map(Some)
+    67	}
+    68	
+    69	fn last_stream_usage(stream: &Value) -> Option<Value> {
+    70	    let chunks = stream.as_array()?;
+    71	    chunks.iter().rev().find_map(|chunk| {
+    72	        (chunk.get("kind").and_then(Value::as_str) == Some("usage"))
+    73	            .then(|| chunk.get("usage").cloned())?
+    74	    })
+    75	}
+    76	
+    77	fn normalize_usage(usage: &Value, route: Option<Route>) -> Option<NormalizedAttempt> {
+    78	    let input = u64v(usage.get("inputTokens"))?;
+    79	    let output = u64v(usage.get("outputTokens"))?;
+    80	    let cache_read = numeric_field(usage, "cacheReadTokens")?;
+    81	    let cache_write = numeric_field(usage, "cacheWriteTokens")?;
+    82	    let reasoning = numeric_field(usage, "reasoningTokens")?;
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:110-200
+   110	            open: false,
+   111	        }
+   112	    }
+   113	}
+   114	
+   115	impl ContextMeterState {
+   116	    pub fn occupancy(&self) -> Option<ContextOccupancy> {
+   117	        context_occupancy(self.pressure)
+   118	    }
+   119	
+   120	    /// Publish a new projection pair. Losing capacity closes the panel; its
+   121	    /// reopening is always a fresh user gesture, matching the oracle.
+   122	    pub fn update(
+   123	        &mut self,
+   124	        pressure: Option<ContextPressureProjection>,
+   125	        breakdown: Option<ContextBreakdown>,
+   126	    ) {
+   127	        self.pressure = pressure;
+   128	        self.breakdown = breakdown;
+   129	        if self.occupancy().is_none() {
+   130	            self.open = false;
+   131	        }
+   132	    }
+   133	
+   134	    pub fn toggle(&mut self) {
+   135	        if self.occupancy().is_some() {
+   136	            self.open = !self.open;
+   137	        }
+   138	    }
+   139	
+   140	    pub fn close(&mut self) {
+   141	        self.open = false;
+   142	    }
+   143	
+   144	    /// Nonzero proportional bar parts. The total width remains the provider-exact
+   145	    /// percent; heuristic rows only divide that length.
+   146	    pub fn segments(&self) -> Vec<ContextMeterSegment> {
+   147	        let Some(occupancy) = self.occupancy() else {
+   148	            return Vec::new();
+   149	        };
+   150	        let percent = occupancy.percent as f32;
+   151	        let Some(breakdown) = self.breakdown else {
+   152	            return (percent > 0.0)
+   153	                .then_some(ContextMeterSegment {
+   154	                    key: "total",
+   155	                    width_percent: percent,
+   156	                    color: None,
+   157	                })
+   158	                .into_iter()
+   159	                .collect();
+   160	        };
+   161	        let total = breakdown.system_tokens + breakdown.tools_tokens + breakdown.message_tokens;
+   162	        if total == 0 {
+   163	            return (percent > 0.0)
+   164	                .then_some(ContextMeterSegment {
+   165	                    key: "total",
+   166	                    width_percent: percent,
+   167	                    color: None,
+   168	                })
+   169	                .into_iter()
+   170	                .collect();
+   171	        }
+   172	        [
+   173	            (
+   174	                "systemTokens",
+   175	                ContextBreakdownColor::System,
+   176	                breakdown.system_tokens,
+   177	            ),
+   178	            (
+   179	                "toolsTokens",
+   180	                ContextBreakdownColor::Tools,
+   181	                breakdown.tools_tokens,
+   182	            ),
+   183	            (
+   184	                "messageTokens",
+   185	                ContextBreakdownColor::Messages,
+   186	                breakdown.message_tokens,
+   187	            ),
+   188	        ]
+   189	        .into_iter()
+   190	        .map(|(key, color, tokens)| ContextMeterSegment {
+   191	            key,
+   192	            width_percent: percent * tokens as f32 / total as f32,
+   193	            color: Some(color),
+   194	        })
+   195	        .filter(|segment| segment.width_percent > 0.0)
+   196	        .collect()
+   197	    }
+   198	
+   199	    /// Split the localized occupancy sentence around the reading so each locale
+   200	    /// owns word order while the percent keeps its stronger tone.
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:294-440
+   294	pub fn render_context_meter(
+   295	    state: &ContextMeterState,
+   296	    language: &str,
+   297	    dispatch: &ContextMeterDispatch,
+   298	    cx: &App,
+   299	) -> Option<AnyElement> {
+   300	    let occupancy = state.occupancy()?;
+   301	    let reading = format!("{}%", occupancy.percent);
+   302	    let aria = translate(language, "context.aria", &[("percent", &reading)]);
+   303	    let palette = &cx.theme().palette;
+   304	    let click = dispatch.clone();
+   305	    let trigger = div()
+   306	        .id("context-meter-trigger")
+   307	        .flex()
+   308	        .items_center()
+   309	        .gap(px(metrics::TRIGGER_GAP))
+   310	        .px(px(metrics::TRIGGER_PADDING_X))
+   311	        .py(px(metrics::TRIGGER_PADDING_Y))
+   312	        .rounded(px(8.0))
+   313	        .cursor_pointer()
+   314	        .focusable()
+   315	        .tab_index(0)
+   316	        .focus_ring(cx)
+   317	        .text_color(if state.open {
+   318	            palette.alias_label_secondary
+   319	        } else {
+   320	            palette.alias_label_tertiary
+   321	        })
+   322	        .when(state.open, |style| {
+   323	            style.bg(palette.alias_interactive_bg_hover)
+   324	        })
+   325	        .text_size(px(metrics::TRIGGER_FONT_SIZE))
+   326	        .line_height(px(metrics::TRIGGER_LINE_HEIGHT))
+   327	        .whitespace_nowrap()
+   328	        .on_click(move |_, window, cx| click(ContextMeterGesture::Toggle, window, cx))
+   329	        .child(occupancy_ring(
+   330	            occupancy.percent,
+   331	            palette.alias_border_l3.into(),
+   332	            palette.alias_label_tertiary.into(),
+   333	        ))
+   334	        .child(reading.clone());
+   335	
+   336	    let mut root = div().flex().flex_none().child(trigger);
+   337	    if state.open {
+   338	        let (before, percent, after) = state.headline_parts(language);
+   339	        let figures = format!(
+   340	            "~{} / {}",
+   341	            format_tokens(occupancy.used_tokens, language),
+   342	            format_tokens(occupancy.context_window, language)
+   343	        );
+   344	        let mut header = div()
+   345	            .flex()
+   346	            .items_center()
+   347	            .gap(px(metrics::HEADER_GAP))
+   348	            .text_size(px(metrics::PANEL_FONT_SIZE));
+   349	        if !before.is_empty() {
+   350	            header = header.child(div().text_color(palette.alias_label_tertiary).child(before));
+   351	        }
+   352	        header = header.child(
+   353	            div()
+   354	                .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+   355	                .text_color(palette.alias_label_primary)
+   356	                .child(percent),
+   357	        );
+   358	        if !after.is_empty() {
+   359	            header = header.child(div().text_color(palette.alias_label_tertiary).child(after));
+   360	        }
+   361	        header = header.child(
+   362	            div()
+   363	                .ml_auto()
+   364	                .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+   365	                .text_color(palette.alias_label_primary)
+   366	                .child(figures),
+   367	        );
+   368	
+   369	        let bar = div()
+   370	            .flex()
+   371	            .gap(px(metrics::BAR_GAP))
+   372	            .mt(px(metrics::BAR_MARGIN_TOP))
+   373	            .mb(px(metrics::BAR_MARGIN_BOTTOM))
+   374	            .h(px(metrics::BAR_HEIGHT))
+   375	            .rounded_full()
+   376	            .overflow_hidden()
+   377	            .bg(palette.alias_interactive_bg_hover)
+   378	            .children(state.segments().into_iter().map(|segment| {
+   379	                div()
+   380	                    .flex_none()
+   381	                    .h_full()
+   382	                    .min_w(px(metrics::SEGMENT_MIN_WIDTH))
+   383	                    .w(dsh_ui_prelude::gpui::relative(
+   384	                        segment.width_percent / 100.0,
+   385	                    ))
+   386	                    .rounded(px(1.0))
+   387	                    .bg(row_color(segment.color, cx))
+   388	                    .into_any_element()
+   389	            }));
+   390	
+   391	        let mut panel_children = vec![header.into_any_element(), bar.into_any_element()];
+   392	        if let Some(breakdown) = state.breakdown {
+   393	            let rows = [
+   394	                (
+   395	                    "context.system",
+   396	                    ContextBreakdownColor::System,
+   397	                    breakdown.system_tokens,
+   398	                ),
+   399	                (
+   400	                    "context.tools",
+   401	                    ContextBreakdownColor::Tools,
+   402	                    breakdown.tools_tokens,
+   403	                ),
+   404	                (
+   405	                    "context.messages",
+   406	                    ContextBreakdownColor::Messages,
+   407	                    breakdown.message_tokens,
+   408	                ),
+   409	            ]
+   410	            .into_iter()
+   411	            .map(|(label_key, color, tokens)| {
+   412	                div()
+   413	                    .flex()
+   414	                    .items_center()
+   415	                    .justify_between()
+   416	                    .gap(px(metrics::ROW_GAP))
+   417	                    .py(px(metrics::ROW_PADDING_Y))
+   418	                    .child(
+   419	                        div()
+   420	                            .flex()
+   421	                            .items_center()
+   422	                            .gap(px(6.0))
+   423	                            .text_color(palette.alias_label_secondary)
+   424	                            .child(
+   425	                                div()
+   426	                                    .w(px(metrics::SWATCH_EDGE))
+   427	                                    .h(px(metrics::SWATCH_EDGE))
+   428	                                    .rounded(px(metrics::SWATCH_RADIUS))
+   429	                                    .bg(row_color(Some(color), cx)),
+   430	                            )
+   431	                            .child(translate(language, label_key, &[])),
+   432	                    )
+   433	                    .child(
+   434	                        div()
+   435	                            .text_color(palette.alias_label_primary)
+   436	                            .child(format!("~{}", format_tokens(tokens, language))),
+   437	                    )
+   438	                    .into_any_element()
+   439	            });
+   440	            panel_children.push(div().mt(px(6.0)).children(rows).into_any_element());
+===== /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:594-604
+   594	            )}
+   595	          </div>
+   596	        </div>
+   597	      </div>
+   598	      <div className={css.dock} data-composer-dock>
+   599	        {variant === 'composer' && input !== undefined && sessionId !== undefined
+   600	          ? renderSlot('conversation.composer.dock', {})
+   601	          : null}
+   602	        {activity ? null : <ContextMeter useProjection={useProjection} t={t} />}
+   603	      </div>
+   604	    </div>
+===== /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/StatsPills.tsx:247-348
+   247	/**
+   248	 * Turn and step counts with whole-session speed, opening the time and speed
+   249	 * dialog; Compact keeps only the speed reading.
+   250	 */
+   251	export const ActivityPill = memo(function ActivityPill({ useChat, useProjection, usePerformanceUsage, t }: StatPillProps) {
+   252	  const mode = usePerformanceUsage(value => value)
+   253	  const stats = useSessionStats(useChat, useProjection)
+   254	  const speed = stats.decodeMs > 0 ? decodeSpeed(stats, t) : null
+   255	  const icon = <IconGaugeOutlineRegular />
+   256	  if (mode === 'compact') return speed === null ? null : <PlainPill stat="activity" icon={icon} {...reading(speed, null)} />
+   257	  if (stats.steps === 0) return null
+   258	  const counts = t('stats.counts', { turns: stats.turns, steps: stats.steps })
+   259	  const content: PillContent = { stat: 'activity', icon, ...reading(counts, speed) }
+   260	  // A window without one timed figure has no dialog rows to show, so the pill
+   261	  // stays a plain reading instead of a button opening an empty dialog.
+   262	  if (stats.llmMs <= 0 && stats.toolMs <= 0 && stats.ttftSteps <= 0 && speed === null) return <PlainPill {...content} />
+   263	  return (
+   264	    // The counts head the dialog, so a cut-off reading stays complete once the dialog opens.
+   265	    <DialogPill {...content} title={t('stats.dialog.title')} titleValue={counts}>
+   266	      <dl className={dialogCss.details} data-session-stats-details>
+   267	        {stats.llmMs > 0 && (
+   268	          <>
+   269	            <dt>{t('stats.dialog.llmTime')}</dt>
+   270	            <dd>{formatDuration(stats.llmMs, t)}</dd>
+   271	          </>
+   272	        )}
+   273	        {stats.toolMs > 0 && (
+   274	          <>
+   275	            <dt>{t('stats.dialog.toolTime')}</dt>
+   276	            <dd>{formatDuration(stats.toolMs, t)}</dd>
+   277	          </>
+   278	        )}
+   279	        {stats.ttftSteps > 0 && (
+   280	          <>
+   281	            <dt>{t('stats.dialog.ttft')}</dt>
+   282	            <dd>{formatDuration(stats.ttftMs / stats.ttftSteps, t)}</dd>
+   283	          </>
+   284	        )}
+   285	        {speed !== null && (
+   286	          <>
+   287	            <dt>{t('stats.dialog.speed')}</dt>
+   288	            <dd>{speed}</dd>
+   289	          </>
+   290	        )}
+   291	      </dl>
+   292	    </DialogPill>
+   293	  )
+   294	})
+   295	
+   296	/** Whole-log token total and cache hit; Compact keeps only the cache hit. */
+   297	export const UsagePill = memo(function UsagePill({ useProjection, usePerformanceUsage, t }: StatPillProps) {
+   298	  const mode = usePerformanceUsage(value => value)
+   299	  const usage = useProjection('tokenUsage')
+   300	  // Gated on actual token activity: a session whose steps all settled without
+   301	  // billing (e.g. every request failed) shows no usage pill.
+   302	  if (usage === undefined || (billedInputTokens(usage) === 0 && usage.outputTokens === 0)) return null
+   303	  const cacheHit = cacheHitPercent(usage)
+   304	  const cacheHitText = cacheHit !== null ? t('stats.cacheHit', { percent: cacheHit }) : null
+   305	  const icon = <IconDatabaseOutlineRegular />
+   306	  if (mode === 'compact') {
+   307	    return cacheHitText === null ? null : <PlainPill stat="usage" icon={icon} {...reading(cacheHitText, null)} />
+   308	  }
+   309	  // Same aggregate as the Turn pill's totalTokens: every prompt-side billing bucket plus output.
+   310	  const total = billedInputTokens(usage) + usage.outputTokens
+   311	  const totalText = t('message.turnUsage.count', { count: formatTokens(total, t) })
+   312	  return (
+   313	    <DialogPill
+   314	      stat="usage"
+   315	      icon={icon}
+   316	      {...reading(totalText, cacheHitText)}
+   317	      title={t('stats.dialog.usageTitle')}
+   318	      titleValue={exactCount(total, t)}
+   319	    >
+   320	      {/* jscpd:ignore-start -- the session-total bucket rows deliberately mirror
+   321	          TurnUsagePanel's per-turn dl: same skin, different data contract (the
+   322	          buckets are always present here; per-turn fields are optional). A
+   323	          session that never wrote cache drops the row, as the per-turn panel
+   324	          drops its absent fields. */}
+   325	      <dl className={dialogCss.details} data-session-stats-usage>
+   326	        {cacheHit !== null && (
+   327	          <>
+   328	            <dt>{t('message.turnUsage.cacheHit')}</dt>
+   329	            <dd>{`${cacheHit}%`}</dd>
+   330	          </>
+   331	        )}
+   332	        <dt>{t('message.turnUsage.input')}</dt>
+   333	        <dd>{exactCount(usage.uncachedInputTokens, t)}</dd>
+   334	        <dt>{t('message.turnUsage.cacheRead')}</dt>
+   335	        <dd>{exactCount(usage.cacheReadTokens, t)}</dd>
+   336	        {usage.cacheWriteTokens !== 0 && (
+   337	          <>
+   338	            <dt>{t('message.turnUsage.cacheWrite')}</dt>
+   339	            <dd>{exactCount(usage.cacheWriteTokens, t)}</dd>
+   340	          </>
+   341	        )}
+   342	        <dt>{t('message.turnUsage.output')}</dt>
+   343	        <dd>{exactCount(usage.outputTokens, t)}</dd>
+   344	      </dl>
+   345	      {/* jscpd:ignore-end */}
+   346	    </DialogPill>
+   347	  )
+   348	})
+===== /Users/devin/repos/deepseek-harness/packages/session/session-stats/src/index.ts:20-40
+    20	export const inject = ['sessionProjections']
+    21	
+    22	/**
+    23	 * Register the `sessionStats` unit; the registration is an effect on this
+    24	 * plugin's fiber, so unloading removes the key.
+    25	 * @param ctx - registrant context carrying the projection registry.
+    26	 * @returns when the plugin is ready.
+    27	 */
+    28	export async function apply(ctx: Context): Promise<void> {
+    29	  await ctx.sessionProjections.register(sessionStatsProjectionDefinition)
+    30	}
+===== /Users/devin/repos/deepseek-harness/packages/llm/token-meter/src/index.ts:80-110
+    80	declare module '@deepseek-ai/cordis' {
+    81	  interface Context {
+    82	    tokenMeter: TokenMeter
+    83	  }
+    84	}
+    85	
+    86	/** Replay owner for one service-wide estimator and isolated per-session folds. */
+    87	export class TokenMeter extends Service {
+    88	  // Schemastery preserves untrusted loader keys on an empty object schema;
+    89	  // the public type excludes settings while validateConfigKeys rejects them.
+    90	  static Config: z<TokenMeterConfig> = z.object({}) as unknown as z<TokenMeterConfig>
+    91	
+    92	  static inject = ['sessionProjections']
+    93	
+    94	  private readonly states = new WeakMap<Session, ReplayState>()
+    95	  private measurementProjectionHandle: ProjectionHandle<MeasurementState> | undefined
+    96	  private contextPressureProjectionHandle!: ProjectionHandle<ContextPressureState>
+    97	
+    98	  constructor(ctx: Context, config: TokenMeterConfig = {}) {
+    99	    super(ctx, 'tokenMeter')
+   100	    validateConfigKeys(config)
+   101	  }
+   102	
+   103	  protected async [Service.init](): Promise<void> {
+   104	    const ctx = this.ctx
+   105	    this.measurementProjectionHandle = await ctx.sessionProjections.register(measurementProjectionDefinition)
+   106	    await ctx.sessionProjections.register(tokenUsageProjectionDefinition)
+   107	    this.contextPressureProjectionHandle = await ctx.sessionProjections.register(contextPressureProjectionDefinition)
+   108	    await ctx.sessionProjections.register(contextBreakdownProjectionDefinition)
+   109	
+   110	    // Readers catch up independently, while eager observation bounds ordinary
+===== /Users/devin/repos/deepseek-harness/packages/llm/token-meter/src/usage-projection.ts:104-145
+   104	/**
+   105	 * Token-meter's session projection unit.
+   106	 *
+   107	 * Each v2 Assistant settlement contributes the last usage sample embedded in
+   108	 * its stream. `llm/retry-started` closes the replacement slot so the retried
+   109	 * attempt adds to the total.
+   110	 */
+   111	export const tokenUsageProjectionDefinition = {
+   112	  key: 'tokenUsage',
+   113	  stateVersion: 2,
+   114	  stateSchema: tokenUsageStateSchema,
+   115	  init: () => ({ totals: zeroBuckets(), last: null }),
+   116	  apply: (state, event) => {
+   117	    if (event.type === 'llm/retry-started') {
+   118	      return state.last?.turn === event.data.turn && state.last.step === event.data.step
+   119	        ? { ...state, last: null }
+   120	        : state
+   121	    }
+   122	    if (event.type !== 'assistant/message' && event.type !== 'assistant/attempt') {
+   123	      return state
+   124	    }
+   125	    const sample = usageOf(event)
+   126	    if (sample === undefined) return state
+   127	    const { turn, step } = event.data
+   128	    const usage: TokenUsage = sample
+   129	
+   130	    const buckets = bucketsFrom(usage)
+   131	    const previous = state.last !== null
+   132	      && state.last.turn === turn
+   133	      && state.last.step === step
+   134	      ? state.last.buckets
+   135	      : undefined
+   136	    if (previous !== undefined && bucketsEqual(previous, buckets)) return state
+   137	
+   138	    return {
+   139	      totals: addReplacing(state.totals, previous, buckets),
+   140	      last: { turn, step, buckets },
+   141	    }
+   142	  },
+   143	  wire: { viewSchema: projectionSchema, view: state => state.totals },
+   144	} satisfies ProjectionDefinition<'tokenUsage', TokenUsageState>
+   145	
+===== /Users/devin/repos/deepseek-harness/packages/llm/token-meter/src/usage-projection.ts:146-213
+   146	/**
+   147	 * Token-meter's context-occupancy projection unit.
+   148	 *
+   149	 * Independent last-wins slots: the newest usage sample supplies the provider
+   150	 * numerator, the newest `request/context` record the denominator. Both are
+   151	 * whole values, so replay order alone decides the result and no cross-field
+   152	 * consistency is claimed — the pair is explicitly not one atomic request
+   153	 * observation (see {@link ContextPressureProjection}).
+   154	 *
+   155	 * `pressureTokens` is prompt-side only, so it holds still while a turn streams
+   156	 * and steps forward once the next request reports its usage. Because nothing
+   157	 * but a request reports usage, it also cannot see a compaction: the fold
+   158	 * therefore carries a running surface total alongside it and publishes
+   159	 * `projectedTokens` — the sample plus the surface's signed movement since it
+   160	 * was taken — so occupancy answers for the next request rather than the last
+   161	 * one. The total rides {@link foldSurfaceProjection}, so the state stays O(1)
+   162	 * and a replacement shrinks it by its logged shadow price. A replacement
+   163	 * without a claim preserves the previous total. A usage sample is stamped
+   164	 * BEFORE the same event joins the surface, so an `assistant/message` anchors
+   165	 * against the surface its own request saw.
+   166	 */
+   167	export const contextPressureProjectionDefinition = {
+   168	  key: 'contextPressure',
+   169	  stateVersion: 6,
+   170	  stateSchema: contextPressureStateSchema,
+   171	  init: () => ({ surfaceTokens: 0 }),
+   172	  apply: (state, event) => {
+   173	    const fold = foldSurfaceProjection(state.claim, event)
+   174	    let next = state
+   175	    if (event.type === 'request/context') {
+   176	      const contextWindow = event.data.contextWindow
+   177	      if (contextWindow !== state.contextWindow) {
+   178	        if (contextWindow !== undefined) {
+   179	          next = { ...next, contextWindow }
+   180	        } else {
+   181	          const { contextWindow: _removed, ...withoutContextWindow } = next
+   182	          next = withoutContextWindow
+   183	        }
+   184	      }
+   185	    }
+   186	    const usage = usageOf(event)
+   187	    if (usage !== undefined) {
+   188	      const pressureTokens = pressureFrom(usage)
+   189	      if (pressureTokens !== next.pressureTokens || next.sampledSurfaceTokens !== next.surfaceTokens) {
+   190	        next = { ...next, pressureTokens, sampledSurfaceTokens: next.surfaceTokens }
+   191	      }
+   192	    }
+   193	    if (fold.deltaTokens !== 0) {
+   194	      next = { ...next, surfaceTokens: next.surfaceTokens + fold.deltaTokens }
+   195	    }
+   196	    // A defined fold.claim is always freshly built, so presence decides claim
+   197	    // bookkeeping: no claim before or after this event leaves `next` as is.
+   198	    if (state.claim === undefined && fold.claim === undefined) return next
+   199	    const { claim: _expired, ...withoutClaim } = next
+   200	    return fold.claim === undefined ? withoutClaim : { ...withoutClaim, claim: fold.claim }
+   201	  },
+   202	  wire: {
+   203	    viewSchema: pressureSchema,
+   204	    view: ({ contextWindow, pressureTokens, surfaceTokens, sampledSurfaceTokens }) => ({
+   205	      ...contextWindow === undefined ? {} : { contextWindow },
+   206	      ...pressureTokens === undefined ? {} : { pressureTokens },
+   207	      ...pressureTokens === undefined || sampledSurfaceTokens === undefined
+   208	        ? {}
+   209	        : { projectedTokens: Math.max(0, pressureTokens + surfaceTokens - sampledSurfaceTokens) },
+   210	    }),
+   211	    summary: false,
+   212	  },
+   213	} satisfies ProjectionDefinition<'contextPressure', ContextPressureState>
+===== /Users/devin/repos/deepseek-harness/packages/llm/token-meter/src/turn-usage.ts:145-290
+   145	    const unique = new Map<string, TurnTokenUsageRoute>()
+   146	    for (const route of attributed) unique.set(`${route.provider}\0${route.model}`, route)
+   147	    routes = [...unique.values()]
+   148	  }
+   149	
+   150	  return {
+   151	    uncachedInputTokens: inputTokens,
+   152	    outputTokens,
+   153	    totalTokens,
+   154	    ...cacheReadTokens === undefined ? {} : { cacheReadTokens },
+   155	    ...cacheWriteTokens === undefined ? {} : { cacheWriteTokens },
+   156	    ...reasoningTokens === undefined ? {} : { reasoningTokens },
+   157	    ...routes === undefined ? {} : { routes },
+   158	  }
+   159	}
+   160	
+   161	function sameAttempt(
+   162	  state: Exclude<AttemptState, { kind: 'idle' }>,
+   163	  turn: number,
+   164	  step: number,
+   165	): boolean {
+   166	  return state.turn === turn && state.step === step
+   167	}
+   168	
+   169	/**
+   170	 * Fold one complete Turn's durable attempt lifecycle into exact token accounting.
+   171	 *
+   172	 * No attempt is inferred from a usage sample. Any missing lifecycle boundary,
+   173	 * incomplete attempt usage, unsafe count, or contradictory exact total makes
+   174	 * the whole disclosure unavailable.
+   175	 * @param events - Turn-local durable events from `turn/start` through `turn/end`.
+   176	 * @returns exact aggregate usage, or undefined when it cannot be proven.
+   177	 */
+   178	export function deriveTurnTokenUsage(events: readonly SessionEvent[]): TurnTokenUsage | undefined {
+   179	  let state: AttemptState = { kind: 'idle' }
+   180	  const attempts: NormalizedAttempt[] = []
+   181	  let turn: number | undefined
+   182	  let sawEnd = false
+   183	  let invalid = false
+   184	
+   185	  const closeOpen = (route?: TurnTokenUsageRoute): boolean => {
+   186	    if (state.kind !== 'open' || state.sample === undefined) return false
+   187	    const normalized = normalizeUsage(state.sample, route)
+   188	    if (normalized === undefined) return false
+   189	    attempts.push(normalized)
+   190	    return true
+   191	  }
+   192	
+   193	  for (const event of events) {
+   194	    if (invalid) break
+   195	    if (event.type === 'turn/start') {
+   196	      if (turn !== undefined || state.kind !== 'idle') invalid = true
+   197	      else turn = event.data.turn
+   198	      continue
+   199	    }
+   200	    if (turn === undefined) {
+   201	      invalid = true
+   202	      break
+   203	    }
+   204	    if (event.type === 'turn/end') {
+   205	      if (event.data.turn !== turn || state.kind !== 'idle' || sawEnd) invalid = true
+   206	      else sawEnd = true
+   207	      continue
+   208	    }
+   209	    if (sawEnd) {
+   210	      invalid = true
+   211	      break
+   212	    }
+   213	    if (event.type === 'step/start') {
+   214	      if (event.data.turn !== turn || state.kind !== 'idle') invalid = true
+   215	      else state = { kind: 'open', turn, step: event.data.step }
+   216	      continue
+   217	    }
+   218	    if (event.type === 'llm/retry-started') {
+   219	      if (event.data.turn !== turn
+   220	        || state.kind !== 'settled'
+   221	        || state.by !== 'retry'
+   222	        || !sameAttempt(state, event.data.turn, event.data.step)) invalid = true
+   223	      else state = { kind: 'open', turn, step: event.data.step }
+   224	      continue
+   225	    }
+   226	    if (event.type === 'assistant/attempt') {
+   227	      if (event.data.turn !== turn
+   228	        || state.kind !== 'open'
+   229	        || !sameAttempt(state, event.data.turn, event.data.step)) {
+   230	        invalid = true
+   231	        continue
+   232	      }
+   233	      const sample: TokenUsage | undefined = streamUsage(event.data.stream) ?? state.sample
+   234	      state = { kind: 'open', turn, step: event.data.step, ...(sample === undefined ? {} : { sample }) }
+   235	      if (!closeOpen()) invalid = true
+   236	      else state = { kind: 'finishClosed', turn, step: event.data.step }
+   237	      continue
+   238	    }
+   239	    if (event.type === 'assistant/message') {
+   240	      if (event.data.turn !== turn
+   241	        || state.kind !== 'open'
+   242	        || !sameAttempt(state, event.data.turn, event.data.step)) {
+   243	        invalid = true
+   244	        continue
+   245	      }
+   246	      const sample = event.data.usage ?? streamUsage(event.data.stream)
+   247	      if (sample !== undefined) state = { ...state, sample }
+   248	      if (!closeOpen(messageRoute(event.data.message))) invalid = true
+   249	      else state = { kind: 'settled', turn, step: event.data.step, by: 'message' }
+   250	      continue
+   251	    }
+   252	    if (event.type === 'llm/retry') {
+   253	      if (event.data.turn !== turn || state.kind === 'idle'
+   254	        || !sameAttempt(state, event.data.turn, event.data.step)) {
+   255	        invalid = true
+   256	        continue
+   257	      }
+   258	      if (state.kind === 'settled' || (state.kind === 'open' && !closeOpen())) invalid = true
+   259	      if (!invalid) state = { kind: 'settled', turn, step: event.data.step, by: 'retry' }
+   260	      continue
+   261	    }
+   262	    if (event.type === 'step/end') {
+   263	      if (event.data.turn !== turn || state.kind === 'idle'
+   264	        || !sameAttempt(state, event.data.turn, event.data.step)) {
+   265	        invalid = true
+   266	        continue
+   267	      }
+   268	      if (state.kind === 'open' && !closeOpen()) invalid = true
+   269	      if (!invalid) state = { kind: 'idle' }
+   270	    }
+   271	  }
+   272	
+   273	  return invalid || !sawEnd || state.kind !== 'idle' ? undefined : aggregateAttempts(attempts)
+   274	}
+===== /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/CompactionItem.tsx:33-105
+    33	 * Renders the model-history compaction marker.
+    34	 * @param props - the marker node off the snapshot cache and the Sidebar opener.
+    35	 * @returns the marker row; disabled while no Sidebar tab type opens checkpoints.
+    36	 */
+    37	export const CompactionItem = memo(function CompactionItem({
+    38	  node,
+    39	  openCompaction,
+    40	  title,
+    41	  fallbackSummary,
+    42	  t,
+    43	}: CompactionItemProps) {
+    44	  const summarySeq = node.summaryEventSeq
+    45	  const available = openCompaction !== undefined && summarySeq !== null
+    46	  const pending = useRef<AbortController | null>(null)
+    47	  const [opening, setOpening] = useState(false)
+    48	  const [failure, setFailure] = useState<string | null>(null)
+    49	  useEffect(() => {
+    50	    pending.current = null
+    51	    setOpening(false)
+    52	    setFailure(null)
+    53	    return () => { pending.current?.abort() }
+    54	  }, [node.seq, summarySeq, openCompaction])
+    55	  const open = async (): Promise<void> => {
+    56	    if (!available || pending.current !== null) return
+    57	    const controller = new AbortController()
+    58	    pending.current = controller
+    59	    setOpening(true)
+    60	    setFailure(null)
+    61	    try {
+    62	      const result = await openCompaction(summarySeq, controller.signal)
+    63	      if (!controller.signal.aborted) setFailure(result)
+    64	    } catch (error) {
+    65	      if (!controller.signal.aborted) setFailure(error instanceof Error ? error.message : String(error))
+    66	    } finally {
+    67	      if (pending.current === controller) pending.current = null
+    68	      if (!controller.signal.aborted) setOpening(false)
+    69	    }
+    70	  }
+    71	  const summary = node.shadowedItemCount !== null && node.shadowedTokenCount !== null
+    72	    ? t('message.compaction.completed', {
+    73	      items: node.shadowedItemCount,
+    74	      tokens: node.shadowedTokenCount,
+    75	    })
+    76	    : fallbackSummary ?? t('message.compaction.landed')
+    77	  const action = t('message.compaction.open')
+    78	  return (
+    79	    <div className={css.compactionRow}>
+    80	      <Tooltip label={action} side="top" portal delayMs={200} disabled={!available}>
+    81	        <button
+    82	          type="button"
+    83	          className={css.compactionButton}
+    84	          disabled={!available || opening}
+    85	          aria-busy={opening}
+    86	          data-compaction-seq={node.seq}
+    87	          onClick={() => { void open() }}
+    88	        >
+    89	          <span className={css.compactionLeading} aria-hidden>
+    90	            <span className={css.compactionContextIcon} data-compaction-icon="context">
+    91	              <IconApiOutlineRegular />
+    92	            </span>
+    93	            <span className={css.compactionOpenIcon} data-compaction-icon="open">
+    94	              <IconChevronRightOutlineRegular />
+    95	            </span>
+    96	          </span>
+    97	          <span className={css.compactionTitle}>{title ?? t('message.compaction')}</span>
+    98	          <span className={css.compactionSep} aria-hidden />
+    99	          <span className={css.compactionSummary}>{summary}</span>
+   100	          {available && <span className={a11yCss.visuallyHidden}>{action}</span>}
+   101	        </button>
+   102	      </Tooltip>
+   103	      {failure !== null && <p role="alert">{failure}</p>}
+   104	    </div>
+   105	  )
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs:18-145
+    18	#[derive(Clone, Debug, PartialEq)]
+    19	pub enum Row {
+    20	    User {
+    21	        seq: u64,
+    22	        text: String,
+    23	    },
+    24	    Assistant {
+    25	        seq: u64,
+    26	        text: String,
+    27	        streaming: bool,
+    28	    },
+    29	    Reasoning {
+    30	        seq: u64,
+    31	        text: String,
+    32	    },
+    33	    Process {
+    34	        seq: u64,
+    35	        title: String,
+    36	        running: Option<String>,
+    37	        calls: usize,
+    38	    },
+    39	    Notice {
+    40	        seq: u64,
+    41	        text: String,
+    42	    },
+    43	    Error {
+    44	        seq: u64,
+    45	        text: String,
+    46	    },
+    47	}
+    48	
+    49	#[derive(Default)]
+    50	struct Group<'a> {
+    51	    seq: Option<u64>,
+    52	    calls: Vec<&'a ToolCallBlock>,
+    53	    contexts: usize,
+    54	}
+    55	
+    56	impl<'a> Group<'a> {
+    57	    fn flush(&mut self, rows: &mut Vec<Row>, lang: &str) {
+    58	        let Some(seq) = self.seq.take() else { return };
+    59	        let summary = summarize(&self.calls, self.contexts);
+    60	        rows.push(Row::Process {
+    61	            seq,
+    62	            title: process_title(&summary, lang),
+    63	            running: running_title(&summary, lang),
+    64	            calls: self.calls.len(),
+    65	        });
+    66	        self.calls.clear();
+    67	        self.contexts = 0;
+    68	    }
+    69	}
+    70	
+    71	fn push_blocks(rows: &mut Vec<Row>, seq: u64, blocks: &[AssistantBlock], streaming: bool) {
+    72	    for b in blocks {
+    73	        match b {
+    74	            AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+    75	                seq,
+    76	                text: r.clone(),
+    77	            }),
+    78	            AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+    79	                seq,
+    80	                text: s.clone(),
+    81	                streaming,
+    82	            }),
+    83	            _ => {}
+    84	        }
+    85	    }
+    86	}
+    87	
+    88	/// Project a snapshot into display rows in durable event order.
+    89	pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
+    90	    let mut out = Vec::new();
+    91	    let mut group = Group::default();
+    92	    for node in &snapshot.nodes {
+    93	        let seq = node.seq();
+    94	        match node {
+    95	            ConversationNode::Tool { block, .. } => {
+    96	                group.seq.get_or_insert(seq);
+    97	                group.calls.push(block);
+    98	            }
+    99	            ConversationNode::Context { .. } => {
+   100	                group.seq.get_or_insert(seq);
+   101	                group.contexts += 1;
+   102	            }
+   103	            ConversationNode::Assistant { blocks, .. } => {
+   104	                let has_prose = blocks
+   105	                    .iter()
+   106	                    .any(|b| matches!(b, AssistantBlock::Text(s) if !s.trim().is_empty()));
+   107	                if has_prose {
+   108	                    group.flush(&mut out, lang);
+   109	                }
+   110	                push_blocks(&mut out, seq, blocks, false);
+   111	            }
+   112	            other => {
+   113	                group.flush(&mut out, lang);
+   114	                match other {
+   115	                    ConversationNode::User { content, .. }
+   116	                    | ConversationNode::Steering { content, .. } => out.push(Row::User {
+   117	                        seq,
+   118	                        text: content_text(content),
+   119	                    }),
+   120	                    ConversationNode::TurnMaxTokens { .. } => out.push(Row::Notice {
+   121	                        seq,
+   122	                        text: t(lang, "message.maxTokens", &[]),
+   123	                    }),
+   124	                    ConversationNode::ModelRetry { .. } => out.push(Row::Notice {
+   125	                        seq,
+   126	                        text: t(lang, "message.retry.started", &[]),
+   127	                    }),
+   128	                    ConversationNode::TurnError { message, .. } => out.push(Row::Error {
+   129	                        seq,
+   130	                        text: message.clone(),
+   131	                    }),
+   132	                    _ => {}
+   133	                }
+   134	            }
+   135	        }
+   136	    }
+   137	    group.flush(&mut out, lang);
+   138	    if let Some(p) = &snapshot.streaming {
+   139	        push_blocks(&mut out, u64::MAX, &p.blocks, true);
+   140	    }
+   141	    out
+   142	}
+   143	
+   144	/// Render one row with the chat column geometry (16px gaps, 12px bubble padding).
+   145	pub fn render_row(row: &Row, cx: &App) -> gpui::AnyElement {
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-chat/src/units/u115a/view.rs:683-742
+   683	fn compaction_row(node: &ChatNode, dispatch: &ChatDispatch, cx: &App) -> AnyElement {
+   684	    let locale = Locale::detect();
+   685	    let (seq, items, tokens) = match &node.data {
+   686	        ChatNodeData::Compaction(data) => (
+   687	            data.summary_event_seq.unwrap_or(data.seq),
+   688	            data.shadowed_item_count,
+   689	            data.shadowed_token_count,
+   690	        ),
+   691	        ChatNodeData::ManualCompaction(data) => (
+   692	            data.compaction
+   693	                .as_ref()
+   694	                .and_then(|c| c.summary_event_seq)
+   695	                .unwrap_or(data.command.seq),
+   696	            data.compaction.as_ref().and_then(|c| c.shadowed_item_count),
+   697	            data.compaction
+   698	                .as_ref()
+   699	                .and_then(|c| c.shadowed_token_count),
+   700	        ),
+   701	        _ => unreachable!(),
+   702	    };
+   703	    let title = t(locale, "message.compaction");
+   704	    let summary = match (items, tokens) {
+   705	        (Some(items), Some(tokens)) => t_with(
+   706	            locale,
+   707	            "message.compaction.completed",
+   708	            &[
+   709	                ("items", items.to_string()),
+   710	                ("tokens", format_tokens(tokens, locale)),
+   711	            ],
+   712	        ),
+   713	        _ => t(locale, "message.compaction.landed"),
+   714	    };
+   715	    click(
+   716	        dsh_ui_prelude::gpui::ElementId::Name(format!("compaction-{seq}").into()),
+   717	        div()
+   718	            .flex()
+   719	            .flex_row()
+   720	            .items_center()
+   721	            .gap(px(6.0))
+   722	            .h(px(24.0))
+   723	            .rounded(px(8.0))
+   724	            .text_size(px(13.0))
+   725	            .line_height(px(20.0))
+   726	            .text_color(cx.theme().palette.alias_label_tertiary)
+   727	            .child(icon("compact-outline").size(14.0))
+   728	            .child(title)
+   729	            .child(
+   730	                div()
+   731	                    .min_w_0()
+   732	                    .overflow_hidden()
+   733	                    .whitespace_nowrap()
+   734	                    .text_ellipsis()
+   735	                    .child(summary),
+   736	            ),
+   737	        ChatGesture::OpenCompaction(seq),
+   738	        dispatch,
+   739	        cx,
+   740	    )
+   741	    .hover(move |s| s.bg(cx.theme().palette.alias_interactive_bg_hover))
+   742	    .into_any_element()
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/llm/token-meter/src/units/u090b/mod.rs:1-70
+     1	//! Migration unit `u090b`: token estimates, positional surface folds, route pricing, and usage projections.
+     2	
+     3	use serde::{Deserialize, Serialize};
+     4	
+     5	use dsh_llm_llm::units::u085a::{
+     6	    ContentBlock, LlmImageRequestPrice, Message, RequestMessage, TokenUsage, ToolSchema,
+     7	};
+     8	
+     9	pub const CHARS_PER_TOKEN: u64 = 4;
+    10	pub const BLOCK_OVERHEAD: u64 = 4;
+    11	pub const ROLE_OVERHEAD: u64 = 4;
+    12	
+    13	fn ceil_div(value: u64, divisor: u64) -> u64 {
+    14	    value.div_ceil(divisor)
+    15	}
+    16	fn text_tokens(text: &str) -> u64 {
+    17	    ceil_div(text.len() as u64, CHARS_PER_TOKEN)
+    18	}
+    19	
+    20	/// Fixed heuristic price for one content block.
+    21	pub fn estimate_content(block: &ContentBlock) -> u64 {
+    22	    match block {
+    23	        ContentBlock::Text { text } | ContentBlock::Reasoning { text } => {
+    24	            text_tokens(text) + BLOCK_OVERHEAD
+    25	        }
+    26	        ContentBlock::ToolCall {
+    27	            name, arguments, ..
+    28	        } => text_tokens(name) + text_tokens(arguments) + BLOCK_OVERHEAD,
+    29	        other => serde_json::to_string(other)
+    30	            .map(|json| text_tokens(&json) + BLOCK_OVERHEAD)
+    31	            .unwrap_or(BLOCK_OVERHEAD),
+    32	    }
+    33	}
+    34	
+    35	pub fn estimate_message(message: &RequestMessage) -> u64 {
+    36	    if message.role() == "system" {
+    37	        let text = message
+    38	            .content()
+    39	            .iter()
+    40	            .filter_map(|block| match block {
+    41	                ContentBlock::Text { text } => Some(text.trim()),
+    42	                _ => None,
+    43	            })
+    44	            .filter(|text| !text.is_empty())
+    45	            .collect::<Vec<_>>()
+    46	            .join("\n\n");
+    47	        return text_tokens(&text) + ROLE_OVERHEAD;
+    48	    }
+    49	    message.content().iter().map(estimate_content).sum::<u64>() + ROLE_OVERHEAD
+    50	}
+    51	
+    52	pub fn estimate_tools(tools: &[ToolSchema]) -> u64 {
+    53	    serde_json::to_string(tools)
+    54	        .map(|json| text_tokens(&json) + BLOCK_OVERHEAD)
+    55	        .unwrap_or(BLOCK_OVERHEAD)
+    56	}
+    57	
+    58	/// Public positional token surface node.
+    59	#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+    60	#[serde(rename_all = "camelCase")]
+    61	pub struct SurfaceTokenNode {
+    62	    pub seq: u64,
+    63	    pub tokens: u64,
+    64	    pub heuristic_tokens: u64,
+    65	}
+    66	
+    67	#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+    68	#[serde(tag = "op", rename_all = "camelCase")]
+    69	pub enum SurfaceOp {
+    70	    #[serde(rename = "append")]
+===== /Users/devin/repos/deepseek-harness/packages/llm/token-meter/src/estimate.ts:55-112
+    55	      default:
+    56	        // ContentBlockMap is merge-extensible; unknown blocks (and image
+    57	        // references, whose request price is route-owned) retain a
+    58	        // conservative structural JSON price under the fixed heuristic.
+    59	        tokens += estimateStructuralBlock(block)
+    60	    }
+    61	  }
+    62	  return tokens
+    63	}
+    64	
+    65	/**
+    66	 * Price the rendered system prompt: the `system/message` surface node's text.
+    67	 * Adapters serialize the prompt as a plain string — a system-role message or
+    68	 * the request's system field — not as a typed content block, so the price is
+    69	 * text density plus blank-line separators and role framing with no per-block overhead.
+    70	 * @param message - system-role message to price without mutation.
+    71	 * @returns heuristic system-prompt tokens; 0 for empty content ("no system prompt").
+    72	 */
+    73	export function estimateSystemMessage(message: Message): number {
+    74	  let characters = 0
+    75	  for (const block of message.content) {
+    76	    const text = block.type === 'text' ? block.text.trim() : JSON.stringify(block)
+    77	    if (text.length === 0) continue
+    78	    if (characters > 0) characters += 2
+    79	    characters += text.length
+    80	  }
+    81	  return characters === 0 ? 0 : Math.ceil(characters / CHARS_PER_TOKEN) + ROLE_OVERHEAD
+    82	}
+    83	
+    84	/**
+    85	 * Heuristically price one model-visible message.
+    86	 * @param message - message to price without mutation.
+    87	 * @returns content and role-framing tokens under the fixed heuristic; a
+    88	 *   system-role message prices as {@link estimateSystemMessage}.
+    89	 */
+    90	export function estimateMessage(message: Message): number {
+    91	  if (message.role === 'system') return estimateSystemMessage(message)
+    92	  return estimateContent(message.content) + ROLE_OVERHEAD
+    93	}
+    94	
+    95	/**
+    96	 * Price the tool-schema part of a canonical request envelope — the envelope's
+    97	 * only priced field, since the system prompt is a surface node.
+    98	 * @param header - canonical envelope, or undefined before any request.
+    99	 * @returns heuristic tool-schema tokens; 0 when absent or empty.
+   100	 */
+   101	export function estimateToolsTokens(header: EpochHeader | undefined): number {
+   102	  if (header?.tools === undefined || header.tools.length === 0) return 0
+   103	  return Math.ceil(JSON.stringify(header.tools).length / CHARS_PER_TOKEN) + BLOCK_OVERHEAD
+   104	}
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-core/src/conversation/assembler.rs:370-382
+   370	            "compaction/summary" => {
+   371	                self.push(
+   372	                    Some(("compaction", s(d, "compactionId").unwrap_or_default())),
+   373	                    ConversationNode::Compaction {
+   374	                        seq: e.seq,
+   375	                        time: e.time,
+   376	                        summary_event_seq: Some(e.seq),
+   377	                        shadowed_item_count: d.get("shadowedItemCount").and_then(Value::as_u64),
+   378	                        shadowed_token_count: d.get("shadowedTokenCount").and_then(Value::as_u64),
+   379	                    },
+   380	                );
+   381	                true
+   382	            }
+===== /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/conversation-nodes/compaction.ts:64-82
+    64	    : updateCompactionState(context.state, match),
+    65	  buildViewNode: (context) => {
+    66	    const state = context.state ?? fallbackState(context)
+    67	    if (state.checkpoint === undefined) {
+    68	      const anchor = context.start ?? state.ended
+    69	      if (anchor === undefined) return null
+    70	      const location = contextLocation(context)
+    71	      const closed = (location.kind === 'turn' || location.kind === 'step') && location.turn.status === 'closed'
+    72	      const ended = state.ended?.event
+    73	      const progress: CompactionProgress = ended?.type === 'compaction/end'
+    74	        ? { kind: 'compaction-progress', status: 'ended', ...ended.data.error === undefined ? {} : { error: ended.data.error } }
+    75	        : { kind: 'compaction-progress', status: closed ? 'interrupted' : 'running' }
+    76	      return chatNode(context, 'compaction', anchor.event.seq, progress)
+    77	    }
+    78	    const marker = compactSummary(state.summary, state.checkpoint)
+    79	    return chatNode(context, 'compaction', marker.seq, marker)
+    80	  },
+    81	}
+    82	
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-core/src/chat/model.rs:876-905
+   876	pub enum ChatNodeData {
+   877	    User(UserMessageNode),
+   878	    Steering(SteeringMessageNode),
+   879	    AssistantStep(AssistantChatData),
+   880	    ToolCall(ToolChatData),
+   881	    Command(CommandNode),
+   882	    ManualCompaction(ManualCompactionChatData),
+   883	    Compaction(CompactionSummaryNode),
+   884	    Context(ContextMessageNode),
+   885	    ModelRetry(RetryChatData),
+   886	    TurnError(TurnErrorNode),
+   887	    TurnMaxTokens(TurnMaxTokensNode),
+   888	    TurnTail(TurnTailChatData),
+   889	    TurnProcess(TurnProcessChatData),
+   890	    SystemPrompt(ContextMessageNode),
+   891	    TurnTrigger(Value),
+   892	    InheritedHistory(Value),
+   893	    Unknown(UnknownSurfaceNode),
+   894	}
+   895	
+   896	impl ChatNodeData {
+   897	    pub fn kind(&self) -> &'static str {
+   898	        match self {
+   899	            Self::User(_) => "user",
+   900	            Self::Steering(_) => "steering",
+   901	            Self::AssistantStep(_) => "assistant-step",
+   902	            Self::ToolCall(_) => "tool-call",
+   903	            Self::Command(_) => "command",
+   904	            Self::ManualCompaction(_) => "manual-compaction",
+   905	            Self::Compaction(_) => "compaction",
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-chat/src/units/u116c/chat_nodes.rs:18-35
+    18	/// Automatic compaction progress or committed checkpoint payload.
+    19	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    20	#[serde(untagged)]
+    21	pub enum CompactionChatData {
+    22	    Summary(CompactionSummaryNode),
+    23	    Progress(CompactionProgress),
+    24	}
+    25	
+    26	/// Progress without a committed summary; terminal states never animate.
+    27	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    28	#[serde(tag = "kind", rename = "compaction-progress")]
+    29	pub struct CompactionProgress {
+    30	    pub status: CompactionProgressStatus,
+    31	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    32	    pub error: Option<String>,
+    33	}
+    34	
+    35	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-chat/src/units/u116c/chat_nodes.rs:93-105
+    93	pub enum ChatNodeData {
+    94	    User(UserMessageNode),
+    95	    Steering(SteeringMessageNode),
+    96	    AssistantStep(AssistantChatData),
+    97	    ToolCall(ToolChatData),
+    98	    Command(CommandNode),
+    99	    ManualCompaction(ManualCompactionChatData),
+   100	    Compaction(CompactionChatData),
+   101	    Context(ContextMessageNode),
+   102	    ModelRetry(RetryChatData),
+   103	    TurnError(TurnErrorNode),
+   104	    TurnMaxTokens(TurnMaxTokensNode),
+   105	    TurnTail(TurnTailChatData),
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-conversation/src/units/u121c/contracts.rs:20-48
+    20	#[serde(rename_all = "camelCase")]
+    21	pub struct ContextOccupancy {
+    22	    pub percent: f64,
+    23	    pub used_tokens: f64,
+    24	    pub context_window: f64,
+    25	}
+    26	
+    27	/// Latest token-meter pressure projection needed by the occupancy derivation.
+    28	#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+    29	#[serde(rename_all = "camelCase")]
+    30	pub struct ContextPressureProjection {
+    31	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    32	    pub projected_tokens: Option<f64>,
+    33	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    34	    pub pressure_tokens: Option<f64>,
+    35	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    36	    pub context_window: Option<f64>,
+    37	}
+    38	
+    39	/// Resolve bounded display occupancy from independently updated pressure fields.
+    40	pub fn context_occupancy(pressure: Option<&ContextPressureProjection>) -> Option<ContextOccupancy> {
+    41	    let pressure = pressure?;
+    42	    let used_tokens = pressure.projected_tokens.or(pressure.pressure_tokens)?;
+    43	    let context_window = pressure.context_window?;
+    44	    Some(ContextOccupancy {
+    45	        percent: (used_tokens / context_window * 100.0).round().min(100.0),
+    46	        used_tokens,
+    47	        context_window,
+    48	    })
+===== /Users/devin/dsh-integrated-audit-fe4a6a311b/rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:15-54
+    15	/// Latest token-meter pressure projection needed by the meter.
+    16	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    17	pub struct ContextPressureProjection {
+    18	    pub pressure_tokens: Option<u64>,
+    19	    pub projected_tokens: Option<u64>,
+    20	    pub context_window: Option<u64>,
+    21	}
+    22	
+    23	/// Heuristic context composition in token counts.
+    24	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    25	pub struct ContextBreakdown {
+    26	    pub system_tokens: u64,
+    27	    pub tools_tokens: u64,
+    28	    pub message_tokens: u64,
+    29	}
+    30	
+    31	/// Context usage rendered by conversation and Chat status surfaces.
+    32	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    33	pub struct ContextOccupancy {
+    34	    pub percent: u64,
+    35	    pub used_tokens: u64,
+    36	    pub context_window: u64,
+    37	}
+    38	
+    39	/// Resolve bounded display occupancy from independently updated pressure fields.
+    40	pub fn context_occupancy(pressure: Option<ContextPressureProjection>) -> Option<ContextOccupancy> {
+    41	    let pressure = pressure?;
+    42	    let used_tokens = pressure.projected_tokens.or(pressure.pressure_tokens)?;
+    43	    let context_window = pressure.context_window?;
+    44	    let percent = if context_window == 0 {
+    45	        100
+    46	    } else {
+    47	        ((used_tokens as f64 / context_window as f64) * 100.0).round() as u64
+    48	    };
+    49	    Some(ContextOccupancy {
+    50	        percent: percent.min(100),
+    51	        used_tokens,
+    52	        context_window,
+    53	    })
+    54	}
+===== /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:56-173
+    56	export function ContextMeter({ useProjection, t }: ContextMeterProps) {
+    57	  const pressure = useProjection('contextPressure')
+    58	  const breakdown = useProjection('contextBreakdown')
+    59	  const [open, setOpen] = useState(false)
+    60	  const rootRef = useRef<HTMLSpanElement | null>(null)
+    61	  const panelRef = useRef<HTMLDivElement | null>(null)
+    62	  const context = contextOccupancy(pressure)
+    63	  const available = context !== null
+    64	  const anchorName = `--dsh-context-${useId().replaceAll(':', '')}`
+    65	  useDismissOnOutsidePointer(rootRef, open && available, setOpen, panelRef)
+    66	
+    67	  // A model switch can temporarily remove capacity while this component stays
+    68	  // mounted. Close the now-unavailable panel instead of preserving stale UI.
+    69	  useEffect(() => {
+    70	    if (!available && open) setOpen(false)
+    71	  }, [available, open])
+    72	
+    73	  useEffect(() => {
+    74	    if (!open || !available) return
+    75	    const onKeyDown = (e: KeyboardEvent): void => {
+    76	      if (e.key === 'Escape') setOpen(false)
+    77	    }
+    78	    document.addEventListener('keydown', onKeyDown)
+    79	    return () => { document.removeEventListener('keydown', onKeyDown) }
+    80	  }, [available, open])
+    81	
+    82	  if (context === null) return null
+    83	  const percent = context.percent
+    84	  const reading = `${percent}%`
+    85	  const [headBefore = '', headAfter = ''] = t('context.aria', { percent: READING_SLOT })
+    86	    .split(READING_SLOT)
+    87	    .map(part => part.trim())
+    88	
+    89	  // The bar's overall length stays the provider-exact percent; the heuristic
+    90	  // breakdown only proportions its colored parts. A zero-width part is dropped
+    91	  // instead of rendered: `.segment`'s min-width keeps a hairline part visible,
+    92	  // which at 0% occupancy would draw a filled bar over an empty context.
+    93	  const breakdownTotal = breakdown === undefined
+    94	    ? 0
+    95	    : breakdown.systemTokens + breakdown.toolsTokens + breakdown.messageTokens
+    96	  const parts = breakdown === undefined || breakdownTotal === 0
+    97	    ? [{ key: 'total', color: undefined, width: percent }]
+    98	    : ROWS.map(row => ({ key: row.key, color: row.color, width: percent * breakdown[row.key] / breakdownTotal }))
+    99	  const segments = parts.filter(part => part.width > 0)
+   100	
+   101	  return (
+   102	    <span ref={rootRef} style={{ anchorName }} className={css.root}>
+   103	      <Tooltip label={t('context.aria', { percent: reading })} side="top" delayMs={200} disabled={open} portal>
+   104	        <button
+   105	          type="button"
+   106	          className={css.trigger}
+   107	          aria-label={t('context.aria', { percent: reading })}
+   108	          aria-haspopup="dialog"
+   109	          aria-expanded={open}
+   110	          onClick={() => { setOpen(!open) }}
+   111	        >
+   112	          <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden>
+   113	            <circle className={css.track} cx="7" cy="7" r={RADIUS} />
+   114	            <circle
+   115	              className={css.fill}
+   116	              cx="7"
+   117	              cy="7"
+   118	              r={RADIUS}
+   119	              strokeDasharray={`${CIRCUMFERENCE * percent / 100} ${CIRCUMFERENCE}`}
+   120	              transform="rotate(-90 7 7)"
+   121	            />
+   122	          </svg>
+   123	          <span>{reading}</span>
+   124	        </button>
+   125	      </Tooltip>
+   126	      {open && createPortal(
+   127	        <div
+   128	          ref={panelRef}
+   129	          className={css.panel}
+   130	          style={{ positionAnchor: anchorName }}
+   131	          role="dialog"
+   132	          aria-label={t('context.used')}
+   133	        >
+   134	          <div className={css.header}>
+   135	            {/* Empty sides collapse through `.headline:empty` so the locale that
+   136	                needs no leading (or trailing) text spends no header gap. */}
+   137	            <span className={css.headline}>{headBefore}</span>
+   138	            <span className={css.percent}>{reading}</span>
+   139	            <span className={css.headline}>{headAfter}</span>
+   140	            {/* `~`: usedTokens prefers projectedTokens, whose surface delta is
+   141	                heuristically repriced on top of the provider-anchored sample. */}
+   142	            <span className={css.figures}>
+   143	              {`~${formatTokens(context.usedTokens, t)} / ${formatTokens(context.contextWindow, t)}`}
+   144	            </span>
+   145	          </div>
+   146	          <div className={css.bar}>
+   147	            {segments.map(segment => (
+   148	              <div
+   149	                key={segment.key}
+   150	                className={segment.color === undefined ? css.segment : `${css.segment} ${segment.color}`}
+   151	                style={{ width: `${segment.width}%` }}
+   152	              />
+   153	            ))}
+   154	          </div>
+   155	          {breakdown !== undefined && (
+   156	            <dl className={css.rows}>
+   157	              {ROWS.map(row => (
+   158	                <div key={row.key} className={css.row}>
+   159	                  <dt>
+   160	                    <span className={`${css.swatch} ${row.color}`} aria-hidden />
+   161	                    {t(row.label)}
+   162	                  </dt>
+   163	                  <dd>{`~${formatTokens(breakdown[row.key], t)}`}</dd>
+   164	                </div>
+   165	              ))}
+   166	            </dl>
+   167	          )}
+   168	        </div>,
+   169	        document.body,
+   170	      )}
+   171	    </span>
+   172	  )
+   173	}

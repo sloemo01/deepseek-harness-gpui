@@ -1,0 +1,166 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/subprocess/win32-process/src/abi.ts",
+      "lines": 53,
+      "bytes": 2875,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/subprocess/win32-process/src/control-stdio.ts",
+      "lines": 48,
+      "bytes": 2068,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/subprocess/win32-process/src/errors.ts",
+      "lines": 25,
+      "bytes": 982,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/subprocess/win32-process/src/ffi.ts",
+      "lines": 384,
+      "bytes": 14083,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/subprocess/win32-process/src/index.ts",
+      "lines": 39,
+      "bytes": 844,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/subprocess/win32-process/src/koffi.ts",
+      "lines": 11,
+      "bytes": 361,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/subprocess/win32-process/src/process.ts",
+      "lines": 642,
+      "bytes": 22595,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/terminal/terminal/src/error.ts",
+      "lines": 75,
+      "bytes": 2641,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/terminal/terminal/src/index.ts",
+      "lines": 459,
+      "bytes": 17136,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/terminal/terminal/src/types.ts",
+      "lines": 163,
+      "bytes": 6252,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "InheritedControlStdio",
+    "Win32BindingContext",
+    "StartupInfoInput",
+    "ProcessInfoOutput",
+    "Win32ProcessBindings",
+    "CurrentTokenProcessBindings",
+    "Win32Types",
+    "ProcessSpawnOptions",
+    "CurrentTokenProcessSpawnOptions",
+    "CurrentTokenStdioFileDescriptors",
+    "RestrictedProcessSpawnOptions",
+    "SpawnedPipedProcess",
+    "SpawnedJobProcess",
+    "PipePair",
+    "ProcessStandardHandles",
+    "SessionRecord",
+    "PendingSpawn",
+    "SpawnReservation",
+    "TerminalSpawnRequest",
+    "TerminalBackendSpawnSpec",
+    "TerminalSendRequest",
+    "TerminalSendRead",
+    "TerminalSendResult",
+    "TerminalSendOperation",
+    "TerminalReadRequest",
+    "TerminalReadResult",
+    "TerminalSignalResult",
+    "TerminalSessionSnapshot",
+    "TerminalBackendSession",
+    "TerminalBackend",
+    "TerminalSpawnResult"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "NativePtr",
+    "Ptr",
+    "Koffi",
+    "TerminalErrorCode",
+    "TerminalSessionId",
+    "TerminalSessionIdValue",
+    "TerminalWaitReason",
+    "TerminalSignal",
+    "TerminalSessionStatus"
+  ],
+  "classes": [
+    "Win32Error",
+    "TerminalError",
+    "TerminalBackendCleanupError",
+    "TerminalSessionService"
+  ],
+  "functions": [
+    "inheritedControlStdio",
+    "isNullPtr",
+    "win32Types",
+    "startupInfoType",
+    "processInformationType",
+    "allocPtrSlot",
+    "allocUint32",
+    "decodePtr",
+    "decodeUint32",
+    "allocStartupInfo",
+    "encodeStartupInfo",
+    "allocProcessInfo",
+    "decodeProcessInfo",
+    "bindingContext",
+    "bindings",
+    "extendWin32ProcessBindings",
+    "loadWin32ProcessBindings",
+    "errorText",
+    "throwLastError",
+    "throwWin32",
+    "quoteArg",
+    "buildCommandLine",
+    "compareWindowsEnvironmentKeys",
+    "encodeWindowsEnvironment",
+    "freeNative",
+    "closeBestEffort",
+    "createPipe",
+    "closeOwned",
+    "closeAllOwned",
+    "createRestrictedProcess",
+    "spawnPipedProcess",
+    "drainPipe",
+    "waitForProcessExit",
+    "createKillOnCloseJob",
+    "inheritedStandardHandles",
+    "descriptorHandle",
+    "targetCarrierHandles",
+    "spawnJobProcess",
+    "spawnInheritedJobProcess",
+    "spawnCurrentTokenJobProcess",
+    "probeCurrentTokenJobSupport",
+    "pollProcessExit",
+    "isJobEmpty",
+    "terminateJob",
+    "closeHandleChecked",
+    "TerminalSessionId"
+  ],
+  "jsxRoots": 0,
+  "typeConversionNotes": 26
+}

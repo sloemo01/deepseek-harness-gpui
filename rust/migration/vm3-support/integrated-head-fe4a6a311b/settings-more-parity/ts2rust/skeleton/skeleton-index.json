@@ -1,0 +1,108 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+      "lines": 285,
+      "bytes": 13164,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-general/src/client/GeneralSection.tsx",
+      "lines": 21,
+      "bytes": 753,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-general/src/client/DeveloperToolsRow.tsx",
+      "lines": 38,
+      "bytes": 1640,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-general/src/client/DesktopChannelRow.tsx",
+      "lines": 70,
+      "bytes": 3818,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx",
+      "lines": 15,
+      "bytes": 728,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/locale/src/client/LanguageRow.tsx",
+      "lines": 68,
+      "bytes": 2370,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-theme/src/client/AppearanceRow.tsx",
+      "lines": 64,
+      "bytes": 2582,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-theme/src/client/FontSettingsGroup.tsx",
+      "lines": 58,
+      "bytes": 2435,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+      "lines": 448,
+      "bytes": 21274,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx",
+      "lines": 72,
+      "bytes": 3773,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "DeveloperToolsRowInjected",
+    "DesktopChannelRowInjected",
+    "DesktopChannelToastInjected",
+    "LanguageRowInjected",
+    "AppearanceRowInjected",
+    "FontSettingsInjected",
+    "EntryMenuInjected"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "PanelProps",
+    "GeneralSectionComponentProps",
+    "LanguageRowComponentProps",
+    "AppearanceRowComponentProps",
+    "FontSettingsGroupProps",
+    "PanelRowProps",
+    "PanelMoreMenuProps",
+    "EntryRegion",
+    "EntryMenuContentProps"
+  ],
+  "classes": [],
+  "functions": [
+    "navIcon",
+    "SettingsPanel",
+    "SettingsRoot",
+    "GeneralSection",
+    "DeveloperToolsRow",
+    "DesktopChannelRow",
+    "DesktopChannelToast",
+    "CurrentVersionRow",
+    "LanguageRow",
+    "AppearanceRow",
+    "FontSettingsGroup",
+    "localBuildVersion",
+    "officialEntry",
+    "PanelRow",
+    "PanelMoreMenu",
+    "SidebarRoot",
+    "EntryMenuContent"
+  ],
+  "jsxRoots": 24,
+  "typeConversionNotes": 36
+}

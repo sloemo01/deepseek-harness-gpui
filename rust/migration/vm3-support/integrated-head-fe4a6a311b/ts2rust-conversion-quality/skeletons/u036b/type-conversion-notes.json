@@ -1,0 +1,89 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "intersection-erasure",
+      "typescript": "ErrorOptions & { fatal?: boolean }",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "WorkflowError.new"
+    },
+    {
+      "kind": "variadic-parameter-erasure",
+      "typescript": "args",
+      "rust": "Vec<serde_json::Value>",
+      "reason": "TypeScript rest parameter needs explicit Rust Vec/slice calling convention",
+      "context": "WorkflowEngine.emitWorkflowEvent"
+    },
+    {
+      "kind": "branded-type-erasure",
+      "typescript": "Branded<'WorkflowRunId'>",
+      "rust": "String",
+      "reason": "branded identity needs a Rust newtype; skeleton uses String rather than inventing a corrupt identifier",
+      "context": "WorkflowRunId"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'ok' | 'missing-dir'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "WorkspaceEntity.status"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(record: WorkspaceRecord) => WorkspaceRecord",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "WorkspaceEntity.mutate"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'archive' | 'pin'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "WorkspaceUnknownSessionError.new"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<string>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "WorkspaceRegistry.initializeDefault"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<T>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "WorkspaceRegistry.enqueueOperation"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "typeof workspaceRecord",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "WorkspaceRecord"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "typeof workspaceDomainState",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "WorkspaceDomainState"
+    },
+    {
+      "kind": "branded-type-erasure",
+      "typescript": "Branded<'WorkspaceId'>",
+      "rust": "String",
+      "reason": "branded identity needs a Rust newtype; skeleton uses String rather than inventing a corrupt identifier",
+      "context": "WorkspaceId"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "keyof SessionActivityKindMap",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SessionActivityKind"
+    }
+  ]
+}

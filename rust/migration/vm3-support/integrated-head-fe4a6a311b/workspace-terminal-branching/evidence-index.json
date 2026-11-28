@@ -1,0 +1,251 @@
+{
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "method": {
+    "staticInspection": true,
+    "compilation": "none (explicitly prohibited)",
+    "ts2rustExtract": [
+      {
+        "output": "ir/workspace-oracle-ir.json",
+        "sources": [
+          "packages/workspace/workspace/src/index.ts",
+          "packages/workspace/workspace/src/entity.ts",
+          "packages/workspace/workspace/src/paths.ts",
+          "packages/workspace/workspace/src/spec.ts",
+          "packages/workspace/workspace/src/types.ts"
+        ]
+      },
+      {
+        "output": "ir/session-persistence-oracle-ir.json",
+        "sources": [
+          "packages/session/session-persistence/src/index.ts",
+          "packages/session/session-persistence/src/handle.ts",
+          "packages/session/session-persistence-jsonl/src/index.ts",
+          "packages/session/session-persistence-jsonl/src/storage.ts",
+          "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "packages/session/session-persistence-sqlite/src/sqlite.ts"
+        ]
+      }
+    ],
+    "ts2rustSkeleton": [
+      {
+        "output": "skeletons/workspace",
+        "ir": "ir/workspace-oracle-ir.json"
+      },
+      {
+        "output": "skeletons/session-persistence",
+        "ir": "ir/session-persistence-oracle-ir.json"
+      }
+    ]
+  },
+  "defectEvidenceIndex": {
+    "WTB-001": {
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-chat/src/client/apply.ts",
+        "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:23 imports the simplified transcript rows/render_row path; main.rs:3954-3957 renders every chat row through render_row with no branch callback.",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:19-47 defines only User/Assistant/Reasoning/Process/Notice/Error rows and transcript.rs:145-187 renders no branch control.",
+        "rust/apps/dsh-gpui/src/remote.rs:206-208 exposes session/fork transport, but no GPUI product path calls it.",
+        "packages/client/ui-chat/src/client/apply.ts:321-328 forks at the completed-turn seq and opens the child; TurnTailNodeView.tsx:68-71 invokes forkAt from the branch action."
+      ]
+    },
+    "WTB-002": {
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-workspace/src/client/navigation.ts",
+        "packages/api/session-controller/src/client/sessions/service.ts"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:236-269 starts a loop that polls binding.event_source forever and writes runtime.replace_entries for that binding.",
+        "The loop has no cancellation token, generation check, or comparison with the currently retained session; it stops only when the whole ChatRuntime entity cannot be updated.",
+        "main.rs:1868-1880 calls install_session_runtime for every workspace selection and main.rs:1775-1780 does so for every new session, so multiple stale pollers coexist after navigation.",
+        "The oracle central navigation replaces the main session reference rather than layering independent forever-pollers (packages/client/ui-workspace/src/client/navigation.ts:320-328 and surrounding session opening logic)."
+      ]
+    },
+    "WTB-003": {
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/api/workspace-controller/src/units/u005a/types.rs",
+        "rust/crates/api/workspace-controller/src/units/u005a/model.rs",
+        "rust/crates/api/workspace-controller/src/units/u005a/service.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-workspace/src/client/index.ts",
+        "packages/client/ui-workspace/src/client/navigation.ts",
+        "packages/client/ui-workspace/src/client/tree.ts",
+        "packages/api/workspace-controller/src/client/index.ts"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:503-506 initializes WorkspaceBrowserSnapshot with group_by Flat; main.rs:1815-1818 fills flat and explicitly clears groups.",
+        "main.rs:530-532 matches ArchivedSessionRequested, AddWorkspace, and ClearSearch with an empty arm.",
+        "main.rs:1767-1772 creates every new session with workspace_id None and cwd from process current_dir, so durable workspace membership is never requested.",
+        "The Rust workspace-controller client model/types exist under rust/crates/api/workspace-controller/src/units/u005a but are not referenced by remote.rs or main.rs.",
+        "The oracle derives real workspace groups from Host Workspace membership (packages/client/ui-workspace/src/client/tree.ts:333-355,439-456) and startSession chooses current/recent workspace identity before opening (navigation.ts:342-363)."
+      ]
+    },
+    "WTB-004": {
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-workspace/src/units/u163c/archive.rs",
+        "rust/crates/client/ui-workspace/src/units/u163c/pin.rs",
+        "rust/crates/client/ui-workspace/src/units/u163c/rename.rs",
+        "rust/crates/api/workspace-controller/src/units/u005a/types.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-workspace/src/client/index.ts",
+        "packages/client/ui-workspace/src/client/session-actions/context-menus.tsx",
+        "packages/api/workspace-controller/src/client/index.ts"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:530-532 explicitly does nothing for ArchivedSessionRequested.",
+        "main.rs:1803-1811 builds SessionNode values without archived or pin state; archived is only read as the default false value during search at main.rs:1841-1848.",
+        "u163c archive/pin/rename modules are presentation/action pieces, but the GPUI shell never invokes workspace archive/pin/unarchive/rename Remote operations.",
+        "The oracle registers archive/pin row actions and rename/archive overlays in packages/client/ui-workspace/src/client/index.ts:406-421 and exposes unarchive/create/rename/delete/reorder mutation callbacks around lines 363-375."
+      ]
+    },
+    "WTB-005": {
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-workspace/src/units/u163a/view.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-workspace/src/client/index.ts",
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+        "packages/client/ui-workspace/src/client/tree.ts"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:1822-1850 lowercases the query, immediately sets searching false and has_more false, and filters only workspace_snapshot.flat by title/id/cwd.",
+        "No cancellation, loading state, remote result limit, snippet, or Host hasMore is represented.",
+        "packages/client/ui-workspace/src/client/index.ts:181-185 calls sessions.search(query, signal); WorkspaceBrowser.tsx:1189-1222 performs the asynchronous bounded remote search and tree.ts:593-641 merges remote content results with local ordering and hasMore."
+      ]
+    },
+    "WTB-006": {
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-workspace/src/client/navigation.ts",
+        "packages/client/ui-sidebar-files/src/client/search-workspace.ts"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:61-86 constructs WorkspaceBackend once from DSH_WORKSPACE or std::env::current_dir and canonicalizes that fixed root.",
+        "rust/apps/dsh-gpui/src/main.rs:553-556 stores that backend once at shell construction; select_workspace_session at main.rs:1868-1880 changes only the session runtime and never rebinds the file root.",
+        "New sessions likewise use process current_dir at main.rs:1763-1772 rather than a workspace-controller workspace path.",
+        "The oracle navigation selects a durable Workspace and opens sessions within it (packages/client/ui-workspace/src/client/navigation.ts:342-363)."
+      ]
+    },
+    "WTB-007": {
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/terminal.rs",
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/api/terminal-controller/src/units/u004c/model.rs",
+        "rust/crates/api/terminal-controller/src/units/u004c/remote.rs"
+      ],
+      "oraclePaths": [
+        "packages/api/terminal-controller/src/types.ts",
+        "packages/api/terminal-controller/src/client/model.ts",
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/terminal.rs:203-214 spawns a portable_pty directly in the GUI process and hardcodes DSH_SESSION_ID=gpui-local; terminal.rs:614-623 chooses process current_dir/HOME rather than a Session cwd.",
+        "main.rs:663-665 constructs the local TerminalManager directly and main.rs:1916 calls terminal_manager.create; no use is made of the converted rust/crates/api/terminal-controller u004c client model.",
+        "packages/api/terminal-controller/src/types.ts:16-18 scopes WebTerminalId to one Session/Host lifetime, types.ts:31-40 carries Session cwd and limits, and types.ts:64-69 carries origin/control/sandbox state.",
+        "packages/api/terminal-controller/src/client/model.ts:68-102,157-180,181-210 implements retained Host processes, recovery, and reconnecting streams."
+      ]
+    },
+    "WTB-008": {
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+        "packages/api/terminal-controller/src/client/model.ts"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:2592-2607 computes one fit grid and loops over all snapshots, resizing every running terminal whenever dimensions differ.",
+        "The oracle measures and resizes only the currently mounted, visible, writable terminal view: packages/client/ui-sidebar-terminal/src/client/terminal.tsx:122-125 and 191-200; its model sends resize for that one attachment at packages/api/terminal-controller/src/client/model.ts:244-252."
+      ]
+    },
+    "WTB-009": {
+      "rustPaths": [
+        "rust/apps/dsh-gpui/src/terminal.rs",
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/theme.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+        "packages/client/ui-sidebar-terminal/src/client/terminal-theme.ts",
+        "packages/api/terminal-controller/src/client/model.ts"
+      ],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/terminal.rs:384 snapshots state.parser.screen().contents() as one String; contents carries no cell attributes/colors.",
+        "main.rs:2743-2761 splits that String into lines and renders plain SharedString rows; no styled spans, inverse/video attributes, palette, or scrollback-position model is used.",
+        "The oracle writes the original snapshot/output byte stream into xterm at packages/client/ui-sidebar-terminal/src/client/terminal.tsx:157-166 and applies terminal palette/cursor behavior through terminal-theme.ts.",
+        "The oracle terminal model acknowledges ordered snapshot/output frames at packages/api/terminal-controller/src/client/model.ts:346-390 rather than replacing the screen with plain text snapshots."
+      ]
+    },
+    "WTB-010": {
+      "rustPaths": [
+        "rust/Cargo.toml",
+        "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+        "rust/crates/session/session-persistence-sqlite/src/units/u027c/sqlite.rs",
+        "rust/apps/dsh-gpui/src/remote.rs"
+      ],
+      "oraclePaths": [
+        "packages/bundle/base/cordis.patch.yml",
+        "packages/bundle/base/package.json",
+        "packages/bundle/headless/src/index.ts"
+      ],
+      "evidence": [
+        "rust/Cargo.toml includes crates/session/session-persistence-jsonl as a workspace member, but repository-wide static inspection found no production Rust application or bundle crate importing dsh-session-session-persistence-jsonl or constructing JsonlSessionPersistence.",
+        "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:1-9 is the substantive oracle port and rust/crates/session/session-persistence-sqlite/src/units/u027c/sqlite.rs implements SQLite storage, yet neither is exposed through a composed Rust Host/profile.",
+        "rust/apps/dsh-gpui/src/remote.rs:206-208 can only forward session/fork to an already-running Remote Host; the GPUI shell does not create or mount a Rust sessionPersistence service.",
+        "The oracle base profile composes @deepseek-ai/dsh-session-persistence-jsonl in packages/bundle/base/cordis.patch.yml:142-143 and package.json:90; packages/bundle/headless/src/index.ts:266-268 fails loudly when sessionPersistence is absent because sessions would not survive the process."
+      ]
+    },
+    "WTB-011": {
+      "rustPaths": [
+        "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+        "rust/crates/session/session-format-catalog/src/lib.rs",
+        "rust/crates/session/session-persistence-jsonl/src/units/u020c/migration_verifier.rs"
+      ],
+      "oraclePaths": [
+        "packages/session/session-persistence-jsonl/src/index.ts",
+        "packages/session/session-format-catalog/src/index.ts"
+      ],
+      "evidence": [
+        "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:6-9 states that historical logs are detected/classified but refused until a cross-crate assembly hook is integrated.",
+        "u020b/mod.rs require_stored_log returns FormatUnsupported whenever selected.source_version is below the current Session format version instead of preparing a migrated successor.",
+        "The oracle constructs sessionFormatCatalog adapters at packages/session/session-persistence-jsonl/src/index.ts:368-386, prepares historical migrations through catalog facts and worker verification at index.ts:761-827, and publishes the migrated generation before write open at index.ts:829-851.",
+        "The Rust migration-verifier exists under u020c but is not connected to u020b through createSessionFormatCatalogWithChildren/createRestore equivalent behavior."
+      ]
+    },
+    "WTB-012": {
+      "rustPaths": [
+        "rust/crates/session/session-persistence-jsonl/src/units/u020a/mod.rs",
+        "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+        "rust/crates/session/session-persistence-jsonl/src/units/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/session/session-persistence-jsonl/src/index.ts",
+        "packages/session/session-persistence-jsonl/src/storage.ts"
+      ],
+      "evidence": [
+        "rust/crates/session/session-persistence-jsonl/src/units/mod.rs exports both u020a and u020b, while u020a and u020b each define a public JsonlSessionPersistence type.",
+        "u020a/mod.rs:116-129 implements write_physical with std::fs::write and u020a/mod.rs:319-340 rewrites the complete artifact for every append; u020a/mod.rs:455-458 syncs only the root for service flush.",
+        "The substantive u020b port implements lazy materialization, hard-link publication, append/fsync/rollback, active writer draining, and generation discovery instead.",
+        "The oracle requires atomic temp/link publication and append-only fsync with rollback at packages/session/session-persistence-jsonl/src/index.ts:1380-1431 and 1524-1557."
+      ]
+    }
+  }
+}

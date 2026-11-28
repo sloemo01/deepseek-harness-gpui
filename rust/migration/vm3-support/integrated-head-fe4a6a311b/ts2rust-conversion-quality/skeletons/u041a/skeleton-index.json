@@ -1,0 +1,111 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/core/agent-default-model/src/index.ts",
+      "lines": 99,
+      "bytes": 3565,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/core/scope/src/index.ts",
+      "lines": 205,
+      "bytes": 8123,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/core/scope/src/store.ts",
+      "lines": 268,
+      "bytes": 8013,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/settings/settings/src/index.ts",
+      "lines": 433,
+      "bytes": 20973,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/settings/settings/src/redact.ts",
+      "lines": 117,
+      "bytes": 4482,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/settings/settings/src/schema.ts",
+      "lines": 80,
+      "bytes": 3335,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/settings/settings/src/types.ts",
+      "lines": 78,
+      "bytes": 3065,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "Config",
+    "ScopeParentBinding",
+    "Scope",
+    "CreateScopeOptions",
+    "ScopeLayer",
+    "EntryValues",
+    "SettingsDescriptor",
+    "SettingsDescribeOptions",
+    "SchemaNode",
+    "RedactedSecret",
+    "RedactedValue",
+    "SettingsSecretView",
+    "SettingsNamespaceView",
+    "SettingsDescribeValue"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "ScopeKey",
+    "Scoped",
+    "SettingsPathOp",
+    "SettingsNamespace",
+    "SettingsPathOpView"
+  ],
+  "classes": [
+    "AgentDefaultModelConfig",
+    "NamedEntries",
+    "AnonymousEntries",
+    "ScopedLayers",
+    "SettingsConflictError",
+    "SettingsForms"
+  ],
+  "functions": [
+    "selection",
+    "linkScopeParent",
+    "bindScopeParent",
+    "scopeParentOf",
+    "scopeChainOf",
+    "quiesceFiber",
+    "scope",
+    "createScope",
+    "scopeOf",
+    "scopeTarget",
+    "isScopeCarrier",
+    "carrierKeyOf",
+    "isPlainObject",
+    "applyPathOp",
+    "describeRejected",
+    "cloneJsonShaped",
+    "mergeLayers",
+    "member",
+    "inheritedConfig",
+    "isRecord",
+    "walk",
+    "redactSecrets",
+    "plainConfig",
+    "plainSchema",
+    "volatileForm",
+    "isExpression",
+    "projectForm",
+    "isVolatilePath"
+  ],
+  "jsxRoots": 0,
+  "typeConversionNotes": 23
+}

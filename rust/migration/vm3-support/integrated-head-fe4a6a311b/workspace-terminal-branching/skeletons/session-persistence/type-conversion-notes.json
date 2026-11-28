@@ -1,0 +1,341 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'current' | 'migration-required'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "SessionPersistenceSnapshot.formatStatus"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ /** Parent Session identity. */ readonly sessionId: SessionId /** Exclusive end of the parent prefix within `events`. */ readonly endSeq: SessionLogOffset /** Complete child history from seq 0: the parent's stored prefix through `endSeq`, then the child's events. */ readonly events: readonly SessionEvent[] }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SessionPersistenceCreateOptions.parentSource"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "SessionPersistenceSnapshot['formatStatus']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "GenerationHeader.formatStatus"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "PreparedStoredLog.validateRelatedSources"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ readonly source: ResolvedJsonlGeneration readonly value: PreparedJsonlMigration }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "PreparedStoredLog.publication"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "CurrentStoredLog | PreparedStoredLog",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "StoredLog"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(item: T) => Promise<R>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "settleLimited"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "error is NodeJS.ErrnoException",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "isErrnoException"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ meta: SessionHeader inheritedEventCount: SessionLogOffsetType events: SessionEvent[] tornTruncateTo: number | undefined recoveredTail: SessionEvent[] }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "JsonlSessionPersistence.readZstdPrefix"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(dir: string) => Promise<R>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "JsonlSessionPersistence.mapSessionDirectories"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ artifacts: Array<GenerationHeader & { path: string; sourceVersion: number; identity: JsonlPhysicalIdentity }> revisions: Array<readonly [string, string]> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "JsonlSessionPersistence.listArtifacts"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ readonly version: number readonly id: string readonly createdAt: number readonly cwd?: string readonly parentSession?: string readonly isSeeded: boolean readonly origin?: 'subagent' readonly delegationDepth: number readonly agentPreset?: string }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "JsonlSessionPersistence.currentHeader"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "Buffer | string",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "JsonlSessionPersistence.materializePosix"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "Buffer | string",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "JsonlSessionPersistence.materializeWin32"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "Buffer | string",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "JsonlSessionPersistence.writeSyncedTempFile"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "Buffer | string",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "JsonlSessionPersistence.encodeMaterialization"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "Buffer | string",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "JsonlSessionPersistence.encodeEventBatch"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "void | Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "JsonlSessionPersistence.validateSourceIdentity"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "typeof setTimeout",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "JsonlSessionHandle.batchTimer"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(error: unknown) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "JsonlSessionHandle.enqueueLive"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "JsonlSessionHandle.enqueueChain"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "JsonlSessionHandle.run"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "JsonlBackendTracker.install"
+    },
+    {
+      "kind": "branded-type-erasure",
+      "typescript": "Branded<'SessionSegmentId'>",
+      "rust": "String",
+      "reason": "branded identity needs a Rust newtype; skeleton uses String rather than inventing a corrupt identifier",
+      "context": "SegmentId"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "PendingAppend.resolve"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(error: unknown) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "PendingAppend.reject"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "typeof metadata",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "Metadata"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "typeof segmentRow",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "Segment"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(id: SessionId) => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteStoreOptions.publish"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(header: SessionHeader) => Promise<{ release(): Promise<void> }>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteStoreOptions.acquireCreationLease"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(id: SessionId, error: unknown) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteStoreOptions.report"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(id: SessionId) => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteStore.published"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "SqliteStoreOptions['acquireCreationLease']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "SqliteStore.acquireCreationLease"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(id: SessionId, error: unknown) => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteStore.report"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ version: number; application: number }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SqliteStore.schemaState"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => T",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteStore.transaction"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'IMMEDIATE' | 'DEFERRED'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "SqliteStore.transaction"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ parent?: Segment; end: number }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SqliteStore.cut"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "SessionPersistenceCreateOptions['parentSource']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "SqliteStore.createFork"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ release(): Promise<void> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SqliteStore.open"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ release(): Promise<void> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SqliteStore.acquireSessionLease"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ release(): Promise<void> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SqliteStore.acquireWriteLease"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ release(): Promise<void> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SqliteStore.admit"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ entries: SessionPersistenceSnapshot[]; omitted: Set<SessionId> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "SqliteStore.scan"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteStore.install"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteSessionHandle.new"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteSessionHandle.new"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "SqliteSessionHandle.enqueue"
+    }
+  ]
+}

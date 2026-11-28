@@ -1,0 +1,609 @@
+{
+  "schema": "dsh.integrated-head-placeholders-shallow.audit.v1",
+  "auditCommit": "fe4a6a311b4462f759e848d44f13435995e67ab2",
+  "lane": "placeholders-shallow",
+  "generatedBy": "Devin read-only static audit lane (no cargo build/check/test)",
+  "statistics": {
+    "rustFiles": 4423,
+    "rustUnits": 660,
+    "classifications": {
+      "module-wiring-only": 847,
+      "substantive-or-mixed": 3059,
+      "facade-reexport-only": 396,
+      "type-constant-only": 113,
+      "truly-empty-comment-only": 8
+    },
+    "filesWithEchoFunctions": 315,
+    "echoFunctionCount": 712,
+    "crossLaneFacadeFiles": 62,
+    "placeholderPhraseFiles": 16,
+    "compatibilityProjectionFiles": 5,
+    "exactDuplicateFileGroups": 16,
+    "exactDuplicateFiles": 35,
+    "duplicateFunctionGroups": 1639,
+    "duplicateFunctionInstances": 3687,
+    "unitsWithManifestLoc": 660,
+    "unitsRatioUnderPoint2": 25,
+    "unitsRatioUnderPoint35": 63,
+    "correctedUnexpectedTrulyEmptyFiles": 2,
+    "intentionalZeroRuntimeDeclarativeUnitsObserved": 4,
+    "trulyEmptyScannerRawCount": 8,
+    "nativeFactoryPackageSpecifiers": 6,
+    "oracleCompositionUniquePluginNames": 224,
+    "oracleCompositionUniqueEntryIds": 231,
+    "cargoManifestsDependingOnDshCore": 27,
+    "cargoManifestsDependingOnDshCoreTools": 2,
+    "notes": [
+      "Scanner classifications are static heuristics. module-wiring-only and facade-reexport-only include legitimate barrels; echo functions include legitimate no-op disposers, defaults, and trait declarations. Counts are inventory signals, not defect counts.",
+      "The raw truly-empty count includes declarative bundle modules and test-only files; manual review found 2 unexpected compiled comment-only production modules."
+    ]
+  },
+  "defects": [
+    {
+      "id": "PS-001",
+      "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "composition/boot",
+      "rustPaths": [
+        "apps/dsh/src/runtime_boot.rs",
+        "crates/boot/app-boot/src/units/u093a/mod.rs",
+        "crates/boot/app-boot/src/units/u093a/presets.rs",
+        "crates/bundle/web-app/src/units/u099c/startup.rs",
+        "crates/bundle/acp-app/src/units/u103a/startup.rs",
+        "crates/bundle/sdk-app/src/units/u100b/startup.rs"
+      ],
+      "oraclePaths": [
+        "apps/cli/src/profile-boot.ts",
+        "packages/bundle/base/cordis.patch.yml",
+        "packages/bundle/web-app/cordis.patch.yml"
+      ],
+      "evidence": [
+        "apps/dsh/src/runtime_boot.rs:433-439 constructs Registry::default and installs RuntimeLegacyResolver for resolved product packages",
+        "crates/boot/app-boot/src/units/u093a/mod.rs:108-110 adds only preset declarations and web startup before activation",
+        "native-factory-and-oracle-composition.json records 6 distinct native factory package specifiers versus 224 unique plugin names / 231 entry ids in the static oracle patch layers",
+        "required startup rows named in crates/boot/app-boot/src/units/u093a/boot.rs:18-28 (agent-loop, tool executors, webserver, web-runtime, modules, connection, runners, ACP, SDK server) have no corresponding native factory registration at this composition root"
+      ],
+      "userImpact": "The Rust binary can appear operational while behavior is still supplied by TypeScript packages under Node. Rust migrations are not exercised end to end, so parity evidence is misleading and runtime behavior, packaging, memory use, and failure modes remain oracle-dependent.",
+      "remediationScope": "Inventory the standard/web composition rows; implement and register native factories in dependency order, with explicit legacy escape inventory and startup assertions that no first-party production row resolves through Node.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "PS-002",
+        "PS-003",
+        "PS-004"
+      ]
+    },
+    {
+      "id": "PS-002",
+      "title": "crates/core exposes a shadow simplified tool wire vocabulary that conflicts with canonical LLM/tool contracts",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "core wire contracts",
+      "rustPaths": [
+        "crates/core/src/lib.rs",
+        "crates/core/tools/src/units/u022a/mod.rs",
+        "crates/core/tools/src/units/u022b/contracts.rs",
+        "crates/fs/fs/src/units/u113a/tool_facade.rs"
+      ],
+      "oraclePaths": [
+        "packages/llm/llm/src/types.ts",
+        "packages/core/tools/src/contracts.ts",
+        "packages/core/tools/src/schema.ts"
+      ],
+      "evidence": [
+        "crates/core/src/lib.rs:215-220 defines ToolSchema { name, description, input_schema }",
+        "packages/llm/llm/src/types.ts:517-529 defines canonical ToolSchema with optional deferLoading and `parameters`, not `input_schema`",
+        "crates/core/src/lib.rs:229-234 defines a simplified ToolResult output/is_error shape rather than the executor result contract in packages/core/tools/src/contracts.ts",
+        "cargo-dependency-evidence.json: 27 manifests depend on dsh-core while only 2 depend on dsh-core-tools",
+        "crates/fs/fs/src/units/u113a/tool_facade.rs reuses the shadow dsh-core ToolSchema and is itself consumed as a tool facade"
+      ],
+      "userImpact": "Model-facing schemas can be serialized under the wrong field names and tool results can diverge from the durable/model contract. Downstream crates compile against a parallel truth rather than the canonical migration units.",
+      "remediationScope": "Remove or narrow crates/core::tools, re-home canonical ToolSchema in the LLM vocabulary crate, and migrate every consumer to dsh-core-tools/dsh-llm types with wire snapshot checks.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-003"
+      ]
+    },
+    {
+      "id": "PS-003",
+      "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "tool execution integration",
+      "rustPaths": [
+        "crates/todo/tool-todo/src/units/u026c/errors.rs",
+        "crates/todo/tool-todo/src/units/u026c/facade.rs",
+        "crates/todo/tool-todo/src/units/u026c/tool.rs",
+        "crates/todo/tool-todo/Cargo.toml",
+        "crates/deliverables/tool-present/src/units/u022b/errors.rs",
+        "crates/deliverables/tool-present/src/units/u022b/facades.rs",
+        "crates/interaction/tool-ask-user/src/units/u008c/facade.rs",
+        "crates/guard/timeout-policy/src/units/u042a/policy.rs",
+        "crates/core/tools/src/units/u022a/mod.rs",
+        "crates/core/tools/src/units/u022b/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/core/tools/src/contracts.ts",
+        "packages/core/tools/src/schema.ts",
+        "packages/todo/tool-todo/src/index.ts",
+        "packages/deliverables/tool-present/src/index.ts",
+        "packages/interaction/tool-ask-user/src/index.ts",
+        "packages/guard/timeout-policy/src/index.ts"
+      ],
+      "evidence": [
+        "crates/todo/tool-todo/src/units/u026c/errors.rs:3-8 says dsh-core-tools is still a placeholder and locally reproduces ToolArgsError/ToolContextUnavailableError",
+        "crates/todo/tool-todo/src/units/u026c/facade.rs:133-140 applies only to local ToolsRegistryFacade/SessionProjectionsFacade traits",
+        "crates/todo/tool-todo/Cargo.toml has no dependency on dsh-core-tools or the projection crate",
+        "crates/deliverables/tool-present/src/units/u022b/facades.rs and interaction/tool-ask-user/u008c/facade.rs document neighboring tool services as not implemented",
+        "crates/guard/timeout-policy/src/units/u042a/policy.rs:55 still describes dsh-core-tools as not implemented even though crates/core/tools/src/units/u022a and u022b now contain substantive implementations"
+      ],
+      "userImpact": "Typed tools may pass unit tests against recorder fakes while never registering in a real agent. Error identity, schema compilation, cancellation, timeout, approval, and result normalization can diverge per plugin.",
+      "remediationScope": "Build one canonical tool registration adapter, delete/re-export duplicated error and context types, then port todo_write, present, ask_user, and timeout-policy consumers onto it with real-composition tests.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-002"
+      ]
+    },
+    {
+      "id": "PS-004",
+      "title": "Session-projection contributors define fold fixtures but remain disconnected from the implemented projection registry",
+      "severity": "critical",
+      "confidence": "high",
+      "area": "session projections",
+      "rustPaths": [
+        "crates/session/session-stats/src/units/u028c/mod.rs",
+        "crates/session/session-stats/Cargo.toml",
+        "crates/todo/tool-todo/src/units/u026c/facade.rs",
+        "crates/session/session-turn-outline/src/units/u032b/mod.rs",
+        "crates/session/session-projection/src/units/u038a/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/session/session-projection/src/index.ts",
+        "packages/session/session-projection/src/types.ts",
+        "packages/session/session-stats/src/index.ts",
+        "packages/session/session-stats/src/projection.ts",
+        "packages/todo/tool-todo/src/index.ts"
+      ],
+      "evidence": [
+        "crates/session/session-stats/src/units/u028c/mod.rs:14-24 and 134-141 say the registry is still a placeholder/not yet implemented",
+        "crates/session/session-projection/src/units/u038a/mod.rs is a substantive 1178-line registry implementation with separate tests",
+        "crates/session/session-stats/Cargo.toml does not depend on dsh-session-session-projection",
+        "todo apply at crates/todo/tool-todo/src/units/u026c/facade.rs:133-140 registers into a local SessionProjectionsFacade, not the real registry",
+        "crates/session/session-turn-outline/src/units/u032b/mod.rs:521 explicitly carries a facade for the missing session-projection registry"
+      ],
+      "userImpact": "Session stats, todos, turn outline, and related UI facts can exist only in isolated unit tests. Live sessions and replay/export will miss projection state or use incompatible state versions and wire exclusion semantics.",
+      "remediationScope": "Define the canonical Rust projection registration adapter and migrate todos, sessionStats, turnOutline, permission/user-interaction projections onto it; add durable replay and disposal tests.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-001"
+      ]
+    },
+    {
+      "id": "PS-005",
+      "title": "System-prompt guidance plugins mirror constants and local registration traits after the system-prompt service has landed",
+      "severity": "high",
+      "confidence": "high",
+      "area": "system prompt composition",
+      "rustPaths": [
+        "crates/deliverables/deliverable-file-references/src/units/u026a/mod.rs",
+        "crates/deliverables/deliverable-file-references/Cargo.toml",
+        "crates/plan/plan-mode/src/units/u032b/controller.rs",
+        "crates/core/system-prompt/src/units/u042a/mod.rs",
+        "crates/core/system-prompt/src/units/u042a/render.rs"
+      ],
+      "oraclePaths": [
+        "packages/core/system-prompt/src/index.ts",
+        "packages/core/system-prompt/src/admission.ts",
+        "packages/deliverables/deliverable-file-references/src/index.ts",
+        "packages/plan/plan-mode/src/index.ts"
+      ],
+      "evidence": [
+        "crates/deliverables/deliverable-file-references/src/units/u026a/mod.rs:8-16 says dsh-core-system-prompt u042a is still a placeholder and mirrors DELIVERABLE_FILE_REFERENCES_ORDER=9000.0",
+        "crates/core/system-prompt/src/units/u042a/mod.rs is now a substantive 488-line module with render support",
+        "deliverable-file-references/Cargo.toml has no dependency on dsh-core-system-prompt",
+        "plan-mode controller opens by describing Session, Agent, commands, tools, user questions, and projection readers as generated placeholders"
+      ],
+      "userImpact": "Model-visible prompt sections can be absent, duplicated, ordered incorrectly, or fail to retire because plugins never register with the authoritative section service.",
+      "remediationScope": "Create a canonical system-prompt registration adapter, move section-order constants to the owner, and wire static/dynamic prompt contributors through real Loader composition.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "PS-001"
+      ]
+    },
+    {
+      "id": "PS-006",
+      "title": "Session checkpoint policy ports canonical types locally and has no real waterfall listener wiring",
+      "severity": "high",
+      "confidence": "high",
+      "area": "session durability",
+      "rustPaths": [
+        "crates/session/session-checkpoint-policy/src/units/u038a/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/session/session-checkpoint-policy/src/index.ts",
+        "packages/core/tools/src/contracts.ts",
+        "packages/core/tools/src/pipeline.ts"
+      ],
+      "evidence": [
+        "crates/session/session-checkpoint-policy/src/units/u038a/mod.rs:24-31 states core tools/agent/session are generated placeholders and says integration must deduplicate types and wire combinators into cordis Waterfall chains",
+        "the same module ports LLM stream, tool execute, and pre-step checkpoint policy as generic combinators instead of installing the oracle listeners",
+        "canonical core agent/session/tool implementations now exist in crates/core/agent, crates/core/session, and crates/core/tools"
+      ],
+      "userImpact": "Durability flushes can be skipped around model requests, tool side effects, and step boundaries. A crash can lose committed events even though the unit appears ported.",
+      "remediationScope": "Replace local copied contracts with canonical types and implement the three waterfall listeners in real Cordis composition, including fail-closed flush and abort-before-dispatch tests.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "PS-002",
+        "PS-003"
+      ]
+    },
+    {
+      "id": "PS-007",
+      "title": "Rust web launcher rejects oracle-supported TLS, public URL, trusted-host, and hostname deployments",
+      "severity": "high",
+      "confidence": "high",
+      "area": "web host",
+      "rustPaths": [
+        "apps/dsh/src/main.rs",
+        "crates/bundle/web-app/src/units/u099c/startup.rs",
+        "crates/host/src/lib.rs"
+      ],
+      "oraclePaths": [
+        "packages/bundle/web-app/src/startup.ts",
+        "packages/bundle/web-app/src/index.ts",
+        "packages/bundle/web-app/README.md"
+      ],
+      "evidence": [
+        "apps/dsh/src/main.rs:62-73 fails when TLS, publicUrl/trustedHosts, or a non-IP host is supplied",
+        "packages/bundle/web-app/src/startup.ts:67-70 and README document all four deployment features as supported user-facing flags",
+        "the Rust startup parser already parses these values into WebStartup, making the later hard failure a transport gap rather than unsupported input validation"
+      ],
+      "userImpact": "Reverse-proxy, HTTPS, and non-loopback remote workflows cannot run on the Rust host. Users receive a hard failure despite oracle-compatible CLI help and configuration.",
+      "remediationScope": "Implement TLS listener configuration, authority admission, public URL propagation, and hostname resolution in the Rust Host/Connection stack with deployment tests.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-001"
+      ]
+    },
+    {
+      "id": "PS-008",
+      "title": "Stats table unit is a small invented aggregation helper, not the assigned StatsTable user interface",
+      "severity": "high",
+      "confidence": "high",
+      "area": "experimental client UI",
+      "rustPaths": [
+        "crates/experimental/client-ui-stats/src/units/u055a/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/experimental/client-ui-stats/src/client/StatsTable.tsx"
+      ],
+      "evidence": [
+        "migration manifest assigns exactly StatsTable.tsx (1908 oracle lines) to u055a",
+        "crates/experimental/client-ui-stats/src/units/u055a/mod.rs:1-101 contains only TokenTotals/SessionStats/StatsEvent folding and three formatting helpers",
+        "the oracle exports LOAD_OLDER_THRESHOLD, COLUMNS, view-state constructors, totals/turn rows, expansion/loading behavior, and the table UI; none of those names or rendering behavior appears in the Rust unit",
+        "unit inventory ratio is about 0.05 production Rust lines per manifest oracle line"
+      ],
+      "userImpact": "The session statistics table is effectively absent: no rows, expansion, loading, timing, or user interaction behavior can render, regardless of how polished the helper tests look.",
+      "remediationScope": "Port StatsTable behavior as a GPUI component/model using oracle states and copy, then connect it to the real sessionStats projection and cover interaction snapshots.",
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-004"
+      ]
+    },
+    {
+      "id": "PS-009",
+      "title": "Voice input unit is a state/helper shell without capture device, preparation, transcription, dialog, waveform view, or plugin mounting behavior",
+      "severity": "high",
+      "confidence": "high",
+      "area": "experimental client UI",
+      "rustPaths": [
+        "crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/experimental/client-ui-voice-input/src/client/VoiceInput.tsx",
+        "packages/experimental/client-ui-voice-input/src/client/MicrophonePicker.tsx",
+        "packages/experimental/client-ui-voice-input/src/client/PreparationCard.tsx",
+        "packages/experimental/client-ui-voice-input/src/client/VoiceSetupDialog.tsx",
+        "packages/experimental/client-ui-voice-input/src/client/Waveform.tsx",
+        "packages/experimental/client-ui-voice-input/src/client/audio.ts",
+        "packages/experimental/client-ui-voice-input/src/client/mount.ts"
+      ],
+      "evidence": [
+        "migration manifest assigns 17 oracle files / 1833 lines to u077a",
+        "crates/experimental/client-ui-voice-input/src/units/u077a/mod.rs:1-60 defines enums, a local VoiceInputState, text insertion, PCM conversion, and waveform peaks only",
+        "there is no microphone permission/device selection implementation, speech backend preparation, transcription call, setup dialog, GPUI view, or plugin mount in the unit",
+        "unit inventory ratio is about 0.06 production Rust lines per manifest oracle line"
+      ],
+      "userImpact": "Voice input cannot be used. The shell gives an impression of modeled state while every user-visible capture and setup path is missing.",
+      "remediationScope": "Port the audio/readiness/device state machines and GPUI UI in vertical slices, then integrate transcription and insertion with deterministic fake-device tests.",
+      "estimatedLaneSize": "xlarge",
+      "dependencies": []
+    },
+    {
+      "id": "PS-010",
+      "title": "apps/web is explicitly only a boot compatibility contract, not the assigned web application entry",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "web application",
+      "rustPaths": [
+        "apps/web/src/units/u017b/mod.rs"
+      ],
+      "oraclePaths": [
+        "apps/web/src/main.ts",
+        "apps/web/src/preview.ts",
+        "apps/web/vite.config.ts",
+        "apps/web/product-isolation.ts",
+        "apps/web/katex-fonts.ts"
+      ],
+      "evidence": [
+        "apps/web/src/units/u017b/mod.rs:1-5 states it implements only externally visible boot-state/error contract while replacing the browser client",
+        "migration manifest assigns 915 oracle lines across web entry, preview, isolation, Vite, assets, and stress harness files",
+        "the Rust unit contains constants, a small error type, transport facts, a script-loading gate, and preview path helper only"
+      ],
+      "userImpact": "Any consumer expecting the web application entry or its packaging/dev behaviors receives a small compatibility shell. This may be acceptable only if apps/web is formally decommissioned; otherwise it is not parity.",
+      "remediationScope": "Either mark apps/web out of product scope and exclude it from parity claims/workspace production surfaces, or implement the remaining boot/preview/packaging contract deliberately.",
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "PS-001"
+      ]
+    },
+    {
+      "id": "PS-011",
+      "title": "Large generated locale/icon/metric assets are exact whole-file duplicates across production crates",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "client shared assets",
+      "rustPaths": [
+        "crates/client/ui-core/src/locale/generated.rs",
+        "crates/ui-prelude/src/generated/locales.rs",
+        "crates/client/ui-deliverables/src/units/u167a/foundation/generated/icons.rs",
+        "crates/ui-prelude/src/generated/icons.rs",
+        "crates/client/ui-core/src/layout/metrics.rs",
+        "crates/client/ui-deliverables/src/units/u167a/foundation/metrics.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-core/src/client/locales.ts",
+        "packages/client/ui-theme/src/client/assets.ts"
+      ],
+      "evidence": [
+        "duplicate-file-groups.json identifies byte-normalized exact duplicate groups",
+        "ui-core/src/locale/generated.rs and ui-prelude/src/generated/locales.rs are each 2,843,070 bytes",
+        "ui-deliverables foundation/generated/icons.rs and ui-prelude/generated/icons.rs are each 167,285 bytes",
+        "crates/client/ui-core/src/layout/metrics.rs is duplicated into ui-deliverables foundation/metrics.rs"
+      ],
+      "userImpact": "Every translation or asset correction must be made twice, binary size is inflated, and copies can drift silently. Duplicate ownership also obscures which crate is canonical.",
+      "remediationScope": "Make ui-prelude or ui-core the single owner of generated catalogs/assets and replace copies with re-exports or crate dependencies; regenerate from one source in CI.",
+      "estimatedLaneSize": "medium",
+      "dependencies": []
+    },
+    {
+      "id": "PS-012",
+      "title": "Workspace path/resource-address logic is duplicated verbatim inside ui-chat instead of using the util owner",
+      "severity": "medium",
+      "confidence": "high",
+      "area": "workspace/client utilities",
+      "rustPaths": [
+        "crates/client/ui-chat/src/units/u120a/workspace_path.rs",
+        "crates/util/workspace-path/src/units/u076c/mod.rs",
+        "crates/client/ui-chat/Cargo.toml"
+      ],
+      "oraclePaths": [
+        "packages/util/workspace-path/src/index.ts"
+      ],
+      "evidence": [
+        "duplicate-file-groups.json identifies the two files as exact normalized copies",
+        "both files begin with the same Browser-safe Workspace path module and contain the same resolve/abbreviate/path-part/resource-address helpers",
+        "crates/client/ui-chat/Cargo.toml does not depend on dsh-util-workspace-path"
+      ],
+      "userImpact": "Path resolution and resource-address behavior can drift, producing inconsistent file links and media/resource access between chat and other clients.",
+      "remediationScope": "Depend on the util workspace-path crate or move the browser-safe implementation into client-ui-core, then delete the duplicate and run shared conformance tests.",
+      "estimatedLaneSize": "small",
+      "dependencies": []
+    },
+    {
+      "id": "PS-013",
+      "title": "Open-in-app duplicates the snapshot store locally despite an implemented client-store crate",
+      "severity": "high",
+      "confidence": "high",
+      "area": "client state stores",
+      "rustPaths": [
+        "crates/client/ui-open-in-app/src/units/u169a/store.rs",
+        "crates/client/store/src/units/u139b/mod.rs",
+        "crates/client/ui-open-in-app/Cargo.toml"
+      ],
+      "oraclePaths": [
+        "packages/client/store/src/index.ts",
+        "packages/client/ui-open-in-app/src/client/controller.ts"
+      ],
+      "evidence": [
+        "crates/client/ui-open-in-app/src/units/u169a/store.rs:3-9 says crates/client/store u139b is still a placeholder and implements a narrow local SnapshotStore",
+        "crates/client/store/src/units/u139b/mod.rs is now a substantive 488-line snapshot-store engine with persistence, batching, and subscription contracts",
+        "ui-open-in-app/Cargo.toml does not use the client-store implementation"
+      ],
+      "userImpact": "Open-in-app state lacks persistence/frame-coalescing semantics and may notify differently from the rest of the shell, causing missed or extra renders and inconsistent action state.",
+      "remediationScope": "Adapt ui-open-in-app to the canonical store contract or document/own a deliberately different single-cell primitive outside the feature crate.",
+      "estimatedLaneSize": "small",
+      "dependencies": []
+    },
+    {
+      "id": "PS-014",
+      "title": "Two compiled chat locale modules are intentionally empty leftover compatibility files",
+      "severity": "low",
+      "confidence": "high",
+      "area": "client chat compatibility",
+      "rustPaths": [
+        "crates/client/ui-chat/src/units/u115a/locale_data.rs",
+        "crates/client/ui-chat/src/units/u115a/locales.rs",
+        "crates/client/ui-chat/src/units/u115a/mod.rs"
+      ],
+      "oraclePaths": [
+        "packages/client/ui-chat/src/client/locales.ts"
+      ],
+      "evidence": [
+        "crates/client/ui-chat/src/units/u115a/locale_data.rs contains only `Moved to dsh-client-ui-core::chat; this module intentionally remains empty`",
+        "crates/client/ui-chat/src/units/u115a/locales.rs contains only a comment saying duplicate dictionaries are intentionally absent",
+        "crates/client/ui-chat/src/units/u115a/mod.rs still declares `mod locale_data` and `pub mod locales`"
+      ],
+      "userImpact": "This is not a runtime behavior gap by itself, but it leaves placeholder-shaped module wiring in a production crate and makes the public compatibility surface ambiguous.",
+      "remediationScope": "Remove the empty modules or replace them with explicit narrow re-exports from the canonical owner; keep declarative zero-runtime bundle modules separate from accidental empty implementation files.",
+      "estimatedLaneSize": "small",
+      "dependencies": []
+    }
+  ],
+  "remediationScopes": [
+    {
+      "id": "RS-01",
+      "title": "Rust composition root still activates the product through the TypeScript/Node legacy bridge instead of native Rust plugin factories",
+      "defectIds": [
+        "PS-001"
+      ],
+      "estimatedLaneSize": "xlarge",
+      "dependencies": [
+        "PS-002",
+        "PS-003",
+        "PS-004"
+      ]
+    },
+    {
+      "id": "RS-02",
+      "title": "crates/core exposes a shadow simplified tool wire vocabulary that conflicts with canonical LLM/tool contracts",
+      "defectIds": [
+        "PS-002"
+      ],
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-003"
+      ]
+    },
+    {
+      "id": "RS-03",
+      "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam",
+      "defectIds": [
+        "PS-003"
+      ],
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-002"
+      ]
+    },
+    {
+      "id": "RS-04",
+      "title": "Session-projection contributors define fold fixtures but remain disconnected from the implemented projection registry",
+      "defectIds": [
+        "PS-004"
+      ],
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-001"
+      ]
+    },
+    {
+      "id": "RS-05",
+      "title": "System-prompt guidance plugins mirror constants and local registration traits after the system-prompt service has landed",
+      "defectIds": [
+        "PS-005"
+      ],
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "PS-001"
+      ]
+    },
+    {
+      "id": "RS-06",
+      "title": "Session checkpoint policy ports canonical types locally and has no real waterfall listener wiring",
+      "defectIds": [
+        "PS-006"
+      ],
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "PS-002",
+        "PS-003"
+      ]
+    },
+    {
+      "id": "RS-07",
+      "title": "Rust web launcher rejects oracle-supported TLS, public URL, trusted-host, and hostname deployments",
+      "defectIds": [
+        "PS-007"
+      ],
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-001"
+      ]
+    },
+    {
+      "id": "RS-08",
+      "title": "Stats table unit is a small invented aggregation helper, not the assigned StatsTable user interface",
+      "defectIds": [
+        "PS-008"
+      ],
+      "estimatedLaneSize": "large",
+      "dependencies": [
+        "PS-004"
+      ]
+    },
+    {
+      "id": "RS-09",
+      "title": "Voice input unit is a state/helper shell without capture device, preparation, transcription, dialog, waveform view, or plugin mounting behavior",
+      "defectIds": [
+        "PS-009"
+      ],
+      "estimatedLaneSize": "xlarge",
+      "dependencies": []
+    },
+    {
+      "id": "RS-10",
+      "title": "apps/web is explicitly only a boot compatibility contract, not the assigned web application entry",
+      "defectIds": [
+        "PS-010"
+      ],
+      "estimatedLaneSize": "medium",
+      "dependencies": [
+        "PS-001"
+      ]
+    },
+    {
+      "id": "RS-11",
+      "title": "Large generated locale/icon/metric assets are exact whole-file duplicates across production crates",
+      "defectIds": [
+        "PS-011"
+      ],
+      "estimatedLaneSize": "medium",
+      "dependencies": []
+    },
+    {
+      "id": "RS-12",
+      "title": "Workspace path/resource-address logic is duplicated verbatim inside ui-chat instead of using the util owner",
+      "defectIds": [
+        "PS-012"
+      ],
+      "estimatedLaneSize": "small",
+      "dependencies": []
+    },
+    {
+      "id": "RS-13",
+      "title": "Open-in-app duplicates the snapshot store locally despite an implemented client-store crate",
+      "defectIds": [
+        "PS-013"
+      ],
+      "estimatedLaneSize": "small",
+      "dependencies": []
+    },
+    {
+      "id": "RS-14",
+      "title": "Two compiled chat locale modules are intentionally empty leftover compatibility files",
+      "defectIds": [
+        "PS-014"
+      ],
+      "estimatedLaneSize": "small",
+      "dependencies": []
+    }
+  ],
+  "validationNotes": [
+    "Read-only inspection of /Users/devin/dsh-integrated-audit-fe4a6a311b at the requested integrated baseline; no production files edited.",
+    "No cargo check/build/test or broad compilation was run. Evidence derives from static Rust/TypeScript inspection, migration manifest mapping, Cargo manifests, exact normalized duplicate hashes, and oracle patch parsing.",
+    "rustPaths are relative to rust/ in the rewrite checkout. oraclePaths are relative to the TypeScript oracle checkout root.",
+    "The migration manifest is an ownership map, not proof of completion. Low LOC ratios were used only as a triage signal and manually compared against oracle file content before inclusion.",
+    "rust/tools/ts2rust-extract.mjs and rust/tools/ts2rust-skeleton.mjs were inspected as available hardened tools but not patched; no broad regeneration was needed for these curated findings."
+  ]
+}

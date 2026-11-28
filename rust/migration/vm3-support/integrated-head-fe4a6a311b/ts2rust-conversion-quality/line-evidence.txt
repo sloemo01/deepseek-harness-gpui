@@ -1,0 +1,951 @@
+--- u023a surface head
+     1	//! Canonical model-visible session surface fold.
+     2	//!
+     3	//! Ported from the browser-safe surface algorithms in
+     4	//! `packages/core/session/src/surface.ts`. Plugin-owned projection callbacks are
+     5	//! deliberately outside this core unit; the fold still rejects built-in event
+     6	//! types that require such a projection instead of silently misreading history.
+     7	
+     8	use std::collections::{HashMap, HashSet};
+     9	
+    10	use dsh_core::events::{EventEnvelope, is_known_session_event_type, is_surface_event_type};
+    11	use dsh_prelude::serde_json::{Value, json};
+    12	
+    13	pub const MESSAGE_PROJECTION_EVENT_TYPES: &[&str] = &["image/offload"];
+    14	
+    15	fn is_event_seq(value: &Value) -> bool {
+    16	    value
+    17	        .as_u64()
+    18	        .is_some_and(|number| number <= dsh_core::ids::MAX_SAFE_INTEGER)
+    19	}
+    20	
+    21	fn is_replace_op(value: &Value) -> bool {
+    22	    let Some(object) = value.as_object() else {
+    23	        return false;
+    24	    };
+    25	    object.len() == 3
+    26	        && object.get("op").and_then(Value::as_str) == Some("replace")
+    27	        && object.get("startSeq").is_some_and(is_event_seq)
+    28	        && object.get("endSeq").is_some_and(is_event_seq)
+    29	}
+    30	
+    31	/// Whether an event is both surface-eligible and carrying its required marker.
+    32	pub fn is_surface_event(event: &EventEnvelope) -> bool {
+    33	    is_surface_event_type(&event.kind) && event.surface_op.is_some()
+    34	}
+    35	
+    36	pub fn is_append_surface_event(event: &EventEnvelope) -> bool {
+    37	    is_surface_event(event) && event.surface_op.as_ref().and_then(Value::as_str) == Some("append")
+    38	}
+    39	
+    40	pub fn is_replacement_surface_event(event: &EventEnvelope) -> bool {
+    41	    is_surface_event(event)
+    42	        && event.surface_op.as_ref().is_some_and(|op| {
+    43	            op.as_object()
+    44	                .is_some_and(|o| o.get("op") == Some(&json!("replace")))
+    45	        })
+    46	}
+    47	
+    48	/// Project one event into the raw LLM message value it derives to, or `None`
+    49	/// when it produces none. Raw values are intentional here: core's shared
+    50	/// `Message` facade is narrower than the provider message wire shape.
+    51	pub fn derive_event_message_value(event: &EventEnvelope) -> Option<Value> {
+    52	    match event.kind.as_str() {
+    53	        "user/message" => Some(event.data.clone()),
+    54	        "system/message" | "developer/message" | "assistant/message" | "tool/result" => {
+    55	            let message = event.data.get("message")?.clone();
+    56	            if event.kind != "tool/result"
+    57	                && message
+    58	                    .get("content")
+    59	                    .and_then(Value::as_array)
+    60	                    .is_some_and(Vec::is_empty)
+    61	            {
+    62	                None
+    63	            } else {
+    64	                Some(message)
+    65	            }
+   350	        if let Some(message) = b.get_mut("message").and_then(Value::as_object_mut) {
+   351	            message.insert("content".into(), Value::Null);
+   352	        }
+   353	        if a != b {
+   354	            return Err("tool/result surface replacement may change only content".into());
+   355	        }
+   356	    }
+   357	    Ok(())
+   358	}
+   359	
+   360	/// Replay a complete session log through the canonical surface fold.
+   361	pub fn fold_surface(events: &[EventEnvelope]) -> Result<SurfaceFoldResult, String> {
+   362	    let mut nodes = Vec::<u64>::new();
+   363	    let mut replacements = Vec::new();
+   364	    let projected_messages = HashMap::new();
+   365	
+   366	    for (index, event) in events.iter().enumerate() {
+   367	        if event.seq.get() != index as u64 {
+   368	            return Err(format!(
+   369	                "session event seq {} is not contiguous; expected {index}",
+   370	                event.seq.get()
+   371	            ));
+   372	        }
+   373	        validate_session_event_data(
+   374	            &event.kind,
+   375	            &event.data,
+   376	            &format!("{} at seq {}", event.kind, event.seq.get()),
+   377	        )?;
+   378	        let Some(op) = validate_surface_metadata(event)? else {
+   379	            continue;
+   380	        };
+   381	        if MESSAGE_PROJECTION_EVENT_TYPES.contains(&event.kind.as_str()) {
+   382	            return Err(format!(
+   383	                "session event \"{}\" requires a message projection; load its owning plugin or supply its projection definition",
+   384	                event.kind
+   385	            ));
+   386	        }
+   387	        if op.as_str() == Some("append") {
+   388	            nodes.push(event.seq.get());
+   389	            continue;
+   390	        }
+   391	        let object = op.as_object().expect("validated replace");
+   392	        let start = object
+   393	            .get("startSeq")
+   394	            .and_then(Value::as_u64)
+   395	            .expect("validated");
+   396	        let end = object
+   397	            .get("endSeq")
+   398	            .and_then(Value::as_u64)
+   399	            .expect("validated");
+   400	        let start_idx = nodes
+   401	            .iter()
+   402	            .position(|seq| *seq == start)
+   403	            .ok_or_else(|| format!("surface replace: start seq {start} not found in surface"))?;
+   404	        let end_idx = nodes
+   405	            .iter()
+   406	            .position(|seq| *seq == end)
+   407	            .ok_or_else(|| format!("surface replace: end seq {end} not found in surface"))?;
+   408	        if start_idx > end_idx {
+   409	            return Err(format!(
+   410	                "surface replace: start seq {start} (index {start_idx}) is after end seq {end} (index {end_idx})"
+   411	            ));
+   412	        }
+   413	        let shadowed: Vec<u64> = nodes[start_idx..=end_idx].to_vec();
+   414	        validate_source_event_references(event, &shadowed)?;
+   415	        assert_tool_result_rewrite(event, &shadowed, events)?;
+   416	        if start_idx == 0
+   417	            && nodes
+   418	                .first()
+   419	                .and_then(|seq| events.get(*seq as usize))
+   420	                .is_some_and(|head| head.kind == "system/message")
+   421	            && (event.kind != "system/message" || shadowed.len() != 1)
+   422	        {
+   423	            return Err(
+   424	                "surface replace: node 0 holds the system prompt and may be rewritten only by a system/message over exactly that node".into(),
+   425	            );
+   426	        }
+   427	        nodes.splice(start_idx..=end_idx, [event.seq.get()]);
+   428	        replacements.push(SurfaceFoldReplacement {
+   429	            seq: event.seq.get(),
+   430	            start,
+   431	            end,
+   432	            shadowed_seqs: shadowed,
+   433	        });
+   434	    }
+   435	
+   436	    Ok(SurfaceFoldResult {
+   437	        nodes,
+   438	        replacements,
+   439	        projected_messages,
+   440	    })
+   441	}
+   442	
+   443	/// Derive the active raw model-visible messages from a valid event slice.
+   444	pub fn derive_message_values(events: &[EventEnvelope]) -> Result<Vec<Value>, String> {
+   445	    let fold = fold_surface(events)?;
+   446	    let mut out = Vec::new();
+   447	    for seq in fold.nodes {
+   448	        if let Some(event) = events.get(seq as usize)
+   449	            && let Some(message) = derive_event_message_value(event)
+   450	        {
+   451	            out.push(message);
+   452	        }
+   453	    }
+   454	    Ok(out)
+   455	}
+--- u023b surface head
+     1	//! Canonical model-visible session surface fold.
+     2	//!
+     3	//! Ported from `packages/core/session/src/surface.ts`. The append-only event
+     4	//! log remains the source of truth; this module validates exact surface
+     5	//! metadata, replacement provenance, system-head/tool-result rewrite rules,
+     6	//! plugin-owned pure message projections, and incremental append admission.
+     7	
+     8	use std::collections::{BTreeMap, HashSet};
+     9	use std::sync::{Arc, RwLock};
+    10	
+    11	use dsh_core::events::is_known_session_event_type;
+    12	use dsh_core::ids::{SessionLogOffset, SessionSeq};
+    13	use dsh_prelude::serde_json::Value;
+    14	
+    15	use super::types::{SURFACE_EVENT_TYPES, SessionEvent};
+    16	
+    17	/// Model messages are provider/plugin-extensible JSON at this layer.
+    18	pub type Message = Value;
+    19	/// Projected messages keyed by the original event sequence.
+    20	pub type ProjectedMessages = BTreeMap<SessionSeq, Message>;
+    21	
+    22	/// Event types whose model-visible effects require an explicit interpreter.
+    23	pub const MESSAGE_PROJECTION_EVENT_TYPES: &[&str] = &["image/offload"];
+    24	
+    25	/// Readonly history immediately before a message-projection event.
+    26	#[derive(Debug, Clone)]
+    27	pub struct SessionMessageProjectionContext {
+    28	    /// Current message-producing event sequences in model-visible order.
+    29	    pub nodes: Vec<SessionSeq>,
+    30	    /// Contiguous event window, including prepared candidates when present.
+    31	    pub events: Vec<SessionEvent>,
+    32	    /// Absolute sequence of the window's first event.
+    33	    pub base_seq: SessionLogOffset,
+    34	    /// Previously projected messages keyed by their original event sequences.
+    35	    pub messages: ProjectedMessages,
+    36	}
+    37	
+    38	/// Pure interpretation of one plugin-owned event that changes existing content.
+    39	///
+    40	/// This is the narrow cross-lane projection seam: plugin crates implement this
+    41	/// trait and register one `Arc` with the session/surface owner. Returning an
+    42	/// error is the native equivalent of the TypeScript projection throwing.
+    43	pub trait SessionMessageProjection: Send + Sync {
+    44	    /// Event type interpreted by this definition.
+    45	    fn event_type(&self) -> &str;
+    46	    /// Validate the durable decision and return changed current messages.
+    47	    fn project(
+    48	        &self,
+    49	        event: &SessionEvent,
+    50	        context: &SessionMessageProjectionContext,
+    51	    ) -> Result<ProjectedMessages, String>;
+    52	}
+    53	
+    54	/// Shared registered projection definition.
+    55	pub type SharedMessageProjection = Arc<dyn SessionMessageProjection>;
+    56	
+    57	/// Live borrowed projection registry. The TypeScript manager retains the
+    58	/// caller's array object, so removal/replacement is observable even after
+    59	/// construction; the Rust owner uses this shared mutable registry for the same
+    60	/// lifecycle semantics without violating aliasing rules.
+    61	pub type SharedMessageProjectionRegistry = Arc<RwLock<Vec<SharedMessageProjection>>>;
+    62	
+    63	/// Create a live projection registry from initial definitions.
+    64	pub fn shared_message_projections(
+    65	    projections: Vec<SharedMessageProjection>,
+    66	) -> SharedMessageProjectionRegistry {
+    67	    Arc::new(RwLock::new(projections))
+    68	}
+    69	
+    70	/// Conversion accepted by `SurfaceManager::new`: either an initial detached
+    71	/// definition list or the live registry shared with its owning session store.
+    72	pub trait IntoMessageProjectionRegistry {
+    73	    /// Convert into the live registry representation.
+    74	    fn into_message_projection_registry(self) -> SharedMessageProjectionRegistry;
+    75	}
+    76	
+    77	impl IntoMessageProjectionRegistry for Vec<SharedMessageProjection> {
+    78	    fn into_message_projection_registry(self) -> SharedMessageProjectionRegistry {
+    79	        shared_message_projections(self)
+    80	    }
+    81	}
+    82	
+    83	impl IntoMessageProjectionRegistry for SharedMessageProjectionRegistry {
+    84	    fn into_message_projection_registry(self) -> SharedMessageProjectionRegistry {
+    85	        self
+    86	    }
+    87	}
+    88	
+    89	/// Whether an event type can join the model-visible surface.
+    90	pub fn is_surface_eligible_type(kind: &str) -> bool {
+    91	    SURFACE_EVENT_TYPES.contains(&kind)
+    92	}
+    93	
+    94	/// Whether an event is both surface-eligible and carrying its required marker.
+    95	pub fn is_surface_event(event: &SessionEvent) -> bool {
+    96	    is_surface_eligible_type(&event.kind) && event.surface_op.is_some()
+    97	}
+    98	
+    99	/// Whether the event appended to the surface tail.
+   100	pub fn is_append_surface_event(event: &SessionEvent) -> bool {
+   101	    is_surface_event(event) && event.surface_op.as_ref().and_then(Value::as_str) == Some("append")
+   102	}
+   103	
+   104	/// Whether the event replaced an existing surface range.
+   105	pub fn is_replacement_surface_event(event: &SessionEvent) -> bool {
+   106	    is_surface_event(event)
+   107	        && event
+   108	            .surface_op
+   109	            .as_ref()
+   110	            .is_some_and(|op| op.as_str() != Some("append"))
+   111	}
+   112	
+   113	/// Project one event into the message it derives to, or `None` when it produces none.
+   114	pub fn derive_event_message(
+   115	    event: &SessionEvent,
+   116	    projected_messages: Option<&ProjectedMessages>,
+   117	) -> Option<Message> {
+   118	    if let Some(projected) = projected_messages.and_then(|messages| messages.get(&event.seq)) {
+   119	        return (!projected.is_null()).then(|| projected.clone());
+   120	    }
+   121	    match event.kind.as_str() {
+   122	        "user/message" => (!event.data.is_null()).then(|| event.data.clone()),
+   123	        "system/message" | "developer/message" | "assistant/message" => {
+   124	            let message = event.data.get("message")?.clone();
+   125	            if message.is_null()
+   126	                || message
+   127	                    .get("content")
+   128	                    .and_then(Value::as_array)
+   129	                    .is_some_and(Vec::is_empty)
+   130	            {
+   890	        events,
+   891	        base_seq,
+   892	        projections,
+   893	        None,
+   894	    )?;
+   895	    Ok(apply_surface_plan(state, plan.as_ref()))
+   896	}
+   897	
+   898	/// Replay a complete session log through the canonical surface fold.
+   899	pub fn fold_surface(
+   900	    events: &[SessionEvent],
+   901	    projections: &[SharedMessageProjection],
+   902	) -> Result<SurfaceFoldResult, String> {
+   903	    let mut state = SurfaceFoldState::default();
+   904	    let mut replacements = Vec::new();
+   905	    for (index, event) in events.iter().enumerate() {
+   906	        let expected = SessionSeq::try_from(index as u64).map_err(str::to_owned)?;
+   907	        if let Some(replacement) = apply_surface_event(
+   908	            &mut state,
+   909	            event,
+   910	            expected,
+   911	            events,
+   912	            SessionLogOffset::ZERO,
+   913	            projections,
+   914	        )? {
+   915	            replacements.push(replacement);
+   916	        }
+   917	    }
+   918	    Ok(SurfaceFoldResult {
+   919	        nodes: state.nodes,
+   920	        replacements,
+   921	        projected_messages: state.projected_messages,
+   922	    })
+   923	}
+   924	
+   925	/// Shared mutable contiguous event window read by a `SurfaceManager`.
+   926	pub type SharedSessionLog = Arc<RwLock<Vec<SessionEvent>>>;
+   927	
+   928	/// Create the shared log owner used by construction validation and the manager.
+   929	pub fn shared_session_log() -> SharedSessionLog {
+   930	    Arc::new(RwLock::new(Vec::new()))
+   931	}
+   932	
+   933	struct PendingSurfacePlan {
+   934	    event: SessionEvent,
+   935	    expected_seq: SessionSeq,
+   936	    plan: Option<SurfacePlan>,
+   937	}
+   938	
+   939	/// A validated batch prepared against an isolated surface fold.
+   940	pub struct PreparedSurfaceBatch {
+   941	    plans: Vec<Option<SurfacePlan>>,
+   942	    last_processed_seq: i64,
+   943	}
+   944	
+   945	/// Incremental ordered surface view and append-boundary validator.
+   946	pub struct SurfaceManager {
+   947	    log: SharedSessionLog,
+   948	    base_seq: SessionLogOffset,
+   949	    projections: SharedMessageProjectionRegistry,
+   950	    state: SurfaceFoldState,
+   951	    last_processed_seq: i64,
+   952	    pending_plan: Option<PendingSurfacePlan>,
+   953	}
+   954	
+   955	impl SurfaceManager {
+   956	    /// Construct an incremental surface over a shared contiguous log window.
+   957	    pub fn new(
+   958	        log: SharedSessionLog,
+   959	        base_seq: SessionLogOffset,
+   960	        projections: impl IntoMessageProjectionRegistry,
+   961	    ) -> Self {
+   962	        let last_processed_seq = if base_seq.get() == 0 {
+   963	            -1
+   964	        } else {
+   965	            base_seq.get() as i64 - 1
+--- preparation
+     1	/**
+     2	 * Ownership of one unpublished Session before registry publication.
+     3	 * @module @deepseek-ai/dsh-session/preparation
+     4	 */
+     5	
+     6	import type { Session } from './index.ts'
+     7	
+     8	/** Options for a preparation whose provider retains unpublished state. */
+     9	export interface SessionPreparationOptions {
+    10	  /** Release provider-owned state when the Session was not published. */
+    11	  readonly release?: () => void
+    12	}
+    13	
+    14	/**
+    15	 * One exact unpublished Session and the provider state that keeps it usable.
+    16	 * Disposal is synchronous and idempotent. Providers decide whether release
+    17	 * returns the Session to a cache or discards it; publication may consume that
+    18	 * state before disposal, making the callback a no-op.
+    19	 */
+    20	export class SessionPreparation implements Disposable {
+    21	  private released = false
+    22	
+    23	  /** The exact Session to use for setup and publication. */
+    24	  readonly session: Session
+    25	
+    26	  private constructor(
+    27	    session: Session,
+    28	    private readonly options: SessionPreparationOptions,
+    29	  ) {
+    30	    this.session = session
+    31	  }
+    32	
+    33	  /**
+    34	   * Wrap an unpublished Session in one preparation lifetime.
+    35	   * @param session - exact unpublished Session.
+    36	   * @param options - optional provider release behavior.
+    37	   * @returns a preparation disposed after publication or rollback.
+    38	   */
+    39	  static create(session: Session, options?: SessionPreparationOptions): SessionPreparation {
+    40	    return new SessionPreparation(session, options ?? {})
+    41	  }
+    42	
+    43	  /** Release provider state once when this preparation leaves its caller. */
+    44	  [Symbol.dispose](): void {
+    45	    if (this.released) return
+    46	    this.released = true
+    47	    this.options.release?.()
+    48	  }
+    49	}
+--- ui view stats
+  1560	    .hover(move |s| s.bg(p.alias_button_floating_hover))
+  1561	    .into_any_element()
+  1562	}
+  1563	
+  1564	/// Render the transcript column and floating chat chrome. The owning shell places
+  1565	/// the returned element inside its GPUI scrollport and connects `ChatGesture`
+  1566	/// handlers to scroll/session actions.
+  1567	pub fn render_chat(
+  1568	    projection: &ChatProjection,
+  1569	    chrome: &ChatChrome,
+  1570	    dispatch: &ChatDispatch,
+  1571	    cx: &App,
+  1572	) -> AnyElement {
+  1573	    let mut flow = div().flex().flex_col().gap(px(4.0)).min_w_0();
+  1574	    flow = flow.child(history_control(chrome.history_state, dispatch, cx));
+  1575	    for entry in &projection.entries {
+  1576	        match entry {
+  1577	            RenderEntry::Node { key, group_part } => {
+  1578	                if let Some(node) = projection.nodes.get(key) {
+  1579	                    flow = flow.child(
+  1580	                        div()
+  1581	                            .id(dsh_ui_prelude::gpui::ElementId::Name(
+  1582	                                format!("chat-row-{key}").into(),
+  1583	                            ))
+  1584	                            .min_w_0()
+  1585	                            .children(render_visible_node(
+  1586	                                projection,
+  1587	                                chrome,
+  1588	                                node,
+  1589	                                group_part.as_deref(),
+  1590	                                dispatch,
+  1591	                                cx,
+  1592	                            )),
+  1593	                    );
+  1594	                }
+  1595	            }
+  1596	            RenderEntry::Group { key } => {
+  1597	                if let Some(group) = projection.groups.get(key) {
+  1598	                    let open = chrome.store.process_group_open(&group.key);
+  1599	                    if group.members.first().and_then(|member| {
+  1600	                        projection.nodes.get(&member.key).map(|node| {
+  1601	                            process_member_hidden(
+  1602	                                projection,
+  1603	                                chrome,
+  1604	                                node,
+  1605	                                member.group_part.as_deref(),
+  1606	                            )
+  1607	                        })
+  1608	                    }) == Some(true)
+  1609	                    {
+  1610	                        continue;
+  1611	                    }
+  1612	                    let turn_closed = projection
+  1613	                        .process
+  1614	                        .get(&group.data.turn)
+  1615	                        .map(|presentation| presentation.turn_closed)
+  1616	                        .unwrap_or(group.data.closed);
+  1617	                    let grouped = match chrome.presentation.step_grouping {
+  1618	                        StepGrouping::Collapsed => true,
+  1619	                        StepGrouping::History => turn_closed,
+  1620	                        StepGrouping::None => false,
+  1621	                    };
+  1622	                    let mut seat = div()
+  1623	                        .id(dsh_ui_prelude::gpui::ElementId::Name(
+  1624	                            format!("chat-group-{key}").into(),
+  1625	                        ))
+  1626	                        .min_w_0();
+  1627	                    if grouped {
+  1628	                        seat = seat.child(process_group_row(
+  1629	                            group,
+  1630	                            open,
+  1631	                            chrome.presentation.live_process_detail,
+  1632	                            dispatch,
+  1633	                            cx,
+  1634	                        ));
+  1635	                    }
+  1636	                    if !grouped || open {
+  1637	                        seat =
+  1638	                            seat.child(div().flex().flex_col().gap(px(4.0)).ml(px(20.0)).children(
+  1639	                                group.members.iter().filter_map(|member| {
+  1640	                                    projection.nodes.get(&member.key).and_then(|node| {
+  1641	                                        render_visible_node(
+  1642	                                            projection,
+  1643	                                            chrome,
+  1644	                                            node,
+  1645	                                            member.group_part.as_deref(),
+  1646	                                            dispatch,
+  1647	                                            cx,
+  1648	                                        )
+  1649	                                    })
+  1650	                                }),
+  1651	                            ));
+  1652	                    }
+  1653	                    flow = flow.child(seat);
+  1654	                }
+  1655	            }
+  1656	        }
+  1657	    }
+  1658	    flow = flow.child(running_status(chrome, cx));
+  1659	
+  1660	    let column = div()
+  1661	        .flex()
+  1662	        .flex_col()
+  1663	        .w_full()
+  1664	        .max_w(px(748.0))
+  1665	        .mx_auto()
+  1666	        .min_w_0()
+  1667	        .child(flow);
+  1668	    let transcript = div()
+  1669	        .flex()
+  1670	        .flex_col()
+  1671	        .flex_1()
+  1672	        .min_h_0()
+  1673	        .px(px(16.0))
+  1674	        .py(px(16.0))
+  1675	        .child(column);
+  1676	    div()
+  1677	        .relative()
+  1678	        .flex()
+  1679	        .flex_row()
+  1680	        .flex_1()
+  1681	        .min_h_0()
+  1682	        .child(transcript)
+  1683	        .child(div().flex_none().pt(px(16.0)).pr(px(8.0)).child(navigator(
+  1684	            &projection.navigation,
+  1685	            chrome.active_turn,
+  1686	            dispatch,
+  1687	            cx,
+  1688	        )))
+  1689	        .when(!chrome.following_tail, |root| {
+  1690	            root.child(
+  1691	                div()
+  1692	                    .absolute()
+  1693	                    .right(px(24.0))
+  1694	                    .bottom(px(16.0))
+  1695	                    .child(to_bottom(dispatch, cx)),
+  1696	            )
+  1697	        })
+  1698	        .into_any_element()
+  1699	}
+  1700	
+  1701	/// Native settings row for transcript detail preference.
+  1702	pub fn render_transcript_mode_row(
+  1703	    mode: TranscriptViewMode,
+  1704	    dispatch: &ChatDispatch,
+  1705	    cx: &App,
+  1888	                    .into_any_element()
+  1889	                })),
+  1890	        )
+  1891	        .into_any_element()
+  1892	}
+  1893	
+  1894	/// Pure derivation used by composer statistics pills.
+  1895	#[derive(Clone, Copy, Debug, Default, PartialEq)]
+  1896	pub struct WindowStats {
+  1897	    pub turns: u32,
+  1898	    pub steps: u32,
+  1899	    pub llm_ms: u64,
+  1900	    pub tool_ms: u64,
+  1901	    pub ttft_ms: u64,
+  1902	    pub ttft_steps: u32,
+  1903	    pub decode_ms: u64,
+  1904	    pub decode_tokens: u64,
+  1905	}
+  1906	
+  1907	pub fn decode_speed(stats: WindowStats, locale: Locale) -> Option<String> {
+  1908	    if stats.decode_ms == 0 {
+  1909	        return None;
+  1910	    }
+  1911	    let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
+  1912	    Some(t_with(
+  1913	        locale,
+  1914	        "message.tokensPerSecond",
+  1915	        &[("tps", format_tokens_per_second(tps))],
+  1916	    ))
+  1917	}
+  1918	
+  1919	/// Compact duration: 45.2s under a minute, 2m42s from there on.
+  1920	pub fn format_compact_duration(ms: u64, locale: Locale) -> String {
+  1921	    let seconds = ms as f64 / 1000.0;
+  1922	    if seconds < 60.0 {
+  1923	        let rounded = (seconds * 10.0).round() / 10.0;
+  1924	        let text = if rounded.fract() == 0.0 {
+  1925	            format!("{}", rounded as u64)
+  1926	        } else {
+  1927	            format!("{rounded:.1}")
+  1928	        };
+  1929	        t_with(locale, "duration.compactSeconds", &[("seconds", text)])
+  1930	    } else {
+  1931	        let whole = seconds.round() as u64;
+  1932	        t_with(
+  1933	            locale,
+  1934	            "duration.compactMinutes",
+  1935	            &[
+--- workspace rust head/lifecycle
+     1	//! Workspace domain (`version: 2`): durable workspace records, canonical path
+     2	//! identity, header-validated session membership, ordering, archive/pin state,
+     3	//! and pending-mutation recovery.
+     4	//!
+     5	//! Ported from `packages/workspace/workspace/src/{entity,index,paths,spec,types}.ts`.
+     6	//! The crate is deliberately independent of the unfinished Cordis/storage migration
+     7	//! units: persistence and session-catalog integration enter through the traits in
+     8	//! this module while the state machine and durable data format remain here.
+     9	
+    10	use std::collections::{BTreeMap, HashMap, HashSet};
+    11	use std::fmt;
+    12	use std::future::Future;
+    13	use std::io;
+    14	use std::ops::Deref;
+    15	use std::path::Path;
+    16	use std::sync::{Arc, RwLock};
+    17	
+    18	use dsh_prelude::async_trait;
+    19	use dsh_prelude::chrono::{DateTime, SecondsFormat, Utc};
+    20	use dsh_prelude::serde::{Deserialize, Serialize};
+  1408	
+  1409	/// Durable workspace registry state machine. All mutating public operations
+  1410	/// serialize through one operation chain, matching the TypeScript registry's
+  1411	/// `operationTail` and the domain write-chain ordering guarantees.
+  1412	#[derive(Clone)]
+  1413	pub struct WorkspaceRegistry {
+  1414	    inner: Arc<RegistryInner>,
+  1415	}
+  1416	
+  1417	impl WorkspaceRegistry {
+  1418	    pub fn new(catalog: Arc<dyn SessionCatalog>) -> Self {
+  1419	        Self::with_persistence(catalog, Arc::new(NoopWorkspacePersistence))
+  1420	    }
+  1421	
+  1422	    pub fn with_persistence(
+  1423	        catalog: Arc<dyn SessionCatalog>,
+  1424	        persistence: Arc<dyn WorkspacePersistence>,
+  1425	    ) -> Self {
+  1426	        Self {
+  1427	            inner: Arc::new(RegistryInner {
+  1428	                state: RwLock::new(WorkspaceDomainState::default()),
+  1429	                records: RwLock::new(HashMap::new()),
+  1430	                entity_snapshots: RwLock::new(HashMap::new()),
+  1431	                index: RwLock::new(SessionPathIndex::default()),
+  1432	                operation: AsyncMutex::new(()),
+  1433	                started: RwLock::new(false),
+  1434	                catalog,
+  1435	                persistence,
+  1436	                activity_providers: RwLock::new(Vec::new()),
+  1437	            }),
+  1438	        }
+  1439	    }
+  1440	
+  1441	    pub fn from_snapshot(
+  1442	        catalog: Arc<dyn SessionCatalog>,
+  1443	        snapshot: WorkspaceRegistrySnapshot,
+  1444	    ) -> Self {
+  1445	        Self::from_snapshot_with_persistence(catalog, snapshot, Arc::new(NoopWorkspacePersistence))
+  1446	    }
+  1447	
+  1448	    pub fn from_snapshot_with_persistence(
+  1449	        catalog: Arc<dyn SessionCatalog>,
+  1450	        snapshot: WorkspaceRegistrySnapshot,
+  1451	        persistence: Arc<dyn WorkspacePersistence>,
+  1452	    ) -> Self {
+  1453	        let registry = Self::with_persistence(catalog, persistence);
+  1454	        registry.inner.set_state(snapshot.state);
+  1455	        *registry
+  1456	            .inner
+  1457	            .records
+  1458	            .write()
+  1459	            .expect("workspace records lock poisoned") = snapshot.records.into_iter().collect();
+  1460	        registry
+  1461	    }
+  1462	
+  1463	    pub async fn open(catalog: Arc<dyn SessionCatalog>) -> Result<Self, WorkspaceError> {
+  1464	        Self::open_with_persistence(catalog, Arc::new(NoopWorkspacePersistence)).await
+  1465	    }
+  1466	
+  1467	    pub async fn open_with_persistence(
+  1468	        catalog: Arc<dyn SessionCatalog>,
+  1469	        persistence: Arc<dyn WorkspacePersistence>,
+  1470	    ) -> Result<Self, WorkspaceError> {
+  1471	        let registry = Self::with_persistence(catalog, persistence);
+  1472	        registry.start().await?;
+  1473	        Ok(registry)
+  1474	    }
+  1475	
+  1476	    pub fn register_activity_provider(&self, provider: Arc<dyn WorkspaceActivityProvider>) {
+  1477	        self.inner
+  1478	            .activity_providers
+  1479	            .write()
+  1480	            .expect("activity provider lock poisoned")
+  1481	            .push(provider);
+  1482	    }
+  1483	
+  1484	    pub fn snapshot(&self) -> WorkspaceRegistrySnapshot {
+  1485	        WorkspaceRegistrySnapshot {
+  1486	            state: self.inner.state(),
+  1487	            records: self
+  1488	                .inner
+  1489	                .records
+  1490	                .read()
+  1491	                .expect("workspace records lock poisoned")
+  1492	                .iter()
+  1493	                .map(|(id, record)| (id.clone(), record.clone()))
+  1494	                .collect(),
+  1495	        }
+  1496	    }
+  1497	
+  1498	    fn require_started(&self) -> Result<(), WorkspaceError> {
+  1499	        if !*self
+  1500	            .inner
+  1501	            .started
+  1502	            .read()
+  1503	            .expect("workspace lifecycle lock poisoned")
+  1504	        {
+  1505	            return Err(WorkspaceError::internal(
+  1506	                "workspace registry is not started yet",
+  1507	            ));
+  1508	        }
+  1509	        Ok(())
+  1510	    }
+  1511	
+  1512	    /// Open the domain state machine: recover one explicit pending mutation,
+  1513	    /// validate durable invariants, complete the one-time header bootstrap,
+  1514	    /// index live sessions, and report filtered candidates.
+  1515	    pub async fn start(&self) -> Result<(), WorkspaceError> {
+  1516	        recover_pending_mutation(&self.inner).await?;
+  1517	        {
+  1518	            let state = self.inner.state();
+  1519	            let records = self
+  1520	                .inner
+  1521	                .records
+  1522	                .read()
+  1523	                .expect("workspace records lock poisoned")
+  1524	                .clone();
+  1525	            validate_stored_state(&state, &records)?;
+  1526	        }
+  1527	
+  1528	        if !self.inner.state().initialized {
+  1529	            let headers = self.inner.catalog.list_stored_headers().await?;
+  1530	            replace_header_index(&self.inner, &headers).await?;
+  1531	            self.bootstrap(&headers).await?;
+  1532	        } else if !self
+  1533	            .inner
+  1534	            .records
+  1535	            .read()
+--- terminal mod exports
+     1	#[cfg(windows)]
+     2	mod windows;
+     3	#[cfg(windows)]
+     4	pub use windows::{
+     5	    JobProcess, PipedProcess, ProcessHandle, SpawnedPipedProcess, close_handle_checked, drain_pipe,
+     6	    probe_job_support, spawn_current_token_job_process, spawn_inherited_job_process,
+     7	    spawn_piped_job_process, spawn_piped_process,
+     8	};
+     9	
+    10	use std::fmt;
+    11	
+    12	/// Win32 call failure with the exact API name and error code.
+    13	///
+    14	/// Mirrors the `Win32Error` diagnostic shape: the message reads
+    15	/// `{api} failed (Win32 {code})` with an optional `: {detail}` suffix.
+    16	#[derive(Debug)]
+    17	pub struct Win32Error {
+    18	    /// Win32 function whose checked result failed.
+    19	    pub api: &'static str,
+    20	    /// Exact GetLastError value or direct Win32 API error code.
+    21	    pub code: u32,
+    22	    /// Optional subject, such as the command or pipe position the call targeted.
+    23	    pub detail: Option<String>,
+    24	}
+    25	
+    26	impl fmt::Display for Win32Error {
+    27	    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    28	        write!(formatter, "{} failed (Win32 {})", self.api, self.code)?;
+    29	        if let Some(detail) = &self.detail {
+    30	            write!(formatter, ": {detail}")?;
+    31	        }
+    32	        Ok(())
+    33	    }
+    34	}
+    35	
+    36	impl std::error::Error for Win32Error {}
+    37	
+    38	pub fn quote_arg(argument: &str) -> String {
+    39	    let mut output = Vec::new();
+    40	    quote_wide(&argument.encode_utf16().collect::<Vec<_>>(), &mut output);
+    41	    String::from_utf16(&output).expect("quoting preserves valid UTF-16")
+    42	}
+    43	
+    44	pub fn build_command_line(program: &str, args: &[&str]) -> String {
+    45	    std::iter::once(program)
+    46	        .chain(args.iter().copied())
+    47	        .map(quote_arg)
+    48	        .collect::<Vec<_>>()
+    49	        .join(" ")
+    50	}
+    51	
+    52	/// Sort and encode one Windows environment block from UTF-16 key/value unit
+    53	/// pairs, mirroring `encodeWindowsEnvironment`: entries are stable-sorted by
+    54	/// their uppercase-folded key, keys colliding only by case are both retained
+    55	/// in input order, and the block ends with a double NUL terminator.
+    56	pub fn encode_environment_block(mut entries: Vec<(Vec<u16>, Vec<u16>)>) -> Vec<u16> {
+    57	    entries.sort_by(|left, right| fold_key(&left.0).cmp(&fold_key(&right.0)));
+    58	    let mut output = Vec::new();
+    59	    for (key, value) in entries {
+    60	        output.extend(key);
+    61	        output.push(b'=' as u16);
+    62	        output.extend(value);
+    63	        output.push(0);
+    64	    }
+    65	    if output.is_empty() {
+    66	        output.push(0);
+    67	    }
+    68	    output.push(0);
+    69	    output
+    70	}
+    71	
+    72	fn fold_key(units: &[u16]) -> String {
+    73	    String::from_utf16_lossy(units).to_uppercase()
+    74	}
+    75	
+    76	/// CRT descriptor flag marking an open entry.
+    77	pub const CRT_FOPEN: u8 = 0x01;
+    78	/// CRT descriptor flag marking a pipe entry.
+    79	pub const CRT_FPIPE: u8 = 0x08;
+    80	/// CRT descriptor flag marking a character-device entry.
+    81	pub const CRT_FDEV: u8 = 0x40;
+    82	/// Empty CRT descriptor table handle slot.
+    83	pub const CRT_INVALID_HANDLE: u64 = 0xffff_ffff_ffff_ffff;
+    84	
+    85	/// Encode the CRT startup descriptor table carried in STARTUPINFO's reserved
+    86	/// fields before the child runtime allocates descriptors.
+    87	///
+    88	/// Mirrors `inheritedControlStdio`: the layout is a little-endian u32 descriptor
+    89	/// count, one flag byte per descriptor, then one 64-bit handle per descriptor.
+    90	/// Empty slots stay closed with the invalid-handle pattern. `slots` is a list
+    91	/// of `(file descriptor, handle value, flag bits)` entries.
+    92	pub fn encode_crt_descriptor_table(count: u32, slots: &[(u32, u64, u8)]) -> Vec<u8> {
+    93	    let count = count as usize;
+    94	    let handle_offset = 4 + count;
+    95	    let mut bytes = vec![0u8; handle_offset + count * 8];
+    96	    bytes[0..4].copy_from_slice(&(count as u32).to_le_bytes());
+    97	    for index in 0..count {
+    98	        bytes[handle_offset + index * 8..handle_offset + index * 8 + 8]
+    99	            .copy_from_slice(&CRT_INVALID_HANDLE.to_le_bytes());
+   100	    }
+   101	    for &(fd, handle, flags) in slots {
+   102	        bytes[4 + fd as usize] = flags;
+   103	        let at = handle_offset + fd as usize * 8;
+   104	        bytes[at..at + 8].copy_from_slice(&handle.to_le_bytes());
+   105	    }
+   106	    bytes
+   107	}
+   108	
+   109	fn quote_wide(arg: &[u16], output: &mut Vec<u16>) {
+   110	    const QUOTE: u16 = b'"' as u16;
+   111	    const SLASH: u16 = b'\\' as u16;
+   112	    let needs_quotes = |unit| matches!(unit, QUOTE | 0x0009..=0x000D | 0x0020 | 0x00A0 | 0x1680 | 0x2000..=0x200A | 0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000 | 0xFEFF);
+   113	    if !arg.is_empty() && !arg.iter().copied().any(needs_quotes) {
+   114	        output.extend_from_slice(arg);
+   115	        return;
+   116	    }
+   117	    output.push(QUOTE);
+   118	    let mut slashes = 0;
+   119	    for &unit in arg {
+   120	        if unit == SLASH {
+   121	            slashes += 1;
+   122	            continue;
+   123	        }
+   124	        output.extend(std::iter::repeat_n(
+   125	            SLASH,
+   126	            if unit == QUOTE {
+   127	                slashes * 2 + 1
+   128	            } else {
+   129	                slashes
+   130	            },
+--- u116b assistant evidence
+    80	            None => format!("{base}/{relative}"),
+    81	        }
+    82	    } else {
+    83	        format!("{base}/{relative}")
+    84	    }
+    85	}
+    86	
+    87	/// Address a decoded absolute file path through the authenticated file route.
+    88	pub fn file_media_url(base: &str, path: &str) -> Option<String> {
+    89	    let supported_base = base.starts_with("http:")
+    90	        || base.starts_with("https:")
+    91	        || base.starts_with("dsh-app://app/");
+    92	    if !supported_base
+    93	        || !is_absolute_workspace_path(path)
+    94	        || path.starts_with("//")
+    95	        || path.starts_with("\\\\")
+    96	        || path.chars().any(|ch| ch.is_control() || ch == '\u{7f}')
+    97	    {
+    98	        return None;
+    99	    }
+   100	    Some(join_url(
+   101	        base,
+   102	        &format!("api/file?path={}", encode_uri_component(path)),
+   103	    ))
+   104	}
+   105	
+   106	/// Standalone image destination resolution: strip query/fragment, decode URL
+   107	/// escapes once, then route only supported absolute local paths.
+   108	pub fn local_path_media_url(base: &str, value: &str) -> Option<String> {
+   109	    let cut = value
+   110	        .find(|ch| ch == '?' || ch == '#')
+   111	        .unwrap_or(value.len());
+   112	    let path = decode_uri_component(&value[..cut])?;
+   113	    file_media_url(base, &path)
+   114	}
+   115	
+   116	/// Turn-process facts used by assistant reasoning folding.
+   117	#[derive(Clone, Debug, PartialEq)]
+   118	pub struct AssistantTurnProcessInput {
+   119	    pub spec: TurnProcessChatData,
+   120	    pub foldable: bool,
+   121	    pub open: bool,
+   122	}
+   123	
+   124	/// Derived owner identity and reasoning visibility for `AssistantNodeView`.
+   125	#[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,0 +1,20 @@
+{
+  "presets": 4,
+  "preset_plugin_rows": 109,
+  "bundle_rows": 271,
+  "unique_plugin_surfaces": 230,
+  "unique_plugin_packages": 225,
+  "ownership_mapped": 230,
+  "ownership_unmapped": 0,
+  "present_static": 229,
+  "partial": 1,
+  "placeholder": 0,
+  "missing": 0,
+  "unmapped": 0,
+  "runtime_native_registered": 6,
+  "notes": [
+    "Static source presence does not imply behavior parity. The single partial heuristic is ui-schedule u160a, whose oracle host apply is intentionally empty and therefore is not an audit defect.",
+    "Authoritative defect count is in defects.json/structured-output.json, not the stale heuristic defect_rows field of the raw generator output."
+  ],
+  "authoritative_defects": 12
+}
