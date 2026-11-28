@@ -105,6 +105,10 @@ use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+use dsh_client_ui_conversation::units::u117a::{
+    InputEffect, InputEvent, InputSubmitMode, SubmitAttempt, SubmitMachine, SubmitOutcome,
+    SubmitOutcomeKind,
+};
 use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
     ContextPressureProjection, HeroGesture, render_context_meter, render_workspace_chip,
@@ -567,6 +571,9 @@ struct ChatRuntime {
     running_clock: RunningClockBridge,
     session_runtime: Option<SessionRuntimeOwner>,
     session_generation: u64,
+    composer_submit_machine: SubmitMachine,
+    composer_submission_cancel: Option<api::CancelToken>,
+    composer_submission_handle: Option<api::SubmissionHandle>,
     active_workspace_hint: Option<WorkspaceSessionHint>,
     reference: Option<SessionReference>,
     terminals: Option<Arc<ClientTerminals>>,
@@ -684,25 +691,163 @@ impl ChatRuntime {
             .advance(self.running_turn_start_ms, paused, wall_now_ms)
     }
 
-    fn begin_text_submission(&mut self, text: String) -> Option<ComposerPromptSubmission> {
+    fn begin_text_submission(&mut self, draft: String) -> Option<ComposerPromptSubmission> {
         let Some(session) = self.session.clone() else {
             self.error = Some("Host session is not connected".into());
             return None;
         };
+        let effects = composer_enter_effects(&mut self.composer_submit_machine, draft);
+        let (attempt, text, mode) = effects.into_iter().find_map(|effect| match effect {
+            InputEffect::DefaultSink {
+                attempt,
+                draft,
+                mode,
+            } => Some((attempt, draft, mode)),
+            _ => None,
+        })?;
+        let prompt_mode = match mode {
+            InputSubmitMode::Queue => PromptMode::Queue,
+            InputSubmitMode::Steer => PromptMode::Steer,
+        };
+        let cancel = api::CancelToken::new();
+        let accept_notice = Arc::new(tokio::sync::Notify::new());
+        let accept_callback = Arc::clone(&accept_notice);
         let submission = session.begin_submission(BeginSubmissionInput {
-            mode: PromptMode::Queue,
+            mode: prompt_mode,
             text: text.clone(),
             attachments: Vec::new(),
-            on_accept: None,
+            on_accept: Some(Arc::new(move || accept_callback.notify_one())),
             on_retire: None,
         });
+        let request_id = submission.request_id.clone();
+        self.composer_submission_cancel = Some(cancel.clone());
+        self.composer_submission_handle = Some(submission);
         Some(ComposerPromptSubmission {
             session,
-            request_id: submission.request_id,
+            request_id,
             generation: self.session_generation,
+            attempt,
+            mode: prompt_mode,
+            cancel,
+            accept_notice,
             text,
         })
     }
+
+    /// Settle the machine-owned frozen slot. Acceptance is the only outcome
+    /// that emits CommitDraft; refusal, transport failure, and cancellation
+    /// leave the submit-time draft owned by the composer, matching the oracle.
+    fn settle_text_submission(
+        &mut self,
+        submission: &ComposerPromptSubmission,
+        result: &api::RemoteResult<api::SessionPromptValue>,
+    ) -> ComposerSubmissionSettlement {
+        let (accepted, message) = match result {
+            Ok(value) if value.accepted => (true, None),
+            Ok(_) => (false, Some("Host refused the prompt".to_owned())),
+            Err(error) => (false, Some(error.to_string())),
+        };
+        let current = self
+            .composer_submit_machine
+            .sending_attempt()
+            .is_some_and(|attempt| attempt.seq == submission.attempt.seq);
+        if !current {
+            return ComposerSubmissionSettlement::Stale;
+        }
+        let effects = self
+            .composer_submit_machine
+            .dispatch(InputEvent::SinkSettled {
+                attempt: submission.attempt.clone(),
+                ok: accepted,
+                outcome: accepted.then(|| SubmitOutcome {
+                    kind: SubmitOutcomeKind::Success,
+                    text: None,
+                }),
+                message: message.clone(),
+            });
+        self.composer_submission_cancel = None;
+        self.composer_submission_handle = None;
+        if let Some(message) = message {
+            self.error = Some(message);
+        }
+        if accepted
+            && effects
+                .iter()
+                .any(|effect| matches!(effect, InputEffect::CommitDraft { .. }))
+        {
+            ComposerSubmissionSettlement::Accepted
+        } else {
+            ComposerSubmissionSettlement::Retained
+        }
+    }
+
+    /// Abandon an in-flight admission when its session generation is replaced.
+    /// The stale async settlement is ignored by the generation check.
+    fn release_text_submission(&mut self) {
+        if let Some(cancel) = self.composer_submission_cancel.take() {
+            cancel.cancel();
+        }
+        if let Some(handle) = self.composer_submission_handle.take() {
+            handle.abandon();
+        }
+        let _ = self.composer_submit_machine.dispatch(InputEvent::Release);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ComposerSubmissionSettlement {
+    Accepted,
+    Retained,
+    Stale,
+}
+
+/// Remove the committed snapshot after acceptance. A suffix typed while the
+/// native editor remained interactive is not part of that committed snapshot.
+fn draft_after_successful_submission(current: &str, committed: &str) -> String {
+    current
+        .strip_prefix(committed)
+        .map(str::to_owned)
+        .unwrap_or_default()
+}
+
+/// A non-accepted admission owns no commit effect in the oracle machine. Keep
+/// the live draft, restoring the submit-time snapshot only when it was cleared
+/// while the native editor remained interactive.
+fn draft_after_failed_submission(current: &str, committed: &str) -> String {
+    if current.is_empty() {
+        committed.to_owned()
+    } else {
+        current.to_owned()
+    }
+}
+
+/// Resolve Enter through the oracle's submit machine. The native composer has
+/// no trigger pipeline mounted; as in the web facade, an unowned slash line
+/// therefore falls through to the ordinary message sink instead of wedging in
+/// adjudication.
+fn composer_enter_effects(machine: &mut SubmitMachine, draft: String) -> Vec<InputEffect> {
+    let initial = machine.dispatch(InputEvent::Enter {
+        allow_empty: false,
+        mode: InputSubmitMode::Queue,
+        draft: draft.clone(),
+        occurrences: Vec::new(),
+        quotes: Vec::new(),
+        attachment_ids: Vec::new(),
+        submission: None,
+    });
+    let mut effects = Vec::new();
+    for effect in initial {
+        match effect {
+            InputEffect::Adjudicate { attempt, .. } => {
+                effects.extend(machine.dispatch(InputEvent::Adjudicated {
+                    attempt,
+                    outcome: None,
+                }));
+            }
+            effect => effects.push(effect),
+        }
+    }
+    effects
 }
 
 /// Identity and content for one composer prompt whose local echo has been
@@ -711,6 +856,10 @@ struct ComposerPromptSubmission {
     session: Arc<api::Session>,
     request_id: api::SessionRequestId,
     generation: u64,
+    attempt: SubmitAttempt,
+    mode: PromptMode,
+    cancel: api::CancelToken,
+    accept_notice: Arc<tokio::sync::Notify>,
     text: String,
 }
 
@@ -719,17 +868,21 @@ struct ComposerPromptSubmission {
 async fn submit_composer_prompt(
     submission: &ComposerPromptSubmission,
 ) -> api::RemoteResult<api::SessionPromptValue> {
-    submission
-        .session
-        .prompt(
-            vec![api::PromptContentPart::Text {
-                text: submission.text.clone(),
-            }],
-            PromptMode::Queue,
-            None,
-            Some(submission.request_id.clone()),
-        )
-        .await
+    let admission = submission.session.prompt(
+        vec![api::PromptContentPart::Text {
+            text: submission.text.clone(),
+        }],
+        submission.mode,
+        Some(submission.cancel.clone()),
+        Some(submission.request_id.clone()),
+    );
+    // The oracle races the open admission round-trip with the Session object's
+    // acceptance callback: once the Host holds the message, a later receipt
+    // failure cannot revoke the successful submit.
+    tokio::select! {
+        _ = submission.accept_notice.notified() => Ok(api::SessionPromptValue { accepted: true }),
+        result = admission => result,
+    }
 }
 
 fn install_session_runtime(
@@ -758,6 +911,7 @@ fn install_session_runtime(
     let generation = entity.update(cx, |runtime, cx| {
         let generation = runtime.session_generation.wrapping_add(1);
         runtime.session_generation = generation;
+        runtime.release_text_submission();
         if let Some(previous) = runtime.session_runtime.take() {
             drop(previous);
         }
@@ -2881,13 +3035,9 @@ impl HarnessShell {
         });
         let composer_focus = composer.read(cx).focus_handle(cx);
         window.focus(&composer_focus);
-        let composer_events = cx.subscribe(&composer, |this, input, event, cx| {
+        let composer_events = cx.subscribe(&composer, |this, _input, event, cx| {
             if matches!(event, ComposerInputEvent::Submit { .. }) {
                 this.submit_composer(cx);
-                input.update(cx, |input, cx| {
-                    input.set_draft(Draft::new(""), cx);
-                    input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
-                });
             }
         });
         let workspace_view_store = WorkspaceViewStore::new();
@@ -8508,28 +8658,73 @@ impl HarnessShell {
         true
     }
 
+    /// Apply the settlement of the one machine-owned in-flight admission. The
+    /// oracle keeps the submit-time draft in a frozen editor until acceptance;
+    /// this composer remains editable, so acceptance removes only an unchanged
+    /// prefix and failure restores the snapshot when the user cleared it.
+    fn apply_composer_settlement(
+        &mut self,
+        submission: &ComposerPromptSubmission,
+        settlement: ComposerSubmissionSettlement,
+        cx: &mut Context<Self>,
+    ) {
+        match settlement {
+            ComposerSubmissionSettlement::Accepted => {
+                self.composer.update(cx, |input, cx| {
+                    let next = draft_after_successful_submission(
+                        input.draft().text(),
+                        submission.text.as_str(),
+                    );
+                    input.set_draft(Draft::new(&next), cx);
+                    input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
+                });
+            }
+            ComposerSubmissionSettlement::Retained => {
+                self.composer.update(cx, |input, cx| {
+                    let next = draft_after_failed_submission(
+                        input.draft().text(),
+                        submission.text.as_str(),
+                    );
+                    if next != input.draft().text() {
+                        input.set_draft(Draft::new(&next), cx);
+                    }
+                });
+            }
+            ComposerSubmissionSettlement::Stale => {}
+        }
+        cx.notify();
+    }
+
     fn submit_composer(&mut self, cx: &mut Context<Self>) {
-        let body = self.composer.read(cx).draft().text().trim().to_owned();
-        if body.is_empty() {
+        let draft = self.composer.read(cx).draft().text().to_owned();
+        if draft.trim().is_empty() {
             return;
         }
         let submission = self
             .runtime
-            .update(cx, |runtime, _| runtime.begin_text_submission(body));
+            .update(cx, |runtime, _| runtime.begin_text_submission(draft));
         let Some(submission) = submission else {
             cx.notify();
             return;
         };
         let runtime_entity = self.runtime.clone();
-        cx.spawn(async move |_, cx| {
+        cx.spawn(async move |this, cx| {
             let generation = submission.generation;
             let result = submit_composer_prompt(&submission).await;
-            if let Err(error) = result {
-                let _ = runtime_entity.update(cx, |runtime, cx| {
+            let settlement = runtime_entity
+                .update(cx, |runtime, cx| {
                     if runtime.owns_session_generation(generation) {
-                        runtime.error = Some(error.to_string());
+                        let settlement = runtime.settle_text_submission(&submission, &result);
                         cx.notify();
+                        settlement
+                    } else {
+                        ComposerSubmissionSettlement::Stale
                     }
+                })
+                .unwrap_or(ComposerSubmissionSettlement::Stale);
+            if settlement != ComposerSubmissionSettlement::Stale {
+                let _ = this.update(cx, |this, cx| {
+                    this.apply_composer_settlement(&submission, settlement, cx);
                 });
             }
         })
@@ -9019,10 +9214,6 @@ impl HarnessShell {
 
     fn send(&mut self, _: &SendMessage, _: &mut Window, cx: &mut Context<Self>) {
         self.submit_composer(cx);
-        self.composer.update(cx, |input, cx| {
-            input.set_draft(Draft::new(""), cx);
-            input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
-        });
     }
 
     fn sidebar_toggle(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
@@ -13990,6 +14181,8 @@ mod permission_settings_tests {
 mod tests {
     use super::*;
 
+    use dsh_client_ui_conversation::units::u117a::InputPhase;
+
     fn session_summary(id: &str, cwd: Option<&str>) -> api::ClientSessionSummary {
         api::ClientSessionSummary {
             id: api::SessionId::new(id),
@@ -14226,6 +14419,8 @@ mod tests {
     #[derive(Default)]
     struct RecordingSessionNamespace {
         prompt: std::sync::Mutex<Option<api::SessionPromptRequest>>,
+        failure: std::sync::Mutex<Option<api::RemoteFailure>>,
+        hold_prompt: std::sync::Mutex<bool>,
     }
 
     #[async_trait]
@@ -14236,6 +14431,13 @@ mod tests {
             _signal: Option<api::CancelToken>,
         ) -> api::RemoteResult<api::SessionPromptValue> {
             *self.prompt.lock().expect("prompt lock poisoned") = Some(request);
+            let hold_prompt = *self.hold_prompt.lock().expect("hold lock poisoned");
+            if hold_prompt {
+                std::future::pending::<()>().await;
+            }
+            if let Some(failure) = self.failure.lock().expect("failure lock poisoned").clone() {
+                return Err(failure);
+            }
             Ok(api::SessionPromptValue { accepted: true })
         }
 
@@ -14380,6 +14582,98 @@ mod tests {
         }
     }
 
+    fn composer_test_runtime(
+        namespace: Arc<RecordingSessionNamespace>,
+    ) -> (ChatRuntime, Arc<api::Session>) {
+        let session = api::Session::new(
+            api::SessionId::new("session-a"),
+            api::SessionRemotes {
+                session: namespace,
+                subagents: Arc::new(UnusedSubagents),
+                commands: Arc::new(UnusedCommands),
+                event_streams: Arc::new(UnusedEventStreams),
+            },
+            api::SessionOptions::default(),
+        );
+        let mut runtime = ChatRuntime::default();
+        runtime.session = Some(session.clone());
+        runtime.session_generation = 1;
+        (runtime, session)
+    }
+
+    #[test]
+    fn composer_draft_settlement_helpers_preserve_failure_and_commit_success() {
+        assert_eq!(draft_after_successful_submission("keep me", "keep me"), "");
+        assert_eq!(
+            draft_after_successful_submission("keep me typed later", "keep me"),
+            " typed later"
+        );
+        assert_eq!(
+            draft_after_failed_submission("keep me", "keep me"),
+            "keep me"
+        );
+        assert_eq!(draft_after_failed_submission("", "keep me"), "keep me");
+        assert_eq!(
+            draft_after_failed_submission("user replacement", "keep me"),
+            "user replacement"
+        );
+    }
+
+    #[test]
+    fn disconnected_composer_submission_does_not_consume_or_clear_draft() {
+        let mut runtime = ChatRuntime::default();
+
+        assert!(
+            runtime
+                .begin_text_submission("keep me".to_owned())
+                .is_none()
+        );
+
+        assert_eq!(
+            runtime.error.as_deref(),
+            Some("Host session is not connected")
+        );
+        assert_eq!(
+            runtime.composer_submit_machine.state().phase,
+            InputPhase::Plain
+        );
+        assert_eq!(
+            draft_after_failed_submission("keep me", "keep me"),
+            "keep me"
+        );
+    }
+
+    #[test]
+    fn released_composer_submission_cancels_and_stale_settlement_cannot_commit() {
+        let namespace = Arc::new(RecordingSessionNamespace::default());
+        let (mut runtime, _) = composer_test_runtime(namespace);
+        let submission = runtime
+            .begin_text_submission("keep me".to_owned())
+            .expect("connected runtime accepts a composer submission");
+        let cancel = submission.cancel.clone();
+
+        runtime.release_text_submission();
+        let settlement = runtime.settle_text_submission(
+            &submission,
+            &Err(api::RemoteFailure::new(
+                "client/cancelled",
+                "operation was aborted",
+                serde_json::json!({}),
+            )),
+        );
+
+        assert!(cancel.is_cancelled());
+        assert_eq!(settlement, ComposerSubmissionSettlement::Stale);
+        assert_eq!(
+            runtime.composer_submit_machine.state().phase,
+            InputPhase::Plain
+        );
+        assert_eq!(
+            draft_after_failed_submission("keep me", "keep me"),
+            "keep me"
+        );
+    }
+
     #[test]
     fn running_clock_freezes_while_paused_and_resumes_wall_time() {
         let mut clock = RunningClockBridge::default();
@@ -14473,30 +14767,102 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn composer_prompt_acceptance_settles_before_an_open_roundtrip() {
+        let namespace = Arc::new(RecordingSessionNamespace::default());
+        *namespace.hold_prompt.lock().expect("hold lock poisoned") = true;
+        let (mut runtime, _) = composer_test_runtime(namespace);
+        let submission = runtime
+            .begin_text_submission("accepted draft".to_owned())
+            .expect("connected runtime accepts a composer submission");
+
+        submission.accept_notice.notify_one();
+        let result =
+            tokio::time::timeout(Duration::from_secs(1), submit_composer_prompt(&submission))
+                .await
+                .expect("Session acceptance settles without waiting for the held round-trip");
+
+        assert!(
+            result
+                .as_ref()
+                .expect("acceptance is a successful admission")
+                .accepted
+        );
+        assert_eq!(
+            runtime.settle_text_submission(&submission, &result),
+            ComposerSubmissionSettlement::Accepted
+        );
+    }
+
+    #[tokio::test]
+    async fn failed_or_refused_composer_prompt_retains_draft_and_reopens_slot() {
+        let namespace = Arc::new(RecordingSessionNamespace::default());
+        *namespace.failure.lock().expect("failure lock poisoned") = Some(api::RemoteFailure::new(
+            "gateway/disconnected",
+            "Host session is not connected",
+            serde_json::json!({}),
+        ));
+        let (mut runtime, session) = composer_test_runtime(namespace);
+        let submission = runtime
+            .begin_text_submission("  keep me exactly  ".to_owned())
+            .expect("connected runtime accepts a composer submission");
+
+        let result = submit_composer_prompt(&submission).await;
+        assert!(result.is_err());
+        let settlement = runtime.settle_text_submission(&submission, &result);
+
+        assert_eq!(settlement, ComposerSubmissionSettlement::Retained);
+        assert_eq!(
+            draft_after_failed_submission("", submission.text.as_str()),
+            "  keep me exactly  "
+        );
+        assert_eq!(
+            runtime.composer_submit_machine.state().phase,
+            InputPhase::Plain
+        );
+        assert!(runtime.error.as_deref().is_some_and(|error| {
+            error.contains("gateway/disconnected")
+                && error.contains("Host session is not connected")
+        }));
+        assert!(session.snapshot().prompt_error.is_some());
+
+        let refusal = Ok(api::SessionPromptValue { accepted: false });
+        let refused = runtime
+            .begin_text_submission("refused draft".to_owned())
+            .expect("failure settlement reopens the frozen submission slot");
+        assert_eq!(
+            runtime.settle_text_submission(&refused, &refusal),
+            ComposerSubmissionSettlement::Retained
+        );
+        assert_eq!(
+            draft_after_failed_submission("refused draft", refused.text.as_str()),
+            "refused draft"
+        );
+    }
+
+    #[tokio::test]
     async fn composer_prompt_admission_sends_registered_echo_identity_and_text() {
         let namespace = Arc::new(RecordingSessionNamespace::default());
-        let session = api::Session::new(
-            api::SessionId::new("session-a"),
-            api::SessionRemotes {
-                session: namespace.clone(),
-                subagents: Arc::new(UnusedSubagents),
-                commands: Arc::new(UnusedCommands),
-                event_streams: Arc::new(UnusedEventStreams),
-            },
-            api::SessionOptions::default(),
-        );
-        let mut runtime = ChatRuntime::default();
-        runtime.session = Some(session.clone());
-        runtime.session_generation = 1;
+        let (mut runtime, session) = composer_test_runtime(namespace.clone());
         let submission = runtime
             .begin_text_submission("hello host".to_owned())
             .expect("connected runtime accepts a composer submission");
 
-        let result = submit_composer_prompt(&submission)
-            .await
-            .expect("composer prompt admission succeeds");
+        let result = submit_composer_prompt(&submission).await;
 
-        assert!(result.accepted);
+        assert!(
+            result
+                .as_ref()
+                .expect("composer prompt admission succeeds")
+                .accepted
+        );
+        assert_eq!(
+            runtime.settle_text_submission(&submission, &result),
+            ComposerSubmissionSettlement::Accepted
+        );
+        assert_eq!(
+            draft_after_successful_submission("hello host", submission.text.as_str()),
+            ""
+        );
         let request = namespace
             .prompt
             .lock()
