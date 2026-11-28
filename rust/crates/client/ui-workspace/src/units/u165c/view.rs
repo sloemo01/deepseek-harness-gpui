@@ -14,13 +14,14 @@
 //! version implements with HTML5 drag events.
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
 use dsh_ui_prelude::metrics::{radius, sidebar};
 use dsh_ui_prelude::{
-    ActiveTheme, Catalog, FocusRing, Locale, div,
+    ActiveTheme, Catalog, FocusRing, InputModality, Locale, div,
     gpui::{
         self, AnimationExt, AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle,
         Focusable, IntoElement, MouseButton, Render, ScrollHandle, SharedString, Subscription,
@@ -65,6 +66,59 @@ use crate::units::u165c::watermark::{
     EXPAND_SLIDE_MS, SEARCH_DEBOUNCE_MS, SESSION_WATERMARK_BASE, WatermarkLedger, WatermarkedRows,
     required_watermark, watermark_rows,
 };
+
+/// Access resolver mirroring the oracle's `useSessionAccess` /
+/// `useWorkspaceAccess` seats. The shell installs resource-aware probes; until
+/// then the legacy permissive shell behavior remains explicit rather than
+/// hard-coded inside each row.
+#[derive(Clone)]
+pub struct WorkspaceAccessResolvers {
+    session: Option<Rc<dyn Fn(&str, &str) -> bool>>,
+    workspace: Option<Rc<dyn Fn(&str, &str) -> bool>>,
+}
+
+impl Default for WorkspaceAccessResolvers {
+    fn default() -> Self {
+        Self {
+            session: None,
+            workspace: None,
+        }
+    }
+}
+
+impl WorkspaceAccessResolvers {
+    pub fn new(
+        session: Rc<dyn Fn(&str, &str) -> bool>,
+        workspace: Rc<dyn Fn(&str, &str) -> bool>,
+    ) -> Self {
+        Self {
+            session: Some(session),
+            workspace: Some(workspace),
+        }
+    }
+
+    /// `useSessionAccess(sessionId, endpoint)`; absent integration preserves
+    /// the pre-access-shell permissive behavior.
+    pub fn session_allowed(&self, session_id: &str, endpoint: &str) -> bool {
+        self.session
+            .as_ref()
+            .is_none_or(|probe| probe(session_id, endpoint))
+    }
+
+    /// `useWorkspaceAccess(workspaceId, endpoint)`; absent integration preserves
+    /// the pre-access-shell permissive behavior.
+    pub fn workspace_allowed(&self, workspace_id: &str, endpoint: &str) -> bool {
+        self.workspace
+            .as_ref()
+            .is_none_or(|probe| probe(workspace_id, endpoint))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum HoverTarget {
+    Session(SessionId),
+    Workspace(WorkspaceId),
+}
 
 /// Everything the integrator publishes into the region. The projection mirrors
 /// the owner/share/store/inject props of the TypeScript component.
@@ -189,6 +243,14 @@ pub struct WorkspaceBrowser {
     search_button_focus: FocusHandle,
     clear_focus: FocusHandle,
     pending_focus_search: bool,
+    rename_armed: Option<SessionId>,
+    window_active: bool,
+    access: WorkspaceAccessResolvers,
+    hover_target: Option<HoverTarget>,
+    hover_open: bool,
+    hover_warm: bool,
+    hover_in_list: bool,
+    hover_generation: u64,
     expand_timer_generation: u64,
     _subscriptions: Vec<Subscription>,
 }
@@ -247,6 +309,14 @@ impl WorkspaceBrowser {
             search_button_focus: cx.focus_handle().tab_stop(true),
             clear_focus: cx.focus_handle().tab_stop(true),
             pending_focus_search: false,
+            rename_armed: None,
+            window_active: true,
+            access: WorkspaceAccessResolvers::default(),
+            hover_target: None,
+            hover_open: false,
+            hover_warm: false,
+            hover_in_list: false,
+            hover_generation: 0,
             expand_timer_generation: 0,
             _subscriptions: subscriptions,
         }
@@ -260,6 +330,82 @@ impl WorkspaceBrowser {
     }
     pub fn remote(&self) -> &RemoteSearchState {
         &self.remote
+    }
+
+    /// Install the shell's resource-access probes. Keeping this an explicit
+    /// setter preserves source compatibility for existing shells while making
+    /// the access-gating seam complete inside the workspace crate.
+    pub fn set_access_resolvers(&mut self, access: WorkspaceAccessResolvers) {
+        self.access = access;
+    }
+
+    /// Oracle rename arming: a detail-1 press on the title arms exactly that
+    /// row; losing window activation disarms it.
+    fn arm_rename(&mut self, session_id: &SessionId) {
+        self.rename_armed = Some(session_id.clone());
+    }
+
+    fn consume_rename_arm(&mut self, session_id: &SessionId) -> bool {
+        if self.rename_armed.as_ref() == Some(session_id) {
+            self.rename_armed = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn hover_enter(&mut self, target: HoverTarget, cx: &mut Context<Self>) {
+        self.hover_generation = self.hover_generation.wrapping_add(1);
+        self.hover_target = Some(target);
+        if self.hover_open || self.hover_warm {
+            self.hover_open = true;
+            cx.notify();
+            return;
+        }
+        let generation = self.hover_generation;
+        cx.spawn(async move |view, cx| {
+            Timer::after(Duration::from_millis(800)).await;
+            let _ = view.update(cx, |this, cx| {
+                if this.hover_generation == generation && this.hover_target.is_some() {
+                    this.hover_open = true;
+                    this.hover_warm = true;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn hover_leave(&mut self, target: &HoverTarget, cx: &mut Context<Self>) {
+        if self.hover_target.as_ref() != Some(target) {
+            return;
+        }
+        self.hover_generation = self.hover_generation.wrapping_add(1);
+        if !self.hover_open {
+            self.hover_target = None;
+            cx.notify();
+            return;
+        }
+        let generation = self.hover_generation;
+        cx.spawn(async move |view, cx| {
+            // The shared HoverCard pointer grace: 150ms.
+            Timer::after(Duration::from_millis(150)).await;
+            let _ = view.update(cx, |this, cx| {
+                if this.hover_generation == generation {
+                    this.hover_open = false;
+                    this.hover_target = None;
+                    if !this.hover_in_list {
+                        this.hover_warm = false;
+                    }
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn hover_disabled(&self) -> bool {
+        self.session_menu.is_some() || self.drag.is_some() || self.workspace_drag.is_some()
     }
 
     /// Publish fresh controller/derived snapshots.
@@ -969,6 +1115,200 @@ impl WorkspaceBrowser {
             .into_any_element()
     }
 
+    /// Compact hover-card chrome shared by workspace and session rows. The
+    /// geometry follows `HoverCardVariant::Compact`: 244px wide, 16/12 padding,
+    /// hover-card palette, level-3-like elevation, grouped dwell handled by
+    /// `hover_enter`/`hover_leave` above.
+    fn hover_card_chrome(&self, content: Div, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
+        div()
+            .occlude()
+            .w(px(244.0))
+            .rounded(px(radius::LG))
+            .bg(p.alias_hovercard_bg)
+            .text_color(p.alias_hovercard_label_primary)
+            .px(px(16.0))
+            .py(px(12.0))
+            .shadow(cx.theme().elevation_panel(p.alias_border_l1))
+            .child(content)
+            .into_any_element()
+    }
+
+    fn hover_status_dot(&self, kind: SessionActivityKind, cx: &App) -> AnyElement {
+        if kind == SessionActivityKind::Running {
+            return activity_marker(SessionActivityKind::Running, cx)
+                .expect("running activity always has a marker");
+        }
+        let p = cx.theme().palette;
+        let color = match kind {
+            SessionActivityKind::Running => unreachable!(),
+            SessionActivityKind::Waiting => p.alias_state_warn_primary,
+            SessionActivityKind::Unread => p.alias_state_success_primary,
+            SessionActivityKind::Failed => p.alias_state_error_primary,
+            SessionActivityKind::Idle => p.alias_state_idle_primary,
+        };
+        div()
+            .flex_none()
+            .size(px(6.0))
+            .rounded_full()
+            .bg(color)
+            .into_any_element()
+    }
+
+    fn hover_status_rows(&self, node: &SessionNode, cx: &App) -> Vec<AnyElement> {
+        use crate::units::u163a::model::PendingInteractionKind as Pending;
+        let copy = self.copy;
+        let mut rows = Vec::new();
+        macro_rules! push {
+            ($kind:expr, $label:expr $(,)?) => {
+                rows.push(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .text_size(px(12.0))
+                        .line_height(px(20.0))
+                        .text_color(cx.theme().palette.alias_hovercard_label_tertiary)
+                        .child(self.hover_status_dot($kind, cx))
+                        .child($label)
+                        .into_any_element(),
+                )
+            };
+        }
+        if let Some(pending) = node.pending_interaction {
+            push!(
+                SessionActivityKind::Waiting,
+                copy.t(match pending {
+                    Pending::Approval => "status.waitingApproval",
+                    Pending::PlanReview => "status.planReview",
+                    Pending::Question => "status.waitingAnswer",
+                }),
+            );
+        } else if node.running {
+            push!(SessionActivityKind::Running, copy.t("status.running"));
+        }
+        if node.running_subagent_count > 0 {
+            let n = node.running_subagent_count.to_string();
+            push!(
+                SessionActivityKind::Running,
+                copy.t_with(
+                    if node.running_subagent_count == 1 {
+                        "status.subagentsRunning.one"
+                    } else {
+                        "status.subagentsRunning.other"
+                    },
+                    &[("n", n.as_str())],
+                ),
+            );
+        }
+        if node.completed && !node.archived {
+            push!(
+                if node.failed {
+                    SessionActivityKind::Failed
+                } else {
+                    SessionActivityKind::Unread
+                },
+                copy.t(if node.failed {
+                    "status.failed"
+                } else {
+                    "status.unread"
+                }),
+            );
+        }
+        if rows.is_empty() && !node.archived {
+            push!(SessionActivityKind::Idle, copy.t("status.idle"));
+        }
+        rows
+    }
+
+    fn session_hover_card(&self, node: &SessionNode, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
+        let copy = self.copy;
+        let mut content = div().flex().flex_col().gap(px(8.0)).child(
+            div()
+                .text_size(px(14.0))
+                .line_height(px(20.0))
+                .text_color(p.alias_hovercard_label_primary)
+                .child(if node.title.is_empty() {
+                    if node.blank {
+                        copy.t("session.new")
+                    } else {
+                        copy.t("session.untitled")
+                    }
+                } else {
+                    SharedString::from(node.title.clone())
+                }),
+        );
+        if let Some(cwd) = node.cwd.as_deref() {
+            let display = abbreviate_home(cwd, self.snapshot.home.as_deref());
+            content = content.child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(16.0))
+                    .text_color(p.alias_hovercard_label_secondary)
+                    .child(display),
+            );
+        }
+        if !node.blank {
+            content = content.child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(16.0))
+                    .text_color(p.alias_hovercard_label_secondary)
+                    .child(hover_time_text(node.updated_at, copy)),
+            );
+        }
+        for status in self.hover_status_rows(node, cx) {
+            content = content.child(status);
+        }
+        if node.archived {
+            content = content.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .text_size(px(12.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_hovercard_label_tertiary)
+                    .child(icon("archive-outline").size(14.0))
+                    .child(copy.t("row.archived")),
+            );
+        }
+        self.hover_card_chrome(content, cx)
+    }
+
+    fn workspace_hover_card(&self, group: &GroupNode, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
+        let copy = self.copy;
+        let mut content = div().flex().flex_col().gap(px(8.0)).child(
+            div()
+                .text_size(px(14.0))
+                .line_height(px(20.0))
+                .text_color(p.alias_hovercard_label_primary)
+                .child(group.label.clone()),
+        );
+        if let Some(cwd) = group.cwd.as_deref() {
+            let display = abbreviate_home(cwd, self.snapshot.home.as_deref());
+            content = content.child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(16.0))
+                    .text_color(p.alias_hovercard_label_secondary)
+                    .child(display),
+            );
+        }
+        if let Some(created_at) = group.created_at {
+            content = content.child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(16.0))
+                    .text_color(p.alias_hovercard_label_secondary)
+                    .child(created_text(created_at, copy)),
+            );
+        }
+        self.hover_card_chrome(content, cx)
+    }
+
     // ---- session rows -------------------------------------------------------
 
     #[allow(clippy::too_many_arguments)]
@@ -985,6 +1325,7 @@ impl WorkspaceBrowser {
         let copy = self.copy;
         let selected = current == Some(&node.id);
         let menu_open = self.session_menu.as_deref() == Some(node.id.as_str());
+        let keyboard_modality = matches!(InputModality::current(cx), InputModality::Keyboard);
         let id = node.id.clone();
         let title = if node.title.is_empty() {
             if node.blank {
@@ -1025,6 +1366,17 @@ impl WorkspaceBrowser {
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .tab_index(0)
             .focus_ring(cx);
+        let session_hover_target = HoverTarget::Session(node.id.clone());
+        let session_hover_leave = session_hover_target.clone();
+        row = row.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+            if *hovered {
+                if !this.hover_disabled() {
+                    this.hover_enter(session_hover_target.clone(), cx);
+                }
+            } else {
+                this.hover_leave(&session_hover_leave, cx);
+            }
+        }));
         if selected || menu_open {
             row = row.bg(p.alias_interactive_bg_hover);
         }
@@ -1045,15 +1397,29 @@ impl WorkspaceBrowser {
                 ),
         );
         let rename_id = node.id.clone();
+        let arm_rename_id = node.id.clone();
         let stored_title = node.title.clone();
-        let renamable = !node.blank;
+        let renamable = !node.blank
+            && self
+                .access
+                .session_allowed(node.id.as_str(), "session/rename");
         row = row.child(
             dsh_ui_prelude::components::truncated(title)
                 .id(SharedString::from(format!("session-title:{}", node.id)))
                 .flex_1()
                 .ml(px(sidebar::LABEL_GAP))
                 .mr(px(12.0))
-                .on_click(cx.listener(move |_, event: &gpui::ClickEvent, _, cx| {
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, event: &gpui::MouseDownEvent, _, _cx| {
+                        // Rows.tsx arms rename on the detail-1 press. Window
+                        // activation loss disarms it in render below.
+                        if renamable && event.click_count == 1 {
+                            this.arm_rename(&arm_rename_id);
+                        }
+                    }),
+                )
+                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                     if !renamable {
                         return;
                     }
@@ -1061,7 +1427,7 @@ impl WorkspaceBrowser {
                         gpui::ClickEvent::Mouse(mouse) => mouse.down.click_count,
                         _ => 0,
                     };
-                    if count > 1 {
+                    if count > 1 && this.consume_rename_arm(&rename_id) {
                         cx.stop_propagation();
                         cx.emit(WorkspaceBrowserEvent::RenameSessionRequest {
                             session_id: rename_id.clone(),
@@ -1083,6 +1449,9 @@ impl WorkspaceBrowser {
                 .when(menu_open, |resting| resting.hidden())
                 .when(!menu_open, |resting| {
                     resting.group_hover(row_group, |style| style.hidden())
+                })
+                .when(keyboard_modality, |resting| {
+                    resting.in_focus(|style| style.hidden())
                 })
                 .child(
                     div()
@@ -1116,6 +1485,12 @@ impl WorkspaceBrowser {
                 .ml(px(1.0))
                 .when(!menu_open, |actions| {
                     actions.hidden().group_hover(row_group, |mut style| {
+                        style.visibility = Some(Visibility::Visible);
+                        style
+                    })
+                })
+                .when(keyboard_modality, |actions| {
+                    actions.in_focus(|mut style| {
                         style.visibility = Some(Visibility::Visible);
                         style
                     })
@@ -1159,6 +1534,14 @@ impl WorkspaceBrowser {
                     .child(icon("ellipsis-outline").size(14.0)),
             );
 
+            let can_archive = self.access.session_allowed(
+                node.id.as_str(),
+                if node.archived {
+                    "workspace/unarchiveSession"
+                } else {
+                    "workspace/archiveSession"
+                },
+            );
             let archive_id = node.id.clone();
             let archived = node.archived;
             let archive_tooltip = copy.t(if archived {
@@ -1166,43 +1549,55 @@ impl WorkspaceBrowser {
             } else {
                 "actions.archive"
             });
-            actions = actions.child(
-                div()
-                    .id(SharedString::from(format!("archive:{}", node.id)))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(24.0))
-                    .m(px(-4.0))
-                    .rounded(px(radius::XS))
-                    .cursor_pointer()
-                    .text_color(p.alias_label_tertiary)
-                    .hover(move |s| s.text_color(p.alias_label_primary))
-                    .tooltip(Self::tooltip_text(archive_tooltip))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|_, _, _, cx| cx.stop_propagation()),
-                    )
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.stop_propagation();
-                        if archived {
-                            cx.emit(WorkspaceBrowserEvent::UnarchiveSession(archive_id.clone()));
-                        } else {
-                            cx.emit(WorkspaceBrowserEvent::ArchiveSession(archive_id.clone()));
-                        }
-                    }))
-                    .child(
-                        icon(if archived {
-                            "unarchive-outline"
-                        } else {
-                            "archive-outline"
-                        })
-                        .size(14.0),
-                    ),
-            );
+            if can_archive {
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!("archive:{}", node.id)))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| s.text_color(p.alias_label_primary))
+                        .tooltip(Self::tooltip_text(archive_tooltip))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                        )
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.stop_propagation();
+                            if archived {
+                                cx.emit(WorkspaceBrowserEvent::UnarchiveSession(
+                                    archive_id.clone(),
+                                ));
+                            } else {
+                                cx.emit(WorkspaceBrowserEvent::ArchiveSession(archive_id.clone()));
+                            }
+                        }))
+                        .child(
+                            icon(if archived {
+                                "unarchive-outline"
+                            } else {
+                                "archive-outline"
+                            })
+                            .size(14.0),
+                        ),
+                );
+            }
 
-            if !node.archived {
+            let can_pin = self.access.session_allowed(
+                node.id.as_str(),
+                if node.pinned {
+                    "workspace/unpinSession"
+                } else {
+                    "workspace/pinSession"
+                },
+            );
+            if !node.archived && can_pin {
                 let pin_id = node.id.clone();
                 let pinned = node.pinned;
                 let pin_tooltip = copy.t(if pinned {
@@ -1287,11 +1682,24 @@ impl WorkspaceBrowser {
                 row = row.child(self.render_session_menu(node, cx));
             }
         }
+        if self.hover_open && self.hover_target == Some(HoverTarget::Session(node.id.clone())) {
+            let card = self.session_hover_card(node, cx);
+            row = row.child(gpui::deferred(
+                gpui::anchored()
+                    .offset(gpui::point(px(252.0), px(0.0)))
+                    .child(card),
+            ));
+        }
         // Drag start: press on the row body, moved past the threshold.
         let drag_account = group_key.to_owned();
         let drag_id = node.id.clone();
         let drag_pinned = node.pinned;
-        if !node.blank && !node.archived {
+        if !node.blank
+            && !node.archived
+            && self
+                .access
+                .session_allowed(node.id.as_str(), "workspace/insertSessionBefore")
+        {
             row = row.on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, event: &gpui::MouseDownEvent, _, _cx| {
@@ -1667,23 +2075,44 @@ impl WorkspaceBrowser {
         row = row.child(dsh_ui_prelude::components::truncated(title).flex_1());
         // Workspace drag start.
         if let Some(workspace_id) = group.workspace_id.clone() {
+            if group.created_at.is_some() {
+                let workspace_hover_target = HoverTarget::Workspace(workspace_id.clone());
+                let workspace_hover_leave = workspace_hover_target.clone();
+                row = row.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                    if *hovered {
+                        if !this.hover_disabled() {
+                            this.hover_enter(workspace_hover_target.clone(), cx);
+                        }
+                    } else {
+                        this.hover_leave(&workspace_hover_leave, cx);
+                    }
+                }));
+            }
+            let can_reorder = self
+                .access
+                .workspace_allowed(workspace_id.as_str(), "workspace/insertBefore");
+            let can_create = self
+                .access
+                .workspace_allowed(workspace_id.as_str(), "session/create");
             let compatible_drag = self
                 .workspace_drag
                 .as_ref()
                 .is_some_and(|active| active.workspace_id != workspace_id);
             let _ = compatible_drag;
-            row = row.on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, event: &gpui::MouseDownEvent, _, _cx| {
-                    if event.click_count > 1 {
-                        return;
-                    }
-                    this.pending_workspace_drag = Some(PendingWorkspaceDrag {
-                        workspace_id: workspace_id.clone(),
-                        origin_y: f32::from(event.position.y),
-                    });
-                }),
-            );
+            if can_reorder {
+                row = row.on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, event: &gpui::MouseDownEvent, _, _cx| {
+                        if event.click_count > 1 {
+                            return;
+                        }
+                        this.pending_workspace_drag = Some(PendingWorkspaceDrag {
+                            workspace_id: workspace_id.clone(),
+                            origin_y: f32::from(event.position.y),
+                        });
+                    }),
+                );
+            }
             // Row actions are hover-owned; the workspace context-menu trigger is
             // a shell factory seat, while New Session is the workspace row's own
             // access-gated action in the oracle.
@@ -1728,7 +2157,22 @@ impl WorkspaceBrowser {
                         }))
                         .child(icon("new-chat-outline").size(14.0)),
                 );
-            row = row.child(actions);
+            if can_create {
+                row = row.child(actions);
+            }
+        }
+        if self.hover_open
+            && group
+                .workspace_id
+                .as_ref()
+                .is_some_and(|id| self.hover_target == Some(HoverTarget::Workspace(id.clone())))
+        {
+            let card = self.workspace_hover_card(group, cx);
+            row = row.child(gpui::deferred(
+                gpui::anchored()
+                    .offset(gpui::point(px(252.0), px(0.0)))
+                    .child(card),
+            ));
         }
         let _ = tree;
         row.into_any_element()
@@ -1750,7 +2194,12 @@ impl WorkspaceBrowser {
             "session/fork",
         ]
         .iter()
-        .map(|endpoint| ((*endpoint).to_string(), true))
+        .map(|endpoint| {
+            (
+                (*endpoint).to_string(),
+                self.access.session_allowed(node.id.as_str(), endpoint),
+            )
+        })
         .collect();
         let context = SessionMenuContext {
             pinned: node.pinned,
@@ -2162,7 +2611,11 @@ impl WorkspaceBrowser {
             );
         // Search is where archived rows surface for recovery; the restore
         // button is part of the hover-owned action strip.
-        if result.archived {
+        if result.archived
+            && self
+                .access
+                .session_allowed(result.id.as_str(), "workspace/unarchiveSession")
+        {
             let restore_id = result.id.clone();
             heading = heading.child(
                 div()
@@ -2253,6 +2706,71 @@ impl WorkspaceBrowser {
         }
         row.child(heading).child(meta).into_any_element()
     }
+}
+
+/// POSIX home abbreviation matching `abbreviateHomePath` in the oracle. Windows
+/// paths are deliberately left untouched.
+fn abbreviate_home(path: &str, home: Option<&str>) -> String {
+    let Some(home) = home.filter(|home| !home.is_empty()) else {
+        return path.to_owned();
+    };
+    let windows = |value: &str| {
+        let bytes = value.as_bytes();
+        (bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'/' | b'\\'))
+            || value.starts_with("\\\\")
+    };
+    if windows(path) || windows(home) {
+        return path.to_owned();
+    }
+    let root = home.trim_end_matches('/');
+    if root.is_empty() || root == "/" {
+        return path.to_owned();
+    }
+    if path.trim_end_matches('/') == root {
+        "~".to_owned()
+    } else if let Some(rest) = path.strip_prefix(root) {
+        if rest.starts_with('/') {
+            format!("~{rest}")
+        } else {
+            path.to_owned()
+        }
+    } else {
+        path.to_owned()
+    }
+}
+
+fn hover_time_text(updated_at: u64, copy: WorkspaceCopy) -> SharedString {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_millis() as u64);
+    crate::units::u163a::locales::relative_time(copy, now.saturating_sub(updated_at))
+}
+
+fn created_text(created_at: i64, copy: WorkspaceCopy) -> SharedString {
+    use dsh_prelude::chrono::{Local, TimeZone};
+    let date_time = Local
+        .timestamp_millis_opt(created_at)
+        .single()
+        .unwrap_or_else(|| {
+            Local
+                .timestamp_millis_opt(0)
+                .single()
+                .expect("epoch is valid")
+        });
+    let y = date_time.format("%Y").to_string();
+    let m = date_time.format("%-m").to_string();
+    let d = date_time.format("%-d").to_string();
+    let date = copy
+        .t_with(
+            "date.ymd",
+            &[("y", y.as_str()), ("m", m.as_str()), ("d", d.as_str())],
+        )
+        .to_string();
+    let time = format!("{date} {}", date_time.format("%H:%M"));
+    copy.t_with("hover.created", &[("time", time.as_str())])
 }
 
 #[derive(Clone)]
@@ -2455,6 +2973,42 @@ pub(crate) fn view_ring_inset() -> f32 {
     dsh_ui_prelude::metrics::focus::RING_WIDTH
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn access_resolvers_default_permissive_and_probe_exact_resource_endpoint() {
+        let permissive = WorkspaceAccessResolvers::default();
+        assert!(permissive.session_allowed("s1", "session/rename"));
+        assert!(permissive.workspace_allowed("w1", "session/create"));
+
+        let access = WorkspaceAccessResolvers::new(
+            Rc::new(|session, endpoint| session == "s1" && endpoint == "session/rename"),
+            Rc::new(|workspace, endpoint| {
+                workspace == "w1" && endpoint == "workspace/insertBefore"
+            }),
+        );
+        assert!(access.session_allowed("s1", "session/rename"));
+        assert!(!access.session_allowed("s1", "session/fork"));
+        assert!(!access.session_allowed("s2", "session/rename"));
+        assert!(access.workspace_allowed("w1", "workspace/insertBefore"));
+        assert!(!access.workspace_allowed("w1", "session/create"));
+    }
+
+    #[test]
+    fn home_abbreviation_matches_oracle_posix_rule() {
+        assert_eq!(abbreviate_home("/home/u/repo", Some("/home/u")), "~/repo");
+        assert_eq!(abbreviate_home("/home/u", Some("/home/u/")), "~");
+        assert_eq!(
+            abbreviate_home("/home/u2/repo", Some("/home/u")),
+            "/home/u2/repo"
+        );
+        assert_eq!(abbreviate_home("C:\\u\\repo", Some("C:\\u")), "C:\\u\\repo");
+        assert_eq!(abbreviate_home("/repo", Some("/")), "/repo");
+    }
+}
+
 impl Focusable for WorkspaceBrowser {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
         self.search_input.read(cx).focus_handle(cx)
@@ -2463,6 +3017,16 @@ impl Focusable for WorkspaceBrowser {
 
 impl Render for WorkspaceBrowser {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let window_active = window.is_window_active();
+        if self.window_active && !window_active {
+            self.rename_armed = None;
+        }
+        self.window_active = window_active;
+        if self.hover_disabled() && (self.hover_open || self.hover_target.is_some()) {
+            self.hover_generation = self.hover_generation.wrapping_add(1);
+            self.hover_open = false;
+            self.hover_target = None;
+        }
         // State commits the web component performs during render/effects.
         let effects = self.chrome.commit_search_request(
             self.snapshot.search_request,
@@ -2683,8 +3247,13 @@ impl Render for WorkspaceBrowser {
             .flex_col()
             .flex_1()
             .min_h_0()
-            .overflow_hidden()
+            // WorkspaceBrowser.module.css: the expanded seat is the section's
+            // own vertical scroller (`overflow-x:hidden; overflow-y:auto`).
+            // GPUI exposes the vertical scrolling behavior directly; rows are
+            // width-constrained by the sidebar seat, so no horizontal overflow
+            // is produced by the row chrome itself.
             .id("workspace-list-area")
+            .overflow_y_scroll()
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
@@ -2697,6 +3266,13 @@ impl Render for WorkspaceBrowser {
                 }),
             )
             .track_scroll(&self.scroll)
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                this.hover_in_list = *hovered;
+                if !*hovered && !this.hover_open && this.hover_target.is_none() {
+                    this.hover_warm = false;
+                }
+                cx.notify();
+            }))
             .on_scroll_wheel(|_, window, _| window.refresh());
         if let Some(body) = body {
             list_area = list_area.child(div().flex().flex_col().flex_1().min_h_0().child(body));
