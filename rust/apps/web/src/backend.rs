@@ -59,7 +59,14 @@ use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_api_session_controller::units::u002::catalog::{
+    LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
+    build_model_catalog,
+};
+use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
+use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
+use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
 };
@@ -2430,6 +2437,87 @@ pub fn state_root() -> PathBuf {
     home.join(".dsh").join("web-backend")
 }
 
+struct RuntimeLlmRegistryFacade {
+    runtime: Arc<LlmRuntime>,
+}
+
+#[async_trait]
+impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
+    fn list_providers(&self) -> Vec<dsh_api_session_controller::units::u002::catalog::LlmProviderInfo> {
+        self.runtime
+            .list_providers()
+            .into_iter()
+            .map(|provider| dsh_api_session_controller::units::u002::catalog::LlmProviderInfo {
+                id: provider.id,
+                name: provider.name,
+            })
+            .collect()
+    }
+
+    async fn list_models(&self, provider: &str) -> Result<Vec<LlmModelListEntry>, String> {
+        self.runtime
+            .list_models(provider)
+            .await
+            .map_err(|error| error.failure.message)?
+            .into_iter()
+            .map(|model| {
+                Ok(LlmModelListEntry {
+                    id: model.id,
+                    name: model.name,
+                    description: model.description,
+                    badge: model
+                        .badge
+                        .map(|badge| serde_json::to_value(badge).map_err(|error| error.to_string()))
+                        .transpose()?,
+                })
+            })
+            .collect()
+    }
+
+    async fn resolve_model_info(
+        &self,
+        provider: &str,
+        model: &str,
+    ) -> Result<LlmResolvedModel, String> {
+        let resolved = self
+            .runtime
+            .resolve_model_info(provider, model, None)
+            .await
+            .map_err(|error| error.failure.message)?;
+        let reasoning = resolved
+            .reasoning
+            .map(|reasoning| {
+                let efforts = reasoning
+                    .efforts
+                    .into_iter()
+                    .map(|effort| {
+                        serde_json::to_value(effort)
+                            .ok()
+                            .and_then(|value| serde_json::from_value::<ModelReasoningEffort>(value).ok())
+                            .ok_or_else(|| "model reasoning metadata is not serializable".to_owned())
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok::<LlmResolvedReasoning, String>(LlmResolvedReasoning {
+                    efforts,
+                    default_effort: reasoning
+                        .default_effort
+                        .and_then(|effort| serde_json::to_value(effort).ok())
+                        .and_then(|value| value.as_str().map(str::to_owned)),
+                })
+            })
+            .transpose()?;
+        Ok(LlmResolvedModel {
+            reasoning,
+            input_modalities: resolved.input_modalities.map(|modalities| {
+                modalities
+                    .into_iter()
+                    .map(|modality| modality.as_str().to_owned())
+                    .collect()
+            }),
+        })
+    }
+}
+
 pub async fn compose_dispatcher() -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String>
 {
     let backend = BrowserBackend::open(&state_root()).await?;
@@ -2437,6 +2525,14 @@ pub async fn compose_dispatcher() -> Result<(TypertGatewayDispatcher, Arc<Browse
 }
 
 pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
+    compose_dispatcher_with_backend_and_llm(backend, None, None)
+}
+
+pub fn compose_dispatcher_with_backend_and_llm(
+    backend: Arc<BrowserBackend>,
+    llm: Option<Arc<LlmRuntime>>,
+    default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
+) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
 
     register_unary(&mut dispatcher, "workspace", "initializeDefault", vec![], {
@@ -2966,26 +3062,12 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
     );
 
     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
-        let backend = backend.clone();
+        let llm = llm.clone();
         Arc::new(move |_args, _invocation| {
-            let backend = backend.clone();
+            let llm = llm.clone();
             Box::pin(async move {
-                let mut providers = vec![json!({"id":"deepseek-official","name":"DeepSeek"})];
-                if let Some(rows) = backend
-                    .settings
-                    .state
-                    .lock()
-                    .expect("settings state poisoned")
-                    .get("llm")
-                    && let Some(providers_value) =
-                        rows.pointer("/value/providers").and_then(Value::as_object)
-                {
-                    for (id, row) in providers_value {
-                        let name = row.get("displayName").and_then(Value::as_str).unwrap_or(id);
-                        providers.push(json!({"id": id, "name": name}));
-                    }
-                }
-                Ok(Value::Array(providers))
+                let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                encode(llm.list_providers())
             })
         })
     });
@@ -2995,44 +3077,12 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
         "listConfigurableProviders",
         vec![],
         {
-            let backend = backend.clone();
+            let llm = llm.clone();
             Arc::new(move |_args, _invocation| {
-                let backend = backend.clone();
+                let llm = llm.clone();
                 Box::pin(async move {
-                    let mut providers = vec![json!({
-                        "provider":"deepseek-official",
-                        "displayName":"DeepSeek",
-                        "settingsNs":"llm",
-                        "settingsPath":["providers","deepseek-official"],
-                        "declared":true,
-                        "defaultBaseURL":"https://api.deepseek.com/v1",
-                        "nativeAuth":{"env":["DEEPSEEK_API_KEY"],"oauth":false}
-                    })];
-                    if let Some(rows) = backend
-                        .settings
-                        .state
-                        .lock()
-                        .expect("settings state poisoned")
-                        .get("llm")
-                        && let Some(providers_value) =
-                            rows.pointer("/value/providers").and_then(Value::as_object)
-                    {
-                        for (id, row) in providers_value {
-                            if id == "deepseek-official" {
-                                continue;
-                            }
-                            providers.push(json!({
-                            "provider": id,
-                            "displayName": row.get("displayName").and_then(Value::as_str).unwrap_or(id),
-                            "settingsNs":"llm",
-                            "settingsPath":["providers",id],
-                            "declared":true,
-                            "defaultBaseURL": row.get("baseURL").cloned().unwrap_or(Value::Null),
-                            "nativeAuth":{"env": row.get("apiKeyEnv").and_then(Value::as_str).map(|env| vec![json!(env)]).unwrap_or_default(),"oauth":false}
-                        }));
-                        }
-                    }
-                    Ok(Value::Array(providers))
+                    let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                    encode(llm.list_configurable_providers())
                 })
             })
         },
@@ -3042,8 +3092,63 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
         "llm",
         "discoverModels",
         vec!["settingsNs", "request"],
-        { Arc::new(move |_args, _invocation| Box::pin(async move { Ok(json!([])) })) },
+        {
+            let llm = llm.clone();
+            Arc::new(move |args, _invocation| {
+                let llm = llm.clone();
+                Box::pin(async move {
+                    let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                    let settings_ns = args
+                        .first()
+                        .and_then(Value::as_str)
+                        .filter(|value| !value.is_empty())
+                        .ok_or_else(|| bad_request("llm/discoverModels requires a settings namespace"))?
+                        .to_owned();
+                    let request: LlmModelDiscoveryRequest = args
+                        .get(1)
+                        .cloned()
+                        .map(serde_json::from_value)
+                        .transpose()
+                        .map_err(|error| bad_request(error.to_string()))?
+                        .unwrap_or_default();
+                    let base_url = request.base_url.clone();
+                    llm.discover_models(&settings_ns, request, None)
+                        .await
+                        .map_err(|error| {
+                            RemoteFailure::with_details(
+                                "llm/model-discovery-rejected",
+                                error.failure.message,
+                                json!({"settingsNs": settings_ns, "baseURL": base_url})
+                                    .as_object()
+                                    .expect("details object")
+                                    .clone(),
+                            )
+                        })
+                        .and_then(|models| encode(models))
+                })
+            })
+        },
     );
+    register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
+        let llm = llm.clone();
+        let default_model = default_model.clone();
+        Arc::new(move |_args, _invocation| {
+            let llm = llm.clone();
+            let default_model = default_model.clone();
+            Box::pin(async move {
+                let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                let default_model = default_model
+                    .ok_or_else(|| internal("agent default model service is unavailable"))?;
+                let default = ModelSelection {
+                    provider: default_model.provider,
+                    model: default_model.model,
+                    reasoning_effort: default_model.reasoning_effort,
+                };
+                let facade = RuntimeLlmRegistryFacade { runtime: llm };
+                encode(build_model_catalog(&facade, &default).await)
+            })
+        })
+    });
 
     register_unary(&mut dispatcher, "account", "getState", vec![], {
         let backend = backend.clone();

@@ -20,6 +20,8 @@ tokio.workspace = true
 indexmap = { version = "2", features = ["serde"] }
 sha2 = "0.10"
 thiserror.workspace = true
+tracing.workspace = true
+anyhow.workspace = true
 regex = "1"
 reqwest.workspace = true
 async-stream = "0.3"

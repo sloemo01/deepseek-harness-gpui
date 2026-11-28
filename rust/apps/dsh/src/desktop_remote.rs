@@ -14,7 +14,9 @@ use dsh_api_gateway::units::u001::types::{
     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
 };
 use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerRemoteNamespace;
+use dsh_core_agent_default_model::units::u041a::ModelSelection;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
 
@@ -146,13 +148,19 @@ fn register(
 pub async fn install_desktop_remote(
     router: &mut RpcRouter,
     state_root: &Path,
+    llm_runtime: Option<Arc<LlmRuntime>>,
+    default_model: Option<ModelSelection>,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
     let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
         .await
         .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
     let events = RemoteEventBroker::new(None);
     backend.install_settings_event_broker(events.clone());
-    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend);
+    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+        backend,
+        llm_runtime,
+        default_model,
+    );
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
 
     const ENDPOINTS: &[&str] = &[
@@ -172,6 +180,7 @@ pub async fn install_desktop_remote(
         "session/attachment",
         "session/updateQueue",
         "session/projections",
+        "session/modelCatalog",
         "settings/describe",
         "settings/update",
         "settings/replace",
@@ -299,7 +308,7 @@ mod tests {
     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path())
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None)
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
@@ -412,10 +421,111 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn desktop_remote_catalog_endpoints_expose_production_provider_models() {
+        use dsh_boot_app_boot::units::u093a::register_core_factories;
+        use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+        use dsh_vendor_loader::units::u101b::activate;
+
+        let mut registry = dsh_vendor_loader::units::u101b::Registry::default();
+        register_core_factories(&mut registry);
+        let boot = activate(
+            vec![
+                json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+                json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"NVIDIA_NIM_API_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
+                json!({"id":"agent-default-model","name":"@deepseek-ai/dsh-agent-default-model","config":{"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"}}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[
+                "llm".into(),
+                "deepseek-auth".into(),
+                "llm-deepseek".into(),
+                "llm-deepseek-account".into(),
+                "llm-pi-ai".into(),
+                "agent-default-model".into(),
+            ],
+        )
+        .await
+        .expect("production llm provider chain activates");
+        let llm = boot
+            .runtime
+            .get::<LlmRuntime>("llm")
+            .expect("llm runtime is mounted");
+        let default_model = boot
+            .runtime
+            .get::<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>(
+                "agentDefaultModel",
+            )
+            .map(|service| service.current_selection());
+
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway = install_desktop_remote(&mut router, root.path(), Some(llm), default_model)
+            .await
+            .expect("desktop remote composition installs with llm runtime");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        let providers = unary(state.clone(), "llm/listProviders", json!({})).await;
+        assert_eq!(providers["result"]["ok"], true, "listProviders failed: {providers}");
+        let provider_ids: Vec<&str> = providers["result"]["value"]
+            .as_array()
+            .expect("providers array")
+            .iter()
+            .filter_map(|provider| provider["id"].as_str())
+            .collect();
+        assert!(provider_ids.contains(&"deepseek-official"), "{provider_ids:?}");
+        assert!(provider_ids.contains(&"deepseek-account"), "{provider_ids:?}");
+        assert!(provider_ids.contains(&"nvidia"), "{provider_ids:?}");
+
+        let configurable = unary(state.clone(), "llm/listConfigurableProviders", json!({})).await;
+        assert_eq!(configurable["result"]["ok"], true, "listConfigurableProviders failed: {configurable}");
+        assert!(
+            configurable["result"]["value"]
+                .as_array()
+                .is_some_and(|entries| entries.iter().any(|entry| entry["provider"] == "nvidia")),
+            "NVIDIA missing from configurable provider directory: {configurable}"
+        );
+
+        let discovered = unary(
+            state.clone(),
+            "llm/discoverModels",
+            json!({
+                "settingsNs":"llm-pi-ai",
+                "request":{"provider":"nvidia"}
+            }),
+        )
+        .await;
+        assert_eq!(discovered["result"]["ok"], true, "discoverModels failed: {discovered}");
+        assert!(
+            discovered["result"]["value"]
+                .as_array()
+                .is_some_and(|models| !models.is_empty()),
+            "NVIDIA discovery returned no catalog models: {discovered}"
+        );
+
+        let catalog = unary(state, "session/modelCatalog", json!({})).await;
+        assert_eq!(catalog["result"]["ok"], true, "modelCatalog failed: {catalog}");
+        let catalog_text = catalog["result"]["value"].to_string();
+        assert!(
+            catalog_text.contains("nvidia/nemotron-3.5-bolt-e4b"),
+            "configured NIM model absent: {catalog}"
+        );
+        assert!(
+            catalog_text.contains("deepseek-flash"),
+            "production DeepSeek model absent: {catalog}"
+        );
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn desktop_remote_accepts_remote_mux_websocket_upgrade() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path())
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None)
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
