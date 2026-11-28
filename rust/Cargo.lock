@@ -1874,6 +1874,8 @@ dependencies = [
  "dsh-cordis",
  "dsh-core",
  "dsh-core-agent-default-model",
+ "dsh-credentials-authorization",
+ "dsh-credentials-credentials",
  "dsh-host",
  "dsh-host-webserver",
  "dsh-interaction-permission-presets",
