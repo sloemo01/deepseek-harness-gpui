@@ -5,18 +5,24 @@
 //! composition layer while this file reproduces the source page's render tree,
 //! hit behavior, copy resolution, and geometry.
 
-use std::{collections::HashMap, rc::Rc};
+use std::{
+    cell::Cell,
+    collections::HashMap,
+    rc::Rc,
+    sync::OnceLock,
+    time::{Duration, Instant},
+};
 
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale,
     composer::ComposerInput,
     div,
     gpui::{
-        AnyElement, App, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Window, deferred,
-        prelude::*, rgba,
+        self, Animation, AnimationExt, AnyElement, App, Div, ElementId, Entity, FontWeight, Hsla,
+        SharedString, Window, canvas, deferred, point, prelude::*, rgba,
     },
     icon,
-    metrics::radius,
+    metrics::{motion, radius},
     px,
 };
 
@@ -133,21 +139,160 @@ fn resolve_text(text: &LocalizedText, locale: Locale) -> String {
 
 fn color_for_dot(state: page_model::DotState, p: dsh_ui_prelude::Palette) -> Hsla {
     match state {
-        page_model::DotState::Idle => p.alias_label_tertiary.into(),
-        page_model::DotState::Ongoing => p.alias_state_business_primary.into(),
+        page_model::DotState::Idle => p.alias_state_idle_primary.into(),
+        page_model::DotState::Ongoing => p.alias_label_tertiary.into(),
         page_model::DotState::Done => p.alias_state_success_primary.into(),
         page_model::DotState::Error => p.alias_state_error_primary.into(),
     }
 }
 
-fn state_dot(state: page_model::DotState, cx: &App) -> AnyElement {
-    let p = cx.theme().palette;
-    div()
+fn spinner_epoch() -> Instant {
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    *EPOCH.get_or_init(Instant::now)
+}
+
+fn circle_point(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    radius: f32,
+    degrees: f32,
+) -> gpui::Point<gpui::Pixels> {
+    let radians = degrees.to_radians();
+    point(
+        bounds.origin.x + bounds.size.width / 2.0 + px(radius * radians.cos()),
+        bounds.origin.y + bounds.size.height / 2.0 + px(radius * radians.sin()),
+    )
+}
+
+fn paint_state_spinner(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    progress: f32,
+    color: Hsla,
+    window: &mut Window,
+) {
+    let width: f32 = bounds.size.width.into();
+    let scale = width / 24.0;
+    let radius = 9.5 * scale;
+    let stroke = 2.0 * scale;
+    let point_at = |degrees| circle_point(bounds, radius, degrees);
+    let track_color = Hsla {
+        a: color.a * 0.25,
+        ..color
+    };
+    let mut track = gpui::PathBuilder::stroke(px(stroke));
+    track.move_to(point_at(0.0));
+    track.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        true,
+        true,
+        point_at(180.0),
+    );
+    track.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        true,
+        true,
+        point_at(360.0),
+    );
+    if let Ok(path) = track.build() {
+        window.paint_path(path, track_color);
+    }
+
+    let circumference = 2.0 * std::f32::consts::PI * 9.5;
+    let eased = if progress < 0.5 {
+        motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), progress * 2.0)
+    } else {
+        1.0 - motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), (progress - 0.5) * 2.0)
+    };
+    let dash_units = 12.0 + 12.0 * eased;
+    let arc_degrees = dash_units / circumference * 360.0;
+    let center_degrees = progress * 360.0 + 6.0 / circumference * 360.0;
+    let start = center_degrees - arc_degrees / 2.0;
+    let end = start + arc_degrees.min(359.999);
+    let mut arc = gpui::PathBuilder::stroke(px(stroke));
+    arc.move_to(point_at(start));
+    arc.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        arc_degrees > 180.0,
+        true,
+        point_at(end),
+    );
+    if let Ok(path) = arc.build() {
+        window.paint_path(path, color);
+    }
+    // Round line caps; GPUI's stroke builder does not expose cap style.
+    for degrees in [start, end] {
+        let center = point_at(degrees);
+        let cap_radius = stroke / 2.0;
+        let mut cap = gpui::PathBuilder::fill();
+        cap.move_to(point(center.x + px(cap_radius), center.y));
+        cap.arc_to(
+            point(px(cap_radius), px(cap_radius)),
+            px(0.0),
+            true,
+            true,
+            point(center.x - px(cap_radius), center.y),
+        );
+        cap.arc_to(
+            point(px(cap_radius), px(cap_radius)),
+            px(0.0),
+            true,
+            true,
+            point(center.x + px(cap_radius), center.y),
+        );
+        if let Ok(path) = cap.build() {
+            window.paint_path(path, color);
+        }
+    }
+}
+
+fn state_dot_sized(
+    state: page_model::DotState,
+    size: Option<f32>,
+    id: impl Into<ElementId>,
+    cx: &App,
+) -> AnyElement {
+    let edge = size.unwrap_or(if state == page_model::DotState::Ongoing {
+        14.0
+    } else {
+        10.0
+    });
+    let color = color_for_dot(state, cx.theme().palette);
+    if state == page_model::DotState::Ongoing {
+        let progress = Rc::new(Cell::new(0.0_f32));
+        let paint_progress = progress.clone();
+        return canvas(
+            |_, _, _| (),
+            move |bounds, (), window, _| {
+                paint_state_spinner(bounds, paint_progress.get(), color, window);
+            },
+        )
+        .size(px(edge))
         .flex_none()
-        .size(px(8.0))
-        .rounded_full()
-        .bg(color_for_dot(state, p))
+        .with_animation(
+            id.into(),
+            Animation::new(Duration::from_millis(1500)).repeat(),
+            move |element, _delta| {
+                let elapsed = spinner_epoch().elapsed().as_secs_f32() % 1.5;
+                progress.set(elapsed / 1.5);
+                element
+            },
+        )
+        .into_any_element();
+    }
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(edge))
+        .child(div().size(px(edge * 0.6)).rounded_full().bg(color))
         .into_any_element()
+}
+
+fn state_dot(state: page_model::DotState, id: impl Into<ElementId>, cx: &App) -> AnyElement {
+    state_dot_sized(state, None, id, cx)
 }
 
 pub(crate) fn text(
@@ -236,6 +381,8 @@ fn button_element(
     size: ButtonSize,
     tone: ButtonTone,
     enabled: bool,
+    square_right: bool,
+    square_left: bool,
     gesture: PageGesture,
     dispatch: Dispatch,
     cx: &App,
@@ -291,6 +438,12 @@ fn button_element(
         .text_color(foreground)
         .whitespace_nowrap()
         .child(content);
+    if square_right {
+        base = base.rounded_tr(px(0.0)).rounded_br(px(0.0));
+    }
+    if square_left {
+        base = base.rounded_tl(px(0.0)).rounded_bl(px(0.0));
+    }
     if let Some(fill) = fill {
         base = base.bg(fill);
     }
@@ -320,7 +473,7 @@ fn button_sized(
     cx: &App,
 ) -> AnyElement {
     button_element(
-        id, label, primary, size, tone, enabled, gesture, dispatch, cx,
+        id, label, primary, size, tone, enabled, false, false, gesture, dispatch, cx,
     )
 }
 
@@ -359,6 +512,8 @@ fn icon_text_button(
         size,
         tone,
         enabled,
+        false,
+        false,
         gesture,
         dispatch,
         cx,
@@ -543,7 +698,14 @@ fn enable_switch(
                 .justify_center()
                 .size(px(style::cards::PROGRESS))
                 .when(busy, |el| {
-                    el.child(state_dot(page_model::DotState::Ongoing, cx))
+                    el.child(state_dot(
+                        page_model::DotState::Ongoing,
+                        ElementId::Name(SharedString::from(format!(
+                            "package-progress-{}",
+                            pkg.name
+                        ))),
+                        cx,
+                    ))
                 }),
         )
         .child(switch(
@@ -937,7 +1099,14 @@ fn row_view(
                 .flex_none()
                 .items_center()
                 .gap(px(6.0))
-                .child(state_dot(row_dot_state(row), cx))
+                .child(state_dot(
+                    row_dot_state(row),
+                    ElementId::Name(SharedString::from(format!(
+                        "row-state-{}",
+                        row.declared.row_id
+                    ))),
+                    cx,
+                ))
                 .child(text(
                     tr0(locale, row_state_key(row)),
                     style::detail::ROW_STATE_FONT,
@@ -1635,6 +1804,185 @@ fn skeleton(_locale: Locale, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+fn add_existing_menu_item(
+    locale: Locale,
+    enabled: bool,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let row = div()
+        .flex()
+        .items_center()
+        .gap(px(style::add_menu::ITEM_GAP))
+        .h(px(style::add_menu::ITEM_HEIGHT))
+        .px(px(style::add_menu::ITEM_PAD_X))
+        .py(px(style::add_menu::ITEM_PAD_Y))
+        .rounded(px(radius::MD))
+        .text_size(px(13.0))
+        .line_height(px(20.0))
+        .text_color(p.alias_label_primary)
+        .when(enabled, |el| {
+            el.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+        })
+        .child(
+            div()
+                .flex_none()
+                .size(px(14.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("download-outline").size(14.0).color(p.alias_menu_icon)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .gap(px(style::add_menu::TEXT_GAP))
+                .child(tr0(locale, "installExisting"))
+                .child(
+                    div()
+                        .max_h(px(style::add_menu::DESCRIPTION_MAX_HEIGHT))
+                        .overflow_hidden()
+                        .line_clamp(2)
+                        .text_size(px(style::add_menu::DESCRIPTION_FONT))
+                        .line_height(px(style::add_menu::DESCRIPTION_LINE))
+                        .text_color(p.alias_label_secondary)
+                        .child(tr0(locale, "installExistingDescription")),
+                ),
+        );
+    clickable(
+        row,
+        ElementId::Name("plugin-add-install-existing".into()),
+        enabled,
+        PageGesture::Manager(ManagerAction::OpenInstall),
+        dispatch,
+        cx,
+    )
+    .into_any_element()
+}
+
+fn add_plugin_menu(
+    input: &PageInput<'_>,
+    enabled: bool,
+    slots: Vec<AnyElement>,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    let locale = input.locale;
+    let p = cx.theme().palette;
+    let foreground = p.alias_label_primary_foreground;
+    let primary = button_element(
+        ElementId::Name("plugin-add".into()),
+        icon_button_content("plus-outline", tr0(locale, "addPlugin"), foreground),
+        true,
+        ButtonSize::Add,
+        ButtonTone::Normal,
+        enabled,
+        true,
+        false,
+        PageGesture::Manager(ManagerAction::OpenInstall),
+        dispatch.clone(),
+        cx,
+    );
+    let separator: Hsla = foreground.into();
+    let more = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .w(px(style::add_menu::MORE_WIDTH))
+        .h(px(style::add_menu::BUTTON_HEIGHT))
+        .rounded(px(radius::MD))
+        .rounded_tl(px(0.0))
+        .rounded_bl(px(0.0))
+        .border_l(px(0.5))
+        .border_color(separator.opacity(0.3))
+        .bg(p.alias_button_primary_fill)
+        .text_color(foreground)
+        .when(enabled, |el| {
+            el.hover(move |style| style.bg(p.alias_button_primary_hover))
+        })
+        .child(icon("chevron-down-outline").size(12.0).color(foreground));
+    let more = clickable(
+        more,
+        ElementId::Name("plugin-add-more".into()),
+        enabled,
+        PageGesture::Manager(ManagerAction::ToggleAddMenu),
+        dispatch.clone(),
+        cx,
+    );
+    let more = if enabled {
+        more.into_any_element()
+    } else {
+        more.opacity(0.4).into_any_element()
+    };
+    let open = input.snapshot.add_menu_open;
+    let key_dispatch = dispatch.clone();
+    let mut group = div()
+        .id("plugin-add-group")
+        .relative()
+        .flex()
+        .flex_none()
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(primary)
+        .child(more)
+        .on_key_down(move |event, window, cx| {
+            if event.keystroke.key == "arrowdown" && !open && enabled {
+                window.prevent_default();
+                cx.stop_propagation();
+                emit(
+                    &key_dispatch,
+                    PageGesture::Manager(ManagerAction::ToggleAddMenu),
+                    window,
+                    cx,
+                );
+            } else if event.keystroke.key == "escape" && open {
+                window.prevent_default();
+                cx.stop_propagation();
+                emit(
+                    &key_dispatch,
+                    PageGesture::Manager(ManagerAction::CloseAddMenu),
+                    window,
+                    cx,
+                );
+            }
+        });
+    if open {
+        let max_width = (input.viewport_width - style::add_menu::VIEWPORT_MARGIN).max(0.0);
+        group = group.child(
+            deferred(
+                div()
+                    .absolute()
+                    .right_0()
+                    .top_full()
+                    .mt(px(4.0))
+                    .w(px(style::add_menu::WIDTH))
+                    .max_w(px(max_width))
+                    .p(px(4.0))
+                    .rounded(px(radius::MD))
+                    .border(px(0.5))
+                    .border_color(p.alias_border_l1)
+                    .bg(p.alias_bg_layer_1)
+                    .shadow_lg()
+                    .flex()
+                    .flex_col()
+                    .child(add_existing_menu_item(
+                        locale,
+                        enabled,
+                        dispatch.clone(),
+                        cx,
+                    ))
+                    .children(slots),
+            )
+            .with_priority(100)
+            .into_any_element(),
+        );
+    }
+    group.into_any_element()
+}
+
 fn page_header(
     input: &PageInput<'_>,
     loaded: bool,
@@ -1674,31 +2022,50 @@ fn page_header(
             },
         ));
     }
-    toolbar = toolbar.child(icon_text_button(
+    let refresh_content = if refreshing {
+        state_dot_sized(
+            page_model::DotState::Ongoing,
+            Some(13.0),
+            ElementId::Name("plugin-refresh-spinner".into()),
+            cx,
+        )
+    } else {
+        icon_button_content(
+            "refresh-outline",
+            tr0(locale, "refresh"),
+            p.alias_label_primary,
+        )
+        .into_any_element()
+    };
+    toolbar = toolbar.child(button_element(
         ElementId::Name("plugin-refresh".into()),
-        "refresh-outline",
-        tr0(locale, "refresh"),
+        refresh_content,
         false,
         ButtonSize::Add,
         ButtonTone::Normal,
         loaded && !refreshing,
+        false,
+        false,
         PageGesture::Manager(ManagerAction::Refresh),
         dispatch.clone(),
         cx,
     ));
-    toolbar = toolbar.child(icon_text_button(
-        ElementId::Name("plugin-add".into()),
-        "plus-outline",
-        add_label,
-        true,
-        ButtonSize::Add,
-        ButtonTone::Normal,
-        loaded,
-        PageGesture::Manager(ManagerAction::OpenInstall),
-        dispatch.clone(),
-        cx,
-    ));
-    toolbar = toolbar.child(div().flex().children(slots));
+    if has_install_task {
+        toolbar = toolbar.child(icon_text_button(
+            ElementId::Name("plugin-add".into()),
+            "plus-outline",
+            add_label,
+            true,
+            ButtonSize::Add,
+            ButtonTone::Normal,
+            loaded,
+            PageGesture::Manager(ManagerAction::OpenInstall),
+            dispatch.clone(),
+            cx,
+        ));
+    } else {
+        toolbar = toolbar.child(add_plugin_menu(input, loaded, slots, dispatch.clone(), cx));
+    }
 
     div()
         .flex()
@@ -1999,7 +2366,11 @@ pub fn render_plugin_manager_page(
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .child(state_dot(page_model::DotState::Idle, cx))
+                    .child(state_dot(
+                        page_model::DotState::Idle,
+                        ElementId::Name("plugin-unavailable-dot".into()),
+                        cx,
+                    ))
                     .child(text(
                         tr0(input.locale, "unavailable"),
                         13.0,
@@ -2021,7 +2392,11 @@ pub fn render_plugin_manager_page(
                         .flex()
                         .items_center()
                         .gap(px(6.0))
-                        .child(state_dot(page_model::DotState::Error, cx))
+                        .child(state_dot(
+                            page_model::DotState::Error,
+                            ElementId::Name("plugin-error-dot".into()),
+                            cx,
+                        ))
                         .child(text(
                             tr0(
                                 input.locale,
@@ -2339,6 +2714,7 @@ pub fn render_plugin_manager_page(
     }
 
     let mut root = div()
+        .id("plugin-manager-root")
         .flex()
         .flex_col()
         .items_center()
@@ -2347,6 +2723,18 @@ pub fn render_plugin_manager_page(
         .px(px(style::page_inline_inset(input.viewport_width)))
         .text_color(p.alias_label_primary)
         .child(body);
+
+    if snapshot.add_menu_open {
+        let close_dispatch = dispatch.clone();
+        root = root.on_click(move |_, window, cx| {
+            emit(
+                &close_dispatch,
+                PageGesture::Manager(ManagerAction::CloseAddMenu),
+                window,
+                cx,
+            );
+        });
+    }
 
     if snapshot.install.open {
         root = root.child(super::install_view::install_dialog(
