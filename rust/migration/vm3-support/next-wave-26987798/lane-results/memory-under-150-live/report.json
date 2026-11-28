@@ -1,0 +1,135 @@
+{
+  "lane": "memory-under-150-live",
+  "status": "complete-with-post-patch-runtime-rss-blocked",
+  "branch": "vm3rem20/memory-under-150-live",
+  "head": "c9c75d2290e886cc3674944ebdcff5b99f819c6c",
+  "baseline": "a5143da926563b02f332975611f800f330b06f11",
+  "central": "26987798cfd074d9a404fc595e99fcf5d529a204",
+  "pushed": false,
+  "commits": [
+    "cfee6c6c3c7cc2efc2690ff4066b64435fb1a380 Bound node bridge worker memory: idle reaping and capped activation logs",
+    "4fafd4fd75aad95a9ec3eef0fa097c023955f086 Harden cordis worker memory residency",
+    "469f12f40c8607b8d3b2d7c612e01f888ff23cb4 Harden gateway and JS bridge memory retention",
+    "e3a0d5402aa44ee7dd277b084a0e24f56a3a543f Harden session and host memory lifecycles",
+    "c9c75d2290e886cc3674944ebdcff5b99f819c6c Avoid whole-log copies in live session folding"
+  ],
+  "productionChanges": [
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "summary": "Restored idle worker reaping, live-activation protection, per-activation log caps, global activation-log budget, and native first-party eval integration. Key lines: idle timeout line 33; global caps lines 808-824; tests lines 1206-1352."
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/native_eval.rs",
+      "summary": "Native total evaluator for exact first-party deployment expressions; all unrecognized expressions still fall through to the JavaScript worker."
+    },
+    {
+      "path": "rust/crates/api/gateway/src/units/u001/host_events.rs",
+      "summary": "Bounded remote-event queues and pending waterfalls, immutable Arc fanout, overload close/rejection. Caps at lines 156-162; queue overload at 216-217; pending overload at 792-793."
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/control.rs",
+      "summary": "Control stream registrations unregister on drop; oracle-compatible unbounded queue semantics are retained. Drop at line 44 and SessionControlStream at line 55."
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+      "summary": "ListenerBuffer Drop disposes exactly once. Drop implementation begins at line 306."
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/manager.rs",
+      "summary": "Projection subscriptions/stores/loads/cancel tokens are drained on dispose, session removal unsubscribes, and projection listeners no longer strongly capture stores. Dispose line 361; removal line 812."
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "summary": "Projection replay no longer deep-clones the complete session log for every catchup event. event_at lines 560-566 reads at most one event; snapshot_events lines 568-580 reads only the requested window."
+    },
+    {
+      "path": "rust/crates/core/session/src/units/u023b/surface.rs",
+      "summary": "Removed read_log whole-vector cloning. validate_next lines 988-1014, prepare_batch lines 1017-1028, system_nodes lines 1127-1151, and process_delta lines 1155-1195 borrow the contiguous log under a read guard and use events.get(index)."
+    },
+    {
+      "path": "rust/crates/host/src/supervisor.rs",
+      "summary": "HostProcess Drop sends Kill when no exit was observed, complementing existing kill_on_drop/process-group/reaping behavior. Existing setup lines 201-203; Drop lines 468+; regression test line 1143."
+    },
+    {
+      "path": "rust/crates/experimental/timeline/Cargo.toml",
+      "summary": "UI dependencies are feature-gated so backend session projection can use timeline without pulling UI/client-store dependency graphs."
+    },
+    {
+      "path": "rust/crates/session/session-projection/Cargo.toml",
+      "summary": "Uses dsh-experimental-timeline with default-features=false."
+    }
+  ],
+  "validation": {
+    "lane": "memory-under-150-live",
+    "branch": "vm3rem20/memory-under-150-live",
+    "head": "c9c75d2290e886cc3674944ebdcff5b99f819c6c",
+    "baseline": "a5143da926563b02f332975611f800f330b06f11",
+    "central": "26987798cfd074d9a404fc595e99fcf5d529a204",
+    "commands": [
+      {
+        "command": "python3 mechanical one-line !!js scan vs rust/crates/cordis/src/js_bridge/native_eval.rs",
+        "cwd": "/Users/devin/dsh20-lane-memory-under-150-live",
+        "result": "pass",
+        "output": "33 occurrences / 25 unique expressions; 25 recognized; missing=[]",
+        "evidence": "static-expression-coverage.json"
+      },
+      {
+        "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-target cargo test -p dsh-cordis js_bridge --lib -q",
+        "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+        "result": "pass",
+        "output": "18 passed; 0 failed; includes first_party_eval_fast_path_does_not_spawn_node_worker, first_party_fast_path_matches_node_worker_oracle, eval_only_worker_is_reaped_when_idle_and_respawns_transparently, live_activation_protects_worker_from_idle_reap_until_disposed, activation_log_retention_is_bounded_for_chatty_plugins, activation_log_retention_has_global_budget_across_live_plugins"
+      },
+      {
+        "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-target cargo test -p dsh-api-gateway host_events --lib -q",
+        "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+        "result": "pass",
+        "output": "4 passed; 0 failed; broadcast Arc sharing, per-client count/byte overload close, pending waterfall overload rejection"
+      },
+      {
+        "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-core cargo test -p dsh-core-session surface --lib -q",
+        "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+        "result": "pass",
+        "output": "13 passed; 0 failed; 23 filtered out; finished in 0.00s"
+      },
+      {
+        "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-session cargo test -p dsh-api-session-controller --lib -q",
+        "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+        "result": "pass",
+        "output": "56 passed; 0 failed; includes control-stream/listener drop and projection lifecycle regression tests plus the modified LiveSessionProjectionView compile"
+      },
+      {
+        "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-host cargo test -p dsh-host dropping_host_process_kills_unstopped_child --lib -q",
+        "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+        "result": "pass",
+        "output": "1 passed; 0 failed; 25 filtered out"
+      },
+      {
+        "command": "rustfmt --edition 2024 on all changed Rust source files in this lane",
+        "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+        "result": "pass"
+      },
+      {
+        "command": "git diff --check",
+        "cwd": "/Users/devin/dsh20-lane-memory-under-150-live",
+        "result": "pass"
+      }
+    ],
+    "cleanup": {
+      "/tmp/dsh20-memory-check": "deleted after the first disk-pressure failure",
+      "/tmp/dsh20-memory-core": "386 MiB during test; deleted immediately after passing test",
+      "/tmp/dsh20-memory-session": "594 MiB during test; deleted immediately after passing test",
+      "/tmp/dsh20-memory-host": "374 MiB during test; deleted immediately after passing test",
+      "finalTmpFree": "about 1.9 GiB free after cleanup"
+    },
+    "warnings": "Dependency builds emitted pre-existing warnings in llm runtime.rs and u085a/mod.rs; no new warnings were attributed to edited files."
+  },
+  "memoryEvidence": "memory-bounds-and-rss-evidence.json",
+  "defects": [
+    "Post-patch whole-app RSS before/after was not measured: no existing dsh or dsh-gpui binary was present on the VM, and broad builds were explicitly prohibited/unsafe because shared disk repeatedly fell near zero during targeted checks.",
+    "The user-provided integrated candidate was already 166.4 MiB base before this lane, so these backend/session retention fixes are not proven sufficient to reach <150 MiB base; they primarily remove transient Node/V8 residency, unbounded growth, duplicate folding copies, and lifecycle leaks.",
+    "Static composition remains a major residual: the single dsh host binary still includes web/client/UI dependency graphs through central/vm4-owned composition roots. See dependency-composition.txt.",
+    "Session-control in-process streams remain intentionally oracle-unbounded.",
+    "Projection contexts and other LiveSession::events() consumers can still clone large event vectors; only the hottest surface/projection paths were narrowed.",
+    "Long interactive light-use and multi-hour idle growth remain unmeasured; UI transcript/image/font/GPUI asset retention is outside this lane by instruction."
+  ]
+}

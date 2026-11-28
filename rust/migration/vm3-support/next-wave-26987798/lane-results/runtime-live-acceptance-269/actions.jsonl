@@ -1,0 +1,63 @@
+{"action": "seed_settings", "source": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/runtime-live-acceptance-269/seed-settings.json", "t": 1795898174.8269482, "target": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/runtime-live-acceptance-269/isolated-home/profiles/desktop/desktop-backend/settings.json"}
+{"action": "launch", "binary": "/tmp/dsh20-rta269-target/debug/dsh-gpui", "pid": 83144, "t": 1795898174.8305469}
+{"action": "screenshot", "bytes": 1409761, "file": "01-initial-connecting.png", "sha256": "d47e90bf0615538bbae5e964fa03539ccfdbdbfcf244c6e42a94762d2c9f4f1d", "t": 1795898176.4449852}
+{"action": "screenshot", "bytes": 1409831, "file": "02-connected-hero.png", "sha256": "129058b3a70b29b52bd6ac0b2ea5f8d6b2135c1780d8d985c2301a6aca5e9fa8", "t": 1795898178.834819}
+{"action": "memory", "label": "base", "processes": [[83144, "/tmp/dsh20-rta26", 108960], [83146, "/tmp/dsh20-rta26", 62464]], "t": 1795898179.559534, "total_rss_kib": 171424}
+{"action": "backend_ready", "exit": null, "ready": true, "t": 1795898179.559603}
+{"action": "click", "name": "composer-input", "rx": 0.47, "ry": 0.5, "t": 1795898188.338839, "x": 762, "y": 600}
+{"action": "type", "chars": 69, "t": 1795898188.636291, "text": "Count from 1 to 200 with one number per line and no extra commentary."}
+{"action": "key", "code": 36, "mods": [], "t": 1795898188.7812622}
+{"action": "screenshot", "bytes": 1410201, "file": "03-running-stop-visible.png", "sha256": "01648d3699a18f20241dd669ee8033815801b090423a9dc5eba62b1449ca575c", "t": 1795898189.9611242}
+{"action": "screenshot_region", "bytes": 5427, "file": "zoom-03-composer-button.png", "rh": 0.23, "rw": 0.4, "rx": 0.58, "ry": 0.76, "sha256": "73469fb2dd09ec15609df8cce45ae9cecf72c3e9c95408427415aa212fc29012", "t": 1795898190.287479}
+{"action": "screenshot_region", "bytes": 12612, "file": "zoom-03-top-edge.png", "rh": 0.085, "rw": 0.72, "rx": 0.25, "ry": 0.0, "sha256": "66eded3847908fbcbdb6226933d65ec0876f7568784fe516dd55465d49b48758", "t": 1795898190.602077}
+{"action": "screenshot", "bytes": 1410270, "file": "04-running-streaming-second-view.png", "sha256": "2e2f2d85654df1511503004e6ffac8a246f9b35eb04a059858c1b187c79ae450", "t": 1795898191.989799}
+{"action": "screenshot_region", "bytes": 5427, "file": "zoom-04-composer-button.png", "rh": 0.23, "rw": 0.4, "rx": 0.58, "ry": 0.76, "sha256": "73469fb2dd09ec15609df8cce45ae9cecf72c3e9c95408427415aa212fc29012", "t": 1795898192.3148422}
+{"action": "screenshot", "bytes": 1410201, "file": "04b-running-streaming-third-view.png", "sha256": "01648d3699a18f20241dd669ee8033815801b090423a9dc5eba62b1449ca575c", "t": 1795898193.7470899}
+{"action": "screenshot_region", "bytes": 5427, "file": "zoom-04b-composer-button.png", "rh": 0.23, "rw": 0.4, "rx": 0.58, "ry": 0.76, "sha256": "73469fb2dd09ec15609df8cce45ae9cecf72c3e9c95408427415aa212fc29012", "t": 1795898194.529751}
+{"action": "key", "code": 53, "mods": [], "t": 1795898194.530071}
+{"action": "key", "code": 53, "mods": [], "t": 1795898194.818979}
+{"action": "screenshot", "bytes": 1410270, "file": "05-after-double-escape-800ms.png", "sha256": "2e2f2d85654df1511503004e6ffac8a246f9b35eb04a059858c1b187c79ae450", "t": 1795898195.980313}
+{"action": "screenshot_region", "bytes": 5427, "file": "zoom-05-composer-button.png", "rh": 0.23, "rw": 0.4, "rx": 0.58, "ry": 0.76, "sha256": "73469fb2dd09ec15609df8cce45ae9cecf72c3e9c95408427415aa212fc29012", "t": 1795898196.714787}
+{"action": "screenshot", "bytes": 1410270, "file": "06-after-double-escape-3s.png", "sha256": "2e2f2d85654df1511503004e6ffac8a246f9b35eb04a059858c1b187c79ae450", "t": 1795898199.105879}
+{"action": "screenshot_region", "bytes": 5427, "file": "zoom-06-composer-button.png", "rh": 0.23, "rw": 0.4, "rx": 0.58, "ry": 0.76, "sha256": "73469fb2dd09ec15609df8cce45ae9cecf72c3e9c95408427415aa212fc29012", "t": 1795898199.884788}
+{"action": "memory", "label": "after-first-turn", "processes": [[83144, "/tmp/dsh20-rta26", 120704], [83146, "/tmp/dsh20-rta26", 62448]], "t": 1795898199.947444, "total_rss_kib": 183152}
+{"action": "screenshot", "bytes": 1410201, "file": "manual-03a-after-send-click.png", "sha256": "01648d3699a18f20241dd669ee8033815801b090423a9dc5eba62b1449ca575c", "t": 1795898217.2087822}
+{"action": "screenshot_region", "bytes": 5427, "file": "zoom-manual-03a-composer.png", "rh": 0.23, "rw": 0.4, "rx": 0.58, "ry": 0.76, "sha256": "73469fb2dd09ec15609df8cce45ae9cecf72c3e9c95408427415aa212fc29012", "t": 1795898217.994784}
+{"action": "screenshot", "bytes": 1410134, "file": "manual-03b-after-send-click.png", "sha256": "f8a0c813f2c2cdb4ffb693bf9d9aa15a78b8454069c1e34d26a65db22b21c6cf", "t": 1795898241.175058}
+{"action": "screenshot_region", "bytes": 5427, "file": "zoom-manual-03b-composer.png", "rh": 0.23, "rw": 0.4, "rx": 0.58, "ry": 0.76, "sha256": "73469fb2dd09ec15609df8cce45ae9cecf72c3e9c95408427415aa212fc29012", "t": 1795898246.739657}
+{"action": "screenshot", "bytes": 1410134, "file": "test-more-click.png", "sha256": "f8a0c813f2c2cdb4ffb693bf9d9aa15a78b8454069c1e34d26a65db22b21c6cf", "t": 1795898272.1213791}
+{"action": "screenshot", "bytes": 1410231, "file": "test-click-bottom-more.png", "sha256": "6653108566a4e9881165f6cc6e4c82adbf9aaab390183370da2d0b58af20bad5", "t": 1795898284.219388}
+{"action": "screenshot", "bytes": 1414794, "file": "test-click-sidebar-more.png", "sha256": "31e7817a4af20d4da306de014dd3718f1254215a7bfb8b9d0673500567182150", "t": 1795898285.049858}
+{"action": "screenshot", "bytes": 1410262, "file": "test-click-send-direct.png", "sha256": "df9ba398fdaba85ab39c18bf8008676438154a23f2a5f96bd7655ae84fabf7d8", "t": 1795898285.848141}
+{"action": "screenshot", "bytes": 1410231, "file": "test-keytext-return.png", "sha256": "6653108566a4e9881165f6cc6e4c82adbf9aaab390183370da2d0b58af20bad5", "t": 1795898323.489197}
+{"action": "key", "code": 76, "mods": [], "t": 1795898381.4025118}
+{"action": "screenshot", "bytes": 1410191, "file": "test-keypad-enter.png", "sha256": "424211d7781997cbbf3177d699a6ca64de7606958df0e7a64440b9c6311a9909", "t": 1795898383.373933}
+{"action": "manual_valid_turn_capture", "note": "cmd+n-created live session; initial blank hero did not submit", "t": 1795898826.5812109}
+{"action": "key", "code": 53, "mods": [], "t": 1795898826.581334}
+{"action": "key", "code": 53, "mods": [], "t": 1795898826.847611}
+{"action": "screenshot", "bytes": 1432707, "file": "live-03-after-double-escape-800ms.png", "sha256": "41baab170c1630354454925bcf62e0a987ca4a3b34384f148a941df173eece16", "t": 1795898827.8930418}
+{"action": "screenshot", "bytes": 1432388, "file": "live-04-after-double-escape-3s.png", "sha256": "ebd21ea9f281eb9740e3fb5615702bb506d98f5b769fd2d03c3b8c7c14cd4080", "t": 1795898830.2727349}
+{"action": "memory", "label": "after-first-turn", "processes": [[83144, "/tmp/dsh20-rta26", 127408], [83146, "/tmp/dsh20-rta26", 67328]], "t": 1795898830.3387551, "total_rss_kib": 194736}
+{"action": "type", "chars": 70, "t": 1795898857.445457, "text": "Count from 1 to 1000 with one number per line and no extra commentary."}
+{"action": "key", "code": 36, "mods": [], "t": 1795898857.550124}
+{"action": "screenshot", "bytes": 1437663, "file": "live-10-cancel-test-running.png", "sha256": "39db3df76e386a8928513f09a2ee781750a6e36a32714a7c7604ec1a43303956", "t": 1795898858.5864341}
+{"action": "key", "code": 53, "mods": [], "t": 1795898858.586693}
+{"action": "key", "code": 53, "mods": [], "t": 1795898858.8075168}
+{"action": "screenshot", "bytes": 1441062, "file": "live-11-cancel-test-after-escape-700ms.png", "sha256": "d6f166a077f0ecf638ad052812c788f41d1e9aad3e888fbff2ba828fa1de15bd", "t": 1795898859.757043}
+{"action": "screenshot", "bytes": 1427527, "file": "live-12-cancel-test-after-escape-3s.png", "sha256": "f35a1941edbc0531eb6d6fc402db24b0ba16fd13d04267a3820a54489cf48648", "t": 1795898861.9049711}
+{"action": "memory", "label": "after-cancel-test", "processes": [[83144, "/tmp/dsh20-rta26", 128624], [83146, "/tmp/dsh20-rta26", 67520]], "t": 1795898861.9623811, "total_rss_kib": 196144}
+{"action": "screenshot", "bytes": 1410664, "file": "live-13-after-stop-button-click.png", "sha256": "47f90101940a060801076b80a47cfe24f9f55cac20f76f5621e963b612ff8bce", "t": 1795898965.518326}
+{"action": "screenshot", "bytes": 1410720, "file": "live-20-completed-stats-visible.png", "sha256": "145c4778d39c01e4b0ca56210fea624366852ef06f143120b07944f1b1d8fde8", "t": 1795898987.6217449}
+{"action": "click", "name": "turn-usage-pill", "rx": 0.45, "ry": 0.8, "t": 1795898988.2382138, "x": 736, "y": 846}
+{"action": "screenshot", "bytes": 1410802, "file": "live-21-turn-usage-panel.png", "sha256": "3d29a6b90a6dfb06f33318bd0d870e9a9dde09e8db2927e37c3fa3cd644cb1e4", "t": 1795898989.353051}
+{"action": "key", "code": 53, "mods": [], "t": 1795898989.3532171}
+{"action": "click", "name": "session-stats-pill", "rx": 0.47, "ry": 0.982, "t": 1795898989.943415, "x": 762, "y": 995}
+{"action": "screenshot", "bytes": 1410720, "file": "live-22-session-stats-panel.png", "sha256": "145c4778d39c01e4b0ca56210fea624366852ef06f143120b07944f1b1d8fde8", "t": 1795898991.053569}
+{"action": "key", "code": 53, "mods": [], "t": 1795898991.053731}
+{"action": "click", "name": "select-untitled-session", "t": 1795899012.163052, "x": 250, "y": 556}
+{"action": "screenshot", "bytes": 2052902, "file": "live-20-completed-stats-visible.png", "sha256": "edf26e9e49df9911315e1a9e0535034012776493eb5cce28d27106b75b5c87d0", "t": 1795899013.6828601}
+{"action": "click", "name": "workspace-search-icon", "rx": 0.16, "ry": 0.376, "t": 1795899152.407443, "x": 365, "y": 498}
+{"action": "screenshot", "bytes": 2052914, "file": "live-32-workspace-search.png", "sha256": "f2199d8e0ce63529273c7c5325be449b1c26d3a4ac7b54ce7fca80ab57eb5d66", "t": 1795899153.4901829}
+{"action": "key", "code": 53, "mods": [], "t": 1795899153.490324}
+{"action": "key", "code": 50, "mods": ["control down"], "t": 1795899153.934742}
+{"action": "screenshot", "bytes": 2052888, "file": "live-33-terminal-created.png", "sha256": "8e0e90d46c12bb20a655107edf2b11c7f9af93d510e97c07c4c24665bce68231", "t": 1795899156.306689}

@@ -1,0 +1,116 @@
+{
+  "measurementStatus": "post-patch whole-app runtime RSS not measured because no existing dsh/dsh-gpui binaries were present and broad builds were prohibited/unsafe on shared disk",
+  "integratedCandidateRuntimeFacts": {
+    "source": "user-provided wave20 integrated candidate measurement for a5143da92",
+    "baseMiB": 166.4,
+    "afterFirstTurnMiB": 184.7,
+    "finalMiB": 212.7,
+    "growthBaseToFirstTurnMiB": 18.3,
+    "growthFirstTurnToFinalMiB": 28.0,
+    "growthBaseToFinalMiB": 46.3,
+    "target": "<150 MiB base/light-use"
+  },
+  "processCompositionEvidence": {
+    "source": "prior live process-tree probe in this VM family; per-process samples near the integrated-candidate values but not exactly synchronized with the user-provided totals",
+    "base": {
+      "dshGpuiMiB": 107.7,
+      "dshDesktopHostMiB": 62.7,
+      "approximateTwoProcessTotalMiB": 170.4
+    },
+    "afterFirstTurn": {
+      "dshGpuiMiB": 122.6,
+      "dshDesktopHostMiB": 66.5,
+      "approximateTwoProcessTotalMiB": 189.1
+    },
+    "final": {
+      "dshGpuiMiB": 147.9,
+      "dshDesktopHostMiB": 69.9,
+      "approximateTwoProcessTotalMiB": 217.8
+    },
+    "interpretation": "both processes grow, but the GPUI shell owns the larger absolute share and most growth; host/backend growth is still material. Values are approximate because process-tree sampling and the integrated total were separate measurements."
+  },
+  "allocatorAndAddressSpaceEvidence": {
+    "source": "prior vmmap corroboration recorded in wave19 memory evidence",
+    "shellPhysicalFootprint": "47.8M while ps RSS shell sample was about 103.5 MiB",
+    "hostPhysicalFootprint": "23.6M while ps RSS host sample was about 58.3 MiB",
+    "note": "ps RSS includes shared library pages in each process; vmmap physical footprint is corroborating composition evidence, not the gate metric."
+  },
+  "retentionReductionsImplemented": [
+    {
+      "area": "cordis/node worker",
+      "files": [
+        "rust/crates/cordis/src/js_bridge/native_eval.rs",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs"
+      ],
+      "before": "first-party deployment expressions could start a Node/V8 worker; worker stayed resident indefinitely; activation logs were bounded only per activation or unbounded before the restored chain",
+      "after": "all 25 unique first-party expressions evaluate natively or as direct environment lookups; eval-only workers reap after idle timeout and respawn transparently; live activations are protected; per-activation logs are 256 entries/65,536 chars and global live activation logs are 1,024 entries/262,144 chars"
+    },
+    {
+      "area": "gateway remote events",
+      "files": [
+        "rust/crates/api/gateway/src/units/u001/host_events.rs"
+      ],
+      "before": "per-client event queues and pending waterfalls were unbounded and broadcast frames were deep-cloned per client",
+      "after": "per-client queues cap at 256 frames/about 1 MiB and close the generation on overload; fanout shares immutable Arc<Value>; pending waterfalls cap at 256/about 4 MiB with explicit gateway/event-overload rejection"
+    },
+    {
+      "area": "session listeners/control/projection lifetime",
+      "files": [
+        "rust/crates/api/session-controller/src/units/u002/control.rs",
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs",
+        "rust/crates/api/session-controller/src/units/u003/projections.rs"
+      ],
+      "before": "dropped streams/listeners and removed projections could retain senders/subscriptions/stores until unrelated traffic or process teardown",
+      "after": "stream registrations unregister on drop, listener buffers dispose exactly once on drop, projection subscriptions are drained/unsubscribed on dispose/removal, projection listeners look up stores weakly through manager state, and regression tests assert listener/strong counts return to baseline"
+    },
+    {
+      "area": "host child process lifecycle",
+      "files": [
+        "rust/crates/host/src/supervisor.rs"
+      ],
+      "before": "dropping a HostProcess without an explicit stop could leave the child unsignaled",
+      "after": "Drop sends Kill when no exit was observed; existing Unix process-group/kill-on-drop/reaping machinery remains, with regression test dropping_host_process_kills_unstopped_child"
+    },
+    {
+      "area": "session surface folding",
+      "files": [
+        "rust/crates/core/session/src/units/u023b/surface.rs"
+      ],
+      "before": "SurfaceManager::read_log deep-cloned the entire append-only log in validate_next/prepare_batch/system_nodes/process_delta; during streaming, every appended event could copy all preceding serde_json::Value payloads, producing O(n^2) allocation churn unlike the oracle shared immutable arrays",
+      "after": "the manager holds a read guard over the contiguous log window and borrows events for validation/folding; validate_next lines 988-1014, prepare_batch lines 1017+, system_nodes lines 1127+, process_delta lines 1155-1190 use events.get(index) without cloning the full vector"
+    },
+    {
+      "area": "session projection replay",
+      "files": [
+        "rust/crates/api/session-controller/src/units/u002/live.rs"
+      ],
+      "before": "LiveSessionProjectionView::event_at called session.events() and cloned the full log for one event; snapshot_events cloned the full log before slicing",
+      "after": "event_at reads at most one event through events_from(offset, 1) at lines 560-566; snapshot_events reads only the requested half-open window at lines 568-580"
+    },
+    {
+      "area": "backend dependency composition",
+      "files": [
+        "rust/crates/experimental/timeline/Cargo.toml",
+        "rust/crates/session/session-projection/Cargo.toml",
+        "rust/crates/experimental/timeline/src/units/mod.rs",
+        "rust/crates/experimental/timeline/src/units/u053b/mod.rs"
+      ],
+      "before": "session projection depended on timeline with default UI feature, pulling UI/client-store crates into backend-only use",
+      "after": "timeline UI dependencies are feature-gated and session-projection uses default-features=false"
+    }
+  ],
+  "remainingHotspots": [
+    "The single dsh binary still statically includes web/client/UI dependency graphs: cargo tree -p dsh -i dsh-ui-prelude shows paths through dsh-app-web, dsh-client-connection, dsh-boot-app-boot, dsh-client-modules, dsh-client-store, and client UI crates. This composition is explicitly vm4/central-owned and was not changed here.",
+    "Session-control in-process queues remain oracle-unbounded in u002/control.rs; TypeScript ControlQueue uses an unbounded Deque, so bounding them would be a semantic migration decision rather than mechanical parity.",
+    "Message-projection admission still constructs owned context vectors for projection events in surface.rs; eliminating that requires a projection-context API redesign, not a narrow retention fix.",
+    "Other LiveSession::events() callers can still deep-clone complete logs; broad API migration to borrowed/shared frames remains future work.",
+    "Image/font/GPUI asset caches and transcript UI retention are outside this non-UI lane by instruction."
+  ],
+  "evidenceFiles": [
+    "static-expression-coverage.json",
+    "dependency-composition.txt",
+    "validation-results.json",
+    "report.json"
+  ]
+}

@@ -1,0 +1,334 @@
+{
+  "generated_at": "2026-11-28T20:55:29.365016+00:00",
+  "workflow": "wfr-3d5715de01f8427d944ecb3c9ea1f50a",
+  "baseline": "a5143da926563b02f332975611f800f330b06f11",
+  "central_at_launch": "26987798c",
+  "integration_branch": "vm3rem20/wave20-integration-validation",
+  "integration_head": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "lanes": {
+    "central269-merge-validation": {
+      "lane": "central269-merge-validation",
+      "status": "pushed",
+      "branch": "vm3rem20/central269-merge-validation",
+      "head": "7477fd74f178df3bf0bd7d4997fbfb79365d15ce",
+      "validation": {
+        "cargo_check": {
+          "cwd": "/Users/devin/dsh20-lane-central269-merge-validation/rust",
+          "command": "cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+          "environment": {
+            "CARGO_TARGET_DIR": "/Volumes/dsh-central269-ram/target",
+            "CARGO_BUILD_JOBS": "2",
+            "CARGO_INCREMENTAL": "0",
+            "CARGO_PROFILE_DEV_DEBUG": "0",
+            "CARGO_PROFILE_CHECK_DEBUG": "0",
+            "RUSTFLAGS": "-C debuginfo=0"
+          },
+          "exit": 0,
+          "error_line_count": 0,
+          "warning_line_count": 233,
+          "final_lines": [
+            "    |            ^^^^^^^^^^^^^^^^^",
+            "",
+            "warning: `dsh-gpui` (bin \"dsh-gpui\") generated 70 warnings (run `cargo fix --bin \"dsh-gpui\" -p dsh-gpui` to apply 20 suggestions)",
+            "    Finished `dev` profile [unoptimized] target(s) in 4.55s",
+            "warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1",
+            "note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`"
+          ],
+          "log": "cargo-check.log",
+          "target_size_before_delete": "1.1G",
+          "temporary_target_deleted": true,
+          "ramdisk_detached": true,
+          "interrupted_or_failed_attempts": [
+            {
+              "log": "cargo-check-attempt1-disk-full.log",
+              "reason": "host disk filled while using /tmp target"
+            },
+            {
+              "log": "cargo-check-attempt2-interrupted-central-advanced.log",
+              "reason": "interrupted because central advanced from 26987798c to b22f89a87"
+            },
+            {
+              "log": "cargo-check-attempt3-ram-full-incremental.log",
+              "reason": "3GiB RAM target filled because incremental compilation and debuginfo were still enabled"
+            },
+            {
+              "log": "cargo-check-attempt4-inbox-borrow-error.log",
+              "reason": "E0308 in merged queued_message_ids; fixed in 7477fd74f before the passing run"
+            }
+          ]
+        },
+        "cargo_fmt": {
+          "command": "cargo fmt --all --check",
+          "exit": 0,
+          "log_bytes": 0
+        },
+        "git_diff_check": {
+          "command": "git diff --check",
+          "exit": 0
+        }
+      }
+    },
+    "composer-machine-conversion-components": {
+      "lane": "composer-machine-conversion-components",
+      "branch": "vm3rem20/composer-machine-conversion-components",
+      "validation": [
+        {
+          "command": "cargo test -p dsh-client-ui-commands -p dsh-client-ui-conversation --lib",
+          "cwd": "/Users/devin/dsh20-lane-composer-machine-conversion-components/rust",
+          "result": "exit 0",
+          "evidence": "combined invocation passed; visible conversation harness result: 170 passed, 0 failed"
+        },
+        {
+          "command": "cargo test -p dsh-client-ui-attachment -p dsh-client-ui-permission-presets -p dsh-client-ui-model-selection -p dsh-client-ui-plan -p dsh-client-ui-input-trigger --lib",
+          "cwd": "/Users/devin/dsh20-lane-composer-machine-conversion-components/rust",
+          "result": "exit 0",
+          "counts": {
+            "dsh-client-ui-attachment": 11,
+            "dsh-client-ui-input-trigger": 9,
+            "dsh-client-ui-model-selection": 4,
+            "dsh-client-ui-permission-presets": 2,
+            "dsh-client-ui-plan": 15
+          },
+          "failed": 0
+        },
+        {
+          "command": "git diff --check",
+          "result": "exit 0"
+        }
+      ]
+    },
+    "memory-under-150-live": {
+      "lane": "memory-under-150-live",
+      "status": "complete-with-post-patch-runtime-rss-blocked",
+      "branch": "vm3rem20/memory-under-150-live",
+      "head": "c9c75d2290e886cc3674944ebdcff5b99f819c6c",
+      "validation": {
+        "lane": "memory-under-150-live",
+        "branch": "vm3rem20/memory-under-150-live",
+        "head": "c9c75d2290e886cc3674944ebdcff5b99f819c6c",
+        "baseline": "a5143da926563b02f332975611f800f330b06f11",
+        "central": "26987798cfd074d9a404fc595e99fcf5d529a204",
+        "commands": [
+          {
+            "command": "python3 mechanical one-line !!js scan vs rust/crates/cordis/src/js_bridge/native_eval.rs",
+            "cwd": "/Users/devin/dsh20-lane-memory-under-150-live",
+            "result": "pass",
+            "output": "33 occurrences / 25 unique expressions; 25 recognized; missing=[]",
+            "evidence": "static-expression-coverage.json"
+          },
+          {
+            "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-target cargo test -p dsh-cordis js_bridge --lib -q",
+            "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+            "result": "pass",
+            "output": "18 passed; 0 failed; includes first_party_eval_fast_path_does_not_spawn_node_worker, first_party_fast_path_matches_node_worker_oracle, eval_only_worker_is_reaped_when_idle_and_respawns_transparently, live_activation_protects_worker_from_idle_reap_until_disposed, activation_log_retention_is_bounded_for_chatty_plugins, activation_log_retention_has_global_budget_across_live_plugins"
+          },
+          {
+            "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-target cargo test -p dsh-api-gateway host_events --lib -q",
+            "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+            "result": "pass",
+            "output": "4 passed; 0 failed; broadcast Arc sharing, per-client count/byte overload close, pending waterfall overload rejection"
+          },
+          {
+            "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-core cargo test -p dsh-core-session surface --lib -q",
+            "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+            "result": "pass",
+            "output": "13 passed; 0 failed; 23 filtered out; finished in 0.00s"
+          },
+          {
+            "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-session cargo test -p dsh-api-session-controller --lib -q",
+            "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+            "result": "pass",
+            "output": "56 passed; 0 failed; includes control-stream/listener drop and projection lifecycle regression tests plus the modified LiveSessionProjectionView compile"
+          },
+          {
+            "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-host cargo test -p dsh-host dropping_host_process_kills_unstopped_child --lib -q",
+            "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+            "result": "pass",
+            "output": "1 passed; 0 failed; 25 filtered out"
+          },
+          {
+            "command": "rustfmt --edition 2024 on all changed Rust source files in this lane",
+            "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+            "result": "pass"
+          },
+          {
+            "command": "git diff --check",
+            "cwd": "/Users/devin/dsh20-lane-memory-under-150-live",
+            "result": "pass"
+          }
+        ],
+        "cleanup": {
+          "/tmp/dsh20-memory-check": "deleted after the first disk-pressure failure",
+          "/tmp/dsh20-memory-core": "386 MiB during test; deleted immediately after passing test",
+          "/tmp/dsh20-memory-session": "594 MiB during test; deleted immediately after passing test",
+          "/tmp/dsh20-memory-host": "374 MiB during test; deleted immediately after passing test",
+          "finalTmpFree": "about 1.9 GiB free after cleanup"
+        },
+        "warnings": "Dependency builds emitted pre-existing warnings in llm runtime.rs and u085a/mod.rs; no new warnings were attributed to edited files."
+      },
+      "defects": [
+        "Post-patch whole-app RSS before/after was not measured: no existing dsh or dsh-gpui binary was present on the VM, and broad builds were explicitly prohibited/unsafe because shared disk repeatedly fell near zero during targeted checks.",
+        "The user-provided integrated candidate was already 166.4 MiB base before this lane, so these backend/session retention fixes are not proven sufficient to reach <150 MiB base; they primarily remove transient Node/V8 residency, unbounded growth, duplicate folding copies, and lifecycle leaks.",
+        "Static composition remains a major residual: the single dsh host binary still includes web/client/UI dependency graphs through central/vm4-owned composition roots. See dependency-composition.txt.",
+        "Session-control in-process streams remain intentionally oracle-unbounded.",
+        "Projection contexts and other LiveSession::events() consumers can still clone large event vectors; only the hottest surface/projection paths were narrowed.",
+        "Long interactive light-use and multi-hour idle growth remain unmeasured; UI transcript/image/font/GPUI asset retention is outside this lane by instruction."
+      ]
+    },
+    "native-shell-runtime-defects": {
+      "lane": "native-shell-runtime-defects",
+      "branch": "vm3rem20/native-shell-runtime-defects",
+      "head": "2237be703",
+      "validation": {
+        "cargo_check": "PASS: CARGO_TARGET_DIR=/tmp/dsh20-lane-target cargo check -p dsh-gpui finished dev profile clean (70 pre-existing warnings, zero errors) on final committed code; temp target deleted immediately after (disk freed, 4.8Gi free).",
+        "stop_sequence_unit_tests": "not run: cargo test would rebuild the workspace (shared disk critical, 0.7-4.8Gi free during session); stop_sequence.rs is byte-identical to baseline a5143da9 where its 3 unit tests passed, and cargo check type-checked it.",
+        "locale_key_static_assertion": "PASS: 'search.placeholder' present in all 8 locale tables (zh/en/ja/es/fr/de/ru/pt) in u162a/locales.rs.",
+        "live_acceptance": "not run in this lane: requires full app build (~5Gi target) which shared disk cannot bear alongside sibling lane targets; recommend integration-lane live re-acceptance of RTA79-001/002/006 after parent integration."
+      },
+      "defects": [
+        "RTA79-003 zero tool events: out of scope (vm4-owned host/tool composition), untouched.",
+        "RTA79-005 RSS memory: out of scope, untouched.",
+        "RTA79-007 residual: permissionPresets/catalog HTTP 404 is a host endpoint defect owned by settings-permission-endpoint-contract lane; shell surfacing verified correct.",
+        "Live acceptance of stop-button/double-escape/header-title not performed in-lane due to shared disk pressure; static derivation chain verified end-to-end (host event routing -> snapshot.running -> derive_input_bar -> oracle glyph render; escape -> StopSequence -> session/cancel-request -> session.cancel)."
+      ]
+    },
+    "runtime-live-acceptance-269": {
+      "lane": "runtime-live-acceptance-269",
+      "status": "blocked_by_product_defects",
+      "branch": "vm3rem20/runtime-live-acceptance-269",
+      "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+      "validation": "Built successfully in 3m48s using the single controlled low-debug target /tmp/dsh20-rta269-target (warnings only). Live NVIDIA candidate ran with model nvidia/nemotron-3-ultra-550b-a55b. Fresh evidence is in runtime-acceptance-matrix.json. PASS: exact filled-square Stop during active streaming; streaming/reasoning/auto-scroll; no stale first-prompt floating overlay; memory base/after-first measured. FAIL/BLOCKED: double-Escape cancellation failed; StatsPills/TurnUsagePanel, settings permission catalog, terminal lifecycle, and workspace localized search could not be completed because the GPUI shell repeatedly aborts with `must call prepaint before paint`. RSS MiB: base 167.406, after first 190.172, running cancel-test 191.547, final unavailable due crash. Tool/process rows remain not applicable because vm4 composition is absent and zero tool events occurred. Target cleanup verified: /tmp/dsh20-rta269-target no longer exists; /tmp free increased to 5.0Gi.",
+      "defects": [
+        "RTA269-D1 critical: double-Escape does not cancel an active running turn despite visible square Stop/running state; streaming continued and session summary shows only completed turn/end with no cancel evidence.",
+        "RTA269-D2 critical: GPUI shell aborts with `must call prepaint before paint`; clicking workspace search triggers it and relaunch/fresh startup can also abort, preventing lifecycle/settings/terminal validation.",
+        "RTA269-D3 major: conversation header displays raw session UUID rather than a user-facing/oracle title.",
+        "RTA269-D4 major/residual: vm4 host/tool composition remains absent; zero tool events, so tool/process rows cannot be accepted."
+      ]
+    },
+    "session-running-state-contract": {
+      "lane": "session-running-state-contract",
+      "status": "completed-local-commit",
+      "branch": "vm3rem20/session-running-state-contract",
+      "head": "debcd6d9ba570e4cc42f4eb3cba8f6bf40206ea8",
+      "validation": "PASS: cargo check -p dsh-api-session-controller --lib; cargo test -p dsh-api-session-controller running_status --lib (2 passed/0 failed); cargo check -p dsh-app-web --lib; cargo check -p dsh-gpui --bin dsh-gpui --tests; cargo check -p dsh --bin dsh; rustfmt --check on all touched Rust files plus git diff --check. Temporary target /tmp/dsh-vm3-target-session-running deleted and verified absent. No live NVIDIA/GPUI runtime run.",
+      "defects": [
+        "Residual parity/security-conservative limitation: api-session/status is published without resource readers, so owner clients receive it while non-owner remote-access clients are filtered out rather than authorized; confidentiality is preserved but non-owner oracle parity remains incomplete.",
+        "Standalone dsh-web still lacks a composed forwarded $events source/session broker path; this lane implements the desktop native host path used by dsh-gpui.",
+        "Central checkout was observed at 57a22bc1c9747bb065bf72aa8a7435697f503641 on gpui-rust-rewrite despite the instruction identifying 26987798c as current central; lane remained based on instructed 26987798c and did not edit/switch central.",
+        "Initial validation attempts hit machine-wide No space left on device; final validation passed after cleanup and the temporary target was removed."
+      ]
+    },
+    "settings-permission-endpoint-contract": {
+      "lane": "settings-permission-endpoint-contract",
+      "branch": "vm3rem20/settings-permission-endpoint-contract",
+      "head": "a4c8309225bf52733de45589d0aa10363e54791b",
+      "validation": [
+        {
+          "command": "rustfmt --edition 2024 rust/apps/web/src/backend.rs",
+          "result": "pass"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/perm-integration-target CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CARGO_PROFILE_CHECK_DEBUG=0 cargo check -p dsh-app-web",
+          "cwd": "rust",
+          "result": "pass",
+          "notes": "warnings only; pre-existing unused/private-interface warnings remain"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/perm-integration-target CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 cargo test -p dsh-app-web permission_ --lib -- --nocapture",
+          "cwd": "rust",
+          "result": "pass",
+          "counts": {
+            "passed": 2,
+            "failed": 0
+          }
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/perm-integration-target CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 cargo test -p dsh-app-web --lib",
+          "cwd": "rust",
+          "result": "pass",
+          "counts": {
+            "passed": 88,
+            "failed": 0
+          }
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/perm-integration-target CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 cargo test -p dsh-app-web permission_catalog_matches_shipped_oracle_and_tracks_settings_writes --lib -- --nocapture",
+          "cwd": "rust",
+          "result": "pass",
+          "counts": {
+            "passed": 1,
+            "failed": 0
+          },
+          "notes": "final rerun covered the extended oracle event assertion after settings mutate"
+        }
+      ]
+    },
+    "wave20-integration-validation": {
+      "lane": "wave20-integration-validation",
+      "branch": "vm3rem20/wave20-integration-validation",
+      "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+      "validation": [
+        {
+          "command": "git merge-base --is-ancestor <each input> HEAD",
+          "exit": 0,
+          "result": "all inputs and central269 are ancestors of HEAD"
+        },
+        {
+          "command": "cargo fmt --check --all",
+          "cwd": "/Users/devin/dsh20-lane-wave20-integration-validation/rust",
+          "exit": 0
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/Users/devin/dsh20-lane-wave20-integration-validation/.lane-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+          "cwd": "/Users/devin/dsh20-lane-wave20-integration-validation/rust",
+          "duration_reported_by_cargo": "49.08s",
+          "exit": 0,
+          "log": "cargo-check.log",
+          "warnings": "compilation completed with warnings only; dsh-gpui reports 71 dead-code/style warnings; no errors"
+        },
+        {
+          "command": "rm -rf .lane-target && test ! -e .lane-target",
+          "exit": 0,
+          "result": "temporary target deleted"
+        },
+        {
+          "command": "git diff --check",
+          "exit": 0
+        },
+        {
+          "command": "conflict-marker scan over rust/apps and rust/crates",
+          "exit": 0,
+          "result": "no conflict markers found"
+        },
+        {
+          "command": "git push -u origin vm3rem20/wave20-integration-validation",
+          "exit": 0,
+          "result": "remote head equals local HEAD"
+        }
+      ]
+    }
+  },
+  "runtime_final": {
+    "build": "pass controlled low-debug cargo build -p dsh -p dsh-gpui",
+    "passed": [
+      "exact filled-square Stop visible during active streaming",
+      "streaming/reasoning/auto-scroll",
+      "stale first-prompt floating overlay fixed",
+      "memory base/after-first measured"
+    ],
+    "failed": [
+      "RTA269-D1 double-Escape does not cancel despite visible square Stop/running state",
+      "RTA269-D2 GPUI shell aborts must call prepaint before paint, blocking settings/terminal/workspace validation",
+      "RTA269-D3 conversation header raw UUID",
+      "RTA269-D4 zero tool events remains vm4 composition absent"
+    ],
+    "memory_mib": {
+      "base": 167.406,
+      "after_first": 190.172,
+      "running_cancel_test": 191.547,
+      "final": "unavailable due crash"
+    }
+  },
+  "new_central_after_run": "b22f89a87"
+}

@@ -1,0 +1,111 @@
+{
+  "lane": "session-running-state-contract",
+  "branch": "vm3rem20/session-running-state-contract",
+  "base": "26987798cfd074d9a404fc595e99fcf5d529a204",
+  "head": "debcd6d9ba570e4cc42f4eb3cba8f6bf40206ea8",
+  "commit": "debcd6d9ba570e4cc42f4eb3cba8f6bf40206ea8",
+  "status": "implemented-local-commit",
+  "oracle_contract": {
+    "host_status_projection": "packages/api/session-controller/src/index.ts:210-212 maps agent/status to api-session/status with running = (status === 'running')",
+    "passive_state": "packages/api/session-controller/src/state/controller.ts:134-162 reads agent.status === 'running' for live sessions and false for inactive observations",
+    "client_bit": "packages/api/session-controller/src/client/sessions/session.ts:629-637 stores the host running bit; it does not derive it from journal turn events",
+    "client_event_wiring": "packages/api/session-controller/src/client/index.ts:125-135 subscribes api-session/added, removed, status, activity, and error before restarting session/control"
+  },
+  "root_cause": {
+    "core_agent_status_was_not_the_missing_piece": "rust/crates/api/session-controller/src/units/u002/composer.rs calls begin_driver_turn at line 2357 and end_driver_turn at lines 2368/2393 in the baseline",
+    "missing_host_projection": "the native BrowserBackend composed LiveAgentHost but never mirrored Agent status edges into api-session/status notifications",
+    "missing_client_subscription": "the GPUI client NativeSessionControl consumed only session/control; main.rs had a separate $events stream but does not route api-session events and was not edited",
+    "result": "ClientSessions.handle_session_status had no production caller, so Session.snapshot.running stayed false during active streaming"
+  },
+  "changes": [
+    {
+      "file": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "lines": "58-77",
+      "summary": "Added observe_agent_running_status, an oracle-shaped fan-out that synchronously reports (session id, running) for existing and future live Agents."
+    },
+    {
+      "file": "rust/apps/web/src/backend.rs",
+      "lines": "1419,1439-1466",
+      "summary": "BrowserBackend installs the running-status observer once and publishes api-session/status through the Host RemoteEventBroker when a broker is installed."
+    },
+    {
+      "file": "rust/apps/dsh/src/desktop_remote.rs",
+      "lines": "165-167",
+      "summary": "Desktop composition installs the session event broker beside the existing settings broker."
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/remote.rs",
+      "lines": "1775-1822,1847-1922",
+      "summary": "NativeSessionControl now opens $events before session/control on the same mux, demultiplexes frames by streamId, and routes api-session added/removed/status/activity/error frames into ClientSessions."
+    },
+    {
+      "file": "rust/crates/api/session-controller/src/units/u002/composition.rs",
+      "lines": "381-424,568-576,696-759",
+      "summary": "Added a controlled active-stream model and integration test proving running true while a model stream is active and false after user cancellation."
+    },
+    {
+      "file": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "lines": "1417-1454",
+      "summary": "Added a focused status-edge unit test covering begin/end driver turns and cancellation terminal edges."
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/remote.rs",
+      "lines": "1667-1735",
+      "summary": "Added a client-contract test proving api-session/status reaches a resident Session snapshot as true/false and durable-subagent removal degrades running to false."
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh-vm3-target-session-running CARGO_INCREMENTAL=0 cargo check -p dsh-api-session-controller --lib",
+      "result": "pass",
+      "detail": "Finished dev profile in 41.32s"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh-vm3-target-session-running CARGO_INCREMENTAL=0 cargo test -p dsh-api-session-controller running_status --lib",
+      "result": "pass",
+      "detail": "2 passed, 0 failed: running_status_bridge_republishes_turn_and_cancel_terminal_edges; running_status_is_true_during_active_stream_and_false_after_cancel"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh-vm3-target-session-running CARGO_INCREMENTAL=0 cargo check -p dsh-app-web --lib",
+      "result": "pass",
+      "detail": "Finished dev profile in 1m07s; only pre-existing warnings"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh-vm3-target-session-running CARGO_INCREMENTAL=0 cargo check -p dsh-gpui --bin dsh-gpui --tests",
+      "result": "pass",
+      "detail": "Finished dev profile in 3.82s on final rerun; type-checks production and cfg(test) remote client code; only pre-existing warnings"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh-vm3-target-session-running CARGO_INCREMENTAL=0 cargo check -p dsh --bin dsh",
+      "result": "pass",
+      "detail": "Finished dev profile in 8.95s; validates desktop_remote composition"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check apps/dsh-gpui/src/remote.rs apps/dsh/src/desktop_remote.rs apps/web/src/backend.rs crates/api/session-controller/src/units/u002/composition.rs crates/api/session-controller/src/units/u002/live.rs && git diff --check",
+      "result": "pass",
+      "detail": "no formatting or whitespace errors"
+    },
+    {
+      "command": "rm -rf /tmp/dsh-vm3-target-session-running && ls -d /tmp/dsh-vm3-target-session-running",
+      "result": "pass",
+      "detail": "temporary target deleted; ls reports no such file or directory"
+    }
+  ],
+  "validation_notes": [
+    "Initial cargo attempts hit machine-wide No space left on device; temporary targets were removed immediately. Final validation used one temporary target and it was deleted after use.",
+    "No live NVIDIA/GPUI runtime validation was run in this lane; validation is compile plus focused controlled-stream tests."
+  ],
+  "residuals": [
+    "api-session/status publication uses RemoteEventBroker.publish_notification without event resource readers. Owner clients receive the event; non-owner clients are conservatively filtered out rather than receiving remote-access-allowed session status events. This preserves confidentiality but is not yet full non-owner oracle parity.",
+    "The standalone dsh-web host still does not compose a forwarded $events source/session broker path; the implemented runtime path is the desktop native host used by dsh-gpui.",
+    "Central checkout observed at 57a22bc1c9747bb065bf72aa8a7435697f503641 on gpui-rust-rewrite while the user instruction identified 26987798c as current central. This lane stayed on the instructed 26987798c base and did not edit or switch the central checkout.",
+    "No main.rs edit was made. The existing main.rs $events stream remains session-unaware by design; NativeSessionControl owns the session-event subscription inside remote.rs."
+  ],
+  "preserved_invariants": [
+    "No main.rs edit",
+    "No central checkout edit, branch switch, PR, push, or force-push",
+    "No browser stop/CSP/transcript-control implementation and no vm4 tool-composition or vm5 sidebar visual work",
+    "No journal-event-derived running approximation: Agent status remains authoritative exactly as in the oracle",
+    "Temporary Rust target artifacts deleted"
+  ]
+}

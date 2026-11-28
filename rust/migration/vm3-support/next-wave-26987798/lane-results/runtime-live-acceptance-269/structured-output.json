@@ -1,0 +1,15 @@
+{
+  "lane": "runtime-live-acceptance-269",
+  "status": "blocked_by_product_defects",
+  "branch": "vm3rem20/runtime-live-acceptance-269",
+  "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "commits": [],
+  "validation": "Built successfully in 3m48s using the single controlled low-debug target /tmp/dsh20-rta269-target (warnings only). Live NVIDIA candidate ran with model nvidia/nemotron-3-ultra-550b-a55b. Fresh evidence is in runtime-acceptance-matrix.json. PASS: exact filled-square Stop during active streaming; streaming/reasoning/auto-scroll; no stale first-prompt floating overlay; memory base/after-first measured. FAIL/BLOCKED: double-Escape cancellation failed; StatsPills/TurnUsagePanel, settings permission catalog, terminal lifecycle, and workspace localized search could not be completed because the GPUI shell repeatedly aborts with `must call prepaint before paint`. RSS MiB: base 167.406, after first 190.172, running cancel-test 191.547, final unavailable due crash. Tool/process rows remain not applicable because vm4 composition is absent and zero tool events occurred. Target cleanup verified: /tmp/dsh20-rta269-target no longer exists; /tmp free increased to 5.0Gi.",
+  "defects": [
+    "RTA269-D1 critical: double-Escape does not cancel an active running turn despite visible square Stop/running state; streaming continued and session summary shows only completed turn/end with no cancel evidence.",
+    "RTA269-D2 critical: GPUI shell aborts with `must call prepaint before paint`; clicking workspace search triggers it and relaunch/fresh startup can also abort, preventing lifecycle/settings/terminal validation.",
+    "RTA269-D3 major: conversation header displays raw session UUID rather than a user-facing/oracle title.",
+    "RTA269-D4 major/residual: vm4 host/tool composition remains absent; zero tool events, so tool/process rows cannot be accepted."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/runtime-live-acceptance-269/runtime-acceptance-matrix.json"
+}

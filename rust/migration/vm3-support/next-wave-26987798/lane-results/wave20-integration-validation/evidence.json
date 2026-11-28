@@ -1,0 +1,174 @@
+{
+  "ancestry": {
+    "central269": {
+      "ancestor_of_head": true,
+      "revision": "26987798c"
+    },
+    "central269-merge-validation": {
+      "ancestor_of_head": true,
+      "revision": "7477fd74f178df3bf0bd7d4997fbfb79365d15ce"
+    },
+    "composer-machine-conversion-components": {
+      "ancestor_of_head": true,
+      "revision": "aed9b3ecc3abf551faf7da5fc3c8c705ac9261a3"
+    },
+    "integrated-baseline": {
+      "ancestor_of_head": true,
+      "revision": "a5143da926563b02f332975611f800f330b06f11"
+    },
+    "memory-under-150-live": {
+      "ancestor_of_head": true,
+      "revision": "c9c75d2290e886cc3674944ebdcff5b99f819c6c"
+    },
+    "native-shell-runtime-defects": {
+      "ancestor_of_head": true,
+      "revision": "2237be703bb64c752e7d32a84bfba709a04e94d4"
+    },
+    "session-running-state-contract": {
+      "ancestor_of_head": true,
+      "revision": "debcd6d9ba570e4cc42f4eb3cba8f6bf40206ea8"
+    },
+    "settings-permission-endpoint-contract": {
+      "ancestor_of_head": true,
+      "revision": "a4c8309225bf52733de45589d0aa10363e54791b"
+    }
+  },
+  "branch": "vm3rem20/wave20-integration-validation",
+  "changed_files_since_central269_merge_validation": [
+    "rust/Cargo.lock",
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/apps/dsh-gpui/src/remote.rs",
+    "rust/apps/dsh/src/desktop_remote.rs",
+    "rust/apps/web/Cargo.toml",
+    "rust/apps/web/src/backend.rs",
+    "rust/crates/api/session-controller/src/units/u002/composition.rs",
+    "rust/crates/api/session-controller/src/units/u002/control.rs",
+    "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+    "rust/crates/api/session-controller/src/units/u002/live.rs",
+    "rust/crates/api/session-controller/src/units/u003/manager.rs",
+    "rust/crates/api/session-controller/src/units/u003/projections.rs",
+    "rust/crates/client/ui-commands/Cargo.toml",
+    "rust/crates/client/ui-commands/src/units/u144b/decision.rs",
+    "rust/crates/client/ui-commands/src/units/u144b/mod.rs",
+    "rust/crates/client/ui-conversation/src/units/u119c/mod.rs",
+    "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs",
+    "rust/crates/client/ui-conversation/src/units/u121c/contracts.rs",
+    "rust/crates/client/ui-conversation/src/units/u121c/mod.rs",
+    "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs",
+    "rust/crates/client/ui-conversation/src/units/u125a/mod.rs",
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+    "rust/crates/core/session/src/units/u023b/surface.rs",
+    "rust/crates/experimental/timeline/Cargo.toml",
+    "rust/crates/experimental/timeline/src/units/mod.rs",
+    "rust/crates/experimental/timeline/src/units/u053b/mod.rs",
+    "rust/crates/host/src/supervisor.rs",
+    "rust/crates/session/session-projection/Cargo.toml"
+  ],
+  "conflict_resolution": {
+    "clean_merges": [
+      "session-running-state-contract",
+      "memory-under-150-live",
+      "settings-permission-endpoint-contract",
+      "composer-machine-conversion-components"
+    ],
+    "conflict_hunk_count": 11,
+    "conflicted_files": [
+      "rust/apps/dsh-gpui/src/main.rs"
+    ],
+    "policy": "For overlapping composer/input/visual implementation hunks, retained the central-validation HEAD version because it carried the newer queue-dock, focus/selection, retry, placeholder, and central visual behavior. Native-shell runtime additions outside those overlaps were retained: api-session event routing, open-turn/running_turn_id tracking, cancellation routing, displayTitleOf header behavior, and localized file search placeholder. Removed only duplicate stop_sequence field/initializer introduced by the three-way merge."
+  },
+  "generated_at_epoch": 1795897668,
+  "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "input_verification": {
+    "baseline_a5143da_exists": true,
+    "central_26987798c_exists": true,
+    "ts_oracle_head": "4b399c39a6 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2",
+    "ts_oracle_path": "/Users/devin/repos/deepseek-harness",
+    "ts_oracle_present": true
+  },
+  "integrated_runtime_evidence": {
+    "api_session_status_forwarding": "rust/apps/dsh-gpui/src/main.rs:5177; rust/apps/dsh-gpui/src/remote.rs:1800-1809",
+    "cancel_request_routing": "rust/apps/dsh-gpui/src/main.rs:5272 and 7528; cancel implementation at 9860",
+    "double_escape_stop_sequence": "rust/apps/dsh-gpui/src/main.rs:7455-7544; running turn id at 913/997/1027",
+    "localized_files_search_placeholder": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:108",
+    "memory_idle_reaping": "rust/crates/cordis/src/js_bridge/node_worker.rs:43-47, 105, 491-499, 543-544",
+    "oracle_derived_composer_decision_and_stop": "rust/apps/dsh-gpui/src/main.rs:9808 and primary stop render at 15159",
+    "oracle_display_title": "rust/apps/dsh-gpui/src/main.rs:15559",
+    "permission_catalog_backend": "rust/apps/web/src/backend.rs:1628, 2149-2150, 4520-4543"
+  },
+  "lane": "wave20-integration-validation",
+  "merge_order": [
+    "7477fd74f178df3bf0bd7d4997fbfb79365d15ce (central269 merge validation base)",
+    "debcd6d9ba570e4cc42f4eb3cba8f6bf40206ea8 (session running state contract)",
+    "c9c75d2290e886cc3674944ebdcff5b99f819c6c (memory under 150 live)",
+    "2237be703bb64c752e7d32a84bfba709a04e94d4 (native shell runtime defects)",
+    "a4c8309225bf52733de45589d0aa10363e54791b (settings permission endpoint contract)",
+    "aed9b3ecc3abf551faf7da5fc3c8c705ac9261a3 (composer machine conversion components)"
+  ],
+  "protected_surface_check": {
+    "central_browser_stop_csp_transcript_controls": "not edited by lane conflict resolution; central versions preferred in overlapping rust/apps/dsh-gpui/src/main.rs hunks",
+    "method": "changed-file scan from central269 merge validation HEAD 7477fd74f178df3bf0bd7d4997fbfb79365d15ce to candidate HEAD",
+    "note": "streaming/cancellation files changed only through the validated session-running and native-cancel input branches; no lane-authored transport rewrite",
+    "vm5_right_sidebar_visuals": "no right-sidebar visual files changed by lane integration beyond input-branch ancestry",
+    "wasm_tls_transport_wildcard_bind_filename_matches": []
+  },
+  "pushed": true,
+  "recent_commits": [
+    "11ca342901807113f8d15eb43c915057a2103fc9 Format integrated wave20 validation candidate",
+    "4c925e2dae5abb885127738e876f56c0cc4ea7d9 Merge commit 'aed9b3ecc3abf551faf7da5fc3c8c705ac9261a3' into vm3rem20/wave20-integration-validation",
+    "c5a4cde45d67a3c7aff1cd5f5ae0786ba15faf05 Merge commit 'a4c8309225bf52733de45589d0aa10363e54791b' into vm3rem20/wave20-integration-validation",
+    "0841b3b82b4be4469f861f3475807236c0a75f8e Merge commit '2237be703bb64c752e7d32a84bfba709a04e94d4' into vm3rem20/wave20-integration-validation",
+    "549c8a744d95f52798d565cc2aa1554ad4650dd7 Merge commit 'c9c75d2290e886cc3674944ebdcff5b99f819c6c' into vm3rem20/wave20-integration-validation",
+    "7972c8d8e05343158b522452948ea9ec14fa6ac4 Merge commit 'debcd6d9ba570e4cc42f4eb3cba8f6bf40206ea8' into vm3rem20/wave20-integration-validation",
+    "a4c8309225bf52733de45589d0aa10363e54791b Wire permission preset catalog into web backend"
+  ],
+  "remote_head": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "residuals": [
+    "No live NVIDIA streaming or GUI runtime validation was run in this lane; stop visibility, double-Escape cancellation, session-log cancel events, settings catalog availability, overlay behavior, memory RSS, and transcript/tool behavior remain compile-integrated but not runtime-proven by this evidence.",
+    "memory-under-150-live input status was complete-with-post-patch-runtime-rss-blocked, so the memory changes are integrated and typechecked but post-patch live RSS remains unverified.",
+    "No vm4 general host/tool-composition branch was an input and none was duplicated here; the baseline zero-tool-events defect is not closed by this lane evidence and depends on parent/central integration.",
+    "Central-owned browser stop/CSP/transcript controls and vm5 right-sidebar visuals were not edited by this lane beyond conservative merge retention.",
+    "Broad builds/tests were intentionally not run because of shared-disk constraints; validation is limited to fmt, targeted cargo check, ancestry, diff hygiene, and push verification."
+  ],
+  "screenshots": [],
+  "validation": [
+    {
+      "command": "git merge-base --is-ancestor <each input> HEAD",
+      "exit": 0,
+      "result": "all inputs and central269 are ancestors of HEAD"
+    },
+    {
+      "command": "cargo fmt --check --all",
+      "cwd": "/Users/devin/dsh20-lane-wave20-integration-validation/rust",
+      "exit": 0
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh20-lane-wave20-integration-validation/.lane-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "cwd": "/Users/devin/dsh20-lane-wave20-integration-validation/rust",
+      "duration_reported_by_cargo": "49.08s",
+      "exit": 0,
+      "log": "cargo-check.log",
+      "warnings": "compilation completed with warnings only; dsh-gpui reports 71 dead-code/style warnings; no errors"
+    },
+    {
+      "command": "rm -rf .lane-target && test ! -e .lane-target",
+      "exit": 0,
+      "result": "temporary target deleted"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0
+    },
+    {
+      "command": "conflict-marker scan over rust/apps and rust/crates",
+      "exit": 0,
+      "result": "no conflict markers found"
+    },
+    {
+      "command": "git push -u origin vm3rem20/wave20-integration-validation",
+      "exit": 0,
+      "result": "remote head equals local HEAD"
+    }
+  ],
+  "worktree": "/Users/devin/dsh20-lane-wave20-integration-validation"
+}

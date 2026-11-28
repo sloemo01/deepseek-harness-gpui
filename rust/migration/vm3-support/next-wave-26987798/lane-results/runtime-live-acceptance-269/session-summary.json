@@ -1,0 +1,60 @@
+{
+  "assistant_text_lengths": [],
+  "assistant_text_tail": [],
+  "assistant_usage": [
+    {
+      "inputTokens": 35,
+      "outputTokens": 758,
+      "totalTokens": 793
+    },
+    {
+      "inputTokens": 824,
+      "outputTokens": 3944,
+      "totalTokens": 4768
+    }
+  ],
+  "cancel_events": [],
+  "cancel_events_present": false,
+  "decompressed_copy": "session.v4.jsonl",
+  "event_count": 22,
+  "event_counts": {
+    "agent/inbox/spliced": 4,
+    "approval/policy": 1,
+    "assistant/message": 2,
+    "permission/preset": 1,
+    "request/header": 1,
+    "sandbox/mode": 1,
+    "session": 1,
+    "step/end": 2,
+    "step/start": 2,
+    "system/message": 1,
+    "turn/end": 2,
+    "turn/start": 2,
+    "user/message": 2
+  },
+  "reasoning_count": 0,
+  "reasoning_texts": [],
+  "request_headers": [
+    {
+      "header": {
+        "config": {
+          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "provider": "nvidia-nim"
+        }
+      },
+      "reason": "initial"
+    }
+  ],
+  "source": "profiles/desktop/desktop-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-8e712fa5-ae00-46d9-8976-d810296e4853/session.v4.jsonl.zstd",
+  "stream_chunk_event_count": 4,
+  "tool_event_count": 0,
+  "tool_events": [],
+  "turn_end_reasons": [
+    {
+      "kind": "completed"
+    },
+    {
+      "kind": "completed"
+    }
+  ]
+}

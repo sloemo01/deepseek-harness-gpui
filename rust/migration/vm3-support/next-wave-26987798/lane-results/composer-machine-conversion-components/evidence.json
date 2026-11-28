@@ -1,0 +1,213 @@
+{
+  "lane": "composer-machine-conversion-components",
+  "branch": "vm3rem20/composer-machine-conversion-components",
+  "base": "26987798c",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "scope": [
+    "rust/crates/client/ui-conversation",
+    "rust/crates/client/ui-commands",
+    "direct reusable converted component contracts"
+  ],
+  "implemented_or_exposed": {
+    "attachment_picker": {
+      "files": [
+        "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs"
+      ],
+      "apis": [
+        "AttachmentPickerGate",
+        "attachment_picker_completion",
+        "ComposerFileIntake",
+        "clipboard_files"
+      ],
+      "oracle": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "installDraftFilePicker"
+      ],
+      "behavior": [
+        "availability = canAcceptDrop && endpoint exists && !endpoint.disabled",
+        "endpoint disabled when !canAcceptDrop || subagent",
+        "completion always clears endpoint first; empty/cancelled completion does not intake; same-file re-pick remains possible"
+      ]
+    },
+    "attachment_intake_upload_chips": {
+      "files": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs",
+        "rust/crates/client/ui-conversation/src/units/u119a/slots.rs",
+        "rust/crates/client/ui-attachment/src/units/u146a/mod.rs"
+      ],
+      "apis": [
+        "intake_rejection",
+        "ConversationController::create_drafts",
+        "ConversationController::retry_file_upload",
+        "ConversationController::release_draft_attachment(s)",
+        "DraftFileUpload",
+        "InputBarSlot::Attachments"
+      ],
+      "behavior": [
+        "directory/non-image child-session rejection",
+        "count/size/type gates localized through oracle keys",
+        "uploading/ready/error projection",
+        "retry only from error state",
+        "release removes runtime draft and upload state"
+      ]
+    },
+    "slash_command_machine": {
+      "files": [
+        "rust/crates/client/ui-commands/src/units/u144b/decision.rs",
+        "rust/crates/client/ui-commands/src/units/u144b/directory.rs",
+        "rust/crates/client/ui-commands/src/units/u144b/mod.rs",
+        "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs"
+      ],
+      "apis": [
+        "command_candidates",
+        "resolve_command",
+        "dispatch_menu_pick",
+        "adjudicate_space",
+        "adjudicate_enter",
+        "adjudicate_restore_claim",
+        "CommandUiRegistry",
+        "Directory",
+        "InputTriggerController"
+      ],
+      "oracle": [
+        "packages/client/ui-commands/src/client/service.ts",
+        "directory.ts",
+        "presentation.ts",
+        "resolution.ts"
+      ],
+      "behavior": [
+        "host rows then contribution rows in insertion order, not lexicographic order",
+        "typed search keys are name and label only",
+        "hinted leading-input rows are filtered inline",
+        "exact scoped command names shadow built-in locale-independent aliases",
+        "menu/space/enter routes popup/action/claim/detached execution distinctly",
+        "attachments are refused for non-action UI and input commands without attachment support"
+      ]
+    },
+    "queued_message_dock": {
+      "files": [
+        "rust/crates/client/ui-conversation/src/units/u125a/queue_model.rs",
+        "rust/crates/client/ui-conversation/src/units/u125a/queue_view.rs"
+      ],
+      "apis": [
+        "authoritative_queue",
+        "pending_queue",
+        "QueueDockState",
+        "apply_queue_action",
+        "QueueDockView",
+        "QueueDockPresentation"
+      ],
+      "behavior": [
+        "durable queue filters transcript echoes and appends unechoed pending submissions",
+        "collapse/edit reconciliation follows queue count and mutability",
+        "edit save clears only after successful operation",
+        "cancel/steer serialized through QueueAction",
+        "rows render durable/pending attachments and compressed text through injected renderers"
+      ]
+    },
+    "permission_model_plan_slots": {
+      "files": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+        "rust/crates/client/ui-conversation/src/units/u119a/slots.rs",
+        "rust/crates/client/ui-permission-presets/src/units/u147b/mod.rs",
+        "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs",
+        "rust/crates/client/ui-plan/src/units/u146b/mod.rs"
+      ],
+      "apis": [
+        "InputBarSlot::Permission",
+        "InputBarSlot::Model",
+        "InputBarSlot::Plan",
+        "slot_declaration",
+        "InputBarProps::render_slot"
+      ],
+      "behavior": [
+        "slot seats use owner payloads and lock flags; visual implementations remain in their owning reusable crates rather than duplicated in main.rs"
+      ]
+    },
+    "prompt_error_identity": {
+      "files": [
+        "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs"
+      ],
+      "apis": [
+        "PromptErrorToastMachine",
+        "PromptErrorToast"
+      ],
+      "behavior": [
+        "retained Arc object identity suppresses repeated observations",
+        "new object with byte-identical text republishes with incremented sequence",
+        "composer remount observes unresolved error once again"
+      ]
+    },
+    "input_policy_registries_stop": {
+      "files": [
+        "rust/crates/client/ui-conversation/src/units/u121c/mod.rs",
+        "rust/crates/client/ui-conversation/src/units/u121c/input.rs",
+        "rust/crates/client/ui-conversation/src/units/u121c/registries.rs",
+        "rust/crates/client/ui-conversation/src/units/u121c/stop.rs"
+      ],
+      "apis": [
+        "ComposerBlockRegistry",
+        "ComposerSubmissionPolicy",
+        "ConversationHostConfig",
+        "ConversationEventRegistry",
+        "TextInteractionRegistry",
+        "StopSequence"
+      ],
+      "behavior": [
+        "previously latent oracle conversion modules are now exported instead of orphaned",
+        "canonical types are re-exported from owning units rather than duplicated"
+      ]
+    }
+  },
+  "shell_integration_contracts": [
+    "Construct one ConversationController::new(SnapshotStore<Option<usize>>, Option<Arc<dyn FileUploadProvider>>) at shell scope; feed Host upload concurrency into the store and implement FileUploadProvider with typed progress callbacks.",
+    "For picker/paste/drop files, convert native file data to slots::DraftFile, call input_bar::intake_rejection before create_drafts, then call ConversationController::create_drafts(session_id, files, upload_images); render ids through InputBarSlot::Attachments and wire remove/retry to release_draft_attachment/retry_file_upload.",
+    "Native picker adapter must evaluate AttachmentPickerGate on every plus/file click, disable the endpoint when endpoint_should_be_disabled(), call attachment_picker_completion on completion, always clear/re-arm the native endpoint before intake, and submit only Some(nonempty) picks.",
+    "Instantiate ui_input_trigger::InputTriggerController per session with registry/mutation/spawner adapters; register a slash source whose candidate callback uses ui_commands::command_candidates after the strong Directory readiness wait. Route picks through dispatch_menu_pick, Space through adjudicate_space, Enter through adjudicate_enter, and restore through adjudicate_restore_claim; consume only the TokenSegment returned by the decision.",
+    "Wire InputBar with InputBarProps {facts, variant, language, render_slot}; consume InputBarEvent::{DraftChanged,Submit,SteerQueue,UploadsHeld,Stop,RetryContinuation,ToggleCommandMenu,RequestWorkspace}; update facts rather than recreating the editor.",
+    "Implement render_slot by dispatching InputBarSlot::{Permission,Plan,Model} to ui-permission-presets/ui-plan/ui-model-selection components and InputBarSlot::Attachments to ui-attachment chip rows; pass the locked boolean unchanged.",
+    "Render queue with QueueDockView::new(QueueDockPresentation); update_presentation on inbox/pending/running/mutable/thumbnail changes; provide on_action that serializes through ConversationController::update_queue; inject user-text and inline-editor renderers rather than relying on fallback text indefinitely.",
+    "Observe session prompt errors with one PromptErrorToastMachine per composer instance; pass Option<&Arc<PromptErrorSurface>> every update and publish returned keyed toasts. Do not compare strings or reset the machine on draft updates.",
+    "Use u121c::ComposerBlockRegistry to derive blocked placeholder facts and u121c::StopSequence for double-Escape stop; do not implement browser stop/CSP/transcript controls in this lane."
+  ],
+  "validation": [
+    {
+      "command": "cargo test -p dsh-client-ui-commands -p dsh-client-ui-conversation --lib",
+      "cwd": "/Users/devin/dsh20-lane-composer-machine-conversion-components/rust",
+      "result": "exit 0",
+      "evidence": "combined invocation passed; visible conversation harness result: 170 passed, 0 failed"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-attachment -p dsh-client-ui-permission-presets -p dsh-client-ui-model-selection -p dsh-client-ui-plan -p dsh-client-ui-input-trigger --lib",
+      "cwd": "/Users/devin/dsh20-lane-composer-machine-conversion-components/rust",
+      "result": "exit 0",
+      "counts": {
+        "dsh-client-ui-attachment": 11,
+        "dsh-client-ui-input-trigger": 9,
+        "dsh-client-ui-model-selection": 4,
+        "dsh-client-ui-permission-presets": 2,
+        "dsh-client-ui-plan": 15
+      },
+      "failed": 0
+    },
+    {
+      "command": "git diff --check",
+      "result": "exit 0"
+    }
+  ],
+  "validation_notes": [
+    "An attempted repeat command-only test after the successful validation hit ENOSPC because broad GPUI dependency artifacts filled the shared disk. Both temporary build trees were removed; this was not a test assertion failure."
+  ],
+  "cleanup": [
+    "/tmp/dsh20-composer-target deleted",
+    "rust/target deleted in lane worktree after validation"
+  ],
+  "residuals": [
+    "No new screenshot: work is primarily headless state-machine/component contracts and broad GPUI screenshot builds are prohibited/disk-costly. QueueDockView itself remains a reusable GPUI component already covered by compile/tests.",
+    "ui-commands Directory exposes pull/epoch state; shell still must perform asynchronous strong ensureReady orchestration before candidate/adjudication calls.",
+    "CommandContribution currently lacks an arbitrary custom-icon seat equivalent to the oracle ComponentType<IconProps>; the serializable InputTriggerCandidateIcon enum covers built-in glyph tokens only, so shell/custom contribution icons need an explicit GPUI render-binding contract before integration.",
+    "No main.rs integration performed by design; parent integrator must wire the contracts above.",
+    "ui-commands popup rendering remains the generic input-trigger/menu surface plus reusable command decision state, not a command-specific bespoke visual clone."
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "lane": "central269-merge-validation",
+  "status": "pushed",
+  "branch": "vm3rem20/central269-merge-validation",
+  "worktree": "/Users/devin/dsh20-lane-central269-merge-validation",
+  "baseline": "a5143da926563b02f332975611f800f330b06f11",
+  "central_initially_requested": "26987798cfd074d9a404fc595e99fcf5d529a204",
+  "central_merged_exact": "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7",
+  "central_advanced_during_lane": true,
+  "head": "7477fd74f178df3bf0bd7d4997fbfb79365d15ce",
+  "remote_head": "7477fd74f178df3bf0bd7d4997fbfb79365d15ce",
+  "local_merge_commits": [
+    {
+      "commit": "cdd106d0794eb4d1dbc893261e34bb9636ecb267",
+      "parents": [
+        "a5143da926563b02f332975611f800f330b06f11",
+        "26987798cfd074d9a404fc595e99fcf5d529a204"
+      ],
+      "subject": "Merge central 26987798 into wave19 validation"
+    },
+    {
+      "commit": "a20cbb4525fde8a001482e367223350c1ef0bc20",
+      "parents": [
+        "cdd106d0794eb4d1dbc893261e34bb9636ecb267",
+        "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7"
+      ],
+      "subject": "Merge advanced central transcript parity"
+    }
+  ],
+  "fix_commits": [
+    {
+      "commit": "7477fd74f178df3bf0bd7d4997fbfb79365d15ce",
+      "subject": "Fix merged inbox projection borrowing"
+    }
+  ],
+  "push": {
+    "performed": true,
+    "remote": "origin",
+    "remote_branch": "vm3rem20/central269-merge-validation",
+    "remote_head": "7477fd74f178df3bf0bd7d4997fbfb79365d15ce"
+  },
+  "working_tree": {
+    "clean": true,
+    "diff_check_exit": 0
+  },
+  "conflict_resolution": [
+    {
+      "merge": "cdd106d0794eb4d1dbc893261e34bb9636ecb267",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "resolution": "Unioned validated wave19 composer/stop/queue-dock/continuation/caret-reveal state with central composer-enter parity, plugin-settings composition, and transcript reselection state. Kept central exact untrimmed draft submission and machine-freeze submit gate; preserved continuation as an empty queued retry body. Consolidated empty accelerated whole-queue steering behind the InputBar decision gate while using the central typed inbox projection decoder, avoiding duplicate steering and preserving locked/machine-busy/menu/blocked oracle gates."
+    },
+    {
+      "merge": "a20cbb4525fde8a001482e367223350c1ef0bc20",
+      "file": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "resolution": "Unioned wave19 UiAction/user-content rendering imports with central SystemPromptData/render_system_prompt_row imports. Adopted the newer central typed raw system-prompt disclosure row and tests over the superseded wave19 hidden-row interpretation; other wave19 transcript runtime parity rows and memory-budget handling remain."
+    },
+    {
+      "merge": "7477fd74f178df3bf0bd7d4997fbfb79365d15ce",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "resolution": "Borrowed the cloned inbox projection value when calling decode_inbox_projection; this was the only compile error found by the targeted final-shape cargo check."
+    }
+  ],
+  "central_file_identity": [
+    {
+      "path": "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+      "worktree_blob": "00681fdf5d9e74480675fc738676f98616832429",
+      "central_blob": "00681fdf5d9e74480675fc738676f98616832429",
+      "identical_to_merged_central": true
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/interaction.rs",
+      "worktree_blob": "81051bc4c96969ad02ba501e10b9c59f6babab94",
+      "central_blob": "81051bc4c96969ad02ba501e10b9c59f6babab94",
+      "identical_to_merged_central": true
+    },
+    {
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "worktree_blob": "0f22f2d014d04177c0f992c169bd8a6604308f2b",
+      "central_blob": "0f22f2d014d04177c0f992c169bd8a6604308f2b",
+      "identical_to_merged_central": true
+    },
+    {
+      "path": "rust/crates/client/web/src/browser_shell.css",
+      "worktree_blob": "600633e0a58116eac5645fdb06cdc76873cfc335",
+      "central_blob": "600633e0a58116eac5645fdb06cdc76873cfc335",
+      "identical_to_merged_central": true
+    },
+    {
+      "path": "rust/crates/client/web/src/webclient/settings.rs",
+      "worktree_blob": "f501e9d486976685419ef4c92d5316d74f5cab29",
+      "central_blob": "f501e9d486976685419ef4c92d5316d74f5cab29",
+      "identical_to_merged_central": true
+    },
+    {
+      "path": "rust/crates/client/web/src/webclient/transport/websocket.rs",
+      "worktree_blob": "bfc6d3600ba955651788f75a1705cdc638e52a5d",
+      "central_blob": "bfc6d3600ba955651788f75a1705cdc638e52a5d",
+      "identical_to_merged_central": true
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u126a/system_prompt.rs",
+      "worktree_blob": "16c023a5b9b0acce220756e7b2886dc217ebb850",
+      "central_blob": "16c023a5b9b0acce220756e7b2886dc217ebb850",
+      "identical_to_merged_central": true
+    }
+  ],
+  "wave19_preservation_static_checks": {
+    "stop_sequence_module_present": true,
+    "fixed_stop_shortcut_import_present": true,
+    "queue_dock_panel_present": true,
+    "workspace_dialogs_present": true,
+    "continue_generation_present": true,
+    "composer_reveal_scroll_present": true,
+    "system_prompt_budgeted": "Row::SystemPrompt text is included in enforce_row_budget clipping and row_resident_bytes accounting"
+  },
+  "validation": {
+    "cargo_check": {
+      "cwd": "/Users/devin/dsh20-lane-central269-merge-validation/rust",
+      "command": "cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "environment": {
+        "CARGO_TARGET_DIR": "/Volumes/dsh-central269-ram/target",
+        "CARGO_BUILD_JOBS": "2",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_CHECK_DEBUG": "0",
+        "RUSTFLAGS": "-C debuginfo=0"
+      },
+      "exit": 0,
+      "error_line_count": 0,
+      "warning_line_count": 233,
+      "final_lines": [
+        "    |            ^^^^^^^^^^^^^^^^^",
+        "",
+        "warning: `dsh-gpui` (bin \"dsh-gpui\") generated 70 warnings (run `cargo fix --bin \"dsh-gpui\" -p dsh-gpui` to apply 20 suggestions)",
+        "    Finished `dev` profile [unoptimized] target(s) in 4.55s",
+        "warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1",
+        "note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`"
+      ],
+      "log": "cargo-check.log",
+      "target_size_before_delete": "1.1G",
+      "temporary_target_deleted": true,
+      "ramdisk_detached": true,
+      "interrupted_or_failed_attempts": [
+        {
+          "log": "cargo-check-attempt1-disk-full.log",
+          "reason": "host disk filled while using /tmp target"
+        },
+        {
+          "log": "cargo-check-attempt2-interrupted-central-advanced.log",
+          "reason": "interrupted because central advanced from 26987798c to b22f89a87"
+        },
+        {
+          "log": "cargo-check-attempt3-ram-full-incremental.log",
+          "reason": "3GiB RAM target filled because incremental compilation and debuginfo were still enabled"
+        },
+        {
+          "log": "cargo-check-attempt4-inbox-borrow-error.log",
+          "reason": "E0308 in merged queued_message_ids; fixed in 7477fd74f before the passing run"
+        }
+      ]
+    },
+    "cargo_fmt": {
+      "command": "cargo fmt --all --check",
+      "exit": 0,
+      "log_bytes": 0
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "exit": 0
+    }
+  },
+  "runtime_validation": "Not rerun in this lane; this was a merge/static compile validation only. No screenshots captured.",
+  "residuals": [
+    "Prior critical GPUI stop/double-Escape defect is not shown as fixed by this merge: main.rs still derives stop/cancel visibility from session.snapshot().running, and merged central b22f89a87 contains no session-running projection/composition repair.",
+    "Prior zero-tool-event defect remains expected because vm4 general host/tool invocation composition is not present in merged central b22f89a87 and was not duplicated here.",
+    "Workspace search placeholder, RSS/memory behavior, stale floating overlay, and Settings permissionPresets/catalog 404 were not runtime-rechecked; no merged-central commit specifically claims those native GPUI repairs.",
+    "Central V13 browser evidence itself documents remaining browser parity gaps: apps/web lacks the backend $events remote-event source needed for clean end-to-end interactive questions; question composer is not pixel-complete; plan cards remain simplified; typed turn-error/retry taxonomy remains incomplete; account sign-in/contact behavior is a signed-out approximation.",
+    "The passing cargo check emits existing warnings (233 warning-prefixed log lines, including summaries) and a future-incompatibility notice for block v0.1.6/proc-macro-error2 v2.0.1; there are zero error-prefixed lines."
+  ],
+  "artifacts": [
+    "cargo-check-attempt1-disk-full.log",
+    "cargo-check-attempt2-interrupted-central-advanced.log",
+    "cargo-check-attempt2.note",
+    "cargo-check-attempt3-ram-full-incremental.log",
+    "cargo-check-attempt4-inbox-borrow-error.log",
+    "cargo-check.exit",
+    "cargo-check.log",
+    "cargo-fmt.exit",
+    "cargo-fmt.log",
+    "cargo-target-delete-proof.txt",
+    "cargo-target-size-before-delete.txt"
+  ]
+}

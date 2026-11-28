@@ -1,0 +1,48 @@
+{
+  "lane": "native-shell-runtime-defects",
+  "branch": "vm3rem20/native-shell-runtime-defects",
+  "head": "2237be703",
+  "base": "26987798c",
+  "commits": ["2237be703"],
+  "files_changed": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/apps/dsh-gpui/src/stop_sequence.rs (restored from baseline a5143da9 verbatim)",
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs"
+  ],
+  "fixes": {
+    "RTA79-001-stop-button-never-square": {
+      "status": "fixed-static",
+      "mechanism": "Composer now derives affordances via derive_input_bar(InputBarFacts) from crates/client/ui-conversation/units/u119c, fed by snapshot.running plus plan/goal/queue/pending-human-input projections decoded from the session inbox. When decision.primary_stops holds, the primary round button renders the exact oracle stop glyph (rounded square: 10px rect, 3px radius, centered in a 16px viewbox, fill currentColor) with the input.stop label and fixed_stop_shortcut keys from u121a; click routes to cancel_active_session -> session.cancel()."
+    },
+    "RTA79-002-double-escape-never-cancels": {
+      "status": "fixed-static",
+      "root_cause": "snapshot.running was never true because the shell never routed api-session/status (nor added/removed/activity/error) frames from the $events multiplexed host stream into ClientSessions.",
+      "mechanism": "apply_host_event now parses api-session/status args [sessionId, running] into sessions.handle_session_status, and routes api-session/added (SessionSummaryWire serde), removed, activity, error. escape_key_down resolves the stop target from snapshot.running + running_turn_id + session_generation and feeds the shell-local StopSequence (restored verbatim from baseline): two independent Escape presses inside stopSequenceMs (500 default) invoke cancel, which dispatches HostEvent session/cancel-request -> cancel_active_session spawning session.cancel() on the runtime handle. Target identity (session_id, turn, generation, region) prevents cross-turn combination."
+    },
+    "RTA79-006-stale-floating-prompt-overlay": {
+      "status": "fixed-static",
+      "root_cause": "The window header title rendered the first user message row text (transcript content) instead of the oracle displayTitleOf chain, producing the appearance of a stale floating copy of the first prompt at the top window edge.",
+      "mechanism": "Header title now follows oracle displayTitleOf: durable catalog title projection (summary.display_title), then project directory basename, then raw session id, then localized new-session label; never first user message text."
+    },
+    "RTA79-004-raw-searchPlaceholder": {
+      "status": "fixed",
+      "mechanism": "u162a/view.rs line 108 now passes the localized key 'search.placeholder' (present in all 8 locale tables in u162a/locales.rs) instead of the raw camelCase 'searchPlaceholder' which had no locale entry and rendered the key itself."
+    },
+    "RTA79-007-settings-endpoint-failures": {
+      "status": "verified-no-shell-defect",
+      "mechanism": "Reviewed shell settings surfacing: failure text is surfaced exactly through runtime error state; the oracle itself renders endpoint failure copy in this situation. The HTTP 404 on permissionPresets/catalog is a host endpoint contract defect owned by sibling lane settings-permission-endpoint-contract, not a shell rendering defect. No shell change required; residual depends on the sibling lane."
+    }
+  },
+  "validation": {
+    "cargo_check": "PASS: CARGO_TARGET_DIR=/tmp/dsh20-lane-target cargo check -p dsh-gpui finished dev profile clean (70 pre-existing warnings, zero errors) on final committed code; temp target deleted immediately after (disk freed, 4.8Gi free).",
+    "stop_sequence_unit_tests": "not run: cargo test would rebuild the workspace (shared disk critical, 0.7-4.8Gi free during session); stop_sequence.rs is byte-identical to baseline a5143da9 where its 3 unit tests passed, and cargo check type-checked it.",
+    "locale_key_static_assertion": "PASS: 'search.placeholder' present in all 8 locale tables (zh/en/ja/es/fr/de/ru/pt) in u162a/locales.rs.",
+    "live_acceptance": "not run in this lane: requires full app build (~5Gi target) which shared disk cannot bear alongside sibling lane targets; recommend integration-lane live re-acceptance of RTA79-001/002/006 after parent integration."
+  },
+  "defects": [
+    "RTA79-003 zero tool events: out of scope (vm4-owned host/tool composition), untouched.",
+    "RTA79-005 RSS memory: out of scope, untouched.",
+    "RTA79-007 residual: permissionPresets/catalog HTTP 404 is a host endpoint defect owned by settings-permission-endpoint-contract lane; shell surfacing verified correct.",
+    "Live acceptance of stop-button/double-escape/header-title not performed in-lane due to shared disk pressure; static derivation chain verified end-to-end (host event routing -> snapshot.running -> derive_input_bar -> oracle glyph render; escape -> StopSequence -> session/cancel-request -> session.cancel)."
+  ]
+}

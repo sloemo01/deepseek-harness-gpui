@@ -1,0 +1,14 @@
+{
+  "lane": "settings-permission-endpoint-contract",
+  "status": "complete",
+  "branch": "vm3rem20/settings-permission-endpoint-contract",
+  "head": "a4c8309225bf52733de45589d0aa10363e54791b",
+  "commits": ["a4c830922 Wire permission preset catalog into web backend"],
+  "validation": "PASS: rustfmt; cargo check -p dsh-app-web; cargo test -p dsh-app-web permission_ --lib (2/2); cargo test -p dsh-app-web --lib (88/88); final focused catalog test (1/1). Settings describe/update/replace/mutate roundtrip, catalog volatile default, set event writes, permissions projection, unknown-preset refusal, and non-live-session refusal all passed.",
+  "defects": [
+    "No live browser screenshot; validation is backend dispatcher/domain level plus the existing generic unary HTTP carrier tests.",
+    "Permission pinning is integrated at session materialization/reuse points because this lane does not own a production agent/created composition hook; repeat pinning is idempotent.",
+    "Validation is local macOS only."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/settings-permission-endpoint-contract/evidence.json"
+}

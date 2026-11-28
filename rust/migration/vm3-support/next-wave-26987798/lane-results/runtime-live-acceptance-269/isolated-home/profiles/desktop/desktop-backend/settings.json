@@ -1,0 +1,299 @@
+{
+  "ui-settings-general": {
+    "revision": 1,
+    "user": {
+      "welcomeNoticeVersion": "2026-09-28.1"
+    },
+    "base": {}
+  },
+  "ui-settings-models": {
+    "revision": 0,
+    "user": {
+      "credentialOnboarding": false
+    },
+    "base": {
+      "credentialOnboarding": true
+    }
+  },
+  "ui-settings-account": {
+    "revision": 0,
+    "user": {
+      "purpose": null,
+      "process": null,
+      "completion": null,
+      "usage": {
+        "transcriptView": "compact",
+        "performanceUsage": "compact"
+      }
+    },
+    "base": {
+      "version": 1,
+      "step": "welcome",
+      "usage": "compact",
+      "developerTools": false
+    }
+  },
+  "ui-chat": {
+    "revision": 0,
+    "user": {
+      "transcriptView": null
+    },
+    "base": {
+      "collapseTiming": "completion",
+      "foldedReplies": "all",
+      "performanceUsage": "detailed",
+      "linkOpening": "sidebar"
+    }
+  },
+  "ui-conversation": {
+    "revision": 0,
+    "base": {
+      "busyEnter": "queue",
+      "maxConcurrentFileUploads": 2
+    }
+  },
+  "ui-settings": {
+    "revision": 0,
+    "base": {
+      "enabled": true
+    }
+  },
+  "locale": {
+    "revision": 0,
+    "user": {
+      "preference": null
+    },
+    "base": {}
+  },
+  "ui-theme": {
+    "revision": 0,
+    "base": {
+      "preference": "system",
+      "fontSize": 14,
+      "codeFontSize": 11,
+      "terminalFontSize": 13,
+      "textFontFamily": "",
+      "codeFontFamily": "",
+      "terminalFontFamily": ""
+    }
+  },
+  "permission": {
+    "revision": 0,
+    "user": {
+      "defaultPreset": null
+    },
+    "base": {}
+  },
+  "action-cards": {
+    "revision": 0,
+    "base": {
+      "enabled": true
+    }
+  },
+  "session-log-deepseek": {
+    "revision": 0,
+    "user": {
+      "enabled": false
+    },
+    "base": {
+      "enabled": true
+    }
+  },
+  "agent-loop": {
+    "base": {
+      "maxParallelToolCalls": 10
+    },
+    "revision": 0
+  },
+  "web": {
+    "base": {
+      "fetchProvider": "http"
+    },
+    "revision": 0
+  },
+  "web-search-deepseek": {
+    "base": {
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "model": "deepseek-v4-flash",
+      "apiVersion": "2023-06-01",
+      "maxTokens": 4096,
+      "maxUses": 5
+    },
+    "revision": 0
+  },
+  "web-deepseek-api": {
+    "base": {
+      "count": 10,
+      "searchRequestsPerSecond": 5,
+      "sendOriginalQuestion": true,
+      "searchBilling": "auto",
+      "fetchBilling": "auto"
+    },
+    "revision": 0
+  },
+  "subagent": {
+    "base": {
+      "maxDepth": 1,
+      "maxActiveSubagents": 8
+    },
+    "revision": 0
+  },
+  "mcp-manager": {
+    "base": {
+      "servers": {}
+    },
+    "revision": 0
+  },
+  "agent-default-model": {
+    "base": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash"
+    },
+    "revision": 0
+  },
+  "connection": {
+    "base": {
+      "recovery": {
+        "backoffBaseMs": 500,
+        "backoffFactor": 2,
+        "backoffMaxMs": 10000,
+        "generationReadyWarnMs": 3000,
+        "generationReadyTimeoutMs": 15000
+      }
+    },
+    "revision": 0
+  },
+  "shortcuts": {
+    "base": {
+      "stopSequenceMs": 500
+    },
+    "revision": 0
+  },
+  "ui-sidebar-documentpreview": {
+    "base": {
+      "office": {
+        "maxCachedEntries": 8,
+        "maxCachedBytes": 67108864,
+        "maxPending": 8,
+        "maxReaders": 32
+      },
+      "excel": {
+        "maxBytes": 16777216,
+        "maxCells": 250000,
+        "timeoutMs": 15000
+      }
+    },
+    "revision": 0
+  },
+  "ui-workspace": {
+    "base": {
+      "recentViewLimit": 10
+    },
+    "revision": 0
+  },
+  "ui-account-notifications": {
+    "base": {
+      "notificationPollIntervalMs": 600000
+    },
+    "revision": 0
+  },
+  "ui-context-menu": {
+    "base": {
+      "resolutionTimeoutMs": 1000
+    },
+    "revision": 0
+  },
+  "product-analytics": {
+    "base": {
+      "enabled": true
+    },
+    "revision": 0
+  },
+  "subagent-model-selection-settings": {
+    "base": {
+      "enabled": false,
+      "allowedModels": []
+    },
+    "revision": 0
+  },
+  "agent-preset-registry": {
+    "base": {},
+    "revision": 0
+  },
+  "llm-deepseek": {
+    "base": {
+      "maxTokens": 256000,
+      "defaultContextWindow": 1000000,
+      "models": [
+        {
+          "id": "deepseek-flash",
+          "name": "DeepSeek-V4.1-Flash",
+          "contextWindow": 1048576,
+          "systemPromptUpdate": "in-history",
+          "toolUpdate": "addition-only",
+          "inputModalities": [
+            "text",
+            "image"
+          ]
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "name": "DeepSeek-V4-Pro",
+          "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+          "contextWindow": 1048576,
+          "inputModalities": [
+            "text"
+          ]
+        }
+      ],
+      "streamIdleTimeoutMs": 300000,
+      "maxRequestFilesBytes": 134217728,
+      "maxInlineRequestImageBytes": 20971520,
+      "maxImagesPerRequest": 600,
+      "imageOffloadByteQuantum": 67108864,
+      "inlineImageOffloadByteQuantum": 10485760,
+      "imageOffloadCountQuantum": 20,
+      "fileUploadConcurrency": 3,
+      "fileUploadMaxRetries": 2,
+      "fileUploadRetryDelayMs": 500,
+      "filesApiTimeoutMs": 20000,
+      "fileExpiresAfterSeconds": 604800,
+      "fileRefreshMarginSeconds": 3600,
+      "fileQuotaCleanupBatch": 100,
+      "modelsTimeoutMs": 5000,
+      "modelsMaxAgeMs": 600000,
+      "apiKeyEnv": "DEEPSEEK_API_KEY"
+    },
+    "revision": 0
+  },
+  "llm-deepseek-account": {
+    "base": {
+      "maxTokens": 256000,
+      "defaultContextWindow": 1000000,
+      "streamIdleTimeoutMs": 300000,
+      "maxRequestFilesBytes": 134217728,
+      "maxInlineRequestImageBytes": 20971520,
+      "maxImagesPerRequest": 600,
+      "imageOffloadByteQuantum": 67108864,
+      "inlineImageOffloadByteQuantum": 10485760,
+      "imageOffloadCountQuantum": 20,
+      "fileUploadConcurrency": 3,
+      "fileUploadMaxRetries": 2,
+      "fileUploadRetryDelayMs": 500,
+      "filesApiTimeoutMs": 20000,
+      "fileExpiresAfterSeconds": 604800,
+      "fileRefreshMarginSeconds": 3600,
+      "fileQuotaCleanupBatch": 100,
+      "modelsTimeoutMs": 5000,
+      "modelsMaxAgeMs": 600000,
+      "modelOverrides": {}
+    },
+    "revision": 0
+  },
+  "llm-pi-ai": {
+    "base": {
+      "providers": {}
+    },
+    "revision": 0
+  }
+}

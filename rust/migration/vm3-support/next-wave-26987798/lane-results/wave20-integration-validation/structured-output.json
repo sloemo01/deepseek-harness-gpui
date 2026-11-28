@@ -1,0 +1,22 @@
+{
+  "lane": "wave20-integration-validation",
+  "status": "completed_pushed",
+  "branch": "vm3rem20/wave20-integration-validation",
+  "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "commits": [
+    "11ca342901807113f8d15eb43c915057a2103fc9 Format integrated wave20 validation candidate",
+    "4c925e2dae5abb885127738e876f56c0cc4ea7d9 Merge composer-machine-conversion-components",
+    "c5a4cde45d67a3c7aff1cd5f5ae0786ba15faf05 Merge settings-permission-endpoint-contract",
+    "0841b3b82b4be4469f861f3475807236c0a75f8e Merge native-shell-runtime-defects",
+    "549c8a744d95f52798d565cc2aa1554ad4650dd7 Merge memory-under-150-live",
+    "7972c8d8e05343158b522452948ea9ec14fa6ac4 Merge session-running-state-contract"
+  ],
+  "validation": "PASS: all input heads plus central269 are ancestors of HEAD; cargo fmt --check --all exit 0; CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web exit 0 in 49.08s with warnings only (dsh-gpui 71 dead-code/style warnings); git diff --check exit 0; no conflict markers; temporary .lane-target deleted; push verified because origin/vm3rem20/wave20-integration-validation equals 11ca342901807113f8d15eb43c915057a2103fc9. Conflict resolution: 11 hunks in rust/apps/dsh-gpui/src/main.rs, central-validation versions retained for overlapping composer/visual/input implementation, native runtime additions retained outside overlaps, duplicate stop_sequence field/initializer removed.",
+  "defects": [
+    "No live NVIDIA streaming or GUI runtime validation was run in this lane; stop visibility, double-Escape cancellation, session-log cancel events, settings catalog availability, overlay behavior, memory RSS, and transcript/tool behavior are compile-integrated but not runtime-proven here.",
+    "memory-under-150-live remained post-patch runtime-RSS blocked in its input lane, so memory changes are typechecked but live RSS is unverified.",
+    "No vm4 general host/tool-composition branch was an input and none was duplicated; the baseline zero-tool-events defect is not closed by this lane evidence and depends on parent/central integration.",
+    "Broad builds/tests were intentionally not run due shared-disk constraints."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/wave20-integration-validation/evidence.json (plus cargo-check.log); no screenshots because validation was compile/static only."
+}

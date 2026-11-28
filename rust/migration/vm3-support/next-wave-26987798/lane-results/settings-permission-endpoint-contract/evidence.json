@@ -1,0 +1,111 @@
+{
+  "lane": "settings-permission-endpoint-contract",
+  "branch": "vm3rem20/settings-permission-endpoint-contract",
+  "head": "a4c8309225bf52733de45589d0aa10363e54791b",
+  "commit": "a4c830922 Wire permission preset catalog into web backend",
+  "rootCause": {
+    "summary": "The Rust browser backend composed settings endpoints but never registered the oracle permissionPresets Remote namespace. The client settings row could not invoke permissionPresets/catalog, so the catalog read failed and the General permission dropdown rendered its unavailable state.",
+    "missingNamespace": "permissionPresets",
+    "missingMethods": ["catalog", "set"],
+    "oracleComposition": "packages/bundle/base/cordis.patch.yml composes @deepseek-ai/dsh-permission-presets with read-only, workspace-write, and danger-full-access in that declaration order; sandbox/approval defaults derive from DSH_PERMISSION_MODE falling back to workspace-write."
+  },
+  "oracleContract": {
+    "catalogPayload": {
+      "options": [
+        {"value": "read-only", "name": "read-only"},
+        {"value": "workspace-write", "name": "workspace-write"},
+        {"value": "danger-full-access", "name": "danger-full-access"}
+      ],
+      "defaultOptions": [
+        {"value": "read-only", "name": "read-only"},
+        {"value": "workspace-write", "name": "workspace-write"},
+        {"value": "danger-full-access", "name": "danger-full-access"}
+      ],
+      "defaultPreset": "volatile permission.defaultPreset or composed workspace-write fallback"
+    },
+    "setRequest": {"sessionId": "branded SessionId", "preset": "string"},
+    "setResult": {"currentValue": "string"},
+    "initialWorkspaceWriteEvents": [
+      ["permission/preset", {"preset": "workspace-write"}],
+      ["sandbox/mode", {"mode": "workspace-write"}],
+      ["approval/policy", {"policy": "ask"}]
+    ],
+    "switchToReadOnlyAppendsOnlyChangedKnobs": [
+      ["permission/preset", {"preset": "read-only"}],
+      ["sandbox/mode", {"mode": "read-only"}]
+    ],
+    "projection": {"key": "permissions", "stateVersion": 2, "wire": {"currentValue": "string"}}
+  },
+  "implementation": {
+    "dependency": "rust/apps/web/Cargo.toml now links dsh-interaction-permission-presets; rust/Cargo.lock records the edge.",
+    "backendLines": {
+      "volatilePermissionDefault": "rust/apps/web/src/backend.rs:718",
+      "shippedPresetTable": "rust/apps/web/src/backend.rs:903",
+      "deploymentModeComposition": "rust/apps/web/src/backend.rs:937",
+      "liveSessionAdapter": "rust/apps/web/src/backend.rs:955",
+      "serviceComposition": "rust/apps/web/src/backend.rs:1001",
+      "projectionRegistration": "rust/apps/web/src/backend.rs:1027",
+      "backendConstruction": "rust/apps/web/src/backend.rs:1521",
+      "sessionPinning": "rust/apps/web/src/backend.rs:1771",
+      "setRoundtripAndFlush": "rust/apps/web/src/backend.rs:1780",
+      "catalogEndpoint": "rust/apps/web/src/backend.rs:3860",
+      "setEndpoint": "rust/apps/web/src/backend.rs:3873"
+    },
+    "tests": {
+      "catalogSettingsRoundtrip": "rust/apps/web/src/backend.rs:4347",
+      "setEventsAndProjection": "rust/apps/web/src/backend.rs:4445"
+    }
+  },
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 rust/apps/web/src/backend.rs",
+      "result": "pass"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/perm-integration-target CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CARGO_PROFILE_CHECK_DEBUG=0 cargo check -p dsh-app-web",
+      "cwd": "rust",
+      "result": "pass",
+      "notes": "warnings only; pre-existing unused/private-interface warnings remain"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/perm-integration-target CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 cargo test -p dsh-app-web permission_ --lib -- --nocapture",
+      "cwd": "rust",
+      "result": "pass",
+      "counts": {"passed": 2, "failed": 0}
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/perm-integration-target CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 cargo test -p dsh-app-web --lib",
+      "cwd": "rust",
+      "result": "pass",
+      "counts": {"passed": 88, "failed": 0}
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/perm-integration-target CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 cargo test -p dsh-app-web permission_catalog_matches_shipped_oracle_and_tracks_settings_writes --lib -- --nocapture",
+      "cwd": "rust",
+      "result": "pass",
+      "counts": {"passed": 1, "failed": 0},
+      "notes": "final rerun covered the extended oracle event assertion after settings mutate"
+    }
+  ],
+  "roundtripValidated": {
+    "settingsDescribeUpdateReplaceMutate": true,
+    "catalogReflectsVolatileDefault": true,
+    "newSessionAfterDangerDefaultWritesOracleTriple": true,
+    "setWritesOnlyChangedKnobs": true,
+    "permissionsProjectionCurrentValue": true,
+    "unknownPresetRejectedWithoutWrites": true,
+    "nonLiveSessionRejected": true
+  },
+  "cleanup": {
+    "temporaryTargetDeleted": true,
+    "temporaryTypecheckCrateDeleted": true,
+    "laneRustTargetAbsent": true,
+    "temporarilyDeletedTrackedFilesRestoredBeforeCommit": true,
+    "worktreeCleanAfterCommit": true
+  },
+  "residuals": [
+    "Validation was dispatcher/domain-level; no live browser screenshot was produced in this backend-only lane.",
+    "The Rust backend pins permission facts when sessions are materialized/reused because the current composition has no separate oracle-equivalent agent/created hook in this lane. Repeat pinning is fold-based and idempotent.",
+    "The general lib suite passes, but the run is local macOS only."
+  ]
+}

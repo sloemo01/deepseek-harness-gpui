@@ -1,0 +1,308 @@
+{
+  "acceptance": [
+    {
+      "evidence": [
+        "live-01-running-stop-visible.png",
+        "zoom-live-01-composer-stop.png",
+        "live-12-cancel-test-after-escape-3s.png"
+      ],
+      "notes": "Composer action is a filled square while streaming; snapshot running now reaches the shell.",
+      "row": "exact-square-stop-during-active-streaming",
+      "status": "pass"
+    },
+    {
+      "evidence": [
+        "live-10-cancel-test-running.png",
+        "live-11-cancel-test-after-escape-700ms.png",
+        "live-12-cancel-test-after-escape-3s.png",
+        "session-summary.json"
+      ],
+      "notes": "Two independent Escape presses while running left streaming active for seconds; turn/end kind is completed and no cancel evidence appears.",
+      "row": "double-escape-cancel-event-and-stopped-state",
+      "status": "fail_product"
+    },
+    {
+      "evidence": [
+        "zoom-live-01-top-edge.png",
+        "live-12-cancel-test-after-escape-3s.png"
+      ],
+      "notes": "The first prompt no longer persists as a floating overlay. The header instead displays the raw session UUID; title presentation remains non-oracle-like.",
+      "row": "no-stale-floating-overlay",
+      "status": "pass_with_defect"
+    },
+    {
+      "after_cancel_test_mib": 191.547,
+      "after_first_mib": 190.172,
+      "base_mib": 167.406,
+      "evidence": [
+        "memory-base.json",
+        "memory-after-first-turn.json",
+        "memory-after-cancel-test.json"
+      ],
+      "final_mib": null,
+      "notes": "Final lifecycle RSS could not be measured because GPUI aborted before controlled shutdown/relaunch.",
+      "row": "memory-rss",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "live-02-running-second-frame.png",
+        "live-12-cancel-test-after-escape-3s.png"
+      ],
+      "notes": "NVIDIA stream advanced visibly; reasoning row text such as Deep diving was present; transcript auto-scrolled to later numbers.",
+      "row": "streaming-reasoning-auto-scroll",
+      "status": "pass"
+    },
+    {
+      "evidence": [
+        "live-12-cancel-test-after-escape-3s.png"
+      ],
+      "notes": "Stats footer/pills are visible, but panel interaction/relaunch was blocked by the GPUI prepaint panic before valid panel screenshots could be captured.",
+      "row": "stats-pills-turn-usage-panel",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "surfaces.stderr.log",
+        "surfaces2.stderr.log"
+      ],
+      "notes": "A fresh surface-validation instance crashed before Settings could be exercised; no fresh no-404 evidence exists.",
+      "row": "settings-permission-catalog-no-404",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "surfaces2.stderr.log"
+      ],
+      "notes": "A fresh surface-validation instance aborted at startup before terminal lifecycle validation.",
+      "row": "terminal",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "live-32-workspace-search.png",
+        "surfaces.stderr.log"
+      ],
+      "notes": "Clicking the workspace search control caused the GPUI shell to abort with must call prepaint before paint; no localized search UI was captured.",
+      "row": "workspace-search-localized",
+      "status": "fail_product"
+    },
+    {
+      "evidence": [
+        "session-summary.json"
+      ],
+      "notes": "Zero tool events; wave20 evidence explicitly states vm4 host/tool composition is absent, so tool/process rows are not composition-backed in this candidate.",
+      "row": "tool-process-rows-if-vm4-composition-present",
+      "status": "not_applicable"
+    }
+  ],
+  "build": {
+    "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_TARGET_DIR=/tmp/dsh20-rta269-target cargo build -j2 -p dsh -p dsh-gpui",
+    "elapsed": "3m48s",
+    "result": "pass",
+    "target_cleaned": true,
+    "target_peak_mib": 3009,
+    "warnings_only": true
+  },
+  "candidate": {
+    "baseline": "11ca342901807113f8d15eb43c915057a2103fc9",
+    "branch": "vm3rem20/runtime-live-acceptance-269",
+    "central": "26987798c",
+    "head": "11ca342901807113f8d15eb43c915057a2103fc9"
+  },
+  "cleanup": {
+    "df_after_cleanup": "/dev/disk4s5 123Gi 98Gi 5.0Gi 96%",
+    "exists_after_cleanup": false,
+    "target": "/tmp/dsh20-rta269-target"
+  },
+  "files": {
+    "build.log": {
+      "bytes": 114729,
+      "file": "build.log",
+      "sha256": "29f26a589f7a6661738509b803584d34cac516625d5baedea8ba7393c4db9865"
+    },
+    "dsh-gpui.stderr.log": {
+      "bytes": 363,
+      "file": "dsh-gpui.stderr.log",
+      "sha256": "ad04c36ea8f72483fe500189c7cdde5750b7eaf61afb5e5171d2a2ad84ade77c"
+    },
+    "live-01-running-stop-visible.png": {
+      "bytes": 1432388,
+      "file": "live-01-running-stop-visible.png",
+      "sha256": "ebd21ea9f281eb9740e3fb5615702bb506d98f5b769fd2d03c3b8c7c14cd4080"
+    },
+    "live-02-running-second-frame.png": {
+      "bytes": 1432707,
+      "file": "live-02-running-second-frame.png",
+      "sha256": "41baab170c1630354454925bcf62e0a987ca4a3b34384f148a941df173eece16"
+    },
+    "live-10-cancel-test-running.png": {
+      "bytes": 1437663,
+      "file": "live-10-cancel-test-running.png",
+      "sha256": "39db3df76e386a8928513f09a2ee781750a6e36a32714a7c7604ec1a43303956"
+    },
+    "live-11-cancel-test-after-escape-700ms.png": {
+      "bytes": 1441062,
+      "file": "live-11-cancel-test-after-escape-700ms.png",
+      "sha256": "d6f166a077f0ecf638ad052812c788f41d1e9aad3e888fbff2ba828fa1de15bd"
+    },
+    "live-12-cancel-test-after-escape-3s.png": {
+      "bytes": 1427527,
+      "file": "live-12-cancel-test-after-escape-3s.png",
+      "sha256": "f35a1941edbc0531eb6d6fc402db24b0ba16fd13d04267a3820a54489cf48648"
+    },
+    "live-32-workspace-search.png": {
+      "bytes": 2052914,
+      "file": "live-32-workspace-search.png",
+      "sha256": "f2199d8e0ce63529273c7c5325be449b1c26d3a4ac7b54ce7fca80ab57eb5d66"
+    },
+    "memory-after-cancel-test.json": {
+      "bytes": 735,
+      "file": "memory-after-cancel-test.json",
+      "sha256": "2265b502c45610252f5bf60016f7116f6604f0dc06e780b0d434032d97f9944d"
+    },
+    "memory-after-first-turn.json": {
+      "bytes": 735,
+      "file": "memory-after-first-turn.json",
+      "sha256": "55eb9bc513301fd85001ad88ec0b7e9c24d006f6bc6faed93ac3ec3c3c6d30a3"
+    },
+    "memory-base.json": {
+      "bytes": 739,
+      "file": "memory-base.json",
+      "sha256": "a5f459d13d322590c0c73ded95e09088f59d81730cb30f3cf9b52cf36de2f449"
+    },
+    "session-summary.json": {
+      "bytes": 1357,
+      "file": "session-summary.json",
+      "sha256": "1960f89c8a8dab8b848f01e77701ce7bfd8cb6ffdd83718351c7a860dc23fbab"
+    },
+    "surfaces.stderr.log": {
+      "bytes": 363,
+      "file": "surfaces.stderr.log",
+      "sha256": "df86a4e7b8006ca3767409113c3e2099282b4b74b44231ad6797ead140d80a64"
+    },
+    "surfaces2.stderr.log": {
+      "bytes": 363,
+      "file": "surfaces2.stderr.log",
+      "sha256": "725a9e065b3448dd878e9a38e219952e7ed04765a501fc9984e8a9782444b4c3"
+    },
+    "zoom-live-01-composer-stop.png": {
+      "bytes": 7141,
+      "file": "zoom-live-01-composer-stop.png",
+      "sha256": "5cf72eca718ecc4daaefc684a74940ed6ee283170cae486fb27ca8f7008d47c4"
+    },
+    "zoom-live-01-top-edge.png": {
+      "bytes": 21699,
+      "file": "zoom-live-01-top-edge.png",
+      "sha256": "886b89ef24c918d34f2faeadf7b6ba7d98cf09f0c1c02bb7dc10cc3795b2acaa"
+    }
+  },
+  "generated_at": 1795899260.658633,
+  "harness_notes": [
+    "Original Swift CGEvent click helper did not generate effective clicks; replacing it with typed CoreGraphics ctypes events proved effective by creating a new session row. This harness blocker was fixed in evidence scripts only.",
+    "summarize_session.py still undercounts nested assistant content; visible screenshots rather than that count establish streaming/reasoning."
+  ],
+  "product_defects": [
+    {
+      "evidence": [
+        "live-10-cancel-test-running.png",
+        "live-11-cancel-test-after-escape-700ms.png",
+        "live-12-cancel-test-after-escape-3s.png",
+        "session-summary.json"
+      ],
+      "id": "RTA269-D1",
+      "severity": "critical",
+      "summary": "Double-Escape does not cancel an actively running turn despite visible square Stop/running state."
+    },
+    {
+      "evidence": [
+        "dsh-gpui.stderr.log",
+        "surfaces.stderr.log",
+        "surfaces2.stderr.log"
+      ],
+      "id": "RTA269-D2",
+      "severity": "critical",
+      "summary": "GPUI shell aborts with `must call prepaint before paint`; workspace search click triggers it, and relaunch/fresh startup also intermittently aborts, preventing lifecycle validation."
+    },
+    {
+      "evidence": [
+        "live-12-cancel-test-after-escape-3s.png"
+      ],
+      "id": "RTA269-D3",
+      "severity": "major",
+      "summary": "Conversation header displays raw session UUID instead of a user-facing/oracle title."
+    },
+    {
+      "evidence": [
+        "session-summary.json"
+      ],
+      "id": "RTA269-D4",
+      "severity": "major",
+      "summary": "vm4 host/tool composition remains absent; zero tool events, so tool/process rows cannot be accepted."
+    }
+  ],
+  "runtime": {
+    "event_summary": {
+      "assistant_text_lengths": [],
+      "assistant_text_tail": [],
+      "assistant_usage": [
+        {
+          "inputTokens": 35,
+          "outputTokens": 758,
+          "totalTokens": 793
+        },
+        {
+          "inputTokens": 824,
+          "outputTokens": 3944,
+          "totalTokens": 4768
+        }
+      ],
+      "cancel_events": [],
+      "cancel_events_present": false,
+      "decompressed_copy": "session.v4.jsonl",
+      "event_count": 22,
+      "event_counts": {
+        "agent/inbox/spliced": 4,
+        "approval/policy": 1,
+        "assistant/message": 2,
+        "permission/preset": 1,
+        "request/header": 1,
+        "sandbox/mode": 1,
+        "session": 1,
+        "step/end": 2,
+        "step/start": 2,
+        "system/message": 1,
+        "turn/end": 2,
+        "turn/start": 2,
+        "user/message": 2
+      },
+      "reasoning_count": 0,
+      "reasoning_texts": [],
+      "request_headers": [
+        {
+          "header": {
+            "config": {
+              "model": "nvidia/nemotron-3-ultra-550b-a55b",
+              "provider": "nvidia-nim"
+            }
+          },
+          "reason": "initial"
+        }
+      ],
+      "source": "profiles/desktop/desktop-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-8e712fa5-ae00-46d9-8976-d810296e4853/session.v4.jsonl.zstd",
+      "stream_chunk_event_count": 4,
+      "tool_event_count": 0,
+      "tool_events": [],
+      "turn_end_reasons": [
+        {
+          "kind": "completed"
+        },
+        {
+          "kind": "completed"
+        }
+      ]
+    },
+    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "session_id": "session-8e712fa5-ae00-46d9-8976-d810296e4853"
+  }
+}

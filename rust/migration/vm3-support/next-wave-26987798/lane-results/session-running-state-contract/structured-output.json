@@ -1,0 +1,17 @@
+{
+  "lane": "session-running-state-contract",
+  "status": "completed-local-commit",
+  "branch": "vm3rem20/session-running-state-contract",
+  "head": "debcd6d9ba570e4cc42f4eb3cba8f6bf40206ea8",
+  "commits": [
+    "debcd6d9ba570e4cc42f4eb3cba8f6bf40206ea8 Propagate native session running status"
+  ],
+  "validation": "PASS: cargo check -p dsh-api-session-controller --lib; cargo test -p dsh-api-session-controller running_status --lib (2 passed/0 failed); cargo check -p dsh-app-web --lib; cargo check -p dsh-gpui --bin dsh-gpui --tests; cargo check -p dsh --bin dsh; rustfmt --check on all touched Rust files plus git diff --check. Temporary target /tmp/dsh-vm3-target-session-running deleted and verified absent. No live NVIDIA/GPUI runtime run.",
+  "defects": [
+    "Residual parity/security-conservative limitation: api-session/status is published without resource readers, so owner clients receive it while non-owner remote-access clients are filtered out rather than authorized; confidentiality is preserved but non-owner oracle parity remains incomplete.",
+    "Standalone dsh-web still lacks a composed forwarded $events source/session broker path; this lane implements the desktop native host path used by dsh-gpui.",
+    "Central checkout was observed at 57a22bc1c9747bb065bf72aa8a7435697f503641 on gpui-rust-rewrite despite the instruction identifying 26987798c as current central; lane remained based on instructed 26987798c and did not edit/switch central.",
+    "Initial validation attempts hit machine-wide No space left on device; final validation passed after cleanup and the temporary target was removed."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/session-running-state-contract/session-running-state-contract.json"
+}

@@ -1,0 +1,64 @@
+{
+  "lane": "memory-under-150-live",
+  "branch": "vm3rem20/memory-under-150-live",
+  "head": "c9c75d2290e886cc3674944ebdcff5b99f819c6c",
+  "baseline": "a5143da926563b02f332975611f800f330b06f11",
+  "central": "26987798cfd074d9a404fc595e99fcf5d529a204",
+  "commands": [
+    {
+      "command": "python3 mechanical one-line !!js scan vs rust/crates/cordis/src/js_bridge/native_eval.rs",
+      "cwd": "/Users/devin/dsh20-lane-memory-under-150-live",
+      "result": "pass",
+      "output": "33 occurrences / 25 unique expressions; 25 recognized; missing=[]",
+      "evidence": "static-expression-coverage.json"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-target cargo test -p dsh-cordis js_bridge --lib -q",
+      "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+      "result": "pass",
+      "output": "18 passed; 0 failed; includes first_party_eval_fast_path_does_not_spawn_node_worker, first_party_fast_path_matches_node_worker_oracle, eval_only_worker_is_reaped_when_idle_and_respawns_transparently, live_activation_protects_worker_from_idle_reap_until_disposed, activation_log_retention_is_bounded_for_chatty_plugins, activation_log_retention_has_global_budget_across_live_plugins"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-target cargo test -p dsh-api-gateway host_events --lib -q",
+      "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+      "result": "pass",
+      "output": "4 passed; 0 failed; broadcast Arc sharing, per-client count/byte overload close, pending waterfall overload rejection"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-core cargo test -p dsh-core-session surface --lib -q",
+      "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+      "result": "pass",
+      "output": "13 passed; 0 failed; 23 filtered out; finished in 0.00s"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-session cargo test -p dsh-api-session-controller --lib -q",
+      "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+      "result": "pass",
+      "output": "56 passed; 0 failed; includes control-stream/listener drop and projection lifecycle regression tests plus the modified LiveSessionProjectionView compile"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh20-memory-host cargo test -p dsh-host dropping_host_process_kills_unstopped_child --lib -q",
+      "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+      "result": "pass",
+      "output": "1 passed; 0 failed; 25 filtered out"
+    },
+    {
+      "command": "rustfmt --edition 2024 on all changed Rust source files in this lane",
+      "cwd": "/Users/devin/dsh20-lane-memory-under-150-live/rust",
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "/Users/devin/dsh20-lane-memory-under-150-live",
+      "result": "pass"
+    }
+  ],
+  "cleanup": {
+    "/tmp/dsh20-memory-check": "deleted after the first disk-pressure failure",
+    "/tmp/dsh20-memory-core": "386 MiB during test; deleted immediately after passing test",
+    "/tmp/dsh20-memory-session": "594 MiB during test; deleted immediately after passing test",
+    "/tmp/dsh20-memory-host": "374 MiB during test; deleted immediately after passing test",
+    "finalTmpFree": "about 1.9 GiB free after cleanup"
+  },
+  "warnings": "Dependency builds emitted pre-existing warnings in llm runtime.rs and u085a/mod.rs; no new warnings were attributed to edited files."
+}
