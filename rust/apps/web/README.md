@@ -58,12 +58,13 @@ fallback, unary `/api` envelope transport, and `/api/remote.mux` stream carrier.
 It composes durable workspace and session backends with canonical compressed
 JSONL session persistence. Implemented product methods include workspace
 initialization/create/rename/session pin/archive operations and workspace
-follow, plus session list/create/rename/cancel/follow.
+follow, plus session list/create/rename/prompt/cancel/follow.
 
 `session/prompt` composes the production live Agent, turn composer,
-OpenAI-compatible streaming model adapter, canonical tool registry, and durable
-JSONL mirror. The default deployment is DeepSeek (`deepseek-chat` through
-`https://api.deepseek.com/v1` using `DEEPSEEK_API_KEY`). `DSH_WEB_MODEL_PROVIDER`,
+OpenAI-compatible streaming model adapter, canonical tool registry, and
+canonical write-owned JSONL persistence runtime. The default deployment is
+DeepSeek (`deepseek-chat` through `https://api.deepseek.com/v1` using
+`DEEPSEEK_API_KEY`). `DSH_WEB_MODEL_PROVIDER`,
 `DSH_WEB_MODEL`, `DSH_WEB_MODEL_BASE_URL`, `DSH_WEB_MODEL_API_KEY_ENV`, and
 `DSH_WEB_MODEL_REASONING_EFFORT` select explicit validated alternatives such as
 `nvidia-nim`; a missing key or unusable provider fails loudly rather than

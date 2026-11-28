@@ -4,13 +4,12 @@
 //! the migrated Workspace/Session domain implementations. It registers real
 //! Remote methods; it does not implement a parallel browser protocol.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::mpsc::{SyncSender, sync_channel};
-use std::sync::{Arc, Mutex as StdMutex};
+use std::sync::Arc;
 
 use async_stream::stream;
 use async_trait::async_trait;
@@ -38,14 +37,14 @@ use dsh_api_workspace_controller::units::u005a::{
     WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
 };
 use dsh_core::events::EventEnvelope;
-use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
+use dsh_core::ids::SessionId as CoreSessionId;
 use dsh_core::session_header::SessionHeader as CoreSessionHeader;
-use dsh_core_agent::units::u031b::AgentOptions;
-use dsh_core_agent::{Agent, LiveAgentRegistry, UserMessage};
+use dsh_core_agent::units::u031b::{AgentOptions, AgentRuntimeStatus};
+use dsh_core_agent::{Agent, UserMessage};
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_session_session_persistence::{
-    SessionAccess, SessionHandle, SessionPersistence, SessionPersistenceCreateOptions,
+    SessionAccess, SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
 };
 use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
@@ -127,29 +126,6 @@ fn wire_event(event: &EventEnvelope) -> SessionWireEvent {
         source_event_seqs: event.source_event_seqs.clone(),
         surface_op: event.surface_op.clone(),
     }
-}
-
-fn event(kind: &str, seq: u64, data: Value) -> Result<EventEnvelope, RemoteFailure> {
-    Ok(EventEnvelope {
-        kind: kind.to_owned(),
-        seq: SessionSeq::try_from(seq).map_err(|error| internal(error))?,
-        time: now_ms(),
-        data,
-        ignorable: None,
-        surface_op: if matches!(
-            kind,
-            "user/message"
-                | "assistant/message"
-                | "system/message"
-                | "developer/message"
-                | "tool/result"
-        ) {
-            Some(Value::String("append".into()))
-        } else {
-            None
-        },
-        source_event_seqs: None,
-    })
 }
 
 fn workspace_view(workspace: &dsh_workspace_workspace::units::u036b::Workspace) -> WorkspaceView {
@@ -430,10 +406,18 @@ impl BrowserComposerConfig {
             .ok()
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| "deepseek".to_owned());
+        let default_model = match provider.as_str() {
+            "deepseek" => Some("deepseek-chat"),
+            "nvidia-nim" => Some("nvidia/nemotron-3.5-bolt-e4b"),
+            _ => None,
+        };
         let model = std::env::var("DSH_WEB_MODEL")
             .ok()
             .filter(|value| !value.trim().is_empty())
-            .unwrap_or_else(|| "deepseek-chat".to_owned());
+            .or_else(|| default_model.map(str::to_owned))
+            .ok_or_else(|| {
+                format!("DSH_WEB_MODEL is required for custom model provider \"{provider}\"")
+            })?;
         let default_base_url = match provider.as_str() {
             "deepseek" => Some("https://api.deepseek.com/v1"),
             "nvidia-nim" => Some("https://integrate.api.nvidia.com/v1"),
@@ -498,109 +482,54 @@ impl BrowserComposerConfig {
     }
 }
 
-struct PersistenceJob {
-    session_id: String,
-    handle: Arc<dyn SessionHandle>,
-    event: EventEnvelope,
-    events: broadcast::Sender<(String, SessionWireEvent)>,
-}
-
-const PERSISTENCE_MIRROR_QUEUE_DEPTH: usize = 1024;
-const PERSISTENCE_MIRROR_ERROR_LIMIT: usize = 32;
-
-fn record_mirror_failure(errors: &StdMutex<Vec<String>>, error: String) {
-    let mut errors = errors.lock().expect("persistence mirror errors poisoned");
-    if errors.len() == PERSISTENCE_MIRROR_ERROR_LIMIT {
-        errors.remove(0);
-    }
-    errors.push(error);
-}
-
-/// Ordered bounded write bridge from committed live-session events into the
-/// canonical persistence handle. Publication to browser followers happens only
-/// after the durable append completes.
-#[derive(Clone)]
-struct PersistenceMirror {
-    sender: SyncSender<PersistenceJob>,
-    errors: Arc<StdMutex<Vec<String>>>,
-}
-
-impl PersistenceMirror {
-    fn start() -> Result<Self, String> {
-        let (sender, receiver) = sync_channel::<PersistenceJob>(PERSISTENCE_MIRROR_QUEUE_DEPTH);
-        let errors = Arc::new(StdMutex::new(Vec::new()));
-        let worker_errors = errors.clone();
-        std::thread::Builder::new()
-            .name("dsh-web-session-persistence".into())
-            .spawn(move || {
-                let runtime = match tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                {
-                    Ok(runtime) => runtime,
-                    Err(error) => {
-                        record_mirror_failure(
-                            &worker_errors,
-                            format!("persistence mirror runtime failed: {error}"),
-                        );
-                        return;
-                    }
-                };
-                while let Ok(job) = receiver.recv() {
-                    let result =
-                        runtime.block_on(job.handle.append(std::slice::from_ref(&job.event)));
-                    match result {
-                        Ok(()) => {
-                            let _ = job.events.send((job.session_id, wire_event(&job.event)));
-                        }
-                        Err(error) => record_mirror_failure(
-                            &worker_errors,
-                            format!(
-                                "session \"{}\" event seq {} failed durable append: {error}",
-                                job.session_id,
-                                job.event.seq.get()
-                            ),
-                        ),
-                    }
-                }
-            })
-            .map_err(|error| format!("failed to start persistence mirror: {error}"))?;
-        Ok(Self { sender, errors })
-    }
-
-    fn publish(&self, job: PersistenceJob) {
-        if self.sender.send(job).is_err() {
-            record_mirror_failure(
-                &self.errors,
-                "persistence mirror worker is unavailable".to_owned(),
-            );
-        }
-    }
-
-    fn latest_error(&self) -> Option<String> {
-        self.errors
-            .lock()
-            .expect("persistence mirror errors poisoned")
-            .last()
-            .cloned()
-    }
-}
-
 struct ActiveAgent {
     agent: Arc<Agent>,
     composer: Arc<AgentTurnComposer>,
 }
 
+fn message_has_prompt_request(message: &Value, request_id: &str) -> bool {
+    let Some(source) = message.get("source") else {
+        return false;
+    };
+    matches!(
+        source.get("kind").and_then(Value::as_str),
+        Some("user" | "retry")
+    ) && source.get("rpcId").and_then(Value::as_str) == Some(request_id)
+}
+
+/// Recover first-input acceptance from the live durable history, including
+/// input that is still in the inbox and input already committed as a message.
+fn agent_has_prompt_request(agent: &Agent, request_id: &str) -> bool {
+    let inherited = u64::from(agent.inherited_event_count());
+    agent.events().iter().any(|event| {
+        if event.seq.get() < inherited {
+            return false;
+        }
+        match event.kind.as_str() {
+            "user/message" => message_has_prompt_request(&event.data, request_id),
+            "agent/inbox/spliced" => event
+                .data
+                .get("inserted")
+                .and_then(Value::as_array)
+                .is_some_and(|inserted| {
+                    inserted
+                        .iter()
+                        .any(|message| message_has_prompt_request(message, request_id))
+                }),
+            _ => false,
+        }
+    })
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
+    persistence_runtime: SessionPersistenceRuntime,
     catalog: Arc<MemorySessionCatalog>,
-    handles: Mutex<HashMap<String, Arc<dyn SessionHandle>>>,
     active_agents: Mutex<HashMap<String, Arc<ActiveAgent>>>,
-    agent_registry: LiveAgentRegistry,
+    broadcast_sessions: Mutex<HashSet<String>>,
     turn_composition: TurnCompositionServices,
     composer_model: BrowserComposerConfig,
-    persistence_mirror: PersistenceMirror,
     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
     session_events: broadcast::Sender<(String, SessionWireEvent)>,
     home: String,
@@ -652,16 +581,17 @@ impl BrowserBackend {
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| "/".to_owned());
         let turn_composition = composer_model.turn_services();
+        let persistence_backend: Arc<dyn SessionPersistence> = Arc::new(persistence.clone());
+        let persistence_runtime = SessionPersistenceRuntime::new(persistence_backend);
         Ok(Arc::new(Self {
             workspace,
             persistence,
+            persistence_runtime,
             catalog,
-            handles: Mutex::new(HashMap::new()),
             active_agents: Mutex::new(HashMap::new()),
-            agent_registry: LiveAgentRegistry::new(),
+            broadcast_sessions: Mutex::new(HashSet::new()),
             turn_composition,
             composer_model,
-            persistence_mirror: PersistenceMirror::start()?,
             workspace_events,
             session_events,
             home,
@@ -709,76 +639,104 @@ impl BrowserBackend {
 
     fn remember_stored_header(&self, header: &CoreSessionHeader) {
         // The startup stored list comes from durable persistence. Newly created
-        // handles are live for the rest of this host process, and the next boot
+        // sessions are live for the rest of this host process, and the next boot
         // rediscovers their flushed headers through persistence.
         self.catalog.add_live(workspace_header(header));
     }
 
-    async fn open_write_handle(
-        &self,
-        session_id: &str,
-    ) -> Result<Arc<dyn SessionHandle>, RemoteFailure> {
-        if let Some(handle) = self.handles.lock().await.get(session_id).cloned() {
-            return Ok(handle);
-        }
-        let id = CoreSessionId::from(session_id);
-        let handle = self
-            .persistence
-            .open(&id, SessionAccess::Write)
-            .await
-            .map_err(|error| failure("session/unavailable", error.to_string()))?;
-        let handle: Arc<dyn SessionHandle> = Arc::from(handle);
-        self.handles
-            .lock()
-            .await
-            .insert(session_id.to_owned(), handle.clone());
-        Ok(handle)
-    }
-
-    fn mirror_live_session(&self, session: &LiveSession, handle: Arc<dyn SessionHandle>) {
+    async fn observe_live_session_broadcasts(&self, session: &LiveSession) {
         let session_id = session.id().as_str().to_owned();
-        let mirror = self.persistence_mirror.clone();
+        let mut installed = self.broadcast_sessions.lock().await;
+        if !installed.insert(session_id.clone()) {
+            return;
+        }
         let events = self.session_events.clone();
         session.observe(Arc::new(move |event: &EventEnvelope| {
-            mirror.publish(PersistenceJob {
-                session_id: session_id.clone(),
-                handle: handle.clone(),
-                event: event.clone(),
-                events: events.clone(),
-            });
+            let _ = events.send((session_id.clone(), wire_event(event)));
         }));
     }
 
-    /// Materialize the durable log into exactly one live Agent and attach the
-    /// production turn composer. The composer is retained with the Agent; the
-    /// wake observer deliberately holds only a weak reference.
+    /// Materialize or resume the durable log into exactly one live Agent and
+    /// attach the production turn composer. The canonical persistence runtime
+    /// owns the writer lease and write-behind queue; this backend retains the
+    /// composer because its wake observer deliberately holds only a weak reference.
     async fn activate_agent(&self, session_id: &str) -> Result<Arc<ActiveAgent>, RemoteFailure> {
         let mut active = self.active_agents.lock().await;
         if let Some(existing) = active.get(session_id) {
             return Ok(existing.clone());
         }
-        let handle = self.open_write_handle(session_id).await?;
-        let (header, events) = self.read_session(session_id).await?;
-        let session = LiveSession::new(header, events).map_err(|error| {
-            failure(
-                "session/unavailable",
-                format!("session \"{session_id}\" could not be materialized: {error}"),
-            )
-        })?;
-        self.mirror_live_session(&session, handle);
-        let agent = self
-            .agent_registry
-            .activate(session, self.composer_model.agent_options())
-            .map_err(|error| {
-                failure(
-                    "session/agent-unavailable",
-                    format!("session \"{session_id}\" could not activate: {error}"),
-                )
-            })?;
+        let id = CoreSessionId::from(session_id);
+        let session = if let Some(session) = self.persistence_runtime.materialized_session(&id) {
+            session
+        } else {
+            self.persistence_runtime
+                .resume_session(&id)
+                .await
+                .map_err(|error| {
+                    let code = if matches!(error, SessionPersistenceRuntimeError::NotFound(_)) {
+                        "session/not-found"
+                    } else {
+                        "session/unavailable"
+                    };
+                    failure(
+                        code,
+                        format!("session \"{session_id}\" could not be materialized: {error}"),
+                    )
+                })?
+        };
+        self.observe_live_session_broadcasts(&session).await;
+        let agent = if let Some(agent) = self.persistence_runtime.agents().get(&id) {
+            agent
+        } else {
+            self.persistence_runtime
+                .activate_agent(session, self.composer_model.agent_options())
+                .map_err(|error| {
+                    failure(
+                        "session/agent-unavailable",
+                        format!("session \"{session_id}\" could not activate: {error}"),
+                    )
+                })?
+        };
         let composer = AgentTurnComposer::install(agent.clone(), self.turn_composition.clone());
         let active_agent = Arc::new(ActiveAgent { agent, composer });
         active.insert(session_id.to_owned(), active_agent.clone());
         Ok(active_agent)
+    }
+
+    async fn flush_live_session(&self, session: &LiveSession) -> Result<(), RemoteFailure> {
+        let session_id = session.id().as_str().to_owned();
+        let participated = self
+            .persistence_runtime
+            .flush_session(session)
+            .await
+            .map_err(|error| failure("session/write-failed", error.to_string()))?;
+        if participated {
+            Ok(())
+        } else {
+            Err(failure(
+                "session/write-failed",
+                format!("session \"{session_id}\" has no durable persistence writer"),
+            ))
+        }
+    }
+
+    /// Dispose browser-owned agents and close every durable writer owned by
+    /// the canonical persistence runtime.
+    pub async fn close(&self) -> Result<(), String> {
+        let agents = {
+            let mut active = self.active_agents.lock().await;
+            active
+                .drain()
+                .map(|(_, active)| active.agent.clone())
+                .collect::<Vec<_>>()
+        };
+        for agent in agents {
+            self.persistence_runtime.agents().dispose(&agent.id());
+        }
+        self.persistence_runtime
+            .close_all()
+            .await
+            .map_err(|error| error.to_string())
     }
 
     async fn read_session(
@@ -807,31 +765,6 @@ impl BrowserBackend {
             offset += count as u64;
         }
         Ok((header, events))
-    }
-
-    async fn append_events(
-        &self,
-        session_id: &str,
-        events: Vec<EventEnvelope>,
-    ) -> Result<(), RemoteFailure> {
-        if events.is_empty() {
-            return Ok(());
-        }
-        let handle = self.open_write_handle(session_id).await?;
-        handle
-            .append(&events)
-            .await
-            .map_err(|error| failure("session/write-failed", error.to_string()))?;
-        handle
-            .flush()
-            .await
-            .map_err(|error| failure("session/write-failed", error.to_string()))?;
-        for item in &events {
-            let _ = self
-                .session_events
-                .send((session_id.to_owned(), wire_event(item)));
-        }
-        Ok(())
     }
 
     async fn workspace_initialize_default(&self) -> Result<Value, RemoteFailure> {
@@ -1018,6 +951,18 @@ impl BrowserBackend {
             .list()
             .await
             .map_err(|error| failure("session/list-failed", error.to_string()))?;
+        let active_states = self
+            .active_agents
+            .lock()
+            .await
+            .iter()
+            .map(|(session_id, active)| {
+                (
+                    session_id.clone(),
+                    active.agent.status() == AgentRuntimeStatus::Running,
+                )
+            })
+            .collect::<HashMap<_, _>>();
         let mut items = Vec::new();
         for snapshot in snapshots {
             let mut updated_at = snapshot.header.created_at as i64;
@@ -1029,15 +974,14 @@ impl BrowserBackend {
                 blank = !events.iter().any(|event| event.kind == "user/message");
             }
             items.push(SessionSummary {
-                agent_available: self
-                    .handles
-                    .lock()
-                    .await
-                    .contains_key(snapshot.header.id.as_str()),
+                agent_available: active_states.contains_key(snapshot.header.id.as_str()),
                 format_status: None,
                 session_id: snapshot.header.id.as_str().into(),
                 updated_at,
-                running: false,
+                running: active_states
+                    .get(snapshot.header.id.as_str())
+                    .copied()
+                    .unwrap_or(false),
                 blank,
                 parent_session_id: snapshot
                     .header
@@ -1101,20 +1045,12 @@ impl BrowserBackend {
         header
             .validate(Some(&id))
             .map_err(|error| bad_request(error.to_string()))?;
-        let handle = self
-            .persistence
-            .create(header.clone(), SessionPersistenceCreateOptions::default())
+        let session = self
+            .persistence_runtime
+            .create_session(header.clone())
             .await
             .map_err(|error| failure("session/create-failed", error.to_string()))?;
-        handle
-            .flush()
-            .await
-            .map_err(|error| failure("session/create-failed", error.to_string()))?;
-        let handle: Arc<dyn SessionHandle> = Arc::from(handle);
-        self.handles
-            .lock()
-            .await
-            .insert(id.as_str().to_owned(), handle);
+        self.flush_live_session(&session).await?;
         self.remember_stored_header(&header);
         if let Some(workspace) = &workspace {
             workspace
@@ -1135,26 +1071,14 @@ impl BrowserBackend {
             return Err(bad_request("session/rename requires a non-empty title"));
         }
         let data = json!({"title":request.title,"messageSeqs":[],"source":{"kind":"user"}});
-        let seq = if let Some(active) = self
-            .active_agents
-            .lock()
-            .await
-            .get(request.session_id.as_str())
-        {
-            active
-                .agent
-                .append_event("session/title", data)
-                .map_err(|error| failure("session/write-failed", error.to_string()))?
-                .seq
-                .get() as i64
-        } else {
-            let (_header, events) = self.read_session(request.session_id.as_str()).await?;
-            let seq = events.len() as u64;
-            let item = event("session/title", seq, data)?;
-            self.append_events(request.session_id.as_str(), vec![item])
-                .await?;
-            seq as i64
-        };
+        let active = self.activate_agent(request.session_id.as_str()).await?;
+        let seq = active
+            .agent
+            .append_event("session/title", data)
+            .map_err(|error| failure("session/write-failed", error.to_string()))?
+            .seq
+            .get() as i64;
+        self.flush_live_session(&active.agent.session()).await?;
         encode(SessionRenameValue {
             title: request.title,
             seq,
@@ -1191,10 +1115,11 @@ impl BrowserBackend {
                 "prompt content must include non-whitespace text or an attachment",
             ));
         }
-        if let Some(error) = self.persistence_mirror.latest_error() {
-            return Err(failure("session/write-failed", error));
-        }
         let active = self.activate_agent(request.session_id.as_str()).await?;
+        if agent_has_prompt_request(&active.agent, request.request_id.as_str()) {
+            return encode(json!({ "accepted": true }));
+        }
+        self.flush_live_session(&active.agent.session()).await?;
         if let Some(error) = active.composer.last_error() {
             return Err(failure("session/agent-unavailable", error));
         }
@@ -1225,13 +1150,14 @@ impl BrowserBackend {
                 format!("prompt rejected by the live agent: {error}"),
             )
         })?;
+        self.flush_live_session(&active.agent.session()).await?;
         encode(json!({ "accepted": true }))
     }
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
         self.read_session(&session_id).await?;
-        // No agent runtime is composed yet. Cancellation is therefore a real
-        // no-op over an idle durable session rather than a fabricated stop.
+        // Cancellation is not yet wired to live agents; this endpoint remains
+        // the pre-existing idle-session no-op.
         encode(json!({"accepted": true}))
     }
 
@@ -1533,18 +1459,16 @@ mod tests {
             std::env::temp_dir().join(format!("dsh-web-composer-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).expect("create test state root");
         let base_url = openai_mock().await;
-        let backend = BrowserBackend::open_with_composer_config(
-            &root,
-            BrowserComposerConfig {
-                provider: "fixture-openai".into(),
-                model: "fixture-model".into(),
-                base_url,
-                api_key_env: "PATH".into(),
-                reasoning_effort: None,
-            },
-        )
-        .await
-        .expect("open backend");
+        let composer_config = BrowserComposerConfig {
+            provider: "fixture-openai".into(),
+            model: "fixture-model".into(),
+            base_url,
+            api_key_env: "PATH".into(),
+            reasoning_effort: None,
+        };
+        let backend = BrowserBackend::open_with_composer_config(&root, composer_config.clone())
+            .await
+            .expect("open backend");
         let session_id = "composer-happy-path";
         backend
             .session_create(SessionCreateRequest {
@@ -1646,6 +1570,37 @@ mod tests {
             "usage was not committed: {}",
             assistant.data
         );
+        let count_input_events = |events: &[EventEnvelope]| {
+            events
+                .iter()
+                .filter(|event| {
+                    matches!(event.kind.as_str(), "user/message" | "agent/inbox/spliced")
+                })
+                .count()
+        };
+        let input_events_before_retry = count_input_events(&events);
+        backend
+            .session_prompt(SessionPromptRequest {
+                request_id: "request-happy-path".into(),
+                session_id: session_id.into(),
+                mode: PromptMode::Queue,
+                content: vec![PromptContentPart::Text {
+                    text: "produce the fixture turn".into(),
+                }],
+                client_time_zone: None,
+            })
+            .await
+            .expect("duplicate request id is idempotently accepted");
+        let (_, after_retry) = backend
+            .read_session(session_id)
+            .await
+            .expect("read durable session after retry");
+        assert_eq!(
+            count_input_events(&after_retry),
+            input_events_before_retry,
+            "duplicate request id committed new input"
+        );
+
         let active = backend
             .active_agents
             .lock()
@@ -1654,7 +1609,22 @@ mod tests {
             .cloned()
             .expect("active composed agent");
         assert_eq!(active.composer.last_error(), None);
-        assert_eq!(backend.persistence_mirror.latest_error(), None);
+        backend.close().await.expect("close backend writers");
+
+        let reopened = BrowserBackend::open_with_composer_config(&root, composer_config)
+            .await
+            .expect("reopen backend after writer close");
+        let (_, replayed) = reopened
+            .read_session(session_id)
+            .await
+            .expect("read durable session after writer close");
+        assert!(
+            replayed
+                .iter()
+                .any(|event| event.kind == "assistant/message"),
+            "assistant message was not durable across writer close"
+        );
+        reopened.close().await.expect("close reopened backend");
         let _ = std::fs::remove_dir_all(&root);
     }
 }
