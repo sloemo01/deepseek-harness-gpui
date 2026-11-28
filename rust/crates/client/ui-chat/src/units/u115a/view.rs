@@ -428,6 +428,29 @@ fn user_row(node: &ChatNode, _steering: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+fn first_line(text: &str) -> &str {
+    text.split_once('\n')
+        .map(|(first, _)| first)
+        .unwrap_or(text)
+}
+
+/// Latest completed paragraph's first line, matching `ReasoningRow.tsx` while
+/// a reasoning stream is still producing its current paragraph.
+fn latest_completed_paragraph_first_line(text: &str) -> String {
+    let mut summary = String::new();
+    for paragraph in text.split("\n\n") {
+        if let Some(line) = paragraph
+            .lines()
+            .next()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+        {
+            summary = line.to_owned();
+        }
+    }
+    summary
+}
+
 fn reasoning_row(
     node_key: &str,
     text: &str,
@@ -439,13 +462,12 @@ fn reasoning_row(
 ) -> AnyElement {
     let p = cx.theme().palette;
     let prepared = reasoning_text(text);
-    let preview = prepared
-        .lines()
-        .next()
-        .unwrap_or("")
-        .chars()
-        .take(120)
-        .collect::<String>();
+    let preview = if running {
+        latest_completed_paragraph_first_line(prepared)
+    } else {
+        first_line(prepared).to_owned()
+    }
+    .replace("**", "");
     let locale = Locale::detect();
     let links = markdown_link_handler(dispatch);
     let body = div()
@@ -513,7 +535,7 @@ fn assistant_row(
     };
     let links = markdown_link_handler(dispatch);
     let mut column = div().flex().flex_col().gap(px(8.0)).min_w_0();
-    for block in &data.blocks {
+    for (block_index, block) in data.blocks.iter().enumerate() {
         let is_reasoning = matches!(block, AssistantBlock::Reasoning { .. });
         if group_part == Some("reasoning") && !is_reasoning {
             continue;
@@ -524,7 +546,7 @@ fn assistant_row(
         match block {
             AssistantBlock::Reasoning { text } => {
                 column = column.child(reasoning_row(
-                    &node.key,
+                    &format!("{}:{block_index}", node.key),
                     text,
                     data.status == AssistantStatus::Running,
                     store.reasoning_open(&node.key),

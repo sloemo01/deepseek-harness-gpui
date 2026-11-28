@@ -735,6 +735,7 @@ pub fn process_activity(nodes: &[&ChatNode]) -> ProcessActivitySummary {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeReference {
+    pub kind: String,
     pub key: String,
     pub group_part: Option<String>,
 }
@@ -807,11 +808,12 @@ pub fn build_turn_groups(
         } else {
             activity
         };
-        let key = format!(
-            "process:{}:{}",
-            first.key,
-            first.group_part.as_deref().unwrap_or("")
-        );
+        let key = serde_json::to_string(&serde_json::json!([
+            "process",
+            first.key.as_str(),
+            first.group_part.as_deref(),
+        ]))
+        .unwrap_or_else(|_| format!("process:{}", first.key));
         emit(&first.key, RenderEntry::Group { key: key.clone() }, roots);
         groups.push(GroupSnapshot {
             key,
@@ -852,6 +854,7 @@ pub fn build_turn_groups(
         } else if node.kind() == "assistant-step" {
             if reasoning(node) {
                 pending.push(NodeReference {
+                    kind: "node".into(),
                     key: key.clone(),
                     group_part: Some("reasoning".into()),
                 });
@@ -871,6 +874,7 @@ pub fn build_turn_groups(
             pending.push(NodeReference {
                 key: key.clone(),
                 group_part: None,
+                kind: "node".into(),
             });
         }
     }
