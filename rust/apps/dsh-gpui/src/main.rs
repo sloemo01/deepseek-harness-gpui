@@ -14,7 +14,7 @@ mod workspace_files;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
@@ -1693,13 +1693,23 @@ fn parse_permission_catalog(value: Value) -> Result<permission_domain::Catalog, 
     Ok(catalog)
 }
 
-fn permission_mutation_args(mutation: &PermissionMutation) -> Vec<Value> {
-    let ops = json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]);
-    let mut args = vec![json!("permission"), ops];
-    if let Some(revision) = mutation.settings_revision {
-        args.push(json!(revision));
+/// Exact `settings/mutate` named-argument object. Generated Typert endpoints
+/// do not accept the legacy positional array: omitting `expectedRevision` is
+/// the unfenced write, while a present revision fences the mutation.
+fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
+    let mut args = json!({ "ns": ns, "ops": ops });
+    if let Some(revision) = expected_revision {
+        args["expectedRevision"] = json!(revision);
     }
     args
+}
+
+fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
+    settings_mutate_args(
+        "permission",
+        json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]),
+        mutation.settings_revision,
+    )
 }
 
 async fn permission_event_generation(
@@ -2169,12 +2179,13 @@ impl Render for AccountSignInChoice {
 struct NativeWelcomeNoticeHost {
     bridge: HostBridge,
     events: mpsc::Sender<HostEvent>,
+    expected_revision: Arc<AtomicU64>,
 }
 
 impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
     fn load(&self) {
         self.bridge
-            .spawn_rpc("settings/describe", Vec::new(), self.events.clone());
+            .spawn_rpc_named("settings/describe", json!({}), self.events.clone());
     }
 
     fn acknowledge(&self, namespace: &str, path: &str, version: &str) -> ModelsReply<bool> {
@@ -2182,6 +2193,10 @@ impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
         let namespace = namespace.to_owned();
         let path = path.to_owned();
         let version = version.to_owned();
+        let expected_revision = match self.expected_revision.load(Ordering::Acquire) {
+            u64::MAX => None,
+            revision => Some(revision),
+        };
         Box::pin(async move {
             let segments = path
                 .split('.')
@@ -2189,7 +2204,10 @@ impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
                 .collect::<Vec<_>>();
             let ops = json!([{ "op": "set", "path": segments, "value": version }]);
             let result = bridge
-                .rpc_local("settings/mutate", vec![json!(namespace), ops])
+                .rpc_local_object(
+                    "settings/mutate",
+                    settings_mutate_args(&namespace, ops, expected_revision),
+                )
                 .await;
             let Ok(value) = result else {
                 return false;
@@ -2320,6 +2338,7 @@ struct HarnessShell {
     host_events: mpsc::Sender<HostEvent>,
     host_release_tracker: HostReleaseTracker,
     settings_values: BTreeMap<String, Value>,
+    welcome_settings_revision: Arc<AtomicU64>,
     settings_served: BTreeSet<String>,
     settings_loading: bool,
     settings_describe_rerun: bool,
@@ -3452,6 +3471,7 @@ impl HarnessShell {
             host_events,
             host_release_tracker: HostReleaseTracker::new(),
             settings_values: BTreeMap::new(),
+            welcome_settings_revision: Arc::new(AtomicU64::new(u64::MAX)),
             settings_served: BTreeSet::new(),
             settings_loading: false,
             settings_describe_rerun: false,
@@ -3771,7 +3791,7 @@ impl HarnessShell {
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
             let result = bridge
-                .rpc_local("settings/describe", Vec::new())
+                .rpc_local_object("settings/describe", json!({}))
                 .await
                 .map_err(|error| HarnessShell::bounded_text(&error.message, 4 * 1024));
             let _ = entity.update(cx, |this, cx| {
@@ -3805,7 +3825,10 @@ impl HarnessShell {
                 }
             }
             Err(error) => {
-                self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);
+                // `settings/describe` is a feature endpoint, not the connection
+                // state machine. A served refusal (including an uncomposed endpoint)
+                // must not repaint a ready backend as globally disconnected.
+                self.connection_indicator = None;
                 self.settings_error = Some(error.clone());
                 if !self.settings_descriptor_ready {
                     self.permission_descriptor_error = Some(error.clone());
@@ -3813,6 +3836,17 @@ impl HarnessShell {
                 self.settings_document.apply_describe(None, Some(error));
             }
         }
+    }
+
+    fn sync_welcome_settings_revision(&self) {
+        let revision = self
+            .settings_values
+            .get("ui-settings-general")
+            .and_then(|namespace| namespace.get("revision"))
+            .and_then(Value::as_u64)
+            .unwrap_or(u64::MAX);
+        self.welcome_settings_revision
+            .store(revision, Ordering::Release);
     }
 
     fn accept_settings_namespace(&mut self, value: Value, cx: &mut Context<Self>) {
@@ -3850,6 +3884,7 @@ impl HarnessShell {
             return;
         }
         self.settings_values.insert(ns, value);
+        self.sync_welcome_settings_revision();
         self.project_permission_picker(cx);
     }
 
@@ -3950,7 +3985,7 @@ impl HarnessShell {
         let args = permission_mutation_args(&mutation);
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
-            let result = bridge.rpc_local("settings/mutate", args).await;
+            let result = bridge.rpc_local_object("settings/mutate", args).await;
             let _ = entity.update(cx, |this, cx| {
                 this.permission_picker.update(cx, |picker, cx| {
                     picker.settle(&mutation, cx);
@@ -4375,6 +4410,7 @@ impl HarnessShell {
             self.settings_served = served;
         }
         self.settings_values = namespaces_retained;
+        self.sync_welcome_settings_revision();
         self.project_permission_picker(cx);
         if let Some(preference) = self.setting("locale", "preference").and_then(Value::as_str) {
             if let Some(locale) = Locale::ALL
@@ -4511,12 +4547,9 @@ impl HarnessShell {
             .get(ns)
             .and_then(|namespace| namespace.get("revision"))
             .and_then(Value::as_u64);
-        let mut args = vec![json!(ns), Value::Array(ops)];
-        if let Some(revision) = revision {
-            args.push(json!(revision));
-        }
+        let args = settings_mutate_args(ns, Value::Array(ops), revision);
         self.host_bridge
-            .spawn_rpc("settings/mutate", args, self.host_events.clone());
+            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
     }
 
     fn start_account_stream(&mut self, cx: &mut Context<Self>) {
@@ -5181,6 +5214,7 @@ impl HarnessShell {
                 let host = Rc::new(NativeWelcomeNoticeHost {
                     bridge: self.host_bridge.clone(),
                     events: self.host_events.clone(),
+                    expected_revision: self.welcome_settings_revision.clone(),
                 });
                 let entity = cx.new(|cx| WelcomeNotice::new(host, cx));
                 let subscription = cx.subscribe(&entity, |this, _, _: &OnboardingComplete, cx| {
@@ -9347,9 +9381,8 @@ impl HarnessShell {
     ) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
-        let title = terminal_copy(cx, "title", &[]);
         let new_label = terminal_copy(cx, "new", &[]);
-        let body_height = (height - 118.0).max(80.0);
+        let body_height = (height - 38.0).max(80.0);
         let terminal_size = self.theme_snapshot.font_sizes.get(FontRole::Terminal) as f32;
         let terminal_scale = terminal_size / 13.0;
         let terminal_cell_width = 7.8 * terminal_scale;
@@ -9376,7 +9409,7 @@ impl HarnessShell {
             let projected = presentation.view_state(&host_state);
             if projected.writable
                 && let Some((cols, rows)) = fit_grid(
-                    width - 18.0,
+                    width - 16.0,
                     body_height,
                     terminal_cell_width,
                     terminal_line_height,
@@ -9406,9 +9439,11 @@ impl HarnessShell {
             .flex()
             .flex_none()
             .items_center()
-            .h(px(34.0))
-            .border_b(px(0.5))
-            .border_color(p.alias_border_l1)
+            .h(px(38.0))
+            .pt(px(10.0))
+            .pl(px(10.0))
+            .pr(px(6.0))
+            .gap(px(4.0))
             .overflow_hidden();
         for tab in self.terminal_sidebar.layout.primary.tabs.clone() {
             let key = occurrence_key(&tab);
@@ -9442,18 +9477,13 @@ impl HarnessShell {
                     .flex()
                     .items_center()
                     .gap(px(5.0))
-                    .h_full()
-                    .pl(px(9.0))
-                    .pr(px(4.0))
+                    .h(px(28.0))
+                    .px(px(10.0))
+                    .min_w(px(80.0))
                     .max_w(px(170.0))
+                    .rounded(px(6.0))
                     .cursor_pointer()
-                    .border_r(px(0.5))
-                    .border_color(p.alias_border_l1)
-                    .bg(if active_key {
-                        p.alias_bg_base
-                    } else {
-                        p.alias_bg_layer_1
-                    })
+                    .when(active_key, |this| this.bg(p.alias_markdown_tag))
                     .text_color(if active_key {
                         p.alias_label_primary
                     } else {
@@ -9464,7 +9494,7 @@ impl HarnessShell {
                         window.focus(&this.terminal_focus);
                         cx.notify();
                     }))
-                    .child(icon("code-outline").size(12.0))
+                    .child(icon("api-outline").size(16.0))
                     .when(agent_controlled, |this| {
                         this.child(
                             div()
@@ -9496,8 +9526,8 @@ impl HarnessShell {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .size(px(18.0))
-                            .rounded(px(4.0))
+                            .size(px(20.0))
+                            .rounded(px(6.0))
                             .cursor_pointer()
                             .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -9505,7 +9535,7 @@ impl HarnessShell {
                                 cx.stop_propagation();
                                 cx.notify();
                             }))
-                            .child(icon("close-outline").size(10.0)),
+                            .child(icon("close-outline").size(14.0)),
                     ),
             );
         }
@@ -9516,8 +9546,7 @@ impl HarnessShell {
                 .items_center()
                 .justify_center()
                 .size(px(28.0))
-                .ml(px(3.0))
-                .rounded(px(radius::MD))
+                .rounded(px(6.0))
                 .cursor_pointer()
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                 .tooltip({
@@ -9527,8 +9556,30 @@ impl HarnessShell {
                 .on_click(cx.listener(|this, _, window, cx| this.open_terminal(None, window, cx)))
                 .child(icon("plus-outline").size(15.0).color(p.alias_label_primary)),
         );
+        strip = strip.child(div().flex_1()).child(
+            div()
+                .id("terminal-sidebar-collapse")
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(28.0))
+                .rounded(px(6.0))
+                .cursor_pointer()
+                .text_color(p.alias_label_secondary)
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.toggle_terminal(&ToggleTerminal, window, cx)
+                }))
+                .child(icon("panel-left-outline").size(15.0)),
+        );
 
-        let mut body = div().flex().flex_col().flex_1().min_h_0();
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .pt(px(8.0))
+            .bg(p.alias_bg_base);
         if let Some((
             _key,
             view,
@@ -9557,10 +9608,12 @@ impl HarnessShell {
                     .flex_none()
                     .items_center()
                     .min_h(px(28.0))
-                    .px(px(10.0))
+                    .px(px(12.0))
+                    .py(px(5.0))
                     .gap(px(8.0))
-                    .text_size(px(12.0))
-                    .text_color(p.alias_label_secondary);
+                    .bg(p.alias_bg_layer_2)
+                    .text_size(px(13.0))
+                    .text_color(p.alias_label_primary);
                 if let Some(status) = status {
                     let code = state
                         .exit_code
@@ -9712,10 +9765,9 @@ impl HarnessShell {
                     .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .m(px(4.0))
+                    .overflow_hidden()
                     .p(px(8.0))
-                    .rounded(px(4.0))
-                    .bg(p.alias_bg_layer_1)
+                    .bg(p.alias_bg_base)
                     .text_color(if focused {
                         p.alias_label_primary
                     } else {
@@ -9768,10 +9820,11 @@ impl HarnessShell {
                 body = body.child(
                     div()
                         .flex_none()
-                        .px(px(10.0))
-                        .py(px(5.0))
-                        .text_size(px(12.0))
-                        .text_color(p.alias_state_error_primary)
+                        .px(px(12.0))
+                        .py(px(10.0))
+                        .bg(p.alias_bg_layer_2)
+                        .text_size(px(13.0))
+                        .text_color(p.alias_label_primary)
                         .child(terminal_copy(cx, "failed", &[("message", &error)])),
                 );
             }
@@ -9782,11 +9835,11 @@ impl HarnessShell {
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .gap(px(12.0))
-                .px(px(18.0))
+                .gap(px(16.0))
+                .p(px(24.0))
                 .child(
-                    icon("code-outline")
-                        .size(34.0)
+                    icon("api-outline")
+                        .size(36.0)
                         .color(p.alias_label_secondary),
                 )
                 .child(
@@ -9801,11 +9854,46 @@ impl HarnessShell {
                         .text_color(p.alias_label_secondary)
                         .child(terminal_copy(cx, "description", &[])),
                 );
-            if self.terminal_shells.is_empty() {
+            if self.terminal_shells_requested {
                 guide = guide.child(
                     div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_state_error_primary)
+                        .text_size(px(13.0))
+                        .text_color(p.alias_label_secondary)
+                        .child(terminal_copy(cx, "shellLoading", &[])),
+                );
+            } else if let Some(error) = self.terminal_error.clone() {
+                guide = guide
+                    .child(
+                        div()
+                            .text_size(px(13.0))
+                            .text_color(p.alias_label_primary)
+                            .child(terminal_copy(cx, "failed", &[("message", &error)])),
+                    )
+                    .child(
+                        div()
+                            .id("terminal-shells-retry")
+                            .h(px(24.0))
+                            .px(px(9.0))
+                            .flex()
+                            .items_center()
+                            .rounded(px(6.0))
+                            .cursor_pointer()
+                            .bg(p.alias_button_tool_bar_fill)
+                            .text_color(p.alias_label_primary)
+                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.terminal_error = None;
+                                this.terminal_shells_requested = false;
+                                this.ensure_terminal_service(cx);
+                                cx.notify();
+                            }))
+                            .child(terminal_copy(cx, "retry", &[])),
+                    );
+            } else if self.terminal_shells.is_empty() {
+                guide = guide.child(
+                    div()
+                        .text_size(px(13.0))
+                        .text_color(p.alias_label_secondary)
                         .child(terminal_copy(cx, "shellEmpty", &[])),
                 );
             } else {
@@ -9835,14 +9923,6 @@ impl HarnessShell {
                         })),
                 );
             }
-            if let Some(error) = &self.terminal_error {
-                guide = guide.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_state_error_primary)
-                        .child(terminal_copy(cx, "failed", &[("message", error)])),
-                );
-            }
             body = body.child(guide);
         }
 
@@ -9852,66 +9932,11 @@ impl HarnessShell {
             .flex_none()
             .w(px(width))
             .h_full()
-            .bg(p.alias_bg_layer_1)
+            .bg(p.alias_bg_base)
             .border_l(px(0.5))
-            .border_color(p.alias_border_l1)
+            .border_color(p.alias_border_l4)
             .text_color(p.alias_label_primary)
             .text_size(px(13.0))
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_between()
-                    .h(px(38.0))
-                    .px(px(10.0))
-                    .border_b(px(0.5))
-                    .border_color(p.alias_border_l1)
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(7.0))
-                            .child(icon("code-outline").size(15.0))
-                            .child(title)
-                            .when(!self.terminal_shells.is_empty(), |this| {
-                                let selected = self
-                                    .terminal_selected_shell
-                                    .clone()
-                                    .or_else(|| {
-                                        self.terminal_shells.first().map(|shell| shell.path.clone())
-                                    })
-                                    .and_then(|path| {
-                                        self.terminal_shells
-                                            .iter()
-                                            .find(|shell| shell.path == path)
-                                            .map(|shell| shell.name.clone())
-                                    })
-                                    .unwrap_or_default();
-                                this.child(
-                                    div()
-                                        .text_size(px(11.0))
-                                        .text_color(p.alias_label_tertiary)
-                                        .child(selected),
-                                )
-                            }),
-                    )
-                    .child(
-                        div()
-                            .id("terminal-sidebar-collapse")
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(24.0))
-                            .rounded(px(radius::MD))
-                            .cursor_pointer()
-                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.toggle_terminal(&ToggleTerminal, window, cx)
-                            }))
-                            .child(icon("panel-left-outline").size(15.0)),
-                    ),
-            )
             .child(strip)
             .child(body)
     }
@@ -13160,12 +13185,29 @@ mod permission_settings_tests {
             preset: "danger-full-access".into(),
             settings_revision: Some(17),
         });
-        assert_eq!(args[0], json!("permission"));
         assert_eq!(
-            args[1],
-            json!([{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }])
+            args,
+            json!({
+                "ns": "permission",
+                "ops": [{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }],
+                "expectedRevision": 17,
+            })
         );
-        assert_eq!(args[2], json!(17));
+    }
+
+    #[test]
+    fn settings_mutate_write_uses_named_wire_object_and_omits_unfenced_revision() {
+        assert_eq!(
+            settings_mutate_args(
+                "ui-settings-general",
+                json!([{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }]),
+                None,
+            ),
+            json!({
+                "ns": "ui-settings-general",
+                "ops": [{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }],
+            })
+        );
     }
 }
 
