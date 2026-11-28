@@ -9,9 +9,18 @@
 
 #![cfg(target_arch = "wasm32")]
 
+use dsh_client_ui_core::chat::browser_transcript::{
+    BrowserChatRow, BrowserToolPhase, BrowserToolRow, BrowserTranscriptBudget,
+    BrowserTranscriptProjection, BrowserTurnUsage, browser_running_status_label,
+    browser_turn_status_content, project_browser_transcript,
+};
+use dsh_client_ui_core::chat::format::{format_exact_tokens, format_tokens};
+use dsh_client_ui_core::locale::Locale;
 use gloo_net::http::Request;
 use leptos::prelude::*;
 use serde_json::{Value, json};
+use std::{cell::Cell, rc::Rc};
+
 use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
@@ -164,15 +173,6 @@ struct SessionRow {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct TranscriptMessage {
-    role: String,
-    text: String,
-    time: u64,
-    usage: Option<(u64, u64, u64)>,
-    duration_ms: Option<u64>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 struct ModelRow {
     provider: String,
     model: String,
@@ -220,7 +220,8 @@ struct ShellState {
     active_menu: RwSignal<Option<&'static str>>,
     session_id: RwSignal<Option<String>>,
     sessions: RwSignal<Vec<SessionRow>>,
-    transcript: RwSignal<Vec<TranscriptMessage>>,
+    transcript: RwSignal<BrowserTranscriptProjection>,
+    clock_ms: RwSignal<i64>,
     connection_error: RwSignal<Option<String>>,
     notice: RwSignal<Option<String>>,
     models: RwSignal<Vec<ModelRow>>,
@@ -616,118 +617,65 @@ async fn create_session(state: ShellState, workspace_id: Option<String>) {
     }
 }
 
-fn transcript_text(content: &Value) -> String {
-    content
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|part| {
-            (part.get("type").and_then(Value::as_str) == Some("text"))
-                .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+fn locale_value(tag: &str) -> Locale {
+    Locale::from_tag(tag).unwrap_or_default()
 }
 
-fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
-    let mut messages = Vec::new();
+fn project_transcript(value: &Value) -> BrowserTranscriptProjection {
     let records = value
         .get("records")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let mut turn_times = std::collections::HashMap::<u64, (Option<u64>, Option<u64>)>::new();
-    for record in &records {
-        let Some(event) = record.get("event") else {
-            continue;
-        };
-        let kind = event
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let data = event.get("data").cloned().unwrap_or(Value::Null);
-        let turn = data.get("turn").and_then(Value::as_u64).unwrap_or(1);
-        let time = event
-            .get("time")
-            .and_then(Value::as_u64)
-            .unwrap_or_default();
-        let entry = turn_times.entry(turn).or_default();
-        if kind == "turn/start" {
-            entry.0 = Some(time);
+    project_browser_transcript(&records, BrowserTranscriptBudget::default())
+}
+
+fn current_session_running(state: ShellState) -> bool {
+    let Some(session_id) = state.session_id.get() else {
+        return false;
+    };
+    state
+        .sessions
+        .get()
+        .iter()
+        .any(|row| row.id == session_id && row.running)
+}
+
+fn stop_icon() -> impl IntoView {
+    view! { <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg> }
+}
+
+fn sending_spinner() -> impl IntoView {
+    view! { <svg class="ib-sendingSpinner" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg> }
+}
+
+async fn cancel_generation(state: ShellState) {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    match unary_call(
+        "session/cancel",
+        json!({"request":{"sessionId":session_id}}),
+    )
+    .await
+    {
+        Ok(_) => {
+            refresh_sessions(state).await;
+            refresh_transcript(state).await;
         }
-        if kind == "turn/end" {
-            entry.1 = Some(time);
-        }
+        Err(error) => state
+            .notice
+            .set(Some(format!("Stop generating failed: {error}"))),
     }
-    for record in &records {
-        let Some(event) = record.get("event") else {
-            continue;
-        };
-        let event_type = event
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let data = event.get("data").cloned().unwrap_or(Value::Null);
-        let role = match event_type {
-            "user/message" => {
-                let source_kind = data
-                    .get("source")
-                    .and_then(|source| source.get("kind"))
-                    .and_then(Value::as_str);
-                if source_kind != Some("user") && source_kind != Some("retry") {
-                    continue;
-                }
-                "user"
-            }
-            "assistant/message" => "assistant",
-            _ => continue,
-        };
-        let message_data = if event_type == "assistant/message" {
-            data.get("message").unwrap_or(&data)
-        } else {
-            &data
-        };
-        let text = transcript_text(message_data.get("content").unwrap_or(&Value::Null));
-        if text.trim().is_empty() {
-            continue;
-        }
-        if messages.len() >= MAX_TRANSCRIPT_MESSAGES {
-            messages.remove(0);
-        }
-        let usage = data.get("usage").and_then(|usage| {
-            Some((
-                usage
-                    .get("inputTokens")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0),
-                usage
-                    .get("outputTokens")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0),
-                usage
-                    .get("totalTokens")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0),
-            ))
-        });
-        let turn = data.get("turn").and_then(Value::as_u64).unwrap_or(1);
-        let duration_ms = turn_times.get(&turn).and_then(|(start, end)| {
-            start
-                .zip(*end)
-                .map(|(start, end)| end.saturating_sub(start).max(1000))
-        });
-        messages.push(TranscriptMessage {
-            role: role.to_owned(),
-            text,
-            time: event
-                .get("time")
-                .and_then(Value::as_u64)
-                .unwrap_or_default(),
-            usage,
-            duration_ms,
-        });
+}
+
+fn tool_phase_label(phase: &BrowserToolPhase) -> &'static str {
+    match phase {
+        BrowserToolPhase::Preparing => "Preparing",
+        BrowserToolPhase::Running => "Running",
+        BrowserToolPhase::Completed => "Completed",
+        BrowserToolPhase::Failed => "Failed",
     }
-    messages
 }
 
 async fn refresh_transcript(state: ShellState) {
@@ -739,7 +687,7 @@ async fn refresh_transcript(state: ShellState) {
         "maxMessages": MAX_TRANSCRIPT_MESSAGES,
     });
     if let Ok(value) = unary_call("session/events", json!({"request": request})).await {
-        state.transcript.set(parse_transcript(&value));
+        state.transcript.set(project_transcript(&value));
     }
 }
 
@@ -1167,6 +1115,139 @@ fn spawn_permission_select(state: ShellState, preset: String) {
     }
 }
 
+fn tool_call_view(call: BrowserToolRow) -> AnyView {
+    let sub_calls = call.sub_calls.clone();
+    let has_result = !call.result_text.is_empty() || call.error.is_some();
+    view! {
+        <details class="tp-toolCall" data-call-id=call.call_id.clone() data-phase=call.phase.as_str()>
+            <summary class="tp-toolSummary">
+                <span class="tp-toolState" data-phase=call.phase.as_str()>{tool_phase_label(&call.phase)}</span>
+                <span class="tp-toolName">{call.name.clone()}</span>
+            </summary>
+            {(!call.arguments.is_empty()).then(|| view! { <pre class="tp-toolArguments">{call.arguments.clone()}</pre> })}
+            {has_result.then(|| view! {
+                <div class="tp-toolResult" data-error=call.error.is_some().then_some("true")>
+                    {call.error.clone().map(|error| view! { <div class="tp-toolError" role="alert">{error}</div> })}
+                    {(!call.result_text.is_empty()).then(|| view! { <pre>{call.result_text.clone()}</pre> })}
+                </div>
+            })}
+            {(!sub_calls.is_empty()).then(|| view! {
+                <div class="tp-subcalls">{sub_calls.into_iter().map(tool_call_view).collect_view()}</div>
+            })}
+        </details>
+    }
+    .into_any()
+}
+
+#[component]
+fn BrowserUsagePanel(usage: BrowserTurnUsage, locale: Locale) -> impl IntoView {
+    let open = RwSignal::new(false);
+    let total = format_tokens(usage.total_tokens, locale);
+    let usage_values = usage.clone();
+    view! {
+        <span class="tu-root">
+            <button type="button" class="tu-trigger" aria-haspopup="dialog" aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|open| *open = !*open)>
+                <span class="tu-database" aria-hidden="true">{data_icon(16)}</span>
+                <span class="tu-label">{format!("Usage {total}")}</span>
+            </button>
+            {move || {
+                let usage = usage_values.clone();
+                let exact_total = format_exact_tokens(usage.total_tokens, locale);
+                let input = format_exact_tokens(usage.uncached_input_tokens, locale);
+                let output = format_exact_tokens(usage.output_tokens, locale);
+                let cache_read = usage.cache_read_tokens.map(|value| format_exact_tokens(value, locale));
+                let cache_write = usage.cache_write_tokens.map(|value| format_exact_tokens(value, locale));
+                let reasoning = usage.reasoning_tokens.map(|value| format_exact_tokens(value, locale));
+                let routes = usage.routes.iter().map(|(provider, model)| format!("{provider}/{model}")).collect::<Vec<_>>().join(", ");
+                view! {
+                    <div class="tu-panel" role="dialog" aria-label="Turn usage" style=move || if open.get() { "" } else { "display:none" }>
+                            <div class="tu-title"><span>{data_icon(16)}<span>"Turn usage"</span></span><strong>{exact_total}</strong></div>
+                            <div class="tu-titleRule" aria-hidden="true"></div>
+                            <dl class="tu-details" data-turn-usage-details>
+                                {(!routes.is_empty()).then(|| view! { <><dt>"Provider / model"</dt><dd class="tu-route">{routes.clone()}</dd></> })}
+                                <dt>"Uncached input"</dt><dd>{input}</dd>
+                                {cache_read.map(|value| view! { <><dt>"Cached input"</dt><dd>{value}</dd></> })}
+                                {cache_write.map(|value| view! { <><dt>"Cache write"</dt><dd>{value}</dd></> })}
+                                <dt>"Output"</dt><dd>{output}{reasoning.map(|value| view! { <span class="tu-reasoning">{format!(" ({value} reasoning)")}</span> })}</dd>
+                            </dl>
+                        </div>
+                }
+            }}
+        </span>
+    }
+}
+
+#[component]
+fn BrowserChatRowView(row: BrowserChatRow, locale: Locale) -> impl IntoView {
+    match row {
+        BrowserChatRow::User(row) => view! {
+            <div class="tm-userRow" data-key=row.key><div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{row.text}</div></div></div>
+        }.into_any(),
+        BrowserChatRow::Assistant(row) => {
+            let reasoning = row.reasoning.clone();
+            let usage = row.usage.clone();
+            view! {
+                <div class="tm-assistantRow" data-key=row.key data-turn=row.turn.to_string() data-step=row.step.to_string()>
+                    {(!reasoning.is_empty()).then(|| view! {
+                        <details class="tr-root" data-variant="think" data-state="ok">
+                            <summary class="tr-row"><span class="tr-icon" aria-hidden="true"></span><span class="tr-title">"Think"</span></summary>
+                            <div class="tr-body">{reasoning}</div>
+                        </details>
+                    })}
+                    <div class="tm-assistantText">{row.text}</div>
+                    {usage.map(|usage| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> })}
+                </div>
+            }.into_any()
+        }
+        BrowserChatRow::Tool(row) => view! {
+            <div class="tp-row" data-key=row.key.clone()>{tool_call_view(row.clone())}</div>
+        }.into_any(),
+        BrowserChatRow::Turn(row) => {
+            let (label, parts) = browser_turn_status_content(&row, locale);
+            let plain = format!("{}{}", label, parts.iter().map(|part| part.text.as_str()).collect::<String>());
+            view! {
+                <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string() role="status">
+                    <button type="button" class="tproc-button" aria-expanded="false" aria-label=plain.clone()>
+                        <span class="tproc-label">{label}</span>
+                        {parts.into_iter().map(|part| if part.numeric {
+                            view! { <span class="tproc-number">{part.text}</span> }.into_any()
+                        } else {
+                            view! { <span>{part.text}</span> }.into_any()
+                        }).collect_view()}
+                    </button>
+                    <span class="tproc-counts">{format!("{} tool calls", row.tool_call_count)}</span>
+                </div>
+            }.into_any()
+        }
+        BrowserChatRow::Surface(row) => view! {
+            <div class="tm-surfaceRow" data-key=row.key data-event-kind=row.kind>{row.text}</div>
+        }.into_any(),
+    }
+}
+
+#[component]
+fn RunningTurnStatus(
+    start_time_ms: Option<i64>,
+    holding: bool,
+    locale: Locale,
+    clock_ms: RwSignal<i64>,
+) -> impl IntoView {
+    view! {
+        <div class="rt-running" data-chat-running data-holding=holding.then_some("") aria-hidden=holding.then_some("true")>
+            {(!holding).then(|| view! {
+                <>
+                    <span class="dsh-visually-hidden" role="status" aria-live="polite" aria-atomic="true">"Deep diving"</span>
+                    <span class="rt-divider" aria-hidden="true"></span>
+                    <span class="rt-content">
+                        <img class="rt-whale" src="assets/ui-chat/running-whale@2x.png" alt="" aria-hidden="true"/>
+                        <span class="rt-text">{move || browser_running_status_label(start_time_ms, clock_ms.get(), locale)}</span>
+                    </span>
+                </>
+            })}
+        </div>
+    }
+}
+
 #[component]
 fn Composer(state: ShellState) -> impl IntoView {
     let locale = state.locale;
@@ -1234,7 +1315,26 @@ fn Composer(state: ShellState) -> impl IntoView {
                 }}
                 <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
               </div></Show>
-            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div><button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || empty() || state.sending.get() on:click=move |_| wasm_bindgen_futures::spawn_local(send_prompt(state))>{send_icon(16)}</button></div>
+            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div>{move || {
+              let running = current_session_running(state);
+              let sending = state.sending.get();
+              let primary_stops = running && !sending && empty();
+              let interruptible = running && sending;
+              view! {
+                <>
+                  {interruptible.then(|| view! {
+                    <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") title=move || format!("{} (Esc Esc)", copy_value(&locale.get(), "conversation:input.stop")) on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_generation(state))>{stop_icon()}</button>
+                  })}
+                  <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if primary_stops { "conversation:input.stop" } else if sending { "conversation:input.sending" } else { "conversation:input.send" }) aria-busy=sending.to_string() data-sending=sending.then_some("") title=move || primary_stops.then(|| format!("{} (Esc Esc)", copy_value(&locale.get(), "conversation:input.stop"))).unwrap_or_default() disabled=move || if primary_stops { false } else { empty() || sending } on:click=move |_| {
+                    if primary_stops {
+                      wasm_bindgen_futures::spawn_local(cancel_generation(state));
+                    } else {
+                      wasm_bindgen_futures::spawn_local(send_prompt(state));
+                    }
+                  }>{move || if primary_stops { stop_icon().into_any() } else if sending { sending_spinner().into_any() } else { send_icon(16).into_any() }}</button>
+                </>
+              }
+            }}</div>
           </div>
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
@@ -1361,7 +1461,8 @@ fn BrowserApp() -> impl IntoView {
         active_menu: RwSignal::new(None),
         session_id: RwSignal::new(None),
         sessions: RwSignal::new(Vec::new()),
-        transcript: RwSignal::new(Vec::new()),
+        transcript: RwSignal::new(BrowserTranscriptProjection::default()),
+        clock_ms: RwSignal::new(0),
         connection_error: RwSignal::new(None),
         notice: RwSignal::new(None),
         models: RwSignal::new(Vec::new()),
@@ -1374,6 +1475,36 @@ fn BrowserApp() -> impl IntoView {
         locale,
     };
     install_menu_lifecycle(state);
+    if let Some(window) = web_sys::window() {
+        let last_escape = Rc::new(Cell::new(0.0));
+        let escape_listener = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(
+            move |event: web_sys::KeyboardEvent| {
+                if event.key() != "Escape"
+                    || event.repeat()
+                    || event.ctrl_key()
+                    || event.meta_key()
+                    || event.alt_key()
+                {
+                    return;
+                }
+                let now = js_sys::Date::now();
+                let previous = last_escape.replace(now);
+                if now - previous <= 600.0 {
+                    wasm_bindgen_futures::spawn_local(cancel_generation(state));
+                    last_escape.set(0.0);
+                }
+            },
+        );
+        let _ = window
+            .add_event_listener_with_callback("keydown", escape_listener.as_ref().unchecked_ref());
+        escape_listener.forget();
+    }
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            state.clock_ms.set(js_sys::Date::now() as i64);
+            gloo_timers::future::TimeoutFuture::new(1000).await;
+        }
+    });
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(window) = web_sys::window() {
             if let Ok(search) = window.location().search() {
@@ -1472,30 +1603,28 @@ fn BrowserApp() -> impl IntoView {
           <div class="af-drawerMask" on:click=move |_| collapsed.set(true)></div>
           <Show when=move || collapsed.get()><div class="af-leadingSeat"><button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| collapsed.set(false)>{panel_icon(16)}</button></div></Show>
           <div class="af-centerCol"><div class="af-mainPanel">
-            <div class="cr-root" data-phase=move || if state.sending.get() || !state.transcript.get().is_empty() { "active" } else { "hero" }>
+            <div class="cr-root" data-phase=move || if state.sending.get() || !state.transcript.get().rows.is_empty() { "active" } else { "hero" }>
               <div class="cr-header cr-headerBlank"><div class="cr-titleRow"><div class="cr-titleCluster"></div><div class="cr-headerUtilities"></div><div class="cr-headerCorner"></div></div></div>
               <div class="cr-body"><div class="cr-scrollBody">
-                {move || (!state.transcript.get().is_empty()).then(|| view! {
-                  <div class="cr-viewArea"><div class="tm-column">
-                    {state.transcript.get().into_iter().map(|message| {
-                      let role = message.role.clone();
-                      view! {
-                        <div class=move || if role == "user" { "tm-userRow" } else { "tm-assistantRow" }>
-                          {if role == "user" {
-                            view! { <div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{message.text.clone()}</div></div> }.into_any()
-                          } else {
-                            view! { <div class="tm-assistantText">{message.text.clone()}</div>
-                              {message.usage.map(|(input, output, total)| view! {
-                                <div class="tm-turnStats">{format!("{} in · {} out · {} total · Completed in {}s", input, output, total, message.duration_ms.unwrap_or(1000).max(1000) / 1000)}</div>
-                              })}
-                          }.into_any()
-                          }}
-                        </div>
-                      }
-                    }).collect_view()}
+                {move || (!state.transcript.get().rows.is_empty()).then(|| view! {
+                  <div class="cr-viewArea"><div class="tm-column" role="log" aria-live="polite">
+                    {move || {
+                      let locale = locale_value(&state.locale.get());
+                      state.transcript.get().rows.into_iter().map(|row| {
+                        view! { <BrowserChatRowView row=row locale=locale/> }
+                      }).collect_view()
+                    }}
+                    {move || {
+                      let running = current_session_running(state);
+                      let projection = state.transcript.get();
+                      let holding = !running && projection.open_turn.is_some();
+                      (running || holding).then(|| view! {
+                        <RunningTurnStatus start_time_ms=projection.open_turn_start_time_ms holding=holding locale=locale_value(&state.locale.get()) clock_ms=state.clock_ms/>
+                      })
+                    }}
                   </div></div>
                 })}
-                <div class="cr-composerSeat">{move || if state.sending.get() || !state.transcript.get().is_empty() { view! { <Composer state=state/> }.into_any() } else { view! { <Hero state=state/> }.into_any() }}</div>
+                <div class="cr-composerSeat">{move || if state.sending.get() || !state.transcript.get().rows.is_empty() { view! { <Composer state=state/> }.into_any() } else { view! { <Hero state=state/> }.into_any() }}</div>
               </div></div>
             </div>
           </div></div>
