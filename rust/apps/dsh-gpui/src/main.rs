@@ -2021,12 +2021,73 @@ async fn host_ready_metadata(
     Ok((ready.url, ready.authentication_cookie))
 }
 
+/// Project the shell's legacy positional calls onto the exact named Typert
+/// argument object. The gateway rejects arrays outright; an unknown non-empty
+/// positional call therefore fails before transport instead of becoming a
+/// malformed request.
+fn positional_rpc_args(method: &str, args: Vec<Value>) -> Result<Value, HostRpcError> {
+    fn named(
+        method: &str,
+        args: Vec<Value>,
+        names: &'static [&'static str],
+    ) -> Result<Value, HostRpcError> {
+        if args.len() > names.len() {
+            return Err(HostRpcError::transport(format!(
+                "invalid positional call for {method}: expected at most {} argument(s), got {}",
+                names.len(),
+                args.len()
+            )));
+        }
+        let object = names
+            .iter()
+            .copied()
+            .zip(args)
+            .map(|(name, value)| (name.to_owned(), value))
+            .collect::<serde_json::Map<_, _>>();
+        Ok(Value::Object(object))
+    }
+
+    match method {
+        "settings/describe"
+        | "settings/openSettingsDocument"
+        | "llm/listProviders"
+        | "llm/listConfigurableProviders"
+        | "session/modelCatalog"
+        | "agentPresets/list"
+        | "pluginManager/listBundles"
+        | "permissionPresets/catalog" => {
+            if args.is_empty() {
+                Ok(json!({}))
+            } else {
+                Err(HostRpcError::transport(format!(
+                    "invalid positional call for {method}: expected 0 argument(s), got {}",
+                    args.len()
+                )))
+            }
+        }
+        "settings/mutate" => named(method, args, &["ns", "ops", "expectedRevision"]),
+        "settings/update" => named(method, args, &["ns", "patch", "expectedRevision"]),
+        "settings/replace" => named(method, args, &["ns", "section", "expectedRevision"]),
+        "credentials/describe" => named(method, args, &["refs"]),
+        "credentials/set" => named(method, args, &["ref", "value"]),
+        "credentials/unset" => named(method, args, &["ref"]),
+        "llm/discoverModels" => named(method, args, &["settingsNs", "request"]),
+        "productAnalytics/report" => named(method, args, &["event"]),
+        "permissionPresets/set" => named(method, args, &["request"]),
+        _ if args.is_empty() => Ok(json!({})),
+        _ => Err(HostRpcError::transport(format!(
+            "invalid positional call for {method}: no wire-name projection is registered"
+        ))),
+    }
+}
+
 pub(crate) async fn host_rpc_typed(
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
     args: Vec<Value>,
 ) -> Result<Value, HostRpcError> {
-    host_rpc_args_typed(backend, method, json!(args)).await
+    let args = positional_rpc_args(method, args)?;
+    host_rpc_args_typed(backend, method, args).await
 }
 
 /// Generated Typert unary call with its exact named-argument object.
@@ -2246,6 +2307,7 @@ impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
 
     fn acknowledge(&self, namespace: &str, path: &str, version: &str) -> ModelsReply<bool> {
         let bridge = self.bridge.clone();
+        let events = self.events.clone();
         let namespace = namespace.to_owned();
         let path = path.to_owned();
         let version = version.to_owned();
@@ -2261,11 +2323,21 @@ impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
             let Ok(value) = result else {
                 return false;
             };
-            value
+            let persisted = value
                 .get("value")
                 .and_then(|section| section.get(&path))
                 .and_then(Value::as_str)
-                == Some(version.as_str())
+                == Some(version.as_str());
+            if persisted {
+                // Keep the shell's bounded readback mirror at the same commit
+                // point as the direct acknowledgement write. The welcome host
+                // cannot wait for a later describe poll before closing.
+                let _ = events.send(HostEvent {
+                    method: "settings/mutate",
+                    result: Ok(value.clone()),
+                });
+            }
+            persisted
         })
     }
 }
@@ -3979,7 +4051,10 @@ impl HarnessShell {
                 }
             }
             Err(error) => {
-                self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);
+                // A settings service failure is surface-local. Connectivity is
+                // derived from the installed backend/session client, so a
+                // missing or refusing settings service cannot repaint a Ready
+                // backend as globally disconnected.
                 self.settings_error = Some(error.clone());
                 if !self.settings_descriptor_ready {
                     self.permission_descriptor_error = Some(error.clone());
@@ -8963,10 +9038,11 @@ impl HarnessShell {
                         .child(icon("panel-left-outline").size(18.0)),
                 )
         };
-        let disconnected = matches!(
-            self.connection_indicator,
-            Some(ConnectionIndicatorState::Connecting | ConnectionIndicatorState::Disconnected)
-        );
+        let disconnected = self.runtime.read(cx).session_client.is_none()
+            && matches!(
+                self.connection_indicator,
+                Some(ConnectionIndicatorState::Connecting | ConnectionIndicatorState::Disconnected)
+            );
         let button = if let Some(badge) = desktop_shell::views::render_desktop_update_badge(
             &self.settings_desktop_update,
             disconnected,
@@ -9429,11 +9505,20 @@ impl HarnessShell {
     }
 
     fn settings_trigger(&self, wide: bool, cx: &App) -> Div {
+        // Backend/session reachability is not the same fact as a settings
+        // read failure. Once the typed Host client is installed the shell is
+        // connected; settings errors stay inside the Settings surface.
+        let connected = self.runtime.read(cx).session_client.is_some();
+        let indicator = if connected {
+            None
+        } else {
+            self.connection_indicator
+        };
         settings_shell::render_trigger(
             wide,
             self.settings_state.open,
             &self.settings_shortcut(),
-            self.connection_indicator,
+            indicator,
             &self.settings_desktop_update,
             &self.settings_trigger_focus,
             cx.global::<Catalog>().locale(),
@@ -10281,6 +10366,33 @@ impl HarnessShell {
                             .child("`"),
                     ),
             );
+            if let Some(error) = &self.terminal_error {
+                guide = guide
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(p.alias_state_error_primary)
+                            .child(terminal_copy(cx, "failed", &[("message", error)])),
+                    )
+                    .child(
+                        div()
+                            .id("terminal-shells-retry")
+                            .h(px(26.0))
+                            .px(px(9.0))
+                            .flex()
+                            .items_center()
+                            .rounded(px(radius::MD))
+                            .cursor_pointer()
+                            .bg(p.alias_button_tool_bar_fill)
+                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.request_terminal_shells(cx);
+                                cx.notify();
+                            }))
+                            .child(terminal_copy(cx, "retry", &[])),
+                    );
+            }
             body = body.child(guide);
         }
 
@@ -13672,6 +13784,42 @@ mod permission_settings_tests {
             json!([{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }])
         );
         assert_eq!(args[2], json!(17));
+    }
+
+    #[test]
+    fn positional_settings_mutate_projects_exact_typert_wire_names() {
+        let args = positional_rpc_args(
+            "settings/mutate",
+            vec![
+                json!("ui-settings-general"),
+                json!([{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }]),
+                json!(7),
+            ],
+        )
+        .expect("settings mutate projection");
+        assert_eq!(
+            args,
+            json!({
+                "ns": "ui-settings-general",
+                "ops": [{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }],
+                "expectedRevision": 7,
+            })
+        );
+    }
+
+    #[test]
+    fn positional_describe_projects_empty_object_not_array() {
+        assert_eq!(
+            positional_rpc_args("settings/describe", Vec::new()).expect("describe projection"),
+            json!({})
+        );
+    }
+
+    #[test]
+    fn unmapped_positional_rpc_fails_before_transport() {
+        let error = positional_rpc_args("unknown/positional", vec![json!(1)])
+            .expect_err("unmapped positional calls are rejected");
+        assert!(error.message.contains("no wire-name projection"));
     }
 }
 
