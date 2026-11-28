@@ -60,9 +60,14 @@ JSONL session persistence. Implemented product methods include workspace
 initialization/create/rename/session pin/archive operations and workspace
 follow, plus session list/create/rename/cancel/follow.
 
-Composer execution is not yet wired because the production agent-loop model and
-tool adapter composition is still being migrated. `session/prompt` therefore
-fails loudly with `session/agent-unavailable` instead of faking a turn. Full
-controller paging, projections, subagent/assistant streaming, jobs, settings,
-uploads, workspace file actions, and multi-process live-session coordination
-remain migration gaps.
+`session/prompt` composes the production live Agent, turn composer,
+OpenAI-compatible streaming model adapter, canonical tool registry, and durable
+JSONL mirror. The default deployment is DeepSeek (`deepseek-chat` through
+`https://api.deepseek.com/v1` using `DEEPSEEK_API_KEY`). `DSH_WEB_MODEL_PROVIDER`,
+`DSH_WEB_MODEL`, `DSH_WEB_MODEL_BASE_URL`, `DSH_WEB_MODEL_API_KEY_ENV`, and
+`DSH_WEB_MODEL_REASONING_EFFORT` select explicit validated alternatives such as
+`nvidia-nim`; a missing key or unusable provider fails loudly rather than
+fabricating a turn. Empty generation continuation and prompt attachments remain
+explicit migration gaps. Full controller paging, projections, subagent/assistant
+streaming, jobs, settings, uploads, workspace file actions, and multi-process
+live-session coordination remain migration gaps.
