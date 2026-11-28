@@ -511,7 +511,7 @@ mod tests {
 
     #[test]
     fn stylesheet_input_contract_is_closed_and_unique() {
-        assert_eq!(REQUIRED_STYLESHEETS.len(), 13);
+        assert_eq!(REQUIRED_STYLESHEETS.len(), 14);
         let logical = REQUIRED_STYLESHEETS
             .iter()
             .map(|stylesheet| stylesheet.source)
@@ -532,6 +532,7 @@ mod tests {
         assert!(css.contains("--dsw-alias-bg-base"));
         assert!(css.contains(".dsh-button"));
         assert!(css.contains(".dsh-app-frame"));
+        assert!(css.contains(".dsh-px-bit-0"));
         assert!(css.contains(".dsh-offscreen"));
         assert_eq!(fonts.len(), 3);
         for font in fonts {

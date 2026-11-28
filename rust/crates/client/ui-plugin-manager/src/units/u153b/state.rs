@@ -344,6 +344,8 @@ pub struct Snapshot {
     pub busy: Vec<String>,
     pub notice: Option<Notice>,
     pub install: InstallState,
+    /// Whether the split add-plugin menu is open.
+    pub add_menu_open: bool,
     /// Package name awaiting uninstall confirmation.
     pub confirm: Option<String>,
     pub highlight: Option<String>,

@@ -27,13 +27,14 @@ pub fn running_status_label(start_time_ms: Option<i64>, now_ms: i64, locale: Loc
 /// Decorative running icon. GPUI renders the original APNG asset directly; the
 /// vector rest path is exported for reduced-motion integrations that install an
 /// SVG-capable static renderer.
-pub fn render_running_whale_tail(_cx: &App) -> AnyElement {
+pub fn render_running_whale_tail(cx: &App) -> AnyElement {
+    let size = 14.0 + cx.theme().typography.delta();
     div()
         .relative()
         .flex_none()
-        .size(px(14.0))
+        .size(px(size))
         .overflow_hidden()
-        .child(img(RUNNING_WHALE_ASSET).size(px(14.0)))
+        .child(img(RUNNING_WHALE_ASSET).size(px(size)))
         .into_any_element()
 }
 
@@ -45,10 +46,11 @@ pub fn render_running_status(
     locale: Locale,
     cx: &App,
 ) -> AnyElement {
+    let delta = cx.theme().typography.delta();
     if holding {
         // The web keeps the slot invisible so the tail does not shrink before the
-        // actions row arrives. Native layout retains the same 32px slot.
-        return div().h(px(32.0)).opacity(0.0).into_any_element();
+        // actions row arrives. Native layout retains the same 4px + 28px slot.
+        return div().h(px(32.0 + delta)).opacity(0.0).into_any_element();
     }
     let label = running_status_label(start_time_ms, now_ms, locale);
     let p = cx.theme().palette;
@@ -57,8 +59,8 @@ pub fn render_running_status(
         .flex()
         .flex_col()
         .items_start()
-        .text_size(px(12.0))
-        .line_height(px(22.0))
+        .text_size(px(cx.theme().typography.content_font_size - 2.0))
+        .line_height(px(22.0 + delta))
         .text_color(p.alias_label_deep_diving)
         .child(
             div()
@@ -76,7 +78,7 @@ pub fn render_running_status(
                 .items_center()
                 .gap(px(6.0))
                 .mt(px(4.0))
-                .h(px(28.0))
+                .h(px(28.0 + delta))
                 .child(render_running_whale_tail(cx))
                 .child(div().min_w_0().child(label)),
         )

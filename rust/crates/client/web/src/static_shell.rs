@@ -942,6 +942,8 @@ mod tests {
                 updated_at: 1,
             }],
             workspace_order: vec!["w".into()],
+            archived_session_ids: Vec::new(),
+            pinned_session_ids: Vec::new(),
             sessions: vec![SessionRecord {
                 id: "s".into(),
                 title: "Session".into(),
@@ -956,8 +958,6 @@ mod tests {
                 running: false,
                 continuation_of: None,
             }],
-            archived_session_ids: Vec::new(),
-            pinned_session_ids: Vec::new(),
         });
         let input = BrowserRendererInput {
             slot: "shell.sidebar".into(),

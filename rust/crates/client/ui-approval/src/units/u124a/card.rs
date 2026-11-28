@@ -19,6 +19,121 @@ pub enum ApprovalDecisionRequest {
 /// host answer and updates `answered`; render code stays pure.
 pub type ApprovalAction = Rc<dyn Fn(ApprovalDecisionRequest, &mut Window, &mut App)>;
 
+/// Toolkit-neutral key facts used by the browser approval card's Enter/Escape
+/// shortcut filter.
+///
+/// The booleans are intentionally explicit rather than browser Event objects:
+/// native hosts can lower their own focus, editable-target, IME-composition,
+/// and key-code facts without weakening the exact rejection ordering.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApprovalKeyboardEvent {
+    pub key: String,
+    pub default_prevented: bool,
+    /// Whether focus is inside the approval root (`currentTarget.contains`).
+    pub focus_within: bool,
+    /// Whether the event target is or is inside input/textarea/select/contenteditable.
+    pub target_editable: bool,
+    /// Whether the event target is or is inside a button, link, or role=button.
+    pub target_activation: bool,
+    pub control: bool,
+    pub meta: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub repeat: bool,
+    /// Composition is currently open (`compositionstart` observed).
+    pub composing: bool,
+    /// A composition just ended and its trailing keyup has not yet been seen.
+    pub composition_ended: bool,
+    /// The platform/native-event composing bit.
+    pub native_composing: bool,
+    /// Legacy key code; 229 is the IME sentinel on engines without composition bits.
+    pub key_code: u32,
+}
+
+impl ApprovalKeyboardEvent {
+    pub fn key(key: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            default_prevented: false,
+            focus_within: true,
+            target_editable: false,
+            target_activation: false,
+            control: false,
+            meta: false,
+            alt: false,
+            shift: false,
+            repeat: false,
+            composing: false,
+            composition_ended: false,
+            native_composing: false,
+            key_code: 0,
+        }
+    }
+}
+
+/// Browser-exact effect of the approval keydown filter. `Consume` is distinct
+/// from `Ignore` because the oracle prevents default and stops propagation
+/// before rejecting repeat/IME key events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ApprovalKeyboardEffect {
+    Ignore,
+    Consume,
+    Answer(ApprovalDecisionRequest),
+}
+
+/// Exact approval keydown filter from `ApprovalCard.tsx`. Enter answers allow
+/// and Escape answers reject only for an unmodified, non-repeated,
+/// non-composing key inside the card that did not originate in an editable or
+/// activation target.
+pub fn approval_keyboard_effect(event: &ApprovalKeyboardEvent) -> ApprovalKeyboardEffect {
+    if event.default_prevented || !event.focus_within || event.target_editable {
+        return ApprovalKeyboardEffect::Ignore;
+    }
+    let enter = event.key == "Enter";
+    let escape = event.key == "Escape";
+    if !enter && !escape {
+        return ApprovalKeyboardEffect::Ignore;
+    }
+    if enter && event.target_activation {
+        return ApprovalKeyboardEffect::Ignore;
+    }
+    if event.control || event.meta || event.alt || event.shift {
+        return ApprovalKeyboardEffect::Ignore;
+    }
+    if event.repeat
+        || event.composing
+        || event.composition_ended
+        || event.native_composing
+        || event.key_code == 229
+    {
+        return ApprovalKeyboardEffect::Consume;
+    }
+    ApprovalKeyboardEffect::Answer(if enter {
+        ApprovalDecisionRequest::Allow
+    } else {
+        ApprovalDecisionRequest::Reject
+    })
+}
+
+/// Decision projection for hosts that only need the answer half of
+/// [`approval_keyboard_effect`].
+pub fn approval_keyboard_decision(
+    event: &ApprovalKeyboardEvent,
+) -> Option<ApprovalDecisionRequest> {
+    match approval_keyboard_effect(event) {
+        ApprovalKeyboardEffect::Answer(decision) => Some(decision),
+        ApprovalKeyboardEffect::Ignore | ApprovalKeyboardEffect::Consume => None,
+    }
+}
+
+fn browser_key(key: &str) -> String {
+    match key {
+        "enter" => "Enter".to_owned(),
+        "escape" => "Escape".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
 /// Subject metadata for human recognition; never an authorization identity.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApprovalSubject {
@@ -393,20 +508,25 @@ pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &Ap
         .pt(px(8.0))
         .pb(px(12.0))
         .on_key_down(move |event, window, cx| {
-            if event.is_held {
-                return;
-            }
             let modifiers = event.keystroke.modifiers;
-            if modifiers.control || modifiers.platform || modifiers.alt || modifiers.shift {
-                return;
+            let mut key_event = ApprovalKeyboardEvent::key(browser_key(&event.keystroke.key));
+            key_event.repeat = event.is_held;
+            key_event.control = modifiers.control;
+            key_event.meta = modifiers.platform;
+            key_event.alt = modifiers.alt;
+            key_event.shift = modifiers.shift;
+            match approval_keyboard_effect(&key_event) {
+                ApprovalKeyboardEffect::Ignore => {}
+                ApprovalKeyboardEffect::Consume => {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }
+                ApprovalKeyboardEffect::Answer(decision) => {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    key_dispatch(decision, window, cx);
+                }
             }
-            let decision = match event.keystroke.key.as_str() {
-                "enter" => ApprovalDecisionRequest::Allow,
-                "escape" => ApprovalDecisionRequest::Reject,
-                _ => return,
-            };
-            cx.stop_propagation();
-            key_dispatch(decision, window, cx);
         })
         .child(
             div()
@@ -439,4 +559,72 @@ pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &Ap
                 .child(actions),
         )
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enter_and_escape_map_to_allow_and_reject() {
+        assert_eq!(
+            approval_keyboard_decision(&ApprovalKeyboardEvent::key("Enter")),
+            Some(ApprovalDecisionRequest::Allow)
+        );
+        assert_eq!(
+            approval_keyboard_decision(&ApprovalKeyboardEvent::key("Escape")),
+            Some(ApprovalDecisionRequest::Reject)
+        );
+        assert_eq!(
+            approval_keyboard_decision(&ApprovalKeyboardEvent::key("a")),
+            None
+        );
+    }
+
+    #[test]
+    fn exact_key_filter_rejects_editable_activation_modifier_repeat_and_ime() {
+        for case in 0..=12 {
+            let mut event = ApprovalKeyboardEvent::key("Enter");
+            match case {
+                0 => event.default_prevented = true,
+                1 => event.focus_within = false,
+                2 => event.target_editable = true,
+                3 => event.target_activation = true,
+                4 => event.control = true,
+                5 => event.meta = true,
+                6 => event.alt = true,
+                7 => event.shift = true,
+                8 => event.repeat = true,
+                9 => event.composing = true,
+                10 => event.composition_ended = true,
+                11 => event.native_composing = true,
+                12 => event.key_code = 229,
+                _ => unreachable!(),
+            }
+            assert_eq!(approval_keyboard_decision(&event), None, "case {case}");
+        }
+
+        // Escape is allowed from an activation target; only Enter is reserved
+        // for the focused button/link's own activation.
+        let mut event = ApprovalKeyboardEvent::key("Escape");
+        event.target_activation = true;
+        assert_eq!(
+            approval_keyboard_decision(&event),
+            Some(ApprovalDecisionRequest::Reject)
+        );
+    }
+
+    #[test]
+    fn repeat_and_ime_keys_are_consumed_without_answering() {
+        for repeat in [true, false] {
+            let mut event = ApprovalKeyboardEvent::key("Enter");
+            event.repeat = repeat;
+            event.native_composing = !repeat;
+            assert_eq!(
+                approval_keyboard_effect(&event),
+                ApprovalKeyboardEffect::Consume
+            );
+            assert_eq!(approval_keyboard_decision(&event), None);
+        }
+    }
 }

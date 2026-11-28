@@ -9,9 +9,31 @@
 
 #![cfg(target_arch = "wasm32")]
 
+use crate::browser_settings::{
+    welcome_acknowledge_args, welcome_acknowledgement_persisted, welcome_projection,
+};
+use dsh_client_ui_core::chat::browser_transcript::{
+    BrowserAssistantRow, BrowserChatRow, BrowserToolPhase, BrowserToolRow, BrowserTranscriptBudget,
+    BrowserTranscriptProjection, BrowserTurnUsage, browser_running_status_label,
+    browser_turn_status_content, project_browser_transcript,
+};
+use dsh_client_ui_core::chat::format::{
+    format_cache_hit_percent, format_exact_tokens, format_tokens,
+};
+use dsh_client_ui_core::chat::locale::{t as chat_t, t_with as chat_t_with};
+use dsh_client_ui_core::conversation::{
+    SessionFollowFrame, SessionWireEvent, TranscriptProjection, TranscriptRow,
+    TranscriptRowContent, TranscriptRowKind,
+};
+use dsh_client_ui_core::layout::{RightbarPresentation, ShellLayout, ShellPlatform};
+use dsh_client_ui_core::locale::{BrowserChromeCopy, Locale, MessageCatalog};
+use dsh_client_ui_leptos::shell::AppFrame as OracleAppFrame;
+use futures::channel::mpsc;
 use gloo_net::http::Request;
+use leptos::portal::Portal;
 use leptos::prelude::*;
 use serde_json::{Value, json};
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
@@ -55,11 +77,91 @@ fn workspace_write_icon(size: u32) -> impl IntoView {
 fn data_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><ellipse vector-effect="non-scaling-stroke" cx="7" cy="4" rx="5.5" ry="2" stroke="currentColor"></ellipse><path vector-effect="non-scaling-stroke" d="M1.5 4V12C1.5 13.1 4 14 7 14H8.5M12.5 4V8M1.5 8C1.5 9.1 4 10 7 10H8.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.8936 10.0361L13.2061 10.5566C13.2296 10.5959 13.2651 10.6562 13.3027 10.707C13.3469 10.7666 13.4148 10.8431 13.5195 10.9023C13.6244 10.9617 13.725 10.9801 13.7988 10.9873C13.8619 10.9934 13.9318 10.9932 13.9775 10.9932H14.6162L14.8896 11.4502L14.5947 11.9443C14.5698 11.9859 14.5312 12.0483 14.5029 12.1084C14.4781 12.1611 14.4514 12.2312 14.4395 12.3164L14.4326 12.4072L14.4395 12.4971C14.4514 12.5825 14.4781 12.6532 14.5029 12.7061C14.5312 12.7661 14.5689 12.8287 14.5938 12.8701L14.8896 13.3633L14.6162 13.8213H13.9775C13.9318 13.8213 13.8619 13.821 13.7988 13.8271C13.7433 13.8326 13.6728 13.8442 13.5967 13.875L13.5195 13.9121C13.4148 13.9714 13.3469 14.0478 13.3027 14.1074C13.265 14.1583 13.2296 14.2186 13.2061 14.2578L12.8936 14.7783H12.3115L11.999 14.2578C11.9755 14.2186 11.9401 14.1583 11.9023 14.1074C11.8693 14.0628 11.823 14.0083 11.7578 13.959L11.6855 13.9121L11.6074 13.875C11.5316 13.8445 11.4615 13.8325 11.4062 13.8271C11.3432 13.821 11.2733 13.8213 11.2275 13.8213H10.5889L10.3135 13.3633L10.6104 12.8701C10.6352 12.8287 10.6739 12.7661 10.7021 12.7061C10.7352 12.6357 10.7724 12.534 10.7725 12.4072C10.7724 12.2804 10.7352 12.1788 10.7021 12.1084C10.6739 12.0483 10.6353 11.9859 10.6104 11.9443L10.3135 11.4502L10.5889 10.9932H11.2275C11.2733 10.9932 11.3432 10.9934 11.4062 10.9873C11.4801 10.9801 11.5808 10.9616 11.6855 10.9023C11.7903 10.843 11.8582 10.7666 11.9023 10.707C11.94 10.6562 11.9755 10.5959 11.999 10.5566L12.3115 10.0361H12.8936Z" stroke="currentColor" stroke-miterlimit="10"></path></svg> }
 }
+fn flat_list_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1" aria-hidden="true"><path d="M6 3.5h7.5M6 8h7.5M6 12.5h7.5"></path><path d="M2.6 3.5h.01M2.6 8h.01M2.6 12.5h.01"></path></svg> }
+}
+
+fn gauge_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.4041 13.096C2.49514 12.187 1.87614 11.0288 1.62537 9.76798C1.37459 8.50716 1.50331 7.20028 1.99525 6.01261C2.48719 4.82494 3.32025 3.80981 4.3891 3.09557C5.45795 2.38134 6.71458 2.00008 8.0001 2C9.28563 2.00008 10.5423 2.38134 11.6111 3.09557C12.68 3.80981 13.513 4.82494 14.005 6.01261C14.4969 7.20028 14.6256 8.50716 14.3748 9.76798C14.1241 11.0288 13.5051 12.187 12.5961 13.096" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 8.49994L11.6114 4.88855" stroke="currentColor"></path><path d="M8 9.75C8.69036 9.75 9.25 9.19036 9.25 8.5C9.25 7.80964 8.69036 7.25 8 7.25C7.30964 7.25 6.75 7.80964 6.75 8.5C6.75 9.19036 7.30964 9.75 8 9.75Z" fill="currentColor"></path></svg> }
+}
+
 fn more_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.2"></circle><circle cx="8" cy="8" r="1.2"></circle><circle cx="13" cy="8" r="1.2"></circle></svg> }
 }
+fn pin_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M9.96976 1.70572L13.1554 3.93629L10.9019 8.12317L11.5158 11.605L10.7192 12.7427L2.52767 7.00693L3.3243 5.86922L6.80612 5.25528L9.96976 1.70572Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"></path><path d="M6.05285 9.47511C6.27284 9.16094 6.70586 9.08458 7.02003 9.30457C7.3342 9.52455 7.41055 9.95757 7.19057 10.2717L3.98587 14.4708L3.21223 13.9291L6.05285 9.47511Z" fill="currentColor"></path></svg> }
+}
+fn archive_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M13.5 2.5H2.5C1.94772 2.5 1.5 2.94772 1.5 3.5V4.5C1.5 5.05228 1.94772 5.5 2.5 5.5H13.5C14.0523 5.5 14.5 5.05228 14.5 4.5V3.5C14.5 2.94772 14.0523 2.5 13.5 2.5Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.5 5.5V13.5C2.5 13.7652 2.60536 14.0196 2.79289 14.2071C2.98043 14.3946 3.23478 14.5 3.5 14.5H12.5C12.7652 14.5 13.0196 14.3946 13.2071 14.2071C13.3946 14.0196 13.5 13.7652 13.5 13.5V5.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M6.5 9.5H9.5" stroke="currentColor"></path></svg> }
+}
+fn edit_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8.85596 2.19971H4.19971C3.09514 2.19971 2.19971 3.09514 2.19971 4.19971V11.8003C2.19971 12.9049 3.09514 13.8003 4.19971 13.8003H11.8003C12.9049 13.8003 13.8003 12.9049 13.8003 11.8003V7.89893" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M7.7849 8.23878L13.888 2.13574" stroke="currentColor"></path></svg> }
+}
+fn copy_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><rect vector-effect="non-scaling-stroke" x="1.52075" y="4.07373" width="10.3932" height="10.3932" rx="2" stroke="currentColor"></rect><path d="M11.9792 1.53296C13.36 1.53296 14.4792 2.65225 14.4792 4.03296V9.42847C14.4792 10.3756 13.9521 11.1987 13.1755 11.6228V10.3298C13.3652 10.0787 13.4792 9.7674 13.4792 9.42847V4.03296C13.4792 3.20453 12.8077 2.53296 11.9792 2.53296H6.58374C6.27966 2.53301 5.99684 2.6235 5.7605 2.77905H4.42358C4.85652 2.03463 5.66056 1.53304 6.58374 1.53296H11.9792Z" fill="currentColor"></path></svg> }
+}
+fn close_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.5 3.5L12.5 12.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.5 3.5L3.5 12.5" stroke="currentColor"></path></svg> }
+}
 fn chevron_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6" stroke="currentColor"></path></svg> }
+}
+fn settings_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2"/></svg> }
+}
+fn eye_icon(size: u32, off: bool) -> impl IntoView {
+    if off {
+        view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"/><circle cx="8" cy="8" r="1.8"/></svg> }.into_any()
+    } else {
+        view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M2 8s2.2-4 6-4c1 0 1.9.3 2.7.8M14 8s-2.2 4-6 4c-1 0-1.9-.3-2.7-.8M3 13 13 3"/></svg> }.into_any()
+    }
+}
+fn compass_icon(size: u32, class: &'static str) -> impl IntoView {
+    view! { <svg class=class width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 14C11.3137 14 14 11.3137 14 8C14 4.68629 11.3137 2 8 2C4.68629 2 2 4.68629 2 8C2 11.3137 4.68629 14 8 14Z" stroke="currentColor"/><path d="M10.6101 5.39014L8.99014 8.99014L5.39014 10.6101L7.01014 7.01014L10.6101 5.39014Z" fill="currentColor"/></svg> }
+}
+fn guide_files_artwork(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M10.7603 27.922H24.6817C26.3441 27.922 27.1753 27.922 27.8102 27.5984C28.3687 27.3139 28.8228 26.8598 29.1074 26.3012C29.4309 25.6663 29.4309 24.8351 29.4309 23.1727V15.4936" stroke="#FFCD78" stroke-width="1.97886"/><path d="M13.1597 8.07812C13.4182 8.07818 13.6727 8.14336 13.8989 8.26855L16.7554 9.84961C16.9817 9.97485 17.2369 10.041 17.4956 10.041H26.106C26.9492 10.0412 27.6323 10.7251 27.6323 11.5684V24.5371C27.6323 25.3805 26.9483 26.0645 26.105 26.0645H8.09619C7.25281 26.0645 6.56884 25.3805 6.56885 24.5371V9.60449C6.56909 8.76133 7.25297 8.07812 8.09619 8.07812H13.1597ZM9.81592 14.5508V16.5293H24.3999V14.5508H9.81592Z" fill="#FFBC4D"/></svg> }
+}
+fn guide_terminal_artwork(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M10 11L16.606 17.606C16.6841 17.6841 16.6841 17.8107 16.606 17.8888L10 24.4948" stroke="#679EFE" stroke-width="3.5"/><path d="M20.1211 24.4946H26.8685" stroke="#679EFE" stroke-width="3.5"/></svg> }
+}
+fn guide_browser_artwork(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M17.9995 28.1465C23.6034 28.1465 28.1461 23.6038 28.1461 18C28.1461 12.3963 23.6034 7.85352 17.9995 7.85352C12.3958 7.85352 7.85303 12.3963 7.85303 18C7.85303 23.6038 12.3958 28.1465 17.9995 28.1465Z" stroke="#539CFA" stroke-width="2"/><path d="M8.57764 18H27.4211" stroke="#539CFA" stroke-width="2" stroke-linecap="square"/><path d="M17.999 28.1467C20.0576 28.1467 21.6228 23.6039 21.6228 18C21.6228 12.3963 20.0576 7.85352 17.999 7.85352" stroke="#539CFA" stroke-width="2"/><path d="M17.9992 28.1467C15.9407 28.1467 14.3755 23.6039 14.3755 18C14.3755 12.3963 15.9407 7.85352 17.9992 7.85352" stroke="#539CFA" stroke-width="2"/></svg> }
+}
+fn guide_more_icon() -> impl IntoView {
+    view! { <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#A6B2C7" stroke-width="1.38181" aria-hidden="true"><path d="M5.45873 5.04102H7.90157C8.57615 5.04102 9.123 5.58787 9.123 6.26244V8.70528C9.123 9.37986 8.57615 9.92671 7.90157 9.92671H5.45873C4.78415 9.92671 4.2373 9.37986 4.2373 8.70528V6.26244C4.2373 5.58787 4.78415 5.04102 5.45873 5.04102Z"/><path d="M5.45873 12.9805H7.90157C8.57615 12.9805 9.123 13.5273 9.123 14.2019V16.6447C9.123 17.3193 8.57615 17.8662 7.90157 17.8662H5.45873C4.78415 17.8662 4.2373 17.3193 4.2373 16.6447V14.2019C4.2373 13.5273 4.78415 12.9805 5.45873 12.9805Z"/><path d="M13.3992 12.9805H15.842C16.5166 12.9805 17.0634 13.5273 17.0634 14.2019V16.6447C17.0634 17.3193 16.5166 17.8662 15.842 17.8662H13.3992C12.7246 17.8662 12.1777 17.3193 12.1777 16.6447V14.2019C12.1777 13.5273 12.7246 12.9805 13.3992 12.9805Z"/><path d="M15.0692 3.86523V6.91879M15.0692 6.91879V9.97235M15.0692 6.91879H12.0156M15.0692 6.91879H18.1227"/></svg> }
+}
+fn chevron_left_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M10 12 6 8l4-4"/></svg> }
+}
+fn chevron_right_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="m6 12 4-4-4-4"/></svg> }
+}
+fn refresh_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M13.5 8A5.5 5.5 0 1 1 8 2.5c1.8 0 3.4.8 4.4 2.2"/><path vector-effect="non-scaling-stroke" d="M12.7 1.8v3h-3"/></svg> }
+}
+fn external_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6 3h7v7M13 3 7 9M4 6v7h7"/></svg> }
+}
+fn link_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6.5 9.5a3 3 0 0 0 4.2.2l2-2a3 3 0 1 0-4.2-4.2l-1 1M9.5 6.5a3 3 0 0 0-4.2-.2l-2 2a3 3 0 1 0 4.2 4.2l1-1"/></svg> }
+}
+fn sandbox_icon(size: u32, enabled: bool) -> impl IntoView {
+    let mark = if enabled {
+        "M12.1654 5.7552L8.9447 9.41475C8.73044 9.65816 8.53628 9.8804 8.35774 10.0423C8.1713 10.2114 7.94235 10.3717 7.64016 10.4254C7.48207 10.4535 7.32 10.4552 7.16151 10.4294C6.85843 10.3801 6.62728 10.2223 6.43836 10.0559C6.25752 9.89653 6.06037 9.67732 5.84264 9.43705L4.72925 8.20897L5.63557 7.38707L6.74897 8.61594C6.98603 8.87755 7.12974 9.03533 7.24673 9.13839C7.31033 9.19443 7.34485 9.21476 7.35823 9.22122C7.38068 9.22484 7.40352 9.22515 7.42593 9.22122C7.40522 9.22502 7.42893 9.23294 7.53583 9.136C7.65132 9.03126 7.79316 8.87139 8.02643 8.60638L11.2479 4.94763L12.1654 5.7552Z"
+    } else {
+        "M10.6074 4.40278L8.00975 6.99973L10.6074 9.59739L9.59736 10.6074L6.9997 8.00978L4.40274 10.6074L3.3927 9.59739L5.98966 6.99973L3.3927 4.40278L4.40274 3.39273L6.9997 5.98969L9.59736 3.39273L10.6074 4.40278Z"
+    };
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.80132 2.14853C7.70663 1.80917 8.70422 1.80919 9.60952 2.14859L14.1296 3.84317V7.11961C14.1296 11.6089 10.7615 13.5975 8.20543 14.5779C5.64931 13.5975 2.28052 11.6089 2.28052 7.11961V3.84317L6.80132 2.14853Z" stroke="currentColor" stroke-linejoin="round"/><path d=mark fill="currentColor" transform=if enabled { "" } else { "translate(1.2 0.8)" }/></svg> }
+}
+fn fullscreen_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.33203 10.4054V13.1681C2.33229 13.444 2.55605 13.6681 2.83203 13.6681H5.49512V14.6681H2.83203C2.00376 14.6681 1.33229 13.9963 1.33203 13.1681V10.4054H2.33203ZM14.6689 13.1681C14.6687 13.996 13.9968 14.6676 13.1689 14.6681H10.4951V13.6681H13.1689C13.4445 13.6676 13.6687 13.4437 13.6689 13.1681V10.4054H14.6689V13.1681ZM13.1689 1.33118C13.9969 1.33163 14.6688 2.00315 14.6689 2.83118V5.4054H13.6689V2.83118C13.6688 2.55544 13.4446 2.33162 13.1689 2.33118H10.4951V1.33118H13.1689ZM5.49512 2.33118H2.83203C2.55598 2.33118 2.33218 2.55516 2.33203 2.83118V5.4054H1.33203V2.83118C1.33218 2.00288 2.00369 1.33118 2.83203 1.33118H5.49512V2.33118Z" fill="currentColor"/></svg> }
+}
+fn rs_close_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg> }
+}
+fn file_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M4 1.8H9.2L12.2 4.8V14.2H4V1.8Z"/><path d="M9 2V5H12"/></svg> }
 }
 fn state_dot(state: &'static str) -> impl IntoView {
     if state == "ongoing" {
@@ -141,8 +243,7 @@ async fn unary_call(endpoint: &str, args: Value) -> Result<Value, String> {
     }
 }
 
-fn parse_workspace(value: &Value) -> Option<WorkspaceRow> {
-    let workspace = value.get("workspace")?;
+fn parse_workspace_view(workspace: &Value) -> Option<WorkspaceRow> {
     let id = workspace.get("workspaceId")?.as_str()?.to_owned();
     let path = workspace.get("path")?.as_str()?.to_owned();
     let title = workspace
@@ -153,13 +254,28 @@ fn parse_workspace(value: &Value) -> Option<WorkspaceRow> {
     Some(WorkspaceRow { id, title, path })
 }
 
+fn parse_workspace(value: &Value) -> Option<WorkspaceRow> {
+    parse_workspace_view(value.get("workspace")?)
+}
+
+fn parse_string_list(value: &Value, key: &str, cap: usize) -> Vec<String> {
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .take(cap)
+        .map(str::to_owned)
+        .collect()
+}
+
 const COPY_JSON: &str = include_str!("shell_copy.json");
 const MAX_WORKSPACES: usize = 256;
 const MAX_MODEL_ROWS: usize = 256;
 const MAX_PRESETS: usize = 128;
 const MAX_DIRECTORY_ENTRIES: usize = 512;
 const MAX_SESSION_ROWS: usize = 256;
-const MAX_TRANSCRIPT_MESSAGES: usize = 128;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct SessionRow {
@@ -173,15 +289,26 @@ struct SessionRow {
     origin_subagent: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct SessionMenuState {
+    session_id: String,
+    title: String,
+    x: f64,
+    y: f64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct TranscriptMessage {
-    role: String,
-    text: String,
-    reasoning: Option<String>,
-    interrupted: bool,
-    time: u64,
-    usage: Option<(u64, u64, u64)>,
-    duration_ms: Option<u64>,
+struct RenameDialogState {
+    session_id: String,
+    draft: String,
+    busy: bool,
+    error: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SessionSearchHit {
+    session_id: String,
+    snippet: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -191,6 +318,85 @@ struct ModelRow {
     label: String,
     group: String,
     effort: Option<String>,
+    effort_label: Option<String>,
+    efforts: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct BrowserModelSelection {
+    provider: String,
+    model: String,
+    effort: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct BrowserSessionStats {
+    turns: u64,
+    steps: u64,
+    llm_ms: u64,
+    tool_ms: u64,
+    ttft_ms: u64,
+    ttft_steps: u64,
+    decode_ms: u64,
+    decode_tokens: u64,
+}
+
+impl BrowserSessionStats {
+    fn from_value(value: &Value) -> Option<Self> {
+        Some(Self {
+            turns: value.get("turns")?.as_u64()?,
+            steps: value.get("steps")?.as_u64()?,
+            llm_ms: value
+                .get("llmMs")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            tool_ms: value
+                .get("toolMs")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            ttft_ms: value
+                .get("ttftMs")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            ttft_steps: value
+                .get("ttftSteps")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            decode_ms: value
+                .get("decodeMs")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            decode_tokens: value
+                .get("decodeTokens")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BrowserOpenStep {
+    turn: u64,
+    step: u64,
+    start_time: i64,
+    first_token_time: Option<i64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct BrowserSessionStatsFold {
+    stats: BrowserSessionStats,
+    last_turn: Option<u64>,
+    open_step: Option<BrowserOpenStep>,
+    pending_calls: BTreeMap<String, i64>,
+}
+
+impl BrowserSessionStatsFold {
+    fn seeded(stats: BrowserSessionStats) -> Self {
+        Self {
+            stats,
+            ..Self::default()
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -224,6 +430,86 @@ struct DirectoryListing {
     truncated: bool,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SidebarFileEntry {
+    name: String,
+    kind: String,
+    /// Slash-joined workspace-relative path. Root children have no parent prefix.
+    path: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SidebarFilesState {
+    /// Root listing state: loading, ready, or error.
+    status: String,
+    /// Workspace-relative root path. The files page root is empty.
+    path: String,
+    /// Every listed workspace entry, flattened; hierarchy is derived from paths.
+    entries: Vec<SidebarFileEntry>,
+    error: Option<String>,
+    query: String,
+    show_hidden: bool,
+    truncated: bool,
+    expanded: Vec<String>,
+    loaded: Vec<String>,
+    loading: Vec<String>,
+    directory_errors: Vec<(String, String)>,
+    search_bar_open: bool,
+    settings_open: bool,
+    search_pending: bool,
+    search_results: Vec<SidebarFileEntry>,
+    search_error: Option<String>,
+    search_truncated: bool,
+    search_incomplete: bool,
+    search_generation: u64,
+    respect_gitignore: bool,
+    rules: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SidebarTerminalState {
+    status: String,
+    terminal_id: Option<String>,
+    title: String,
+    screen: String,
+    error: Option<String>,
+    writable: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SidebarBrowserState {
+    address: String,
+    sandboxed: bool,
+    committed_url: Option<String>,
+    status: String,
+    error: Option<String>,
+    history: Vec<String>,
+    history_index: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct RightSidebarTab {
+    id: String,
+    kind: String,
+    title: String,
+    files: Option<SidebarFilesState>,
+    terminal: Option<SidebarTerminalState>,
+    browser: Option<SidebarBrowserState>,
+}
+
+const MAX_SIDEBAR_TABS: usize = 16;
+const MAX_SIDEBAR_FILE_ENTRIES: usize = 512;
+const MAX_TERMINAL_SCREEN_CHARS: usize = 32_768;
+
+struct BrowserResizeObservation {
+    #[allow(dead_code)]
+    observer: web_sys::ResizeObserver,
+    #[allow(dead_code)]
+    callback: Closure<dyn FnMut()>,
+}
+
+type BrowserResizeSlot = StoredValue<Vec<BrowserResizeObservation>, LocalStorage>;
+
 #[derive(Clone, Copy)]
 struct ShellState {
     draft: RwSignal<String>,
@@ -232,21 +518,50 @@ struct ShellState {
     active_menu: RwSignal<Option<&'static str>>,
     session_id: RwSignal<Option<String>>,
     sessions: RwSignal<Vec<SessionRow>>,
-    transcript: RwSignal<Vec<TranscriptMessage>>,
+    pinned_sessions: RwSignal<Vec<String>>,
+    archived_sessions: RwSignal<Vec<String>>,
+    transcript_rows: RwSignal<Vec<TranscriptRow>>,
+    browser_transcript: RwSignal<BrowserTranscriptProjection>,
+    transcript_events: RwSignal<Vec<SessionWireEvent>>,
+    clock_ms: RwSignal<i64>,
+    search_expanded: RwSignal<bool>,
+    search_query: RwSignal<String>,
+    search_hits: RwSignal<Vec<SessionSearchHit>>,
+    search_has_more: RwSignal<bool>,
+    search_pending: RwSignal<bool>,
+    session_menu: RwSignal<Option<SessionMenuState>>,
+    rename_dialog: RwSignal<Option<RenameDialogState>>,
     connection_error: RwSignal<Option<String>>,
     notice: RwSignal<Option<String>>,
     models: RwSignal<Vec<ModelRow>>,
-    selected_model: RwSignal<Option<(String, String)>>,
+    selected_model: RwSignal<Option<ModelRow>>,
+    conversation_view: RwSignal<String>,
+    session_panel_open: RwSignal<bool>,
+    session_panel_overlay: RwSignal<bool>,
+    session_stats_baseline: RwSignal<Option<(i64, BrowserSessionStats)>>,
+    session_model_baseline: RwSignal<Option<(i64, BrowserModelSelection)>>,
+    optimistic_model_selection: RwSignal<Option<BrowserModelSelection>>,
+    session_working_directory: RwSignal<Option<(i64, String)>>,
     permissions: RwSignal<Vec<PermissionRow>>,
     current_permission: RwSignal<String>,
     presets: RwSignal<Vec<PresetRow>>,
     selected_preset: RwSignal<String>,
     sending: RwSignal<bool>,
-    open_turn_start_ms: RwSignal<Option<i64>>,
-    clock_ms: RwSignal<i64>,
     performance_usage: RwSignal<String>,
     follow_generation: RwSignal<u64>,
     locale: RwSignal<String>,
+    welcome_acknowledged: RwSignal<Option<bool>>,
+    welcome_revision: RwSignal<Option<u64>>,
+    welcome_available: RwSignal<bool>,
+    welcome_saving: RwSignal<bool>,
+    welcome_error: RwSignal<bool>,
+    rightbar_expanded: RwSignal<bool>,
+    rightbar_fullscreen: RwSignal<bool>,
+    rightbar_split: RwSignal<bool>,
+    rightbar_tabs: RwSignal<Vec<RightSidebarTab>>,
+    rightbar_active: RwSignal<Option<String>>,
+    rightbar_more_open: RwSignal<bool>,
+    layout: RwSignal<ShellLayout>,
 }
 
 fn copy_value(locale: &str, key: &str) -> String {
@@ -512,6 +827,188 @@ async fn refresh_sessions(state: ShellState) {
     }
 }
 
+async fn refresh_workspace_state(state: ShellState) {
+    let Ok(value) = unary_call("workspace/state", json!({})).await else {
+        return;
+    };
+    let workspaces = value
+        .get("items")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(parse_workspace_view)
+        .take(MAX_WORKSPACES)
+        .collect::<Vec<_>>();
+    if !workspaces.is_empty() {
+        state.workspaces.set(workspaces);
+    }
+    state.archived_sessions.set(parse_string_list(
+        &value,
+        "archivedSessionIds",
+        MAX_SESSION_ROWS,
+    ));
+    state.pinned_sessions.set(parse_string_list(
+        &value,
+        "pinnedSessionIds",
+        MAX_SESSION_ROWS,
+    ));
+}
+
+fn apply_archive_pin_response(state: ShellState, value: &Value) {
+    if let Some(ids) = value.get("archivedSessionIds") {
+        let ids = ids.clone();
+        state.archived_sessions.set(
+            ids.as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .take(MAX_SESSION_ROWS)
+                .map(str::to_owned)
+                .collect(),
+        );
+    }
+    if let Some(ids) = value.get("pinnedSessionIds") {
+        let ids = ids.clone();
+        state.pinned_sessions.set(
+            ids.as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .take(MAX_SESSION_ROWS)
+                .map(str::to_owned)
+                .collect(),
+        );
+    }
+}
+
+async fn toggle_pin_session(state: ShellState, session_id: String, pinned: bool) {
+    let endpoint = if pinned {
+        "workspace/unpinSession"
+    } else {
+        "workspace/pinSession"
+    };
+    match unary_call(endpoint, json!({"request":{"sessionId":session_id}})).await {
+        Ok(value) => {
+            apply_archive_pin_response(state, &value);
+            state.notice.set(None);
+        }
+        Err(error) => state.notice.set(Some(format!(
+            "{}: {error}",
+            copy_value(
+                &state.locale.get_untracked(),
+                if pinned {
+                    "workspace:toast.unpinFailed"
+                } else {
+                    "workspace:toast.pinFailed"
+                },
+            )
+        ))),
+    }
+}
+
+async fn toggle_archive_session(state: ShellState, session_id: String, archived: bool) {
+    let endpoint = if archived {
+        "workspace/unarchiveSession"
+    } else {
+        "workspace/archiveSession"
+    };
+    let request = if archived {
+        json!({"sessionId":session_id})
+    } else {
+        json!({"sessionId":session_id,"stopActivity":false})
+    };
+    match unary_call(endpoint, json!({"request":request})).await {
+        Ok(value) => {
+            apply_archive_pin_response(state, &value);
+            if state.session_id.get_untracked().as_deref() == Some(session_id.as_str()) && !archived
+            {
+                state.session_id.set(None);
+            }
+            state.notice.set(None);
+            refresh_sessions(state).await;
+        }
+        Err(error) => state.notice.set(Some(error.chars().take(512).collect())),
+    }
+}
+
+async fn submit_session_rename(state: ShellState) {
+    let Some(dialog) = state.rename_dialog.get_untracked() else {
+        return;
+    };
+    let title = dialog.draft.trim().to_owned();
+    if title.is_empty() || dialog.busy {
+        return;
+    }
+    state.rename_dialog.update(|current| {
+        if let Some(current) = current {
+            current.busy = true;
+            current.error = None;
+        }
+    });
+    let session_id = dialog.session_id.clone();
+    match unary_call(
+        "session/rename",
+        json!({"request":{"sessionId":session_id,"title":title}}),
+    )
+    .await
+    {
+        Ok(_) => {
+            state.rename_dialog.set(None);
+            refresh_sessions(state).await;
+        }
+        Err(error) => state.rename_dialog.update(|current| {
+            if let Some(current) = current {
+                current.busy = false;
+                current.error = Some(error.chars().take(512).collect());
+            }
+        }),
+    }
+}
+
+async fn run_session_search(state: ShellState, query: String) {
+    let query = query.trim().to_owned();
+    if query.is_empty() {
+        state.search_hits.set(Vec::new());
+        state.search_has_more.set(false);
+        state.search_pending.set(false);
+        return;
+    }
+    state.search_pending.set(true);
+    match unary_call("session/search", json!({"request":{"query":query}})).await {
+        Ok(value) => {
+            let hits = value
+                .get("items")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .take(20)
+                .filter_map(|item| {
+                    Some(SessionSearchHit {
+                        session_id: item.get("sessionId")?.as_str()?.to_owned(),
+                        snippet: item
+                            .get("snippet")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                    })
+                })
+                .collect();
+            state.search_hits.set(hits);
+            state.search_has_more.set(
+                value
+                    .get("hasMore")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            );
+        }
+        Err(_) => {
+            state.search_hits.set(Vec::new());
+            state.search_has_more.set(false);
+        }
+    }
+    state.search_pending.set(false);
+}
+
 fn parse_model_catalog(value: &Value) -> Vec<ModelRow> {
     let mut rows = Vec::new();
     for group in value
@@ -549,11 +1046,33 @@ fn parse_model_catalog(value: &Value) -> Vec<ModelRow> {
                 .and_then(Value::as_str)
                 .unwrap_or(&id)
                 .to_owned();
-            let effort = model
-                .get("reasoning")
+            let reasoning = model.get("reasoning");
+            let effort = reasoning
                 .and_then(|reasoning| reasoning.get("defaultEffort"))
                 .and_then(Value::as_str)
                 .map(str::to_owned);
+            let efforts = reasoning
+                .and_then(|reasoning| reasoning.get("efforts"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|entry| {
+                    let id = entry.get("id").and_then(Value::as_str)?.to_owned();
+                    let name = entry
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or(&id)
+                        .to_owned();
+                    Some((id, name))
+                })
+                .collect::<Vec<_>>();
+            let effort_label = effort.as_ref().map(|effort| {
+                efforts
+                    .iter()
+                    .find(|(id, _)| id == effort)
+                    .map(|(_, name)| name.clone())
+                    .unwrap_or_else(|| effort.clone())
+            });
             if !provider.is_empty() && !id.is_empty() {
                 rows.push(ModelRow {
                     provider: provider.clone(),
@@ -561,11 +1080,341 @@ fn parse_model_catalog(value: &Value) -> Vec<ModelRow> {
                     label: name,
                     group: group_name.clone(),
                     effort,
+                    effort_label,
+                    efforts,
                 });
             }
         }
     }
     rows
+}
+
+fn stats_u64(data: &Value, key: &str) -> Option<u64> {
+    data.get(key)?.as_u64()
+}
+
+fn elapsed_ms(later: i64, earlier: i64) -> u64 {
+    later.saturating_sub(earlier).max(0) as u64
+}
+
+fn usage_output_tokens(value: Option<&Value>) -> Option<u64> {
+    let output = value?.get("outputTokens")?.as_f64()?;
+    (output.is_finite() && output >= 0.0).then_some(output as u64)
+}
+
+fn packed_first_member_time(record: &Value, accept_tool: bool) -> Option<i64> {
+    let fragments = record
+        .get("texts")
+        .or_else(|| record.get("args"))?
+        .as_array()?;
+    let dt = record.get("dt").and_then(Value::as_array)?;
+    let mut time = record.get("time0")?.as_i64()?;
+    for (index, fragment) in fragments.iter().enumerate() {
+        if index > 0 {
+            time += dt
+                .get(index - 1)
+                .and_then(Value::as_i64)
+                .unwrap_or_default();
+        }
+        let nonempty = fragment.as_str().is_some_and(|text| !text.is_empty());
+        if nonempty && (accept_tool || record.get("texts").is_some()) {
+            return Some(time);
+        }
+    }
+    None
+}
+
+/// First-token boundary of the compact durable stream, mechanically reduced
+/// from `assistant_stream_first_token_time` without depending on native LLM crates.
+fn browser_stream_first_token_time(data: &Value) -> Option<i64> {
+    for record in data.get("stream")?.as_array()? {
+        match record.get("type").and_then(Value::as_str) {
+            Some("text-chunks") | Some("reasoning-chunks") => {
+                if let Some(time) = packed_first_member_time(record, false) {
+                    return Some(time);
+                }
+            }
+            Some("tool-call-chunks") => {
+                if record.get("name").and_then(Value::as_str).is_some()
+                    && let Some(time) = record.get("time0").and_then(Value::as_i64)
+                {
+                    return Some(time);
+                }
+            }
+            Some("chunk") => {
+                let chunk = record.get("chunk").unwrap_or(&Value::Null);
+                let token = match chunk.get("type").and_then(Value::as_str) {
+                    Some("text-delta") | Some("reasoning-delta") => chunk
+                        .get("text")
+                        .and_then(Value::as_str)
+                        .is_some_and(|text| !text.is_empty()),
+                    Some("tool-call-delta") => chunk.get("name").and_then(Value::as_str).is_some(),
+                    _ => false,
+                };
+                if token && let Some(time) = record.get("time").and_then(Value::as_i64) {
+                    return Some(time);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Whole-log live fold mirror of `dsh-session-session-stats` for events after
+/// the exact projection baseline. State and events remain bounded by the
+/// browser transcript cache; baseline values carry the durable whole log.
+fn apply_browser_stats_event(fold: &mut BrowserSessionStatsFold, event: &SessionWireEvent) {
+    let data = &event.data;
+    match event.event_type.as_str() {
+        "step/start" => {
+            if let (Some(turn), Some(step)) = (stats_u64(data, "turn"), stats_u64(data, "step")) {
+                fold.open_step = Some(BrowserOpenStep {
+                    turn,
+                    step,
+                    start_time: event.time,
+                    first_token_time: None,
+                });
+            }
+        }
+        "assistant/attempt" => {
+            if let (Some(turn), Some(step)) = (stats_u64(data, "turn"), stats_u64(data, "step"))
+                && let Some(open) = fold.open_step
+                && open.turn == turn
+                && open.step == step
+                && open.first_token_time.is_none()
+                && let Some(first) = browser_stream_first_token_time(data)
+            {
+                fold.open_step = Some(BrowserOpenStep {
+                    first_token_time: Some(first),
+                    ..open
+                });
+            }
+        }
+        "assistant/message" => {
+            if let (Some(turn), Some(step)) = (stats_u64(data, "turn"), stats_u64(data, "step"))
+                && let Some(open) = fold.open_step
+                && open.turn == turn
+                && open.step == step
+            {
+                let first = open
+                    .first_token_time
+                    .or_else(|| browser_stream_first_token_time(data));
+                fold.stats.llm_ms = fold
+                    .stats
+                    .llm_ms
+                    .saturating_add(elapsed_ms(event.time, open.start_time));
+                fold.open_step = None;
+                if let Some(first) = first {
+                    fold.stats.ttft_ms = fold
+                        .stats
+                        .ttft_ms
+                        .saturating_add(elapsed_ms(first, open.start_time));
+                    fold.stats.ttft_steps += 1;
+                    if let Some(output) = usage_output_tokens(data.get("usage")) {
+                        fold.stats.decode_ms = fold
+                            .stats
+                            .decode_ms
+                            .saturating_add(elapsed_ms(event.time, first));
+                        fold.stats.decode_tokens = fold.stats.decode_tokens.saturating_add(output);
+                    }
+                }
+            }
+        }
+        "tool/call" => {
+            if let Some(call_id) = data.get("callId").and_then(Value::as_str) {
+                if fold.pending_calls.len() < 512 {
+                    fold.pending_calls.insert(call_id.to_owned(), event.time);
+                }
+            }
+        }
+        "tool/result" => {
+            if let Some(call_id) = data
+                .get("message")
+                .and_then(|message| message.get("source"))
+                .and_then(|source| source.get("callId"))
+                .and_then(Value::as_str)
+                && let Some(dispatched) = fold.pending_calls.remove(call_id)
+            {
+                fold.stats.tool_ms = fold
+                    .stats
+                    .tool_ms
+                    .saturating_add(elapsed_ms(event.time, dispatched));
+            }
+        }
+        "step/end" => {
+            if let Some(turn) = stats_u64(data, "turn") {
+                if fold.last_turn != Some(turn) {
+                    fold.stats.turns += 1;
+                }
+                fold.stats.steps += 1;
+                fold.last_turn = Some(turn);
+                fold.open_step = None;
+            }
+        }
+        "turn/end" => fold.pending_calls.clear(),
+        _ => {}
+    }
+}
+
+fn current_browser_session_stats(state: ShellState) -> BrowserSessionStats {
+    let baseline = state.session_stats_baseline.get();
+    let (as_of, initial) = baseline.unwrap_or((i64::MIN, BrowserSessionStats::default()));
+    let mut fold = BrowserSessionStatsFold::seeded(initial);
+    for event in state
+        .transcript_events
+        .get()
+        .iter()
+        .filter(|event| event.seq > as_of)
+    {
+        apply_browser_stats_event(&mut fold, event);
+    }
+    fold.stats
+}
+
+fn browser_stats_count_label(locale: &str, stats: BrowserSessionStats) -> String {
+    copy_value(locale, "chat:stats.counts")
+        .replace("{turns}", &stats.turns.to_string())
+        .replace("{steps}", &stats.steps.to_string())
+}
+
+fn browser_decode_speed_label(stats: BrowserSessionStats, locale: &str) -> Option<String> {
+    if stats.decode_ms == 0 {
+        return None;
+    }
+    let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
+    let formatted = if tps >= 10.0 {
+        format!("{}", tps.round() as u64)
+    } else {
+        let rounded = (tps * 10.0).round() / 10.0;
+        format!("{rounded:.1}")
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .to_owned()
+    };
+    Some(chat_t_with(
+        Locale::from_tag(locale).unwrap_or_default(),
+        "message.tokensPerSecond",
+        &[(
+            "tps",
+            formatted
+                .trim_end_matches('0')
+                .trim_end_matches('.')
+                .to_owned(),
+        )],
+    ))
+}
+
+fn parse_browser_model_selection(value: &Value) -> Option<BrowserModelSelection> {
+    Some(BrowserModelSelection {
+        provider: value.get("provider")?.as_str()?.to_owned(),
+        model: value.get("model")?.as_str()?.to_owned(),
+        effort: value
+            .get("reasoningEffort")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    })
+}
+
+/// Resolve the projection baseline plus post-baseline durable selections. The
+/// scan is bounded by the same transcript event cache that drives the browser.
+fn browser_session_model_selection(state: ShellState) -> Option<BrowserModelSelection> {
+    let Some((as_of, mut selection)) = state.session_model_baseline.get().or_else(|| {
+        state
+            .optimistic_model_selection
+            .get()
+            .map(|selection| (i64::MIN, selection))
+    }) else {
+        return None;
+    };
+    let mut saw_post_baseline = false;
+    for event in state
+        .transcript_events
+        .get()
+        .iter()
+        .filter(|event| event.seq > as_of && event.event_type == "model/selection")
+    {
+        if let Some(next) = parse_browser_model_selection(&event.data) {
+            saw_post_baseline = true;
+            selection = next;
+        }
+    }
+    if let Some(optimistic) = state.optimistic_model_selection.get()
+        && (!saw_post_baseline || selection == optimistic)
+    {
+        return Some(optimistic);
+    }
+    Some(selection)
+}
+
+fn model_row_for_selection(row: &ModelRow, selection: &BrowserModelSelection) -> ModelRow {
+    let effort = selection.effort.clone().or_else(|| row.effort.clone());
+    let effort_label = effort.as_ref().map(|effort| {
+        row.efforts
+            .iter()
+            .find(|(id, _)| id == effort)
+            .map(|(_, name)| name.clone())
+            .unwrap_or_else(|| effort.clone())
+    });
+    ModelRow {
+        effort,
+        effort_label,
+        ..row.clone()
+    }
+}
+
+fn displayed_model_row(state: ShellState) -> Option<ModelRow> {
+    if let Some(selection) = browser_session_model_selection(state)
+        && let Some(row) = state
+            .models
+            .get()
+            .into_iter()
+            .find(|row| row.provider == selection.provider && row.model == selection.model)
+    {
+        return Some(model_row_for_selection(&row, &selection));
+    }
+    state.selected_model.get()
+}
+
+fn capture_snapshot_chrome_projection(state: ShellState, frame: &SessionFollowFrame) {
+    let SessionFollowFrame::Snapshot { projections, .. } = frame else {
+        return;
+    };
+    let values = projections.get("values").unwrap_or(&Value::Null);
+    if let Some(stats) = values
+        .get("sessionStats")
+        .and_then(BrowserSessionStats::from_value)
+    {
+        let as_of = projections
+            .get("asOfSeq")
+            .and_then(Value::as_i64)
+            .unwrap_or(i64::MIN);
+        state.session_stats_baseline.set(Some((as_of, stats)));
+    }
+    if let Some(working_directory) = values
+        .get("workingDirectory")
+        .and_then(Value::as_str)
+        .filter(|path| !path.is_empty())
+    {
+        let as_of = projections
+            .get("asOfSeq")
+            .and_then(Value::as_i64)
+            .unwrap_or(i64::MIN);
+        state
+            .session_working_directory
+            .set(Some((as_of, working_directory.to_owned())));
+    }
+    if let Some(selection) = values
+        .get("modelSelection")
+        .and_then(|projection| projection.get("next"))
+        .and_then(parse_browser_model_selection)
+    {
+        let as_of = projections
+            .get("asOfSeq")
+            .and_then(Value::as_i64)
+            .unwrap_or(i64::MIN);
+        state.session_model_baseline.set(Some((as_of, selection)));
+    }
 }
 
 fn parse_presets(value: &Value) -> Vec<PresetRow> {
@@ -654,6 +1503,45 @@ fn parse_directory_listing(value: &Value) -> Option<DirectoryListing> {
     })
 }
 
+async fn read_welcome_settings(state: ShellState) -> Result<(), String> {
+    let value = unary_call("settings/describe", json!({})).await?;
+    let (available, acknowledged, revision) = welcome_projection(&value);
+    state.welcome_available.set(available);
+    state.welcome_acknowledged.set(Some(acknowledged));
+    state.welcome_revision.set(revision);
+    Ok(())
+}
+
+async fn acknowledge_welcome(state: ShellState) {
+    if state.welcome_saving.get_untracked() {
+        return;
+    }
+    state.welcome_saving.set(true);
+    state.welcome_error.set(false);
+    let args = welcome_acknowledge_args(state.welcome_revision.get_untracked());
+    let result = unary_call("settings/mutate", args).await;
+    let persisted = result
+        .as_ref()
+        .ok()
+        .is_some_and(welcome_acknowledgement_persisted);
+    if persisted {
+        state.welcome_acknowledged.set(Some(true));
+        state.welcome_available.set(true);
+        state.welcome_revision.set(
+            result
+                .as_ref()
+                .ok()
+                .and_then(|namespace| namespace.get("revision"))
+                .and_then(Value::as_u64),
+        );
+    } else {
+        state.welcome_error.set(true);
+        state.welcome_acknowledged.set(Some(false));
+        let _ = read_welcome_settings(state).await;
+    }
+    state.welcome_saving.set(false);
+}
+
 async fn create_session(state: ShellState, workspace_id: Option<String>) {
     refresh_sessions(state).await;
     let preset = state.selected_preset.get_untracked();
@@ -698,376 +1586,130 @@ async fn create_session(state: ShellState, workspace_id: Option<String>) {
     }
 }
 
-fn transcript_parts(content: &Value) -> (String, Option<String>) {
-    let mut text = Vec::new();
-    let mut reasoning = Vec::new();
-    for part in content.as_array().into_iter().flatten() {
-        let kind = part.get("type").and_then(Value::as_str);
-        let value = part.get("text").and_then(Value::as_str).unwrap_or_default();
-        if kind == Some("text") {
-            text.push(value);
-        } else if kind == Some("reasoning") {
-            reasoning.push(value);
-        }
-    }
-    let reasoning = reasoning.join("\n");
-    (
-        text.join("\n"),
-        (!reasoning.trim().is_empty()).then_some(reasoning),
-    )
+fn locale_value(tag: &str) -> Locale {
+    Locale::from_tag(tag).unwrap_or_default()
 }
 
-/// Project the latest Turn boundary in event order. The running bit and the
-/// closing row arrive independently, so an open latest Turn can outlive the
-/// former and hold the tail slot until its process/actions row replaces it.
-fn latest_open_turn_start(value: &Value) -> Option<u64> {
-    let records = value.get("records").and_then(Value::as_array)?;
-    let mut latest_turn = None::<u64>;
-    let mut start = None::<u64>;
-    let mut closed = true;
-    for record in records {
-        let Some(event) = record.get("event") else {
-            continue;
-        };
-        let kind = event
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let data = event.get("data").cloned().unwrap_or(Value::Null);
-        let Some(turn) = data.get("turn").and_then(Value::as_u64) else {
-            continue;
-        };
-        let time = event
-            .get("time")
-            .and_then(Value::as_u64)
-            .unwrap_or_default();
-        if kind == "turn/start" {
-            latest_turn = Some(turn);
-            start = Some(time);
-            closed = false;
-        } else if kind == "turn/end" && latest_turn == Some(turn) {
-            closed = true;
-        }
-    }
-    if closed { None } else { start }
+const MAX_TRANSCRIPT_MESSAGES: usize = 128;
+const TRANSCRIPT_EVENT_CACHE_MAX_EVENTS: usize = 512;
+const TRANSCRIPT_EVENT_CACHE_MAX_BYTES: usize = 1024 * 1024;
+
+fn transcript_event_cache_bytes(events: &[SessionWireEvent]) -> usize {
+    events
+        .iter()
+        .map(|event| event.event_type.len() + event.data.to_string().len() + 24)
+        .sum()
 }
 
-fn session_running(state: ShellState) -> bool {
+fn bound_transcript_event_cache(events: &mut Vec<SessionWireEvent>) {
+    while events.len() > TRANSCRIPT_EVENT_CACHE_MAX_EVENTS
+        || (events.len() > 1
+            && transcript_event_cache_bytes(events) > TRANSCRIPT_EVENT_CACHE_MAX_BYTES)
+    {
+        events.remove(0);
+    }
+}
+
+fn project_wire_transcript(events: &[SessionWireEvent]) -> BrowserTranscriptProjection {
+    let records = events
+        .iter()
+        .filter_map(|event| serde_json::to_value(event).ok())
+        .collect::<Vec<_>>();
+    project_browser_transcript(&records, BrowserTranscriptBudget::default())
+}
+
+fn refresh_browser_transcript_projection(state: ShellState) {
+    let events = state.transcript_events.get_untracked();
     state
-        .session_id
+        .browser_transcript
+        .set(project_wire_transcript(&events));
+}
+
+fn cache_follow_events(state: ShellState, frame: &SessionFollowFrame) {
+    capture_snapshot_chrome_projection(state, frame);
+    match frame {
+        SessionFollowFrame::Snapshot { records, .. } => {
+            let mut events = records
+                .iter()
+                .map(|record| record.event.clone())
+                .collect::<Vec<_>>();
+            bound_transcript_event_cache(&mut events);
+            state.transcript_events.set(events);
+        }
+        SessionFollowFrame::Event { event } => {
+            state.transcript_events.update(|events| {
+                if !events.iter().any(|existing| existing.seq == event.seq) {
+                    events.push(event.clone());
+                    bound_transcript_event_cache(events);
+                }
+            });
+        }
+        SessionFollowFrame::AssistantStream { .. } => return,
+    }
+    refresh_browser_transcript_projection(state);
+}
+
+fn current_session_running(state: ShellState) -> bool {
+    let Some(session_id) = state.session_id.get() else {
+        return false;
+    };
+    state
+        .sessions
         .get()
-        .and_then(|id| state.sessions.get().into_iter().find(|row| row.id == id))
-        .is_some_and(|row| row.running)
+        .iter()
+        .any(|row| row.id == session_id && row.running)
 }
 
-fn run_duration_label(ms: u64, locale: &str) -> String {
-    let total = ms / 1000;
-    let hours = total / 3600;
-    let minutes = (total / 60) % 60;
-    let seconds = total % 60;
-    let mut out = String::new();
-    if hours > 0 {
-        out.push_str(&hours.to_string());
-        out.push_str(&copy_value(locale, "chat:duration.hourUnit"));
-    }
-    if total >= 60 {
-        out.push_str(&minutes.to_string());
-        out.push_str(&copy_value(locale, "chat:duration.minuteUnit"));
-    }
-    out.push_str(&seconds.to_string());
-    out.push_str(&copy_value(locale, "chat:duration.secondUnit"));
-    out
-}
-
-fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
-    let mut messages = Vec::new();
-    let records = value
-        .get("records")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let mut turn_times = std::collections::HashMap::<u64, (Option<u64>, Option<u64>)>::new();
-    for record in &records {
-        let Some(event) = record.get("event") else {
-            continue;
-        };
-        let kind = event
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let data = event.get("data").cloned().unwrap_or(Value::Null);
-        let turn = data.get("turn").and_then(Value::as_u64).unwrap_or(1);
-        let time = event
-            .get("time")
-            .and_then(Value::as_u64)
-            .unwrap_or_default();
-        let entry = turn_times.entry(turn).or_default();
-        if kind == "turn/start" {
-            entry.0 = Some(time);
-        }
-        if kind == "turn/end" {
-            entry.1 = Some(time);
-        }
-    }
-    for record in &records {
-        let Some(event) = record.get("event") else {
-            continue;
-        };
-        let event_type = event
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let data = event.get("data").cloned().unwrap_or(Value::Null);
-        let role = match event_type {
-            "user/message" => {
-                let source_kind = data
-                    .get("source")
-                    .and_then(|source| source.get("kind"))
-                    .and_then(Value::as_str);
-                if source_kind != Some("user") && source_kind != Some("retry") {
-                    continue;
-                }
-                "user"
-            }
-            "assistant/message" => "assistant",
-            _ => continue,
-        };
-        let message_data = if event_type == "assistant/message" {
-            data.get("message").unwrap_or(&data)
-        } else {
-            &data
-        };
-        let (text, reasoning) =
-            transcript_parts(message_data.get("content").unwrap_or(&Value::Null));
-        if text.trim().is_empty() && reasoning.is_none() {
-            continue;
-        }
-        if messages.len() >= MAX_TRANSCRIPT_MESSAGES {
-            messages.remove(0);
-        }
-        let usage = data.get("usage").and_then(|usage| {
-            Some((
-                usage
-                    .get("inputTokens")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0),
-                usage
-                    .get("outputTokens")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0),
-                usage
-                    .get("totalTokens")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0),
-            ))
-        });
-        let turn = data.get("turn").and_then(Value::as_u64).unwrap_or(1);
-        let duration_ms = turn_times.get(&turn).and_then(|(start, end)| {
-            start
-                .zip(*end)
-                .map(|(start, end)| end.saturating_sub(start).max(1000))
-        });
-        messages.push(TranscriptMessage {
-            role: role.to_owned(),
-            text,
-            reasoning,
-            interrupted: data
-                .get("interrupted")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            time: event
-                .get("time")
-                .and_then(Value::as_u64)
-                .unwrap_or_default(),
-            usage,
-            duration_ms,
-        });
-    }
-    messages
-}
-
-async fn refresh_transcript(state: ShellState) {
-    let Some(session_id) = state.session_id.get_untracked() else {
-        return;
-    };
-    let request = json!({
-        "address": {"kind":"session","sessionId":session_id},
-        "maxMessages": MAX_TRANSCRIPT_MESSAGES,
-    });
-    if let Ok(value) = unary_call("session/events", json!({"request": request})).await {
-        state
-            .open_turn_start_ms
-            .set(latest_open_turn_start(&value).map(|start| start as i64));
-        state.transcript.set(parse_transcript(&value));
+fn tool_phase_label(phase: &BrowserToolPhase) -> &'static str {
+    match phase {
+        BrowserToolPhase::Preparing => "Preparing",
+        BrowserToolPhase::Running => "Running",
+        BrowserToolPhase::Completed => "Completed",
+        BrowserToolPhase::Failed => "Failed",
     }
 }
 
-async fn cancel_turn(state: ShellState) {
-    let Some(session_id) = state.session_id.get_untracked() else {
-        return;
-    };
-    match unary_call(
-        "session/cancel",
-        json!({"request": {"sessionId": session_id}}),
-    )
-    .await
+fn clear_session_transcript(state: ShellState) {
+    state.session_stats_baseline.set(None);
+    state.session_model_baseline.set(None);
+    state.optimistic_model_selection.set(None);
+    state.session_working_directory.set(None);
+    state.transcript_rows.set(Vec::new());
+    state.transcript_events.set(Vec::new());
+    state
+        .browser_transcript
+        .set(BrowserTranscriptProjection::default());
+}
+
+fn normalize_session_follow_value(mut value: Value) -> Value {
+    // Compatibility normalization for the existing wire entry shape. The raw
+    // JSON transcript defect is intentionally outside this merge's scope.
+    if value.get("type").and_then(Value::as_str) == Some("snapshot")
+        && let Some(records) = value.get_mut("records").and_then(Value::as_array_mut)
     {
-        Ok(_) => {
-            state.notice.set(None);
-            refresh_sessions(state).await;
-            refresh_transcript(state).await;
-        }
-        Err(error) => state.notice.set(Some(format!("Stop failed: {error}"))),
-    }
-}
-
-fn browser_now_ms() -> i64 {
-    js_sys::Date::now() as i64
-}
-
-fn open_turn_start(records: &[Value]) -> Option<i64> {
-    let mut running = None;
-    for record in records {
-        let Some(event) = record.get("event") else {
-            continue;
-        };
-        match event.get("type").and_then(Value::as_str) {
-            Some("turn/start") => {
-                running = Some(
-                    event
-                        .get("time")
-                        .and_then(Value::as_i64)
-                        .unwrap_or_default(),
-                )
+        for record in records {
+            if let Some(object) = record.as_object_mut()
+                && !object.contains_key("type")
+            {
+                object.insert("type".to_owned(), Value::String("event".to_owned()));
             }
-            Some("turn/end") => running = None,
-            _ => {}
         }
     }
-    running
+    value
 }
 
-fn transcript_with_live(records: &[Value], live_text: &str) -> Vec<TranscriptMessage> {
-    let mut messages = parse_transcript(&json!({ "records": records }));
-    if !live_text.trim().is_empty() {
-        messages.push(TranscriptMessage {
-            role: "assistant".to_owned(),
-            text: live_text.to_owned(),
-            reasoning: None,
-            interrupted: false,
-            time: browser_now_ms().max(0) as u64,
-            usage: None,
-            duration_ms: None,
-        });
-    }
-    messages
-}
-
-fn append_live_stream_text(live_text: &mut String, chunk: &Value) {
-    if chunk.get("type").and_then(Value::as_str) == Some("text-delta")
-        && let Some(text) = chunk.get("text").and_then(Value::as_str)
-    {
-        live_text.push_str(text);
-    }
-}
-
-fn install_assistant_baseline(live_text: &mut String, baseline: Option<&Value>) {
-    live_text.clear();
-    let Some(attempt) = baseline.and_then(|value| value.get("activeAttempt")) else {
-        return;
-    };
-    let Some(records) = attempt.get("stream").and_then(Value::as_array) else {
-        return;
-    };
-    for record in records {
-        match record.get("type").and_then(Value::as_str) {
-            Some("text-chunks") => {
-                if let Some(texts) = record.get("texts").and_then(Value::as_array) {
-                    for text in texts.iter().filter_map(Value::as_str) {
-                        live_text.push_str(text);
-                    }
-                }
-            }
-            Some("chunk") => {
-                if let Some(chunk) = record.get("chunk") {
-                    append_live_stream_text(live_text, chunk);
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-fn apply_follow_frame(
+fn apply_session_follow_value(
     state: ShellState,
-    frame: &Value,
-    records: &mut Vec<Value>,
-    cursor: &mut i64,
-    live_text: &mut String,
-) {
-    match frame.get("type").and_then(Value::as_str) {
-        Some("snapshot") => {
-            records.clear();
-            if let Some(snapshot_records) = frame.get("records").and_then(Value::as_array) {
-                records.extend(snapshot_records.iter().cloned());
-            }
-            *cursor = frame.get("cursor").and_then(Value::as_i64).unwrap_or(-1);
-            install_assistant_baseline(live_text, frame.get("assistantStream"));
-            state.open_turn_start_ms.set(open_turn_start(records));
-            state
-                .transcript
-                .set(transcript_with_live(records.as_slice(), live_text));
-        }
-        Some("event") => {
-            let Some(event) = frame.get("event") else {
-                return;
-            };
-            let seq = event.get("seq").and_then(Value::as_i64).unwrap_or(-1);
-            if seq <= *cursor {
-                return;
-            }
-            *cursor = seq;
-            records.push(json!({ "type": "event", "event": event }));
-            if records.len() > MAX_TRANSCRIPT_MESSAGES {
-                records.remove(0);
-            }
-            if event.get("type").and_then(Value::as_str) == Some("assistant/message") {
-                live_text.clear();
-            }
-            match event.get("type").and_then(Value::as_str) {
-                Some("turn/start") => state.open_turn_start_ms.set(Some(
-                    event
-                        .get("time")
-                        .and_then(Value::as_i64)
-                        .unwrap_or_default(),
-                )),
-                Some("turn/end") => state.open_turn_start_ms.set(None),
-                _ => {}
-            }
-            state
-                .transcript
-                .set(transcript_with_live(records.as_slice(), live_text));
-        }
-        Some("assistant-stream") => {
-            let Some(stream_frame) = frame.get("frame") else {
-                return;
-            };
-            match stream_frame.get("type").and_then(Value::as_str) {
-                Some("start") => live_text.clear(),
-                Some("chunk") => {
-                    if let Some(chunk) = stream_frame.get("chunk") {
-                        append_live_stream_text(live_text, chunk);
-                    }
-                }
-                Some("end") => live_text.clear(),
-                _ => {}
-            }
-            state
-                .transcript
-                .set(transcript_with_live(records.as_slice(), live_text));
-        }
-        _ => {}
-    }
+    projection: &mut TranscriptProjection,
+    value: Value,
+) -> Result<(), String> {
+    let frame = serde_json::from_value::<SessionFollowFrame>(normalize_session_follow_value(value))
+        .map_err(|error| error.to_string().chars().take(256).collect::<String>())?;
+    cache_follow_events(state, &frame);
+    projection.apply_frame(frame);
+    state.transcript_rows.set(projection.rows.clone());
+    state.connection_error.set(None);
+    Ok(())
 }
 
 thread_local! {
@@ -1082,12 +1724,11 @@ fn close_session_follow(state: ShellState) {
     if let Some(mux) = SESSION_FOLLOW_MUX.with(|slot| slot.borrow_mut().take()) {
         mux.close();
     }
-    state.open_turn_start_ms.set(None);
 }
 
 fn spawn_session_follow(state: ShellState, session_id: String) {
     close_session_follow(state);
-    state.transcript.set(Vec::new());
+    clear_session_transcript(state);
     let generation = state.follow_generation.get_untracked();
     wasm_bindgen_futures::spawn_local(async move {
         let mux = match BrowserWebSocketMux::current_origin(true) {
@@ -1102,9 +1743,7 @@ fn spawn_session_follow(state: ShellState, session_id: String) {
         if state.follow_generation.get_untracked() == generation {
             SESSION_FOLLOW_MUX.with(|slot| *slot.borrow_mut() = Some(mux.clone()));
         }
-        let mut records = Vec::new();
-        let mut cursor = -1;
-        let mut live_text = String::new();
+        let mut projection = TranscriptProjection::default();
         while state.follow_generation.get_untracked() == generation {
             let request = json!({
                 "address": {"kind":"session","sessionId":session_id},
@@ -1136,14 +1775,13 @@ fn spawn_session_follow(state: ShellState, session_id: String) {
                 }
                 match stream.next().await {
                     Ok(Some(Some(frame))) => {
-                        if state.follow_generation.get_untracked() == generation {
-                            apply_follow_frame(
-                                state,
-                                &frame,
-                                &mut records,
-                                &mut cursor,
-                                &mut live_text,
-                            );
+                        if state.follow_generation.get_untracked() == generation
+                            && let Err(error) =
+                                apply_session_follow_value(state, &mut projection, frame)
+                        {
+                            state
+                                .notice
+                                .set(Some(format!("session/follow frame rejected: {error}")));
                         }
                     }
                     Ok(Some(None)) => {}
@@ -1164,7 +1802,45 @@ fn spawn_session_follow(state: ShellState, session_id: String) {
     });
 }
 
+/// Restart the live follow stream at the durable snapshot boundary. Session
+/// selection uses the same path; cancellation uses it as the immediate central
+/// recovery read while the reconnection supervisor remains authoritative.
+async fn refresh_transcript(state: ShellState) {
+    if let Some(session_id) = state.session_id.get_untracked() {
+        spawn_session_follow(state, session_id);
+    } else {
+        close_session_follow(state);
+        clear_session_transcript(state);
+    }
+}
+
+async fn cancel_turn(state: ShellState) {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    match unary_call(
+        "session/cancel",
+        json!({"request": {"sessionId": session_id}}),
+    )
+    .await
+    {
+        Ok(_) => {
+            state.notice.set(None);
+            refresh_sessions(state).await;
+            refresh_transcript(state).await;
+        }
+        Err(error) => state.notice.set(Some(format!("Stop failed: {error}"))),
+    }
+}
+
+async fn cancel_session_prompt(state: ShellState) {
+    cancel_turn(state).await;
+}
+
 fn select_session(state: ShellState, session_id: String) {
+    state.conversation_view.set("chat".to_owned());
+    state.session_panel_overlay.set(false);
+    state.optimistic_model_selection.set(None);
     state.session_id.set(Some(session_id.clone()));
     spawn_session_follow(state, session_id);
 }
@@ -1246,6 +1922,183 @@ fn spawn_workspace_adopt(state: ShellState, path: String) {
     state.active_menu.set(None);
 }
 
+fn open_session_menu(state: ShellState, session_id: String, title: String, x: f64, y: f64) {
+    state.session_menu.set(Some(SessionMenuState {
+        session_id,
+        title,
+        x,
+        y,
+    }));
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| {
+                document
+                    .query_selector("[data-session-menu] [role='menuitem']:not([disabled])")
+                    .ok()
+                    .flatten()
+            })
+            .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = element.focus();
+        }
+    });
+}
+
+fn copy_session_id(state: ShellState, session_id: String) {
+    let copied = web_sys::window().map(|window| {
+        let _ = window.navigator().clipboard().write_text(&session_id);
+    });
+    let locale = state.locale.get_untracked();
+    state.notice.set(Some(copy_value(
+        &locale,
+        if copied.is_some() {
+            "workspace:toast.sessionIdCopied"
+        } else {
+            "workspace:toast.sessionIdCopyFailed"
+        },
+    )));
+}
+
+#[component]
+fn SessionContextMenu(state: ShellState) -> impl IntoView {
+    let menu_ref = NodeRef::<leptos::html::Div>::new();
+    Effect::new(move |_| {
+        let Some(menu) = state.session_menu.get() else {
+            return;
+        };
+        let Some(element) = menu_ref.get() else {
+            return;
+        };
+        let html = element.unchecked_ref::<web_sys::HtmlElement>();
+        let rect = element.get_bounding_client_rect();
+        let viewport_width = web_sys::window()
+            .and_then(|window| window.inner_width().ok())
+            .and_then(|width| width.as_f64())
+            .unwrap_or(1440.0);
+        let viewport_height = web_sys::window()
+            .and_then(|window| window.inner_height().ok())
+            .and_then(|height| height.as_f64())
+            .unwrap_or(900.0);
+        let width = rect.width().max(224.0);
+        let height = rect.height().max(34.0);
+        let left = menu.x.min((viewport_width - width - 8.0).max(8.0));
+        let below = menu.y + height + 8.0 <= viewport_height;
+        let top = if below {
+            menu.y
+        } else {
+            (menu.y - height).max(8.0)
+        };
+        let style = html.style();
+        let _ = style.set_property("left", &format!("{}px", left.max(8.0)));
+        let _ = style.set_property("top", &format!("{top}px"));
+        let _ = style.set_property(
+            "max-height",
+            &format!("{}px", (viewport_height - 16.0).max(120.0)),
+        );
+    });
+    let locale = state.locale;
+    view! {
+      <Show when=move || state.session_menu.get().is_some()>
+        <Portal>
+          {move || state.session_menu.get().map(|menu| {
+            let session_id = menu.session_id.clone();
+            let title = menu.title.clone();
+            let menu_title = title.clone();
+            let pin_id = session_id.clone();
+            let rename_id = session_id.clone();
+            let copy_id = session_id.clone();
+            let archive_id = session_id.clone();
+            view! {
+              <div node_ref=menu_ref class="dsh-workspace-menu dsh-session-context-menu" data-session-menu role="menu" aria-label=title.clone() on:keydown=menu_keydown>
+                {move || {
+                  let archived = state.archived_sessions.get().iter().any(|id| id == &session_id);
+                  let pinned = state.pinned_sessions.get().iter().any(|id| id == &session_id);
+                  view! {
+                    <>
+                      <button type="button" role="menuitem" disabled=archived on:click={
+                        let pin_id = pin_id.clone();
+                        move |_| {
+                          state.session_menu.set(None);
+                          wasm_bindgen_futures::spawn_local(toggle_pin_session(state, pin_id.clone(), pinned));
+                        }
+                      }>{pin_icon(14)}<span><strong>{move || copy_value(&locale.get(), if pinned { "workspace:menu.unpinSession" } else { "workspace:menu.pinSession" })}</strong></span></button>
+                      <button type="button" role="menuitem" disabled=archived on:click={
+                        let rename_id = rename_id.clone();
+                        let rename_title = menu_title.clone();
+                        move |_| {
+                          state.session_menu.set(None);
+                          state.rename_dialog.set(Some(RenameDialogState {
+                            session_id: rename_id.clone(),
+                            draft: rename_title.clone(),
+                            busy: false,
+                            error: None,
+                          }));
+                        }
+                      }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span></button>
+                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
+                        let copy_id = copy_id.clone();
+                        move |_| {
+                          state.session_menu.set(None);
+                          copy_session_id(state, copy_id.clone());
+                        }
+                      }>{copy_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.sessionId")}</strong></span></button>
+                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
+                        let archive_id = archive_id.clone();
+                        move |_| {
+                          state.session_menu.set(None);
+                          wasm_bindgen_futures::spawn_local(toggle_archive_session(state, archive_id.clone(), archived));
+                        }
+                      }>{archive_icon(14)}<span><strong>{move || copy_value(&locale.get(), if archived { "workspace:menu.unarchiveSession" } else { "workspace:menu.archiveSession" })}</strong></span></button>
+                    </>
+                  }
+                }}
+              </div>
+            }
+          })}
+        </Portal>
+      </Show>
+    }
+}
+
+#[component]
+fn SessionRenameDialog(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <Show when=move || state.rename_dialog.get().is_some()>
+        <Portal>
+          <div class="dp-mask" data-modal-root>
+            <div class="dp-createDialog dsh-rename-dialog" role="dialog" aria-modal="true" aria-labelledby="dsh-session-rename-title">
+              <div class="dp-createBody">
+                <h3 id="dsh-session-rename-title" class="dp-createTitle">{move || copy_value(&locale.get(), "workspace:rename.session.title")}</h3>
+                <input class="wbb-renameInput" type="text" aria-label=move || copy_value(&locale.get(), "workspace:field.sessionName") prop:value=move || state.rename_dialog.get().map(|dialog| dialog.draft).unwrap_or_default() disabled=move || state.rename_dialog.get().is_some_and(|dialog| dialog.busy) on:input=move |event| {
+                  let value = event_target_value(&event);
+                  state.rename_dialog.update(|dialog| {
+                    if let Some(dialog) = dialog {
+                      dialog.draft = value.clone();
+                      dialog.error = None;
+                    }
+                  });
+                } on:keydown=move |event| {
+                  if event.key() == "Enter" {
+                    event.prevent_default();
+                    wasm_bindgen_futures::spawn_local(submit_session_rename(state));
+                  }
+                }/>
+                {move || state.rename_dialog.get().and_then(|dialog| dialog.error).map(|error| view! { <div class="wbb-renameError" role="alert">{error}</div> })}
+              </div>
+              <div class="dp-createActions">
+                <button type="button" class="dsh-button" disabled=move || state.rename_dialog.get().is_some_and(|dialog| dialog.busy) on:click=move |_| state.rename_dialog.set(None)>{move || copy_value(&locale.get(), "directory-browser:browser.cancel")}</button>
+                <button type="button" class="dsh-button dsh-buttonPrimary" disabled=move || state.rename_dialog.get().is_none_or(|dialog| dialog.busy || dialog.draft.trim().is_empty()) on:click=move |_| wasm_bindgen_futures::spawn_local(submit_session_rename(state))>{move || copy_value(&locale.get(), "workspace:rename")}</button>
+              </div>
+            </div>
+          </div>
+        </Portal>
+      </Show>
+    }
+}
+
 #[component]
 fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
     let locale = state.locale;
@@ -1258,10 +2111,22 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
         }><span class="wr-slot wr-folder wr-folderActive">{folder_icon(16)}</span><span class="wr-slot wr-chevron"></span><span class="wr-projectText"><span class="wr-title">{workspace_label_copy(&row, &locale.get_untracked())}</span></span><span class="wr-rowActions"></span></div>
         {move || {
           let workspace = row.clone();
+          let archived_ids = state.archived_sessions.get();
+          let pinned_ids = state.pinned_sessions.get();
+          let pin_position = |id: &str| pinned_ids.iter().position(|row| row == id).unwrap_or(usize::MAX);
           let mut sessions = state.sessions.get().into_iter()
             .filter(|session| !session.origin_subagent && session_matches_workspace(session, &workspace))
+            .filter(|session| !archived_ids.iter().any(|id| id == &session.id))
             .filter(|session| !session.blank || state.session_id.get().as_deref() == Some(session.id.as_str()))
             .collect::<Vec<_>>();
+          sessions.sort_by(|left, right| {
+            let left_pinned = pinned_ids.iter().any(|id| id == &left.id);
+            let right_pinned = pinned_ids.iter().any(|id| id == &right.id);
+            right_pinned.cmp(&left_pinned)
+              .then_with(|| pin_position(&left.id).cmp(&pin_position(&right.id)))
+              .then_with(|| right.updated_at.cmp(&left.updated_at))
+              .then_with(|| left.id.cmp(&right.id))
+          });
           if sessions.is_empty() {
             sessions.push(SessionRow {
               id: state.session_id.get().unwrap_or_default(),
@@ -1280,29 +2145,100 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
             let selected_id = session.id.clone();
             let key_session = session.id.clone();
             let row_key = session.id.clone();
+            let menu_id = session.id.clone();
+            let context_id = session.id.clone();
+            let action_id = session.id.clone();
+            let rename_id = session.id.clone();
             let title_session = session.clone();
+            let display_title = session_display_title(&title_session, &locale.get_untracked());
+            let context_title = display_title.clone();
+            let rename_title = display_title.clone();
+            let action_title = display_title.clone();
             let blank = session.blank;
             let running = session.running;
             let updated_at = session.updated_at;
+            let archived = archived_ids.iter().any(|id| id == &session.id);
+            let pinned = pinned_ids.iter().any(|id| id == &session.id);
             view! {
-              <div class=move || if state.session_id.get().as_deref() == Some(selected_id.as_str()) { "wr-sessionRow wr-selected" } else { "wr-sessionRow" }
-                data-row-key=format!("session:{row_key}") role="treeitem" aria-selected=move || (state.session_id.get().as_deref() == Some(aria_session.as_str())).to_string() tabindex="0"
+              <div class=move || {
+                  let selected = state.session_id.get().as_deref() == Some(selected_id.as_str());
+                  let menu_open = state.session_menu.get().is_some_and(|menu| menu.session_id == selected_id);
+                  match (selected, menu_open, archived) {
+                    (true, true, true) => "wr-sessionRow wr-selected wr-menuOpen wr-archived",
+                    (true, true, false) => "wr-sessionRow wr-selected wr-menuOpen",
+                    (true, false, true) => "wr-sessionRow wr-selected wr-archived",
+                    (true, false, false) => "wr-sessionRow wr-selected",
+                    (false, true, true) => "wr-sessionRow wr-menuOpen wr-archived",
+                    (false, true, false) => "wr-sessionRow wr-menuOpen",
+                    (false, false, true) => "wr-sessionRow wr-archived",
+                    (false, false, false) => "wr-sessionRow",
+                  }
+                }
+                data-row-key=format!("session:{row_key}") role="treeitem" aria-selected=move || (state.session_id.get().as_deref() == Some(aria_session.as_str())).to_string() aria-description=archived.then(|| copy_value(&locale.get_untracked(), "workspace:toast.archivedNotOpenable")) tabindex="0"
                 on:click=move |_| {
-                  if !click_session.is_empty() {
+                  if archived {
+                    state.notice.set(Some(copy_value(&state.locale.get_untracked(), "workspace:toast.archivedNotOpenable")));
+                  } else if !click_session.is_empty() {
                     select_session(state, click_session.clone());
                   }
+                }
+                on:contextmenu=move |event| {
+                  if blank {
+                    return;
+                  }
+                  event.prevent_default();
+                  let title = context_title.clone();
+                  open_session_menu(state, context_id.clone(), title, f64::from(event.client_x()), f64::from(event.client_y()));
                 }
                 on:keydown=move |event| {
                   if (event.key() == "Enter" || event.key() == " ") && !key_session.is_empty() {
                     event.prevent_default();
-                    select_session(state, key_session.clone());
+                    if archived {
+                      state.notice.set(Some(copy_value(&state.locale.get_untracked(), "workspace:toast.archivedNotOpenable")));
+                    } else {
+                      select_session(state, key_session.clone());
+                    }
                   }
                 }>
-                <span class="wr-slot">{running.then(|| state_dot("ongoing"))}</span>
-                <span class="wr-title">{move || session_display_title(&title_session, &locale.get())}</span>
+                <span class="wr-slot">{(!archived && running).then(|| state_dot("ongoing"))}</span>
+                <span class="wr-title" on:dblclick=move |event| {
+                  if blank || archived {
+                    return;
+                  }
+                  event.stop_propagation();
+                  state.rename_dialog.set(Some(RenameDialogState {
+                    session_id: rename_id.clone(),
+                    draft: rename_title.clone(),
+                    busy: false,
+                    error: None,
+                  }));
+                }>{display_title.clone()}</span>
                 {(!blank).then(|| view! {
-                  <span class="wr-rowResting"><span class="wr-time wr-timestamp">{move || relative_time_label(updated_at, &locale.get())}</span></span>
-                  <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria")>{more_icon(14)}</button></span>
+                  <span class="wr-rowResting"><span class="wr-time wr-timestamp">{move || relative_time_label(updated_at, &locale.get())}</span>{(pinned && !archived).then(|| view! { <span class="wr-pinIndicator" role="img" aria-label=move || copy_value(&locale.get(), "workspace:row.pinned") title=move || copy_value(&locale.get(), "workspace:row.pinned")>{pin_icon(14)}</span> })}</span>
+                  <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria") aria-haspopup="menu" on:click=move |event| {
+                    event.stop_propagation();
+                    if action_id.is_empty() {
+                      return;
+                    }
+                    let title = action_title.clone();
+                    if state.session_menu.get_untracked().is_some_and(|menu| menu.session_id == action_id) {
+                      state.session_menu.set(None);
+                    } else {
+                      open_session_menu(state, action_id.clone(), title, f64::from(event.client_x()), f64::from(event.client_y()) + 12.0);
+                    }
+                  }>{more_icon(14)}</button><span class="wr-rowQuickActions"><button type="button" class=if pinned { "wr-iconButton wr-pinnedAction" } else { "wr-iconButton" } aria-label=move || copy_value(&locale.get(), if pinned { "workspace:actions.unpin" } else { "workspace:actions.pin" }) on:click={
+                    let quick_id = menu_id.clone();
+                    move |event| {
+                      event.stop_propagation();
+                      wasm_bindgen_futures::spawn_local(toggle_pin_session(state, quick_id.clone(), pinned));
+                    }
+                  }>{pin_icon(14)}</button><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.archive") on:click={
+                    let quick_id = row_key.clone();
+                    move |event| {
+                      event.stop_propagation();
+                      wasm_bindgen_futures::spawn_local(toggle_archive_session(state, quick_id.clone(), archived));
+                    }
+                  }>{archive_icon(14)}</button></span></span>
                 })}
               </div>
             }
@@ -1324,6 +2260,9 @@ fn DirectoryBrowserDialog(
     let create_open = RwSignal::new(false);
     let create_name = RwSignal::new(String::new());
     let create_error = RwSignal::new(None::<String>);
+    let path_editing = RwSignal::new(false);
+    let path_draft = RwSignal::new(String::new());
+    let filter_prefix = RwSignal::new(None::<String>);
     let locale = state.locale;
     view! {
       {move || browse.get().map(|listing| {
@@ -1339,6 +2278,8 @@ fn DirectoryBrowserDialog(
                 browse.set(None);
                 child.set(None);
                 selected_path.set(None);
+                path_editing.set(false);
+                filter_prefix.set(None);
               }
             }>
               <div class="dp-header">
@@ -1352,11 +2293,35 @@ fn DirectoryBrowserDialog(
                       wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, Some(path.clone())));
                     }>{crumb.name.clone()}</button><span class="dp-crumbChevron">{chevron_icon(12)}</span></span> }
                   }).collect_view()}
-                </div><span class="dp-crumbEditZone" aria-label=move || copy_value(&locale.get(), "directory-browser:browser.editPath")></span></div>
+                </div><button type="button" class="dp-crumbEditZone" aria-label=move || copy_value(&locale.get(), "directory-browser:browser.editPath") on:click=move |_| {
+                    path_draft.set(current_path.clone());
+                    path_editing.set(true);
+                  }><span class="dp-crumbEditGlyph">{edit_icon(14)}</span></button><Show when=move || path_editing.get()><input type="text" class="dp-pathInput" aria-label=move || copy_value(&locale.get(), "directory-browser:browser.editPath") autofocus prop:value=move || path_draft.get() on:input=move |event| {
+                    let value = event_target_value(&event);
+                    let prefix = value.rsplit('/').next().filter(|part| part.starts_with('.')).map(str::to_owned);
+                    filter_prefix.set(prefix);
+                    path_draft.set(value);
+                  } on:keydown=move |event| {
+                    if event.key() == "Escape" {
+                      event.stop_propagation();
+                      path_editing.set(false);
+                      filter_prefix.set(None);
+                    } else if event.key() == "Enter" {
+                      event.prevent_default();
+                      let path = path_draft.get_untracked();
+                      if !path.trim().is_empty() {
+                        path_editing.set(false);
+                        filter_prefix.set(None);
+                        child.set(None);
+                        selected_path.set(None);
+                        wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, Some(path)));
+                      }
+                    }
+                  }/></Show></div>
               </div>
               <div class="dp-content"><div class="dp-millerRow">
                 <div class="dp-column" role="list">
-                  {entries.into_iter().filter(|entry| show_hidden.get() || !entry.hidden).map(|entry| {
+                  {entries.into_iter().filter(|entry| filter_prefix.get().is_some_and(|prefix| entry.name.starts_with(&prefix)) || (filter_prefix.get().is_none() && (show_hidden.get() || !entry.hidden))).map(|entry| {
                     let entry_path = entry.path.clone();
                     let row_path = entry.path.clone();
                     view! { <span role="listitem" class="dp-rowSeat"><button type="button" class=move || if selected_path.get().as_deref() == Some(row_path.as_str()) { "dp-row dp-rowSelected" } else { "dp-row" } aria-current=move || (selected_path.get().as_deref() == Some(entry_path.as_str())).then_some("true") on:click=move |_| {
@@ -1373,8 +2338,13 @@ fn DirectoryBrowserDialog(
                 </div>
                 {move || child.get().map(|child_listing| view! {
                   <><span class="dp-divider"></span><div class="dp-column" role="list">
-                    {child_listing.entries.into_iter().filter(|entry| show_hidden.get() || !entry.hidden).map(|entry| view! {
-                      <span role="listitem" class="dp-rowSeat"><button type="button" class="dp-row"><span class="dp-rowIcon">{folder_icon(16)}</span><span class="dp-rowName">{entry.name.clone()}</span><span class="dp-rowChevron">{chevron_icon(12)}</span></button></span>
+                    {child_listing.entries.into_iter().filter(|entry| filter_prefix.get().is_some_and(|prefix| entry.name.starts_with(&prefix)) || (filter_prefix.get().is_none() && (show_hidden.get() || !entry.hidden))).map(|entry| view! {
+                      <span role="listitem" class="dp-rowSeat"><button type="button" class="dp-row" on:click=move |_| {
+                        let next = entry.path.clone();
+                        selected_path.set(Some(next.clone()));
+                        child.set(None);
+                        wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, Some(next)));
+                      }><span class="dp-rowIcon">{folder_icon(16)}</span><span class="dp-rowName">{entry.name.clone()}</span><span class="dp-rowChevron">{chevron_icon(12)}</span></button></span>
                     }).collect_view()}
                   </div></>
                 })}
@@ -1413,10 +2383,15 @@ fn DirectoryBrowserDialog(
                 let path = selected_path.get().or_else(|| browse.get_untracked().map(|listing| listing.path)).unwrap_or_default();
                 let refresh_path = path.clone();
                 wasm_bindgen_futures::spawn_local(async move {
-                  match unary_call("directoryPicker/createDirectory", json!({"path":path,"name":name})).await {
-                    Ok(_) => {
+                  match unary_call("directoryPicker/createDirectory", json!({"path":path,"name":name.clone()})).await {
+                    Ok(value) => {
                       create_open.set(false);
                       load_directory_signal(browse, browse_error, Some(refresh_path.clone())).await;
+                      let created_path = value.as_str().map(str::to_owned).or_else(|| value.get("path").and_then(Value::as_str).map(str::to_owned)).unwrap_or_else(|| format!("{refresh_path}/{name}"));
+                      selected_path.set(Some(created_path.clone()));
+                      if let Ok(child_value) = unary_call("directoryPicker/list", json!({"path":created_path})).await {
+                        child.set(parse_directory_listing(&child_value));
+                      }
                     }
                     Err(error) => create_error.set(Some(error)),
                   }
@@ -1430,7 +2405,34 @@ fn DirectoryBrowserDialog(
 }
 
 #[component]
-fn Sidebar(collapsed: RwSignal<bool>, state: ShellState) -> impl IntoView {
+fn WelcomeNotice(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    let visible = move || state.welcome_acknowledged.get() == Some(false);
+    view! {
+      <Show when=visible>
+        <div class="dsh-onboarding-root" role="presentation">
+          <div class="dsh-onboarding-mask"></div>
+          <div class="dsh-onboarding-dialog dsh-welcome-dialog" role="dialog" aria-modal="true" aria-labelledby="dsh-welcome-title">
+            <div class="dsh-onboarding-content">
+              <h2 id="dsh-welcome-title" class="dsh-onboarding-title" tabindex="-1">{move || copy_value(&locale.get(), "settings.onboarding:welcomeTitle")}</h2>
+              <div class="dsh-onboarding-body">
+                <div class="dsh-welcome-copy">
+                  {move || copy_value(&locale.get(), "settings.onboarding:welcomeBody").split("\n\n").map(str::to_owned).map(|paragraph| view!{<p>{paragraph}</p>}).collect_view()}
+                </div>
+                <Show when=move || state.welcome_error.get() || !state.welcome_available.get()>
+                  <p class="dsh-welcome-error" role="alert">{move || copy_value(&locale.get(), "settings.onboarding:welcomeError")}</p>
+                </Show>
+                <div class="dsh-welcome-actions"><button type="button" class="dsh-button-primary dsh-welcome-primary" disabled=move || state.welcome_saving.get() on:click=move |_| wasm_bindgen_futures::spawn_local(acknowledge_welcome(state))>{move || copy_value(&locale.get(), "settings.onboarding:welcomeContinue")}</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Show>
+    }
+}
+
+#[component]
+fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) -> impl IntoView {
     let locale = state.locale;
     view! {
       <div class=move || if collapsed.get() { "sb-root sb-collapsed" } else { "sb-root sb-wide" }>
@@ -1438,7 +2440,7 @@ fn Sidebar(collapsed: RwSignal<bool>, state: ShellState) -> impl IntoView {
           <button type="button" class="sb-brand" aria-label=move || copy_value(&locale.get(), "sidebar:session.new.label")>
             <span class="sb-brandIdentity"><span class="sb-brandMark"><span class="sb-copyVersion" data-copy-version>{fish(24, "")}</span></span><span class="sb-brandName"><span class="sb-localBuildBrand sb-copyVersion" data-copy-version><span class="sb-localBuildTitle">"DSH Local Build"</span><span class="sb-buildVersion">"0.2.3-alpha.2-4b399c3"</span></span></span></span>
           </button>
-          <button type="button" class="sb-iconButton toggle" aria-label=move || copy_value(&locale.get(), if collapsed.get() { "sidebar:toggle.open" } else { "sidebar:toggle.collapse" }) on:click=move |_| collapsed.update(|value| *value = !*value)>
+          <button type="button" class="sb-iconButton toggle" aria-label=move || copy_value(&locale.get(), if collapsed.get() { "sidebar:toggle.open" } else { "sidebar:toggle.collapse" }) on:click=move |_| on_toggle.run(())>
             <span class="sb-panelIcon">{panel_icon(16)}</span><span class="sb-railMark">{fish(20, "")}</span>
           </button>
         </div>
@@ -1453,9 +2455,85 @@ fn Sidebar(collapsed: RwSignal<bool>, state: ShellState) -> impl IntoView {
             <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.more") aria-haspopup="menu"><span class="sb-panelGlyph">{apps_add_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.more")}</span><span class="sb-panelTrailing"></span></button></div>
           </nav>
           <div class="sb-regionArea" aria-label=move || copy_value(&locale.get(), "sidebar:navigation.label")><div class="wbb-root">
-            <div class="wbb-sectionHeader"><span class="wbb-sectionLabel">{move || copy_value(&locale.get(), "sidebar:workspaces")}</span><div class="wbb-searchSlot"><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:session.search")>{search_icon(16)}</button></div><div class="wbb-headerActions"><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:workspace.viewOptions")>{sliders_icon(16)}</button><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.addWorkspace") on:click=move |_| open_menu(state, "workspace")>{project_add_icon(16)}</button></div></div>
+            <div class="wbb-sectionHeader"><span class=move || if state.search_expanded.get() { "wbb-sectionLabel wbb-wide wbb-sectionLabelHidden" } else { "wbb-sectionLabel wbb-wide" }>{move || copy_value(&locale.get(), "sidebar:workspaces")}</span><div class=move || if state.search_expanded.get() { "wbb-searchSlot wbb-searchSlotExpanded" } else { "wbb-searchSlot" }><div class=move || if state.search_expanded.get() { "wbb-search wbb-searchExpanded" } else { "wbb-search" }><button type="button" class="wbb-searchButton" aria-label=move || copy_value(&locale.get(), "workspace:search.sessions.aria") aria-expanded=move || state.search_expanded.get().to_string() on:click=move |_| {
+                state.search_expanded.set(true);
+                wasm_bindgen_futures::spawn_local(async move {
+                  gloo_timers::future::TimeoutFuture::new(0).await;
+                  if let Some(element) = web_sys::window().and_then(|window| window.document()).and_then(|document| document.query_selector(".wbb-searchInput").ok().flatten()).and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok()) {
+                    let _ = element.focus();
+                  }
+                });
+              }>{search_icon(14)}</button><input type="text" class="wbb-searchInput" aria-label=move || copy_value(&locale.get(), "workspace:search.sessions.aria") placeholder=move || copy_value(&locale.get(), "workspace:search.placeholder") tabindex=move || if state.search_expanded.get() { "0" } else { "-1" } prop:value=move || state.search_query.get() on:input=move |event| {
+                let value = event_target_value(&event);
+                state.search_query.set(value.clone());
+                wasm_bindgen_futures::spawn_local(async move {
+                  gloo_timers::future::TimeoutFuture::new(250).await;
+                  if state.search_query.get_untracked() == value {
+                    run_session_search(state, value).await;
+                  }
+                });
+              } on:keydown=move |event| {
+                if event.key() == "Escape" {
+                  state.search_query.set(String::new());
+                  state.search_hits.set(Vec::new());
+                  state.search_expanded.set(false);
+                }
+              }/><Show when=move || state.search_expanded.get()><button type="button" class="wbb-clearButton" aria-label=move || copy_value(&locale.get(), "workspace:search.clear") on:click=move |_| {
+                state.search_query.set(String::new());
+                state.search_hits.set(Vec::new());
+                state.search_has_more.set(false);
+                state.search_expanded.set(false);
+              }>{close_icon(12)}</button></Show></div></div><div class=move || if state.search_expanded.get() { "wbb-headerActions wbb-headerActionsHidden" } else { "wbb-headerActions" }><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:workspace.viewOptions")>{sliders_icon(16)}</button><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.addWorkspace") on:click=move |_| open_menu(state, "workspace")>{project_add_icon(16)}</button></div></div>
             <div class="wbb-listArea"><div class="wbb-list">
-              {move || state.workspaces.get().into_iter().map(|row| view! { <WorkspaceSection row=row state=state/> }).collect_view()}
+              {move || if state.search_query.get().trim().is_empty() {
+                view! { <div>{state.workspaces.get().into_iter().map(|row| view! { <WorkspaceSection row=row state=state/> }).collect_view()}</div> }.into_any()
+              } else {
+                view! {
+                  <div class="wbb-searchTree" role="tree" aria-label=move || copy_value(&locale.get(), "workspace:search.results.aria")>
+                    {move || {
+                      let hits = state.search_hits.get();
+                      let sessions = state.sessions.get();
+                      let workspaces = state.workspaces.get();
+                      let archived_ids = state.archived_sessions.get();
+                      if state.search_pending.get() && hits.is_empty() {
+                        return view! { <div role="status" aria-label=move || copy_value(&locale.get(), "workspace:search.pending")><span class="wbb-skeletonRow"><span class="wbb-skeletonDot"></span><span class="wbb-skeletonBars"><span class="wbb-skeletonBar wbb-skeletonBarWide"></span><span class="wbb-skeletonBar"></span></span></span></div> }.into_any();
+                      }
+                      if hits.is_empty() {
+                        return view! { <div class="wbb-empty">{move || copy_value(&locale.get(), "workspace:search.noMatches")}</div> }.into_any();
+                      }
+                      view! {
+                        <div>
+                          {hits.into_iter().map(|hit| {
+                            let session = sessions.iter().find(|row| row.id == hit.session_id).cloned();
+                            let archived = archived_ids.iter().any(|id| id == &hit.session_id);
+                            let open_id = hit.session_id.clone();
+                            let aria_open_id = open_id.clone();
+                            let unarchive_id = hit.session_id.clone();
+                            let title = session.as_ref().map(|row| session_display_title(row, &locale.get_untracked())).unwrap_or_else(|| copy_value(&locale.get_untracked(), "workspace:session.untitled"));
+                            let workspace_name = session.as_ref().and_then(|session| workspaces.iter().find(|workspace| Some(workspace.path.as_str()) == session.cwd.as_deref()).map(|workspace| workspace_label_copy(workspace, &locale.get_untracked()))).unwrap_or_else(|| copy_value(&locale.get_untracked(), "workspace:group.ungrouped"));
+                            view! {
+                              <div class=if archived { "wr-searchResultRow wr-archived" } else { "wr-searchResultRow" } role="treeitem" aria-selected=move || (state.session_id.get().as_deref() == Some(aria_open_id.as_str())).to_string() aria-description=archived.then(|| copy_value(&locale.get_untracked(), "workspace:toast.archivedNotOpenable")) on:click=move |_| {
+                                if archived {
+                                  state.notice.set(Some(copy_value(&state.locale.get_untracked(), "workspace:toast.archivedNotOpenable")));
+                                } else {
+                                  select_session(state, open_id.clone());
+                                }
+                              }>
+                                <span class="wr-searchResultHeading"><span class="wr-slot">{session.as_ref().is_some_and(|row| row.running).then(|| state_dot("ongoing"))}</span><span class="wr-searchResultTitle">{title}</span>{archived.then(|| view! { <span class="wr-rowActions"><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.unarchiveSession") on:click=move |event| {
+                                  event.stop_propagation();
+                                  wasm_bindgen_futures::spawn_local(toggle_archive_session(state, unarchive_id.clone(), true));
+                                }>{archive_icon(14)}</button></span> })}</span>
+                                <span class="wr-searchResultMeta"><span class="wr-searchResultWorkspace">{workspace_name}</span><span class="wr-searchResultSnippet">{hit.snippet.clone()}</span></span>
+                              </div>
+                            }
+                          }).collect_view()}
+                          {move || state.search_has_more.get().then(|| view! { <div class="wbb-searchStatus">{copy_value(&locale.get(), "workspace:search.hasMore").replace("{n}", "20")}</div> })}
+                        </div>
+                      }.into_any()
+                    }}
+                  </div>
+                }.into_any()
+              }}
             </div></div>
           </div></div>
         </div><span class="sb-scrollFade" aria-hidden="true"></span></div>
@@ -1485,7 +2563,9 @@ fn open_menu(state: ShellState, menu: &'static str) {
 
 fn menu_keydown(event: web_sys::KeyboardEvent) {
     let key = event.key();
-    if !matches!(key.as_str(), "ArrowDown" | "ArrowUp" | "Home" | "End") {
+    let printable =
+        key.chars().count() == 1 && !event.ctrl_key() && !event.meta_key() && !event.alt_key();
+    if !matches!(key.as_str(), "ArrowDown" | "ArrowUp" | "Home" | "End") && !printable {
         return;
     }
     let Some(document) = web_sys::window().and_then(|window| window.document()) else {
@@ -1520,6 +2600,29 @@ fn menu_keydown(event: web_sys::KeyboardEvent) {
         }
     }
     let last = items.length() - 1;
+    if printable {
+        let needle = key.to_lowercase();
+        let count = items.length() as usize;
+        let start = current.map(|index| index as usize + 1).unwrap_or(0);
+        for offset in 0..count {
+            let index = (start + offset) % count;
+            let matches = items
+                .item(index as u32)
+                .and_then(|item| item.text_content())
+                .map(|text| text.trim().to_lowercase().starts_with(&needle))
+                .unwrap_or(false);
+            if matches {
+                if let Some(element) = items
+                    .item(index as u32)
+                    .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+                {
+                    let _ = element.focus();
+                }
+                return;
+            }
+        }
+        return;
+    }
     let next = match key.as_str() {
         "Home" => 0,
         "End" => last,
@@ -1552,15 +2655,40 @@ fn install_menu_lifecycle(state: ShellState) {
             .is_some();
         if !inside {
             click_state.active_menu.set(None);
+            click_state.session_menu.set(None);
         }
     });
     let _ = document.add_event_listener_with_callback("click", click.as_ref().unchecked_ref());
     click.forget();
     let key_state = state;
+    let last_escape = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
     let keydown =
         Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |event: web_sys::KeyboardEvent| {
             if event.key() == "Escape" {
+                let had_menu = key_state.active_menu.get_untracked().is_some()
+                    || key_state.session_menu.get_untracked().is_some();
                 key_state.active_menu.set(None);
+                key_state.session_menu.set(None);
+                let now = web_sys::window()
+                    .and_then(|window| window.performance())
+                    .map(|performance| performance.now())
+                    .unwrap_or_default();
+                let double_press = now - last_escape.get() <= 700.0;
+                last_escape.set(now);
+                let running = key_state
+                    .session_id
+                    .get_untracked()
+                    .and_then(|selected| {
+                        key_state
+                            .sessions
+                            .get_untracked()
+                            .into_iter()
+                            .find(|session| session.id == selected)
+                    })
+                    .is_some_and(|session| session.running);
+                if double_press && !had_menu && running {
+                    wasm_bindgen_futures::spawn_local(cancel_session_prompt(key_state));
+                }
             }
         });
     let _ = document.add_event_listener_with_callback("keydown", keydown.as_ref().unchecked_ref());
@@ -1580,16 +2708,287 @@ fn spawn_permission_select(state: ShellState, preset: String) {
     }
 }
 
+fn tool_call_view(call: BrowserToolRow) -> AnyView {
+    let sub_calls = call.sub_calls.clone();
+    let has_result = !call.result_text.is_empty() || call.error.is_some();
+    view! {
+        <details class="tp-toolCall" data-call-id=call.call_id.clone() data-phase=call.phase.as_str()>
+            <summary class="tp-toolSummary">
+                <span class="tp-toolState" data-phase=call.phase.as_str()>{tool_phase_label(&call.phase)}</span>
+                <span class="tp-toolName">{call.name.clone()}</span>
+            </summary>
+            {(!call.arguments.is_empty()).then(|| view! { <pre class="tp-toolArguments">{call.arguments.clone()}</pre> })}
+            {has_result.then(|| view! {
+                <div class="tp-toolResult" data-error=call.error.is_some().then_some("true")>
+                    {call.error.clone().map(|error| view! { <div class="tp-toolError" role="alert">{error}</div> })}
+                    {(!call.result_text.is_empty()).then(|| view! { <pre>{call.result_text.clone()}</pre> })}
+                </div>
+            })}
+            {(!sub_calls.is_empty()).then(|| view! {
+                <div class="tp-subcalls">{sub_calls.into_iter().map(tool_call_view).collect_view()}</div>
+            })}
+        </details>
+    }
+    .into_any()
+}
+
 #[component]
-fn Composer(state: ShellState) -> impl IntoView {
+fn BrowserUsagePanel(usage: BrowserTurnUsage, locale: Locale) -> impl IntoView {
+    let open = RwSignal::new(false);
+    let compact_count = |value| {
+        chat_t_with(
+            locale,
+            "message.turnUsage.count",
+            &[("count", format_tokens(value, locale))],
+        )
+    };
+    let exact_count = |value| {
+        chat_t_with(
+            locale,
+            "message.turnUsage.count",
+            &[("count", format_exact_tokens(value, locale))],
+        )
+    };
+    let total = compact_count(usage.total_tokens);
+    let trigger_label = chat_t_with(locale, "message.turnUsage.consumed", &[("total", total)]);
+    let title = chat_t(locale, "message.turnUsage.title");
+    let exact_total = exact_count(usage.total_tokens);
+    let routes = usage
+        .routes
+        .iter()
+        .map(|(provider, model)| format!("{provider}/{model}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut details = Vec::<(String, String, String, bool)>::new();
+    if !routes.is_empty() {
+        details.push((
+            chat_t(locale, "message.turnUsage.model"),
+            routes,
+            String::new(),
+            true,
+        ));
+    }
+    if let Some(cache_read) = usage.cache_read_tokens {
+        let prompt_tokens = usage.total_tokens.saturating_sub(usage.output_tokens);
+        if let Some(percent) = format_cache_hit_percent(cache_read, prompt_tokens, 1) {
+            details.push((
+                chat_t(locale, "message.turnUsage.cacheHit"),
+                format!("{percent}%"),
+                String::new(),
+                false,
+            ));
+        }
+    }
+    details.push((
+        chat_t(locale, "message.turnUsage.input"),
+        exact_count(usage.uncached_input_tokens),
+        String::new(),
+        false,
+    ));
+    if let Some(cache_read) = usage.cache_read_tokens {
+        details.push((
+            chat_t(locale, "message.turnUsage.cacheRead"),
+            exact_count(cache_read),
+            String::new(),
+            false,
+        ));
+    }
+    if let Some(cache_write) = usage.cache_write_tokens {
+        details.push((
+            chat_t(locale, "message.turnUsage.cacheWrite"),
+            exact_count(cache_write),
+            String::new(),
+            false,
+        ));
+    }
+    let reasoning_suffix = usage
+        .reasoning_tokens
+        .map_or_else(String::new, |reasoning| {
+            chat_t_with(
+                locale,
+                "message.turnUsage.reasoning",
+                &[("tokens", exact_count(reasoning))],
+            )
+        });
+    details.push((
+        chat_t(locale, "message.turnUsage.output"),
+        exact_count(usage.output_tokens),
+        reasoning_suffix,
+        false,
+    ));
+    view! {
+        <span class="tu-root">
+            <button type="button" class="tu-trigger" aria-haspopup="dialog" aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|open| *open = !*open)>
+                <span class="tu-database" aria-hidden="true">{data_icon(16)}</span>
+                <span class="tu-label">{trigger_label}</span>
+            </button>
+            <Show when=move || open.get()>
+                <div class="tu-panel" role="dialog" aria-label=title.clone()>
+                    <div class="tu-title"><span>{data_icon(16)}<span>{title.clone()}</span></span><strong>{exact_total.clone()}</strong></div>
+                    <div class="tu-titleRule" aria-hidden="true"></div>
+                    <dl class="tu-details" data-turn-usage-details>
+                        {details.clone().into_iter().map(|(label, value, reasoning, route)| view! {
+                            <><dt>{label}</dt><dd class=route.then_some("tu-route")>{value}{(!reasoning.is_empty()).then(|| view! { <span class="tu-reasoning">{reasoning}</span> })}</dd></>
+                        }).collect_view()}
+                    </dl>
+                </div>
+            </Show>
+        </span>
+    }
+}
+
+#[component]
+fn BrowserChatRowView(row: BrowserChatRow, locale: Locale, detailed_usage: bool) -> impl IntoView {
+    match row {
+        BrowserChatRow::User(row) => view! {
+            <div class="tm-userRow" data-key=row.key><div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{row.text}</div></div></div>
+        }.into_any(),
+        BrowserChatRow::Assistant(row) => {
+            let reasoning = row.reasoning.clone();
+            let interrupted = row.interrupted;
+            let usage = row.usage.clone();
+            view! {
+                <div class="tm-assistantRow" data-key=row.key data-turn=row.turn.to_string() data-step=row.step.to_string()>
+                    {(!reasoning.is_empty()).then(|| {
+                        let summary = reasoning
+                            .lines()
+                            .next()
+                            .filter(|line| !line.trim().is_empty())
+                            .map(|line| line.replace("**", ""))
+                            .unwrap_or_else(|| chat_t(locale, "message.think"));
+                        view! {
+                            <details class="tm-reasoning" data-variant="think" data-state="ok">
+                                <summary><span class="tm-reasoningSummary">{summary}</span></summary>
+                                <div class="tm-reasoningBody">{reasoning}</div>
+                            </details>
+                        }
+                    })}
+                    <div class="tm-assistantText">{row.text}</div>
+                    {interrupted.then(|| view! { <span class="tm-stopped">{chat_t(locale, "message.stopped")}</span> })}
+                    {usage.and_then(|usage| detailed_usage.then(|| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> }))}
+                </div>
+            }.into_any()
+        }
+        BrowserChatRow::Tool(row) => view! {
+            <div class="tp-row" data-key=row.key.clone()>{tool_call_view(row.clone())}</div>
+        }.into_any(),
+        BrowserChatRow::Turn(row) => {
+            let (label, parts) = browser_turn_status_content(&row, locale);
+            let plain = format!("{}{}", label, parts.iter().map(|part| part.text.as_str()).collect::<String>());
+            view! {
+                <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string() role="status">
+                    <button type="button" class="tproc-button" aria-expanded="false" aria-label=plain.clone()>
+                        <span class="tproc-label">{label}</span>
+                        {parts.into_iter().map(|part| if part.numeric {
+                            view! { <span class="tproc-number">{part.text}</span> }.into_any()
+                        } else {
+                            view! { <span>{part.text}</span> }.into_any()
+                        }).collect_view()}
+                    </button>
+                    <span class="tproc-counts">{format!("{} tool calls", row.tool_call_count)}</span>
+                </div>
+            }.into_any()
+        }
+        BrowserChatRow::Surface(row) => view! {
+            <div class="tm-surfaceRow" data-key=row.key data-event-kind=row.kind>{row.text}</div>
+        }.into_any(),
+    }
+}
+
+#[component]
+fn RunningTurnStatus(
+    start_time_ms: Option<i64>,
+    holding: bool,
+    divider: bool,
+    locale: Locale,
+    clock_ms: RwSignal<i64>,
+) -> impl IntoView {
+    let label = move || browser_running_status_label(start_time_ms, clock_ms.get(), locale);
+    let hidden_label = chat_t(locale, "chat.deepDiving");
+    view! {
+        <div class="tm-running" data-chat-running data-holding=holding.then_some("") data-divider=divider.then_some("") aria-hidden=holding.then_some("true")>
+            {(!holding).then(|| view! { <span class="dsh-visuallyHidden" role="status" aria-live="polite" aria-atomic="true">{hidden_label.clone()}</span> })}
+            <span class="tm-runningDivider" aria-hidden="true"></span>
+            <span class="tm-runningContent">
+                <span class="tm-runningIcon" aria-hidden="true"><span class="tm-runningWhaleAnimated"></span><svg class="tm-runningWhaleStill" width="100%" height="100%" viewBox="0 0 16 16" fill="none"><path d="M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742" stroke="currentColor" stroke-width="1"></path></svg></span>
+                <span class="tm-shimmerRoot tm-runningText" data-shimmer=(!holding).then_some("")>
+                    <span class="tm-shimmerContent"><span class="tm-shimmerText">{move || label()}</span></span>
+                    {(!holding).then(|| view! { <span class="tm-shimmerDecoration" aria-hidden="true" inert=""><span class="tm-shimmerSweep"><span class="tm-shimmerContent tm-shimmerHighlight"><span class="tm-shimmerText" data-shimmer-text=move || label()></span></span></span></span> })}
+                </span>
+            </span>
+        </div>
+    }
+}
+
+fn live_browser_rows(rows: &[TranscriptRow]) -> Vec<BrowserChatRow> {
+    rows.iter()
+        .filter(|row| row.streaming)
+        .enumerate()
+        .filter_map(|(index, row)| {
+            let seq = row
+                .seq
+                .map(|seq| seq as f64 + (index as f64 + 1.0) / 1024.0)
+                .unwrap_or((index + 1) as f64 / 1024.0);
+            match row.kind {
+                TranscriptRowKind::Assistant | TranscriptRowKind::Reasoning => {
+                    let text = row.content.raw_text().unwrap_or_default().to_owned();
+                    let (text, reasoning) = if row.kind == TranscriptRowKind::Reasoning {
+                        (String::new(), text)
+                    } else {
+                        (text, String::new())
+                    };
+                    Some(BrowserChatRow::Assistant(BrowserAssistantRow {
+                        key: row.key.clone(),
+                        seq,
+                        time_ms: 0,
+                        turn: 0,
+                        step: 0,
+                        text,
+                        reasoning,
+                        streaming: true,
+                        interrupted: false,
+                        usage: None,
+                    }))
+                }
+                TranscriptRowKind::Process => {
+                    let name = match &row.content {
+                        TranscriptRowContent::ToolCalling { name }
+                        | TranscriptRowContent::ToolRunning { name }
+                        | TranscriptRowContent::CommandRunning { name } => name.clone(),
+                        _ => "tool".to_owned(),
+                    };
+                    Some(BrowserChatRow::Tool(BrowserToolRow {
+                        key: row.key.clone(),
+                        seq,
+                        time_ms: 0,
+                        call_id: row.key.clone(),
+                        parent_call_id: None,
+                        turn: 0,
+                        step: 0,
+                        name,
+                        phase: BrowserToolPhase::Preparing,
+                        arguments: String::new(),
+                        result_text: String::new(),
+                        error: None,
+                        sub_calls: Vec::new(),
+                    }))
+                }
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+#[component]
+fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     let locale = state.locale;
     let empty = move || state.draft.with(|text| text.trim().is_empty());
     let permission_confirmation = RwSignal::new(None::<String>);
     let permission_acknowledged = RwSignal::new(false);
     let model_query = RwSignal::new(String::new());
     view! {
-      <div class="ib-root ib-hero">
-        <div class="ib-dock"></div>
+      <div class=if hero { "ib-root ib-hero" } else { "ib-root" }>
+        <div class="ib-dock">{(!hero).then(|| view! { <ActivityStatsPill state=state/> })}</div>
         <div class="ib-card" data-composer-card>
           <div class="ib-scroll"><div class="ib-grow">
             <div class="ib-input" contenteditable=move || (!state.sending.get()).to_string() role="textbox" aria-multiline="true" aria-label=move || copy_value(&locale.get(), "conversation:placeholder.hero") data-composer-input data-placeholder=move || copy_value(&locale.get(), "conversation:placeholder.hero") on:input=move |event| {
@@ -1619,11 +3018,11 @@ fn Composer(state: ShellState) -> impl IntoView {
                     } else {
                       spawn_permission_select(state, select_value.clone());
                     }
-                  }><span><strong>{row.label}</strong><br/><small>{row.description.unwrap_or_default()}</small></span></button> }
+                  }><span><strong>{row.label.clone()}</strong><br/><small>{row.description.unwrap_or_default()}</small></span></button> }
                 }).collect_view()}
               </div></Show>
             </span></div></div>
-            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| open_menu(state, "model")><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || state.selected_model.get().map(|(_, label)| label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span><span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
+            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| open_menu(state, "model")><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span>{move || displayed_model_row(state).and_then(|row| row.effort_label).map(|effort| view! { <span class="ms-triggerEffort">{effort}</span> })}<span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
               <Show when=move || state.active_menu.get() == Some("model")><div class="dsh-workspace-menu dsh-menuComposerModel" data-menu="model" role="menu" on:keydown=menu_keydown>
                 <input class="hs-modalInput hs-modalInputMenu" placeholder=move || copy_value(&locale.get(), "model:search.placeholder") on:input=move |event| {
                   if let Some(target) = event.target() { model_query.set(target.unchecked_into::<web_sys::HtmlInputElement>().value()); }
@@ -1631,33 +3030,39 @@ fn Composer(state: ShellState) -> impl IntoView {
                 {move || {
                   let query = model_query.get().to_ascii_lowercase();
                   state.models.get().into_iter().filter(|row| query.is_empty() || row.label.to_ascii_lowercase().contains(&query) || row.group.to_ascii_lowercase().contains(&query)).map(|row| {
-                    let provider = row.provider.clone(); let model = row.model.clone(); let label = row.label.clone();
-                    let selected = state.selected_model.get().map(|(_, selected)| selected == label).unwrap_or(false);
+                    let provider = row.provider.clone(); let model = row.model.clone(); let row_select = row.clone();
+                    let selected = displayed_model_row(state)
+                        .is_some_and(|selected| selected.provider == row.provider && selected.model == row.model);
                     view! { <button type="button" role="menuitem" data-selected=selected.then_some("true") on:click=move |_| {
                       state.active_menu.set(None);
-                      state.selected_model.set(Some((model.clone(), label.clone())));
+                      state.selected_model.set(Some(row_select.clone()));
+                      state.optimistic_model_selection.set(Some(BrowserModelSelection {
+                        provider: row_select.provider.clone(),
+                        model: row_select.model.clone(),
+                        effort: None,
+                      }));
                       if let Some(session_id) = state.session_id.get_untracked() {
                         let provider = provider.clone(); let model = model.clone();
                         wasm_bindgen_futures::spawn_local(async move {
                           let _ = unary_call("session/selectModel", json!({"request":{"sessionId":session_id,"provider":provider,"model":model}})).await;
                         });
                       }
-                    }><span><strong>{row.label}</strong><br/><small>{format!("{}{}", row.group, row.effort.map(|effort| format!(" · {effort}")).unwrap_or_default())}</small></span></button> }
+                    }><span><strong>{row.label}</strong><br/><small>{format!("{}{}", row.group, row.effort.as_ref().map(|effort| format!(" · {effort}")).unwrap_or_default())}</small></span></button> }
                   }).collect_view()
                 }}
                 <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
               </div></Show>
             </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div>
-              <Show when=move || session_running(state) && state.sending.get()>
+              <Show when=move || current_session_running(state) && state.sending.get()>
                 <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") on:mousedown=move |event| event.prevent_default() on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_turn(state))>{stop_icon(16)}</button>
               </Show>
-              <button type="button" class="ib-primary" data-sending=move || state.sending.get().then_some("") aria-busy=move || state.sending.get().to_string() aria-label=move || copy_value(&locale.get(), if session_running(state) && state.draft.with(|text| text.trim().is_empty()) && !state.sending.get() { "conversation:input.stop" } else if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || if session_running(state) && empty() && !state.sending.get() { false } else { empty() || state.sending.get() } on:mousedown=move |event| event.prevent_default() on:click=move |_| {
-                if session_running(state) && empty() && !state.sending.get() {
+              <button type="button" class="ib-primary" data-sending=move || state.sending.get().then_some("") aria-busy=move || state.sending.get().to_string() aria-label=move || copy_value(&locale.get(), if current_session_running(state) && state.draft.with(|text| text.trim().is_empty()) && !state.sending.get() { "conversation:input.stop" } else if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || if current_session_running(state) && empty() && !state.sending.get() { false } else { empty() || state.sending.get() } on:mousedown=move |event| event.prevent_default() on:click=move |_| {
+                if current_session_running(state) && empty() && !state.sending.get() {
                   wasm_bindgen_futures::spawn_local(cancel_turn(state));
                 } else {
                   wasm_bindgen_futures::spawn_local(send_prompt(state));
                 }
-              }>{move || if state.sending.get() { sending_icon(16).into_any() } else if session_running(state) && empty() { stop_icon(16).into_any() } else { send_icon(16).into_any() }}</button></div>
+              }>{move || if state.sending.get() { sending_icon(16).into_any() } else if current_session_running(state) && empty() { stop_icon(16).into_any() } else { send_icon(16).into_any() }}</button></div>
           </div>
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
@@ -1677,6 +3082,1658 @@ fn Composer(state: ShellState) -> impl IntoView {
             permission_confirmation.set(None);
           }>{move || if permission_confirmation.get().as_deref() == Some("auto-review") { copy_value(&locale.get(), "permission.access:auto.confirm.enable") } else { copy_value(&locale.get(), "permission.access:confirm.enable") }}</button></div>
         </div></div></Show>
+      </div>
+    }
+}
+
+fn guide_sidebar_tab(locale: &str) -> RightSidebarTab {
+    RightSidebarTab {
+        id: format!("guide-{}", Uuid::new_v4()),
+        kind: "guide".to_owned(),
+        title: copy_value(locale, "sidebarRight:tab.guide.title"),
+        files: None,
+        terminal: None,
+        browser: None,
+    }
+}
+
+fn seed_rightbar_if_empty(state: ShellState) {
+    if state.rightbar_tabs.get_untracked().is_empty() {
+        let tab = guide_sidebar_tab(&state.locale.get_untracked());
+        let id = tab.id.clone();
+        state.rightbar_tabs.set(vec![tab]);
+        state.rightbar_active.set(Some(id));
+    }
+}
+
+fn expand_rightbar(state: ShellState) {
+    state.rightbar_expanded.set(true);
+    seed_rightbar_if_empty(state);
+}
+
+fn add_or_focus_guide(state: ShellState) {
+    if let Some(existing) = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .find(|tab| tab.kind == "guide")
+    {
+        state.rightbar_active.set(Some(existing.id));
+        return;
+    }
+    let tab = guide_sidebar_tab(&state.locale.get_untracked());
+    let id = tab.id.clone();
+    state.rightbar_tabs.update(|tabs| {
+        if tabs.len() < MAX_SIDEBAR_TABS {
+            tabs.push(tab);
+        }
+    });
+    state.rightbar_active.set(Some(id));
+}
+
+fn update_rightbar_tab(state: ShellState, tab_id: &str, mutate: impl FnOnce(&mut RightSidebarTab)) {
+    state.rightbar_tabs.update(|tabs| {
+        if let Some(tab) = tabs.iter_mut().find(|tab| tab.id == tab_id) {
+            mutate(tab);
+        }
+    });
+}
+
+fn active_rightbar_tab_id(state: ShellState) -> String {
+    state.rightbar_active.get_untracked().unwrap_or_default()
+}
+
+fn close_rightbar_tab(state: ShellState, tab_id: String) {
+    let was_active = state.rightbar_active.get_untracked().as_deref() == Some(tab_id.as_str());
+    state.rightbar_tabs.update(|tabs| {
+        let sole_guide = tabs.len() == 1
+            && tabs
+                .first()
+                .is_some_and(|tab| tab.id == tab_id && tab.kind == "guide");
+        if !sole_guide {
+            tabs.retain(|tab| tab.id != tab_id);
+        }
+    });
+    let remaining = state.rightbar_tabs.get_untracked();
+    if remaining.is_empty() {
+        seed_rightbar_if_empty(state);
+    } else if was_active {
+        state
+            .rightbar_active
+            .set(remaining.first().map(|tab| tab.id.clone()));
+    }
+}
+
+fn join_sidebar_file_path(parent: &str, name: &str) -> String {
+    if parent.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{parent}/{name}")
+    }
+}
+
+fn sidebar_parent_path(path: &str) -> &str {
+    path.rsplit_once('/')
+        .map(|(parent, _)| parent)
+        .unwrap_or("")
+}
+
+fn sidebar_path_hidden(path: &str) -> bool {
+    path.split('/').any(|part| part.starts_with('.'))
+}
+
+fn sidebar_file_entries(value: &Value, parent: &str) -> (Vec<SidebarFileEntry>, bool) {
+    let entries = value
+        .get("entries")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(MAX_SIDEBAR_FILE_ENTRIES)
+        .filter_map(|entry| {
+            let name = entry.get("name")?.as_str()?.to_owned();
+            Some(SidebarFileEntry {
+                path: join_sidebar_file_path(parent, &name),
+                name,
+                kind: entry
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("other")
+                    .to_owned(),
+            })
+        })
+        .collect::<Vec<_>>();
+    (
+        entries,
+        value
+            .get("truncated")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    )
+}
+
+fn replace_sidebar_level(
+    files: &mut SidebarFilesState,
+    parent: &str,
+    entries: Vec<SidebarFileEntry>,
+) {
+    let prefix = if parent.is_empty() {
+        String::new()
+    } else {
+        format!("{parent}/")
+    };
+    files.entries.retain(|entry| {
+        if parent.is_empty() {
+            false
+        } else {
+            !entry.path.starts_with(&prefix)
+        }
+    });
+    files.entries.extend(entries);
+}
+
+async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
+    let root = path.is_empty();
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            if root {
+                files.status = "loading".to_owned();
+                files.error = None;
+            } else if !files.loading.contains(&path) {
+                files.loading.push(path.clone());
+            }
+            files
+                .directory_errors
+                .retain(|(candidate, _)| candidate != &path);
+        }
+    });
+    let Some(session_id) = state.session_id.get_untracked() else {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(files) = &mut tab.files {
+                files.loading.retain(|candidate| candidate != &path);
+                let message = copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarFiles:shortcut.noSession",
+                );
+                if root {
+                    files.status = "error".to_owned();
+                    files.error = Some(message);
+                } else {
+                    files.directory_errors.push((path.clone(), message));
+                }
+            }
+        });
+        return;
+    };
+    let result = unary_call(
+        "workspaceFiles/list",
+        json!({"workspaceFileScope": session_id, "path": path}),
+    )
+    .await;
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            files.loading.retain(|candidate| candidate != &path);
+            match result {
+                Ok(ref value) => {
+                    let (entries, truncated) = sidebar_file_entries(value, &path);
+                    replace_sidebar_level(files, &path, entries);
+                    if !files.loaded.contains(&path) {
+                        files.loaded.push(path.clone());
+                    }
+                    files.truncated |= truncated;
+                    files
+                        .directory_errors
+                        .retain(|(candidate, _)| candidate != &path);
+                    if root {
+                        files.status = "ready".to_owned();
+                        files.error = None;
+                        files.truncated = truncated;
+                        if let Some(listed) = value.get("path").and_then(Value::as_str) {
+                            files.path = listed.to_owned();
+                        }
+                    }
+                }
+                Err(ref error) => {
+                    if root {
+                        files.entries.clear();
+                        files.status = "error".to_owned();
+                        files.error = Some(error.clone());
+                    } else {
+                        files.directory_errors.push((path.clone(), error.clone()));
+                    }
+                }
+            }
+        }
+    });
+}
+
+fn toggle_sidebar_directory(state: ShellState, tab_id: String, path: String) {
+    let mut should_load = false;
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            if let Some(index) = files
+                .expanded
+                .iter()
+                .position(|candidate| candidate == &path)
+            {
+                files.expanded.remove(index);
+            } else {
+                files.expanded.push(path.clone());
+                should_load = !files.loaded.contains(&path) && !files.loading.contains(&path);
+            }
+        }
+    });
+    if should_load {
+        wasm_bindgen_futures::spawn_local(load_sidebar_files(state, tab_id, path));
+    }
+}
+
+fn parse_sidebar_search_matches(value: &Value) -> Vec<SidebarFileEntry> {
+    value
+        .get("matches")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(MAX_SIDEBAR_FILE_ENTRIES)
+        .filter_map(|entry| {
+            let path = entry.get("path")?.as_str()?.to_owned();
+            let name = path.rsplit('/').next()?.to_owned();
+            Some(SidebarFileEntry {
+                name,
+                path,
+                kind: entry
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("other")
+                    .to_owned(),
+            })
+        })
+        .collect()
+}
+
+async fn search_sidebar_files(state: ShellState, tab_id: String, generation: u64) {
+    gloo_timers::future::TimeoutFuture::new(120).await;
+    let Some((query, show_hidden, respect_gitignore, rules)) = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .find(|tab| tab.id == tab_id)
+        .and_then(|tab| tab.files)
+        .map(|files| {
+            (
+                files.query.trim().to_owned(),
+                files.show_hidden,
+                files.respect_gitignore,
+                files.rules.clone(),
+            )
+        })
+    else {
+        return;
+    };
+    if query.is_empty() {
+        return;
+    }
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    let result = unary_call(
+        "workspaceFiles/search",
+        json!({
+            "workspaceFileScope": session_id,
+            "request": {
+                "query": query,
+                "excludedPaths": rules,
+                "includeHidden": show_hidden,
+                "respectGitignore": respect_gitignore,
+            },
+        }),
+    )
+    .await;
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            if files.search_generation != generation {
+                return;
+            }
+            files.search_pending = false;
+            match result {
+                Ok(ref value) => {
+                    files.search_results = parse_sidebar_search_matches(value);
+                    files.search_error = None;
+                    files.search_truncated = value
+                        .get("truncated")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                    files.search_incomplete = value
+                        .get("incomplete")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                }
+                Err(ref error) => {
+                    files.search_results.clear();
+                    files.search_error = Some(error.clone());
+                    files.search_truncated = false;
+                    files.search_incomplete = false;
+                }
+            }
+        }
+    });
+}
+
+fn queue_sidebar_search(state: ShellState, tab_id: String, value: String) {
+    let mut generation = 0;
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            files.query = value;
+            files.search_generation = files.search_generation.saturating_add(1);
+            generation = files.search_generation;
+            files.search_pending = !files.query.trim().is_empty();
+            if !files.search_pending {
+                files.search_results.clear();
+                files.search_error = None;
+                files.search_truncated = false;
+                files.search_incomplete = false;
+            }
+        }
+    });
+    if generation != 0 {
+        wasm_bindgen_futures::spawn_local(search_sidebar_files(state, tab_id, generation));
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SidebarFileRow {
+    entry: SidebarFileEntry,
+    depth: usize,
+    expanded: bool,
+    hidden: bool,
+}
+
+fn sidebar_tree_rows(
+    entries: &[SidebarFileEntry],
+    expanded: &[String],
+    show_hidden: bool,
+) -> Vec<SidebarFileRow> {
+    fn children<'a>(entries: &'a [SidebarFileEntry], parent: &str) -> Vec<&'a SidebarFileEntry> {
+        let mut rows = entries
+            .iter()
+            .filter(|entry| sidebar_parent_path(&entry.path) == parent)
+            .collect::<Vec<_>>();
+        rows.sort_by(|left, right| {
+            let directory =
+                (right.kind == "directory") as usize - (left.kind == "directory") as usize;
+            if directory != 0 {
+                return directory.cmp(&0).reverse();
+            }
+            left.name
+                .to_ascii_lowercase()
+                .cmp(&right.name.to_ascii_lowercase())
+                .then_with(|| left.name.cmp(&right.name))
+        });
+        rows
+    }
+    fn visit(
+        entries: &[SidebarFileEntry],
+        expanded: &[String],
+        show_hidden: bool,
+        parent: &str,
+        depth: usize,
+        rows: &mut Vec<SidebarFileRow>,
+    ) {
+        for entry in children(entries, parent) {
+            let hidden = sidebar_path_hidden(&entry.path);
+            if hidden && !show_hidden {
+                continue;
+            }
+            let is_expanded = expanded.iter().any(|candidate| candidate == &entry.path);
+            rows.push(SidebarFileRow {
+                entry: entry.clone(),
+                depth,
+                expanded: is_expanded,
+                hidden,
+            });
+            if entry.kind == "directory" && is_expanded {
+                visit(entries, expanded, show_hidden, &entry.path, depth + 1, rows);
+            }
+        }
+    }
+    let mut rows = Vec::new();
+    visit(entries, expanded, show_hidden, "", 0, &mut rows);
+    rows
+}
+
+async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            terminal.status = "loading".to_owned();
+            terminal.error = None;
+        }
+    });
+    let Some(session_id) = state.session_id.get_untracked() else {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(terminal) = &mut tab.terminal {
+                terminal.status = "error".to_owned();
+                terminal.error = Some(copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarTerminal:shortcut.noSession",
+                ));
+            }
+        });
+        return;
+    };
+    if unary_call("terminal/environment", json!({"agentId": session_id}))
+        .await
+        .is_err()
+    {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(terminal) = &mut tab.terminal {
+                terminal.status = "error".to_owned();
+                terminal.error = Some(copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarTerminal:unavailable",
+                ));
+            }
+        });
+        return;
+    }
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            terminal.status = "creating".to_owned();
+        }
+    });
+    let terminal_id = format!("web-terminal-{}", Uuid::new_v4());
+    let request = json!({
+        "agentId": session_id,
+        "request": {"id": terminal_id, "cols": 80, "rows": 24},
+    });
+    match unary_call("terminal/create", request).await {
+        Ok(value) => {
+            let title = value
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or("Terminal")
+                .to_owned();
+            let id = value
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            update_rightbar_tab(state, &tab_id, |tab| {
+                tab.title = title.clone();
+                if let Some(terminal) = &mut tab.terminal {
+                    terminal.status = "connecting".to_owned();
+                    terminal.terminal_id = Some(id);
+                    terminal.title = title;
+                    terminal.screen = "\n".to_owned();
+                    terminal.writable = true;
+                    terminal.error = None;
+                }
+            });
+        }
+        Err(error) => update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(terminal) = &mut tab.terminal {
+                terminal.status = "error".to_owned();
+                terminal.error = Some(error);
+            }
+        }),
+    }
+}
+
+fn open_sidebar_kind(state: ShellState, kind: &'static str) {
+    expand_rightbar(state);
+    if kind == "files" {
+        if let Some(existing) = state
+            .rightbar_tabs
+            .get_untracked()
+            .into_iter()
+            .find(|tab| tab.kind == "files")
+        {
+            state.rightbar_active.set(Some(existing.id));
+            return;
+        }
+    }
+    let locale = state.locale.get_untracked();
+    let id = format!("{kind}-{}", Uuid::new_v4());
+    let title = match kind {
+        "files" => copy_value(&locale, "sidebarFiles:type.label"),
+        "terminal" => copy_value(&locale, "sidebarTerminal:title"),
+        "browser" => copy_value(&locale, "sidebarBrowser:type.label"),
+        _ => copy_value(&locale, "sidebarRight:tab.guide.title"),
+    };
+    let tab = RightSidebarTab {
+        id: id.clone(),
+        kind: kind.to_owned(),
+        title,
+        files: (kind == "files").then(|| SidebarFilesState {
+            status: "loading".to_owned(),
+            ..SidebarFilesState::default()
+        }),
+        terminal: (kind == "terminal").then(|| SidebarTerminalState {
+            status: "loading".to_owned(),
+            title: copy_value(&locale, "sidebarTerminal:title"),
+            ..SidebarTerminalState::default()
+        }),
+        browser: (kind == "browser").then(|| SidebarBrowserState {
+            status: "start".to_owned(),
+            sandboxed: true,
+            ..SidebarBrowserState::default()
+        }),
+    };
+    let active = state.rightbar_active.get_untracked();
+    state.rightbar_tabs.update(|tabs| {
+        let replacement = active.as_ref().and_then(|active_id| {
+            tabs.iter()
+                .position(|tab| tab.id == *active_id && tab.kind == "guide")
+        });
+        if let Some(index) = replacement {
+            tabs[index] = tab.clone();
+        } else if tabs.len() < MAX_SIDEBAR_TABS {
+            tabs.push(tab.clone());
+        }
+    });
+    state.rightbar_active.set(Some(id.clone()));
+    match kind {
+        "files" => wasm_bindgen_futures::spawn_local(load_sidebar_files(state, id, String::new())),
+        "terminal" => wasm_bindgen_futures::spawn_local(create_sidebar_terminal(state, id)),
+        _ => {}
+    }
+}
+
+fn strip_terminal_ansi(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '\u{1b}' {
+            output.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('[') => {
+                for next in chars.by_ref() {
+                    if ('@'..='~').contains(&next) {
+                        break;
+                    }
+                }
+            }
+            Some(']') => {
+                let mut previous = '\0';
+                for next in chars.by_ref() {
+                    if next == '\u{7}' || (previous == '\u{1b}' && next == '\\') {
+                        break;
+                    }
+                    previous = next;
+                }
+            }
+            Some(_) => {}
+            None => break,
+        }
+    }
+    output
+}
+
+fn append_terminal_output(screen: &mut String, data: &str) {
+    screen.push_str(&strip_terminal_ansi(data));
+    if screen.chars().count() > MAX_TERMINAL_SCREEN_CHARS {
+        let excess = screen.chars().count() - MAX_TERMINAL_SCREEN_CHARS;
+        *screen = screen.chars().skip(excess).collect();
+    }
+}
+
+fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) {
+    let kind = frame
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    update_rightbar_tab(state, tab_id, |tab| {
+        let Some(terminal) = &mut tab.terminal else {
+            return;
+        };
+        match kind {
+            "snapshot" => {
+                terminal.status = "ready".to_owned();
+                terminal.screen = frame
+                    .get("screen")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .chars()
+                    .take(MAX_TERMINAL_SCREEN_CHARS)
+                    .collect();
+                terminal.writable = frame
+                    .get("writable")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                if let Some(title) = frame.pointer("/info/title").and_then(Value::as_str) {
+                    terminal.title = title.to_owned();
+                    tab.title = title.to_owned();
+                }
+                terminal.error = None;
+            }
+            "output" => {
+                if let Some(data) = frame.get("data").and_then(Value::as_str) {
+                    append_terminal_output(&mut terminal.screen, data);
+                }
+            }
+            "state" => {
+                terminal.writable = frame
+                    .get("writable")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(terminal.writable);
+                if let Some(title) = frame.pointer("/info/title").and_then(Value::as_str) {
+                    terminal.title = title.to_owned();
+                    tab.title = title.to_owned();
+                }
+                if let Some(error) = frame.pointer("/info/error").and_then(Value::as_str) {
+                    terminal.error = Some(error.to_owned());
+                }
+            }
+            "ack" => {
+                if frame.get("refusal").and_then(Value::as_str) == Some("read-only") {
+                    terminal.writable = false;
+                }
+            }
+            _ => {}
+        }
+    });
+}
+
+async fn attach_sidebar_terminal(
+    state: ShellState,
+    tab_id: String,
+    terminal_id: String,
+    sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
+    input_acknowledged: RwSignal<u64>,
+) {
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            terminal.status = "connecting".to_owned();
+            terminal.error = None;
+        }
+    });
+    let Some(session_id) = state.session_id.get_untracked() else {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(terminal) = &mut tab.terminal {
+                terminal.status = "error".to_owned();
+                terminal.error = Some(copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarTerminal:shortcut.noSession",
+                ));
+            }
+        });
+        return;
+    };
+    let result = async {
+        let mux =
+            crate::webclient::transport::websocket::BrowserWebSocketMux::current_origin(true)?;
+        mux.open(
+            "terminal/attach",
+            json!({"args": {"agentId": session_id, "id": terminal_id}}),
+        )
+        .await
+    }
+    .await;
+    let mut stream = match result {
+        Ok(stream) => stream,
+        Err(error) => {
+            update_rightbar_tab(state, &tab_id, |tab| {
+                if let Some(terminal) = &mut tab.terminal {
+                    terminal.status = "error".to_owned();
+                    terminal.error = Some(error.to_string());
+                }
+            });
+            sender_signal.set(None);
+            return;
+        }
+    };
+    let (sender, mut receiver) = mpsc::unbounded::<Value>();
+    sender_signal.set(Some(sender));
+    'outer: loop {
+        while let Ok(command) = receiver.try_recv() {
+            if let Err(error) = stream.push_uplink(Some(command)) {
+                update_rightbar_tab(state, &tab_id, |tab| {
+                    if let Some(terminal) = &mut tab.terminal {
+                        terminal.error = Some(error.to_string());
+                    }
+                });
+                break 'outer;
+            }
+        }
+        let frame = {
+            let frame = stream.next();
+            futures::pin_mut!(frame);
+            let timeout = gloo_timers::future::TimeoutFuture::new(20);
+            futures::pin_mut!(timeout);
+            match futures::future::select(frame, timeout).await {
+                futures::future::Either::Left((frame, _timeout)) => Some(frame),
+                futures::future::Either::Right(((), _frame)) => None,
+            }
+        };
+        let Some(frame) = frame else { continue };
+        match frame {
+            Ok(Some(Some(value))) => {
+                if value.get("type").and_then(Value::as_str) == Some("ack") {
+                    if let Some(sequence) = value.get("sequence").and_then(Value::as_u64) {
+                        input_acknowledged.set(sequence);
+                    }
+                }
+                apply_terminal_frame(state, &tab_id, &value);
+            }
+            Ok(Some(None)) => {}
+            Ok(None) => break,
+            Err(error) => {
+                update_rightbar_tab(state, &tab_id, |tab| {
+                    if let Some(terminal) = &mut tab.terminal {
+                        terminal.error = Some(error.to_string());
+                    }
+                });
+                break;
+            }
+        }
+    }
+    sender_signal.set(None);
+}
+
+fn send_terminal_input(
+    sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
+    sequence_signal: RwSignal<u64>,
+    acknowledged_signal: RwSignal<u64>,
+    data: String,
+) {
+    if data.is_empty() {
+        return;
+    }
+    if sequence_signal
+        .get_untracked()
+        .saturating_sub(acknowledged_signal.get_untracked())
+        >= 64
+    {
+        return;
+    }
+    let data = data.chars().take(1024).collect::<String>();
+    let Some(sender) = sender_signal.get_untracked() else {
+        return;
+    };
+    let sequence = sequence_signal.get_untracked() + 1;
+    let command = json!({"type": "write", "sequence": sequence, "data": data, "typed": true});
+    if sender.unbounded_send(command).is_ok() {
+        sequence_signal.set(sequence);
+    }
+}
+
+fn terminal_key_data(event: &web_sys::KeyboardEvent) -> Option<String> {
+    let key = event.key();
+    if event.ctrl_key() && !event.alt_key() && !event.meta_key() && key.len() == 1 {
+        let ch = key.chars().next()?;
+        if ch.is_ascii_alphabetic() {
+            return Some(char::from_u32((ch.to_ascii_lowercase() as u32) & 0x1f)?.to_string());
+        }
+    }
+    if key.len() == 1 && !event.ctrl_key() && !event.meta_key() {
+        return Some(key);
+    }
+    match key.as_str() {
+        "Enter" => Some("\r".to_owned()),
+        "Backspace" => Some("\u{7f}".to_owned()),
+        "Tab" => Some("\t".to_owned()),
+        "ArrowUp" => Some("\u{1b}[A".to_owned()),
+        "ArrowDown" => Some("\u{1b}[B".to_owned()),
+        "ArrowRight" => Some("\u{1b}[C".to_owned()),
+        "ArrowLeft" => Some("\u{1b}[D".to_owned()),
+        "Home" => Some("\u{1b}[H".to_owned()),
+        "End" => Some("\u{1b}[F".to_owned()),
+        "Delete" => Some("\u{1b}[3~".to_owned()),
+        "PageUp" => Some("\u{1b}[5~".to_owned()),
+        "PageDown" => Some("\u{1b}[6~".to_owned()),
+        _ => None,
+    }
+}
+
+fn validate_browser_address(input: &str) -> Result<String, &'static str> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err("sidebarBrowser:error.empty");
+    }
+    if trimmed.len() > 16 * 1024 {
+        return Err("sidebarBrowser:error.invalid");
+    }
+    let explicit_scheme = trimmed
+        .find(':')
+        .map(|index| {
+            index > 0
+                && trimmed[..index].chars().enumerate().all(|(position, ch)| {
+                    if position == 0 {
+                        ch.is_ascii_alphabetic()
+                    } else {
+                        ch.is_ascii_alphanumeric() || matches!(ch, '+' | '.' | '-')
+                    }
+                })
+                && trimmed[index + 1..]
+                    .chars()
+                    .take_while(|ch| ch.is_ascii_digit())
+                    .collect::<String>()
+                    .is_empty()
+        })
+        .unwrap_or(false);
+    let candidate = if explicit_scheme {
+        trimmed.to_owned()
+    } else {
+        format!("https://{trimmed}")
+    };
+    let Ok(parsed) = url::Url::parse(&candidate) else {
+        return Err("sidebarBrowser:error.invalid");
+    };
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
+        return Err("sidebarBrowser:error.protocol");
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("sidebarBrowser:error.credentials");
+    }
+    if let Some(origin) = web_sys::window().and_then(|window| window.location().origin().ok()) {
+        if url::Url::parse(&origin)
+            .ok()
+            .map(|application| application.origin())
+            == Some(parsed.origin())
+        {
+            return Err("sidebarBrowser:error.application-origin");
+        }
+    }
+    Ok(parsed.to_string())
+}
+
+fn commit_browser_address(state: ShellState, tab_id: String) {
+    let Some(tab) = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .find(|tab| tab.id == tab_id)
+    else {
+        return;
+    };
+    let Some(browser) = tab.browser else {
+        return;
+    };
+    match validate_browser_address(&browser.address) {
+        Ok(url) => update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(browser) = &mut tab.browser {
+                browser.committed_url = Some(url.clone());
+                browser.address = url.clone();
+                browser.status = "loading".to_owned();
+                browser.error = None;
+                browser.history.truncate(browser.history_index + 1);
+                if browser.history.last() != Some(&url) {
+                    browser.history.push(url);
+                    if browser.history.len() > 128 {
+                        browser.history.remove(0);
+                    }
+                    browser.history_index = browser.history.len() - 1;
+                } else {
+                    browser.history_index = browser.history.len().saturating_sub(1);
+                }
+            }
+        }),
+        Err(key) => {
+            let message = copy_value(&state.locale.get_untracked(), key);
+            update_rightbar_tab(state, &tab_id, |tab| {
+                if let Some(browser) = &mut tab.browser {
+                    browser.status = "error".to_owned();
+                    browser.error = Some(message);
+                }
+            });
+        }
+    }
+}
+
+#[component]
+fn RightbarGuide(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <div class="rs-guide" data-sidebar-right-guide>
+        <span class="rs-guideHero" aria-hidden="true">{compass_icon(56, "rs-compass")}</span>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" on:click=move |_| open_sidebar_kind(state, "files")>
+          <span class="rs-guideEntryIcon">{guide_files_artwork(26)}</span>
+          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarFiles:guide.description")}</span></span>
+        </button></div>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="terminal" on:click=move |_| open_sidebar_kind(state, "terminal")>
+          <span class="rs-guideEntryIcon">{guide_terminal_artwork(26)}</span>
+          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
+        </button></div>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, "browser")>
+          <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
+          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
+        </button></div>
+        <div class="rs-guideMoreAnchor"><button type="button" class="rs-guideEntry" aria-label=move || copy_value(&locale.get(), "sidebarRight:tab.guide.more") aria-haspopup="menu" aria-expanded=move || state.rightbar_more_open.get().to_string() on:click=move |_| state.rightbar_more_open.update(|open| *open = !*open)>
+          <span class="rs-guideEntryIcon">{guide_more_icon()}</span>
+          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
+        </button>
+        <Show when=move || state.rightbar_more_open.get()><div class="rs-guideMoreMenu" role="menu">
+          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, "files"); }><span>{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, "terminal"); }><span>{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, "browser"); }><span>{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span></button>
+        </div></Show>
+        </div>
+      </div>
+    }
+}
+
+#[component]
+fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
+    let locale = state.locale;
+    let new_rule = RwSignal::new(String::new());
+    view! {
+      {move || {
+        let Some(tab) = state.rightbar_tabs.get().into_iter().find(|tab| tab.id == tab_id) else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let Some(files) = tab.files else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let query = files.query.trim().to_owned();
+        let searching = !query.is_empty();
+        let current_path = files.path.clone();
+        let retry_path = String::new();
+        let tree_source = if searching { files.search_results.as_slice() } else { files.entries.as_slice() };
+        let expanded_source = if searching {
+          tree_source.iter().filter(|entry| entry.kind == "directory").map(|entry| entry.path.clone()).collect::<Vec<_>>()
+        } else {
+          files.expanded.clone()
+        };
+        let rows = sidebar_tree_rows(tree_source, &expanded_source, files.show_hidden || searching);
+        let search_bar_open = files.search_bar_open;
+        let settings_open = files.settings_open;
+        let query_nonempty = !files.query.is_empty();
+        let show_hidden = files.show_hidden;
+        let respect_gitignore = files.respect_gitignore;
+        let status_text = if searching {
+          if files.search_pending {
+            copy_value(&locale.get(), "sidebarFiles:loading")
+          } else if files.search_error.is_some() {
+            copy_value(&locale.get(), "sidebarFiles:search.failed")
+          } else {
+            copy_value(&locale.get(), "sidebarFiles:search.results")
+          }
+        } else {
+          String::new()
+        };
+        view! {
+          <div class="rs-filesPage" on:keydown=move |event: web_sys::KeyboardEvent| {
+            if event.default_prevented() || event.is_composing() || event.alt_key() || event.ctrl_key() || event.meta_key() || event.shift_key() { return; }
+            if event.key() != "ArrowDown" && event.key() != "ArrowUp" { return; }
+            let Some(current) = event.current_target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) else { return };
+            let Ok(stops) = current.query_selector_all("[data-files-search], [data-files-body] [data-files-row] button") else { return };
+            let Some(target) = event.target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) else { return };
+            let mut at = None;
+            for index in 0..stops.length() {
+              if let Some(node) = stops.item(index) {
+                if node.is_same_node(Some(&target)) { at = Some(index as i32); break; }
+              }
+            }
+            let Some(at) = at else { return };
+            let next = at + if event.key() == "ArrowDown" { 1 } else { -1 };
+            if next < 0 || next >= stops.length() as i32 { return; }
+            if let Some(node) = stops.item(next as u32).and_then(|node| node.dyn_into::<web_sys::HtmlElement>().ok()) {
+              event.prevent_default();
+              let _ = node.focus();
+            }
+          }>
+            <div class="rs-filesHeader">
+              <span class="rs-filesPath" data-files-path title=if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }>{if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }}</span>
+              <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:reload") data-files-reload on:click=move |_| wasm_bindgen_futures::spawn_local(load_sidebar_files(state, active_rightbar_tab_id(state), String::new()))>{search_icon(15)}</button>
+              <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.placeholder") aria-expanded=search_bar_open.to_string() data-files-search-toggle on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                if let Some(files) = &mut tab.files { files.search_bar_open = !files.search_bar_open; }
+              })>{search_icon(15)}</button>
+              <div class="rs-filesExternalActions" aria-hidden="true"></div>
+            </div>
+            <div class="rs-filesContent" data-files-navigator-row>
+              <aside class="rs-filesNavigator" aria-label=copy_value(&locale.get(), "sidebarFiles:type.label")>
+                <Show when=move || search_bar_open>
+                  <div class="rs-filesSearchBar">
+                    <div class="rs-filesSearchField">
+                      <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.settings") aria-expanded=settings_open.to_string() data-files-search-settings-toggle on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                        if let Some(files) = &mut tab.files { files.settings_open = !files.settings_open; }
+                      })>{settings_icon(14)}</button>
+                      <input type="search" data-files-search prop:value=files.query.clone() placeholder=copy_value(&locale.get(), "sidebarFiles:search.placeholder") aria-label=copy_value(&locale.get(), "sidebarFiles:search.placeholder") on:input=move |event| queue_sidebar_search(state, active_rightbar_tab_id(state), event_target_value(&event))/>
+                      <button type="button" class="rs-iconButton" aria-pressed=show_hidden.to_string() aria-label=copy_value(&locale.get(), "sidebarFiles:search.showHidden") data-files-hidden-toggle on:click=move |_| {
+                        update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                          if let Some(files) = &mut tab.files { files.show_hidden = !files.show_hidden; }
+                        });
+                        let current = state.rightbar_tabs.get_untracked().into_iter().find(|tab| tab.id == active_rightbar_tab_id(state)).and_then(|tab| tab.files).map(|files| files.query).unwrap_or_default();
+                        queue_sidebar_search(state, active_rightbar_tab_id(state), current);
+                      }>{eye_icon(14, show_hidden)}</button>
+                      <Show when=move || query_nonempty>
+                        <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.clear") data-files-search-clear on:click=move |_| queue_sidebar_search(state, active_rightbar_tab_id(state), String::new())>{rs_close_icon(14)}</button>
+                      </Show>
+                    </div>
+                  </div>
+                </Show>
+                <div class="rs-filesSearchStatus" role="status" aria-live="polite">{status_text}</div>
+                <div class="rs-filesBody" data-files-body>
+                  {if searching && files.search_error.is_some() {
+                    let retry_generation = files.search_generation;
+                    view! { <div class="rs-filesStatus"><p class="rs-filesStatusLine">{copy_value(&locale.get(), "sidebarFiles:search.failed")}</p><p class="rs-filesStatusDetail">{files.search_error.clone().unwrap_or_default()}</p><button type="button" class="rs-textAction" data-files-search-retry on:click=move |_| wasm_bindgen_futures::spawn_local(search_sidebar_files(state, active_rightbar_tab_id(state), retry_generation))>{copy_value(&locale.get(), "sidebarFiles:search.retry")}</button></div> }.into_any()
+                  } else if !searching && files.status == "loading" {
+                    view! { <div class="rs-filesStatus"><p class="rs-filesStatusLine">{copy_value(&locale.get(), "sidebarFiles:loading")}</p></div> }.into_any()
+                  } else if !searching && files.status == "error" {
+                    let message = files.error.clone().unwrap_or_else(|| copy_value(&locale.get(), "sidebarFiles:error.unavailable"));
+                    view! { <div class="rs-filesStatus"><p class="rs-filesStatusLine">{message}</p><button type="button" class="rs-textAction" on:click=move |_| wasm_bindgen_futures::spawn_local(load_sidebar_files(state, active_rightbar_tab_id(state), retry_path.clone()))>{copy_value(&locale.get(), "sidebarFiles:search.retry")}</button></div> }.into_any()
+                  } else if rows.is_empty() {
+                    view! { <p class="rs-filesNote">{if searching { copy_value(&locale.get(), "sidebarFiles:search.empty") } else { copy_value(&locale.get(), "sidebarFiles:empty") }}</p> }.into_any()
+                  } else {
+                    view! { <ul class="rs-fileLevel">{rows.into_iter().map(|row| {
+                      let directory = row.entry.kind == "directory";
+                      let row_path = row.entry.path.clone();
+                      let depth_class = format!("rs-fileDepth{}", row.depth.min(12));
+                      let loading = files.loading.iter().any(|candidate| candidate == &row_path);
+                      let error = files.directory_errors.iter().find(|(candidate, _)| candidate == &row_path).map(|(_, message)| message.clone());
+                      view! { <li class="rs-fileItem" data-files-row=if directory { "directory" } else { "file" }>
+                        <div class=format!("rs-fileRow {depth_class}") data-hidden=row.hidden.to_string()>
+                          <button type="button" class="rs-fileAction" data-entry-kind=row.entry.kind.clone() aria-expanded=directory.then(|| row.expanded.to_string()) on:click=move |_| {
+                            if directory { toggle_sidebar_directory(state, active_rightbar_tab_id(state), row_path.clone()); }
+                          }>
+                            <span class="rs-fileChevron">{if directory { chevron_icon(12).into_any() } else { view!{<span></span>}.into_any() }}</span>
+                            <span class="rs-fileIcon">{if directory { folder_icon(16).into_any() } else { file_icon(16).into_any() }}</span>
+                            <span class="rs-fileName">{row.entry.name.clone()}</span>
+                          </button>
+                        </div>
+                        {loading.then(|| view! { <p class="rs-fileNestedNote">{copy_value(&locale.get(), "sidebarFiles:loading")}</p> })}
+                        {error.map(|message| view! { <p class="rs-fileNestedError" role="alert">{message}</p> })}
+                      </li> }
+                    }).collect_view()}</ul> }.into_any()
+                  }}
+                </div>
+                {if searching {
+                  view! { <div class="rs-filesSearchNotes">
+                    {files.search_truncated.then(|| view! { <p class="rs-filesNote" data-files-row="search-truncated">{copy_value(&locale.get(), "sidebarFiles:search.truncated")}</p> })}
+                    {files.search_incomplete.then(|| view! { <p class="rs-filesNote" data-files-row="search-incomplete">{copy_value(&locale.get(), "sidebarFiles:search.incomplete")}</p> })}
+                  </div> }.into_any()
+                } else if files.truncated {
+                  view! { <p class="rs-filesLimit">{copy_value(&locale.get(), "sidebarFiles:truncated")}</p> }.into_any()
+                } else {
+                  view! { <span hidden></span> }.into_any()
+                }}
+                <Show when=move || settings_open>
+                  <div class="rs-filesSettings" role="dialog" aria-label=copy_value(&locale.get(), "sidebarFiles:settings.title")>
+                    <div class="rs-filesSettingsHeader"><strong>{copy_value(&locale.get(), "sidebarFiles:settings.title")}</strong><button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:settings.close") on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                      if let Some(files) = &mut tab.files { files.settings_open = false; }
+                    })>{rs_close_icon(14)}</button></div>
+                    <p>{copy_value(&locale.get(), "sidebarFiles:settings.description")}</p>
+                    <label><input type="checkbox" prop:checked=respect_gitignore on:change=move |event| {
+                      let checked = event_target_checked(&event);
+                      update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                        if let Some(files) = &mut tab.files { files.respect_gitignore = checked; }
+                      });
+                    }/><span>{copy_value(&locale.get(), "sidebarFiles:settings.respectGitignore")}</span></label>
+                    <ul>{files.rules.iter().cloned().enumerate().map(|(index, rule)| {
+                      let remove_index = index;
+                      view! { <li><span>{rule}</span><button type="button" aria-label=copy_value(&locale.get(), "sidebarFiles:settings.remove") on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                        if let Some(files) = &mut tab.files { if remove_index < files.rules.len() { files.rules.remove(remove_index); } }
+                      })>{rs_close_icon(12)}</button></li> }
+                    }).collect_view()}</ul>
+                    <div class="rs-filesSettingsAdd"><input bind:value=new_rule placeholder=copy_value(&locale.get(), "sidebarFiles:settings.add")/><button type="button" on:click=move |_| {
+                      let value = new_rule.get().trim().to_owned();
+                      if !value.is_empty() && !value.starts_with('/') && !value.contains("..") && !value.contains('\0') {
+                        update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                          if let Some(files) = &mut tab.files { if files.rules.len() < 64 && !files.rules.contains(&value) { files.rules.push(value.clone()); } }
+                        });
+                        new_rule.set(String::new());
+                      }
+                    }>{copy_value(&locale.get(), "sidebarFiles:settings.add")}</button></div>
+                    <button type="button" class="rs-textAction" on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                      if let Some(files) = &mut tab.files { files.rules.clear(); files.respect_gitignore = true; }
+                    })>{copy_value(&locale.get(), "sidebarFiles:settings.restore")}</button>
+                  </div>
+                </Show>
+              </aside>
+            </div>
+          </div>
+        }.into_any()
+      }}
+    }
+}
+
+#[component]
+fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
+    let locale = state.locale;
+    let sender_signal = RwSignal::new(None::<mpsc::UnboundedSender<Value>>);
+    let input_sequence = RwSignal::new(0u64);
+    let input_acknowledged = RwSignal::new(0u64);
+    let attach_generation = RwSignal::new(None::<String>);
+    let effect_tab_id = tab_id.clone();
+    Effect::new(move |_| {
+        let terminal = state
+            .rightbar_tabs
+            .get()
+            .into_iter()
+            .find(|tab| tab.id == effect_tab_id)
+            .and_then(|tab| tab.terminal);
+        let Some(id) = terminal.and_then(|terminal| {
+            (terminal.status != "error")
+                .then_some(terminal.terminal_id)
+                .flatten()
+        }) else {
+            return;
+        };
+        if attach_generation.get_untracked().as_deref() == Some(id.as_str()) {
+            return;
+        }
+        attach_generation.set(Some(id.clone()));
+        input_sequence.set(0);
+        input_acknowledged.set(0);
+        wasm_bindgen_futures::spawn_local(attach_sidebar_terminal(
+            state,
+            effect_tab_id.clone(),
+            id,
+            sender_signal,
+            input_acknowledged,
+        ));
+    });
+    view! {
+      {move || {
+        let Some(tab) = state.rightbar_tabs.get().into_iter().find(|tab| tab.id == tab_id) else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let Some(terminal) = tab.terminal else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        view! {
+          <div class="rs-terminalRoot">
+            {if terminal.status == "error" {
+              let retry_tab_id = tab_id.clone();
+              let message = terminal.error.clone().unwrap_or_else(|| copy_value(&locale.get(), "sidebarTerminal:unavailable"));
+              view! { <div class="rs-terminalEmpty"><p class="rs-terminalEmptyMessage">{message}</p><button type="button" class="rs-textAction" on:click=move |_| wasm_bindgen_futures::spawn_local(create_sidebar_terminal(state, retry_tab_id.clone()))><span class="rs-actionIcon">{plus_icon(14)}</span>{copy_value(&locale.get(), "sidebarTerminal:retry")}</button></div> }.into_any()
+            } else if terminal.status != "ready" {
+              let key = match terminal.status.as_str() {
+                "creating" => "sidebarTerminal:creating",
+                "connecting" => "sidebarTerminal:connecting",
+                _ => "sidebarTerminal:loading",
+              };
+              view! { <div class="rs-terminalEmpty"><p class="rs-terminalEmptyMessage">{copy_value(&locale.get(), key)}</p></div> }.into_any()
+            } else {
+              view! { <div class="rs-terminalScreen" tabindex="0" data-terminal-screen role="application" aria-label=copy_value(&locale.get(), "sidebarTerminal:title") on:keydown=move |event| {
+                if let Some(data) = terminal_key_data(&event) {
+                  event.prevent_default();
+                  send_terminal_input(sender_signal, input_sequence, input_acknowledged, data);
+                }
+              } on:paste=move |event: web_sys::ClipboardEvent| {
+                event.prevent_default();
+                if let Some(text) = event.clipboard_data().and_then(|data| data.get_data("text").ok()) {
+                  send_terminal_input(sender_signal, input_sequence, input_acknowledged, text);
+                }
+              }><pre>{terminal.screen.clone()}</pre></div> }.into_any()
+            }}
+            {(!terminal.writable && terminal.status == "ready").then(|| view! { <div class="rs-terminalStatus"><span>{copy_value(&locale.get(), "sidebarTerminal:readonly")}</span><button type="button" class="rs-textAction">{copy_value(&locale.get(), "sidebarTerminal:control")}</button></div> })}
+          </div>
+        }.into_any()
+      }}
+    }
+}
+
+fn browser_history(state: ShellState, tab_id: String, delta: isize) {
+    update_rightbar_tab(state, &tab_id, |tab| {
+        let Some(browser) = &mut tab.browser else {
+            return;
+        };
+        let next = if delta < 0 {
+            browser.history_index.saturating_sub(delta.unsigned_abs())
+        } else {
+            (browser.history_index + delta as usize).min(browser.history.len().saturating_sub(1))
+        };
+        if next == browser.history_index || browser.history.is_empty() {
+            return;
+        }
+        browser.history_index = next;
+        let url = browser.history[next].clone();
+        browser.committed_url = Some(url.clone());
+        browser.address = url;
+        browser.status = "loading".to_owned();
+        browser.error = None;
+    });
+}
+
+#[component]
+fn RightbarBrowser(state: ShellState, tab_id: String) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      {move || {
+        let Some(tab) = state.rightbar_tabs.get().into_iter().find(|tab| tab.id == tab_id) else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let Some(browser) = tab.browser else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let url = browser.committed_url.clone();
+        let submit_tab_id = tab_id.clone();
+        let input_tab_id = tab_id.clone();
+        let load_tab_id = tab_id.clone();
+        let back_tab_id = tab_id.clone();
+        let forward_tab_id = tab_id.clone();
+        let can_back = browser.history_index > 0;
+        let can_forward = browser.history_index + 1 < browser.history.len();
+        view! {
+          <div class="rs-browserRoot">
+            <form class="rs-browserToolbar" on:submit=move |event| {
+              event.prevent_default();
+              commit_browser_address(state, submit_tab_id.clone());
+            }>
+              <button type="button" class="rs-browserTool" aria-label=copy_value(&locale.get(), "sidebarBrowser:back") disabled=!can_back on:click=move |_| browser_history(state, back_tab_id.clone(), -1)>{chevron_left_icon(15)}</button>
+              <button type="button" class="rs-browserTool" aria-label=copy_value(&locale.get(), "sidebarBrowser:forward") disabled=!can_forward on:click=move |_| browser_history(state, forward_tab_id.clone(), 1)>{chevron_right_icon(15)}</button>
+              <button type="button" class="rs-browserTool" aria-label=copy_value(&locale.get(), "sidebarBrowser:reload") disabled=browser.committed_url.is_none() on:click=move |_| commit_browser_address(state, active_rightbar_tab_id(state))>{refresh_icon(15)}</button>
+              <span class="rs-browserAddressBox"><input class="rs-browserAddress" type="url" prop:value=browser.address.clone() placeholder=copy_value(&locale.get(), "sidebarBrowser:address.placeholder") aria-label=copy_value(&locale.get(), "sidebarBrowser:address.placeholder") on:input=move |event| {
+                let value = event_target_value(&event);
+                update_rightbar_tab(state, &input_tab_id, |tab| {
+                  if let Some(browser) = &mut tab.browser { browser.address = value; }
+                });
+              }/><button type="submit" class="rs-browserTool rs-browserGo" aria-label=copy_value(&locale.get(), "sidebarBrowser:go")>{link_icon(15)}</button></span>
+              <button type="button" class="rs-browserTool" aria-label=copy_value(&locale.get(), "sidebarBrowser:external") disabled=browser.committed_url.is_none() on:click=move |_| {
+                if let (Some(window), Some(url)) = (web_sys::window(), url.clone()) { let _ = window.open_with_url_and_target(&url, "_blank"); }
+              }>{external_icon(14)}</button>
+              <button type="button" class=if browser.sandboxed { "rs-browserTool" } else { "rs-browserTool rs-browserSandboxOff" } aria-label=copy_value(&locale.get(), if browser.sandboxed { "sidebarBrowser:sandbox.disable" } else { "sidebarBrowser:sandbox.enable" }) aria-pressed=(!browser.sandboxed).to_string() on:click=move |_| {
+                let id = active_rightbar_tab_id(state);
+                update_rightbar_tab(state, &id, |tab| {
+                  if let Some(browser) = &mut tab.browser { browser.sandboxed = !browser.sandboxed; }
+                });
+              }>{sandbox_icon(15, browser.sandboxed)}</button>
+            </form>
+            {(!browser.sandboxed).then(|| view! { <div class="rs-browserWarning" role="status">{copy_value(&locale.get(), "sidebarBrowser:sandbox.warning")}</div> })}
+            {browser.error.clone().map(|error| view! { <div class="rs-browserFailure" role="alert">{error}</div> })}
+            <div class="rs-browserContent">
+              {if let Some(url) = browser.committed_url.clone() {
+                view! {
+                  <div class="rs-browserViewport">
+                    <iframe class="rs-browserFrame" src=url.clone() sandbox=browser.sandboxed.then_some("allow-scripts allow-same-origin allow-forms allow-popups") on:load=move |_| update_rightbar_tab(state, &load_tab_id, |tab| {
+                      if let Some(browser) = &mut tab.browser { browser.status = "ready".to_owned(); }
+                    })></iframe>
+                    {(browser.status == "loading").then(|| view! { <div class="rs-browserPlaceholder"><div class="rs-browserStart">{copy_value(&locale.get(), "sidebarBrowser:loading")}</div></div> })}
+                  </div>
+                }.into_any()
+              } else {
+                view! { <div class="rs-browserStart">{copy_value(&locale.get(), "sidebarBrowser:start")}</div> }.into_any()
+              }}
+            </div>
+          </div>
+        }.into_any()
+      }}
+    }
+}
+
+#[component]
+fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoView {
+    let locale = state.locale;
+    let focus_id = tab.id.clone();
+    let close_id = tab.id.clone();
+    let active_id = tab.id.clone();
+    let sole_guide = tab.kind == "guide";
+    view! {
+      <div class=move || if state.rightbar_active.get().as_deref() == Some(active_id.as_str()) { "rs-tab rs-tabActive" } else { "rs-tab" } data-sidebar-right-tab=tab.id.clone() on:click=move |_| state.rightbar_active.set(Some(focus_id.clone()))>
+        <div class="rs-tabTitle"><span class="rs-tabIcon">{if tab.kind == "guide" { compass_icon(15, "rs-tabCompass").into_any() } else if tab.kind == "files" { folder_icon(15).into_any() } else if tab.kind == "terminal" { guide_terminal_artwork(15).into_any() } else { guide_browser_artwork(15).into_any() }}</span><span>{tab.title.clone()}</span></div>
+        <button type="button" class=move || if sole_guide && state.rightbar_tabs.get().len() == 1 { "rs-tabClose rs-tabCloseHidden" } else { "rs-tabClose" } disabled=move || sole_guide && state.rightbar_tabs.get().len() == 1 aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |event| {
+          event.stop_propagation();
+          close_rightbar_tab(state, close_id.clone());
+        }>{rs_close_icon(14)}</button>
+      </div>
+    }
+}
+
+#[component]
+fn RightSidebar(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <div class="rs-panel" data-sidebar-right-open=move || state.rightbar_expanded.get().then_some("") data-sidebar-right-panel=move || if state.rightbar_fullscreen.get() { "fullscreen" } else { "push" } aria-hidden=move || (!state.rightbar_expanded.get()).to_string()>
+        <div class="rs-panelBody"><div class="rs-dockSurface" data-split=move || state.rightbar_split.get().then_some("")>
+          <div class="rs-pane" data-dockkit-pane data-dockkit-column="0">
+            <div class="rs-tabStrip" data-dockkit-strip>
+              <div class="rs-stripTabs">
+                {move || state.rightbar_tabs.get().into_iter().map(|tab| view! { <RightSidebarTabButton state=state tab=tab/> }).collect_view()}
+              </div>
+              <div class="rs-stripFill"></div>
+              <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state)>{external_icon(14)}</button>
+              <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") disabled=move || state.rightbar_split.get() on:click=move |_| state.rightbar_split.set(true)>{external_icon(14)}</button>
+              <div class="rs-stripChrome">
+                <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), if state.rightbar_fullscreen.get() { "sidebarRight:chrome.exitFullscreen" } else { "sidebarRight:chrome.toFullscreen" }) on:click=move |_| {
+                  if state.layout.with_untracked(|layout| layout.viewport() < 768.0) {
+                    state.rightbar_expanded.set(false);
+                  } else {
+                    state.rightbar_fullscreen.update(|value| *value = !*value);
+                  }
+                }>{fullscreen_icon(15)}</button>
+                <button type="button" class="rs-iconButton rs-collapseGlyph" aria-label=move || copy_value(&locale.get(), "sidebarRight:chrome.collapseAria") on:click=move |_| state.rightbar_expanded.set(false)>{panel_icon(15)}</button>
+              </div>
+            </div>
+            <div class="rs-paneBody">
+              {move || {
+                let tabs = state.rightbar_tabs.get();
+                let active = state.rightbar_active.get();
+                let Some(tab) = tabs.iter().find(|tab| Some(&tab.id) == active.as_ref()).or_else(|| tabs.first()).cloned() else {
+                  return view! { <p class="rs-emptyPane">{copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p> }.into_any();
+                };
+                match tab.kind.as_str() {
+                  "guide" => view! { <RightbarGuide state=state/> }.into_any(),
+                  "files" => view! { <RightbarFiles state=state tab_id=tab.id.clone()/> }.into_any(),
+                  "terminal" => view! { <RightbarTerminal state=state tab_id=tab.id.clone()/> }.into_any(),
+                  "browser" => view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any(),
+                  _ => view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any(),
+                }
+              }}
+            </div>
+          </div>
+          <Show when=move || state.rightbar_split.get()>
+            <div class="rs-divider" aria-hidden="true"></div>
+            <div class="rs-pane rs-paneSecondary" data-dockkit-pane data-dockkit-column="1">
+              <div class="rs-tabStrip"><div class="rs-stripTabs"></div><div class="rs-stripFill"></div><button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |_| state.rightbar_split.set(false)>{rs_close_icon(15)}</button></div>
+              <div class="rs-paneBody"><p class="rs-emptyPane">{move || copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p></div>
+            </div>
+          </Show>
+        </div></div>
+      </div>
+    }
+}
+fn chrome_copy_for(locale: &str) -> BrowserChromeCopy {
+    let locale = Locale::from_tag(locale).unwrap_or_default();
+    BrowserChromeCopy::resolve(&MessageCatalog::new(locale))
+}
+
+fn report_rightbar_layout(state: ShellState, layout: RwSignal<ShellLayout>) {
+    let viewport = layout.with_untracked(|layout| layout.viewport());
+    let expanded = state.rightbar_expanded.get_untracked();
+    let auto_fullscreen = viewport < 768.0;
+    let presentation = if !expanded {
+        RightbarPresentation::Closed
+    } else if auto_fullscreen || state.rightbar_fullscreen.get_untracked() {
+        RightbarPresentation::Fullscreen {
+            track: !auto_fullscreen,
+        }
+    } else {
+        RightbarPresentation::Body { track: true }
+    };
+    layout.update(|layout| layout.report_rightbar(presentation));
+}
+
+fn selected_session_row(state: ShellState) -> Option<SessionRow> {
+    let id = state.session_id.get()?;
+    state.sessions.get().into_iter().find(|row| row.id == id)
+}
+
+fn current_session_is_blank(state: ShellState) -> bool {
+    let Some(row) = selected_session_row(state) else {
+        return true;
+    };
+    row.blank && state.transcript_events.get().is_empty() && state.transcript_rows.get().is_empty()
+}
+
+/// Same upward-only subagent ancestry rule as the TypeScript conversation oracle.
+fn active_session_ancestry(state: ShellState) -> Vec<SessionRow> {
+    let rows = state.sessions.get();
+    let Some(mut current) = rows
+        .iter()
+        .find(|row| Some(&row.id) == state.session_id.get().as_ref())
+        .cloned()
+    else {
+        return Vec::new();
+    };
+    let mut ancestry = Vec::new();
+    let mut seen = vec![current.id.clone()];
+    while current.origin_subagent {
+        let Some(parent_id) = current.parent_session_id.clone() else {
+            break;
+        };
+        if seen.contains(&parent_id) {
+            break;
+        }
+        let Some(parent) = rows.iter().find(|row| row.id == parent_id).cloned() else {
+            break;
+        };
+        seen.push(parent.id.clone());
+        ancestry.push(parent.clone());
+        current = parent;
+    }
+    ancestry.reverse();
+    ancestry
+}
+
+fn path_parts(path: &str) -> (String, String) {
+    let trimmed = path.trim_end_matches('/');
+    let name = trimmed
+        .rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(trimmed)
+        .to_owned();
+    let parent = trimmed
+        .rsplit_once('/')
+        .map(|(parent, _)| {
+            if parent.is_empty() {
+                "/".to_owned()
+            } else {
+                parent.to_owned()
+            }
+        })
+        .unwrap_or_default();
+    (name, parent)
+}
+
+fn browser_session_working_directory(state: ShellState) -> Option<String> {
+    let (as_of, mut path) = state.session_working_directory.get()?;
+    for event in state
+        .transcript_events
+        .get()
+        .iter()
+        .filter(|event| event.seq > as_of && event.event_type == "workspace-root/change")
+    {
+        if let Some(cwd) = event.data.get("cwd").and_then(Value::as_str) {
+            path = cwd.to_owned();
+        }
+    }
+    Some(path)
+}
+
+fn session_environment_path(state: ShellState) -> Option<String> {
+    if let Some(path) = browser_session_working_directory(state) {
+        return Some(path);
+    }
+    let session = selected_session_row(state)?;
+    if let Some(cwd) = session.cwd.as_ref().filter(|cwd| !cwd.is_empty()) {
+        return Some(cwd.clone());
+    }
+    let workspaces = state.workspaces.get();
+    let selected = state.selected_workspace.get();
+    workspaces
+        .iter()
+        .find(|workspace| Some(&workspace.id) == selected.as_ref())
+        .or_else(|| workspaces.first())
+        .map(|workspace| workspace.path.clone())
+        .filter(|path| !path.is_empty())
+}
+
+fn session_panel_fits(state: ShellState) -> bool {
+    let layout = state.layout.get();
+    let column = layout.frame().columns.center;
+    let content = (column * 0.64).clamp(680.0, 880.0);
+    column - content >= 348.0
+}
+
+fn session_panel_visible(state: ShellState) -> bool {
+    let chat = state.conversation_view.get() == "chat";
+    let fits = session_panel_fits(state);
+    chat && ((fits && state.session_panel_open.get())
+        || (!fits && state.session_panel_overlay.get()))
+}
+
+#[component]
+fn SessionPanelToggleButton(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <button type="button" class="sp-toggle" data-sp-toggle title=move || {
+        let key = if state.conversation_view.get() != "chat" { "sessionPanel:toggle.unavailable" } else if session_panel_visible(state) { "sessionPanel:toggle.hide" } else { "sessionPanel:toggle.show" };
+        copy_value(&locale.get(), key)
+      } aria-label=move || {
+        let key = if state.conversation_view.get() != "chat" { "sessionPanel:toggle.unavailable" } else if session_panel_visible(state) { "sessionPanel:toggle.hide" } else { "sessionPanel:toggle.show" };
+        copy_value(&locale.get(), key)
+      } aria-expanded=move || session_panel_visible(state).to_string() aria-disabled=move || (state.conversation_view.get() != "chat").to_string() on:click=move |_| {
+        if state.conversation_view.get_untracked() != "chat" {
+          return;
+        }
+        if session_panel_fits(state) {
+          state.session_panel_open.update(|open| *open = !*open);
+          state.session_panel_overlay.set(false);
+        } else {
+          state.session_panel_overlay.update(|open| *open = !*open);
+        }
+      }>{flat_list_icon(16)}<span class="sp-toggleName">{move || copy_value(&locale.get(), "sessionPanel:panel.name")}</span></button>
+    }
+}
+
+#[component]
+fn ConversationHeader(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <header class=move || if current_session_is_blank(state) { "cr-header cr-headerBlank" } else { "cr-header" } data-window-drag>
+        <div class="cr-headerLeading" data-conversation-header-leading=""></div>
+        {move || if state.session_id.get().is_none() {
+          view! { <div class="cr-titleRow"><div class="cr-headerCluster"></div><div class="cr-headerUtilities"></div><div class="cr-headerCorner" data-conversation-header-corner="">{move || (!state.rightbar_expanded.get()).then(|| view! { <button type="button" class="rs-iconButton rs-expandButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:chrome.expandAria") on:click=move |_| expand_rightbar(state)>{panel_icon(15)}</button> })}</div></div> }.into_any()
+        } else {
+          view! {
+            <div class="cr-titleRow">
+              {move || (!current_session_is_blank(state)).then(|| view! {
+                <div class="cr-titleCluster">
+                  <nav class="cr-crumbs" aria-label=move || copy_value(&locale.get(), "conversation:session.hierarchy")>
+                    {move || {
+                      let ancestry = active_session_ancestry(state);
+                      if ancestry.is_empty() {
+                        let title = selected_session_row(state).map(|row| session_display_title(&row, &locale.get())).or_else(|| state.session_id.get()).unwrap_or_default();
+                        return view! { <span class="cr-crumb cr-crumbCurrent" data-conversation-title="">{title}</span> }.into_any();
+                      }
+                      let current_title = selected_session_row(state).map(|row| session_display_title(&row, &locale.get())).or_else(|| state.session_id.get()).unwrap_or_default();
+                      ancestry.into_iter().map(|row| {
+                        let row_for_click = row.clone();
+                        let title = session_display_title(&row, &locale.get());
+                        view! { <span class="cr-crumbSeg"><button type="button" class="cr-crumb" on:click=move |_| select_session(state, row_for_click.id.clone())>{title}</button><span class="cr-crumbSep" aria-hidden="true">/</span></span> }.into_any()
+                      }).chain(std::iter::once(view! { <span class="cr-crumb cr-crumbCurrent" data-conversation-title="">{current_title}</span> }.into_any())).collect_view().into_any()
+                    }}
+                  </nav>
+                  <div class="cr-headerActions" data-conversation-header-actions=""></div>
+                </div>
+              })}
+              {move || (!current_session_is_blank(state)).then(|| view! {
+                <div class="cr-headerUtilities">
+                  <SessionPanelToggleButton state=state/>
+                  <div class="cr-headerUtilitySlot" data-conversation-header-utilities=""></div>
+                </div>
+              })}
+              <div class="cr-headerCorner" data-conversation-header-corner="">
+                {move || (!state.rightbar_expanded.get()).then(|| view! { <button type="button" class="rs-iconButton rs-expandButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:chrome.expandAria") on:click=move |_| expand_rightbar(state)>{panel_icon(15)}</button> })}
+              </div>
+            </div>
+          }.into_any()
+        }}
+        {move || (state.session_id.get().is_some() && !current_session_is_blank(state)).then(|| view! {
+          <div class="cr-tabs" data-conversation-tab-row="">
+            <div class="cr-viewTabs" role="tablist" data-conversation-tabs="">
+              <button type="button" role="tab" aria-selected=move || (state.conversation_view.get() == "chat").to_string() class=move || if state.conversation_view.get() == "chat" { "cr-tab cr-tabActive" } else { "cr-tab" } on:click=move |_| state.conversation_view.set("chat".to_owned())><span class="cr-tabLabel">{move || copy_value(&locale.get(), "conversation:view.chat")}</span></button>
+              <button type="button" role="tab" aria-selected=move || (state.conversation_view.get() == "trajectory").to_string() class=move || if state.conversation_view.get() == "trajectory" { "cr-tab cr-tabActive" } else { "cr-tab" } on:click=move |_| state.conversation_view.set("trajectory".to_owned())><span class="cr-tabLabel">{move || copy_value(&locale.get(), "trajectory:view.trajectory")}</span></button>
+            </div>
+          </div>
+        })}
+      </header>
+    }
+}
+
+#[component]
+fn SessionEnvironmentPanel(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      {move || session_panel_visible(state).then(|| {
+        let path = session_environment_path(state);
+        let presentation = if session_panel_fits(state) { "docked" } else { "overlay" };
+        view! {
+          <div class="sp-asideSlot" data-chat-aside="">
+            <aside class="sp-panel" data-session-panel=presentation aria-label=move || copy_value(&locale.get(), "sessionPanel:panel.name")>
+              <section class="sp-section" data-session-panel-section="environment">
+                <div class="sp-sectionHead"><h2 class="sp-sectionTitle">{move || copy_value(&locale.get(), "sessionPanel:section.environment")}</h2></div>
+                <div class="sp-sectionBody">
+                  {path.map(|path| {
+                    let (name, parent) = path_parts(&path);
+                    view! {
+                      <div class="sp-row" data-session-panel-row="" title=path.clone()>
+                        <span class="sp-rowBody" data-row-part="body">
+                          <span class="sp-rowIcon" data-row-part="icon">{folder_icon(16)}</span>
+                          <span class="sp-folder" data-row-part="content"><span class="sp-rowName" data-row-part="name">{name}</span><span class="sp-rowParent" data-row-part="parent">{parent}</span></span>
+                        </span>
+                      </div>
+                    }
+                  })}
+                </div>
+              </section>
+            </aside>
+          </div>
+        }
+      })}
+    }
+}
+
+#[component]
+fn ActivityStatsPill(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      {move || {
+        let stats = current_browser_session_stats(state);
+        let compact = state.performance_usage.get() == "compact";
+        let counts = browser_stats_count_label(&locale.get(), stats);
+        let speed = browser_decode_speed_label(stats, &state.locale.get());
+        if (compact && speed.is_none()) || (!compact && stats.steps == 0) {
+          return None;
+        }
+        Some(view! {
+          <span class="st-anchor" data-composer-stat="activity" data-session-stats="">
+            <span class="st-pill" data-stats-pill="activity">
+              {gauge_icon(14)}
+              <span class="st-label">
+                {if compact { speed.clone().unwrap_or_default() } else { counts }}
+                {(!compact).then(|| speed.clone().map(|speed| view! { <span class="st-sep" aria-hidden="true">{"·"}</span>{speed} })).flatten()}
+              </span>
+            </span>
+          </span>
+        })
+      }}
+    }
+}
+
+fn trajectory_kind_label(kind: &str, locale: &str) -> String {
+    let key = match kind {
+        "user" => "trajectory:kind.user",
+        "assistant" => "trajectory:kind.assistant",
+        _ => "trajectory:kind.tool",
+    };
+    copy_value(locale, key)
+}
+
+#[component]
+fn TrajectoryView(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <div class="tj-root" data-trajectory-root="">
+        <div class="tj-column" data-trajectory-column="">
+          {move || {
+            let rows = state.browser_transcript.get().rows;
+            if rows.is_empty() {
+              return view! { <div class="tj-empty">{copy_value(&locale.get(), "trajectory:empty")}</div> }.into_any();
+            }
+            rows.into_iter().enumerate().filter_map(|(index, row)| {
+              let (kind, text) = match row {
+                BrowserChatRow::User(row) => ("user", row.text),
+                BrowserChatRow::Assistant(row) => ("assistant", row.text),
+                BrowserChatRow::Tool(row) => ("tool", if row.result_text.is_empty() { row.arguments } else { row.result_text }),
+                BrowserChatRow::Turn(_) => return None,
+                BrowserChatRow::Surface(_) => return None,
+              };
+              let text = text.trim().to_owned();
+              if text.is_empty() {
+                return None;
+              }
+              Some(view! {
+                <article class="tj-cell" data-trajectory-kind=kind>
+                  <header class="tj-cellHead"><span class="tj-index">{index + 1}</span><span class="tj-kind">{trajectory_kind_label(kind, &locale.get())}</span></header>
+                  <pre class="tj-text">{text}</pre>
+                </article>
+              })
+            }).collect_view().into_any()
+          }}
+        </div>
       </div>
     }
 }
@@ -1739,7 +4796,7 @@ fn Hero(state: ShellState) -> impl IntoView {
           </div></Show>
           </span>
         </div>
-        <Composer state=state/>
+        <Composer state=state hero=true/>
         <DirectoryBrowserDialog state=state browse=browse browse_error=browse_error/>
       </div>
     }
@@ -1751,26 +4808,7 @@ fn BrowserApp() -> impl IntoView {
         .and_then(|window| window.inner_width().ok())
         .and_then(|width| width.as_f64())
         .unwrap_or(1440.0);
-    let viewport_width = RwSignal::new(initial_width);
-    let collapsed = RwSignal::new(initial_width < 1024.0);
-    if let Some(window) = web_sys::window() {
-        let resize_window = window.clone();
-        let listener = Closure::<dyn FnMut()>::new(move || {
-            let width = resize_window
-                .inner_width()
-                .ok()
-                .and_then(|value| value.as_f64())
-                .unwrap_or_else(|| viewport_width.get_untracked());
-            let previous = viewport_width.get_untracked();
-            if (previous < 1024.0) != (width < 1024.0) || (previous < 768.0) != (width < 768.0) {
-                collapsed.set(width < 1024.0);
-            }
-            viewport_width.set(width);
-        });
-        let _ =
-            window.add_event_listener_with_callback("resize", listener.as_ref().unchecked_ref());
-        listener.forget();
-    }
+    let layout = RwSignal::new(ShellLayout::new(ShellPlatform::Linux, initial_width as f32));
     let locale = RwSignal::new(detect_locale());
     if let Some(document) = web_sys::window().and_then(|window| window.document()) {
         if let Some(element) = document.document_element() {
@@ -1784,21 +4822,50 @@ fn BrowserApp() -> impl IntoView {
         active_menu: RwSignal::new(None),
         session_id: RwSignal::new(None),
         sessions: RwSignal::new(Vec::new()),
-        transcript: RwSignal::new(Vec::new()),
+        pinned_sessions: RwSignal::new(Vec::new()),
+        archived_sessions: RwSignal::new(Vec::new()),
+        transcript_rows: RwSignal::new(Vec::new()),
+        browser_transcript: RwSignal::new(BrowserTranscriptProjection::default()),
+        transcript_events: RwSignal::new(Vec::new()),
+        search_expanded: RwSignal::new(false),
+        search_query: RwSignal::new(String::new()),
+        search_hits: RwSignal::new(Vec::new()),
+        search_has_more: RwSignal::new(false),
+        search_pending: RwSignal::new(false),
+        session_menu: RwSignal::new(None),
+        rename_dialog: RwSignal::new(None),
         connection_error: RwSignal::new(None),
         notice: RwSignal::new(None),
         models: RwSignal::new(Vec::new()),
         selected_model: RwSignal::new(None),
+        conversation_view: RwSignal::new("chat".to_owned()),
+        session_panel_open: RwSignal::new(true),
+        session_panel_overlay: RwSignal::new(false),
+        session_stats_baseline: RwSignal::new(None),
+        session_model_baseline: RwSignal::new(None),
+        optimistic_model_selection: RwSignal::new(None),
+        session_working_directory: RwSignal::new(None),
         permissions: RwSignal::new(Vec::new()),
         current_permission: RwSignal::new("workspace-write".to_owned()),
         presets: RwSignal::new(Vec::new()),
         selected_preset: RwSignal::new("standard".to_owned()),
         sending: RwSignal::new(false),
-        open_turn_start_ms: RwSignal::new(None),
         clock_ms: RwSignal::new(js_sys::Date::now() as i64),
         performance_usage: RwSignal::new("detailed".to_owned()),
         follow_generation: RwSignal::new(0),
         locale,
+        welcome_acknowledged: RwSignal::new(None),
+        welcome_revision: RwSignal::new(None),
+        welcome_available: RwSignal::new(true),
+        welcome_saving: RwSignal::new(false),
+        welcome_error: RwSignal::new(false),
+        rightbar_expanded: RwSignal::new(false),
+        rightbar_fullscreen: RwSignal::new(false),
+        rightbar_split: RwSignal::new(false),
+        rightbar_tabs: RwSignal::new(Vec::new()),
+        rightbar_active: RwSignal::new(None),
+        rightbar_more_open: RwSignal::new(false),
+        layout,
     };
     wasm_bindgen_futures::spawn_local(async move {
         loop {
@@ -1810,8 +4877,8 @@ fn BrowserApp() -> impl IntoView {
         loop {
             gloo_timers::future::TimeoutFuture::new(1000).await;
             if state.sending.get_untracked()
-                || state.open_turn_start_ms.get_untracked().is_some()
-                || session_running(state)
+                || state.browser_transcript.get_untracked().open_turn.is_some()
+                || current_session_running(state)
             {
                 refresh_sessions(state).await;
             }
@@ -1849,6 +4916,7 @@ fn BrowserApp() -> impl IntoView {
             }
             Err(error) => state.connection_error.set(Some(error)),
         }
+        refresh_workspace_state(state).await;
         if let Ok(value) = unary_call("settings/describe", json!({})).await {
             if let Some(theme) = settings_namespace(&value, "ui-theme") {
                 apply_browser_theme_settings(theme);
@@ -1861,6 +4929,10 @@ fn BrowserApp() -> impl IntoView {
                     state.performance_usage.set(mode.to_owned());
                 }
             }
+            let (available, acknowledged, revision) = welcome_projection(&value);
+            state.welcome_available.set(available);
+            state.welcome_acknowledged.set(Some(acknowledged));
+            state.welcome_revision.set(revision);
             if let Some(preference) = value
                 .get("namespaces")
                 .and_then(Value::as_array)
@@ -1898,9 +4970,7 @@ fn BrowserApp() -> impl IntoView {
                     .iter()
                     .find(|row| row.provider == provider && row.model == model)
                 {
-                    state
-                        .selected_model
-                        .set(Some((row.model.clone(), row.label.clone())));
+                    state.selected_model.set(Some(row.clone()));
                 }
             }
             state.models.set(rows);
@@ -1920,82 +4990,199 @@ fn BrowserApp() -> impl IntoView {
             state.presets.set(rows);
         }
     });
+
+    let chrome_copy = Signal::derive(move || chrome_copy_for(&state.locale.get()));
+    let sidebar_collapsed =
+        Signal::derive(move || layout.with(|layout| layout.frame().sidebar_collapsed));
+    let sidebar_toggle = Callback::new(move |_| layout.update(|layout| layout.toggle_sidebar()));
+    Effect::new(move |_| {
+        state.rightbar_expanded.get();
+        state.rightbar_fullscreen.get();
+        let viewport = layout.with(|layout| layout.viewport());
+        let available = layout.with(|layout| layout.frame().available_rightbar);
+        if state.rightbar_expanded.get_untracked() && viewport >= 768.0 && available <= 0.0 {
+            state.rightbar_expanded.set(false);
+        }
+        report_rightbar_layout(state, state.layout);
+    });
+
+    let conversation_body_ref = NodeRef::<leptos::html::Div>::new();
+    let conversation_scroll_ref = NodeRef::<leptos::html::Div>::new();
+    let composer_seat_ref = NodeRef::<leptos::html::Div>::new();
+    let resize_slot: BrowserResizeSlot = StoredValue::new_local(Vec::new());
+
+    // Mirror the oracle's exact live measurements. These are CSSOM numeric custom
+    // properties, never inline style text, preserving the strict CSP contract.
+    let publish_measurements = {
+        let conversation_body_ref = conversation_body_ref;
+        let conversation_scroll_ref = conversation_scroll_ref;
+        let composer_seat_ref = composer_seat_ref;
+        Rc::new(move || {
+            let Some(body) = conversation_body_ref.get() else {
+                return;
+            };
+            let body_element: &web_sys::HtmlElement = body.unchecked_ref();
+            let style = body_element.style();
+            let width = body_element.get_bounding_client_rect().width();
+            if width > 0.0 {
+                let value = format!("{width}px");
+                let _ = style.set_property("--dsh-conversation-column-width", &value);
+                let _ = style.set_property("--dsh-conversation-viewport-width", &value);
+            }
+            if let Some(scroller) = conversation_scroll_ref.get() {
+                let scroller_element: &web_sys::HtmlElement = scroller.unchecked_ref();
+                let scroller_style = scroller_element.style();
+                let height = scroller_element.client_height();
+                if height > 0 {
+                    let _ = scroller_style
+                        .set_property("--dsh-conversation-viewport-height", &format!("{height}px"));
+                }
+            }
+            if let Some(seat) = composer_seat_ref.get()
+                && let Some(scroller) = conversation_scroll_ref.get()
+            {
+                let height = seat.unchecked_ref::<web_sys::HtmlElement>().offset_height();
+                if height > 0 {
+                    let _ = scroller
+                        .unchecked_ref::<web_sys::HtmlElement>()
+                        .style()
+                        .set_property("--dsh-composer-height", &format!("{height}px"));
+                }
+            }
+            if let Some(body) = conversation_body_ref.get() {
+                let style = body.unchecked_ref::<web_sys::HtmlElement>().style();
+                if session_panel_visible(state) {
+                    let _ = style.set_property("--dsh-chat-end-reserve", "348px");
+                    let _ = style.set_property(
+                        "--dsh-chat-end-reserve-transition",
+                        "160ms cubic-bezier(0.4, 0, 0.2, 1)",
+                    );
+                } else {
+                    let _ = style.remove_property("--dsh-chat-end-reserve");
+                }
+            }
+        })
+    };
+    conversation_body_ref.on_load({
+        let resize_slot = resize_slot;
+        let publish_measurements = Rc::clone(&publish_measurements);
+        move |element| {
+            publish_measurements();
+            let scheduled = Rc::new(Cell::new(false));
+            let callback = Closure::wrap(Box::new({
+                let publish_measurements = Rc::clone(&publish_measurements);
+                let scheduled = Rc::clone(&scheduled);
+                move || {
+                    if scheduled.replace(true) {
+                        return;
+                    }
+                    let publish_measurements = Rc::clone(&publish_measurements);
+                    let scheduled = Rc::clone(&scheduled);
+                    let frame = Closure::once_into_js(move || {
+                        scheduled.set(false);
+                        publish_measurements();
+                    });
+                    if let Some(window) = web_sys::window() {
+                        let _ = window.request_animation_frame(frame.as_ref().unchecked_ref());
+                    }
+                }
+            }) as Box<dyn FnMut()>);
+            if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
+                observer.observe(&element);
+                resize_slot.update_value(|rows| {
+                    rows.push(BrowserResizeObservation { observer, callback });
+                });
+            }
+        }
+    });
+    composer_seat_ref.on_load({
+        let resize_slot = resize_slot;
+        let publish_measurements = Rc::clone(&publish_measurements);
+        move |element| {
+            let callback = Closure::wrap(Box::new({
+                let publish_measurements = Rc::clone(&publish_measurements);
+                move || publish_measurements()
+            }) as Box<dyn FnMut()>);
+            if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
+                observer.observe(&element);
+                resize_slot.update_value(|rows| {
+                    rows.push(BrowserResizeObservation { observer, callback });
+                });
+            }
+        }
+    });
+    Effect::new(move |_| {
+        let _visible = session_panel_visible(state);
+        let publish_measurements = Rc::clone(&publish_measurements);
+        let frame = Closure::once_into_js(move || publish_measurements());
+        if let Some(window) = web_sys::window() {
+            let _ = window.request_animation_frame(frame.as_ref().unchecked_ref());
+        }
+    });
+
     view! {
       <div class="dsh-wasm-root">
-        <div class="af-frame" data-sidebar-drawer=move || (viewport_width.get() < 768.0).then_some("") data-sidebar-collapsed=move || collapsed.get().then_some("")>
-          <div class="af-sidebarCol"><Sidebar collapsed=collapsed state=state/></div>
-          <div class="af-drawerMask" on:click=move |_| collapsed.set(true)></div>
-          <Show when=move || collapsed.get()><div class="af-leadingSeat"><button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| collapsed.set(false)>{panel_icon(16)}</button></div></Show>
-          <div class="af-centerCol"><div class="af-mainPanel">
-            <div class="cr-root" data-phase=move || if state.sending.get() || !state.transcript.get().is_empty() { "active" } else { "hero" }>
-              <div class="cr-header cr-headerBlank"><div class="cr-titleRow"><div class="cr-titleCluster"></div><div class="cr-headerUtilities"></div><div class="cr-headerCorner"></div></div></div>
-              <div class="cr-body"><div class="cr-scrollBody">
-                {move || (!state.transcript.get().is_empty() || state.open_turn_start_ms.get().is_some()).then(|| view! {
-                  <div class="cr-viewArea"><div class="tm-column">
-                    {state.transcript.get().into_iter().map(|message| {
-                      let role = message.role.clone();
-                      view! {
-                        <div class=move || if role == "user" { "tm-userRow" } else { "tm-assistantRow" }>
-                          {if role == "user" {
-                            view! { <div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{message.text.clone()}</div></div> }.into_any()
-                          } else {
-                            view! { {message.reasoning.clone().map(|reasoning| view! {
-                                <details class="tm-reasoning" data-variant="think" data-state="ok">
-                                  <summary><span class="tm-reasoningSummary">{reasoning.lines().next().unwrap_or("Thinking").replace("**", "")}</span></summary>
-                                  <div class="tm-reasoningBody">{reasoning}</div>
-                                </details>
-                              })}
-                              <div class="tm-assistantText">{message.text.clone()}</div>
-                              {message.interrupted.then(|| view! { <span class="tm-stopped">{copy_value(&state.locale.get(), "chat:message.stopped")}</span> })}
+        <OracleAppFrame
+          layout=layout
+          copy=chrome_copy
+          sidebar=std::sync::Arc::new(move || view! { <Sidebar collapsed=sidebar_collapsed on_toggle=sidebar_toggle state=state/> }.into_any())
+          main=std::sync::Arc::new(move || view! {
+            <div class="cr-root" data-phase=move || if state.session_id.get().is_some() { "active" } else { "hero" }>
+              <ConversationHeader state=state/>
+              <div node_ref=conversation_body_ref class="cr-body" data-conversation-content=""><div node_ref=conversation_scroll_ref class="cr-scrollBody" data-conversation-scroll="">{move || if state.session_id.get().is_some() {
+                view! {
+                  {move || if state.conversation_view.get() == "trajectory" {
+                    view! { <div class="cr-viewArea" data-conversation-composer-overlay=""><TrajectoryView state=state/></div> }.into_any()
+                  } else {
+                    view! {
+                      <div class="cr-viewArea">
+                        <SessionEnvironmentPanel state=state/>
+                        {if state.browser_transcript.get().rows.is_empty() && state.transcript_rows.get().is_empty() {
+                          view! { <div class="cr-chatEmpty" data-conversation-empty></div> }.into_any()
+                        } else {
+                          view! {
+                            <div class="tm-column" role="log" aria-live="polite">
                               {move || {
-                                (state.performance_usage.get() == "detailed")
-                                  .then(|| message.usage.map(|(input, output, total)| view! {
-                                    <div class="tm-turnStats">{format!("{} in · {} out · {} total · Completed in {}s", input, output, total, message.duration_ms.unwrap_or(1000).max(1000) / 1000)}</div>
-                                  }))
+                                let locale = locale_value(&state.locale.get());
+                                let durable_rows = state.browser_transcript.get().rows;
+                                let live_rows = live_browser_rows(&state.transcript_rows.get());
+                                let detailed_usage = state.performance_usage.get() == "detailed";
+                                durable_rows.into_iter().chain(live_rows).map(|row| {
+                                  view! { <BrowserChatRowView row=row locale=locale detailed_usage=detailed_usage/> }
+                                }).collect_view()
                               }}
+                              {move || {
+                                let running = current_session_running(state);
+                                let projection = state.browser_transcript.get();
+                                let holding = !running && projection.open_turn.is_some();
+                                let live_rows = live_browser_rows(&state.transcript_rows.get());
+                                let divider = live_rows
+                                  .last()
+                                  .or(projection.rows.last())
+                                  .is_some_and(|row| !matches!(row, BrowserChatRow::User(_)));
+                                (running || holding).then(|| view! {
+                                  <RunningTurnStatus start_time_ms=projection.open_turn_start_time_ms holding=holding divider=divider locale=locale_value(&state.locale.get()) clock_ms=state.clock_ms/>
+                                })
+                              }}
+                            </div>
                           }.into_any()
-                          }}
-                        </div>
-                      }
-                    }).collect_view()}
-                    {move || {
-                      let running = session_running(state);
-                      let open_start = state.open_turn_start_ms.get();
-                      let holding = !running && open_start.is_some();
-                      (running || holding).then(|| {
-                        let locale_now = state.locale.get();
-                        let show_divider = state
-                          .transcript
-                          .get()
-                          .last()
-                          .is_some_and(|message| message.role != "user");
-                        let label = open_start.map(|start| {
-                          copy_value(&locale_now, "chat:deepDivingFor").replace("{duration}", &run_duration_label(state.clock_ms.get().saturating_sub(start).max(1000) as u64, &locale_now))
-                        }).unwrap_or_else(|| copy_value(&locale_now, "chat:deepDiving"));
-                        view! {
-                          <div class="tm-running" data-chat-running data-holding=holding.then_some("") data-divider=show_divider.then_some("") aria-hidden=holding.then_some("true")>
-                            {(!holding).then(|| view! { <span class="dsh-visuallyHidden" role="status" aria-live="polite" aria-atomic="true">{copy_value(&locale_now, "chat:deepDiving")}</span> })}
-                            <span class="tm-runningDivider" aria-hidden="true"></span>
-                            <span class="tm-runningContent">
-                              <span class="tm-runningIcon" aria-hidden="true"><span class="tm-runningWhaleAnimated"></span><svg class="tm-runningWhaleStill" width="100%" height="100%" viewBox="0 0 16 16" fill="none"><path d="M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742" stroke="currentColor" stroke-width="1"></path></svg></span>
-                              <span class="tm-shimmerRoot tm-runningText" data-shimmer=(!holding).then_some("")>
-                                <span class="tm-shimmerContent"><span class="tm-shimmerText">{label.clone()}</span></span>
-                                {(!holding).then(|| view! { <span class="tm-shimmerDecoration" aria-hidden="true" inert=""><span class="tm-shimmerSweep"><span class="tm-shimmerContent tm-shimmerHighlight"><span class="tm-shimmerText" data-shimmer-text=label.clone()></span></span></span></span> })}
-                              </span>
-                            </span>
-                          </div>
-                        }
-                      })
-                    }}
-                  </div></div>
-                })}
-                <div class="cr-composerSeat">{move || if state.sending.get() || !state.transcript.get().is_empty() { view! { <Composer state=state/> }.into_any() } else { view! { <Hero state=state/> }.into_any() }}</div>
-              </div></div>
+                        }}
+                      </div>
+                    }.into_any()
+                  }}
+                  <div node_ref=composer_seat_ref class="cr-composerSeat"><Composer state=state hero=false/></div>
+                }.into_any()
+              } else {
+                view! { <div class="cr-composerSeat"><Hero state=state/></div> }.into_any()
+              }}</div></div>
             </div>
-          </div></div>
-          <div class="af-rightbarCol"></div>
-          <div class="af-bottomRow"></div><div class="af-overlayLayer"></div>
-        </div>
+          }.into_any())
+          rightbar=std::sync::Arc::new(move || view! { <RightSidebar state=state/> }.into_any())
+          overlay=std::sync::Arc::new(move || view! { <WelcomeNotice state=state/><SessionContextMenu state=state/><SessionRenameDialog state=state/> }.into_any())
+          leading=std::sync::Arc::new(move || view! {
+            <button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| layout.update(|layout| layout.toggle_sidebar())>{panel_icon(16)}</button>
+          }.into_any())
+        />
         {move || state.connection_error.get().map(|error| view! { <div class="dsh-connection-banner" role="status">{format!("Host connection is unavailable: {error}")}</div> })}
         {move || state.notice.get().map(|notice| view! { <div class="dsh-connection-banner dsh-connection-bannerNotice" role="status">{notice}</div> })}
       </div>

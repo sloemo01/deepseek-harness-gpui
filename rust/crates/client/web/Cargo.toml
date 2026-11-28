@@ -43,6 +43,8 @@ web-sys = { workspace = true, features = [
     "AbortController",
     "AbortSignal",
     "Blob",
+    "Clipboard",
+    "ClipboardEvent",
     "CloseEvent",
     "console",
     "Document",

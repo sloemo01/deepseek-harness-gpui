@@ -74,7 +74,7 @@ impl Render for AppearanceRow {
         div()
             .flex()
             .flex_col()
-            .gap(px(12.0))
+            .gap(px(8.0))
             .py(px(16.0))
             .border_b(px(0.5))
             .border_color(palette.alias_border_l2)
@@ -88,7 +88,8 @@ impl Render for AppearanceRow {
             .child(
                 div()
                     .flex()
-                    .gap(px(12.0))
+                    .flex_wrap()
+                    .gap(px(8.0))
                     .children(
                         [
                             (ThemePreference::Light, "appearance.light", "light-outline"),
@@ -109,24 +110,24 @@ impl Render for AppearanceRow {
                                 )))
                                 .track_focus(&self.focus)
                                 .focus_ring(cx)
-                                .w(px(183.0))
-                                .h(px(84.0))
+                                .flex_1()
+                                .flex_basis(px(180.0))
                                 .px(px(32.0))
                                 .py(px(20.0))
-                                .rounded(px(20.0))
-                                .border(px(1.0))
+                                .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+                                .border(px(0.5))
                                 .border_color(if selected {
                                     palette.alias_border_selected
                                 } else {
-                                    palette.alias_border_l2
+                                    palette.alias_border_l4
                                 })
                                 .when(selected, |style| {
-                                    style.bg(palette.alias_interactive_bg_hover)
+                                    style.bg(palette.alias_bg_module_platform)
                                 })
-                                .hover(|style| {
-                                    style
-                                        .bg(palette.alias_interactive_bg_hover)
-                                        .border_color(palette.alias_border_selected)
+                                .when(!selected, |style| {
+                                    style.hover(|hover| {
+                                        hover.bg(palette.alias_interactive_bg_hover)
+                                    })
                                 })
                                 .when(writable, |style| style.cursor_pointer())
                                 .when(!writable, |style| style.opacity(0.55))
@@ -150,8 +151,8 @@ impl Render for AppearanceRow {
                                 .child(
                                     icon(glyph)
                                         .medium()
-                                        .size(20.0)
-                                        .color(palette.alias_label_secondary),
+                                        .size(16.0)
+                                        .color(palette.alias_label_primary),
                                 )
                                 .child(locales::t(&locale, label_key))
                         }),
@@ -316,7 +317,26 @@ impl FontSettingsGroup {
         cx: &mut Context<Self>,
         expander: bool,
     ) -> impl gpui::IntoElement {
-        let palette = &cx.theme().palette;
+        // Copy the palette colors the builder closure needs so `cx` stays
+        // freely borrowable for listener registration.
+        let (border_l2, label_primary, label_tertiary, label_caption, label_secondary) = {
+            let palette = &cx.theme().palette;
+            (
+                palette.alias_border_l2,
+                palette.alias_label_primary,
+                palette.alias_label_tertiary,
+                palette.alias_label_caption,
+                palette.alias_label_secondary,
+            )
+        };
+        let (module_platform, layer_1, interactive_hover) = {
+            let palette = &cx.theme().palette;
+            (
+                palette.alias_bg_module_platform,
+                palette.alias_bg_layer_1,
+                palette.alias_interactive_bg_hover,
+            )
+        };
         let snapshot = self.runtime.snapshot();
         let value = snapshot.font_sizes.get(role);
         let spec = role.spec();
@@ -326,13 +346,47 @@ impl FontSettingsGroup {
         let description = locales::t(&locale, &key(role, "description"));
         let up_id = format!("font-{}-increase", role.as_str());
         let down_id = format!("font-{}-decrease", role.as_str());
+        // Oracle stepper value uses tabular figures (`font-variant-numeric:
+        // tabular-nums`) so the centered value never shifts width.
+        let mut value_font = dsh_ui_prelude::gpui::font(cx.theme().typography.text_family.clone());
+        value_font.features = gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+        let stepper_group = format!("font-stepper-{}", role.as_str());
+        let mut chip_bg = layer_1;
+        chip_bg.a *= 0.75;
+        let arrow =
+            |id: String, glyph: &'static str, enabled: bool, delta: i32, cx: &mut Context<Self>| {
+                div()
+                    .id(gpui::SharedString::from(id))
+                    .w(px(17.0))
+                    .h(px(12.0))
+                    .rounded(px(dsh_ui_prelude::metrics::radius::XS))
+                    .bg(chip_bg)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(enabled, |style| {
+                        style
+                            .cursor_pointer()
+                            .hover(|hover| hover.bg(layer_1))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.adjust(role, delta, cx);
+                            }))
+                    })
+                    .child(icon(glyph).size(9.0).color(if enabled {
+                        label_primary
+                    } else {
+                        label_caption
+                    }))
+            };
+        let increase_enabled = writable && value < spec.max;
+        let decrease_enabled = writable && value > spec.min;
         div()
             .flex()
             .items_center()
             .gap(px(8.0))
             .py(px(16.0))
             .border_b(px(0.5))
-            .border_color(palette.alias_border_l2)
+            .border_color(border_l2)
             .child(
                 div()
                     .flex_1()
@@ -342,7 +396,7 @@ impl FontSettingsGroup {
                         div()
                             .text_size(px(14.0))
                             .line_height(px(22.0))
-                            .text_color(palette.alias_label_primary)
+                            .text_color(label_primary)
                             .child(title),
                     )
                     .child(
@@ -350,7 +404,7 @@ impl FontSettingsGroup {
                             .mt(px(4.0))
                             .text_size(px(12.0))
                             .line_height(px(18.0))
-                            .text_color(palette.alias_label_tertiary)
+                            .text_color(label_tertiary)
                             .child(description),
                     ),
             )
@@ -361,63 +415,57 @@ impl FontSettingsGroup {
                     .gap(px(8.0))
                     .child(
                         div()
+                            .group(stepper_group.clone())
+                            .relative()
                             .h(px(36.0))
                             .min_w(px(72.0))
-                            .px(px(12.0))
-                            .rounded(px(8.0))
-                            .bg(palette.alias_bg_module_platform)
+                            .rounded(px(dsh_ui_prelude::metrics::radius::MD))
+                            .bg(module_platform)
                             .flex()
                             .items_center()
-                            .justify_between()
-                            .child(div().text_size(px(14.0)).child(value.to_string()))
+                            .justify_center()
                             .child(
                                 div()
+                                    .min_w(px(18.0))
+                                    .text_center()
+                                    .font(value_font)
+                                    .text_size(px(14.0))
+                                    .line_height(px(22.0))
+                                    .text_color(label_primary)
+                                    .child(value.to_string()),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .right(px(8.0))
+                                    .top(px(5.0))
                                     .flex()
                                     .flex_col()
-                                    .child(
-                                        div()
-                                            .id(gpui::SharedString::from(up_id))
-                                            .when(value >= spec.max || !writable, |style| {
-                                                style.opacity(0.35)
-                                            })
-                                            .when(writable && value < spec.max, |style| {
-                                                style.cursor_pointer()
-                                            })
-                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                if this.writable
-                                                    && this.runtime.snapshot().font_sizes.get(role)
-                                                        < spec.max
-                                                {
-                                                    this.adjust(role, 1, cx);
-                                                }
-                                            }))
-                                            .child(icon("chevron-up-outline").size(9.0)),
-                                    )
-                                    .child(
-                                        div()
-                                            .id(gpui::SharedString::from(down_id))
-                                            .when(value <= spec.min || !writable, |style| {
-                                                style.opacity(0.35)
-                                            })
-                                            .when(writable && value > spec.min, |style| {
-                                                style.cursor_pointer()
-                                            })
-                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                if this.writable
-                                                    && this.runtime.snapshot().font_sizes.get(role)
-                                                        > spec.min
-                                                {
-                                                    this.adjust(role, -1, cx);
-                                                }
-                                            }))
-                                            .child(icon("chevron-down-outline").size(9.0)),
-                                    ),
+                                    .items_center()
+                                    .gap(px(2.0))
+                                    .opacity(0.0)
+                                    .group_hover(stepper_group.clone(), |style| style.opacity(1.0))
+                                    .child(arrow(
+                                        up_id,
+                                        "chevron-up-outline",
+                                        increase_enabled,
+                                        1,
+                                        cx,
+                                    ))
+                                    .child(arrow(
+                                        down_id,
+                                        "chevron-down-outline",
+                                        decrease_enabled,
+                                        -1,
+                                        cx,
+                                    )),
                             ),
                     )
                     .child(
                         div()
                             .text_size(px(14.0))
-                            .text_color(palette.alias_label_secondary)
+                            .line_height(px(22.0))
+                            .text_color(label_secondary)
                             .child(locales::t(&locale, "fontSize.unit")),
                     )
                     .when(expander, |control| {
@@ -427,24 +475,33 @@ impl FontSettingsGroup {
                                 .track_focus(&self.focus)
                                 .focus_ring(cx)
                                 .cursor_pointer()
-                                .size(px(28.0))
-                                .rounded(px(8.0))
+                                .size(px(24.0))
+                                .rounded(px(dsh_ui_prelude::metrics::radius::XS))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .hover(|style| style.bg(palette.alias_interactive_bg_hover))
+                                .hover(|style| style.bg(interactive_hover))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.open = !this.open;
                                     cx.notify();
                                 }))
                                 .child(
-                                    icon(if self.open {
-                                        "chevron-up-outline"
-                                    } else {
-                                        "chevron-down-outline"
-                                    })
-                                    .size(12.0)
-                                    .color(palette.alias_label_secondary),
+                                    // The oracle keeps one chevron-down glyph and rotates it
+                                    // 180° while the region is expanded.
+                                    gpui::svg()
+                                        .path(dsh_ui_prelude::icons::icon_asset_path(
+                                            "chevron-down-outline",
+                                            dsh_ui_prelude::icons::IconWeight::Regular,
+                                        ))
+                                        .size(px(12.0))
+                                        .text_color(label_tertiary)
+                                        .with_transformation(gpui::Transformation::rotate(
+                                            gpui::radians(if self.open {
+                                                std::f32::consts::PI
+                                            } else {
+                                                0.0
+                                            }),
+                                        )),
                                 ),
                         )
                     }),
@@ -460,7 +517,21 @@ impl FontSettingsGroup {
             input.into_any_element()
         } else {
             let value = self.runtime.snapshot().font_families.get(role).to_owned();
+            // Read-only mirror of the Input primitive chrome (`h32`, `px8`,
+            // l4 hairline, layer-1 fill) so disconnected rows keep the same
+            // geometry the writable field paints.
             div()
+                .flex()
+                .items_center()
+                .w_full()
+                .h(px(32.0))
+                .px(px(8.0))
+                .border(px(0.5))
+                .rounded(px(dsh_ui_prelude::metrics::radius::MD))
+                .border_color(palette.alias_border_l4)
+                .bg(palette.alias_bg_layer_1)
+                .text_size(px(14.0))
+                .line_height(px(22.0))
                 .text_color(if value.is_empty() {
                     palette.alias_label_tertiary
                 } else {
@@ -508,16 +579,13 @@ impl FontSettingsGroup {
                     ),
             )
             .child(
+                // Oracle `flex: 0 1 240px; min-width: 0` — the field shrinks
+                // below its 240px basis before the row text does.
                 div()
-                    .h(px(36.0))
-                    .w(px(220.0))
-                    .px(px(10.0))
-                    .rounded(px(8.0))
-                    .bg(palette.alias_bg_module_platform)
+                    .flex_basis(px(240.0))
+                    .min_w_0()
                     .flex()
                     .items_center()
-                    .text_size(px(14.0))
-                    .text_color(palette.alias_label_primary)
                     .child(control),
             )
     }
