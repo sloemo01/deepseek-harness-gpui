@@ -342,7 +342,7 @@ use dsh_credentials_credentials::units::u007a::is_credential_key_segment;
 use dsh_prelude::async_trait;
 use futures::future::BoxFuture;
 
-use crate::units::u084a::auth::record_key_for;
+use crate::units::u084a::auth::{PiAiCredential, record_key_for, to_record};
 
 fn convert_notice(notice: PiAuthorizationNotice) -> AuthorizationNotice {
     AuthorizationNotice {
@@ -393,6 +393,11 @@ fn convert_prompt(prompt: PiAuthorizationPrompt) -> AuthorizationPrompt {
 pub trait PiLoginInteraction: Send + Sync {
     fn notify(&self, event: PiAuthEvent);
     fn prompt(&self, prompt: PiAuthPrompt) -> BoxFuture<'_, Result<String, String>>;
+    /// Commit the credential pi-ai produced. This is the same write-through
+    /// point as `Models.login` persisting through its credential store; in an
+    /// authorization attempt the session performs that write so the seam can
+    /// confirm it without a second copied write.
+    fn commit(&self, credential: PiAiCredential) -> BoxFuture<'_, Result<(), String>>;
     fn cancellation(&self) -> CancellationToken;
 }
 
@@ -424,6 +429,15 @@ impl PiLoginInteraction for SessionInteraction<'_> {
         Box::pin(async move {
             self.session
                 .prompt(converted)
+                .await
+                .map_err(|error| error.message)
+        })
+    }
+
+    fn commit(&self, credential: PiAiCredential) -> BoxFuture<'_, Result<(), String>> {
+        Box::pin(async move {
+            self.session
+                .commit(to_record(&credential))
                 .await
                 .map_err(|error| error.message)
         })

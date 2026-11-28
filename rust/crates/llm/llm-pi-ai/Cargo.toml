@@ -28,3 +28,4 @@ bytes.workspace = true
 async-stream = "0.3"
 tokio-util = "0.7"
 base64 = "0.22"
+uuid.workspace = true

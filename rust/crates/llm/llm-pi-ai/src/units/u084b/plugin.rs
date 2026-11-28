@@ -379,7 +379,31 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                 },
             )
             .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        let authorization = ctx
+            .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+                "authorization",
+            );
+        let registrations = if let Some(authorization) = authorization {
+            let executor = std::sync::Arc::new(
+                crate::units::u084b::login_executor::NativePiLoginExecutor::new(),
+            );
+            let registrations = crate::units::u084b::login::register_pi_ai_flows(
+                authorization.as_ref(),
+                executor,
+                &provider_ids,
+                &lookup,
+                |message| tracing::warn!("{message}"),
+            )
+            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+            Some(registrations)
+        } else {
+            // The oracle makes this injection optional: a composition without
+            // the authorization seam has no sign-in surface, while model routing
+            // and environment credentials continue to work.
+            None
+        };
         ctx.effect(move || async move {
+            drop(registrations);
             drop(lifecycle);
         })
         .map_err(|error| anyhow::anyhow!(error.to_string()))?;
