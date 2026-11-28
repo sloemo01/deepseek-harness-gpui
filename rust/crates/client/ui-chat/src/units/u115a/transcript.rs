@@ -172,6 +172,36 @@ fn browser_seq(seq: f64) -> u64 {
     (seq.max(0.0) * 1024.0).round() as u64
 }
 
+fn browser_row_order_key(row: &Row) -> (u64, u8) {
+    let seq = match row {
+        Row::User { seq, .. }
+        | Row::Assistant { seq, .. }
+        | Row::Reasoning { seq, .. }
+        | Row::Process { seq, .. }
+        | Row::Tool { seq, .. }
+        | Row::Notice { seq, .. }
+        | Row::Error { seq, .. }
+        | Row::TurnTail { seq, .. } => *seq,
+    };
+    (seq, u8::from(matches!(row, Row::TurnTail { .. })))
+}
+
+/// Merge completed-turn footer rows into browser-projected rows.
+///
+/// Browser rows use the scaled fractional-transcript coordinate system while
+/// the durable tail bridge keeps raw Session sequence numbers. Scale only the
+/// row anchor here; `TurnTailChatData.seq` remains the exact durable boundary
+/// sent back to the Host when the branch action is invoked.
+pub fn merge_browser_tail_rows(rows: &mut Vec<Row>, tail_rows: Vec<Row>) {
+    for mut row in tail_rows {
+        if let Row::TurnTail { seq, data, .. } = &mut row {
+            *seq = browser_seq(data.seq as f64);
+        }
+        rows.push(row);
+    }
+    rows.sort_by_key(browser_row_order_key);
+}
+
 fn compact_json(value: &serde_json::Value) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "{}".into())
 }
@@ -582,5 +612,42 @@ mod tests {
         assert!(matches!(&r[0], Row::User { text, .. } if text == "hi"));
         assert!(matches!(&r[1], Row::Process { calls: 1, .. }));
         assert!(matches!(&r[2], Row::Assistant { text, .. } if text == "done"));
+    }
+
+    #[test]
+    fn merged_tail_uses_browser_anchor_but_keeps_durable_fork_boundary() {
+        let mut rows = vec![
+            Row::Assistant {
+                seq: browser_seq(3.0),
+                text: "answer".into(),
+                streaming: false,
+                metadata: None,
+            },
+            Row::Notice {
+                seq: browser_seq(5.0),
+                text: "later".into(),
+            },
+        ];
+        merge_browser_tail_rows(
+            &mut rows,
+            vec![Row::TurnTail {
+                seq: 4,
+                data: Box::new(TurnTailChatData {
+                    turn: 1,
+                    seq: 4,
+                    time: 4,
+                    closing: None,
+                    branch_unavailable: false,
+                    token_usage: None,
+                }),
+                has_later_chat_node: false,
+            }],
+        );
+        assert_eq!(rows.len(), 3);
+        let Row::TurnTail { seq, data, .. } = &rows[1] else {
+            panic!("tail must sort between the closing row and later browser row");
+        };
+        assert_eq!(*seq, browser_seq(4.0));
+        assert_eq!(data.seq, 4);
     }
 }
