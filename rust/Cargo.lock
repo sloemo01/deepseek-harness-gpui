@@ -4801,6 +4801,7 @@ dependencies = [
  "dsh-api-gateway",
  "dsh-client-connection-trust",
  "dsh-core",
+ "dsh-host-webserver",
  "dsh-prelude",
  "dsh-util-byte-queue",
  "futures",
@@ -4941,6 +4942,8 @@ name = "dsh-host-webserver"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
+ "dsh-cordis",
  "dsh-prelude",
  "serde",
  "serde_json",
