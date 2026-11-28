@@ -25,7 +25,12 @@ pub type JsonMap = BTreeMap<String, Value>;
 
 /// Browser-submitted prompt content.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(crate = "::dsh_prelude::serde", tag = "type", rename_all = "camelCase")]
+#[serde(
+    crate = "::dsh_prelude::serde",
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum PromptContentPart {
     Text {
         text: String,

@@ -4,6 +4,8 @@
 //! encoding ladders, immutable content-addressed file publication, alias
 //! management, bounded compression concurrency, and request-image variants.
 
+pub mod canonical_store;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -367,6 +369,8 @@ pub fn normalize_image(
 }
 
 /// Bounded compression executor; excess compression work waits on one shared semaphore.
+/// Clones share the same semaphore so concurrency stays bounded per store.
+#[derive(Clone)]
 pub struct CompressionLimiter {
     semaphore: Arc<Semaphore>,
 }
