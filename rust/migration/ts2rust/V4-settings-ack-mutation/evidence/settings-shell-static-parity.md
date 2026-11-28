@@ -30,7 +30,7 @@ The oracle CSS documents the exact Figma-derived shell contract:
 
 ## Native GPUI implementation evidence
 
-The active shell calls `render_settings_panel` from `rust/apps/dsh-gpui/src/main.rs` (import at `main.rs:165`; render call at `main.rs:12664` onward). The implementation is in `rust/crates/client/ui-settings-general/src/units/u158b/views.rs:804-1144`.
+The active shell calls `render_settings_panel` from `rust/apps/dsh-gpui/src/main.rs` (import at `main.rs:165`; render call at `main.rs:12690` onward). The implementation is in `rust/crates/client/ui-settings-general/src/units/u158b/views.rs:804-1144`.
 
 Mechanical matches found in the active Rust implementation:
 

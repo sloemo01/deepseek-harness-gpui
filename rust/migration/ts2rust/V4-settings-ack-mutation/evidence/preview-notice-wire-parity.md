@@ -35,7 +35,7 @@ That shape is not a plain-object `args` value and therefore explains the observe
 
 ## Exact acknowledgement mutation now emitted
 
-`rust/apps/dsh-gpui/src/main.rs:1698` centralizes `settings_mutate_args`. The unit test at `rust/apps/dsh-gpui/src/main.rs:13336` pins the exact first-run acknowledgement wire object:
+`rust/apps/dsh-gpui/src/main.rs:1704` centralizes `settings_mutate_args`. The unit test at `rust/apps/dsh-gpui/src/main.rs:13344` pins the exact first-run acknowledgement wire object:
 
 ```json
 {
@@ -51,7 +51,7 @@ That shape is not a plain-object `args` value and therefore explains the observe
 }
 ```
 
-The same helper is used by general settings persistence (`main.rs:4668-4680`), permission preset mutation (`main.rs:1706-1715` and `4113`), and the native Preview Notice scope (`main.rs:2326-2348`).
+The same helper is used by general settings persistence (`main.rs:4676-4688`), permission preset mutation (`main.rs:1712-1721` and `4121`), and the native Preview Notice scope (`main.rs:2313-2362`).
 
 `rust/apps/dsh-gpui/src/models_settings.rs:60-89` projects remaining generated/positional editor calls onto the exact endpoint-specific objects. `rust/apps/dsh-gpui/src/models_settings.rs:2960-2988` pins examples for `settings/mutate`, `credentials/set`, and empty-object `settings/describe`.
 
@@ -73,8 +73,8 @@ The native implementation now mounts the u155c oracle-derived `WelcomeNoticeStor
 
 - store/scope contract: `rust/crates/client/ui-settings-models/src/units/u155c/welcome.rs`
 - view: `rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs`
-- native scope: `rust/apps/dsh-gpui/src/main.rs:2187-2363`
-- mount: `rust/apps/dsh-gpui/src/main.rs:5340-5384`
+- native scope: `rust/apps/dsh-gpui/src/main.rs:2204-2364`
+- mount: `rust/apps/dsh-gpui/src/main.rs:5348-5380`
 
 `NativeWelcomeSettingsScope` now:
 
