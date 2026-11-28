@@ -2263,8 +2263,10 @@ impl BrowserBackend {
     }
 
     fn workspace_follow_stream(&self) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
-        let baseline = self.baseline();
+        // Subscribe before reading the baseline, matching the oracle WorkspaceFeed. A
+        // mutation in the inverse order can otherwise be absent from both frames.
         let mut receiver = self.workspace_events.subscribe();
+        let baseline = self.baseline();
         stream! {
             yield Ok(Some(serde_json::to_value(WorkspaceFollowFrame::Baseline { value: Box::new(baseline) }).unwrap_or(Value::Null)));
             loop {
