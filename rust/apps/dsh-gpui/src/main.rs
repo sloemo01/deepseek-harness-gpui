@@ -1469,7 +1469,7 @@ impl HarnessShell {
             workflow_panels: HashMap::new(),
             session_id: SessionId("local".to_owned()),
             pending_navigations: Rc::new(RefCell::new(Vec::new())),
-            files_open: true,
+            files_open: false,
             files_navigator,
             document_preview,
             open_target,
@@ -5103,6 +5103,16 @@ impl HarnessShell {
                 else {
                     continue;
                 };
+                if section.id == "account"
+                    && self
+                        .account_state
+                        .as_ref()
+                        .and_then(Value::as_object)
+                        .and_then(|state| state.get("status").and_then(Value::as_str))
+                        != Some("credential-stored")
+                {
+                    continue;
+                }
                 let label = match section.id.as_str() {
                     "account" => account_copy(locale, "nav").unwrap_or("Account").into(),
                     "general" => settings_shell::copy(locale, "general.nav").into(),

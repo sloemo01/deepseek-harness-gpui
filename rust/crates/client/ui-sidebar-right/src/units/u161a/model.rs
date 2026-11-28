@@ -111,7 +111,7 @@ pub struct SidebarRightLayout {
 impl Default for SidebarRightLayout {
     fn default() -> Self {
         Self {
-            expanded: true,
+            expanded: false,
             width: DEFAULT_WIDTH,
             primary: SidebarPaneState::new("primary", SidebarPaneKind::Primary),
             secondary: None,
@@ -419,6 +419,11 @@ pub fn clamp_floating_position(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn initial_layout_is_collapsed_like_the_dockkit_oracle() {
+        assert!(!SidebarRightLayout::default().expanded);
+    }
 
     #[test]
     fn split_float_and_dock_preserve_occurrences() {
