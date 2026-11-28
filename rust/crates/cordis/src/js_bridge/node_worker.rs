@@ -13,8 +13,8 @@
 use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
     JsBridgeError, JsDisposeReport, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec,
-    JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome, JsWebRouteRequest,
-    JsWebRouteResponse,
+    JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture,
+    JsWebRouteRequest, JsWebRouteResponse,
 };
 use dsh_prelude::{
     async_trait,
@@ -452,6 +452,8 @@ struct ActivateWireResult {
     prompt_section_captures: Vec<crate::js_bridge::JsPromptSectionCapture>,
     #[serde(default)]
     web_route_captures: Vec<crate::js_bridge::JsWebRouteCapture>,
+    #[serde(default)]
+    web_index_tap_captures: Vec<JsWebIndexTapCapture>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -632,6 +634,7 @@ impl JsBridge for NodeJsBridge {
             tool_captures: parsed.tool_captures,
             prompt_section_captures: parsed.prompt_section_captures,
             web_route_captures: parsed.web_route_captures,
+            web_index_tap_captures: parsed.web_index_tap_captures,
         })
     }
 
@@ -784,6 +787,40 @@ impl JsBridge for NodeJsBridge {
         serde_json::from_value::<JsWebRouteResponse>(response.result).map_err(|err| {
             JsBridgeError::RuntimeTransport {
                 message: format!("malformed invokeWebRoute response: {err}"),
+            }
+        })
+    }
+
+    async fn invoke_web_index_tap(
+        &self,
+        callback_id: &str,
+        html: &str,
+    ) -> Result<String, JsBridgeError> {
+        let response = self
+            .call_worker(
+                "invokeWebIndexTap",
+                json!({
+                    "callbackId": callback_id,
+                    "html": html,
+                }),
+            )
+            .await?;
+
+        if !response.ok {
+            let err = response.error.unwrap_or(WorkerError {
+                kind: "invokeWebIndexTap".to_owned(),
+                message: "unknown web index tap invocation failure".to_owned(),
+                stack: None,
+                specifier: None,
+            });
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("web index tap invocation failed: {}", err.message),
+            });
+        }
+
+        serde_json::from_value::<String>(response.result).map_err(|err| {
+            JsBridgeError::RuntimeTransport {
+                message: format!("malformed invokeWebIndexTap response: {err}"),
             }
         })
     }
@@ -1241,6 +1278,7 @@ function resolveServiceCall(frame) {
 const toolCallbacks = new Map();
 const promptCallbacks = new Map();
 const webRouteCallbacks = new Map();
+const webIndexTapCallbacks = new Map();
 let nextCallbackId = 1;
 let currentActivation = null;
 const invocationContext = new AsyncLocalStorage();
@@ -1433,6 +1471,29 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
   };
 }
 
+function captureWebIndexTap(transform) {
+  const callbackId = `web-index-tap-cb-${nextCallbackId++}`;
+  webIndexTapCallbacks.set(callbackId, transform);
+  const activation = currentActivation;
+  if (activation) {
+    activation.webIndexTapCaptures.push({ callbackId });
+    activation.disposers.push(() => {
+      webIndexTapCallbacks.delete(callbackId);
+    });
+  }
+  return () => {
+    webIndexTapCallbacks.delete(callbackId);
+  };
+}
+
+function applyCapturedIndexTaps(html) {
+  let out = html;
+  for (const transform of webIndexTapCallbacks.values()) {
+    out = transform(out);
+  }
+  return out;
+}
+
 function makeWebServerProjection(scope) {
   const startup = scope?.services?.webStartup ?? {};
   const configuredPort = typeof startup.port === 'number' ? startup.port : 3080;
@@ -1492,6 +1553,19 @@ function makeWebServerProjection(scope) {
       seat.__bridgeKind = 'fallback';
       seat.__bridgePath = '';
       return captureWebRoute('fallback', '', seat, typeof seat.resource === 'function', seat.auth);
+    },
+    tapIndex(transform) {
+      // Oracle: registration order is the transform application order and the
+      // disposer removes that registration. Valid transforms are synchronous
+      // html-to-html functions; invalid values fail loudly at registration in
+      // the bridge because they cannot be represented as an invocation callback.
+      if (typeof transform !== 'function') {
+        throw new TypeError('webServer.tapIndex expects a html-to-html transform function');
+      }
+      return captureWebIndexTap(transform);
+    },
+    applyIndexTaps(html) {
+      return applyCapturedIndexTaps(String(html));
     },
   };
 }
@@ -1970,6 +2044,7 @@ async function handleActivate(params) {
     toolCaptures: [],
     promptSectionCaptures: [],
     webRouteCaptures: [],
+    webIndexTapCaptures: [],
   };
   const pendingEffects = [];
 
@@ -2210,6 +2285,7 @@ async function handleActivate(params) {
     toolCaptures: activation.toolCaptures,
     promptSectionCaptures: activation.promptSectionCaptures,
     webRouteCaptures: activation.webRouteCaptures,
+    webIndexTapCaptures: activation.webIndexTapCaptures,
   };
 }
 
@@ -2451,6 +2527,19 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
   return { req, res, state, settled };
 }
 
+async function handleInvokeWebIndexTap(params) {
+  const { callbackId, html } = params;
+  const transform = webIndexTapCallbacks.get(callbackId);
+  if (!transform) {
+    throw new Error(`unknown web index tap callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  }
+  const transformed = transform(typeof html === 'string' ? html : String(html ?? ''));
+  if (typeof transformed !== 'string') {
+    throw new TypeError('webServer.tapIndex transform must return a string');
+  }
+  return transformed;
+}
+
 async function handleInvokeWebRoute(params) {
   const { callbackId, request: facts } = params;
   const route = webRouteCallbacks.get(callbackId);
@@ -2578,6 +2667,8 @@ rl.on('line', async (line) => {
       result = await handleInvoke(params);
     } else if (method === 'invokeWebRoute') {
       result = await handleInvokeWebRoute(params);
+    } else if (method === 'invokeWebIndexTap') {
+      result = await handleInvokeWebIndexTap(params);
     } else if (method === 'abortInvoke') {
       result = await handleAbortInvoke(params);
     } else if (method === 'shutdown') {
