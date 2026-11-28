@@ -877,7 +877,9 @@ mod tests {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 use super::styling::{InlineStyleViolation, validate_no_inline_styles};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::units::u143c::IndexInjection;
 
 /// Validate security-sensitive rows before a product adapter applies them.
@@ -885,6 +887,7 @@ use crate::units::u143c::IndexInjection;
 /// The wire interpreter continues to understand legacy/static-worker `style`
 /// rows, but the product shell must never execute them: styles are compiled
 /// into the external asset declared by the shell entry.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn validate_product_injections(rows: &[IndexInjection]) -> Result<(), InlineStyleViolation> {
     validate_no_inline_styles(rows)
 }
