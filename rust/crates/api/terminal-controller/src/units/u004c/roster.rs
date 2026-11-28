@@ -293,3 +293,209 @@ impl Drop for TerminalRosterWatch {
         self.release_now();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u004b::types::{
+        TerminalCreateRequest, TerminalEnvironment, TerminalParty, TerminalProcessState,
+        TerminalRetentionFrame, TerminalShell,
+    };
+    use crate::units::u004c::remote::{RemoteOutput, TerminalAttachmentStream, TerminalRemote};
+    use dsh_prelude::tokio::sync::mpsc;
+
+    #[derive(Default)]
+    struct FakeRemote {
+        watches: Mutex<
+            Vec<(
+                SessionId,
+                mpsc::UnboundedSender<Result<Vec<WebTerminalInfo>, String>>,
+            )>,
+        >,
+    }
+
+    impl FakeRemote {
+        fn watch_count(&self, session: &str) -> usize {
+            self.watches
+                .lock()
+                .expect("fake terminal watches poisoned")
+                .iter()
+                .filter(|(watched, _)| watched == session)
+                .count()
+        }
+
+        fn send(&self, session: &str, index: usize, item: Result<Vec<WebTerminalInfo>, String>) {
+            let sender = self
+                .watches
+                .lock()
+                .expect("fake terminal watches poisoned")
+                .iter()
+                .filter(|(watched, _)| watched == session)
+                .nth(index)
+                .map(|(_, sender)| sender.clone())
+                .expect("fake terminal watch missing");
+            sender.send(item).expect("send fake roster item");
+        }
+    }
+
+    #[dsh_prelude::async_trait]
+    impl TerminalRemote for FakeRemote {
+        async fn environment(
+            &self,
+            _session: &SessionId,
+            _cancellation: &CancelToken,
+        ) -> Result<TerminalEnvironment, String> {
+            unimplemented!()
+        }
+
+        async fn shells(
+            &self,
+            _session: &SessionId,
+            _cancellation: &CancelToken,
+        ) -> Result<Vec<TerminalShell>, String> {
+            unimplemented!()
+        }
+
+        async fn list(&self, _session: &SessionId) -> Result<Vec<WebTerminalInfo>, String> {
+            unimplemented!()
+        }
+
+        async fn create(
+            &self,
+            _session: &SessionId,
+            _request: TerminalCreateRequest,
+            _cancellation: &CancelToken,
+        ) -> Result<WebTerminalInfo, String> {
+            unimplemented!()
+        }
+
+        fn attach(
+            &self,
+            _session: &SessionId,
+            _id: &crate::units::u004b::types::WebTerminalId,
+            _cancellation: CancelToken,
+        ) -> TerminalAttachmentStream {
+            unimplemented!()
+        }
+
+        fn retain(
+            &self,
+            _session: &SessionId,
+            _id: &crate::units::u004b::types::WebTerminalId,
+            _cancellation: CancelToken,
+        ) -> RemoteOutput<TerminalRetentionFrame> {
+            unimplemented!()
+        }
+
+        fn watch(
+            &self,
+            session: &SessionId,
+            _cancellation: CancelToken,
+        ) -> RemoteOutput<Vec<WebTerminalInfo>> {
+            let (sender, receiver) = mpsc::unbounded_channel();
+            self.watches
+                .lock()
+                .expect("fake terminal watches poisoned")
+                .push((session.clone(), sender));
+            receiver
+        }
+
+        async fn rename(
+            &self,
+            _session: &SessionId,
+            _id: &crate::units::u004b::types::WebTerminalId,
+            _title: &str,
+        ) -> Result<(), String> {
+            unimplemented!()
+        }
+
+        async fn close(
+            &self,
+            _session: &SessionId,
+            _id: &crate::units::u004b::types::WebTerminalId,
+        ) -> Result<(), String> {
+            unimplemented!()
+        }
+    }
+
+    fn terminal_info(id: &str) -> WebTerminalInfo {
+        WebTerminalInfo {
+            id: id.into(),
+            title: id.into(),
+            shell: TerminalShell {
+                path: "/bin/sh".into(),
+                args: vec!["-i".into()],
+                name: "sh".into(),
+            },
+            cwd: "/tmp".into(),
+            cols: 80,
+            rows: 24,
+            state: TerminalProcessState::Running,
+            exit_code: None,
+            error: None,
+            origin: TerminalParty::User,
+            control: TerminalParty::User,
+            sandbox_mode: None,
+        }
+    }
+
+    async fn wait_for(mut ready: impl FnMut() -> bool) {
+        for _ in 0..100 {
+            if ready() {
+                return;
+            }
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+        panic!("condition was not ready");
+    }
+
+    #[tokio::test]
+    async fn resume_reopens_only_the_failed_session_roster() {
+        let remote = Arc::new(FakeRemote::default());
+        let failures = Arc::new(Mutex::new(Vec::<String>::new()));
+        let observed = Arc::new(Mutex::new(Vec::<String>::new()));
+        let rosters = TerminalRosters::new(
+            dsh_prelude::tokio::runtime::Handle::current(),
+            remote.clone(),
+            Arc::new(|_, _| {}),
+            Arc::new({
+                let failures = Arc::clone(&failures);
+                move |error| failures.lock().expect("failures poisoned").push(error)
+            }),
+        );
+        let first = "session-a".to_owned();
+        let second = "session-b".to_owned();
+        let _first_watch = rosters.watch(
+            &first,
+            Arc::new({
+                let observed = Arc::clone(&observed);
+                move |terminals: &[WebTerminalInfo]| {
+                    observed
+                        .lock()
+                        .expect("observed terminals poisoned")
+                        .extend(terminals.iter().map(|terminal| terminal.id.clone()));
+                }
+            }),
+        );
+        let _second_watch = rosters.watch(&second, Arc::new(|_| {}));
+        wait_for(|| remote.watch_count(&first) == 1 && remote.watch_count(&second) == 1).await;
+
+        remote.send(&first, 0, Err("carrier lost".into()));
+        wait_for(|| !failures.lock().expect("failures poisoned").is_empty()).await;
+        rosters.resume();
+        wait_for(|| remote.watch_count(&first) == 2).await;
+        assert_eq!(remote.watch_count(&second), 1);
+
+        remote.send(&first, 1, Ok(vec![terminal_info("terminal-a")]));
+        wait_for(|| {
+            observed
+                .lock()
+                .expect("observed terminals poisoned")
+                .iter()
+                .any(|id| id == "terminal-a")
+        })
+        .await;
+
+        rosters.dispose().await;
+    }
+}
