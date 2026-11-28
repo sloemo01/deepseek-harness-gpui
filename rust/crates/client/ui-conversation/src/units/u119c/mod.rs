@@ -16,5 +16,5 @@ pub use input_bar::{
 pub use layout::{
     ComposerSeatGeometry, ConversationPresentation, ConversationSettling, ConversationWidthAxis,
     HeroComposerGeometry, WidthHandleGeometry, composer_seat_geometry, conversation_width_axis,
-    dragged_chat_width, hero_composer_geometry, width_handle_geometry,
+    hero_composer_geometry, width_handle_geometry,
 };

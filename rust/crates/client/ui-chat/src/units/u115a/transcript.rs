@@ -1377,6 +1377,7 @@ pub fn render_row(
         Row::TurnStatus {
             label, duration, ..
         } => {
+            let delta = cx.theme().typography.delta();
             let mut duration_font =
                 dsh_ui_prelude::gpui::font(cx.theme().typography.code_family.clone());
             duration_font.features =
@@ -1400,12 +1401,12 @@ pub fn render_row(
             }
             div()
                 .w_full()
-                .h(px(33.0))
-                .pb(px(8.0))
+                .h(px(33. + delta))
+                .pb(px(8.))
                 .border_b(px(0.5))
                 .border_color(c.alias_border_l2)
-                .text_size(px(14.0))
-                .line_height(px(24.0))
+                .text_size(px(cx.theme().typography.content_font_size))
+                .line_height(px(24. + delta))
                 .text_color(c.alias_label_tertiary)
                 .child(content)
                 .into_any_element()

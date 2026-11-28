@@ -106,7 +106,8 @@ use dsh_client_ui_conversation::units::u117a::assembler::{
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
 use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
-    ContextPressureProjection, HeroGesture, render_context_meter, render_workspace_chip,
+    ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
+    render_workspace_chip,
 };
 use dsh_client_ui_conversation::units::u121c::{
     CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
@@ -12080,9 +12081,13 @@ impl HarnessShell {
         hero: bool,
         column: f32,
         transcript: &BrowserTranscriptSnapshot,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let popover_viewport = PopoverViewport::new(
+            f32::from(window.viewport_size().width),
+            f32::from(window.viewport_size().height),
+        );
         let theme = cx.theme();
         let p = theme.palette;
         let token = theme.typography.composer();
@@ -12194,6 +12199,7 @@ impl HarnessShell {
                 usage.as_ref(),
                 self.composer_stats_open,
                 &self.composer_stats_dispatch,
+                popover_viewport,
                 cx,
             )
         } else {
@@ -12203,6 +12209,7 @@ impl HarnessShell {
             &self.context_meter,
             locale.code(),
             &self.context_meter_dispatch,
+            popover_viewport,
             cx,
         );
         let mut dock = div()
