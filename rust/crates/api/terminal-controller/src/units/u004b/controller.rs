@@ -15,7 +15,7 @@ use super::types::{
     TerminalInput, TerminalParty, TerminalProcessState, TerminalSandboxMode, TerminalScreenPage,
     TerminalScreenRequest, TerminalShell, WebTerminalId, WebTerminalInfo, valid_terminal_identity,
 };
-use dsh_prelude::tokio::sync::{Mutex as AsyncMutex, Notify, mpsc};
+use dsh_prelude::tokio::sync::{Notify, mpsc, watch};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
@@ -134,13 +134,43 @@ impl Error for TerminalControllerError {}
 
 pub type ControllerResult<T> = Result<T, TerminalControllerError>;
 
+struct PendingCreation {
+    sender: watch::Sender<Option<ControllerResult<WebTerminalInfo>>>,
+    receiver: watch::Receiver<Option<ControllerResult<WebTerminalInfo>>>,
+}
+
+impl PendingCreation {
+    fn new() -> Self {
+        let (sender, receiver) = watch::channel(None);
+        Self { sender, receiver }
+    }
+
+    async fn wait(&self) -> ControllerResult<WebTerminalInfo> {
+        let mut receiver = self.receiver.clone();
+        loop {
+            if let Some(result) = receiver.borrow().clone() {
+                return result;
+            }
+            if receiver.changed().await.is_err() {
+                return Err(TerminalControllerError::execution(
+                    "Terminal creation settlement was dropped",
+                ));
+            }
+        }
+    }
+
+    fn complete(&self, result: ControllerResult<WebTerminalInfo>) {
+        let _ = self.sender.send(Some(result));
+    }
+}
+
 struct OwnedSession {
     lifetime: CancelToken,
     closed_ids: Mutex<HashSet<WebTerminalId>>,
     terminals: Mutex<HashMap<WebTerminalId, Arc<BrowserTerminal>>>,
+    pending: Mutex<HashMap<WebTerminalId, Arc<PendingCreation>>>,
     allocations: Mutex<HashMap<WebTerminalId, WebTerminalInfo>>,
     agent_pending: Mutex<HashSet<WebTerminalId>>,
-    allocation_lock: AsyncMutex<()>,
 }
 
 impl OwnedSession {
@@ -149,9 +179,9 @@ impl OwnedSession {
             lifetime: CancelToken::new(),
             closed_ids: Mutex::new(HashSet::new()),
             terminals: Mutex::new(HashMap::new()),
+            pending: Mutex::new(HashMap::new()),
             allocations: Mutex::new(HashMap::new()),
             agent_pending: Mutex::new(HashSet::new()),
-            allocation_lock: AsyncMutex::new(()),
         }
     }
 }
@@ -254,29 +284,62 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .throw_if_aborted()
             .map_err(|error| TerminalControllerError::Cancelled(error.0))?;
         self.require_open(&owner, &request.id)?;
-        let _allocation = owner.allocation_lock.lock().await;
-        if let Some(existing) = owner
-            .terminals
-            .lock()
-            .expect("terminal session terminals poisoned")
-            .get(&request.id)
-        {
-            return Ok(existing.info());
+        let (pending, already_pending) = {
+            let terminals = owner
+                .terminals
+                .lock()
+                .expect("terminal session terminals poisoned");
+            if let Some(existing) = terminals.get(&request.id) {
+                return Ok(existing.info());
+            }
+            let allocations = owner
+                .allocations
+                .lock()
+                .expect("terminal allocations poisoned");
+            let mut pending_map = owner.pending.lock().expect("terminal pending poisoned");
+            if let Some(pending) = pending_map.get(&request.id).cloned() {
+                (pending, true)
+            } else {
+                let count = terminals.len() + allocations.len() + pending_map.len();
+                if count >= self.config.max_terminals {
+                    return Err(TerminalControllerError::Remote(
+                        RemoteError::terminal_limit_reached(self.config.max_terminals),
+                    ));
+                }
+                let pending = Arc::new(PendingCreation::new());
+                pending_map.insert(request.id.clone(), Arc::clone(&pending));
+                (pending, false)
+            }
+        };
+        if already_pending {
+            let info = pending.wait().await?;
+            self.require_open(&owner, &request.id)?;
+            return Ok(info);
         }
-        self.require_capacity(&owner)?;
-        let launch = self
-            .user_launch(session, &request, request.id.clone(), cancellation)
-            .await?;
-        let terminal = self
-            .allocate(
-                session,
-                Arc::clone(&owner),
-                request.id.clone(),
-                cancellation,
-                launch,
-            )
-            .await?;
-        Ok(terminal.info())
+
+        let outcome = async {
+            let launch = self
+                .user_launch(session, &request, request.id.clone(), cancellation)
+                .await?;
+            let terminal = self
+                .allocate(
+                    session,
+                    Arc::clone(&owner),
+                    request.id.clone(),
+                    cancellation,
+                    launch,
+                )
+                .await?;
+            Ok(terminal.info())
+        }
+        .await;
+        owner
+            .pending
+            .lock()
+            .expect("terminal pending poisoned")
+            .remove(&request.id);
+        pending.complete(outcome.clone());
+        outcome
     }
 
     /// Open a terminal for the Session's Agent under a caller-resolved sandbox policy.
@@ -445,10 +508,17 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .lock()
             .expect("terminal closed ids poisoned")
             .insert(id.clone());
-        // User creation holds this allocation lock for its full launch. Waiting
-        // for it here mirrors the oracle's pending-create join: a close issued
-        // during launch closes the resulting terminal instead of being lost.
-        let _allocation = owner.allocation_lock.lock().await;
+        let pending = owner
+            .pending
+            .lock()
+            .expect("terminal pending poisoned")
+            .get(id)
+            .cloned();
+        if let Some(pending) = pending {
+            // Creation reports its failure; close still owns any process it
+            // committed before that failure.
+            let _ = pending.wait().await;
+        }
         let terminal = owner
             .terminals
             .lock()
@@ -665,6 +735,11 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .lock()
             .expect("terminal session terminals poisoned")
             .len()
+            + owner
+                .pending
+                .lock()
+                .expect("terminal pending poisoned")
+                .len()
             + owner
                 .allocations
                 .lock()
