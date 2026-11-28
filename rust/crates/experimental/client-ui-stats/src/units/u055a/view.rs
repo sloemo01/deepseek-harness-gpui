@@ -715,23 +715,19 @@ fn segmented_button(
     action_control(body, id.to_owned(), action, cx)
 }
 
-fn header_cell(caption: String, title: String, column: usize, left: bool, cx: &App) -> AnyElement {
+fn header_cell(caption: String, title: String, column: usize, cx: &App) -> AnyElement {
     let palette = cx.theme().palette;
-    let mut cell = div()
+    div()
         .flex_none()
         .w(relative(column_width(column)))
         .px(px(8.0))
-        .py(px(7.0))
+        .py(px(4.0))
         .overflow_hidden()
-        .text_size(px(11.0))
-        .font_weight(dsh_ui_prelude::gpui::FontWeight::SEMIBOLD)
+        .text_size(px(12.0))
+        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
         .text_color(palette.alias_label_secondary)
-        .whitespace_nowrap()
-        .child(SharedString::from(caption));
-    if !left {
-        cell = cell.text_right();
-    }
-    cell.id(SharedString::from(format!("stats-header-{column}")))
+        .child(SharedString::from(caption))
+        .id(SharedString::from(format!("stats-header-{column}")))
         .tooltip(stats_tooltip(&title))
         .into_any_element()
 }
@@ -954,9 +950,16 @@ fn apply_class_style(
                 .border_t(px(0.5))
                 .border_b(px(0.5))
                 .border_color(palette.alias_border_l1)
+                .font_weight(dsh_ui_prelude::gpui::FontWeight::SEMIBOLD),
+            "turnMetric" => element
+                .px(px(8.0))
+                .py(px(6.0))
+                .border_t(px(0.5))
+                .border_b(px(0.5))
+                .border_color(palette.alias_border_l1)
                 .font_weight(dsh_ui_prelude::gpui::FontWeight::SEMIBOLD)
                 .whitespace_nowrap(),
-            "turnMetric" | "turnDid" | "promptCellTurn" => element
+            "turnDid" | "promptCellTurn" => element
                 .px(px(8.0))
                 .py(px(6.0))
                 .border_t(px(0.5))
@@ -1567,21 +1570,18 @@ impl Render for StatsRowsView {
                 tr(&self.translator, "column.scope", &no_params),
                 tr(&self.translator, "column.scope.title", &no_params),
                 1,
-                true,
                 cx,
             ),
             header_cell(
                 tr(&self.translator, "column.prompt", &no_params),
                 tr(&self.translator, "column.prompt.title", &no_params),
                 2,
-                true,
                 cx,
             ),
             header_cell(
                 tr(&self.translator, "column.did", &no_params),
                 tr(&self.translator, "column.did.title", &no_params),
                 3,
-                true,
                 cx,
             ),
         ];
@@ -1591,7 +1591,6 @@ impl Render for StatsRowsView {
                 tr(&self.translator, &format!("column.{key}"), &no_params),
                 tr(&self.translator, &format!("column.{key}.title"), &no_params),
                 offset + 4,
-                false,
                 cx,
             ));
         }
@@ -1599,7 +1598,6 @@ impl Render for StatsRowsView {
             tr(&self.translator, "column.time", &no_params),
             tr(&self.translator, "column.time.title", &no_params),
             11,
-            false,
             cx,
         ));
         let header = div()
@@ -1660,10 +1658,8 @@ impl Render for StatsRowsView {
             table_body = table_body.child(
                 div()
                     .w_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .py(px(48.0))
+                    .mt(px(12.0))
+                    .py(px(24.0))
                     .text_color(palette.alias_label_secondary)
                     .child(SharedString::from(tr(
                         &self.translator,
@@ -1698,7 +1694,9 @@ impl Render for StatsRowsView {
                         .w_full()
                         .flex()
                         .justify_center()
-                        .py(px(4.0))
+                        .mt(px(12.0))
+                        .pt(px(2.0))
+                        .pb(px(10.0))
                         .child(older),
                 )
                 .child(header)
@@ -1748,7 +1746,7 @@ impl Render for StatsRowsView {
             .gap(px(8.0))
             .child(
                 div()
-                    .text_size(px(11.0))
+                    .text_size(px(12.0))
                     .text_color(palette.alias_label_secondary)
                     .child(SharedString::from(tr(
                         &self.translator,
@@ -1764,7 +1762,7 @@ impl Render for StatsRowsView {
             ))
             .child(
                 div()
-                    .text_size(px(11.0))
+                    .text_size(px(12.0))
                     .text_color(palette.alias_label_secondary)
                     .child(SharedString::from(tr(
                         &self.translator,
@@ -1780,7 +1778,7 @@ impl Render for StatsRowsView {
             ))
             .child(
                 div()
-                    .text_size(px(11.0))
+                    .text_size(px(12.0))
                     .text_color(palette.alias_label_secondary)
                     .child(SharedString::from(tr(
                         &self.translator,
@@ -1796,7 +1794,7 @@ impl Render for StatsRowsView {
             ))
             .child(
                 div()
-                    .text_size(px(11.0))
+                    .text_size(px(12.0))
                     .text_color(palette.alias_label_secondary)
                     .child(SharedString::from(tr(
                         &self.translator,
@@ -1829,16 +1827,15 @@ impl Render for StatsRowsView {
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(12.0))
-            .px(px(20.0))
+            .gap(px(8.0))
+            .mx(px(20.0))
             .py(px(8.0))
             .border_t(px(0.5))
             .border_color(palette.alias_border_l1)
-            .bg(palette.alias_bg_layer_1)
             .child(
                 div()
                     .flex_1()
-                    .text_size(px(11.0))
+                    .text_size(px(12.0))
                     .text_color(palette.alias_label_secondary)
                     .child(SharedString::from(summary)),
             )
@@ -1855,6 +1852,8 @@ impl Render for StatsRowsView {
             .size_full()
             .flex()
             .flex_col()
+            .pb(px(160.0))
+            .overflow_hidden()
             .bg(palette.alias_bg_base)
             .text_color(palette.alias_label_primary)
             .child(scroll)
