@@ -11531,7 +11531,7 @@ impl HarnessShell {
                 .child(
                     icon("chevron-down-outline")
                         .size(16.0)
-                        .color(p.alias_label_secondary),
+                        .color(p.alias_label_primary),
                 ),
         );
         if menu_open {
@@ -11542,9 +11542,9 @@ impl HarnessShell {
                     .right(px(0.0))
                     .min_w(px(144.0))
                     .p(px(4.0))
-                    .rounded(px(16.0))
-                    .bg(p.alias_bg_layer_3)
-                    .shadow(cx.theme().elevation_panel(p.alias_border_l2))
+                    .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+                    .bg(p.menu_surface_fill)
+                    .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
                     .flex()
                     .flex_col()
                     .children(
@@ -11568,13 +11568,14 @@ impl HarnessShell {
                                 )))
                                 .flex()
                                 .items_center()
-                                .justify_between()
-                                .gap(px(16.0))
-                                .h(px(34.0))
+                                .gap(px(6.0))
+                                .min_h(px(34.0))
+                                .py(px(6.0))
                                 .px(px(8.0))
-                                .rounded(px(12.0))
+                                .rounded(px(dsh_ui_prelude::metrics::radius::MD))
                                 .cursor_pointer()
                                 .text_size(px(13.0))
+                                .line_height(px(20.0))
                                 .text_color(p.alias_label_primary)
                                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
                                 .on_mouse_down(
@@ -11586,14 +11587,14 @@ impl HarnessShell {
                                         cx.stop_propagation();
                                     }),
                                 )
-                                .child(option.endonym())
-                                .child(div().w(px(16.0)).when(selected, |check| {
+                                .child(div().flex_1().min_w_0().child(option.endonym()))
+                                .when(selected, |check| {
                                     check.child(
                                         icon("check-outline")
-                                            .size(16.0)
-                                            .color(p.alias_label_secondary),
+                                            .size(14.0)
+                                            .color(p.alias_label_primary),
                                     )
-                                }))
+                                })
                         }),
                     ),
             );
