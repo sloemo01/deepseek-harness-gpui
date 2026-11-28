@@ -29,6 +29,7 @@ use dsh_boot_app_boot::units::u093a::{
     set_profile_version_exemption, write_profile_bundles,
 };
 use dsh_cordis::events::{EVENT_PLANE_SERVICE_KEY, EventPlane};
+use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_cordis::{Context as CordisContext, Plugin};
 use dsh_prelude::async_trait;
 use dsh_util_atomic_write::{FileLockOptions, with_file_lock};
@@ -131,6 +132,8 @@ pub struct PluginManager {
     installs: Arc<Mutex<HashMap<PluginInstallRequestId, InstallControl>>>,
     installed_from: Arc<Mutex<HashMap<String, RegistryValue>>>,
     inventory: Arc<Mutex<Vec<PluginInfo>>>,
+    inventory_facade: Option<Arc<dyn PluginInventoryFacade>>,
+    hmr: Option<Arc<dyn PluginHmrFacade>>,
 }
 
 impl PluginManager {
@@ -141,6 +144,8 @@ impl PluginManager {
             installs: Arc::new(Mutex::new(HashMap::new())),
             installed_from: Arc::new(Mutex::new(HashMap::new())),
             inventory: Arc::new(Mutex::new(Vec::new())),
+            inventory_facade: None,
+            hmr: None,
         }
     }
 
@@ -152,6 +157,19 @@ impl PluginManager {
     /// injection keeps event publication free of a hidden global owner.
     pub fn with_events(mut self, events: Arc<dyn PluginManagerEventSink>) -> Self {
         self.events = events;
+        self
+    }
+
+    /// Read inventory through the host facade on every list call. The fallback
+    /// snapshot remains for embedders that genuinely cannot supply live Loader state.
+    pub fn with_inventory_facade(mut self, inventory: Arc<dyn PluginInventoryFacade>) -> Self {
+        self.inventory_facade = Some(inventory);
+        self
+    }
+
+    /// Connect the lifecycle owner used after persistent composition changes.
+    pub fn with_hmr(mut self, hmr: Arc<dyn PluginHmrFacade>) -> Self {
+        self.hmr = Some(hmr);
         self
     }
 
@@ -223,6 +241,35 @@ impl PluginManager {
         result
     }
 
+    /// Apply the saved composition through the lifecycle owner. Startup-only
+    /// profiles still validate the saved composition and truthfully report
+    /// `restart-required`; HMR-capable profiles reconcile before the result is
+    /// called applied.
+    async fn apply_reload(&self, result: &mut ChangeResult, required_ids: &[String]) {
+        if let Some(hmr) = &self.hmr {
+            match hmr.reconcile_profile(required_ids).await {
+                Ok((warnings, restart)) => {
+                    if !warnings.is_empty() {
+                        result.warnings = Some(warnings);
+                    }
+                    if let Some(reason) = restart {
+                        result.application = ChangeApplication::RestartRequired;
+                        result.restart_reason = Some(reason);
+                    }
+                }
+                Err(error) => {
+                    result.application = ChangeApplication::Failed;
+                    result.restart_reason = None;
+                    result.error = Some(ManagementError::operation(error));
+                }
+            }
+        } else if let Err(error) = self.composed_profile_rows() {
+            result.application = ChangeApplication::Failed;
+            result.restart_reason = None;
+            result.error = Some(ManagementError::operation(error));
+        }
+    }
+
     async fn locked<T, Fut>(&self, operation: impl FnOnce() -> Fut) -> Result<T, String>
     where
         Fut: std::future::Future<Output = Result<T, String>>,
@@ -272,7 +319,10 @@ impl PluginManager {
                     ManagementError::operation(error),
                 ));
             }
-            Ok(this.success_result(ChangeStage::Enable, package_version, Some(enabled)))
+            let mut result =
+                this.success_result(ChangeStage::Enable, package_version, Some(enabled));
+            this.apply_reload(&mut result, &[]).await;
+            Ok(result)
         })
         .await
     }
@@ -305,11 +355,14 @@ impl PluginManager {
     /// injected empty inventory rather than inventing live module state.
     pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
         let rows = self.composed_profile_rows()?;
-        let inventory = self
-            .inventory
-            .lock()
-            .map(|rows| rows.clone())
-            .unwrap_or_default();
+        let inventory = if let Some(facade) = &self.inventory_facade {
+            facade.plugin_inventory()
+        } else {
+            self.inventory
+                .lock()
+                .map(|rows| rows.clone())
+                .unwrap_or_default()
+        };
         Ok(inventory
             .into_iter()
             .map(|mut entry| {
@@ -375,6 +428,23 @@ impl PluginManager {
                 })
             })
             .collect())
+    }
+
+    fn bundle_row_ids(&self, name: &str) -> Vec<String> {
+        let Ok(package_dir) = resolve_bundle_dir(
+            "dsh",
+            name,
+            &self.config.install_anchor,
+            &self.config.profile_dir,
+        ) else {
+            return Vec::new();
+        };
+        let Ok(manifest) = read_profile_manifest("dsh", &package_dir) else {
+            return Vec::new();
+        };
+        self.declared_rows(&package_dir, &manifest)
+            .map(|rows| rows.into_iter().map(|row| row.row_id).collect())
+            .unwrap_or_default()
     }
 
     /// Read installed, installation-provided, and injected Official catalog bundles.
@@ -814,29 +884,75 @@ impl PluginManager {
             };
             let mut bundles = manifest.bundles();
             let present = bundles.iter().position(|bundle| bundle == name);
-            match (enabled, present) {
-                (true, Some(_)) | (false, None) => {
-                    let mut result =
-                        ChangeResult::initial(ChangeStage::Enable, name, self.config.hmr);
-                    result.enabled = Some(enabled);
-                    return Ok(result);
+            if enabled || present.is_none() {
+                let package_dir = match resolve_bundle_dir(
+                    "dsh",
+                    name,
+                    &self.config.install_anchor,
+                    &self.config.profile_dir,
+                ) {
+                    Ok(dir) => dir,
+                    Err(error) => {
+                        return Ok(self.failed_result(
+                            ChangeStage::Enable,
+                            name,
+                            ManagementError::operation(error),
+                        ));
+                    }
+                };
+                match read_profile_manifest("dsh", &package_dir) {
+                    Ok(bundle_manifest)
+                        if bundle_manifest
+                            .bundle()
+                            .and_then(|bundle| bundle.get("patch"))
+                            .is_some() => {}
+                    Ok(_) => {
+                        return Ok(self.failed_result(
+                            ChangeStage::Enable,
+                            name,
+                            ManagementError::new(ManagementErrorCode::NotBundle),
+                        ));
+                    }
+                    Err(error) => {
+                        return Ok(self.failed_result(
+                            ChangeStage::Enable,
+                            name,
+                            ManagementError::operation(error),
+                        ));
+                    }
                 }
-                (true, None) => bundles.push(name.to_owned()),
+            }
+            let changed = match (enabled, present) {
+                (true, Some(_)) | (false, None) => false,
+                (true, None) => {
+                    bundles.push(name.to_owned());
+                    true
+                }
                 (false, Some(index)) => {
                     bundles.remove(index);
+                    true
                 }
-                _ => unreachable!(),
+            };
+            if changed {
+                manifest = manifest.with_bundles(&bundles);
+                if let Err(error) =
+                    write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
+                {
+                    return Ok(self.failed_result(
+                        ChangeStage::Enable,
+                        name,
+                        ManagementError::operation(error),
+                    ));
+                }
             }
-            manifest = manifest.with_bundles(&bundles);
-            if let Err(error) = write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
-            {
-                return Ok(self.failed_result(
-                    ChangeStage::Enable,
-                    name,
-                    ManagementError::operation(error),
-                ));
-            }
-            let result = self.success_result(ChangeStage::Enable, name, Some(enabled));
+            let mut result = self.success_result(ChangeStage::Enable, name, Some(enabled));
+            result.changed = changed;
+            let required = if enabled {
+                self.bundle_row_ids(name)
+            } else {
+                Vec::new()
+            };
+            self.apply_reload(&mut result, &required).await;
             self.emit_changed(&result, PluginChangeReason::Bundle);
             Ok(result)
         })
@@ -884,6 +1000,12 @@ impl PluginManager {
                     let mut result =
                         self.success_result(ChangeStage::Enable, entry_id, Some(enabled));
                     result.changed = changed;
+                    let required: &[String] = if enabled {
+                        std::slice::from_ref(&patch_id)
+                    } else {
+                        &[]
+                    };
+                    self.apply_reload(&mut result, required).await;
                     self.emit_changed(&result, PluginChangeReason::Plugin);
                     Ok(result)
                 }
@@ -1703,12 +1825,19 @@ impl PluginManagerEventSink for CordisPluginManagerEvents {
 
 /// Profile facts the oracle reads from `profileContext`. The composition root
 /// owns construction; the manager never rediscoveres a different profile.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PluginManagerProfileContext {
     pub name: String,
     pub dir: PathBuf,
+    pub patch_path: PathBuf,
     pub install_anchor: PathBuf,
     pub started_bundles: Vec<String>,
+    pub cwd: PathBuf,
+    pub home: PathBuf,
+    pub overlay_paths: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry_disabled_env: Option<String>,
 }
 
 /// Live inventory facade supplied by the host plugin-inventory service. The
@@ -1980,10 +2109,11 @@ impl Plugin for PluginManagerPlugin {
 
     async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
         let profile = ctx
-            .get::<PluginManagerProfileContext>(PROFILE_CONTEXT_SERVICE_KEY)
+            .get::<JsServiceValue>(PROFILE_CONTEXT_SERVICE_KEY)
             .ok_or_else(|| {
                 dsh_prelude::anyhow::anyhow!("plugin-manager requires the `profileContext` service")
             })?;
+        let profile: PluginManagerProfileContext = serde_json::from_value(profile.0.clone())?;
         let hmr =
             ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
         let events: Arc<dyn PluginManagerEventSink> = ctx
@@ -1992,14 +2122,17 @@ impl Plugin for PluginManagerPlugin {
                 Arc::new(CordisPluginManagerEvents::new(plane)) as Arc<dyn PluginManagerEventSink>
             })
             .unwrap_or_else(|| Arc::new(NullPluginManagerEvents));
-        let manager = PluginManager::new(self.config.manager_config(
+        let mut manager = PluginManager::new(self.config.manager_config(
             &profile,
             hmr.is_some(),
             self.catalog.as_ref(),
         ))
         .with_events(events);
+        if let Some(hmr) = hmr {
+            manager = manager.with_hmr(hmr);
+        }
         if let Some(inventory) = ctx.get::<Arc<dyn PluginInventoryFacade>>("pluginInventory") {
-            manager.set_inventory_snapshot(inventory.plugin_inventory());
+            manager = manager.with_inventory_facade(inventory.as_ref().clone());
         }
         let manager = Arc::new(manager);
         ctx.provide(PLUGIN_MANAGER_SERVICE_KEY, manager.clone())?;
@@ -2241,8 +2374,8 @@ impl PluginManagerRemoteNamespace {
     }
 }
 
-/// Startup provider for the concrete profile service consumed by the manager.
-/// The launch process owns discovery; this plugin only publishes the facts.
+/// Startup provider for the oracle's data-only profile service. The launch
+/// process owns discovery; this plugin only publishes the frozen facts.
 pub struct PluginManagerProfileContextProvider {
     pub context: PluginManagerProfileContext,
 }
@@ -2254,7 +2387,10 @@ impl Plugin for PluginManagerProfileContextProvider {
     }
 
     async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
-        ctx.provide(PROFILE_CONTEXT_SERVICE_KEY, Arc::new(self.context.clone()))?;
+        ctx.provide(
+            PROFILE_CONTEXT_SERVICE_KEY,
+            Arc::new(JsServiceValue(serde_json::to_value(&self.context)?)),
+        )?;
         Ok(())
     }
 }
@@ -2281,5 +2417,184 @@ impl dsh_vendor_loader::units::u101b::NativeFactory for PluginManagerNativeFacto
         let config = PluginManagerServiceConfig::from_value(&config)
             .map_err(|message| dsh_prelude::anyhow::anyhow!(message))?;
         Ok(Arc::new(PluginManagerPlugin::production(config)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture() -> (tempfile::TempDir, PluginManagerConfig) {
+        let root = tempfile::tempdir().expect("temporary profile");
+        let profile = root.path().join("profile");
+        fs::create_dir_all(&profile).expect("profile directory");
+        fs::write(
+            profile.join("package.json"),
+            r#"{"name":"test-profile","dsh":{"profile":{"bundles":[]}}}"#,
+        )
+        .expect("profile manifest");
+        fs::write(
+            profile.join(PATCH_FILENAME),
+            "- insert:\n  - id: row\n    name: module\n",
+        )
+        .expect("profile patch");
+        let anchor = root.path().join("installation.json");
+        fs::write(&anchor, r#"{"name":"installation","dependencies":{}}"#)
+            .expect("installation anchor");
+        let config = PluginManagerConfig::new("test", profile, anchor);
+        (root, config)
+    }
+
+    fn write_bundle(root: &tempfile::TempDir, name: &str) {
+        let package = root.path().join("node_modules").join(name);
+        fs::create_dir_all(&package).expect("bundle directory");
+        fs::write(
+            package.join("package.json"),
+            format!(
+                r#"{{"name":"{name}","version":"0.1.0","dsh":{{"bundle":{{"patch":"cordis.yml"}}}}}}"#
+            ),
+        )
+        .expect("bundle manifest");
+        fs::write(
+            package.join("cordis.yml"),
+            "- insert:\n  - id: bundle-row\n    name: bundle-module\n",
+        )
+        .expect("bundle patch");
+    }
+
+    fn plugin_info() -> PluginInfo {
+        PluginInfo {
+            entry_id: "row".into(),
+            module_name: "module".into(),
+            meta: None,
+            enabled: true,
+            fiber_phase: Some(PluginFiberPhase::Active),
+            diagnostic: None,
+            patch_id: None,
+            read_only_reason: None,
+        }
+    }
+
+    struct DynamicInventory(Mutex<Vec<PluginInfo>>);
+
+    impl PluginInventoryFacade for DynamicInventory {
+        fn plugin_inventory(&self) -> Vec<PluginInfo> {
+            self.0.lock().expect("inventory").clone()
+        }
+    }
+
+    struct RecordingHmr {
+        calls: Mutex<Vec<Vec<String>>>,
+        restart: bool,
+    }
+
+    #[dsh_prelude::async_trait]
+    impl PluginHmrFacade for RecordingHmr {
+        async fn reconcile_profile(
+            &self,
+            required: &[String],
+        ) -> Result<(Vec<String>, Option<RestartReason>), String> {
+            self.calls
+                .lock()
+                .expect("hmr calls")
+                .push(required.to_vec());
+            Ok((
+                Vec::new(),
+                self.restart.then_some(RestartReason::ModuleComparison),
+            ))
+        }
+    }
+
+    #[test]
+    fn inventory_facade_is_read_on_every_list() {
+        let (_root, config) = fixture();
+        let inventory = Arc::new(DynamicInventory(Mutex::new(vec![plugin_info()])));
+        let manager = PluginManager::new(config).with_inventory_facade(inventory.clone());
+
+        let first = manager.list_plugins().expect("first inventory");
+        assert_eq!(first[0].fiber_phase, Some(PluginFiberPhase::Active));
+        assert_eq!(first[0].patch_id.as_deref(), Some("row"));
+
+        inventory.0.lock().expect("inventory")[0].fiber_phase = None;
+        inventory.0.lock().expect("inventory")[0].enabled = false;
+        let second = manager.list_plugins().expect("second inventory");
+        assert_eq!(second[0].fiber_phase, None);
+        assert!(!second[0].enabled);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn plugin_enablement_reconciles_the_saved_profile_lifecycle() {
+        let (_root, mut config) = fixture();
+        config.hmr = true;
+        let inventory = Arc::new(DynamicInventory(Mutex::new(vec![plugin_info()])));
+        let hmr = Arc::new(RecordingHmr {
+            calls: Mutex::new(Vec::new()),
+            restart: false,
+        });
+        let manager = PluginManager::new(config)
+            .with_inventory_facade(inventory)
+            .with_hmr(hmr.clone());
+
+        let disabled = manager
+            .set_plugin_enabled("row", false)
+            .await
+            .expect("disable plugin");
+        assert_eq!(disabled.application, ChangeApplication::Applied);
+        let enabled = manager
+            .set_plugin_enabled("row", true)
+            .await
+            .expect("enable plugin");
+        assert_eq!(enabled.application, ChangeApplication::Applied);
+        assert_eq!(
+            hmr.calls.lock().expect("hmr calls").as_slice(),
+            &[Vec::<String>::new(), vec!["row".to_owned()]]
+        );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn unchanged_bundle_enablement_still_reconciles_lifecycle() {
+        let (root, mut config) = fixture();
+        write_bundle(&root, "extra");
+        config.hmr = true;
+        let hmr = Arc::new(RecordingHmr {
+            calls: Mutex::new(Vec::new()),
+            restart: false,
+        });
+        let manager = PluginManager::new(config).with_hmr(hmr.clone());
+
+        manager
+            .set_bundle_enabled("extra", true)
+            .await
+            .expect("enable bundle");
+        let repeated = manager
+            .set_bundle_enabled("extra", true)
+            .await
+            .expect("repeat enablement");
+        assert!(!repeated.changed);
+        assert_eq!(repeated.application, ChangeApplication::Applied);
+        assert_eq!(hmr.calls.lock().expect("hmr calls").len(), 2);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn lifecycle_restart_reason_is_not_reported_as_applied() {
+        let (root, mut config) = fixture();
+        write_bundle(&root, "extra");
+        config.hmr = true;
+        let hmr = Arc::new(RecordingHmr {
+            calls: Mutex::new(Vec::new()),
+            restart: true,
+        });
+        let manager = PluginManager::new(config).with_hmr(hmr.clone());
+
+        let result = manager
+            .set_bundle_enabled("extra", true)
+            .await
+            .expect("enable bundle");
+        assert_eq!(result.application, ChangeApplication::RestartRequired);
+        assert_eq!(result.restart_reason, Some(RestartReason::ModuleComparison));
+        assert_eq!(
+            hmr.calls.lock().expect("hmr calls").as_slice(),
+            &[vec!["bundle-row".to_owned()]]
+        );
     }
 }

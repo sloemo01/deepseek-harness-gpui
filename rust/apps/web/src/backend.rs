@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as SyncMutex};
+use std::time::Duration;
 
 use async_stream::stream;
 use async_trait::async_trait;
@@ -31,8 +32,9 @@ use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefault
 use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
 use dsh_api_session_controller::units::u003::host::SessionCommandServing;
 use dsh_api_session_controller::units::u003::wire::{
-    SessionAddress, SessionControlBaseline, SessionControlFrame, SessionCreateRequest,
-    SessionCreateValue, SessionFollowFrame, SessionFollowRequest, SessionListValue,
+    AssistantStreamOutcome, LlmAttemptId, SessionAddress, SessionAssistantStreamFrame,
+    SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
+    SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
     SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
     SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
     SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSummary,
@@ -50,13 +52,16 @@ use dsh_api_terminal_controller::units::u004b::types::{
 };
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
-    WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceFollowFrame, WorkspacePinSessionRequest,
-    WorkspacePinValue, WorkspaceRenameRequest, WorkspaceUnarchiveSessionRequest,
-    WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
+    WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
+    WorkspaceFollowFrame, WorkspaceInsertBeforeRequest, WorkspaceInsertSessionBeforeRequest,
+    WorkspaceOrderValue, WorkspacePinSessionRequest, WorkspacePinValue, WorkspaceRenameRequest,
+    WorkspaceUnarchiveSessionRequest, WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
+    default_workspace_directory,
 };
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
+use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
 use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_api_session_controller::units::u002::catalog::{
@@ -67,6 +72,16 @@ use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelS
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+use dsh_host_directory_picker_auto::units::u005b::{
+    DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
+};
+use dsh_host_directory_picker_browse::units::u005c::{
+    AbortSignal as BrowseAbortSignal, BrowseDirectoryPicker, BrowseFailure,
+    DirectoryPickerBrowseCapability, DirectoryPickerErrorCode,
+};
+use dsh_host_directory_picker_native::units::u008c::{
+    DirectoryPickerNativeCapability, NativeDirectoryPicker,
+};
 use dsh_session_session_persistence::{
     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
 };
@@ -74,6 +89,7 @@ use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
 use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
 use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
+use dsh_util_native_command::units::u082c::NativeCommandSignal;
 use dsh_workspace_workspace::units::u036b::{
     ArchiveSessionOptions, MemorySessionCatalog, SessionCatalog,
     SessionHeader as WorkspaceSessionHeader, SessionId as WorkspaceSessionId, WorkspaceDomainState,
@@ -84,13 +100,22 @@ use futures::stream::{BoxStream, StreamExt};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio::sync::{Mutex as AsyncMutex, broadcast};
+use tokio::sync::{Mutex as AsyncMutex, Mutex, broadcast};
+use tokio_util::sync::CancellationToken as TokioCancellationToken;
 
 use crate::account_backend::AccountBackend;
 use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
+}
+
+fn failure_with_details(code: &str, message: impl Into<String>, details: Value) -> RemoteFailure {
+    let details = match details {
+        Value::Object(details) => details,
+        _ => serde_json::Map::new(),
+    };
+    RemoteFailure::with_details(code, message.into(), details)
 }
 
 fn bad_request(message: impl Into<String>) -> RemoteFailure {
@@ -127,6 +152,53 @@ fn principal_of(
 
 fn workspace_failure(error: WorkspaceError) -> RemoteFailure {
     failure("workspace/rejected", error.to_string())
+}
+
+/// Stable Remote failure mapping for typed workspace command rejections,
+/// mirroring the oracle `WorkspaceCommands` error translation.
+fn workspace_command_failure(error: WorkspaceError) -> RemoteFailure {
+    match error {
+        WorkspaceError::OrderInvalid(order) => workspace_not_found(order.workspace_id.as_str()),
+        WorkspaceError::MoveInvalid(move_invalid) => {
+            failure("workspace/move-invalid", move_invalid.message)
+        }
+        WorkspaceError::UnknownSession(unknown) => {
+            let mut details = serde_json::Map::new();
+            details.insert("sessionId".into(), json!(unknown.session_id.as_str()));
+            RemoteFailure::with_details("session/not-found", unknown.to_string(), details)
+        }
+        WorkspaceError::ActiveSession(active) => {
+            let mut details = serde_json::Map::new();
+            details.insert("sessionId".into(), json!(active.session_id.as_str()));
+            details.insert(
+                "activity".into(),
+                serde_json::to_value(&active.activity).unwrap_or(Value::Null),
+            );
+            RemoteFailure::with_details("workspace/session-active", active.to_string(), details)
+        }
+        WorkspaceError::ArchivedSessionPin(archived) => bad_request(archived.to_string()),
+        other => workspace_failure(other),
+    }
+}
+
+fn workspace_not_found(workspace_id: &str) -> RemoteFailure {
+    let mut details = serde_json::Map::new();
+    details.insert("workspaceId".into(), json!(workspace_id));
+    RemoteFailure::with_details(
+        "workspace/not-found",
+        format!("Workspace \"{workspace_id}\" not found"),
+        details,
+    )
+}
+
+fn session_workspace_not_found(workspace_id: &str) -> RemoteFailure {
+    let mut details = serde_json::Map::new();
+    details.insert("workspaceId".into(), json!(workspace_id));
+    RemoteFailure::with_details(
+        "workspace/not-found",
+        format!("unknown workspace '{workspace_id}'"),
+        details,
+    )
 }
 
 fn now_ms() -> i64 {
@@ -479,6 +551,22 @@ fn register_unary(
 ) {
     dispatcher.register(RegisteredRemoteMethod {
         descriptor: descriptor(namespace, method, parameters, false),
+        resources: Vec::new(),
+        handler: Arc::new(UnaryHandler { function }),
+    });
+}
+
+fn register_unary_cancellable(
+    dispatcher: &mut TypertGatewayDispatcher,
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    function: UnitHandlerFn,
+) {
+    let mut descriptor = descriptor(namespace, method, parameters, false);
+    descriptor.cancellation = true;
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor,
         resources: Vec::new(),
         handler: Arc::new(UnaryHandler { function }),
     });
@@ -974,6 +1062,78 @@ impl ProjectionSession for BackendProjectionSession {
     }
 }
 
+enum ComposedDirectoryPicker {
+    Native(Arc<DirectoryPickerNativeCapability>),
+    Browse(DirectoryPickerBrowseCapability),
+}
+
+impl ComposedDirectoryPicker {
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::Native(_) => "native",
+            Self::Browse(_) => "browse",
+        }
+    }
+}
+
+/// Explicit backend-composition choices that the oracle exposes as Workspace
+/// controller and directory-picker configuration.
+pub struct BrowserBackendOptions {
+    pub documents_directory: Option<String>,
+    pub documents_lookup_timeout: Duration,
+    pub directory_picker: DirectoryPickerBackendKind,
+}
+
+impl Default for BrowserBackendOptions {
+    fn default() -> Self {
+        Self {
+            documents_directory: None,
+            documents_lookup_timeout: Duration::from_secs(10),
+            directory_picker: DirectoryPickerBackendKind::Browse,
+        }
+    }
+}
+
+fn bridged_tokio_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> (TokioCancellationToken, tokio::task::JoinHandle<()>) {
+    let local = TokioCancellationToken::new();
+    if signal.is_cancelled() {
+        local.cancel();
+    }
+    let forwarded = local.clone();
+    let signal = signal.clone();
+    let bridge = tokio::spawn(async move {
+        signal.wait().await;
+        forwarded.cancel();
+    });
+    (local, bridge)
+}
+
+fn bridged_browse_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> (BrowseAbortSignal, tokio::task::JoinHandle<()>) {
+    let local = BrowseAbortSignal::new();
+    if signal.is_cancelled() {
+        local.abort(
+            signal
+                .reason()
+                .unwrap_or_else(|| "This operation was aborted".into()),
+        );
+    }
+    let forwarded = local.clone();
+    let signal = signal.clone();
+    let bridge = tokio::spawn(async move {
+        signal.wait().await;
+        forwarded.abort(
+            signal
+                .reason()
+                .unwrap_or_else(|| "This operation was aborted".into()),
+        );
+    });
+    (local, bridge)
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -984,6 +1144,10 @@ pub struct BrowserBackend {
     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
     session_events: broadcast::Sender<(String, SessionWireEvent)>,
     control_events: broadcast::Sender<SessionControlFrame>,
+    workspace_mutations: Mutex<()>,
+    directory_picker: ComposedDirectoryPicker,
+    documents_directory: Option<String>,
+    documents_lookup_timeout: Duration,
     projections: Arc<SessionProjectionRuntime>,
     projection_tokens: SyncMutex<HashMap<String, u64>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
@@ -991,6 +1155,7 @@ pub struct BrowserBackend {
     session_create_lock: AsyncMutex<()>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     agent_host: LiveAgentHost,
+    default_model: AgentModelSelection,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
     settings: SettingsBackend,
@@ -1012,6 +1177,19 @@ impl Drop for BrowserBackend {
 
 impl BrowserBackend {
     pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
+        Self::open_with_options(state_root, BrowserBackendOptions::default()).await
+    }
+
+    pub async fn open_with_options(
+        state_root: &Path,
+        options: BrowserBackendOptions,
+    ) -> Result<Arc<Self>, String> {
+        if let Some(directory) = &options.documents_directory {
+            dsh_api_workspace_controller::units::u005a::validate_documents_directory(directory)?;
+        }
+        if options.documents_lookup_timeout.is_zero() {
+            return Err("documentsLookupTimeoutMs must be at least 1".into());
+        }
         let workspace_root = state_root.join("workspace");
         let session_root = state_root.join("sessions");
         std::fs::create_dir_all(&workspace_root).map_err(|error| error.to_string())?;
@@ -1095,12 +1273,21 @@ impl BrowserBackend {
         let cwd = std::env::current_dir()
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| "/".to_owned());
+        let settings = SettingsBackend::open(state_root).await?;
         let credentials = CredentialsBackend::open(state_root).await?;
         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
         let terminals = TerminalController::new(
             LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
             TerminalControllerConfig::default(),
         );
+        let directory_picker = match options.directory_picker {
+            DirectoryPickerBackendKind::Native => {
+                ComposedDirectoryPicker::Native(NativeDirectoryPicker::new().capability())
+            }
+            DirectoryPickerBackendKind::Browse => ComposedDirectoryPicker::Browse(
+                BrowseDirectoryPicker::default().browse_capability(),
+            ),
+        };
         let default_model = AgentModelSelection {
             provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
                 .unwrap_or_else(|_| "nvidia-nim".to_owned()),
@@ -1149,6 +1336,10 @@ impl BrowserBackend {
             workspace_events,
             session_events,
             control_events,
+            workspace_mutations: Mutex::new(()),
+            directory_picker,
+            documents_directory: options.documents_directory,
+            documents_lookup_timeout: options.documents_lookup_timeout,
             projections,
             projection_tokens: SyncMutex::new(HashMap::new()),
             projection_session_ids,
@@ -1156,6 +1347,7 @@ impl BrowserBackend {
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
             agent_host,
+            default_model,
             session_event_objects: SyncMutex::new(HashMap::new()),
             account,
             settings,
@@ -1277,6 +1469,17 @@ impl BrowserBackend {
         });
     }
 
+    fn emit_workspace_order(&self) {
+        self.emit_workspace(WorkspaceFollowFrame::Order {
+            workspace_ids: self
+                .workspace
+                .list()
+                .iter()
+                .map(|workspace| workspace.id.as_str().to_owned())
+                .collect(),
+        });
+    }
+
     fn emit_archive_pin(&self) {
         let baseline = self.baseline();
         self.emit_workspace(WorkspaceFollowFrame::Archived {
@@ -1382,6 +1585,11 @@ impl BrowserBackend {
                     .registry()
                     .drive(&facade, &projection_event(item));
             }
+        }
+        for item in &events {
+            let _ = self
+                .session_events
+                .send((session_id.to_owned(), wire_event(item)));
         }
         Ok(())
     }
@@ -1612,32 +1820,65 @@ impl BrowserBackend {
         .boxed())
     }
 
-    async fn workspace_initialize_default(&self) -> Result<Value, RemoteFailure> {
-        let home = self.home.clone();
-        let cwd = self.cwd.clone();
+    async fn workspace_initialize_default(
+        &self,
+        signal: dsh_api_gateway::units::u001::types::CancelToken,
+    ) -> Result<Value, RemoteFailure> {
+        let lookup_signal = NativeCommandSignal::new();
+        if signal.is_cancelled() {
+            if let Some(reason) = signal.reason() {
+                lookup_signal.abort_with_reason(reason);
+            } else {
+                lookup_signal.abort();
+            }
+        }
+        let forwarded_lookup = lookup_signal.clone();
+        let forwarded_gateway = signal.clone();
+        let bridge = tokio::spawn(async move {
+            forwarded_gateway.wait().await;
+            if let Some(reason) = forwarded_gateway.reason() {
+                forwarded_lookup.abort_with_reason(reason);
+            } else {
+                forwarded_lookup.abort();
+            }
+        });
+        let default_id = self.workspace.snapshot().state.default_workspace_id;
+        let had_default = default_id
+            .as_ref()
+            .is_some_and(|id| self.workspace.get(id).is_some());
+        let documents_directory = self.documents_directory.clone();
+        let lookup_timeout = self.documents_lookup_timeout;
+        let resolver_signal = lookup_signal.clone();
         let workspace = self
             .workspace
-            .initialize_default(move || async move {
-                Ok(
-                    if tokio::fs::metadata(&home)
-                        .await
-                        .is_ok_and(|meta| meta.is_dir())
-                    {
-                        home
-                    } else {
-                        cwd
-                    },
-                )
+            .initialize_default(move || {
+                let documents_directory = documents_directory.clone();
+                let resolver_signal = resolver_signal.clone();
+                async move {
+                    default_workspace_directory(
+                        documents_directory.as_deref(),
+                        &resolver_signal,
+                        lookup_timeout,
+                    )
+                    .await
+                    .map_err(WorkspaceError::internal)
+                }
             })
             .await
-            .map_err(workspace_failure)?;
+            .map_err(workspace_failure);
+        bridge.abort();
+        let workspace = workspace?;
         if let Some(workspace) = &workspace {
-            self.emit_workspace_upsert(workspace);
+            if !had_default {
+                self.emit_workspace_upsert(workspace);
+                self.emit_workspace_order();
+            }
+            encode(Some(WorkspaceValue {
+                workspace: workspace_view(workspace),
+            }))
+        } else {
+            Ok(Value::Null)
         }
-        encode(json!({
-            "workspace": workspace.as_ref().map(workspace_view),
-            "created": workspace.is_some(),
-        }))
     }
 
     async fn workspace_create(
@@ -1647,22 +1888,36 @@ impl BrowserBackend {
         if request.path.trim().is_empty() {
             return Err(bad_request("workspace/create requires a non-empty path"));
         }
+        let _mutation = self.workspace_mutations.lock().await;
+        let invalid_path = |error: WorkspaceError| {
+            let mut details = serde_json::Map::new();
+            details.insert("path".into(), json!(request.path));
+            RemoteFailure::with_details(
+                "workspace/invalid-path",
+                format!("cannot create a Workspace at \"{}\": {error}", request.path),
+                details,
+            )
+        };
         let before = self
             .workspace
             .resolve_by_path(&request.path)
             .await
-            .map_err(workspace_failure)?
+            .map_err(invalid_path)?
             .map(|workspace| workspace.id.as_str().to_owned());
         let workspace = self
             .workspace
             .create(&request.path, None)
             .await
-            .map_err(workspace_failure)?;
+            .map_err(invalid_path)?;
+        let created = before != Some(workspace.id.as_str().to_owned());
         let view = workspace_view(&workspace);
-        self.emit_workspace_upsert(&workspace);
+        if created {
+            self.emit_workspace_upsert(&workspace);
+            self.emit_workspace_order();
+        }
         encode(WorkspaceCreateValue {
             workspace: view,
-            created: before != Some(workspace.id.as_str().to_owned()),
+            created,
         })
     }
 
@@ -1670,21 +1925,123 @@ impl BrowserBackend {
         &self,
         request: WorkspaceRenameRequest,
     ) -> Result<Value, RemoteFailure> {
-        if request.title.trim().is_empty() {
-            return Err(bad_request("workspace/rename requires a non-empty title"));
+        let _mutation = self.workspace_mutations.lock().await;
+        let title = request.title.trim().to_owned();
+        if title.is_empty() {
+            return Err(bad_request("Workspace rename requires a non-blank title"));
         }
         let id =
             dsh_workspace_workspace::units::u036b::WorkspaceId::from(request.workspace_id.as_str());
-        let workspace = self.workspace.get(&id).ok_or_else(|| {
-            failure(
-                "workspace/not-found",
-                format!("unknown workspace '{}'", request.workspace_id),
-            )
-        })?;
-        workspace
-            .set_title(request.title)
+        let workspace = self
+            .workspace
+            .get(&id)
+            .ok_or_else(|| workspace_not_found(&request.workspace_id))?;
+        if title != workspace.title()
+            && self.workspace.list().iter().any(|candidate| {
+                candidate.id.as_str() != workspace.id.as_str() && candidate.title() == title
+            })
+        {
+            let mut details = serde_json::Map::new();
+            details.insert("name".into(), json!(title));
+            return Err(RemoteFailure::with_details(
+                "workspace/name-conflict",
+                format!("Workspace name '{title}' is already in use"),
+                details,
+            ));
+        }
+        if title != workspace.title() {
+            workspace
+                .set_title(title)
+                .await
+                .map_err(workspace_failure)?;
+            self.emit_workspace_upsert(&workspace);
+        }
+        encode(WorkspaceValue {
+            workspace: workspace_view(&workspace),
+        })
+    }
+
+    async fn workspace_delete(
+        &self,
+        request: WorkspaceDeleteRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let _mutation = self.workspace_mutations.lock().await;
+        let id =
+            dsh_workspace_workspace::units::u036b::WorkspaceId::from(request.workspace_id.as_str());
+        let deleted = self
+            .workspace
+            .delete(&id)
             .await
             .map_err(workspace_failure)?;
+        if !deleted {
+            return Err(workspace_not_found(&request.workspace_id));
+        }
+        self.emit_workspace_order();
+        self.emit_workspace(WorkspaceFollowFrame::Remove {
+            workspace_id: request.workspace_id,
+        });
+        encode(WorkspaceDeleteValue { deleted: true })
+    }
+
+    async fn workspace_insert_before(
+        &self,
+        request: WorkspaceInsertBeforeRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let _mutation = self.workspace_mutations.lock().await;
+        let id =
+            dsh_workspace_workspace::units::u036b::WorkspaceId::from(request.workspace_id.as_str());
+        let anchor = request
+            .before_workspace_id
+            .as_deref()
+            .map(dsh_workspace_workspace::units::u036b::WorkspaceId::from);
+        let workspace_ids = self
+            .workspace
+            .insert_before(&id, anchor.as_ref())
+            .await
+            .map_err(workspace_command_failure)?
+            .into_iter()
+            .map(|workspace_id| workspace_id.as_str().to_owned())
+            .collect::<Vec<_>>();
+        self.emit_workspace_order();
+        encode(WorkspaceOrderValue { workspace_ids })
+    }
+
+    async fn workspace_insert_session_before(
+        &self,
+        request: WorkspaceInsertSessionBeforeRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let _mutation = self.workspace_mutations.lock().await;
+        let id =
+            dsh_workspace_workspace::units::u036b::WorkspaceId::from(request.workspace_id.as_str());
+        let workspace = self
+            .workspace
+            .get(&id)
+            .ok_or_else(|| workspace_not_found(&request.workspace_id))?;
+        workspace
+            .insert_session_before(
+                WorkspaceSessionId::from(request.session_id.as_str()),
+                request
+                    .before_session_id
+                    .as_deref()
+                    .map(WorkspaceSessionId::from),
+            )
+            .await
+            .map_err(|error| match error {
+                WorkspaceError::MoveInvalid(move_invalid) => {
+                    let mut details = serde_json::Map::new();
+                    details.insert("workspaceId".into(), json!(request.workspace_id));
+                    details.insert("sessionId".into(), json!(request.session_id));
+                    if let Some(before) = &request.before_session_id {
+                        details.insert("beforeSessionId".into(), json!(before));
+                    }
+                    RemoteFailure::with_details(
+                        "workspace/move-invalid",
+                        move_invalid.message,
+                        details,
+                    )
+                }
+                other => workspace_command_failure(other),
+            })?;
         self.emit_workspace_upsert(&workspace);
         encode(WorkspaceValue {
             workspace: workspace_view(&workspace),
@@ -1709,7 +2066,7 @@ impl BrowserBackend {
         } else {
             self.workspace.unarchive_session(session).await
         }
-        .map_err(workspace_failure)?;
+        .map_err(workspace_command_failure)?;
         self.emit_archive_pin();
         encode(WorkspaceArchiveValue {
             archived_session_ids: self
@@ -1746,7 +2103,7 @@ impl BrowserBackend {
         } else {
             self.workspace.unpin_session(session).await
         }
-        .map_err(workspace_failure)?;
+        .map_err(workspace_command_failure)?;
         self.emit_archive_pin();
         encode(WorkspacePinValue {
             pinned_session_ids: self
@@ -1769,6 +2126,140 @@ impl BrowserBackend {
             false,
         )
         .await
+    }
+
+    fn directory_picker_unavailable(&self, method: &str) -> RemoteFailure {
+        let capability = self.directory_picker.kind();
+        let needed = if capability == "browse" {
+            "native"
+        } else {
+            "browse"
+        };
+        let mut details = serde_json::Map::new();
+        details.insert("capability".into(), json!(capability));
+        RemoteFailure::with_details(
+            "directory-picker/unavailable",
+            format!(
+                "directoryPicker.{method} needs the {needed} capability; the composed picker serves \"{capability}\""
+            ),
+            details,
+        )
+    }
+
+    fn directory_picker_failure(error: BrowseFailure) -> RemoteFailure {
+        match error {
+            BrowseFailure::DirectoryPicker(error) => {
+                let code = match error.code() {
+                    DirectoryPickerErrorCode::DirectoryUnreadable => "directory-picker/unreadable",
+                    DirectoryPickerErrorCode::DirectoryExists => "directory-picker/exists",
+                    DirectoryPickerErrorCode::DirectoryCreateFailed => {
+                        "directory-picker/create-failed"
+                    }
+                };
+                let mut details = serde_json::Map::new();
+                details.insert("path".into(), json!(error.path()));
+                RemoteFailure::with_details(code, error.message().to_owned(), details)
+            }
+            BrowseFailure::Aborted(reason) => failure("gateway/cancelled", reason.to_string()),
+        }
+    }
+
+    async fn directory_picker_pick(
+        &self,
+        signal: dsh_api_gateway::units::u001::types::CancelToken,
+    ) -> Result<Value, RemoteFailure> {
+        match &self.directory_picker {
+            ComposedDirectoryPicker::Native(picker) => {
+                let (token, bridge) = bridged_tokio_cancellation(&signal);
+                let picked = picker.pick(token).await;
+                bridge.abort();
+                encode(
+                    picked
+                        .map_err(|error| internal(format!("directory picker failed: {error}")))?,
+                )
+            }
+            ComposedDirectoryPicker::Browse(_) => Err(self.directory_picker_unavailable("pick")),
+        }
+    }
+
+    async fn directory_picker_list(
+        &self,
+        path: Option<String>,
+        signal: dsh_api_gateway::units::u001::types::CancelToken,
+    ) -> Result<Value, RemoteFailure> {
+        match &self.directory_picker {
+            ComposedDirectoryPicker::Browse(picker) => {
+                let (abort, bridge) = bridged_browse_cancellation(&signal);
+                let listing = picker.list(path.as_deref(), Some(&abort)).await;
+                bridge.abort();
+                let listing = listing.map_err(Self::directory_picker_failure)?;
+                encode(
+                    dsh_api_workspace_controller::units::u005a::DirectoryListing {
+                        path: listing.path,
+                        home: listing.home,
+                        crumbs: listing
+                            .crumbs
+                            .into_iter()
+                            .map(|entry| {
+                                dsh_api_workspace_controller::units::u005a::DirectoryEntry {
+                                    name: entry.name,
+                                    path: entry.path,
+                                    hidden: entry.hidden,
+                                }
+                            })
+                            .collect(),
+                        entries: listing
+                            .entries
+                            .into_iter()
+                            .map(|entry| {
+                                dsh_api_workspace_controller::units::u005a::DirectoryEntry {
+                                    name: entry.name,
+                                    path: entry.path,
+                                    hidden: entry.hidden,
+                                }
+                            })
+                            .collect(),
+                        truncated: listing.truncated,
+                    },
+                )
+            }
+            ComposedDirectoryPicker::Native(_) => Err(self.directory_picker_unavailable("list")),
+        }
+    }
+
+    async fn directory_picker_create(
+        &self,
+        path: String,
+        name: String,
+    ) -> Result<Value, RemoteFailure> {
+        if name.trim().is_empty()
+            || name == "."
+            || name == ".."
+            || name.contains('/')
+            || name.contains('\\')
+        {
+            let mut details = serde_json::Map::new();
+            details.insert(
+                "issues".into(),
+                json!([{"message": "host.createDirectory requires a single non-blank path segment name"}]),
+            );
+            return Err(RemoteFailure::with_details(
+                "gateway/bad-request",
+                "invalid payload for host.createDirectory",
+                details,
+            ));
+        }
+        match &self.directory_picker {
+            ComposedDirectoryPicker::Browse(picker) => encode(
+                picker
+                    .create_directory(&path, &name)
+                    .await
+                    .map_err(Self::directory_picker_failure)?,
+            ),
+            ComposedDirectoryPicker::Native(_) => {
+                Err(self.directory_picker_unavailable("createDirectory"))
+            }
+        }
     }
 
     fn workspace_follow_stream(&self) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
@@ -1943,35 +2434,40 @@ impl BrowserBackend {
         let workspace = if let Some(workspace_id) = &request.workspace_id {
             let id =
                 dsh_workspace_workspace::units::u036b::WorkspaceId::from(workspace_id.as_str());
-            Some(self.workspace.get(&id).ok_or_else(|| {
-                failure(
-                    "workspace/not-found",
-                    format!("workspace \"{workspace_id}\" not found"),
-                )
-            })?)
+            Some(
+                self.workspace
+                    .get(&id)
+                    .ok_or_else(|| session_workspace_not_found(workspace_id.as_str()))?,
+            )
         } else {
             None
         };
-        let cwd = if let Some(workspace) = &workspace {
-            workspace.path()
-        } else if let Some(cwd) = &request.cwd {
-            tokio::fs::canonicalize(cwd)
-                .await
-                .map_err(|error| {
-                    bad_request(format!("session cwd '{cwd}' does not resolve: {error}"))
-                })?
-                .display()
-                .to_string()
-        } else {
-            return Err(bad_request("session/create requires workspaceId or cwd"));
-        };
+        let cwd = workspace
+            .as_ref()
+            .map(|workspace| workspace.path())
+            .or_else(|| request.cwd.clone())
+            .unwrap_or_else(|| self.cwd.clone());
+        tokio::fs::create_dir_all(&cwd).await.map_err(|error| {
+            internal(format!(
+                "failed to ensure project directory \"{cwd}\": {error}"
+            ))
+        })?;
+        let cwd = tokio::fs::canonicalize(&cwd)
+            .await
+            .map_err(|error| {
+                internal(format!(
+                    "failed to ensure project directory \"{cwd}\": {error}"
+                ))
+            })?
+            .display()
+            .to_string();
         if !tokio::fs::metadata(&cwd)
             .await
-            .map_err(|error| bad_request(format!("session cwd '{cwd}' is unavailable: {error}")))?
+            .map_err(|error| internal(format!("session cwd '{cwd}' is unavailable: {error}")))?
             .is_dir()
         {
-            return Err(bad_request(format!(
-                "session cwd '{cwd}' is not a directory"
+            return Err(internal(format!(
+                "failed to ensure project directory \"{cwd}\": path is not a directory"
             )));
         }
         let _create_guard = self.session_create_lock.lock().await;
@@ -2262,6 +2758,13 @@ impl BrowserBackend {
         // subscription and the assistant-stream binding both exist before the
         // opening read, so nothing committed or streamed in between is lost.
         let mut receiver = self.session_events.subscribe();
+        if request.activate == Some(true) {
+            self.agent_host
+                .resolve_agent(session_id.as_str())
+                .await
+                .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
+        }
+        self.forward_live_session_events(session_id.as_str());
         let assistant_binding = if request.assistant_stream == Some(true) {
             let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
             self.agent_host
@@ -2272,7 +2775,12 @@ impl BrowserBackend {
         } else {
             None
         };
-        let (header, events) = self.read_session(session_id.as_str()).await?;
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let (header, events) = if let Some(agent) = self.agent_host.live_registry().get(&core_id) {
+            (agent.header(), agent.events())
+        } else {
+            self.read_session(session_id.as_str()).await?
+        };
         let cursor = events
             .last()
             .map(|event| event.seq.get() as i64)
@@ -2520,7 +3028,30 @@ impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
 
 pub async fn compose_dispatcher() -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String>
 {
-    let backend = BrowserBackend::open(&state_root()).await?;
+    compose_dispatcher_for_host("127.0.0.1", false).await
+}
+
+/// Compose the product backend with the same boot-stable directory-picker
+/// decision the oracle's adaptive plugin makes.
+pub async fn compose_dispatcher_for_host(
+    bind_host: &str,
+    allows_remote_authorities: bool,
+) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+    let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+    let facts = sample_host_facts(
+        bind_host,
+        allows_remote_authorities,
+        environment,
+        environment,
+    );
+    let backend = BrowserBackend::open_with_options(
+        &state_root(),
+        BrowserBackendOptions {
+            directory_picker: resolve_directory_picker_backend(&facts),
+            ..BrowserBackendOptions::default()
+        },
+    )
+    .await?;
     Ok((compose_dispatcher_with_backend(backend.clone()), backend))
 }
 
@@ -2535,11 +3066,15 @@ pub fn compose_dispatcher_with_backend_and_llm(
 ) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
 
-    register_unary(&mut dispatcher, "workspace", "initializeDefault", vec![], {
+    register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
         let backend = backend.clone();
-        Arc::new(move |_args, _invocation| {
+        Arc::new(move |_args, invocation| {
             let backend = backend.clone();
-            Box::pin(async move { backend.workspace_initialize_default().await })
+            Box::pin(async move {
+                backend
+                    .workspace_initialize_default(invocation.signal.clone())
+                    .await
+            })
         })
     });
     register_unary(&mut dispatcher, "workspace", "create", vec!["request"], {
@@ -2562,6 +3097,48 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
+    register_unary(&mut dispatcher, "workspace", "delete", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "workspace/delete request")?;
+                backend.workspace_delete(request).await
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "workspace",
+        "insertBefore",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "workspace/insertBefore request")?;
+                    backend.workspace_insert_before(request).await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "workspace",
+        "insertSessionBefore",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "workspace/insertSessionBefore request")?;
+                    backend.workspace_insert_session_before(request).await
+                })
+            })
+        },
+    );
     register_unary(
         &mut dispatcher,
         "workspace",
@@ -2622,6 +3199,46 @@ pub fn compose_dispatcher_with_backend_and_llm(
                 Box::pin(async move {
                     let request = decode(&args, 0, "workspace/unpinSession request")?;
                     backend.workspace_unpin(request).await
+                })
+            })
+        },
+    );
+    register_unary_cancellable(&mut dispatcher, "directoryPicker", "pick", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                backend
+                    .directory_picker_pick(invocation.signal.clone())
+                    .await
+            })
+        })
+    });
+    register_unary_cancellable(&mut dispatcher, "directoryPicker", "list", vec!["path"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let path = decode(&args, 0, "directoryPicker/list path")?;
+                backend
+                    .directory_picker_list(path, invocation.signal.clone())
+                    .await
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "directoryPicker",
+        "createDirectory",
+        vec!["path", "name"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let path = decode(&args, 0, "directoryPicker/createDirectory path")?;
+                    let name = decode(&args, 1, "directoryPicker/createDirectory name")?;
+                    backend.directory_picker_create(path, name).await
                 })
             })
         },
@@ -3265,6 +3882,9 @@ pub fn compose_dispatcher_with_backend_and_llm(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
+
+    use dsh_api_gateway::units::u001::types::{InvokeRemoteRequest, PeerScope};
 
     fn test_root() -> PathBuf {
         std::env::temp_dir().join(format!("dsh-web-projection-test-{}", uuid::Uuid::new_v4()))
@@ -3568,6 +4188,364 @@ mod tests {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
         assert_eq!(projections["asOfSeq"], json!(-1));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn assistant_stream_wire_uses_oracle_field_names() {
+        let outcome = serde_json::to_value(AssistantStreamOutcome::Committed {
+            event_type:
+                dsh_api_session_controller::units::u003::wire::AssistantCommitEventType::Message,
+            seq: 7,
+        })
+        .expect("serialize outcome");
+        assert_eq!(outcome["kind"], json!("committed"));
+        assert_eq!(outcome["eventType"], json!("assistant/message"));
+        assert!(outcome.get("type").is_none());
+        assert!(outcome.get("event_type").is_none());
+    }
+
+    #[tokio::test]
+    async fn follow_stream_publishes_live_agent_events_without_polling() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let composition = AgentCompositionRequest {
+            session_id: session_id.clone(),
+            cwd: None,
+            seed_events: None,
+            parent_source: None,
+            inherited_event_count: None,
+            agent_preset: None,
+            model: backend.default_model.clone(),
+            is_seeded: false,
+        };
+        AgentHostFacade::resume_agent(&backend.agent_host, composition)
+            .await
+            .expect("resume agent");
+        let mut stream = backend
+            .session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Session {
+                    session_id: session_id.as_str().into(),
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: None,
+            })
+            .await
+            .expect("follow stream");
+        let first = stream
+            .next()
+            .await
+            .expect("snapshot frame")
+            .expect("frame ok");
+        assert_eq!(first.expect("snapshot value")["type"], json!("snapshot"));
+        let agent = AgentHostFacade::live_agent(&backend.agent_host, &session_id)
+            .expect("live agent facade");
+        agent
+            .append_event("turn/start", json!({ "turn": 1 }))
+            .await
+            .expect("append live turn start");
+        let live = tokio::time::timeout(std::time::Duration::from_secs(1), stream.next())
+            .await
+            .expect("live event arrives before any polling interval")
+            .expect("event frame")
+            .expect("frame ok")
+            .expect("event value");
+        assert_eq!(live["type"], json!("event"));
+        assert_eq!(live["event"]["type"], json!("turn/start"));
+        assert_eq!(live["event"]["data"]["turn"], json!(1));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn follow_stream_publishes_live_assistant_frames_before_settlement() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let composition = AgentCompositionRequest {
+            session_id: session_id.clone(),
+            cwd: None,
+            seed_events: None,
+            parent_source: None,
+            inherited_event_count: None,
+            agent_preset: None,
+            model: backend.default_model.clone(),
+            is_seeded: false,
+        };
+        AgentHostFacade::resume_agent(&backend.agent_host, composition)
+            .await
+            .expect("resume agent");
+        let mut stream = backend
+            .session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Session {
+                    session_id: session_id.as_str().into(),
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: Some(true),
+            })
+            .await
+            .expect("follow stream");
+        let first = stream
+            .next()
+            .await
+            .expect("snapshot frame")
+            .expect("frame ok")
+            .expect("snapshot value");
+        assert_eq!(first["type"], json!("snapshot"));
+        assert_eq!(first["assistantStream"]["revision"], json!(0));
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let agent = backend
+            .agent_host
+            .live_registry()
+            .get(&core_id)
+            .expect("live agent");
+        let composer = backend
+            .agent_host
+            .facade_for(agent.clone())
+            .turn_composer()
+            .expect("turn composer");
+        let turn_session =
+            dsh_api_session_controller::units::u002::composer::LiveAgentTurnSession::new(
+                agent,
+                composer.frames(),
+            );
+        use dsh_core_agent_loop::TurnSession as _;
+        let start: AssistantFrame = serde_json::from_value(json!({
+            "type": "start",
+            "attemptId": "attempt-live",
+            "revision": 1,
+            "turn": 1,
+            "step": 1
+        }))
+        .expect("start frame");
+        turn_session.publish_assistant_frame(start);
+        let live_start = tokio::time::timeout(std::time::Duration::from_secs(1), stream.next())
+            .await
+            .expect("assistant start arrives live")
+            .expect("start frame")
+            .expect("frame ok")
+            .expect("start value");
+        assert_eq!(live_start["type"], json!("assistant-stream"));
+        assert_eq!(live_start["frame"]["type"], json!("start"));
+        assert_eq!(live_start["frame"]["startedAfterSeq"], json!(-1));
+        let chunk: AssistantFrame = serde_json::from_value(json!({
+            "type": "chunk",
+            "attemptId": "attempt-live",
+            "revision": 2,
+            "index": 0,
+            "time": 123,
+            "chunk": {"type":"text-delta","index":0,"text":"partial"}
+        }))
+        .expect("chunk frame");
+        turn_session.publish_assistant_frame(chunk);
+        let live_chunk = tokio::time::timeout(std::time::Duration::from_secs(1), stream.next())
+            .await
+            .expect("assistant chunk arrives live")
+            .expect("chunk frame")
+            .expect("frame ok")
+            .expect("chunk value");
+        assert_eq!(live_chunk["type"], json!("assistant-stream"));
+        assert_eq!(live_chunk["frame"]["type"], json!("chunk"));
+        assert_eq!(live_chunk["frame"]["chunk"]["text"], json!("partial"));
+        let mut reopened = backend
+            .session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Session {
+                    session_id: session_id.as_str().into(),
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: Some(true),
+            })
+            .await
+            .expect("reopened follow stream");
+        let reopened_snapshot = reopened
+            .next()
+            .await
+            .expect("reopened snapshot frame")
+            .expect("frame ok")
+            .expect("reopened snapshot value");
+        assert_eq!(reopened_snapshot["assistantStream"]["revision"], json!(2));
+        assert_eq!(
+            reopened_snapshot["assistantStream"]["activeAttempt"]["stream"][0]["texts"][0],
+            json!("partial")
+        );
+        let reset_start: AssistantFrame = serde_json::from_value(json!({
+            "type": "start",
+            "attemptId": "attempt-after-reattach",
+            "revision": 1,
+            "turn": 2,
+            "step": 1
+        }))
+        .expect("reset start frame");
+        turn_session.publish_assistant_frame(reset_start);
+        let live_reset = tokio::time::timeout(std::time::Duration::from_secs(1), stream.next())
+            .await
+            .expect("lifecycle-reset assistant start is not suppressed by revision")
+            .expect("reset start frame")
+            .expect("frame ok")
+            .expect("reset start value");
+        assert_eq!(live_reset["type"], json!("assistant-stream"));
+        assert_eq!(live_reset["frame"]["type"], json!("start"));
+        assert_eq!(live_reset["frame"]["revision"], json!(1));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn follow_stream_delivers_interrupted_turn_events_immediately() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let composition = AgentCompositionRequest {
+            session_id: session_id.clone(),
+            cwd: None,
+            seed_events: None,
+            parent_source: None,
+            inherited_event_count: None,
+            agent_preset: None,
+            model: backend.default_model.clone(),
+            is_seeded: false,
+        };
+        AgentHostFacade::resume_agent(&backend.agent_host, composition)
+            .await
+            .expect("resume agent");
+        let mut stream = backend
+            .session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Session {
+                    session_id: session_id.as_str().into(),
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: Some(true),
+            })
+            .await
+            .expect("follow stream");
+        let snapshot = stream
+            .next()
+            .await
+            .expect("snapshot frame")
+            .expect("frame ok")
+            .expect("snapshot value");
+        assert_eq!(snapshot["type"], json!("snapshot"));
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let core_agent = backend
+            .agent_host
+            .live_registry()
+            .get(&core_id)
+            .expect("live core agent");
+        core_agent
+            .append_surface_event(
+                "user/message",
+                json!({
+                    "id": "user-cancel",
+                    "role": "user",
+                    "content": [{"type":"text","text":"cancel me"}],
+                    "source": {"kind":"user"}
+                }),
+                json!("append"),
+                None,
+            )
+            .expect("append user message");
+        core_agent
+            .append_surface_event(
+                "assistant/message",
+                json!({
+                    "turn": 1,
+                    "step": 1,
+                    "message": {
+                        "id": "assistant-interrupted",
+                        "role": "assistant",
+                        "content": [{"type":"text","text":"partial"}],
+                        "source": {"kind":"model","provider":"fixture","model":"fixture"}
+                    },
+                    "stream": [],
+                    "interrupted": true
+                }),
+                json!("append"),
+                None,
+            )
+            .expect("append interrupted assistant message");
+        let agent = AgentHostFacade::live_agent(&backend.agent_host, &session_id)
+            .expect("live agent facade");
+        agent
+            .append_event(
+                "turn/end",
+                json!({"turn":1,"reason":{"kind":"aborted","reason":{"kind":"user"}}}),
+            )
+            .await
+            .expect("append user-aborted turn end");
+        let mut kinds = Vec::new();
+        for _ in 0..3 {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(1), stream.next())
+                .await
+                .expect("interrupted turn event arrives live")
+                .expect("event frame")
+                .expect("frame ok")
+                .expect("event value");
+            assert_eq!(frame["type"], json!("event"));
+            kinds.push(
+                frame["event"]["type"]
+                    .as_str()
+                    .expect("event kind")
+                    .to_owned(),
+            );
+        }
+        assert_eq!(kinds, vec!["user/message", "assistant/message", "turn/end"]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn follow_stream_sees_events_when_prompt_activates_a_cold_session() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let mut stream = backend
+            .session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Session {
+                    session_id: session_id.as_str().into(),
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: None,
+            })
+            .await
+            .expect("follow stream");
+        let first = stream
+            .next()
+            .await
+            .expect("snapshot frame")
+            .expect("frame ok");
+        assert_eq!(first.expect("snapshot value")["type"], json!("snapshot"));
+        backend
+            .session_prompt(SessionPromptRequest {
+                request_id: "request-cold-follow".into(),
+                session_id: session_id.as_str().into(),
+                mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+                content: vec![
+                    dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                        text: "hello".to_owned(),
+                    },
+                ],
+                client_time_zone: None,
+            })
+            .await
+            .expect("prompt accepted");
+        let live = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+            loop {
+                let frame = stream
+                    .next()
+                    .await
+                    .expect("event frame")
+                    .expect("frame ok")
+                    .expect("event value");
+                if frame["type"] == json!("event")
+                    && frame["event"]["type"] == json!("user/message")
+                {
+                    break frame;
+                }
+            }
+        })
+        .await
+        .expect("prompt event arrives before any polling interval");
+        assert_eq!(live["event"]["type"], json!("user/message"));
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -4191,5 +5169,346 @@ mod tests {
         .expect_err("a turnless session has no fork boundary");
         assert_eq!(fork.code, "session/fork-unavailable");
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    fn labeled_root(label: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "dsh-nxp-workspace-{label}-{}",
+            uuid::Uuid::new_v4().as_simple()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    fn object(value: Value) -> serde_json::Map<String, Value> {
+        value.as_object().unwrap().clone()
+    }
+
+    async fn invoke(
+        dispatcher: &TypertGatewayDispatcher,
+        namespace: &str,
+        method: &str,
+        args: Value,
+    ) -> Result<Value, RemoteFailure> {
+        dispatcher
+            .invoke(InvokeRemoteRequest {
+                namespace: namespace.into(),
+                method: method.into(),
+                args: object(args),
+                uplink_window: None,
+                peer: PeerScope::owner(),
+                signal: None,
+            })
+            .await
+    }
+
+    async fn browse_backend(root: &Path, documents: Option<String>) -> Arc<BrowserBackend> {
+        BrowserBackend::open_with_options(
+            root,
+            BrowserBackendOptions {
+                documents_directory: documents,
+                directory_picker: DirectoryPickerBackendKind::Browse,
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn initialize_default_uses_documents_workspace_and_oracle_shape() {
+        let root = labeled_root("default");
+        let state = root.join("state");
+        let documents = root.join("Documents");
+        std::fs::create_dir_all(&documents).unwrap();
+        let backend = browse_backend(&state, Some(documents.display().to_string())).await;
+        let dispatcher = compose_dispatcher_with_backend(backend);
+
+        let value = invoke(&dispatcher, "workspace", "initializeDefault", json!({}))
+            .await
+            .unwrap();
+        assert!(value.get("created").is_none());
+        let workspace = value.get("workspace").unwrap();
+        assert_eq!(workspace["title"], json!("default-workspace"));
+        let expected = format!(
+            "{}/deepseek-harness/default-workspace",
+            std::fs::canonicalize(&documents).unwrap().display()
+        );
+        assert_eq!(workspace["path"], json!(expected));
+        assert!(Path::new(workspace["path"].as_str().unwrap()).is_dir());
+
+        let again = invoke(&dispatcher, "workspace", "initializeDefault", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(again, value);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn workspace_mutation_surface_covers_order_delete_rename_and_picker() {
+        let root = labeled_root("surface");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        for endpoint in [
+            "workspace/delete",
+            "workspace/insertBefore",
+            "workspace/insertSessionBefore",
+            "directoryPicker/pick",
+            "directoryPicker/list",
+            "directoryPicker/createDirectory",
+        ] {
+            assert!(dispatcher.claims_endpoint(endpoint), "missing {endpoint}");
+        }
+
+        let first_path = root.join("first");
+        let second_path = root.join("second");
+        std::fs::create_dir_all(&first_path).unwrap();
+        std::fs::create_dir_all(&second_path).unwrap();
+        let first = invoke(
+            &dispatcher,
+            "workspace",
+            "create",
+            json!({"request": {"path": first_path.display().to_string()}}),
+        )
+        .await
+        .unwrap();
+        let second = invoke(
+            &dispatcher,
+            "workspace",
+            "create",
+            json!({"request": {"path": second_path.display().to_string()}}),
+        )
+        .await
+        .unwrap();
+        let first_id = first["workspace"]["workspaceId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let second_id = second["workspace"]["workspaceId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let order = invoke(
+            &dispatcher,
+            "workspace",
+            "insertBefore",
+            json!({"request": {"workspaceId": first_id, "beforeWorkspaceId": second_id}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            order["workspaceIds"],
+            json!([first_id.clone(), second_id.clone()])
+        );
+
+        let conflict = invoke(
+            &dispatcher,
+            "workspace",
+            "rename",
+            json!({"request": {"workspaceId": second_id, "title": "first"}}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(conflict.code, "workspace/name-conflict");
+
+        for session_id in ["session-one", "session-two"] {
+            backend
+                .session_create(SessionCreateRequest {
+                    workspace_id: Some(first_id.clone().into()),
+                    cwd: None,
+                    session_id: Some(session_id.into()),
+                    agent_preset: None,
+                })
+                .await
+                .unwrap();
+        }
+        let workspace = invoke(
+            &dispatcher,
+            "workspace",
+            "insertSessionBefore",
+            json!({"request": {"workspaceId": first_id, "sessionId": "session-one", "beforeSessionId": "session-two"}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            workspace["workspace"]["sessionIds"],
+            json!(["session-one", "session-two"])
+        );
+
+        let deleted = invoke(
+            &dispatcher,
+            "workspace",
+            "delete",
+            json!({"request": {"workspaceId": second_id}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(deleted, json!({"deleted": true}));
+        let missing = invoke(
+            &dispatcher,
+            "workspace",
+            "delete",
+            json!({"request": {"workspaceId": second_id}}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(missing.code, "workspace/not-found");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn concurrent_create_reports_exactly_one_creator() {
+        let root = labeled_root("create-race");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let shared = root.join("shared");
+        std::fs::create_dir(&shared).unwrap();
+        let path = std::fs::canonicalize(shared).unwrap().display().to_string();
+        let mut tasks = Vec::new();
+        for _ in 0..12 {
+            let backend = backend.clone();
+            let path = path.clone();
+            tasks.push(tokio::spawn(async move {
+                backend
+                    .workspace_create(WorkspaceCreateRequest { path })
+                    .await
+                    .unwrap()
+            }));
+        }
+        let mut created = 0;
+        let mut workspace_ids = HashSet::new();
+        for task in tasks {
+            let value = task.await.unwrap();
+            if value["created"].as_bool().unwrap() {
+                created += 1;
+            }
+            workspace_ids.insert(
+                value["workspace"]["workspaceId"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned(),
+            );
+        }
+        assert_eq!(created, 1);
+        assert_eq!(workspace_ids.len(), 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn browse_directory_picker_endpoints_are_composed_and_typed() {
+        let root = labeled_root("picker");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        std::fs::create_dir(root.join("alpha")).unwrap();
+        std::fs::create_dir(root.join(".hidden")).unwrap();
+        std::fs::write(root.join("note.txt"), "not a directory").unwrap();
+
+        let listing = invoke(
+            &dispatcher,
+            "directoryPicker",
+            "list",
+            json!({"path": root.display().to_string()}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(listing["path"], json!(root.display().to_string()));
+        let names = listing["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["name"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert!(names.contains(&"alpha"));
+        assert!(names.contains(&".hidden"));
+        assert!(!names.contains(&"note.txt"));
+
+        let created = invoke(
+            &dispatcher,
+            "directoryPicker",
+            "createDirectory",
+            json!({"path": root.display().to_string(), "name": "fresh"}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(created, json!(format!("{}/fresh", root.display())));
+        assert!(root.join("fresh").is_dir());
+        let duplicate = invoke(
+            &dispatcher,
+            "directoryPicker",
+            "createDirectory",
+            json!({"path": root.display().to_string(), "name": "fresh"}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(duplicate.code, "directory-picker/exists");
+        let unavailable = invoke(&dispatcher, "directoryPicker", "pick", json!({}))
+            .await
+            .unwrap_err();
+        assert_eq!(unavailable.code, "directory-picker/unavailable");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn session_create_validates_input_defaults_cwd_and_reuses_blank_named_session() {
+        let root = labeled_root("session-create");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let workspace_path = root.join("workspace");
+        std::fs::create_dir_all(&workspace_path).unwrap();
+        let workspace = backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: workspace_path.display().to_string(),
+            })
+            .await
+            .unwrap();
+        let workspace_id = workspace["workspace"]["workspaceId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let error = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.clone().into()),
+                cwd: Some(workspace_path.display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "gateway/bad-request");
+        assert_eq!(
+            error.message,
+            "session.create accepts workspaceId or cwd, not both"
+        );
+
+        let defaulted = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: None,
+                session_id: Some("session-default-cwd".into()),
+                agent_preset: None,
+            })
+            .await
+            .unwrap();
+        assert_eq!(defaulted["sessionId"], json!("session-default-cwd"));
+
+        let request = SessionCreateRequest {
+            workspace_id: Some(workspace_id.into()),
+            cwd: None,
+            session_id: Some("session-blank".into()),
+            agent_preset: None,
+        };
+        let first = backend.session_create(request.clone()).await.unwrap();
+        let second = backend.session_create(request).await.unwrap();
+        assert_eq!(first["sessionId"], json!("session-blank"));
+        assert_eq!(second, first);
+        let sessions = backend.session_list().await.unwrap();
+        assert_eq!(
+            sessions["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|row| row["sessionId"] == json!("session-blank"))
+                .count(),
+            1
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

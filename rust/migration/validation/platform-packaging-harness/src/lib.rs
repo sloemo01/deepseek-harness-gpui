@@ -225,7 +225,7 @@ fn check_window_metrics_parity(root: &Path, checks: &mut Vec<CheckResult>) {
             return;
         }
     };
-    let rs_metrics = match read_file(root, "rust/crates/ui-prelude/src/metrics.rs") {
+    let rs_metrics_prelude = match read_file(root, "rust/crates/ui-prelude/src/metrics.rs") {
         Ok(s) => s,
         Err(e) => {
             checks.push(fail(
@@ -237,6 +237,11 @@ fn check_window_metrics_parity(root: &Path, checks: &mut Vec<CheckResult>) {
             return;
         }
     };
+    // `ui-prelude::metrics` re-exports the shared client geometry module; validate the
+    // effective constants at either layer rather than requiring duplicate literals.
+    let rs_metrics_core =
+        read_file(root, "rust/crates/client/ui-core/src/layout/metrics.rs").unwrap_or_default();
+    let rs_metrics = format!("{rs_metrics_prelude}\n{rs_metrics_core}");
 
     let pairs = [
         (
@@ -271,14 +276,14 @@ fn check_window_metrics_parity(root: &Path, checks: &mut Vec<CheckResult>) {
                 id,
                 "window-chrome",
                 desc,
-                "apps/desktop/src/{main,windows-layout}.ts == rust/crates/ui-prelude/src/metrics.rs",
+                "apps/desktop/src/{main,windows-layout}.ts == rust/crates/{ui-prelude,client/ui-core} metrics",
             ));
         } else {
             checks.push(fail(
                 id,
                 "window-chrome",
                 format!("mismatch (ts_ok={ts_ok}, rs_ok={rs_ok}): {desc}"),
-                "rust/crates/ui-prelude/src/metrics.rs",
+                "rust/crates/ui-prelude/src/metrics.rs + rust/crates/client/ui-core/src/layout/metrics.rs",
             ));
         }
     }
@@ -526,14 +531,31 @@ fn check_lifecycle_and_update_oracles(root: &Path, checks: &mut Vec<CheckResult>
 
 fn probe_rust_shell_parity_gaps(root: &Path, checks: &mut Vec<CheckResult>) {
     let rs_main = read_file(root, "rust/apps/dsh-gpui/src/main.rs").unwrap_or_default();
+    let rs_launch = read_file(root, "rust/apps/dsh-gpui/src/launch.rs").unwrap_or_default();
+    let rs_instance = read_file(root, "rust/crates/host/src/instance.rs").unwrap_or_default();
     let rs_window = read_file(root, "rust/crates/ui-prelude/src/window.rs").unwrap_or_default();
     let rs_assets = read_file(root, "rust/crates/ui-prelude/src/assets.rs").unwrap_or_default();
 
-    let probes: Vec<(&str, &str, bool, &str, &str)> = vec![
+    let unix_single_instance = rs_launch.contains("instance::claim")
+        && rs_launch.contains("Startup::Forwarded")
+        && rs_instance.contains("pub fn claim");
+    let windows_single_instance = rs_instance.contains("CreateMutex")
+        || rs_instance.contains("named pipe")
+        || rs_instance.contains("NamedPipe");
+    let deep_link_activation = rs_main.contains("on_open_urls")
+        && rs_launch.contains("deep_link")
+        && rs_instance.contains("dsh://open");
+    let windows_deep_link_argv =
+        rs_launch.contains("std::env::args") || rs_instance.contains("std::env::args");
+    let brand_fonts_decode = rs_assets.contains("convert_woff2_to_ttf")
+        && rs_assets.contains("brand_fonts_for_text_system");
+
+    let probes: Vec<(&str, &str, bool, &str, &str, &str)> = vec![
         (
             "parity.main_window_starts_hidden",
             "window-chrome",
             !rs_window.contains("show: true"),
+            "Main window starts hidden until initial-window selection",
             "Main window must start hidden (show: false) until openInitialWindow selects Welcome vs Workspace",
             "rust/crates/ui-prelude/src/window.rs",
         ),
@@ -541,42 +563,50 @@ fn probe_rust_shell_parity_gaps(root: &Path, checks: &mut Vec<CheckResult>) {
             "parity.welcome_window_600x700",
             "window-chrome",
             rs_window.contains("welcome_window_options"),
+            "Fixed 600x700 Welcome window implemented",
             "Fixed 600x700 Welcome window (macOS menu vibrancy / Windows acrylic) not implemented",
             "rust/crates/ui-prelude/src/window.rs",
         ),
         (
             "parity.configurable_app_id",
             "packaging",
-            !rs_window.contains("Some(\"ai.deepseek.harness\".into())"),
-            "app_id is hardcoded to ai.deepseek.harness instead of DSH_DESKTOP_APP_ID",
+            rs_window.contains("option_env!(\"DSH_DESKTOP_APP_ID\")")
+                && rs_window.contains("com.deepseek.harness")
+                && !rs_window.contains("ai.deepseek.harness"),
+            "Desktop app ID uses validated build-time DSH_DESKTOP_APP_ID with oracle unsigned fallback",
+            "app_id is hardcoded instead of a validated build-time DSH_DESKTOP_APP_ID",
             "rust/crates/ui-prelude/src/window.rs",
         ),
         (
             "parity.single_instance_lock",
             "single-instance",
-            rs_main.contains("single_instance"),
-            "Single-instance lock + second-instance focus/argv forwarding not wired in dsh-gpui",
-            "rust/apps/dsh-gpui/src/main.rs",
+            unix_single_instance && windows_single_instance,
+            "Single-instance ownership and second-instance forwarding implemented on release targets",
+            "Single-instance ownership is Unix-only; Windows named-mutex/pipe forwarding is not implemented",
+            "rust/apps/dsh-gpui/src/launch.rs + rust/crates/host/src/instance.rs",
         ),
         (
             "parity.deep_link_dsh_open",
             "deep-links",
-            rs_main.contains("on_open_urls") && rs_main.contains("dsh://open"),
-            "dsh://open deep-link handler and on_reopen activation not wired in dsh-gpui",
-            "rust/apps/dsh-gpui/src/main.rs",
+            deep_link_activation && windows_deep_link_argv,
+            "dsh://open deep links route to the owner on release targets",
+            "macOS/open-url activation is wired, but Windows cold/warm argv deep-link forwarding is not implemented",
+            "rust/apps/dsh-gpui/src/{main,launch}.rs + rust/crates/host/src/instance.rs",
         ),
         (
             "parity.cancellable_quit_and_close_hide",
             "lifecycle",
             rs_main.contains("on_window_should_close")
                 && !rs_main.contains("cx.on_action(|_: &Quit, cx| cx.quit())"),
-            "Close-hides-window, task-aware quit confirmation, and Host teardown not wired in dsh-gpui",
+            "Close-hides-window, task-aware quit confirmation, and Host teardown are wired",
+            "Close-hides-window and task-aware quit confirmation are not wired; only graceful Host teardown exists",
             "rust/apps/dsh-gpui/src/main.rs",
         ),
         (
             "parity.windows_tray_and_background_notice",
             "tray",
             rs_main.contains("tray") && rs_main.contains("background_notice"),
+            "Windows system tray and one-time background-close notice implemented",
             "Windows system tray (tray-windows.ico) and one-time background-close notice not implemented",
             "rust/apps/dsh-gpui/src/main.rs",
         ),
@@ -584,28 +614,25 @@ fn probe_rust_shell_parity_gaps(root: &Path, checks: &mut Vec<CheckResult>) {
             "parity.native_updater_and_mandatory_policy",
             "updates",
             rs_main.contains("update_coordinator") || rs_main.contains("UpdateCoordinator"),
+            "Native updater, settings.json channel override, and mandatory update policy implemented",
             "Native updater, settings.json channel override, and mandatory update policy not implemented",
             "rust/apps/dsh-gpui/src/main.rs",
         ),
         (
             "parity.brand_fonts_ttf_otf",
             "assets",
-            !rs_assets.contains(".woff2"),
-            "BRAND_FONTS embeds raw .woff2 bytes into TextSystem::add_fonts (native font loaders require TTF/OTF)",
+            brand_fonts_decode,
+            "Compressed WOFF2 brand fonts are decoded to sfnt bytes before native text-system registration",
+            "BRAND_FONTS are not decoded to TTF/OTF before TextSystem::add_fonts",
             "rust/crates/ui-prelude/src/assets.rs",
         ),
     ];
 
-    for (id, category, implemented, message, evidence) in probes {
+    for (id, category, implemented, pass_message, gap_message, evidence) in probes {
         if implemented {
-            checks.push(pass(
-                id,
-                category,
-                format!("Implemented: {message}"),
-                evidence,
-            ));
+            checks.push(pass(id, category, pass_message, evidence));
         } else {
-            checks.push(gap(id, category, message, evidence));
+            checks.push(gap(id, category, gap_message, evidence));
         }
     }
 }

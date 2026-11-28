@@ -18,7 +18,7 @@ use dsh_core_agent_default_model::units::u041a::ModelSelection;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_prelude::async_trait;
-use dsh_prelude::serde_json::{Value, json};
+use dsh_prelude::serde_json::Value;
 
 struct GatewayEndpoint {
     endpoint: &'static str,
@@ -67,18 +67,26 @@ impl RemoteEndpoint for GatewayEndpoint {
             Interactions::Answer,
             CancelToken::new(),
         );
-        self.gateway
+        match self
+            .gateway
             .invoke_carrier(self.endpoint, &payload, peer, signal)
             .await
-            .map(|result| match result {
-                CarrierUnaryResult::Value(value) => Some(value),
-                CarrierUnaryResult::Absent => None,
-            })
-            .map_err(|failure| RemoteFailure {
+        {
+            Ok(CarrierUnaryResult::Value { value, attachments }) if attachments.is_empty() => {
+                Ok(Some(value))
+            }
+            Ok(CarrierUnaryResult::Value { .. }) => Err(RemoteFailure {
+                code: "gateway/internal".into(),
+                message: "binary Remote results require a byte-capable carrier".into(),
+                details: Default::default(),
+            }),
+            Ok(CarrierUnaryResult::Absent) => Ok(None),
+            Err(failure) => Err(RemoteFailure {
                 code: failure.code,
                 message: failure.message,
                 details: failure.details,
-            })
+            }),
+        }
     }
 }
 

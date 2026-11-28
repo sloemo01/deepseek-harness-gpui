@@ -177,7 +177,7 @@ pub fn terminal_title(title: &str) -> ControllerResult<String> {
 pub struct TerminalController<R: TerminalHostRuntime> {
     runtime: Arc<R>,
     config: TerminalControllerConfig,
-    owners: Mutex<HashMap<SessionId, Arc<OwnedSession>>>,
+    owners: Arc<Mutex<HashMap<SessionId, Arc<OwnedSession>>>>,
     rosters: Mutex<HashMap<SessionId, Vec<Arc<Notify>>>>,
     lifetime: CancelToken,
 }
@@ -187,7 +187,7 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
         Arc::new(Self {
             runtime,
             config,
-            owners: Mutex::new(HashMap::new()),
+            owners: Arc::new(Mutex::new(HashMap::new())),
             rosters: Mutex::new(HashMap::new()),
             lifetime: CancelToken::new(),
         })
@@ -229,31 +229,7 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
 
     /// List retained terminals without resolving or activating an Agent.
     pub fn list(&self, session: &SessionId) -> Vec<WebTerminalInfo> {
-        let Some(owner) = self
-            .owners
-            .lock()
-            .expect("terminal controller owners poisoned")
-            .get(session)
-            .cloned()
-        else {
-            return Vec::new();
-        };
-        let mut terminals: Vec<_> = owner
-            .terminals
-            .lock()
-            .expect("terminal session terminals poisoned")
-            .values()
-            .map(|terminal| terminal.info())
-            .collect();
-        terminals.extend(
-            owner
-                .allocations
-                .lock()
-                .expect("terminal allocations poisoned")
-                .values()
-                .cloned(),
-        );
-        terminals
+        list_from_owners(&self.owners, session)
     }
 
     /// Allocate a user shell once for a caller-generated identity.
@@ -515,7 +491,7 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .entry(session.clone())
             .or_default()
             .push(Arc::clone(&listener));
-        let controller = Arc::new(self.snapshotter());
+        let owners = Arc::clone(&self.owners);
         let session = session.clone();
         dsh_prelude::tokio::spawn(async move {
             let mut dirty = true;
@@ -525,7 +501,11 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
                 }
                 if dirty {
                     dirty = false;
-                    if sender.send(controller.list(&session)).await.is_err() {
+                    if sender
+                        .send(list_from_owners(&owners, &session))
+                        .await
+                        .is_err()
+                    {
                         break;
                     }
                     continue;
@@ -653,16 +633,6 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
         }
     }
 
-    fn snapshotter(&self) -> Snapshotter {
-        Snapshotter {
-            owners: self
-                .owners
-                .lock()
-                .expect("terminal controller owners poisoned")
-                .clone(),
-        }
-    }
-
     fn owner(&self, session: &SessionId) -> Arc<OwnedSession> {
         self.owners
             .lock()
@@ -680,7 +650,7 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .get(session)
         {
             for listener in listeners {
-                listener.notify_waiters();
+                listener.notify_one();
             }
         }
     }
@@ -1017,43 +987,367 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
     }
 }
 
-/// Cloneable immutable owner snapshot used by watch tasks without borrowing the controller across stream yields.
-struct Snapshotter {
-    owners: HashMap<SessionId, Arc<OwnedSession>>,
-}
-
-impl Snapshotter {
-    fn list(&self, session: &SessionId) -> Vec<WebTerminalInfo> {
-        let Some(owner) = self.owners.get(session) else {
-            return Vec::new();
-        };
-        let mut terminals: Vec<_> = owner
-            .terminals
+/// Read the current owner map at each publication point. Rosters can start before a Session owner exists and must
+/// follow owner disposal and recreation rather than capturing an owner generation.
+fn list_from_owners(
+    owners: &Mutex<HashMap<SessionId, Arc<OwnedSession>>>,
+    session: &SessionId,
+) -> Vec<WebTerminalInfo> {
+    let Some(owner) = owners
+        .lock()
+        .expect("terminal controller owners poisoned")
+        .get(session)
+        .cloned()
+    else {
+        return Vec::new();
+    };
+    let mut terminals: Vec<_> = owner
+        .terminals
+        .lock()
+        .expect("terminal session terminals poisoned")
+        .values()
+        .map(|terminal| terminal.info())
+        .collect();
+    terminals.extend(
+        owner
+            .allocations
             .lock()
-            .expect("terminal session terminals poisoned")
+            .expect("terminal allocations poisoned")
             .values()
-            .map(|terminal| terminal.info())
-            .collect();
-        terminals.extend(
-            owner
-                .allocations
-                .lock()
-                .expect("terminal allocations poisoned")
-                .values()
-                .cloned(),
-        );
-        terminals
-    }
+            .cloned(),
+    );
+    terminals
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::units::u004b::types::{
+        SubprocessOutcome, SubprocessPlatform, SubprocessTerminalActivity,
+        SubprocessTerminalEnvironment, SubprocessTerminalForeground, SubprocessTerminalSignal,
+    };
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct MockProcess {
+        terminated: AtomicBool,
+        notify: Notify,
+    }
+
+    impl MockProcess {
+        fn new() -> Self {
+            Self {
+                terminated: AtomicBool::new(false),
+                notify: Notify::new(),
+            }
+        }
+    }
+
+    #[dsh_prelude::async_trait]
+    impl BrowserTerminalProcess for MockProcess {
+        fn pid(&self) -> u32 {
+            1
+        }
+
+        async fn read_output(&self) -> Result<Option<Vec<u8>>, String> {
+            while !self.terminated.load(Ordering::SeqCst) {
+                self.notify.notified().await;
+            }
+            Ok(None)
+        }
+
+        async fn wait_done(&self) -> Result<SubprocessOutcome, String> {
+            while !self.terminated.load(Ordering::SeqCst) {
+                self.notify.notified().await;
+            }
+            Ok(SubprocessOutcome {
+                exit_code: Some(0),
+                signal: None,
+            })
+        }
+
+        async fn write(&self, _data: &str) -> Result<(), String> {
+            Ok(())
+        }
+
+        async fn resize(&self, _cols: usize, _rows: usize) -> Result<(), String> {
+            Ok(())
+        }
+
+        async fn inspect_activity(&self) -> Result<SubprocessTerminalActivity, String> {
+            Ok(SubprocessTerminalActivity {
+                state: SubprocessTerminalActivityState::Idle,
+                revision: 0,
+            })
+        }
+
+        async fn inspect_foreground(&self) -> Result<Option<SubprocessTerminalForeground>, String> {
+            Ok(None)
+        }
+
+        async fn signal_foreground(
+            &self,
+            _signal: SubprocessTerminalSignal,
+        ) -> Result<u32, String> {
+            Ok(0)
+        }
+
+        async fn terminate(&self) -> Result<(), String> {
+            self.terminated.store(true, Ordering::SeqCst);
+            self.notify.notify_waiters();
+            Ok(())
+        }
+    }
+
+    struct MockRuntime;
+
+    #[dsh_prelude::async_trait]
+    impl TerminalShellRuntime for MockRuntime {
+        async fn terminal_environment(
+            &self,
+            _cancellation: &CancelToken,
+        ) -> Result<SubprocessTerminalEnvironment, crate::units::u004b::shells::ShellResolutionError>
+        {
+            Ok(SubprocessTerminalEnvironment {
+                platform: SubprocessPlatform::Posix,
+                default_shell: Some("/bin/sh".into()),
+            })
+        }
+
+        async fn resolve_executable(
+            &self,
+            executable: &str,
+            _cancellation: &CancelToken,
+        ) -> Result<Option<String>, crate::units::u004b::shells::ShellResolutionError> {
+            Ok(Some(executable.to_owned()))
+        }
+    }
+
+    #[dsh_prelude::async_trait]
+    impl TerminalHostRuntime for MockRuntime {
+        fn working_directory(&self, _session: &SessionId) -> String {
+            "/tmp".into()
+        }
+
+        async fn ensure_working_directory(
+            &self,
+            _session: &SessionId,
+            _cancellation: &CancelToken,
+        ) -> Result<String, String> {
+            Ok("/tmp".into())
+        }
+
+        async fn spawn_terminal(
+            &self,
+            _spec: TerminalSpawnSpec,
+            _cancellation: &CancelToken,
+        ) -> Result<Arc<dyn BrowserTerminalProcess>, String> {
+            Ok(Arc::new(MockProcess::new()))
+        }
+
+        async fn confine(
+            &self,
+            argv: Vec<String>,
+            _policy: SandboxExecutionPolicy,
+            _cancellation: &CancelToken,
+        ) -> Result<Option<Vec<String>>, String> {
+            Ok(Some(argv))
+        }
+
+        async fn remove_file(&self, _path: &str, _grace_ms: u64) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    fn controller() -> Arc<TerminalController<MockRuntime>> {
+        TerminalController::new(Arc::new(MockRuntime), TerminalControllerConfig::default())
+    }
+
+    fn create_request(id: &str) -> TerminalCreateRequest {
+        TerminalCreateRequest {
+            shell_path: None,
+            id: id.into(),
+            cols: 80,
+            rows: 24,
+        }
+    }
 
     #[test]
     fn title_validation_trims_and_bounds() {
         assert_eq!(terminal_title("  Build  ").unwrap(), "Build");
         assert!(terminal_title("   ").is_err());
         assert!(terminal_title(&"x".repeat(121)).is_err());
+    }
+
+    #[tokio::test]
+    async fn watch_tracks_owner_created_after_watch_started() {
+        let controller = controller();
+        let session = "session-a".to_owned();
+        let cancellation = CancelToken::new();
+        let mut watch = controller.watch(&session, cancellation.clone());
+        let initial =
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                .await
+                .expect("initial roster timed out")
+                .expect("initial roster missing");
+        assert!(initial.is_empty());
+
+        controller
+            .create(&session, create_request("terminal-a"), &CancelToken::new())
+            .await
+            .expect("create terminal");
+        let update =
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                .await
+                .expect("created roster timed out")
+                .expect("created roster missing");
+        assert_eq!(
+            update
+                .iter()
+                .map(|terminal| terminal.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["terminal-a"]
+        );
+
+        cancellation.abort("test complete");
+        controller.dispose().await.expect("dispose controller");
+    }
+
+    #[tokio::test]
+    async fn watch_does_not_lose_a_change_while_roster_publication_is_full() {
+        let controller = controller();
+        let session = "session-a".to_owned();
+        let cancellation = CancelToken::new();
+        let mut watch = controller.watch(&session, cancellation.clone());
+        assert!(
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                .await
+                .expect("initial roster timed out")
+                .expect("initial roster missing")
+                .is_empty()
+        );
+
+        for _ in 0..16 {
+            let before = watch.len();
+            controller.changed(&session);
+            for _ in 0..20 {
+                if watch.len() > before {
+                    break;
+                }
+                dsh_prelude::tokio::task::yield_now().await;
+            }
+        }
+        assert_eq!(watch.len(), 16, "roster channel did not fill");
+
+        controller.changed(&session);
+        for _ in 0..5 {
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+        controller
+            .create(&session, create_request("terminal-a"), &CancelToken::new())
+            .await
+            .expect("create terminal");
+        let mut published_creation = false;
+        for _ in 0..20 {
+            let Some(roster) = dsh_prelude::tokio::time::timeout(
+                std::time::Duration::from_millis(200),
+                watch.recv(),
+            )
+            .await
+            .ok()
+            .flatten() else {
+                break;
+            };
+            if roster.iter().any(|terminal| terminal.id == "terminal-a") {
+                published_creation = true;
+                break;
+            }
+        }
+        assert!(
+            published_creation,
+            "change published while the roster channel was full was lost"
+        );
+
+        cancellation.abort("test complete");
+        controller.dispose().await.expect("dispose controller");
+    }
+
+    #[tokio::test]
+    async fn watch_is_session_scoped_and_survives_owner_recreation() {
+        let controller = controller();
+        let session = "session-a".to_owned();
+        let other_session = "session-b".to_owned();
+        let cancellation = CancelToken::new();
+        let other_cancellation = CancelToken::new();
+        let mut watch = controller.watch(&session, cancellation.clone());
+        let mut other_watch = controller.watch(&other_session, other_cancellation.clone());
+        assert!(
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv(),)
+                .await
+                .expect("initial roster timed out")
+                .expect("initial roster missing")
+                .is_empty()
+        );
+        assert!(
+            dsh_prelude::tokio::time::timeout(
+                std::time::Duration::from_secs(1),
+                other_watch.recv(),
+            )
+            .await
+            .expect("other initial roster timed out")
+            .expect("other initial roster missing")
+            .is_empty()
+        );
+
+        controller
+            .create(&session, create_request("terminal-a"), &CancelToken::new())
+            .await
+            .expect("create terminal");
+        let update =
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                .await
+                .expect("created roster timed out")
+                .expect("created roster missing");
+        assert_eq!(update.len(), 1);
+        assert!(
+            dsh_prelude::tokio::time::timeout(
+                std::time::Duration::from_millis(100),
+                other_watch.recv(),
+            )
+            .await
+            .is_err(),
+            "session-b received session-a roster activity"
+        );
+
+        controller
+            .dispose_owner(&session)
+            .await
+            .expect("dispose owner");
+        let removed =
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                .await
+                .expect("disposal roster timed out")
+                .expect("disposal roster missing");
+        assert!(removed.is_empty());
+
+        controller
+            .create(&session, create_request("terminal-b"), &CancelToken::new())
+            .await
+            .expect("create reconnected terminal");
+        let reconnected =
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                .await
+                .expect("reconnected roster timed out")
+                .expect("reconnected roster missing");
+        assert_eq!(
+            reconnected
+                .iter()
+                .map(|terminal| terminal.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["terminal-b"]
+        );
+
+        cancellation.abort("test complete");
+        other_cancellation.abort("test complete");
+        controller.dispose().await.expect("dispose controller");
     }
 }
