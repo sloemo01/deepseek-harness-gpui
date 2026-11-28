@@ -1,0 +1,20 @@
+{
+  "artifact": "stop-cancel-forward-rebase",
+  "generated_at": "2026-11-28T06:52:00Z",
+  "base": "cba52164",
+  "branch": "vm3rem12/stop-cancel-forward-rebase",
+  "head": "8e07466bcc0d888abd0df35c3d62596b4215d2b8",
+  "method": "mechanical cherry-pick of vm3rem11/stop-cancel-control-parity commits 57dd5150 and 1bfda646 onto cba52164; no conflicts",
+  "validation": {
+    "cargo check -p dsh-gpui": "PASS rc=0 in 30.22s with CARGO_INCREMENTAL=0; warnings are pre-existing in untouched files",
+    "merge status": "branch already contains central cba52164 and stop commits"
+  },
+  "scope": "native GPUI stop/cancel control parity only; does not duplicate browser client/web or apps/web cancellation implementation",
+  "residuals": [
+    "full input-machine shell sending/blocked model absent",
+    "pending interaction model absent",
+    "GPUI aria-label mechanism absent",
+    "toast positioning/animation approximate",
+    "u121c converted shortcut references not wired into module tree"
+  ]
+}
