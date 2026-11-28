@@ -236,14 +236,13 @@ impl Render for Picker {
             if !matches!(self.surface, Surface::Settings { .. }) {
                 return div();
             }
-            // The settings row keeps its title and description chrome while the
-            // catalog is loading or the default is not advertised; only the
-            // control fallback carries the state copy.
-            let fallback = self.t(if self.catalog.is_none() {
-                "loading"
-            } else {
-                "unavailable"
-            });
+            // Loading keeps the settings row chrome with a disabled loading
+            // pill; once the catalog has resolved without an advertised
+            // default, the oracle removes the row entirely.
+            if self.catalog.is_some() {
+                return div();
+            }
+            let fallback = self.t("loading");
             return div()
                 .flex()
                 .justify_between()
@@ -261,13 +260,15 @@ impl Render for Picker {
                         .gap(px(4.))
                         .pr(px(48.))
                         .child(
-                            truncated(self.t("title"))
+                            div()
+                                .child(self.t("title"))
                                 .text_size(px(14.))
                                 .line_height(px(22.))
                                 .text_color(p.alias_label_primary),
                         )
                         .child(
-                            truncated(self.t("description"))
+                            div()
+                                .child(self.t("description"))
                                 .text_color(p.alias_label_tertiary)
                                 .text_size(px(12.))
                                 .line_height(px(18.)),
@@ -329,7 +330,7 @@ impl Render for Picker {
                 .text_size(px(14.))
                 .line_height(px(22.))
                 .text_color(p.alias_label_primary)
-                .child(truncated(self.label(current)))
+                .child(self.label(current))
                 .child(chevron)
         } else {
             div()
@@ -579,13 +580,15 @@ impl Render for Picker {
                         .gap(px(4.))
                         .pr(px(48.))
                         .child(
-                            truncated(self.t("title"))
+                            div()
+                                .child(self.t("title"))
                                 .text_size(px(14.))
                                 .line_height(px(22.))
                                 .text_color(p.alias_label_primary),
                         )
                         .child(
-                            truncated(self.t("description"))
+                            div()
+                                .child(self.t("description"))
                                 .text_color(p.alias_label_tertiary)
                                 .text_size(px(12.))
                                 .line_height(px(18.)),

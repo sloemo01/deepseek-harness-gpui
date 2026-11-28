@@ -7,7 +7,7 @@
 use std::ops::Range;
 
 use dsh_ui_prelude::{
-    ActiveTheme, FocusRing,
+    ActiveTheme,
     composer::{Draft, Motion},
     div,
     gpui::{
@@ -215,25 +215,29 @@ impl Focusable for FamilyFieldInput {
 }
 
 impl Render for FamilyFieldInput {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
+        let focused = self.focus.is_focused(window);
         div()
             .id("font-family-field")
             .flex()
             .items_center()
             .w_full()
             .min_w(px(0.))
-            .h(px(36.))
-            .px(px(10.))
+            .h(px(32.))
+            .px(px(8.))
             .border(px(0.5))
             .rounded(px(radius::MD))
-            .border_color(p.alias_border_l4)
+            .border_color(if focused {
+                p.alias_state_business_primary
+            } else {
+                p.alias_border_l4
+            })
             .bg(p.alias_bg_layer_1)
             .text_color(p.alias_label_primary)
             .text_size(px(14.))
             .line_height(px(22.))
             .track_focus(&self.focus)
-            .focus_ring(cx)
             .cursor(CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::key_down))
             .on_mouse_down(

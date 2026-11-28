@@ -70,11 +70,10 @@ impl Render for AppearanceRow {
         let palette = &cx.theme().palette;
         let snapshot = self.runtime.snapshot();
         let locale = self.locale.clone();
-        let writable = self.writable;
         div()
             .flex()
             .flex_col()
-            .gap(px(12.0))
+            .gap(px(8.0))
             .py(px(16.0))
             .border_b(px(0.5))
             .border_color(palette.alias_border_l2)
@@ -88,7 +87,8 @@ impl Render for AppearanceRow {
             .child(
                 div()
                     .flex()
-                    .gap(px(12.0))
+                    .flex_wrap()
+                    .gap(px(8.0))
                     .children(
                         [
                             (ThemePreference::Light, "appearance.light", "light-outline"),
@@ -109,27 +109,26 @@ impl Render for AppearanceRow {
                                 )))
                                 .track_focus(&self.focus)
                                 .focus_ring(cx)
-                                .w(px(183.0))
-                                .h(px(84.0))
+                                .flex_1()
+                                .flex_basis(px(180.0))
                                 .px(px(32.0))
                                 .py(px(20.0))
                                 .rounded(px(20.0))
-                                .border(px(1.0))
+                                .border(px(0.5))
                                 .border_color(if selected {
                                     palette.alias_border_selected
                                 } else {
-                                    palette.alias_border_l2
+                                    palette.alias_border_l4
                                 })
                                 .when(selected, |style| {
-                                    style.bg(palette.alias_interactive_bg_hover)
+                                    style.bg(palette.alias_bg_module_platform)
                                 })
-                                .hover(|style| {
-                                    style
-                                        .bg(palette.alias_interactive_bg_hover)
-                                        .border_color(palette.alias_border_selected)
+                                .when(!selected, |style| {
+                                    style.hover(|hover| {
+                                        hover.bg(palette.alias_interactive_bg_hover)
+                                    })
                                 })
-                                .when(writable, |style| style.cursor_pointer())
-                                .when(!writable, |style| style.opacity(0.55))
+                                .cursor_pointer()
                                 .flex()
                                 .flex_col()
                                 .items_center()
@@ -139,9 +138,6 @@ impl Render for AppearanceRow {
                                 .line_height(px(22.0))
                                 .text_color(palette.alias_label_primary)
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    if !this.writable {
-                                        return;
-                                    }
                                     if let Err(error) = this.runtime.set_theme(preference.as_str()) {
                                         dsh_ui_prelude::tracing::error!(%error, "theme preference write failed");
                                     }
@@ -150,8 +146,8 @@ impl Render for AppearanceRow {
                                 .child(
                                     icon(glyph)
                                         .medium()
-                                        .size(20.0)
-                                        .color(palette.alias_label_secondary),
+                                        .size(16.0)
+                                        .color(palette.alias_label_primary),
                                 )
                                 .child(locales::t(&locale, label_key))
                         }),
@@ -258,10 +254,6 @@ impl FontSettingsGroup {
     }
 
     fn commit_family(&mut self, role: FontRole, cx: &mut Context<Self>) {
-        if !self.writable {
-            self.sync_inputs(cx);
-            return;
-        }
         let input = self.input(role).clone();
         let mut value = input.read(cx).value().to_owned();
         if value.chars().count() > 200 {
@@ -297,9 +289,6 @@ impl FontSettingsGroup {
     }
 
     fn adjust(&mut self, role: FontRole, delta: i32, cx: &mut Context<Self>) {
-        if !self.writable {
-            return;
-        }
         let snapshot = self.runtime.snapshot();
         let spec = role.spec();
         let next = (snapshot.font_sizes.get(role) as i32 + delta)
@@ -320,12 +309,16 @@ impl FontSettingsGroup {
         let snapshot = self.runtime.snapshot();
         let value = snapshot.font_sizes.get(role);
         let spec = role.spec();
-        let writable = self.writable;
         let locale = self.locale.clone();
         let title = locales::t(&locale, &key(role, "title"));
         let description = locales::t(&locale, &key(role, "description"));
         let up_id = format!("font-{}-increase", role.as_str());
         let down_id = format!("font-{}-decrease", role.as_str());
+        let stepper_group = match role {
+            FontRole::Text => "font-stepper-text",
+            FontRole::Code => "font-stepper-code",
+            FontRole::Terminal => "font-stepper-terminal",
+        };
         div()
             .flex()
             .items_center()
@@ -361,32 +354,57 @@ impl FontSettingsGroup {
                     .gap(px(8.0))
                     .child(
                         div()
+                            .group(stepper_group)
+                            .relative()
                             .h(px(36.0))
                             .min_w(px(72.0))
-                            .px(px(12.0))
-                            .rounded(px(8.0))
+                            .rounded(px(12.0))
                             .bg(palette.alias_bg_module_platform)
                             .flex()
                             .items_center()
-                            .justify_between()
-                            .child(div().text_size(px(14.0)).child(value.to_string()))
+                            .justify_center()
                             .child(
                                 div()
+                                    .min_w(px(18.0))
+                                    .text_center()
+                                    .text_size(px(14.0))
+                                    .line_height(px(22.0))
+                                    .text_color(palette.alias_label_primary)
+                                    .child(value.to_string()),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .right(px(8.0))
                                     .flex()
                                     .flex_col()
+                                    .gap(px(2.0))
+                                    .opacity(0.0)
+                                    .group_hover(stepper_group, |style| style.opacity(1.0))
                                     .child(
                                         div()
                                             .id(gpui::SharedString::from(up_id))
-                                            .when(value >= spec.max || !writable, |style| {
-                                                style.opacity(0.35)
+                                            .w(px(17.0))
+                                            .h(px(12.0))
+                                            .rounded(px(4.0))
+                                            .bg(palette.alias_bg_layer_1.opacity(0.75))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .when(value >= spec.max, |style| {
+                                                style.text_color(palette.alias_label_caption)
                                             })
-                                            .when(writable && value < spec.max, |style| {
-                                                style.cursor_pointer()
+                                            .when(value < spec.max, |style| {
+                                                style
+                                                    .text_color(palette.alias_label_primary)
+                                                    .cursor_pointer()
+                                                    .hover(|hover| {
+                                                        hover.bg(palette.alias_bg_layer_1)
+                                                    })
                                             })
                                             .on_click(cx.listener(move |this, _, _, cx| {
-                                                if this.writable
-                                                    && this.runtime.snapshot().font_sizes.get(role)
-                                                        < spec.max
+                                                if this.runtime.snapshot().font_sizes.get(role)
+                                                    < spec.max
                                                 {
                                                     this.adjust(role, 1, cx);
                                                 }
@@ -396,16 +414,27 @@ impl FontSettingsGroup {
                                     .child(
                                         div()
                                             .id(gpui::SharedString::from(down_id))
-                                            .when(value <= spec.min || !writable, |style| {
-                                                style.opacity(0.35)
+                                            .w(px(17.0))
+                                            .h(px(12.0))
+                                            .rounded(px(4.0))
+                                            .bg(palette.alias_bg_layer_1.opacity(0.75))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .when(value <= spec.min, |style| {
+                                                style.text_color(palette.alias_label_caption)
                                             })
-                                            .when(writable && value > spec.min, |style| {
-                                                style.cursor_pointer()
+                                            .when(value > spec.min, |style| {
+                                                style
+                                                    .text_color(palette.alias_label_primary)
+                                                    .cursor_pointer()
+                                                    .hover(|hover| {
+                                                        hover.bg(palette.alias_bg_layer_1)
+                                                    })
                                             })
                                             .on_click(cx.listener(move |this, _, _, cx| {
-                                                if this.writable
-                                                    && this.runtime.snapshot().font_sizes.get(role)
-                                                        > spec.min
+                                                if this.runtime.snapshot().font_sizes.get(role)
+                                                    > spec.min
                                                 {
                                                     this.adjust(role, -1, cx);
                                                 }
@@ -427,8 +456,8 @@ impl FontSettingsGroup {
                                 .track_focus(&self.focus)
                                 .focus_ring(cx)
                                 .cursor_pointer()
-                                .size(px(28.0))
-                                .rounded(px(8.0))
+                                .size(px(24.0))
+                                .rounded(px(4.0))
                                 .flex()
                                 .items_center()
                                 .justify_center()
@@ -444,87 +473,68 @@ impl FontSettingsGroup {
                                         "chevron-down-outline"
                                     })
                                     .size(12.0)
-                                    .color(palette.alias_label_secondary),
+                                    .color(palette.alias_label_tertiary),
                                 ),
                         )
                     }),
             )
     }
 
-    fn family_row(&self, role: FontRole, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+    fn family_row(
+        &self,
+        role: FontRole,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl gpui::IntoElement {
         let palette = &cx.theme().palette;
         let locale = self.locale.clone();
-        let writable = self.writable;
         let input = self.input(role).clone();
-        let control: gpui::AnyElement = if writable {
-            input.into_any_element()
-        } else {
-            let value = self.runtime.snapshot().font_families.get(role).to_owned();
-            div()
-                .text_color(if value.is_empty() {
-                    palette.alias_label_tertiary
-                } else {
-                    palette.alias_label_dimmed
-                })
-                .child(if value.is_empty() {
-                    locales::t(&locale, "fontFamily.placeholder")
-                } else {
-                    value
-                })
-                .into_any_element()
-        };
-        div()
+        let narrow = f32::from(window.viewport_size().width) <= 767.0;
+        let text = div()
+            .min_w_0()
+            .when(!narrow, |text| text.flex_1().pr(px(48.0)))
             .flex()
-            .items_center()
+            .flex_col()
+            .gap(px(4.0))
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .line_height(px(22.0))
+                    .text_color(palette.alias_label_primary)
+                    .child(locales::t(
+                        &locale,
+                        &format!("fontFamily.{}.title", role.as_str()),
+                    )),
+            )
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
+                    .text_color(palette.alias_label_tertiary)
+                    .child(locales::t(
+                        &locale,
+                        &format!("fontFamily.{}.description", role.as_str()),
+                    )),
+            );
+        let row = div()
+            .flex()
             .gap(px(8.0))
             .py(px(16.0))
             .border_b(px(0.5))
             .border_color(palette.alias_border_l2)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .pr(px(48.0))
-                    .child(
-                        div()
-                            .text_size(px(14.0))
-                            .line_height(px(22.0))
-                            .text_color(palette.alias_label_primary)
-                            .child(locales::t(
-                                &locale,
-                                &format!("fontFamily.{}.title", role.as_str()),
-                            )),
-                    )
-                    .child(
-                        div()
-                            .mt(px(4.0))
-                            .text_size(px(12.0))
-                            .line_height(px(18.0))
-                            .text_color(palette.alias_label_tertiary)
-                            .child(locales::t(
-                                &locale,
-                                &format!("fontFamily.{}.description", role.as_str()),
-                            )),
-                    ),
-            )
-            .child(
-                div()
-                    .h(px(36.0))
-                    .w(px(220.0))
-                    .px(px(10.0))
-                    .rounded(px(8.0))
-                    .bg(palette.alias_bg_module_platform)
-                    .flex()
-                    .items_center()
-                    .text_size(px(14.0))
-                    .text_color(palette.alias_label_primary)
-                    .child(control),
-            )
+            .when(narrow, |row| row.flex_col())
+            .when(!narrow, |row| row.items_center());
+        if narrow {
+            row.child(text).child(input)
+        } else {
+            row.child(text)
+                .child(div().flex_basis(px(240.0)).min_w_0().child(input))
+        }
     }
 }
 
 impl Render for FontSettingsGroup {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
         self.sync_inputs(cx);
         let mut group = div()
             .flex()
@@ -534,10 +544,10 @@ impl Render for FontSettingsGroup {
             group = group.child(
                 div()
                     .id("font-settings-region")
-                    .child(self.family_row(FontRole::Text, cx))
-                    .child(self.family_row(FontRole::Code, cx))
+                    .child(self.family_row(FontRole::Text, window, cx))
+                    .child(self.family_row(FontRole::Code, window, cx))
                     .child(self.size_row(FontRole::Code, cx, false))
-                    .child(self.family_row(FontRole::Terminal, cx))
+                    .child(self.family_row(FontRole::Terminal, window, cx))
                     .child(self.size_row(FontRole::Terminal, cx, false)),
             );
         }
