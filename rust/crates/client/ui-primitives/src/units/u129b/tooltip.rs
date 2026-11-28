@@ -12,6 +12,8 @@ use dsh_ui_prelude::{
     metrics::{motion, radius},
 };
 
+use crate::units::u131b::PrimitiveHostFacts;
+
 /// Bubble placement relative to the anchor.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TooltipSide {
@@ -482,7 +484,7 @@ pub struct TooltipView {
     clipped: Option<Rc<dyn Fn() -> bool>>,
     suppression: Option<TooltipSuppression>,
     show_generation: u64,
-    reduced_motion: bool,
+    host: PrimitiveHostFacts,
 }
 
 impl TooltipView {
@@ -518,14 +520,23 @@ impl TooltipView {
             clipped: None,
             suppression: None,
             show_generation: 0,
-            reduced_motion: false,
+            host: PrimitiveHostFacts::default(),
         }
     }
 
     /// Supply the platform's reduced-motion preference. The browser oracle
     /// removes `tooltip-in` entirely under `prefers-reduced-motion: reduce`.
     pub fn reduced_motion(mut self, reduced_motion: bool) -> Self {
-        self.reduced_motion = reduced_motion;
+        self.host.reduced_motion = reduced_motion;
+        self
+    }
+
+    /// Supply all host-resolved interaction facts in one propagation seam.
+    /// Reduced motion controls `tooltip-in`, `any_hover` reproduces the
+    /// `(any-hover: hover)` media guard, and the wide pointer-modality fact is
+    /// available to focus forwarding without conflating it with focus rings.
+    pub fn host_facts(mut self, host: PrimitiveHostFacts) -> Self {
+        self.host = host;
         self
     }
 
@@ -554,6 +565,13 @@ impl TooltipView {
         if self.model.focus(pointer_modality) {
             self.schedule_show(self.focus_delay_ms, cx);
         }
+    }
+
+    /// Focus entry using the host-propagated wide input modality. This is not
+    /// derived from `dsh_ui_prelude::InputModality`, whose narrower value is
+    /// the focus-ring publication described in `input-modality.ts`.
+    pub fn focus_from_host(&mut self, cx: &mut Context<Self>) {
+        self.focus(self.host.pointer_input_modality, cx);
     }
 
     pub fn blur(&mut self, cx: &mut Context<Self>) {
@@ -646,7 +664,8 @@ impl Render for TooltipView {
             .child((self.anchor)())
             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                 if *hovered {
-                    if this.model.pointer_enter(false, true) {
+                    let any_hover = this.host.any_hover;
+                    if this.model.pointer_enter(false, any_hover) {
                         let delay = this.delay_ms;
                         this.schedule_show(delay, cx);
                     }
@@ -725,7 +744,7 @@ impl Render for TooltipView {
                 // their overflow is clipped rather than user-scrollable.
                 bubble.overflow_hidden()
             };
-            let bubble = if self.reduced_motion {
+            let bubble = if self.host.reduced_motion {
                 bubble.into_any_element()
             } else {
                 bubble

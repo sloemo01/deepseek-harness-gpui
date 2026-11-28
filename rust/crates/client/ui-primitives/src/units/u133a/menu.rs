@@ -22,6 +22,8 @@ use dsh_ui_prelude::{
 };
 
 use crate::units::u129a::styles::menu as geometry;
+use crate::units::u131a::{MenuPhase, menu_surface_motion_element};
+use crate::units::u131b::PrimitiveHostFacts;
 use crate::units::u133b::icons::{IconCheckOutlineRegular, IconChevronRightOutlineRegular};
 
 /// Effective key binding supplied by a command owner.
@@ -709,6 +711,8 @@ pub struct Menu {
     search: Option<MenuSearch>,
     max_visible_rows: Option<f32>,
     min_width: f32,
+    phase: MenuPhase,
+    host: PrimitiveHostFacts,
 }
 
 impl Menu {
@@ -736,6 +740,8 @@ impl Menu {
             search: None,
             max_visible_rows: None,
             min_width: geometry::MIN_WIDTH,
+            phase: MenuPhase::Enter,
+            host: PrimitiveHostFacts::default(),
         }
     }
 
@@ -820,10 +826,31 @@ impl Menu {
         self.min_width = width;
         self
     }
+
+    /// Lifecycle phase owned by the caller (`enter` while open, `dismiss` or
+    /// `replace` for the retained context-menu fade). Non-contextual menus
+    /// suppress it exactly like the oracle's `phase={contextual ? ... : undefined}`.
+    pub fn phase(mut self, phase: MenuPhase) -> Self {
+        self.phase = phase;
+        self
+    }
+
+    /// Supply host-resolved platform facts. Reduced motion is the only fact the
+    /// card itself consumes; pointer and frame facts remain available to the
+    /// integration owner rather than being guessed here.
+    pub fn host_facts(mut self, host: PrimitiveHostFacts) -> Self {
+        self.host = host;
+        self
+    }
+
+    pub fn reduced_motion(mut self, reduced_motion: bool) -> Self {
+        self.host.reduced_motion = reduced_motion;
+        self
+    }
 }
 
 impl RenderOnce for Menu {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.theme().palette;
         let anchor = self.anchor;
         if !self.open {
@@ -863,23 +890,30 @@ impl RenderOnce for Menu {
         } else {
             f32::INFINITY
         };
+        let desired_min_width = self.min_width.max(if self.compact {
+            geometry::COMPACT_MIN_WIDTH
+        } else if self.search.is_some() {
+            geometry::SEARCH_MIN_WIDTH
+        } else {
+            geometry::MIN_WIDTH
+        });
+        let (min_width, max_width) =
+            geometry::width_bounds(f32::from(window.viewport_size().width), desired_min_width);
+        let scrollable_max_height = geometry::scrollable_max_height(
+            f32::from(window.viewport_size().height),
+            self.host.menu_overlay_top(),
+        )
+        .max(0.0);
         let mut body = div()
             .flex()
             .flex_col()
             .flex_none()
-            .w(px(self.min_width.max(if self.compact {
-                geometry::COMPACT_MIN_WIDTH
-            } else if self.search.is_some() {
-                geometry::SEARCH_MIN_WIDTH
-            } else {
-                geometry::MIN_WIDTH
-            })))
-            .max_w(px(geometry::MAX_WIDTH))
+            .min_w(px(min_width))
+            .max_w(px(max_width))
+            .max_h(px(scrollable_max_height))
             .p(px(geometry::CARD_PADDING))
             .rounded(px(if self.compact { radius::MD } else { radius::LG }))
-            .border(px(0.5))
-            .border_color(p.alias_border_l1)
-            .bg(p.alias_bg_layer_1)
+            .bg(p.menu_surface_fill)
             .text_color(p.alias_label_primary)
             .shadow(cx.theme().elevation_prominent(p.alias_border_l1));
         if let Some(search) = &self.search {
@@ -945,6 +979,20 @@ impl RenderOnce for Menu {
             }
             body = body.child(footer);
         }
+        let effective_phase = if self.contextual {
+            match self.phase {
+                MenuPhase::Open => MenuPhase::Enter,
+                phase => phase,
+            }
+        } else {
+            MenuPhase::Open
+        };
+        let body = menu_surface_motion_element(
+            body,
+            "menu-card",
+            effective_phase,
+            self.host.reduced_motion,
+        );
         let close = self.on_close.clone();
         let mut popup = div()
             .id("menu-popup")
