@@ -20,6 +20,7 @@ use super::u022b::{
     ToolExecutorUnavailableError, ToolResultObserver, ToolSchema,
 };
 
+pub mod js_mirror;
 pub mod json_schema;
 
 pub use json_schema::{
@@ -254,6 +255,7 @@ impl std::fmt::Debug for ToolExecutorRegistration {
 /// a global registration of the same name only for that exact scope; admission
 /// snapshots remain owned by the scope they were resolved for and become
 /// inert after [`ResolvedToolSet::dispose`].
+#[derive(Clone)]
 pub struct ToolRegistry {
     state: Arc<RwLock<RegistryState>>,
     result_observers: Arc<std::sync::Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
