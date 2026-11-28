@@ -372,23 +372,75 @@ pub fn markdown_block(
     }
 }
 
+fn primitive_markdown_labels(
+    locale: dsh_ui_prelude::Locale,
+) -> dsh_client_ui_primitives::units::u130c::MarkdownLabels {
+    let labels = crate::units::u126a::markdown::markdown_labels(locale);
+    dsh_client_ui_primitives::units::u130c::MarkdownLabels {
+        code: dsh_client_ui_primitives::units::u130c::MarkdownCodeLabels {
+            copy_label: labels.code.copy_label,
+            copied_label: labels.code.copied_label,
+            toolbar_labels: Some(dsh_client_ui_primitives::units::u131a::CodeToolbarLabels {
+                code_label: labels.code.toolbar_labels.code_label,
+                wrap_label: labels.code.toolbar_labels.wrap_label,
+                unwrap_label: labels.code.toolbar_labels.unwrap_label,
+            }),
+        },
+        footnotes: labels.footnotes,
+    }
+}
+
 /// Render a complete assistant Markdown document in source order.
+///
+/// This adapter deliberately delegates block geometry, raw-HTML policy,
+/// footnotes, images, file mentions, code chrome, and link identity to the
+/// shared primitive migrated from `MarkdownText`; keeping a second renderer
+/// here previously made assistant prose visibly diverge from the oracle.
+pub fn markdown_document_with_variant(
+    source: &str,
+    handler: Option<&MarkdownLinkHandler>,
+    variant: dsh_client_ui_primitives::units::u130c::MarkdownVariant,
+    cx: &App,
+) -> AnyElement {
+    let options = dsh_client_ui_primitives::units::u130c::MarkdownRenderOptions {
+        labels: Some(primitive_markdown_labels(
+            cx.try_global::<dsh_ui_prelude::locale::Catalog>()
+                .map_or_else(dsh_ui_prelude::Locale::detect, |catalog| catalog.locale()),
+        )),
+        variant,
+        omit_html: false,
+        link_handler: handler.cloned(),
+        ..Default::default()
+    };
+    dsh_client_ui_primitives::units::u130c::markdown_document(source, &options, cx)
+}
+
+/// Render assistant body Markdown with the oracle's body variant.
 pub fn markdown_document(
     source: &str,
     handler: Option<&MarkdownLinkHandler>,
     cx: &App,
 ) -> AnyElement {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(8.0))
-        .min_w_0()
-        .children(
-            parse(source)
-                .iter()
-                .map(|node| markdown_block(node, handler, cx)),
-        )
-        .into_any_element()
+    markdown_document_with_variant(
+        source,
+        handler,
+        dsh_client_ui_primitives::units::u130c::MarkdownVariant::Body,
+        cx,
+    )
+}
+
+/// Render reasoning Markdown with the oracle's compact variant.
+pub fn compact_markdown_document(
+    source: &str,
+    handler: Option<&MarkdownLinkHandler>,
+    cx: &App,
+) -> AnyElement {
+    markdown_document_with_variant(
+        source,
+        handler,
+        dsh_client_ui_primitives::units::u130c::MarkdownVariant::Compact,
+        cx,
+    )
 }
 
 /// Render without link activation; useful for static previews and tests.

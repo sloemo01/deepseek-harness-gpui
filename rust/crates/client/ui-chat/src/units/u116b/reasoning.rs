@@ -7,8 +7,9 @@ use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
 
 use crate::units::u115a::format::reasoning_text;
 use crate::units::u115a::locale::t;
-use crate::units::u115a::markdown_view::markdown_document;
+use crate::units::u115a::markdown_view::compact_markdown_document;
 use crate::units::u116b::controls::{RowCallback, action_control};
+use dsh_client_ui_primitives::units::u131b::text_shimmer;
 
 /// First physical line, without trimming.
 pub fn first_line(text: &str) -> &str {
@@ -163,8 +164,22 @@ pub fn render_reasoning_row(
         .text_size(px(13.0))
         .line_height(px(20.0))
         .text_color(header_color)
-        .child(div().flex_none().child(icon("think-outline").size(14.0)))
-        .child(t(locale, "message.think"));
+        .child(
+            div().flex_none().child(
+                icon(if model.expanded {
+                    "chevron-up-outline"
+                } else {
+                    "think-outline"
+                })
+                .size(14.0),
+            ),
+        )
+        .child(text_shimmer(
+            t(locale, "message.think"),
+            model.running,
+            false,
+            cx,
+        ));
     if model.preview {
         header = header
             .child(
@@ -182,15 +197,12 @@ pub fn render_reasoning_row(
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_color(palette.alias_label_tertiary)
-                    .child(
-                        div()
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .when(model.running, |element| {
-                                element.text_color(palette.alias_label_shimmer)
-                            })
-                            .child(model.summary.clone()),
-                    ),
+                    .child(text_shimmer(
+                        model.summary.clone(),
+                        model.running,
+                        false,
+                        cx,
+                    )),
             );
     }
     let header = action_control(
@@ -204,7 +216,8 @@ pub fn render_reasoning_row(
         root = root.h(px(24.0));
     }
     if model.expanded {
-        let body = expanded_body.unwrap_or_else(|| markdown_document(&model.text, None, cx));
+        let body =
+            expanded_body.unwrap_or_else(|| compact_markdown_document(&model.text, None, cx));
         root = root.child(
             div()
                 .min_w_0()

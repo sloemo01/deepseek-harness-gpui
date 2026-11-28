@@ -4,6 +4,7 @@
 //! markdown, step-process groups (consecutive tool/context work between
 //! assistant prose), retry/max-token notices, and turn errors.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::{LazyLock, Mutex};
@@ -19,7 +20,7 @@ use dsh_client_ui_tool::units::u127a::{
     answer_entries, assemble_tool_row_with_ask_inputs, tool_row as render_native_tool_row,
 };
 use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::gpui::{App, Window};
+use dsh_ui_prelude::gpui::{App, ScrollHandle, Window};
 use dsh_ui_prelude::locale::Catalog;
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, gpui, icon, px};
 
@@ -32,7 +33,7 @@ use super::compaction_preview::{CompactionInteractionState, render_compaction_it
 use super::format::{RunDurationPart, reasoning_text};
 use super::l10n::t;
 use super::locale::t as locale_t;
-use super::markdown_view::{MarkdownLinkHandler, markdown_document};
+use super::markdown_view::{MarkdownLinkHandler, compact_markdown_document, markdown_document};
 use super::model::{
     AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode, ProcessActivity,
     ProcessActivityCount, ProcessActivitySummary, TurnEndReason as ChatTurnEndReason,
@@ -42,6 +43,7 @@ use super::process::{activity, normalize_live_text, process_title, running_title
 use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
 use crate::units::u116b::process_group::{ProcessTitleActivity, render_process_group_header};
+use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
 use crate::units::u126a::commands::UiAction;
 use crate::units::u126a::running::render_running_status;
@@ -1763,6 +1765,42 @@ struct LegacyRowDisclosures {
 static LEGACY_ROW_DISCLOSURES: LazyLock<Mutex<LegacyRowDisclosures>> =
     LazyLock::new(|| Mutex::new(LegacyRowDisclosures::default()));
 
+thread_local! {
+    static PROCESS_SCROLL_HANDLES: RefCell<HashMap<String, ScrollHandle>> =
+        RefCell::new(HashMap::new());
+    static PROCESS_SCROLL_INITIAL: RefCell<HashMap<String, &'static str>> =
+        RefCell::new(HashMap::new());
+}
+
+fn process_scroll_handle(key: &str) -> ScrollHandle {
+    PROCESS_SCROLL_HANDLES.with(|handles| {
+        handles
+            .borrow_mut()
+            .entry(key.to_owned())
+            .or_insert_with(ScrollHandle::new)
+            .clone()
+    })
+}
+
+fn mark_process_scroll_initial(key: &str, position: &'static str) {
+    PROCESS_SCROLL_INITIAL.with(|initial| {
+        initial.borrow_mut().insert(key.to_owned(), position);
+    });
+}
+
+fn take_process_scroll_initial(key: &str) -> Option<&'static str> {
+    PROCESS_SCROLL_INITIAL.with(|initial| initial.borrow_mut().remove(key))
+}
+
+fn clear_process_scroll(key: &str) {
+    PROCESS_SCROLL_HANDLES.with(|handles| {
+        handles.borrow_mut().remove(key);
+    });
+    PROCESS_SCROLL_INITIAL.with(|initial| {
+        initial.borrow_mut().remove(key);
+    });
+}
+
 fn legacy_disclosures() -> std::sync::MutexGuard<'static, LegacyRowDisclosures> {
     LEGACY_ROW_DISCLOSURES
         .lock()
@@ -1774,6 +1812,9 @@ fn legacy_row_open(key: &str) -> bool {
 }
 
 fn close_legacy_row(key: &str) {
+    if key.starts_with("process-group:") {
+        clear_process_scroll(key);
+    }
     let mut disclosures = legacy_disclosures();
     disclosures.open.remove(key);
     disclosures.order.retain(|candidate| candidate != key);
@@ -1954,82 +1995,18 @@ fn render_legacy_reasoning_row(
     streaming: bool,
     cx: &App,
 ) -> gpui::AnyElement {
-    let prepared = reasoning_text(text);
-    if prepared != text && prepared.trim().is_empty() {
+    // The native shell default is Standard work-details mode, whose oracle
+    // policy previews settled reasoning. Use the shared ReasoningRow model and
+    // renderer rather than maintaining a second summary/disclosure copy here.
+    let model = reasoning_row_model(text, streaming, legacy_row_open(key), true);
+    if model.hidden {
         return div().into_any_element();
     }
-    let p = cx.theme().palette;
-    let open = legacy_row_open(key);
-    let summary = reasoning_summary(prepared, streaming);
-    let show_preview = !open && !summary.is_empty() && true;
-    let locale = render_locale(cx);
-    let links = transcript_link_handler();
-    let mut header = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(6.0))
-        .h(px(24.0))
-        .text_size(px(13.0))
-        .line_height(px(20.0))
-        .text_color(if streaming {
-            p.alias_label_deep_diving
-        } else {
-            p.alias_label_secondary
-        })
-        .child(icon("think-outline").size(14.0))
-        .child(locale_t(locale, "message.think"));
-    if show_preview {
-        header = header.child(
-            div()
-                .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_color(p.alias_label_tertiary)
-                .child(summary),
-        );
-    }
-    header = header.child(
-        div().ml_auto().text_color(p.alias_label_tertiary).child(
-            icon(if open {
-                "chevron-up-outline"
-            } else {
-                "chevron-down-outline"
-            })
-            .size(14.0),
-        ),
-    );
-    let mut body = div().flex().flex_col().gap(px(4.0)).child(header);
-    if open {
-        body = body.child(
-            div()
-                .pl(px(20.0))
-                .text_size(px(13.0))
-                .line_height(px(20.0))
-                .text_color(p.alias_label_secondary)
-                .child(markdown_document(prepared, Some(&links), cx)),
-        );
-    }
-    let key_click = key.to_owned();
-    let key_key = key.to_owned();
-    div()
-        .id(dsh_ui_prelude::gpui::ElementId::Name(
-            format!("legacy-reasoning-{key}").into(),
-        ))
-        .focusable()
-        .tab_index(0)
-        .focus_ring(cx)
-        .cursor_pointer()
-        .on_click(move |_, window, _cx| toggle_legacy_row(key_click.clone(), window))
-        .on_key_down(move |event, window, cx| {
-            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                cx.stop_propagation();
-                toggle_legacy_row(key_key.clone(), window);
-            }
-        })
-        .child(body)
-        .into_any_element()
+    let toggle_key = key.to_owned();
+    let toggle: RowCallback = Rc::new(move |window, _cx| {
+        toggle_legacy_row(toggle_key.clone(), window);
+    });
+    render_reasoning_row(key, &model, false, None, toggle, render_locale(cx), cx)
 }
 
 fn render_locale(cx: &App) -> Locale {
@@ -2488,7 +2465,11 @@ fn render_browser_process_group_row(
     let disclosure_key = format!("process-group:{key}");
     let open = legacy_row_open(&disclosure_key);
     let toggle_key = disclosure_key.clone();
+    let live_at_open = running && !closed;
     let toggle: RowCallback = Rc::new(move |window, _cx| {
+        if !legacy_row_open(&toggle_key) {
+            mark_process_scroll_initial(&toggle_key, if live_at_open { "bottom" } else { "top" });
+        }
         toggle_legacy_row(toggle_key.clone(), window);
     });
     let title_activity = activity
@@ -2509,20 +2490,27 @@ fn render_browser_process_group_row(
             cx,
         ));
     if open {
-        root = root.child(
+        root = root.child({
+            let scroll = process_scroll_handle(&disclosure_key);
+            if take_process_scroll_initial(&disclosure_key) == Some("bottom") {
+                scroll.scroll_to_bottom();
+            }
             div()
-                .id("transcript-process-groups-scroll")
+                .id(dsh_ui_prelude::gpui::ElementId::Name(
+                    format!("transcript-process-group-scroll-{key}").into(),
+                ))
                 .flex()
                 .flex_col()
                 .gap(px(4.0))
                 .max_h(px(400.0))
                 .overflow_y_scroll()
+                .track_scroll(&scroll)
                 .children(
                     members
                         .iter()
                         .map(|member| render_row(member, interaction, cx)),
-                ),
-        );
+                )
+        });
     }
     root.into_any_element()
 }
