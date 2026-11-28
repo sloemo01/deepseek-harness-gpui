@@ -2289,6 +2289,19 @@ enum SidebarPanelActionsOccupant {
 const MANUAL_FILE_WORKSPACE_KEY: &str = "manual";
 const UNRESOLVED_FILE_WORKSPACE_KEY: &str = "unresolved";
 
+/// One short-lived first Escape press addressed to the live turn, mirroring
+/// the oracle `StopSequence`: the second press cancels only when session and
+/// turn identity still match inside the inclusive interval.
+struct StopSequencePress {
+    session_id: String,
+    turn_marker: Option<i64>,
+    deadline: std::time::Instant,
+}
+
+/// Full-opacity hold plus fade of the oracle composer Toast
+/// (`HOLD_MS + FADE_MS` in `ui-primitives/src/Toast.tsx`).
+const COMPOSER_ERROR_TOAST_MS: u64 = 4000;
+
 struct HarnessShell {
     sidebar_open: bool,
     sidebar_state: SidebarState,
@@ -2402,6 +2415,10 @@ struct HarnessShell {
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
+    stop_sequence: Option<StopSequencePress>,
+    composer_error_toast: Option<(u64, String)>,
+    composer_error_seen: Option<(String, String)>,
+    composer_error_seq: u64,
     context_meter: ContextMeterState,
     context_meter_dispatch: ContextMeterDispatch,
     running_clock_active: Cell<bool>,
@@ -3530,6 +3547,10 @@ impl HarnessShell {
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
+            stop_sequence: None,
+            composer_error_toast: None,
+            composer_error_seen: None,
+            composer_error_seq: 0,
             context_meter: ContextMeterState::default(),
             context_meter_dispatch,
             running_clock_active: Cell::new(false),
@@ -5919,6 +5940,27 @@ impl HarnessShell {
         cx: &mut Context<Self>,
     ) {
         let identity = gpui_key_identity(&event.keystroke);
+        // Oracle fixed-input reset: any keydown that is not one clean,
+        // unmodified, non-repeated Escape invalidates a pending first press
+        // before the bubble routing decides whether this press engages, and
+        // so does every Escape addressed to a modal surface or the terminal
+        // even when that surface consumes the key before the bubble phase.
+        {
+            let modifiers = event.keystroke.modifiers;
+            let clean_escape = identity.code == "Escape"
+                && !event.is_held
+                && !identity.composition
+                && !modifiers.control
+                && !modifiers.alt
+                && !modifiers.shift
+                && !modifiers.platform;
+            let routed_elsewhere = self.terminal_focus.contains_focused(window, cx)
+                || self.shortcut_modal(cx).is_some()
+                || self.sidebar_state.more_open;
+            if !clean_escape || routed_elsewhere {
+                self.stop_sequence = None;
+            }
+        }
         if self.shortcut_recording_active
             || identity.code.is_empty()
             || identity.composition
@@ -6105,10 +6147,36 @@ impl HarnessShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if gpui_key_identity(&event.keystroke).code == "Escape" {
+        if gpui_key_identity(&event.keystroke).code != "Escape" {
+            return;
+        }
+        let modifiers = event.keystroke.modifiers;
+        let clean = !event.is_held
+            && !modifiers.control
+            && !modifiers.alt
+            && !modifiers.shift
+            && !modifiers.platform;
+        // Menus and modals own the gesture; dismissing one resets a pending
+        // first press instead of engaging the stop sequence, as does any
+        // modified or repeated Escape.
+        if self.shortcut_modal(cx).is_some() || self.sidebar_state.more_open {
+            self.stop_sequence = None;
             self.close_drawer_surface(window, cx);
             cx.stop_propagation();
+            return;
         }
+        // The terminal owns Escape for the shell program; the routing resets
+        // without consuming.
+        if self.terminal_focus.contains_focused(window, cx) {
+            self.stop_sequence = None;
+            return;
+        }
+        if clean && self.route_stop_escape(cx) {
+            cx.stop_propagation();
+            return;
+        }
+        self.close_drawer_surface(window, cx);
+        cx.stop_propagation();
     }
 
     fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
@@ -8177,6 +8245,73 @@ impl HarnessShell {
             }
         })
         .detach();
+    }
+
+    /// Stop the active turn through the session cancel operation, preserving
+    /// queued messages. A rejection is published through Session prompt_error
+    /// inside `Session::cancel` itself, exactly as the oracle's `stop` —
+    /// the composer error toast is the same surface prompt failures use.
+    fn cancel_active_turn(&mut self, cx: &mut Context<Self>) {
+        let session = self.runtime.read(cx).session.clone();
+        let Some(session) = session else { return };
+        cx.spawn(async move |this, cx| {
+            let _ = session.cancel().await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Route one clean Escape into the double-press stop sequence, mirroring
+    /// `stop-shortcut.ts`: cancellation is eligible while the session runs,
+    /// is not removed, and is either ordinary or a continuable subagent; both
+    /// the first and the second valid press are consumed, and only a second
+    /// press matching session and turn identity inside the inclusive
+    /// `stopSequenceMs` interval requests cancellation.
+    fn route_stop_escape(&mut self, cx: &mut Context<Self>) -> bool {
+        let facts = {
+            let runtime = self.runtime.read(cx);
+            runtime.session.as_ref().map(|session| {
+                let snapshot = session.snapshot();
+                let cancelable = match snapshot.subagent.as_ref() {
+                    None => true,
+                    Some(address) => address.mode == api::SubagentMode::Continuable,
+                };
+                (
+                    snapshot.session_id.as_str().to_owned(),
+                    snapshot.running && !snapshot.removed && cancelable,
+                    runtime.running_turn_start_ms,
+                )
+            })
+        };
+        let Some((session_id, eligible, turn_marker)) = facts else {
+            self.stop_sequence = None;
+            return false;
+        };
+        if !eligible {
+            self.stop_sequence = None;
+            return false;
+        }
+        let now = std::time::Instant::now();
+        let matching = self.stop_sequence.as_ref().is_some_and(|first| {
+            first.session_id == session_id
+                && first.turn_marker == turn_marker
+                && now <= first.deadline
+        });
+        self.stop_sequence = None;
+        if matching {
+            self.cancel_active_turn(cx);
+            return true;
+        }
+        // Host schema default of the validated `stopSequenceMs` configuration;
+        // the shell does not rewire the host value, so the default interval is
+        // the constant the oracle validates to.
+        self.stop_sequence = Some(StopSequencePress {
+            session_id,
+            turn_marker,
+            deadline: now + Duration::from_millis(500),
+        });
+        true
     }
 
     fn submit_composer(&mut self, cx: &mut Context<Self>) {
@@ -11533,6 +11668,36 @@ impl HarnessShell {
                 .bg(bg)
                 .child(icon(glyph).size(16.0).color(fg))
         };
+        // Stop/control parity with `InputBar.tsx`: an ordinary running
+        // session exposes Stop as the primary action while the composer is
+        // empty; a continuable subagent exposes it as an independent control
+        // beside Send. One-shot subagents expose neither.
+        let (session_running, subagent_mode) = {
+            let runtime = self.runtime.read(cx);
+            runtime.session.as_ref().map_or((false, None), |session| {
+                let snapshot = session.snapshot();
+                (
+                    snapshot.running,
+                    snapshot.subagent.as_ref().map(|address| address.mode),
+                )
+            })
+        };
+        let primary_stops = session_running && subagent_mode.is_none() && empty;
+        let interruptible =
+            session_running && subagent_mode == Some(api::SubagentMode::Continuable);
+        // Exact oracle glyph geometry: `<rect x=3 y=3 width=10 height=10
+        // rx=3 fill=currentColor>` inside the 16px view box — a centered 10px
+        // square with a 3px corner radius painted in the label colour.
+        let stop_glyph = |fg| {
+            div()
+                .size(px(16.0))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .child(div().size(px(10.0)).rounded(px(3.0)).bg(fg))
+        };
+        let stop_label = cx.t(ns::CONVERSATION, "input.stop");
         let send = round(
             "composer-send",
             "send-outline",
@@ -11541,6 +11706,63 @@ impl HarnessShell {
         )
         .when(empty, |b| b.opacity(0.4).cursor_default())
         .on_click(cx.listener(|this, _, window, cx| this.send(&SendMessage, window, cx)));
+        let send_label = cx.t(ns::CONVERSATION, "input.send");
+        let primary: gpui::AnyElement = if primary_stops {
+            let label = stop_label.clone();
+            div()
+                .id("composer-stop")
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(cm::ROUND_BUTTON))
+                .rounded(px(radius::PILL))
+                .cursor_pointer()
+                .bg(p.alias_button_info_fill)
+                .text_color(p.alias_label_on_color)
+                .hover(move |style| style.bg(p.alias_button_info_hover))
+                .tooltip(move |_, cx| {
+                    cx.new(|_| ShortcutTooltip {
+                        label: label.clone(),
+                        keys: vec!["Esc".into(), "Esc".into()],
+                    })
+                    .into()
+                })
+                .on_click(cx.listener(|this, _, _, cx| this.cancel_active_turn(cx)))
+                .child(stop_glyph(p.alias_label_on_color))
+                .into_any_element()
+        } else {
+            send.when(!empty, |button| {
+                button.hover(move |style| style.bg(p.alias_button_info_hover))
+            })
+            .tooltip(move |_, cx| cx.new(|_| Tooltip(send_label.clone())).into())
+            .into_any_element()
+        };
+        let independent_stop: Option<gpui::AnyElement> = interruptible.then(|| {
+            let label = stop_label.clone();
+            div()
+                .id("composer-independent-stop")
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(cm::ROUND_BUTTON))
+                .rounded(px(radius::PILL))
+                .cursor_pointer()
+                .bg(p.alias_button_info_fill)
+                .text_color(p.alias_label_on_color)
+                .hover(move |style| style.bg(p.alias_button_info_hover))
+                .tooltip(move |_, cx| {
+                    cx.new(|_| ShortcutTooltip {
+                        label: label.clone(),
+                        keys: vec!["Esc".into(), "Esc".into()],
+                    })
+                    .into()
+                })
+                .on_click(cx.listener(|this, _, _, cx| this.cancel_active_turn(cx)))
+                .child(stop_glyph(p.alias_label_on_color))
+                .into_any_element()
+        });
         let performance_mode = self
             .setting("ui-chat", "performanceUsage")
             .and_then(Value::as_str)
@@ -11590,7 +11812,8 @@ impl HarnessShell {
                         p.specific_selector,
                         p.alias_label_primary,
                     ))
-                    .child(send),
+                    .when_some(independent_stop, |row, stop| row.child(stop))
+                    .child(primary),
             );
         let (projections, session_connected) = {
             let runtime = self.runtime.read(cx);
@@ -11739,6 +11962,7 @@ impl HarnessShell {
             compaction_session,
             session_connected,
             session_present,
+            prompt_error,
         ) = {
             let runtime_state = self.runtime.read(cx);
             (
@@ -11755,8 +11979,41 @@ impl HarnessShell {
                 runtime_state.active_session_id.clone(),
                 runtime_state.session_client.is_some() && runtime_state.sessions.is_some(),
                 runtime_state.active_session_id.is_some(),
+                runtime_state
+                    .session
+                    .as_ref()
+                    .and_then(|session| session.snapshot().prompt_error.clone()),
             )
         };
+        // Composer error Toast (`InputBar.tsx`): a prompt or stop failure is
+        // announced once per distinct error in a transient banner keyed by a
+        // per-show sequence; a cleared error re-arms the announcement.
+        match &prompt_error {
+            Some(error) => {
+                let key = (error.error.code.clone(), error.error.message.clone());
+                if self.composer_error_seen.as_ref() != Some(&key) {
+                    self.composer_error_seen = Some(key);
+                    self.composer_error_seq = self.composer_error_seq.saturating_add(1);
+                    let seq = self.composer_error_seq;
+                    let language = cx.global::<Catalog>().locale().code().to_owned();
+                    let text = composer_prompt_error_text(&language, error);
+                    self.composer_error_toast = Some((seq, text));
+                    cx.spawn(async move |this, cx| {
+                        gpui::Timer::after(Duration::from_millis(COMPOSER_ERROR_TOAST_MS)).await;
+                        let _ = this.update(cx, |this, cx| {
+                            if matches!(&this.composer_error_toast, Some((s, _)) if *s == seq) {
+                                this.composer_error_toast = None;
+                                cx.notify();
+                            }
+                        });
+                    })
+                    .detach();
+                }
+            }
+            None => {
+                self.composer_error_seen = None;
+            }
+        }
         let workflow_nodes = self.central_engine.view_nodes("chat");
         let blank =
             snapshot.rows.is_empty() && workflow_nodes.is_empty() && runtime_error.is_none();
@@ -12269,7 +12526,8 @@ impl HarnessShell {
                 .child(div().child(self.composer(false, column, &snapshot, window, cx)))
                 .into_any_element()
         };
-        div()
+        let mut root = div()
+            .relative()
             .flex()
             .flex_col()
             .flex_1()
@@ -12278,8 +12536,82 @@ impl HarnessShell {
             .bg(p.alias_bg_base)
             .font_family(typography.text_family.clone())
             .child(header)
-            .child(body)
+            .child(body);
+        // Transient top-center banner (`Toast.tsx`): fixed top 40px,
+        // horizontally centered on the composer column, dark surface in both
+        // themes, click-through except for its glyph and text.
+        if let Some((seq, text)) = &self.composer_error_toast {
+            root = root.child(
+                div()
+                    .absolute()
+                    .top(px(40.0))
+                    .left_0()
+                    .right_0()
+                    .flex()
+                    .justify_center()
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("composer-error-toast-{seq}")))
+                            .flex()
+                            .items_center()
+                            .gap(px(10.0))
+                            .max_w(px(640.0))
+                            .px(px(16.0))
+                            .py(px(12.0))
+                            .rounded(px(radius::LG))
+                            .bg(p.alias_toast_bg)
+                            .text_color(p.alias_toast_label)
+                            .text_size(px(14.0))
+                            .line_height(px(22.0))
+                            .shadow(cx.theme().elevation_panel(p.alias_border_l2))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_color(p.alias_state_warn_label)
+                                    .child(icon("warning-outline").size(16.0)),
+                            )
+                            .child(text.clone()),
+                    ),
+            );
+        }
+        root
     }
+}
+
+/// Composer prompt/stop failure copy (`InputBar.tsx` toast effect): writer
+/// contention names the localized recovery guidance, attachment rejections
+/// show the product copy keyed by the wire reason, and every other failure
+/// retains the diagnostic message and code.
+fn composer_prompt_error_text(language: &str, error: &api::PromptError) -> String {
+    let failure = &error.error;
+    if failure.code == "session/writer-held" {
+        return dsh_client_ui_conversation::units::u117a::l10n::t(
+            language,
+            "error.sessionInUse",
+            &[],
+        );
+    }
+    if failure.code == "session/attachment-invalid" || failure.code == "subagent/attachment-invalid"
+    {
+        let reason = failure
+            .details
+            .get("reason")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let key = match reason {
+            "MODEL_DOES_NOT_SUPPORT_IMAGES" => "image.modelUnsupported",
+            "FILE_NOT_STAGED" => "file.notStaged",
+            "IMAGE_TOO_MANY_PIXELS" => "image.tooManyPixels",
+            "INVALID_IMAGE" | "IMAGE_TYPE_MISMATCH" => "image.unsupportedType",
+            _ => "image.sendFailed",
+        };
+        return dsh_client_ui_conversation::units::u117a::l10n::t(
+            language,
+            key,
+            &[("reason", reason)],
+        );
+    }
+    format!("{} ({})", failure.message, failure.code)
 }
 
 impl Render for HarnessShell {
@@ -12422,7 +12754,10 @@ impl Render for HarnessShell {
             .capture_key_down(cx.listener(Self::shortcut_key_down))
             .on_key_down(cx.listener(Self::escape_key_down))
             .capture_key_up(cx.listener(Self::shortcut_key_up))
-            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+                // Oracle fixed-input reset: pointer input invalidates a
+                // pending first Escape press.
+                this.stop_sequence = None;
                 if InputModality::set(cx, InputModality::Pointer) {
                     cx.notify();
                 }

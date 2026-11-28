@@ -560,6 +560,20 @@ impl InputBar {
             .child(div().hidden().child(label))
     }
 
+    /// Exact oracle stop glyph: `<rect x=3 y=3 width=10 height=10 rx=3
+    /// fill=currentColor>` inside the 16px view box — a centered 10px square
+    /// with a 3px corner radius painted in the button's label colour. The
+    /// `stop-fill` icon artwork is a different glyph and must not stand in.
+    fn stop_glyph(color: dsh_ui_prelude::gpui::Hsla) -> Div {
+        div()
+            .size(px(16.0))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .child(div().size(px(10.0)).rounded(px(3.0)).bg(color))
+    }
+
     fn render_slot(&self, slot: InputBarSlot, locked: bool) -> Option<AnyElement> {
         self.props
             .render_slot
@@ -755,14 +769,14 @@ impl Render for InputBar {
         if decision.interruptible && !facts.cancel_denied {
             let mut stop =
                 Self::circular_button("composer-independent-stop", stop_label.clone(), false, cx)
-                    .child(icon("stop-fill").size(14.0));
+                    .child(Self::stop_glyph(palette.alias_label_on_color));
             stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
             trailing = trailing.child(stop);
         }
 
         if decision.show_primary {
             let icon_element: AnyElement = if decision.primary_stops {
-                icon("stop-fill").size(16.0).into_any_element()
+                Self::stop_glyph(palette.alias_label_on_color).into_any_element()
             } else if decision.sending {
                 svg()
                     .path(icon_asset_path("loading-outline", IconWeight::Regular))
