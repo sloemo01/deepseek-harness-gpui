@@ -42,7 +42,7 @@ pub mod profile;
 pub mod profile_plugins;
 
 pub use compatibility::{
-    PROFILE_COMPATIBILITY_FILENAME, PluginCompatibility, ProfileCompatibility,
+    PROFILE_COMPATIBILITY_FILENAME, PluginCompatibility, ProfileCompatibility, dsh_runtime_version,
     evaluate_plugin_compatibility, is_exact_plugin_version, plugin_compatibility_warning,
     read_profile_compatibility, read_profile_version_exemptions, set_profile_version_exemption,
     validate_plugin_version_exemption,
