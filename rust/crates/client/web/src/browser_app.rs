@@ -72,6 +72,14 @@ fn folder_icon(size: u32) -> impl IntoView {
 fn send_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><path d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z" fill="currentColor"></path></svg> }
 }
+
+fn stop_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg> }
+}
+
+fn sending_icon(size: u32) -> impl IntoView {
+    view! { <svg class="ib-sendingSpinner" width=size height=size viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg> }
+}
 fn fish(size: u32, class: &'static str) -> impl IntoView {
     view! { <svg class=class width=size height=(size * 18) / 24 viewBox="0 0 24 18" fill="none" aria-hidden="true"><path d=FISH_PATH fill="currentColor"></path></svg> }
 }
@@ -167,6 +175,7 @@ struct SessionRow {
 struct TranscriptMessage {
     role: String,
     text: String,
+    reasoning: Option<String>,
     time: u64,
     usage: Option<(u64, u64, u64)>,
     duration_ms: Option<u64>,
@@ -230,6 +239,8 @@ struct ShellState {
     presets: RwSignal<Vec<PresetRow>>,
     selected_preset: RwSignal<String>,
     sending: RwSignal<bool>,
+    open_turn_start_ms: RwSignal<Option<u64>>,
+    clock_ms: RwSignal<i64>,
     locale: RwSignal<String>,
 }
 
@@ -616,17 +627,85 @@ async fn create_session(state: ShellState, workspace_id: Option<String>) {
     }
 }
 
-fn transcript_text(content: &Value) -> String {
-    content
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|part| {
-            (part.get("type").and_then(Value::as_str) == Some("text"))
-                .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+fn transcript_parts(content: &Value) -> (String, Option<String>) {
+    let mut text = Vec::new();
+    let mut reasoning = Vec::new();
+    for part in content.as_array().into_iter().flatten() {
+        let kind = part.get("type").and_then(Value::as_str);
+        let value = part.get("text").and_then(Value::as_str).unwrap_or_default();
+        if kind == Some("text") {
+            text.push(value);
+        } else if kind == Some("reasoning") {
+            reasoning.push(value);
+        }
+    }
+    let reasoning = reasoning.join("\n");
+    (
+        text.join("\n"),
+        (!reasoning.trim().is_empty()).then_some(reasoning),
+    )
+}
+
+/// Project the latest Turn boundary in event order. The running bit and the
+/// closing row arrive independently, so an open latest Turn can outlive the
+/// former and hold the tail slot until its process/actions row replaces it.
+fn latest_open_turn_start(value: &Value) -> Option<u64> {
+    let records = value.get("records").and_then(Value::as_array)?;
+    let mut latest_turn = None::<u64>;
+    let mut start = None::<u64>;
+    let mut closed = true;
+    for record in records {
+        let Some(event) = record.get("event") else {
+            continue;
+        };
+        let kind = event
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let data = event.get("data").cloned().unwrap_or(Value::Null);
+        let Some(turn) = data.get("turn").and_then(Value::as_u64) else {
+            continue;
+        };
+        let time = event
+            .get("time")
+            .and_then(Value::as_u64)
+            .unwrap_or_default();
+        if kind == "turn/start" {
+            latest_turn = Some(turn);
+            start = Some(time);
+            closed = false;
+        } else if kind == "turn/end" && latest_turn == Some(turn) {
+            closed = true;
+        }
+    }
+    if closed { None } else { start }
+}
+
+fn session_running(state: ShellState) -> bool {
+    state
+        .session_id
+        .get()
+        .and_then(|id| state.sessions.get().into_iter().find(|row| row.id == id))
+        .is_some_and(|row| row.running)
+}
+
+fn run_duration_label(ms: u64, locale: &str) -> String {
+    let total = ms / 1000;
+    let hours = total / 3600;
+    let minutes = (total / 60) % 60;
+    let seconds = total % 60;
+    let mut out = String::new();
+    if hours > 0 {
+        out.push_str(&hours.to_string());
+        out.push_str(&copy_value(locale, "chat:duration.hourUnit"));
+    }
+    if total >= 60 {
+        out.push_str(&minutes.to_string());
+        out.push_str(&copy_value(locale, "chat:duration.minuteUnit"));
+    }
+    out.push_str(&seconds.to_string());
+    out.push_str(&copy_value(locale, "chat:duration.secondUnit"));
+    out
 }
 
 fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
@@ -687,8 +766,9 @@ fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
         } else {
             &data
         };
-        let text = transcript_text(message_data.get("content").unwrap_or(&Value::Null));
-        if text.trim().is_empty() {
+        let (text, reasoning) =
+            transcript_parts(message_data.get("content").unwrap_or(&Value::Null));
+        if text.trim().is_empty() && reasoning.is_none() {
             continue;
         }
         if messages.len() >= MAX_TRANSCRIPT_MESSAGES {
@@ -719,6 +799,7 @@ fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
         messages.push(TranscriptMessage {
             role: role.to_owned(),
             text,
+            reasoning,
             time: event
                 .get("time")
                 .and_then(Value::as_u64)
@@ -739,7 +820,27 @@ async fn refresh_transcript(state: ShellState) {
         "maxMessages": MAX_TRANSCRIPT_MESSAGES,
     });
     if let Ok(value) = unary_call("session/events", json!({"request": request})).await {
+        state.open_turn_start_ms.set(latest_open_turn_start(&value));
         state.transcript.set(parse_transcript(&value));
+    }
+}
+
+async fn cancel_turn(state: ShellState) {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    match unary_call(
+        "session/cancel",
+        json!({"request": {"sessionId": session_id}}),
+    )
+    .await
+    {
+        Ok(_) => {
+            state.notice.set(None);
+            refresh_sessions(state).await;
+            refresh_transcript(state).await;
+        }
+        Err(error) => state.notice.set(Some(format!("Stop failed: {error}"))),
     }
 }
 
@@ -1234,7 +1335,17 @@ fn Composer(state: ShellState) -> impl IntoView {
                 }}
                 <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
               </div></Show>
-            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div><button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || empty() || state.sending.get() on:click=move |_| wasm_bindgen_futures::spawn_local(send_prompt(state))>{send_icon(16)}</button></div>
+            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div>
+              <Show when=move || session_running(state) && state.sending.get()>
+                <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") on:mousedown=move |event| event.prevent_default() on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_turn(state))>{stop_icon(16)}</button>
+              </Show>
+              <button type="button" class="ib-primary" data-sending=move || state.sending.get().then_some("") aria-busy=move || state.sending.get().to_string() aria-label=move || copy_value(&locale.get(), if session_running(state) && state.draft.with(|text| text.trim().is_empty()) && !state.sending.get() { "conversation:input.stop" } else if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || if session_running(state) && empty() && !state.sending.get() { false } else { empty() || state.sending.get() } on:mousedown=move |event| event.prevent_default() on:click=move |_| {
+                if session_running(state) && empty() && !state.sending.get() {
+                  wasm_bindgen_futures::spawn_local(cancel_turn(state));
+                } else {
+                  wasm_bindgen_futures::spawn_local(send_prompt(state));
+                }
+              }>{move || if state.sending.get() { sending_icon(16).into_any() } else if session_running(state) && empty() { stop_icon(16).into_any() } else { send_icon(16).into_any() }}</button></div>
           </div>
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
@@ -1371,8 +1482,28 @@ fn BrowserApp() -> impl IntoView {
         presets: RwSignal::new(Vec::new()),
         selected_preset: RwSignal::new("standard".to_owned()),
         sending: RwSignal::new(false),
+        open_turn_start_ms: RwSignal::new(None),
+        clock_ms: RwSignal::new(js_sys::Date::now() as i64),
         locale,
     };
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            gloo_timers::future::TimeoutFuture::new(1000).await;
+            state.clock_ms.set(js_sys::Date::now() as i64);
+        }
+    });
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            gloo_timers::future::TimeoutFuture::new(1000).await;
+            if state.sending.get_untracked()
+                || state.open_turn_start_ms.get_untracked().is_some()
+                || session_running(state)
+            {
+                refresh_sessions(state).await;
+                refresh_transcript(state).await;
+            }
+        }
+    });
     install_menu_lifecycle(state);
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(window) = web_sys::window() {
@@ -1484,7 +1615,13 @@ fn BrowserApp() -> impl IntoView {
                           {if role == "user" {
                             view! { <div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{message.text.clone()}</div></div> }.into_any()
                           } else {
-                            view! { <div class="tm-assistantText">{message.text.clone()}</div>
+                            view! { {message.reasoning.clone().map(|reasoning| view! {
+                                <details class="tm-reasoning" data-variant="think" data-state="ok">
+                                  <summary><span class="tm-reasoningSummary">{reasoning.lines().next().unwrap_or("Thinking").replace("**", "")}</span></summary>
+                                  <div class="tm-reasoningBody">{reasoning}</div>
+                                </details>
+                              })}
+                              <div class="tm-assistantText">{message.text.clone()}</div>
                               {message.usage.map(|(input, output, total)| view! {
                                 <div class="tm-turnStats">{format!("{} in · {} out · {} total · Completed in {}s", input, output, total, message.duration_ms.unwrap_or(1000).max(1000) / 1000)}</div>
                               })}
@@ -1493,6 +1630,35 @@ fn BrowserApp() -> impl IntoView {
                         </div>
                       }
                     }).collect_view()}
+                    {move || {
+                      let running = session_running(state);
+                      let open_start = state.open_turn_start_ms.get();
+                      let holding = !running && open_start.is_some();
+                      (running || holding).then(|| {
+                        let locale_now = state.locale.get();
+                        let show_divider = state
+                          .transcript
+                          .get()
+                          .last()
+                          .is_some_and(|message| message.role != "user");
+                        let label = open_start.map(|start| {
+                          copy_value(&locale_now, "chat:deepDivingFor").replace("{duration}", &run_duration_label((state.clock_ms.get() as u64).saturating_sub(start).max(1000), &locale_now))
+                        }).unwrap_or_else(|| copy_value(&locale_now, "chat:deepDiving"));
+                        view! {
+                          <div class="tm-running" data-chat-running data-holding=holding.then_some("") data-divider=show_divider.then_some("") aria-hidden=holding.then_some("true")>
+                            {(!holding).then(|| view! { <span class="dsh-visuallyHidden" role="status" aria-live="polite" aria-atomic="true">{copy_value(&locale_now, "chat:deepDiving")}</span> })}
+                            <span class="tm-runningDivider" aria-hidden="true"></span>
+                            <span class="tm-runningContent">
+                              <span class="tm-runningIcon" aria-hidden="true"><span class="tm-runningWhaleAnimated"></span><svg class="tm-runningWhaleStill" width="100%" height="100%" viewBox="0 0 16 16" fill="none"><path d="M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742" stroke="currentColor" stroke-width="1"></path></svg></span>
+                              <span class="tm-shimmerRoot tm-runningText" data-shimmer=(!holding).then_some("")>
+                                <span class="tm-shimmerContent"><span class="tm-shimmerText">{label.clone()}</span></span>
+                                {(!holding).then(|| view! { <span class="tm-shimmerDecoration" aria-hidden="true" inert=""><span class="tm-shimmerSweep"><span class="tm-shimmerContent tm-shimmerHighlight"><span class="tm-shimmerText" data-shimmer-text=label.clone()></span></span></span></span> })}
+                              </span>
+                            </span>
+                          </div>
+                        }
+                      })
+                    }}
                   </div></div>
                 })}
                 <div class="cr-composerSeat">{move || if state.sending.get() || !state.transcript.get().is_empty() { view! { <Composer state=state/> }.into_any() } else { view! { <Hero state=state/> }.into_any() }}</div>

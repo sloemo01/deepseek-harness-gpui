@@ -1062,7 +1062,11 @@ impl BrowserBackend {
                 format_status: None,
                 session_id: snapshot.header.id.as_str().into(),
                 updated_at,
-                running: false,
+                running: CommandAgentResolver::live_agent(
+                    &self.agent_host,
+                    snapshot.header.id.as_str(),
+                )
+                .is_some_and(|agent| agent.status() == "running"),
                 blank,
                 parent_session_id: snapshot
                     .header
@@ -1253,8 +1257,15 @@ impl BrowserBackend {
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
         self.read_session(&session_id).await?;
-        // No agent runtime is composed yet. Cancellation is therefore a real
-        // no-op over an idle durable session rather than a fabricated stop.
+        let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, &session_id) else {
+            return Err(failure(
+                "session/not-found",
+                format!("session \"{session_id}\" not found (not attached)"),
+            ));
+        };
+        agent.cancel_user_keep_inbox().map_err(|reason| {
+            failure("session/agent-busy", format!("prompt rejected: {reason}"))
+        })?;
         encode(json!({"accepted": true}))
     }
 
