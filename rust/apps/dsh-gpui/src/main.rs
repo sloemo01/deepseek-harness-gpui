@@ -3692,7 +3692,6 @@ impl HarnessShell {
     fn brand(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
-        let family = theme.typography.brand_family.clone();
         div()
             .flex()
             .flex_1()
@@ -3703,7 +3702,6 @@ impl HarnessShell {
             .child(
                 truncated(cx.t(ns::COMMON, "brand.localBuild"))
                     .h(px(sb::BRAND_NAME_LINE_HEIGHT))
-                    .font_family(family)
                     .text_size(px(17.0))
                     .line_height(px(sb::BRAND_NAME_LINE_HEIGHT))
                     .font_weight(FontWeight::SEMIBOLD)
@@ -5548,7 +5546,13 @@ impl HarnessShell {
                     ))
                     .child(send),
             );
-        div().flex().justify_center().w_full().child(card)
+        div()
+            .flex()
+            .justify_center()
+            .w_full()
+            .px(px(cm::SIDE_CLEARANCE))
+            .pb(px(if hero { 0.0 } else { cm::DOCK_BOTTOM }))
+            .child(card)
     }
 
     fn terminal_header_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -5819,12 +5823,7 @@ impl HarnessShell {
                     transcript_list,
                     cx,
                 ))
-                .child(
-                    div()
-                        .px(px(cm::SIDE_CLEARANCE))
-                        .pb(px(cm::DOCK_BOTTOM))
-                        .child(self.composer(false, column, window, cx)),
-                )
+                .child(div().child(self.composer(false, column, window, cx)))
                 .into_any_element()
         };
         div()
