@@ -1,0 +1,217 @@
+{
+  "schema": "dsh.vm3.wave14.remote-stream-failure-propagation.v1",
+  "lane": "remote-stream-failure-propagation",
+  "status": "completed_static_validated",
+  "summary": "remote.rs now threads the stored StreamFailureListener into each session/follow generation and invokes it only after the opening snapshot, so post-open terminal/socket failures reach Session.fail_event_stream and OpenState::Error while pre-open failures still settle open() readiness as errors. Production diff is limited to rust/apps/dsh-gpui/src/remote.rs.",
+  "validation": [
+    "PASS rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/remote.rs (exit 0)",
+    "PASS git diff --check 44636dd7e69570624ff9717de2300901f42e8c67 HEAD (exit 0)",
+    "PASS git diff --name-only 44636dd7e69570624ff9717de2300901f42e8c67 HEAD => rust/apps/dsh-gpui/src/remote.rs only",
+    "PASS static semantic validation: listener threaded into initial/restart follow generations; opened=true only at opening snapshot before ready Ok; failure callback guarded by opened; pre-open error/end frames still settle startup ready",
+    "NOT RUN cargo check/build/test: lane instruction prefers static/rustfmt and parent performs controlled compile validation"
+  ],
+  "blockers": [],
+  "branch": "vm3rem14/remote-stream-failure-propagation",
+  "commit": "f6ad3f0b610161c22ab98353dea13abf95b7b375",
+  "base": "44636dd7e69570624ff9717de2300901f42e8c67",
+  "worktree": "/Users/devin/dsh14-lane-remote-stream-failure-propagation",
+  "artifacts": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/remote-stream-failure-propagation",
+  "production_paths": [
+    "/Users/devin/dsh14-lane-remote-stream-failure-propagation/rust/apps/dsh-gpui/src/remote.rs"
+  ],
+  "hashes": {
+    "base_remote_rs_sha256": "22131fa3e0532111e67d3cb2ab23ac594b0a10c0be38695a7868b965ca7acb5d",
+    "head_remote_rs_sha256": "5f5cd34a4027ae15d97c0ecd4ed7ed4f10cdcca11006a02d46a9d05d9fab7edc",
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "oracle_transport_ts_sha256": "ce1224f9db3e7692bd1e3feec87201e3e555c0bf28660a246679bc84982e56db",
+    "oracle_session_ts_sha256": "2ead090570c0e5d41e27fdca8792a9d1c2c1b8fbb84280804776117f230136de",
+    "oracle_journal_stream_ts_sha256": "a4e7df79861a4c19eaa0acbefbb00acaf88fd6e59aaff448cbf7805494ac3d77",
+    "oracle_remote_stream_ts_sha256": "a7a9ce6d73356cb2b4e89dd0f6d7422e76849650f0e72cccdaef7f2597f6b80b"
+  },
+  "oracle_refs": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/transport.ts",
+      "line": 108,
+      "evidence": "SessionEventStreamOptions.failed is explicitly for terminal stream/page/protocol failure after opening."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts",
+      "line": 760,
+      "evidence": "Session.doOpen wires the transport failed callback to failEventStream."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts",
+      "line": 1033,
+      "evidence": "failEventStream guards the generation, clears stream ownership, stores openError, and marks openState error."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/journal-stream.ts",
+      "line": 265,
+      "evidence": "The oracle journal consumer publishes terminal background consumption failures through options.failed."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/remote-stream.ts",
+      "line": 135,
+      "evidence": "Oracle reconnect supervision separates retryable carrier loss from terminal failure; this lane does not alter that distinction or startup readiness."
+    }
+  ],
+  "rust_refs": [
+    {
+      "path": "/Users/devin/dsh14-lane-remote-stream-failure-propagation/rust/crates/api/session-controller/src/units/u003/remote.rs",
+      "line": 77,
+      "evidence": "Rust transport seam type consumed by the object layer."
+    },
+    {
+      "path": "/Users/devin/dsh14-lane-remote-stream-failure-propagation/rust/crates/api/session-controller/src/units/u003/session.rs",
+      "line": 683,
+      "evidence": "Rust Session.open creates the failure listener."
+    },
+    {
+      "path": "/Users/devin/dsh14-lane-remote-stream-failure-propagation/rust/crates/api/session-controller/src/units/u003/session.rs",
+      "line": 1668,
+      "evidence": "Rust fail_event_stream is the OpenState::Error consumer reached by the fixed callback."
+    },
+    {
+      "path": "/Users/devin/dsh14-lane-remote-stream-failure-propagation/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 743,
+      "evidence": "Native follow signature now receives the listener."
+    },
+    {
+      "path": "/Users/devin/dsh14-lane-remote-stream-failure-propagation/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 818,
+      "evidence": "The opening snapshot marks post-open before ready Ok."
+    },
+    {
+      "path": "/Users/devin/dsh14-lane-remote-stream-failure-propagation/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 856,
+      "evidence": "Terminal failure after the opening snapshot is propagated to Session.fail_event_stream."
+    }
+  ],
+  "semantic_checks": [
+    {
+      "id": "failure-listener-threaded-into-follow",
+      "passed": true,
+      "detail": "NativeSessionEventStream::follow receives the stored StreamFailureListener instead of dropping it."
+    },
+    {
+      "id": "post-open-gate-starts-closed",
+      "passed": true,
+      "detail": "The physical generation records opened=false before startup readiness is settled."
+    },
+    {
+      "id": "snapshot-marks-open-before-ready-ok",
+      "passed": true,
+      "detail": "Only the opening snapshot flips opened=true, immediately before startup readiness resolves Ok."
+    },
+    {
+      "id": "terminal-failure-invokes-listener-only-after-open",
+      "passed": true,
+      "detail": "Terminal follow failure invokes failed(error.clone()) only under the post-open guard; pre-open failure remains the open() Result."
+    },
+    {
+      "id": "initial-open-passes-stored-listener-and-preserves-readiness-await",
+      "passed": true,
+      "detail": "The initial open generation passes the stored listener while open() still awaits startup readiness."
+    },
+    {
+      "id": "restart-generation-passes-stored-listener",
+      "passed": true,
+      "detail": "The restart generation uses the same listener, so failures after a replacement snapshot are not dropped."
+    },
+    {
+      "id": "startup-error-frames-still-settle-ready",
+      "passed": true,
+      "detail": "Host error/end frames still settle the startup channel before returning, preserving open() error readiness semantics."
+    },
+    {
+      "id": "production-edit-scope-remote-only",
+      "passed": true,
+      "detail": "The committed production diff touches only rust/apps/dsh-gpui/src/remote.rs.",
+      "changed_files": [
+        "rust/apps/dsh-gpui/src/remote.rs"
+      ]
+    },
+    {
+      "id": "diff-check-clean",
+      "passed": true,
+      "detail": "git diff --check reports no whitespace/error markers."
+    },
+    {
+      "id": "rustfmt-check-clean",
+      "passed": true,
+      "detail": "rustfmt --check exits 0 for the edited Rust file."
+    }
+  ],
+  "commands": [
+    {
+      "command": "git rev-parse HEAD",
+      "cwd": "/Users/devin/dsh14-lane-remote-stream-failure-propagation",
+      "exit": 0,
+      "stdout": "f6ad3f0b610161c22ab98353dea13abf95b7b375",
+      "stderr": ""
+    },
+    {
+      "command": "git status --short --branch",
+      "cwd": "/Users/devin/dsh14-lane-remote-stream-failure-propagation",
+      "exit": 0,
+      "stdout": "## vm3rem14/remote-stream-failure-propagation",
+      "stderr": ""
+    },
+    {
+      "command": "git diff --name-only 44636dd7e69570624ff9717de2300901f42e8c67 HEAD",
+      "cwd": "/Users/devin/dsh14-lane-remote-stream-failure-propagation",
+      "exit": 0,
+      "stdout": "rust/apps/dsh-gpui/src/remote.rs",
+      "stderr": ""
+    },
+    {
+      "command": "git diff --check 44636dd7e69570624ff9717de2300901f42e8c67 HEAD",
+      "cwd": "/Users/devin/dsh14-lane-remote-stream-failure-propagation",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/remote.rs",
+      "cwd": "/Users/devin/dsh14-lane-remote-stream-failure-propagation",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "git show --stat --oneline --name-only HEAD",
+      "cwd": "/Users/devin/dsh14-lane-remote-stream-failure-propagation",
+      "exit": 0,
+      "stdout": "f6ad3f0b Propagate session follow failures after open\nrust/apps/dsh-gpui/src/remote.rs",
+      "stderr": ""
+    }
+  ],
+  "implementation_commands": [
+    "git worktree add /Users/devin/dsh14-lane-remote-stream-failure-propagation -b vm3rem14/remote-stream-failure-propagation 44636dd7e69570624ff9717de2300901f42e8c67",
+    "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/remote.rs",
+    "git add rust/apps/dsh-gpui/src/remote.rs && git commit -m \"Propagate session follow failures after open\""
+  ],
+  "artifact_files": {
+    "lane-fix.diff": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/remote-stream-failure-propagation/lane-fix.diff",
+      "sha256": "2a3fbb682537fdf9117b2c284d92cef8de683be2ab8c964c95b133c63ca20998"
+    },
+    "validate.py": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/remote-stream-failure-propagation/validate.py",
+      "sha256": "6a60a95d0ee6ad7183b612fcfa1a54bbca545333a011e92285534e22ee60a681"
+    }
+  },
+  "compile_validation": {
+    "status": "deferred_to_parent_by_lane_constraint",
+    "detail": "No cargo command was run: the lane instruction says static/rustfmt preferred, disk is constrained, and parent performs controlled compile validation."
+  },
+  "visual_evidence": {
+    "status": "not_applicable",
+    "detail": "Transport-only change in rust/apps/dsh-gpui/src/remote.rs; no UI surface, layout, copy, color, or interaction was edited, so no screenshot oracle applies."
+  },
+  "wildcard_or_startup_regression_surface": {
+    "status": "unchanged",
+    "detail": "No bind-address, wildcard, handshake, mux streamId, startup ready channel, or pre-open error path was edited; the diff only threads the listener and gates post-open invocation."
+  },
+  "failed_checks": []
+}

@@ -1,0 +1,323 @@
+{
+  "lane": "settings-general-copy-order-parity",
+  "branch": "vm3rem14/settings-general-copy-order-parity",
+  "worktree": "/Users/devin/dsh14-lane-settings-general-copy-order-parity",
+  "baseCommit": "44636dd7e69570624ff9717de2300901f42e8c67",
+  "commit": "ebaf3a5ec742befae63e36f9af4d7a144e5a44a0",
+  "commitSubject": "Align general settings rows with oracle",
+  "createdArtifacts": {
+    "staticValidationScript": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/settings-general-copy-order-parity/static_parity_validation.py",
+    "staticValidationJson": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/settings-general-copy-order-parity/static-parity-validation.json",
+    "verificationReport": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/settings-general-copy-order-parity/verification-report.json"
+  },
+  "oracleCheckout": "/Users/devin/repos/deepseek-harness",
+  "changedFiles": [
+    {
+      "path": "rust/crates/client/locale/src/units/u145a/language_row.rs",
+      "sha256": "ade6e67e1277445c5665f017d06967a2cd4c54974ff3f613c591a21aaa592054"
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+      "sha256": "5c003648a55a62f48a60a15c264686e9c92ace0178e33324026df9615cfa4993"
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs",
+      "sha256": "f80b6e8667139e72e8b9a6c30efbac66a4221b2f5ef2181a0800fdb3d1528606"
+    },
+    {
+      "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+      "sha256": "91b4cfb1d0d844dcdd1ced8ce13e4dde7a59781df63159a0b5d17ec6de1cc8e4"
+    },
+    {
+      "path": "rust/crates/client/ui-shortcuts/src/units/u142c/view.rs",
+      "sha256": "6f4f80aa827286817410e658f5e81514b101141a2f9eece1ba43e3da47e89703"
+    },
+    {
+      "path": "rust/crates/client/ui-theme/src/units/u138b/input.rs",
+      "sha256": "5fecf5f45bb3b94e2f4b6cc57499df8a280d5477dc591d883db267e5896596e4"
+    },
+    {
+      "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+      "sha256": "75d9dbc8875a60ef80e26e7ea96a1408d0bbcfa93efc4bd930e0d11cd62c8bb5"
+    }
+  ],
+  "oracleReferences": [
+    {
+      "path": "packages/client/ui-theme/src/client/AppearanceRow.tsx",
+      "sha256": "88778d6678654a337ade450289ada6e51aa5bcd19f4e8f5e9b135f7f4da3585e"
+    },
+    {
+      "path": "packages/client/ui-theme/src/client/AppearanceRow.module.css",
+      "sha256": "ec4b076978cfbe79da25a6e4373f494e5503805cf963a1d474474f0c4d1bbaea"
+    },
+    {
+      "path": "packages/client/ui-theme/src/client/FontFamilyRow.tsx",
+      "sha256": "5c306c823a249be08c7b2d1f160c042baad4d378e964367862e7587ccd9c3c65"
+    },
+    {
+      "path": "packages/client/ui-theme/src/client/FontFamilyRow.module.css",
+      "sha256": "afa1ab72b332287fd7deba6619b2a27029cc47cca63be49b889ee1825a4802ec"
+    },
+    {
+      "path": "packages/client/ui-theme/src/client/FontSizeRow.tsx",
+      "sha256": "b7314b29fe73a09cac092144ad0d561de28cea3776ea208f23f83faab05b5a3b"
+    },
+    {
+      "path": "packages/client/ui-theme/src/client/FontSizeRow.module.css",
+      "sha256": "21bb4c638759bfccd77c50ea7921ce8da2b57a29429af6e557e742422998c11b"
+    },
+    {
+      "path": "packages/client/ui-primitives/src/Input.tsx",
+      "sha256": "f418f7ea495f16c5c656e87f61c27d262f86f39e8bf14c33b8eeccfb41492b67"
+    },
+    {
+      "path": "packages/client/ui-primitives/src/Input.module.css",
+      "sha256": "9e720c81ec2956e847d663656a78c882b72987bd001140e5656117bcd14a5727"
+    },
+    {
+      "path": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx",
+      "sha256": "7815bba5cc2f46dea1189e36c8f25fb9e512e66b554c16c16b5de34117f8badf"
+    },
+    {
+      "path": "packages/client/ui-permission-presets/src/client/PermissionRow.module.css",
+      "sha256": "6a0f27bbec0871185fe4ed8986d3cc7a054394cf63f73f43e772c78d57f455e0"
+    },
+    {
+      "path": "packages/client/ui-permission-presets/src/client/settings-store.ts",
+      "sha256": "4b0d6decf287f5792742b15ed8c01a713c36b6a768d0d5209c275b4179367565"
+    },
+    {
+      "path": "packages/client/ui-shortcuts/src/client/Reference.tsx",
+      "sha256": "9d03ce5b99855163ec08d7145cd3bffd165b8475846ec543f5576292087a93d4"
+    },
+    {
+      "path": "packages/client/ui-shortcuts/src/client/Reference.module.css",
+      "sha256": "f01c962f7bfc0f4306acf393a8328e1fa7566c0708c9830c25e13479fb2b89a7"
+    },
+    {
+      "path": "packages/client/locale/src/client/LanguageRow.tsx",
+      "sha256": "81a6fd76ae99c5d169fff05c8cb825e9f5c03c19aa831b67159ace0f94809d0e"
+    },
+    {
+      "path": "packages/client/locale/src/client/LanguageRow.module.css",
+      "sha256": "9bc002ad3828d59eb8ecf8f9ebc8077da82535f2dca704b989f80575cffe009c"
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+      "sha256": "c4feff11ad20f14d3c534fe7da2ca6b7a680b66dd3dc6f7e5036df7391282321"
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.module.css",
+      "sha256": "fa7aa642af662f938e4495bc35652c81771842c456f0aabb31ea1f9e9b984012"
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/transcript-view.ts",
+      "sha256": "1d71a6ba5c7c1b2f91fe4f79c6dff9e87a23b75a0ab5325a660f64230eaf076d"
+    },
+    {
+      "path": "packages/client/ui-settings/src/client/config-form.ts",
+      "sha256": "2b5ef40f2bb06c1af50152d494aaf72c10b7127d563d86e7726b12342e3f8f5b"
+    }
+  ],
+  "commands": [
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/client/locale/src/units/u145a/language_row.rs rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs rust/crates/client/ui-permission-presets/src/units/u147b/view.rs rust/crates/client/ui-shortcuts/src/units/u142c/view.rs rust/crates/client/ui-theme/src/units/u138b/input.rs rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+      "cwd": "/Users/devin/dsh14-lane-settings-general-copy-order-parity",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "/Users/devin/dsh14-lane-settings-general-copy-order-parity",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "git status --short",
+      "cwd": "/Users/devin/dsh14-lane-settings-general-copy-order-parity",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "git log -1 --format=%H %s",
+      "cwd": "/Users/devin/dsh14-lane-settings-general-copy-order-parity",
+      "exitCode": 0,
+      "stdout": "ebaf3a5ec742befae63e36f9af4d7a144e5a44a0 Align general settings rows with oracle",
+      "stderr": ""
+    },
+    {
+      "command": "python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/settings-general-copy-order-parity/static_parity_validation.py",
+      "cwd": "/",
+      "exitCode": 0,
+      "stdout": "{\n  \"passed\": true,\n  \"passedChecks\": 42,\n  \"totalChecks\": 42,\n  \"failed\": 0,\n  \"output\": \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/settings-general-copy-order-parity/static-parity-validation.json\"\n}",
+      "stderr": ""
+    }
+  ],
+  "compileValidation": {
+    "performed": false,
+    "reason": "lane/shared-VM instruction: no cargo unless explicitly allowed; parent performs controlled compile validation. rustfmt parsing and GPUI API source inspection were used instead.",
+    "apiEvidence": [
+      {
+        "method": "flex_basis",
+        "path": "~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs",
+        "line": 200
+      },
+      {
+        "method": "group_hover",
+        "path": "~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/div.rs",
+        "line": 680
+      },
+      {
+        "method": "Hsla::opacity",
+        "path": "~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/color.rs",
+        "line": 549
+      }
+    ]
+  },
+  "runtimeScreenshot": {
+    "captured": false,
+    "blockingEvidence": "No controlled Rust runtime was launched because cargo/runtime validation is reserved for the parent on this shared VM. Shell-level defects preventing full runtime parity are enumerated in shellIntegrationResiduals with exact source references."
+  },
+  "staticValidation": {
+    "passed": true,
+    "passedChecks": 42,
+    "totalChecks": 42,
+    "report": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/settings-general-copy-order-parity/static-parity-validation.json"
+  },
+  "fixedDefects": [
+    {
+      "area": "appearance",
+      "summary": "Cube order/metrics/selection/hover/icon color and unrestricted oracle write behavior aligned; cubes now flex/wrap at 180px basis with 8px gaps, 20px radius, 0.5px L4 border, module-platform selected fill, primary 16px icons.",
+      "rust": "rust/crates/client/ui-theme/src/units/u138b/rows.rs:73-153",
+      "oracle": "packages/client/ui-theme/src/client/AppearanceRow.tsx:30-61; AppearanceRow.module.css:4-58"
+    },
+    {
+      "area": "font-size stepper",
+      "summary": "Stepper pill now centered 72x36 radius-md with hover-revealed absolute 17x12 arrow chips, oracle colors, disabled color behavior, 24px radius-xs expander, and unrestricted writes.",
+      "rust": "rust/crates/client/ui-theme/src/units/u138b/rows.rs:303-474",
+      "oracle": "packages/client/ui-theme/src/client/FontSizeRow.module.css:53-168"
+    },
+    {
+      "area": "font-family fields",
+      "summary": "Input primitive metrics now 32px height/8px padding/business-primary focused border; family rows use oracle wide 240px shrinkable control and stack at <=767px. Blur/Enter commits are no longer blocked by writable state.",
+      "rust": "rust/crates/client/ui-theme/src/units/u138b/input.rs:218-241; rows.rs:257-271,483-535",
+      "oracle": "packages/client/ui-primitives/src/Input.module.css:1-18; FontFamilyRow.module.css:1-14; FontFamilyRow.tsx:52-91"
+    },
+    {
+      "area": "permission row",
+      "summary": "Settings title/description/selector label no longer force ellipsis; loading and unavailable states now match oracle null-row semantics after catalog resolution.",
+      "rust": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:235-287,314-337,581-604",
+      "oracle": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58-101"
+    },
+    {
+      "area": "shortcuts settings row",
+      "summary": "Title, description, and View label no longer force ellipsis; row keeps oracle min-height, spacing, control size, radius, and nowrap behavior.",
+      "rust": "rust/crates/client/ui-shortcuts/src/units/u142c/view.rs:1497-1555",
+      "oracle": "packages/client/ui-shortcuts/src/client/Reference.tsx:55-66; Reference.module.css:1-50"
+    },
+    {
+      "area": "language row component",
+      "summary": "Generated LanguageRow selector corrected to 12px radius, 14px primary chevron, and keyboard tab stop. This component remains unused by shell integration.",
+      "rust": "rust/crates/client/locale/src/units/u145a/language_row.rs:23-94",
+      "oracle": "packages/client/locale/src/client/LanguageRow.tsx:61-70; LanguageRow.module.css:33-58"
+    },
+    {
+      "area": "enter behavior row component",
+      "summary": "Selector is keyboard tabbable and uses the oracle intrinsic 14px chevron; Queue/Steer ordering is statically validated.",
+      "rust": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:47-124",
+      "oracle": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx:26-72"
+    },
+    {
+      "area": "transcript preferences",
+      "summary": "Selectors use the oracle intrinsic 14px chevron and selected preferences now publish locally before invoking the durable-write callback, matching TranscriptViewPolicy optimistic behavior.",
+      "rust": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:187-248",
+      "oracle": "packages/client/ui-chat/src/client/transcript-view.ts:42-66"
+    }
+  ],
+  "shellIntegrationResiduals": [
+    {
+      "id": "permission-order-shell-integration",
+      "blocking": true,
+      "detail": "oracle order -20 places permission before language; current shell appends it after performance-usage",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "performanceLine": 11461,
+        "permissionAppendLine": 11474
+      },
+      "oracle": "permission registration order -20; authoritative slot order supplied by lane assignment",
+      "observed": true
+    },
+    {
+      "id": "composer-enter-row-not-composed",
+      "blocking": true,
+      "detail": "EnterBehaviorRow exists in ui-conversation but is not referenced by the shell composition",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "enterBehaviorReferences": 0
+      },
+      "oracle": "composer-enter order 20; packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+      "observed": true
+    },
+    {
+      "id": "manual-language-row-not-generated-row",
+      "blocking": true,
+      "detail": "shell uses its own language selector with radius 8px/16px chevron instead of the corrected generated LanguageRow",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "selectorRadiusLine": 11257,
+        "chevronLine": 11274
+      },
+      "oracle": "packages/client/locale/src/client/LanguageRow.module.css:44 and icons/artwork.ts:39",
+      "observed": true
+    },
+    {
+      "id": "developer-tools-write-local-only",
+      "blocking": true,
+      "detail": "shell click handler flips local developer_tools state and does not compose a settings/mutate write",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 11370
+      },
+      "oracle": "settings mutation through ConfigForm/settings.mutate",
+      "observed": true
+    },
+    {
+      "id": "transcript-mutation-positional-and-unrevised",
+      "blocking": true,
+      "detail": "transcript preference callback uses legacy positional spawn_rpc settings/mutate arguments and supplies no descriptor revision; oracle ConfigForm writes named ns/ops with revision",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 3535,
+        "payloadLine": 3539
+      },
+      "oracle": "packages/client/ui-settings/src/client/config-form.ts:133-134 and packages/client/ui-chat/src/client/transcript-view.ts:42-66",
+      "observed": true
+    },
+    {
+      "id": "chat-preference-selection-not-optimistic",
+      "blocking": true,
+      "detail": "hand-composed link-opening and performance rows invoke persist_setting without locally publishing the selected value first",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 10564
+      },
+      "oracle": "oracle feature policies publish the selected value before queueing the durable Host write",
+      "observed": true
+    },
+    {
+      "id": "permission-confirmation-not-shared-modal",
+      "blocking": true,
+      "detail": "permission confirmation remains an inline hand-composed panel because viewport-level modal ownership is shell integration",
+      "rust": {
+        "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+        "line": 480
+      },
+      "oracle": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:105-126 uses ui-primitives RiskConfirmation modal",
+      "observed": true
+    }
+  ],
+  "scopeNote": "main.rs was intentionally not edited because the lane forbids it; therefore composition/order/wiring defects that live only there remain for the parent/integration lane."
+}

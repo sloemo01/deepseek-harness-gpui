@@ -1,0 +1,131 @@
+{
+  "lane": "transcript-process-group-residual-deep",
+  "status": "partial-validated-static",
+  "branch": "vm3rem14/transcript-process-group-residual-deep",
+  "worktree": "/Users/devin/dsh14-lane-transcript-process-group-residual-deep",
+  "base_commit": "44636dd7e69570624ff9717de2300901f42e8c67",
+  "commit": "b579299c3968336cdf9830906868140789d0a1dd",
+  "oracle": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "read_only": true
+  },
+  "changed_files": [
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "blob_sha1": "9565a32edc782370384fb61577830714464b2196",
+      "lines": 2958
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+      "blob_sha1": "667515b955a978a93e557f22cbefec705a6addfd",
+      "lines": 188
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127a/render.rs",
+      "blob_sha1": "57b0b3087649ffe2a211e3a81d2717ea0048fe92",
+      "lines": 1579
+    }
+  ],
+  "unchanged_owned_files": [
+    "rust/crates/client/ui-core/src/chat/projection.rs"
+  ],
+  "implemented": [
+    {
+      "gap": "active browser transcript rows were flat and did not reconstruct oracle process groups",
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:86 Row::ProcessGroup variant",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:913 browser_process_summary",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:950 BrowserProcessGrouper",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2109 render_browser_process_group_row",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2817 browser_process_group_reconstructs_reasoning_tool_range_before_reply test"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:133 process key [\"process\", first.key, first.groupPart ?? null]",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:157 reasoning joins process while reply is independent",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts:138-163 distinct recursive calls and context-only counting",
+        "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx header/body/disclosure behavior",
+        "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx completed process footer owns folded member visibility"
+      ],
+      "evidence": "Browser rows are now segmented into keyed collapsible process ranges; tool/context/reasoning membership, recursive distinct counting, paired result heads, latest running detail, reasoning detail, closed/live titles, outer-turn hiding and member-disclosure reset are represented locally. Both uncapped and bounded tail projections route through the same grouper and byte budget accounting recursively counts grouped members."
+    },
+    {
+      "gap": "ask-user-question rows only used generic output and had no oracle transcript/panel-action seam",
+      "rust_refs": [
+        "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:31 ask_question_row_model integration",
+        "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:130 panel_label propagation",
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:28-35 boolean panel callback contract",
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:68 question-outline icon selection",
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:1367-1412 oracle-shaped panel button and false-fallback expansion"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx transcript assembly and openPanel contract",
+        "packages/client/ui-tool/src/client/tool/QuestionToolRow.tsx stopPropagation plus if (!openPanel()) toggle()",
+        "packages/client/ui-tool/src/client/tool/QuestionToolRow.module.css panelButton geometry"
+      ],
+      "evidence": "ask_user_question assembly now uses the existing pure oracle-derived state machine for transcript/state/body and suppresses overlapping specialized cards; the renderer exposes a boolean panel callback whose false result expands the row, matching the oracle contract."
+    }
+  ],
+  "validation": [
+    {
+      "command": "git worktree add -b vm3rem14/transcript-process-group-residual-deep /Users/devin/dsh14-lane-transcript-process-group-residual-deep 44636dd7e69570624ff9717de2300901f42e8c67",
+      "result": "success"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-tool/src/units/u127a/assembly.rs rust/crates/client/ui-tool/src/units/u127a/render.rs",
+      "result": "exit 0"
+    },
+    {
+      "command": "git diff --check HEAD^ HEAD",
+      "result": "exit 0"
+    },
+    {
+      "command": "test -z \"$(git diff --name-only -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/web apps/web client/web)\"",
+      "result": "exit 0 before commit; no forbidden file appears in final commit"
+    },
+    {
+      "command": "git status --porcelain",
+      "result": "empty after commit b579299c3968336cdf9830906868140789d0a1dd"
+    },
+    {
+      "command": "git show --stat --oneline --name-only HEAD",
+      "result": "b579299c Reconstruct browser transcript process groups; exactly the three in-scope files listed above"
+    }
+  ],
+  "not_run": [
+    {
+      "command": "cargo check/test or any workspace build",
+      "reason": "lane instruction: disk constrained; no cargo; parent performs controlled compile validation"
+    },
+    {
+      "command": "GPUI/browser screenshot capture",
+      "reason": "application build/run prohibited by no-cargo constraint; no screenshot evidence available"
+    }
+  ],
+  "static_compile_notes": [
+    "Added unit tests in transcript.rs are source-level regression evidence but were not executed because cargo was forbidden.",
+    "The icon_name arity mismatch found during continuation was corrected before commit: rust/crates/client/ui-tool/src/units/u127a/render.rs:68 now accepts tool_name and returns question-outline for ask_user_question.",
+    "Manual static audit found no other ToolRowActions construction sites requiring migration; the only active construction passes panel: None."
+  ],
+  "remaining_residuals": [
+    "Browser process grouping is reconstructed from BrowserTranscriptRow ordering/anchor data because the production browser projection still lacks oracle groupTree/presentation-policy inputs; exact stepGrouping/fold timing/liveProcessDetail policies remain unavailable in this lane.",
+    "hasInterleavedInput cannot be derived from BrowserTurnRow, so turn_always_open omits that oracle input.",
+    "Context membership is inferred from turn/answer anchor windows because BrowserSurfaceRow lacks turn/groupTree identity.",
+    "Session cwd/home remain absent from BrowserTranscriptSnapshot; existing process-cwd fallback cannot be replaced without editing the forbidden main/browser integration seam.",
+    "Markdown links still use cx.open_url without in-app file/sidebar routing because owner callbacks are not present in the active browser transcript seam.",
+    "Inspect action and real host panel action remain unwired; the boolean panel seam is renderable but active transcript still supplies panel: None.",
+    "Disclosure compatibility state remains a bounded process-global store rather than session/instance-owned state.",
+    "Nested tool rows remain flattened/indent-based rather than exact oracle ToolCallTree nesting; process-group body uses max_h(400)+scroll and lacks exact min(400px,50vh), scroll masks, collapse animation, stabilization timer, and paging/motion details."
+  ],
+  "blocking_evidence": {
+    "screenshots": "none; blocked by explicit no-cargo/no-app validation constraint",
+    "compile_validation": "parent-owned per assignment",
+    "forbidden_scope": "main.rs/remote/settings/input/client-web/apps-web untouched"
+  },
+  "hashes": {
+    "diff_before_commit_sha1": "e44cdab1dca75f575d7e4ed080022370fdf3a96b",
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "base_commit": "44636dd7e69570624ff9717de2300901f42e8c67",
+    "commit": "b579299c3968336cdf9830906868140789d0a1dd"
+  }
+}

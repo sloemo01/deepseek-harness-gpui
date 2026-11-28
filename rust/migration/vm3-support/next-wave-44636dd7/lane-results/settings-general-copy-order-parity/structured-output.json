@@ -1,0 +1,24 @@
+{
+  "summary": "Committed ebaf3a5e locally with oracle-aligned dedicated Settings General row fixes. Appearance cubes now match oracle order, wrapping, flex basis, spacing, radius, border, selection/hover colors, icon size/color, and write behavior (rust/crates/client/ui-theme/src/units/u138b/rows.rs:73-153). Font family inputs match the primitive metrics/focus border and responsive wide/stacked layout, while font steppers match oracle centered pill, hover-revealed arrow chips, expander metrics, and unrestricted mutation behavior (rows.rs:257-535; input.rs:218-241). Permission settings rows no longer force ellipsis and resolved-unavailable catalogs now render null like the oracle (ui-permission-presets view.rs:235-287,314-337,581-604). Shortcut settings copy/view labels no longer force ellipsis (ui-shortcuts view.rs:1497-1555). Generated LanguageRow and EnterBehaviorRow selector metrics/keyboard behavior were corrected (language_row.rs:23-94; enter_behavior.rs:47-124). Transcript preferences now use the oracle 14px chevron and publish selections locally before the durable-write callback (transcript_view_row.rs:187-248). Evidence is in /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/settings-general-copy-order-parity/verification-report.json plus static-parity-validation.json; report SHA256 5e182a17ffa8c33784cd677b83148f907b0d71487e5f5f5d9b7b5f8bb7a34da6. main.rs was not edited, per lane scope.",
+  "status": "completed-local-fixes-with-shell-integration-blockers",
+  "branch": "vm3rem14/settings-general-copy-order-parity",
+  "commit": "ebaf3a5ec742befae63e36f9af4d7a144e5a44a0",
+  "validation": [
+    "PASS rustfmt --edition 2024 --check on all 7 committed Rust files",
+    "PASS git diff --check before commit; post-commit worktree is clean",
+    "PASS python3 static_parity_validation.py: 42/42 static oracle-parity checks passed; artifact static-parity-validation.json",
+    "PASS verification-report.json parses as JSON and records exact commands, paths, hashes, oracle refs, Rust refs, and blocking evidence",
+    "NOT RUN cargo/compile/runtime screenshot: shared-VM lane instruction reserves controlled cargo/runtime validation for parent; no broad workspace build was attempted",
+    "STATIC API CHECK gpui 0.2.2 sources confirm flex_basis, group_hover, text_center, and Hsla::opacity APIs used by the patch"
+  ],
+  "blockers": [
+    "main.rs is explicitly out of scope, so oracle item ordering cannot be fully fixed here: permission is still appended after performance-usage (rust/apps/dsh-gpui/src/main.rs performance line 11461, permission append line 11474) instead of order -20 before language.",
+    "main.rs never composes EnterBehaviorRow (0 references), so the oracle composer-enter order-20 row remains absent at runtime even though the dedicated row exists.",
+    "main.rs uses a manual language selector at lines 11250-11276 with radius 8px, 16px secondary chevron, and local crate row remains unwired.",
+    "main.rs developer-tools click at line 11370 only flips local state; no settings/mutate persistence is composed.",
+    "main.rs transcript callback at lines 3535-3540 still uses legacy positional settings/mutate args without descriptor revision; link-opening/performance selection at line 10564 is not locally optimistic. These are shell-integration edits forbidden to this lane.",
+    "Permission full-access confirmation remains an inline hand-composed panel rather than viewport-level ui-primitives RiskConfirmation because correct modal overlay ownership requires shell integration outside lane scope (picker confirmation starts at ui-permission-presets view.rs:480).",
+    "No runtime screenshot could be captured without launching/compiling the app; compile and controlled visual validation remain for parent."
+  ],
+  "worktree": "/Users/devin/dsh14-lane-settings-general-copy-order-parity"
+}

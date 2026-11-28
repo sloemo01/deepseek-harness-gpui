@@ -1,0 +1,33 @@
+{
+  "artifact": "wave14-final-index",
+  "workflow": "wfr-b96f364c026340c19af0767725dc7cc2",
+  "status": "complete; five production branches pushed; combined validation pushed; no PRs",
+  "production_branches": {
+    "backend-contentblock-compile": [
+      "vm3rem14/backend-contentblock-compile",
+      "b572c2a9"
+    ],
+    "composer-failure-draft-preservation": [
+      "vm3rem14/composer-failure-draft-preservation",
+      "daccf838"
+    ],
+    "remote-stream-failure-propagation": [
+      "vm3rem14/remote-stream-failure-propagation",
+      "f6ad3f0b"
+    ],
+    "settings-general-copy-order-parity": [
+      "vm3rem14/settings-general-copy-order-parity",
+      "c2c6b387"
+    ],
+    "transcript-process-group-residual-deep": [
+      "vm3rem14/transcript-process-group-residual-deep",
+      "36613982"
+    ]
+  },
+  "combined_validation": {
+    "branch": "devin/vm3-wave14-combined-validation-446",
+    "head": "b638ba773c5ee62c9994a489dc7b23f86be2684b",
+    "validation": "cargo check -p dsh-gpui -p dsh PASS rc=0 after parent compile fixes c2c6b387 and 36613982"
+  },
+  "next": "wave15 runtime/backend/memory/visual validation and residual UI lanes running as wfr-7f2c7af82e424998acec82c18dddd03d"
+}

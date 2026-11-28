@@ -1,0 +1,20 @@
+{
+  "summary": "Implemented wave-14 transcript residuals in lane scope and committed locally as b579299c3968336cdf9830906868140789d0a1dd. Browser transcript rows now reconstruct oracle-style keyed collapsible process groups with reasoning/response splitting, recursive distinct tool counting, paired result heads, context-only counting, running details, closed/live titles, outer-turn hiding, and disclosure resets. ask_user_question assembly now uses the existing oracle-derived state machine for transcript/state/body, suppresses overlapping specialized cards, selects question-outline, and exposes the oracle boolean panel action contract with false-fallback expansion. Exact machine-readable evidence is in /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/transcript-process-group-residual-deep/transcript-process-group-residual-deep.json (sha256 dda51c3a2c2c6ea5be7fe60d1f34ca089c36e578696c9763ac4b2b109c22d9a6).",
+  "status": "partial-validated-static",
+  "branch": "vm3rem14/transcript-process-group-residual-deep",
+  "commit": "b579299c3968336cdf9830906868140789d0a1dd",
+  "validation": [
+    "rustfmt --edition 2024 --check rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-tool/src/units/u127a/assembly.rs rust/crates/client/ui-tool/src/units/u127a/render.rs -> exit 0",
+    "git diff --check HEAD^ HEAD -> exit 0",
+    "forbidden-file diff check for main.rs/client-web/apps-web -> no matches",
+    "git status --porcelain after commit -> empty",
+    "python3 -m json.tool artifact JSON -> valid",
+    "cargo check/tests and screenshot capture intentionally not run because lane explicitly forbids cargo/build/app execution; parent owns controlled compile validation"
+  ],
+  "blockers": [
+    "Compile and unit-test validation remains parent-owned; new transcript tests are source-level only until parent runs controlled cargo validation.",
+    "Production browser projection still lacks oracle groupTree/presentation-policy/session cwd inputs, so grouping uses high-confidence BrowserTranscriptRow anchor/order reconstruction and cwd remains the existing fallback.",
+    "Markdown in-app link routing, inspect action, real host panel callback, exact group animation/scroll masks/stabilization timer, and instance-owned disclosure state remain residual integration gaps outside the mechanically available lane seam."
+  ],
+  "worktree": "/Users/devin/dsh14-lane-transcript-process-group-residual-deep"
+}

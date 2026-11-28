@@ -1,0 +1,201 @@
+{
+  "lane": "composer-failure-draft-preservation",
+  "status": "committed-local-validation-limited",
+  "branch": "vm3rem14/composer-failure-draft-preservation",
+  "worktree": "/Users/devin/dsh14-lane-composer-failure-draft-preservation",
+  "base_commit": "44636dd7e69570624ff9717de2300901f42e8c67",
+  "commit": "daccf8383dd670a7743ddd908e3fb0a2197b92df",
+  "changed_files": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "sha256_before": "c77b8d99c31bfa7b89506faa12b04aa6588c5cd801f2efd9df0496ef79c48014",
+      "sha256_after": "ef31b676767b009c4a62fa3f3cc1ec767fe6166248d3fe17ee6890fac5587e7f",
+      "diff_stat": "414 insertions(+), 48 deletions(-)"
+    }
+  ],
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "files": [
+      {
+        "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+        "sha256": "3ffcbbd565a2e9dee058c7f7689eb99aa032a95c0be7593b1d411afdc841f472",
+        "refs": [
+          {
+            "lines": "1-9",
+            "finding": "oracle contract: message stays in read-only editor until Host accepts; only then clears; refusal/failure returns editing unchanged"
+          },
+          {
+            "lines": "205-217",
+            "finding": "sink-settled emits commit-draft only when ok; failed/refused settlement emits no commit effect"
+          },
+          {
+            "lines": "219-226",
+            "finding": "release aborts in-flight attempt and never emits commit-draft"
+          }
+        ]
+      },
+      {
+        "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+        "sha256": "9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd",
+        "refs": [
+          {
+            "lines": "853-858",
+            "finding": "attachments leave draft only once Host accepts; every other outcome keeps draft and attachments"
+          },
+          {
+            "lines": "875-888",
+            "finding": "accepted outcome removes sent attachments then dispatches ok sink settlement; failure dispatches ok:false and draft stays"
+          }
+        ]
+      },
+      {
+        "path": "packages/client/ui-conversation/src/client/service.ts",
+        "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123",
+        "refs": [
+          {
+            "lines": "220-230",
+            "finding": "local echo first; success as soon as Host accepts; until acceptance every attachment remains registered"
+          },
+          {
+            "lines": "285-302",
+            "finding": "composer owns attachments until Host accepts; onAccept triggers composer acceptance"
+          }
+        ]
+      },
+      {
+        "path": "packages/client/ui-conversation/src/client/input/hub.ts",
+        "sha256": "0e6498d4bc31c90c2a0086fd185eb8abf06e4e11d63598c45494b78e30d76b04",
+        "refs": [
+          {
+            "lines": "356-373",
+            "finding": "refused/failed prompt is ordinary promptError banner and draft kept in composer"
+          }
+        ]
+      },
+      {
+        "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a",
+        "refs": [
+          {
+            "lines": "123-141",
+            "finding": "promptError toast announces failure while draft stays in machine for resubmission"
+          }
+        ]
+      },
+      {
+        "path": "packages/client/ui-conversation/src/client/apply.ts",
+        "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d",
+        "refs": [
+          {
+            "lines": "262-265",
+            "finding": "failure surface is Session promptError, matching cancellation/stop error publication"
+          }
+        ]
+      }
+    ],
+    "rust_port_used": {
+      "path": "rust/crates/client/ui-core/src/composer/input_machine.rs",
+      "sha256": "5ded5856ba2c3349c15caa01baa00e74e4c2b5336239a93d560a2ca0fa4978c1",
+      "refs": [
+        {
+          "lines": "632-673",
+          "finding": "Rust port emits CommitDraft only for ok sink settlement"
+        }
+      ]
+    }
+  },
+  "rust_implementation_refs": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "694-793",
+      "finding": "SubmitMachine-backed begin/settle/release lifecycle; exact draft snapshot; single frozen in-flight slot; cancellation token and submission-handle abandonment"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "806-851",
+      "finding": "success commit and failure retain/restore helpers plus no-trigger slash fallthrough into ordinary sink"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "866-886",
+      "finding": "prompt admission races open round-trip with Session onAccept, matching oracle acceptance-before-receipt semantics"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "911-914",
+      "finding": "session-generation replacement releases/cancels stale in-flight admission"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "3038-3042 and 9215-9217",
+      "finding": "both former eager clear sites now only submit; no draft clear occurs at Enter/click time"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "8661-8733",
+      "finding": "accepted settlement clears committed draft and default placeholder; retained settlement keeps/restores submit-time text; stale generation cannot mutate composer"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "14604-14674 and 14769-14894",
+      "finding": "focused tests cover helper semantics, disconnected begin, release/cancel stale settlement, acceptance-before-roundtrip, disconnected failure with exact whitespace, refusal retention, and successful-send clearing"
+    }
+  ],
+  "attachment_scope_evidence": {
+    "command": "grep -n \"attachments: Vec::new()\\|attachment_ids: Vec::new()\\|composer-add\" rust/apps/dsh-gpui/src/main.rs | head -20",
+    "output": "718: attachments: Vec::new()\n831: attachment_ids: Vec::new()\n12399: composer-add",
+    "finding": "base native main.rs has no composer attachment collection/registry; implementation keeps the machine attachment list empty because there is no attachment state to mutate. Oracle ownership semantics are wired structurally through the same machine for any future attachment ids."
+  },
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs",
+      "cwd": "/Users/devin/dsh14-lane-composer-failure-draft-preservation",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "command": "git diff --check HEAD^ HEAD",
+      "cwd": "/Users/devin/dsh14-lane-composer-failure-draft-preservation",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "command": "python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/composer-failure-draft-preservation/validate-static.py",
+      "cwd": "/Users/devin/dsh14-lane-composer-failure-draft-preservation",
+      "exit": 0,
+      "output": "submit_event_has_no_eager_clear: PASS\nsend_action_has_no_eager_clear: PASS\noracle_machine_sink_settlement: PASS\ncommit_only_acceptance: PASS\nfailure_restore_helper: PASS\nacceptance_roundtrip_race: PASS\nfocused_failure_test: PASS\nfocused_disconnect_test: PASS\nfocused_cancel_test: PASS\nfocused_acceptance_test: PASS",
+      "script_sha256": "cd8a5e0efb0b70b7c315dfcf4a8c69b89159a093086a33b05e3525332ed1fb9e"
+    },
+    {
+      "command": "git status --short --branch && git rev-parse HEAD && shasum -a 256 rust/apps/dsh-gpui/src/main.rs",
+      "cwd": "/Users/devin/dsh14-lane-composer-failure-draft-preservation",
+      "exit": 0,
+      "output": "## vm3rem14/composer-failure-draft-preservation\ndaccf8383dd670a7743ddd908e3fb0a2197b92df\nef31b676767b009c4a62fa3f3cc1ec767fe6166248d3fe17ee6890fac5587e7f  rust/apps/dsh-gpui/src/main.rs"
+    }
+  ],
+  "not_run": [
+    {
+      "command": "cargo test -p dsh-gpui composer_",
+      "reason": "explicit shared-VM constraint: no cargo in this lane; parent performs controlled compile validation"
+    },
+    {
+      "command": "GPUI runtime/screenshot",
+      "reason": "binary was not compiled under the no-cargo constraint; blocking evidence is the static validation above plus focused tests added in main.rs"
+    }
+  ],
+  "screenshots": [],
+  "blocking_evidence": "No screenshot because cargo/runtime validation is explicitly reserved for parent on this disk-constrained shared VM. rustfmt parse/format validation, git diff whitespace validation, oracle-port static checks, exact hashes, and focused in-tree tests are recorded here.",
+  "scope_guard": "Only rust/apps/dsh-gpui/src/main.rs edited in the lane worktree. remote.rs, settings, transcript, input_bar, client/web, and oracle files were not modified. Artifact written only under assigned lane-results directory.",
+  "artifact_files": [
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/composer-failure-draft-preservation/composer-failure-draft-preservation.evidence.json",
+      "role": "machine-readable lane evidence"
+    },
+    {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/composer-failure-draft-preservation/validate-static.py",
+      "role": "exact static validation script",
+      "sha256": "cd8a5e0efb0b70b7c315dfcf4a8c69b89159a093086a33b05e3525332ed1fb9e"
+    }
+  ]
+}

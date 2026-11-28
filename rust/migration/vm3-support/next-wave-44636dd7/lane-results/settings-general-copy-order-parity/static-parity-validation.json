@@ -1,0 +1,518 @@
+{
+  "commit": "ebaf3a5ec742befae63e36f9af4d7a144e5a44a0",
+  "mode": "static-source-validation-no-cargo",
+  "passed": true,
+  "passedChecks": 42,
+  "totalChecks": 42,
+  "failedChecks": [],
+  "checks": [
+    {
+      "label": "appearance cube order is Light, Dark, System",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "lines": [
+          94,
+          95,
+          97
+        ]
+      },
+      "oracle": "packages/client/ui-theme/src/client/AppearanceRow.tsx:30-34"
+    },
+    {
+      "label": "appearance cube row wraps with oracle 8px gap",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 90,
+        "needle": ".flex_wrap()"
+      },
+      "oracle": "packages/client/ui-theme/src/client/AppearanceRow.module.css:19-24"
+    },
+    {
+      "label": "appearance cube flex basis is 180px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 113,
+        "needle": ".flex_basis(px(180.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/AppearanceRow.module.css:31"
+    },
+    {
+      "label": "appearance cube horizontal padding is 32px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 114,
+        "needle": ".px(px(32.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/AppearanceRow.module.css:37"
+    },
+    {
+      "label": "appearance cube vertical padding is 20px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 115,
+        "needle": ".py(px(20.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/AppearanceRow.module.css:37"
+    },
+    {
+      "label": "appearance cube border is 0.5px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 117,
+        "needle": ".border(px(0.5))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/AppearanceRow.module.css:38"
+    },
+    {
+      "label": "appearance cube radius is xl/20px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 116,
+        "needle": ".rounded(px(20.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/AppearanceRow.module.css:39 + oracle radius xl=20px"
+    },
+    {
+      "label": "appearance icons use oracle intrinsic 16px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 149,
+        "needle": ".size(16.0)"
+      },
+      "oracle": "packages/client/ui-theme/src/client/AppearanceRow.tsx:30-34 + artwork intrinsic sizes"
+    },
+    {
+      "label": "font stepper arrows attach to hover group",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 357,
+        "needle": ".group(stepper_group)"
+      },
+      "oracle": "packages/client/ui-theme/src/client/FontSizeRow.module.css:90-106"
+    },
+    {
+      "label": "font stepper arrows are opacity-hidden at rest",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 382,
+        "needle": ".opacity(0.0)"
+      },
+      "oracle": "packages/client/ui-theme/src/client/FontSizeRow.module.css:90-97"
+    },
+    {
+      "label": "font stepper arrows reveal on hover",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 383,
+        "needle": ".group_hover(stepper_group, |style| style.opacity(1.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/FontSizeRow.module.css:99-106"
+    },
+    {
+      "label": "font stepper arrow width is 17px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 387,
+        "needle": ".w(px(17.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/FontSizeRow.module.css:120"
+    },
+    {
+      "label": "font stepper arrow height is 12px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 388,
+        "needle": ".h(px(12.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/FontSizeRow.module.css:121"
+    },
+    {
+      "label": "font expander is 24px square",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 459,
+        "needle": ".size(px(24.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/FontSizeRow.module.css:146-147"
+    },
+    {
+      "label": "font expander radius is xs/4px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 389,
+        "needle": ".rounded(px(4.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/FontSizeRow.module.css:148 + oracle radius xs=4px"
+    },
+    {
+      "label": "font family row follows oracle 767px stacked-layout breakpoint",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 492,
+        "needle": "let narrow = f32::from(window.viewport_size().width) <= 767.0;"
+      },
+      "oracle": "packages/client/ui-theme/src/client/FontSizeRow.module.css:22-37"
+    },
+    {
+      "label": "wide font family input uses 240px shrinkable basis",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+        "line": 531,
+        "needle": "flex_basis(px(240.0))"
+      },
+      "oracle": "packages/client/ui-theme/src/client/FontFamilyRow.module.css:3-5"
+    },
+    {
+      "label": "font family input height is 32px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/input.rs",
+        "line": 227,
+        "needle": ".h(px(32.))"
+      },
+      "oracle": "packages/client/ui-primitives/src/Input.module.css:5"
+    },
+    {
+      "label": "font family input horizontal padding is 8px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/input.rs",
+        "line": 228,
+        "needle": ".px(px(8.))"
+      },
+      "oracle": "packages/client/ui-primitives/src/Input.module.css:6"
+    },
+    {
+      "label": "focused font family input uses business-primary border",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-theme/src/units/u138b/input.rs",
+        "line": 232,
+        "needle": "p.alias_state_business_primary"
+      },
+      "oracle": "packages/client/ui-primitives/src/Input.module.css:12-14"
+    },
+    {
+      "label": "permission row disappears when resolved catalog does not advertise the default",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+        "line": 242,
+        "needle": "if self.catalog.is_some() {"
+      },
+      "oracle": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58"
+    },
+    {
+      "label": "permission row keeps loading pill only while unresolved",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+        "line": 245,
+        "needle": "let fallback = self.t(\"loading\");"
+      },
+      "oracle": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:63-80"
+    },
+    {
+      "label": "permission settings row does not force ellipsis",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+        "line": null,
+        "forbiddenNeedle": "truncated(self.t(\"title\"))"
+      },
+      "oracle": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:69-81 (plain text nodes)"
+    },
+    {
+      "label": "permission settings row does not force ellipsis",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+        "line": null,
+        "forbiddenNeedle": "truncated(self.t(\"description\"))"
+      },
+      "oracle": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:69-81 (plain text nodes)"
+    },
+    {
+      "label": "permission settings selector label is plain text, not ellipsized",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+        "line": 333
+      },
+      "oracle": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:75-80"
+    },
+    {
+      "label": "shortcut settings row copy uses oracle wrapping/nowrap rather than ellipsis",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-shortcuts/src/units/u142c/view.rs",
+        "line": null,
+        "forbiddenNeedle": "truncated(title)"
+      },
+      "oracle": "packages/client/ui-shortcuts/src/client/Reference.tsx:55-66 and Reference.module.css:32-49"
+    },
+    {
+      "label": "shortcut settings row copy uses oracle wrapping/nowrap rather than ellipsis",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-shortcuts/src/units/u142c/view.rs",
+        "line": null,
+        "forbiddenNeedle": "truncated(description)"
+      },
+      "oracle": "packages/client/ui-shortcuts/src/client/Reference.tsx:55-66 and Reference.module.css:32-49"
+    },
+    {
+      "label": "shortcut settings row copy uses oracle wrapping/nowrap rather than ellipsis",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-shortcuts/src/units/u142c/view.rs",
+        "line": null,
+        "forbiddenNeedle": "truncated(view)"
+      },
+      "oracle": "packages/client/ui-shortcuts/src/client/Reference.tsx:55-66 and Reference.module.css:32-49"
+    },
+    {
+      "label": "shortcut settings row adapter exists",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-shortcuts/src/units/u142c/view.rs",
+        "line": 1497,
+        "needle": "pub fn settings_row"
+      },
+      "oracle": "packages/client/ui-shortcuts/src/client/Reference.tsx:55"
+    },
+    {
+      "label": "language selector is keyboard tabbable",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/locale/src/units/u145a/language_row.rs",
+        "line": 26,
+        "needle": "cx.focus_handle().tab_stop(true)"
+      },
+      "oracle": "packages/client/locale/src/client/LanguageRow.tsx:61-68"
+    },
+    {
+      "label": "language selector radius is md/12px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/locale/src/units/u145a/language_row.rs",
+        "line": 78,
+        "needle": ".rounded(px(12.0))"
+      },
+      "oracle": "packages/client/locale/src/client/LanguageRow.module.css:44 + radius md=12px"
+    },
+    {
+      "label": "language chevron uses intrinsic 14px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/locale/src/units/u145a/language_row.rs",
+        "line": 92,
+        "needle": ".size(14.0)"
+      },
+      "oracle": "packages/client/ui-primitives/src/icons/artwork.ts:39"
+    },
+    {
+      "label": "enter behavior option order is Queue then Steer",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs",
+        "lines": [
+          89,
+          90
+        ]
+      },
+      "oracle": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx:26-32"
+    },
+    {
+      "label": "enter selector is keyboard tabbable",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs",
+        "line": 51,
+        "needle": "cx.focus_handle().tab_stop(true)"
+      },
+      "oracle": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx:63-70"
+    },
+    {
+      "label": "enter chevron uses intrinsic 14px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs",
+        "line": 123,
+        "needle": ".size(14.0)"
+      },
+      "oracle": "packages/client/ui-primitives/src/icons/artwork.ts:39"
+    },
+    {
+      "label": "transcript preference selection publishes locally before durable write callback",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+        "lines": [
+          240,
+          248
+        ]
+      },
+      "oracle": "packages/client/ui-chat/src/client/transcript-view.ts:42-46"
+    },
+    {
+      "label": "transcript selector chevron uses intrinsic 14px",
+      "passed": true,
+      "rust": {
+        "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+        "line": 190,
+        "needle": ".child(icon(\"chevron-down-outline\").size(14.0))"
+      },
+      "oracle": "packages/client/ui-primitives/src/icons/artwork.ts:39"
+    },
+    {
+      "label": "settings/mutate argument composition uses named ns and ops",
+      "passed": true,
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 1818,
+        "needle": "let mut args = json!({ \"ns\": ns, \"ops\": ops });"
+      },
+      "oracle": "packages/client/ui-settings/src/client/config-form.ts:133-134"
+    },
+    {
+      "label": "settings/mutate expectedRevision is conditional",
+      "passed": true,
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 1819,
+        "needle": "if let Some(revision) = expected_revision {"
+      },
+      "oracle": "packages/client/ui-settings/src/client/config-form.ts:133-134"
+    },
+    {
+      "label": "settings/mutate revision is omitted rather than null when absent",
+      "passed": true,
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 1820,
+        "needle": "args[\"expectedRevision\"] = json!(revision);"
+      },
+      "oracle": "packages/client/ui-settings/src/client/config-form.ts:133-134"
+    },
+    {
+      "label": "settings/update argument composition uses named ns and patch",
+      "passed": true,
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/settings_integrations.rs",
+        "line": 156,
+        "needle": "let mut args = json!({ \"ns\": namespace, \"patch\": patch });"
+      },
+      "oracle": "packages/client/ui-agent-preset/src/client/settings-store.ts:35"
+    },
+    {
+      "label": "settings/update expectedRevision is omitted rather than null when absent",
+      "passed": true,
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/settings_integrations.rs",
+        "line": 158,
+        "needle": "args[\"expectedRevision\"] = json!(revision);"
+      },
+      "oracle": "packages/client/ui-agent-preset/tests/section-store.client.spec.ts:134"
+    }
+  ],
+  "shellIntegrationResiduals": [
+    {
+      "id": "permission-order-shell-integration",
+      "blocking": true,
+      "detail": "oracle order -20 places permission before language; current shell appends it after performance-usage",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "performanceLine": 11461,
+        "permissionAppendLine": 11474
+      },
+      "oracle": "permission registration order -20; authoritative slot order supplied by lane assignment",
+      "observed": true
+    },
+    {
+      "id": "composer-enter-row-not-composed",
+      "blocking": true,
+      "detail": "EnterBehaviorRow exists in ui-conversation but is not referenced by the shell composition",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "enterBehaviorReferences": 0
+      },
+      "oracle": "composer-enter order 20; packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+      "observed": true
+    },
+    {
+      "id": "manual-language-row-not-generated-row",
+      "blocking": true,
+      "detail": "shell uses its own language selector with radius 8px/16px chevron instead of the corrected generated LanguageRow",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "selectorRadiusLine": 11257,
+        "chevronLine": 11274
+      },
+      "oracle": "packages/client/locale/src/client/LanguageRow.module.css:44 and icons/artwork.ts:39",
+      "observed": true
+    },
+    {
+      "id": "developer-tools-write-local-only",
+      "blocking": true,
+      "detail": "shell click handler flips local developer_tools state and does not compose a settings/mutate write",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 11370
+      },
+      "oracle": "settings mutation through ConfigForm/settings.mutate",
+      "observed": true
+    },
+    {
+      "id": "transcript-mutation-positional-and-unrevised",
+      "blocking": true,
+      "detail": "transcript preference callback uses legacy positional spawn_rpc settings/mutate arguments and supplies no descriptor revision; oracle ConfigForm writes named ns/ops with revision",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 3535,
+        "payloadLine": 3539
+      },
+      "oracle": "packages/client/ui-settings/src/client/config-form.ts:133-134 and packages/client/ui-chat/src/client/transcript-view.ts:42-66",
+      "observed": true
+    },
+    {
+      "id": "chat-preference-selection-not-optimistic",
+      "blocking": true,
+      "detail": "hand-composed link-opening and performance rows invoke persist_setting without locally publishing the selected value first",
+      "rust": {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 10564
+      },
+      "oracle": "oracle feature policies publish the selected value before queueing the durable Host write",
+      "observed": true
+    },
+    {
+      "id": "permission-confirmation-not-shared-modal",
+      "blocking": true,
+      "detail": "permission confirmation remains an inline hand-composed panel because viewport-level modal ownership is shell integration",
+      "rust": {
+        "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+        "line": 480
+      },
+      "oracle": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:105-126 uses ui-primitives RiskConfirmation modal",
+      "observed": true
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "summary": "Fixed P0 backend compile blocker: rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:420 constructed ContentBlock::Text without the required `extra` field (contract at rust/crates/llm/llm/src/units/u085b/types.rs:112-145). Added `extra: Default::default()` matching the TS oracle render (`packages/boot/plugin-manager/src/tools.ts:103` renders a plain text block with no extra keys) and all neighboring Rust constructors. cargo check -p dsh-boot-plugin-manager and cargo check -p dsh both pass with exit 0. Committed locally as b572c2a9 on vm3rem14/backend-contentblock-compile; no push per lane constraints. Evidence at /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-44636dd7/lane-results/backend-contentblock-compile/result.json.",
+  "status": "fixed",
+  "branch": "vm3rem14/backend-contentblock-compile",
+  "commit": "b572c2a9c2559ff73d648b8262ecf6b2a4d6dfcb",
+  "validation": [
+    "CARGO_TARGET_DIR=/tmp/dsh14-target CARGO_INCREMENTAL=0 cargo check -p dsh-boot-plugin-manager -> exit 0, Finished in 35.03s (only pre-existing unrelated warnings)",
+    "CARGO_TARGET_DIR=/tmp/dsh14-target CARGO_INCREMENTAL=0 cargo check -p dsh -> exit 0, Finished in 24.07s; previously failing dsh crate now type-checks",
+    "awk scan: no remaining ContentBlock constructors missing `extra` in the plugin-manager crate"
+  ],
+  "blockers": [],
+  "worktree": "/Users/devin/dsh14-lane-backend-contentblock-compile"
+}
