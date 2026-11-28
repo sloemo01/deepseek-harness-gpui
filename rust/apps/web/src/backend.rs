@@ -4,7 +4,7 @@
 //! the migrated Workspace/Session domain implementations. It registers real
 //! Remote methods; it does not implement a parallel browser protocol.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -105,7 +105,9 @@ use futures::stream::{BoxStream, StreamExt};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use tokio::io::AsyncReadExt;
 use tokio::sync::{Mutex as AsyncMutex, Mutex, broadcast};
+use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken as TokioCancellationToken;
 
 use crate::account_backend::AccountBackend;
@@ -637,11 +639,43 @@ fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
         .map_err(|error| internal(format!("result serialization failed: {error}")))
 }
 
+const SETTINGS_DOCUMENT_MAX_BYTES: usize = 1024 * 1024;
+const SETTINGS_RETIRED_REVISION_LIMIT: usize = 1024;
+const SETTINGS_WATCH_INTERVAL: Duration = Duration::from_millis(100);
+
+/// RAII owner for the settings document observer. The task is aborted when the
+/// last backend clone releases this owner; it never keeps the backend alive.
+struct SettingsFileWatch {
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl SettingsFileWatch {
+    fn spawn(
+        file: Arc<PathBuf>,
+        state: Arc<SyncMutex<Value>>,
+        events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+        io: Arc<AsyncMutex<()>>,
+    ) -> Self {
+        let task = tokio::spawn(async move {
+            watch_settings_file(file, state, events, io).await;
+        });
+        Self { task }
+    }
+}
+
+impl Drop for SettingsFileWatch {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct SettingsBackend {
     file: Arc<PathBuf>,
     pub(crate) state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    io: Arc<AsyncMutex<()>>,
+    _watch: Arc<SettingsFileWatch>,
 }
 
 fn settings_defaults() -> Value {
@@ -672,14 +706,204 @@ fn merge_json(target: &mut Value, patch: Value) {
     }
 }
 
+async fn read_settings_document_bytes(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    let file = match tokio::fs::File::open(path).await {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    let mut bytes = Vec::new();
+    file.take((SETTINGS_DOCUMENT_MAX_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|error| error.to_string())?;
+    if bytes.len() > SETTINGS_DOCUMENT_MAX_BYTES {
+        return Err(format!(
+            "settings document exceeds the {} byte budget",
+            SETTINGS_DOCUMENT_MAX_BYTES
+        ));
+    }
+    Ok(Some(bytes))
+}
+
+/// Project the durable document into the complete namespace value set it
+/// represents. Revision metadata stays service-owned: a hand edit cannot move
+/// the conflict clock backwards or forwards without changing a value.
+fn parse_external_settings_document(
+    bytes: Option<&[u8]>,
+) -> Result<BTreeMap<String, Value>, String> {
+    let document = match bytes {
+        None => json!({}),
+        Some(bytes) => serde_json::from_slice::<Value>(bytes)
+            .map_err(|error| format!("invalid settings store: {error}"))?,
+    };
+    let document = document
+        .as_object()
+        .ok_or_else(|| "invalid settings store: root must be an object".to_owned())?;
+    let mut rows = BTreeMap::new();
+    for (ns, value) in settings_defaults().as_object().expect("defaults object") {
+        rows.insert(ns.clone(), value.clone());
+    }
+    for (ns, row) in document {
+        let row = row.as_object().ok_or_else(|| {
+            format!("invalid settings store: namespace \"{ns}\" must be an object")
+        })?;
+        if !row.contains_key("value") {
+            return Err(format!(
+                "invalid settings store: namespace \"{ns}\" has no value"
+            ));
+        }
+        rows.insert(ns.clone(), row.get("value").cloned().unwrap_or(Value::Null));
+    }
+    Ok(rows)
+}
+
+fn advanced_revision(revision: u64) -> u64 {
+    revision.saturating_add(1)
+}
+
+/// Atomically adopt one complete external document and return revisioned
+/// namespace change notifications. `retired` carries revisions across removal
+/// and re-addition, matching the oracle Settings service's memory of inactive
+/// namespaces without persisting that clock into the user-editable document.
+fn apply_external_settings_rows(
+    state: &Arc<SyncMutex<Value>>,
+    incoming: BTreeMap<String, Value>,
+    retired: &mut BTreeMap<String, u64>,
+) -> Vec<(String, u64)> {
+    let mut rows = state.lock().expect("settings state poisoned");
+    let object = rows.as_object_mut().expect("settings object");
+    let current = object
+        .iter()
+        .map(|(ns, row)| {
+            (
+                ns.clone(),
+                (
+                    row.get("value").cloned(),
+                    row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                ),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let names = current
+        .keys()
+        .cloned()
+        .chain(incoming.keys().cloned())
+        .collect::<BTreeSet<_>>();
+    let mut next = serde_json::Map::new();
+    let mut changes = Vec::new();
+    for ns in names {
+        match (current.get(&ns), incoming.get(&ns)) {
+            (Some((previous_value, previous_revision)), Some(value)) => {
+                let unchanged = previous_value.as_ref() == Some(value);
+                let revision = if unchanged {
+                    *previous_revision
+                } else {
+                    advanced_revision(*previous_revision)
+                };
+                if !unchanged {
+                    changes.push((ns.clone(), revision));
+                }
+                next.insert(ns, json!({"value": value, "revision": revision}));
+            }
+            (None, Some(value)) => {
+                let revision = retired.remove(&ns).map(advanced_revision).unwrap_or(0);
+                changes.push((ns.clone(), revision));
+                next.insert(ns, json!({"value": value, "revision": revision}));
+            }
+            (Some((_, previous_revision)), None) => {
+                let revision = advanced_revision(*previous_revision);
+                // Arbitrary file keys can churn forever; cap the oracle's inactive-namespace
+                // memory rather than letting an adversarial document sequence grow the task.
+                if retired.len() >= SETTINGS_RETIRED_REVISION_LIMIT {
+                    retired.clear();
+                }
+                retired.insert(ns.clone(), revision);
+                changes.push((ns, revision));
+            }
+            (None, None) => {}
+        }
+    }
+    *object = next;
+    changes
+}
+
+fn publish_settings_changes(
+    events: &Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    changes: Vec<(String, u64)>,
+) {
+    let Some(broker) = events
+        .lock()
+        .expect("settings events poisoned")
+        .as_ref()
+        .cloned()
+    else {
+        return;
+    };
+    for (ns, revision) in changes {
+        broker.publish_notification(
+            "settings/document-updated",
+            vec![json!(ns), json!(revision)],
+        );
+    }
+}
+
+fn warn_settings_reload_once(last_error: &mut Option<String>, error: String) {
+    if last_error.as_ref() != Some(&error) {
+        tracing::warn!(%error, "settings document reload failed");
+        *last_error = Some(error);
+    }
+}
+
+/// Poll the exact document path, including deletion and recreation. Polling
+/// mirrors the native HMR watcher and keeps this observer platform-neutral;
+/// reads are byte-capped, serialized against service writes, and owned by the
+/// backend's RAII watch handle.
+async fn watch_settings_file(
+    file: Arc<PathBuf>,
+    state: Arc<SyncMutex<Value>>,
+    events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    io: Arc<AsyncMutex<()>>,
+) {
+    let mut interval = tokio::time::interval(SETTINGS_WATCH_INTERVAL);
+    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut observed = None::<Option<Vec<u8>>>;
+    let mut retired = BTreeMap::new();
+    let mut last_error = None;
+    loop {
+        interval.tick().await;
+        let _serialized = io.lock().await;
+        let bytes = match read_settings_document_bytes(&file).await {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                warn_settings_reload_once(&mut last_error, error);
+                continue;
+            }
+        };
+        if observed.as_ref() == Some(&bytes) {
+            continue;
+        }
+        observed = Some(bytes.clone());
+        let incoming = match parse_external_settings_document(bytes.as_deref()) {
+            Ok(incoming) => incoming,
+            Err(error) => {
+                warn_settings_reload_once(&mut last_error, error);
+                continue;
+            }
+        };
+        let changes = apply_external_settings_rows(&state, incoming, &mut retired);
+        publish_settings_changes(&events, changes);
+        last_error = None;
+    }
+}
+
 impl SettingsBackend {
     async fn open(state_root: &Path) -> Result<Self, String> {
         let file = state_root.join("settings.json");
-        let mut rows = match tokio::fs::read_to_string(&file).await {
-            Ok(text) => serde_json::from_str::<Value>(&text)
+        let mut rows = match read_settings_document_bytes(&file).await? {
+            Some(bytes) => serde_json::from_slice::<Value>(&bytes)
                 .map_err(|error| format!("invalid settings store: {error}"))?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => json!({}),
-            Err(error) => return Err(error.to_string()),
+            None => json!({}),
         };
         if !rows.is_object() {
             return Err("invalid settings store: root must be an object".into());
@@ -690,10 +914,22 @@ impl SettingsBackend {
                 .entry(ns.clone())
                 .or_insert_with(|| json!({"value": value, "revision": 0}));
         }
+        let file = Arc::new(file);
+        let state = Arc::new(SyncMutex::new(rows));
+        let events = Arc::new(SyncMutex::new(None));
+        let io = Arc::new(AsyncMutex::new(()));
+        let watch = Arc::new(SettingsFileWatch::spawn(
+            file.clone(),
+            state.clone(),
+            events.clone(),
+            io.clone(),
+        ));
         let backend = Self {
-            file: Arc::new(file),
-            state: Arc::new(SyncMutex::new(rows)),
-            events: Arc::new(SyncMutex::new(None)),
+            file,
+            state,
+            events,
+            io,
+            _watch: watch,
         };
         backend.persist().await.map_err(|error| error.message)?;
         Ok(backend)
@@ -713,7 +949,7 @@ impl SettingsBackend {
         })
     }
 
-    async fn persist(&self) -> Result<(), RemoteFailure> {
+    async fn persist_unlocked(&self) -> Result<(), RemoteFailure> {
         let text =
             serde_json::to_string_pretty(&*self.state.lock().expect("settings state poisoned"))
                 .map_err(|error| internal(error.to_string()))?;
@@ -726,6 +962,11 @@ impl SettingsBackend {
             .map_err(|error| internal(error.to_string()))
     }
 
+    async fn persist(&self) -> Result<(), RemoteFailure> {
+        let _serialized = self.io.lock().await;
+        self.persist_unlocked().await
+    }
+
     fn set_event_broker(&self, broker: RemoteEventBroker) {
         *self.events.lock().expect("settings events poisoned") = Some(broker);
     }
@@ -736,6 +977,7 @@ impl SettingsBackend {
         expected: Option<u64>,
         change: impl FnOnce(&mut Value) -> Result<(), RemoteFailure>,
     ) -> Result<Value, RemoteFailure> {
+        let _serialized = self.io.lock().await;
         let namespace = ns.clone();
         {
             let mut rows = self.state.lock().expect("settings state poisoned");
@@ -773,9 +1015,9 @@ impl SettingsBackend {
                     error.details,
                 )
             })?;
-            row["revision"] = json!(revision + 1);
+            row["revision"] = json!(advanced_revision(revision));
         }
-        self.persist().await?;
+        self.persist_unlocked().await?;
         let (value, revision) = {
             let rows = self.state.lock().expect("settings state poisoned");
             let row = rows
@@ -786,17 +1028,7 @@ impl SettingsBackend {
                 row.get("revision").and_then(Value::as_u64).unwrap_or(0),
             )
         };
-        if let Some(broker) = self
-            .events
-            .lock()
-            .expect("settings events poisoned")
-            .as_ref()
-        {
-            broker.publish_notification(
-                "settings/document-updated",
-                vec![json!(namespace), json!(revision)],
-            );
-        }
+        publish_settings_changes(&self.events, vec![(namespace.clone(), revision)]);
         Ok(Self::namespace_row(&namespace, &value, revision))
     }
 
@@ -4562,6 +4794,171 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    async fn edit_settings_document(path: &Path, edit: impl FnOnce(&mut Value)) {
+        let text = tokio::fs::read_to_string(path)
+            .await
+            .expect("read settings document");
+        let mut document = serde_json::from_str::<Value>(&text).expect("settings json");
+        edit(&mut document);
+        tokio::fs::write(
+            path,
+            serde_json::to_string_pretty(&document).expect("serialize settings"),
+        )
+        .await
+        .expect("write settings document");
+    }
+
+    async fn await_settings_event(
+        events: &mut dsh_api_gateway::units::u001::host_events::RemoteEventClientStream,
+        ns: &str,
+    ) -> Value {
+        tokio::time::timeout(std::time::Duration::from_secs(3), async {
+            loop {
+                let frame = events.next().await.expect("event stream remains open");
+                if frame.get("event").and_then(Value::as_str) == Some("settings/document-updated")
+                    && frame
+                        .get("args")
+                        .and_then(Value::as_array)
+                        .and_then(|args| args.first())
+                        .and_then(Value::as_str)
+                        == Some(ns)
+                {
+                    return frame;
+                }
+            }
+        })
+        .await
+        .expect("settings file watch publishes document-updated")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn settings_file_watch_reloads_external_edits_into_live_consumers() {
+        use futures::StreamExt;
+
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let default_model = crate::command_plane::SettingsDefaultModel::new(
+            settings.clone(),
+            AgentModelSelection {
+                provider: "fallback-provider".into(),
+                model: "fallback-model".into(),
+                reasoning_effort: None,
+            },
+        );
+        let broker = RemoteEventBroker::new(None);
+        settings.set_event_broker(broker.clone());
+        let _source = broker
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<
+                        Result<_, dsh_api_gateway::units::u001::error::RemoteFailure>,
+                    >()
+                    .boxed()
+                }),
+                dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo {
+                    home: root.display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let mut events = broker
+            .open_remote_events(
+                &json!({"args":{}}),
+                PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+            .expect("owner event stream opens");
+        assert_eq!(events.next().await.expect("ready frame")["type"], "ready");
+
+        let path = root.join("settings.json");
+        edit_settings_document(&path, |document| {
+            document["ui-chat"]["value"]["performanceUsage"] = json!("compact");
+            document["llm"]["value"]["defaultModel"] = json!({
+                "provider": "file-provider",
+                "model": "file-model",
+                "reasoningEffort": "high",
+            });
+        })
+        .await;
+        let llm_event = await_settings_event(&mut events, "llm").await;
+        assert_eq!(llm_event["args"], json!(["llm", 1]));
+        let chat_event = await_settings_event(&mut events, "ui-chat").await;
+        assert_eq!(chat_event["args"], json!(["ui-chat", 1]));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while default_model.current_model().model != "file-model" {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "live default model did not observe the external edit"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let selection = default_model.current_model();
+        assert_eq!(selection.provider, "file-provider");
+        assert_eq!(selection.reasoning_effort.as_deref(), Some("high"));
+        let conflict = settings
+            .update("llm".into(), json!({"defaultModel": null}), Some(0))
+            .await
+            .expect_err("external reload advances the conflict revision");
+        assert_eq!(conflict.code, "settings/conflict");
+
+        let valid_text = tokio::fs::read_to_string(&path)
+            .await
+            .expect("read accepted settings document");
+        tokio::fs::write(&path, "{broken")
+            .await
+            .expect("write invalid settings");
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(300), events.next())
+                .await
+                .is_err(),
+            "invalid external edit must not publish a settings revision"
+        );
+        assert_eq!(default_model.current_model().model, "file-model");
+
+        let mut repaired_document =
+            serde_json::from_str::<Value>(&valid_text).expect("accepted settings json");
+        repaired_document["llm"]["value"]["defaultModel"] = json!({
+            "provider": "repaired-provider",
+            "model": "repaired-model",
+        });
+        tokio::fs::write(
+            &path,
+            serde_json::to_string_pretty(&repaired_document).expect("serialize repair"),
+        )
+        .await
+        .expect("write repaired settings");
+        let repaired = await_settings_event(&mut events, "llm").await;
+        assert_eq!(repaired["args"], json!(["llm", 2]));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while default_model.current_model().model != "repaired-model" {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "repaired settings edit did not reach the live default model"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+
+        tokio::fs::remove_file(&path)
+            .await
+            .expect("remove settings document");
+        let removed = await_settings_event(&mut events, "llm").await;
+        assert_eq!(removed["args"], json!(["llm", 3]));
+        assert_eq!(default_model.current_model().model, "fallback-model");
+        tokio::fs::write(
+            &path,
+            serde_json::to_string_pretty(&repaired_document).expect("serialize recreation"),
+        )
+        .await
+        .expect("recreate settings document");
+        let recreated = await_settings_event(&mut events, "llm").await;
+        assert_eq!(recreated["args"], json!(["llm", 4]));
+        assert_eq!(default_model.current_model().model, "repaired-model");
+
+        drop(default_model);
+        drop(settings);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
