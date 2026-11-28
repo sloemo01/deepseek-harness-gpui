@@ -195,6 +195,7 @@ impl QueueDockView {
         &mut self,
         row: QueuedMessage,
         row_count: usize,
+        separated: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
@@ -316,6 +317,10 @@ impl QueueDockView {
                             .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(editing) = this.state.editing.clone() {
+                                    // `applyAction` enters the row's busy state before the
+                                    // request settles; the controller clears/reconciles it when
+                                    // the authoritative queue or failure notification arrives.
+                                    this.state.busy = Some(item.clone());
                                     if let Some(action) = &action {
                                         action(item.clone(), QueueAction::Edit {
                                             content: vec![dsh_prelude::serde_json::json!({"type":"text","text":editing.text})],
@@ -438,6 +443,10 @@ impl QueueDockView {
             .pl(px(12.0))
             .pr(px(5.0))
             .rounded(px(radius::MD));
+        if separated {
+            // `.row + .row`: the inset 1px separator is part of the row box.
+            line = line.border_t(px(1.0)).border_color(p.alias_border_l1);
+        }
         if row_count == 1 {
             line = line.child(
                 div()
@@ -453,6 +462,7 @@ impl QueueDockView {
         &mut self,
         submission: PendingSubmission,
         row_count: usize,
+        separated: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
@@ -503,6 +513,10 @@ impl QueueDockView {
             .pl(px(12.0))
             .pr(px(5.0))
             .rounded(px(radius::MD));
+        if separated {
+            // `.row + .row`: the inset 1px separator is part of the row box.
+            line = line.border_t(px(1.0)).border_color(p.alias_border_l1);
+        }
         if row_count == 1 {
             line = line.child(
                 div()
@@ -511,16 +525,44 @@ impl QueueDockView {
                     .child(icon("queue-outline").size(16.0)),
             );
         }
-        line.child(content)
-            .child(
-                div()
-                    .flex_none()
-                    .text_size(px(13.0))
-                    .whitespace_nowrap()
-                    .text_color(p.alias_label_tertiary)
-                    .child(self.t("queue.sending", &[])),
-            )
-            .into_any_element()
+        let mut line = line.child(content).child(
+            div()
+                .flex_none()
+                .text_size(px(13.0))
+                .whitespace_nowrap()
+                .text_color(p.alias_label_tertiary)
+                .child(self.t("queue.sending", &[])),
+        );
+        if self.presentation.queue_mutable {
+            // Local echoes have no Host row id yet, so the oracle renders the
+            // same three actions inert rather than omitting them.
+            let mut actions = div().flex().flex_none().items_center().gap(px(8.0));
+            for (name, glyph) in [
+                ("edit", "edit-outline"),
+                ("remove", "trash-outline"),
+                ("steer", "send-outline"),
+            ] {
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!(
+                            "queue-pending-{name}-{submission_id}"
+                        )))
+                        .flex_none()
+                        .w(px(28.0))
+                        .h(px(28.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(999.0))
+                        .text_color(p.alias_label_tertiary)
+                        .opacity(0.45)
+                        .cursor_default()
+                        .child(icon(glyph).size(14.0)),
+                );
+            }
+            line = line.child(actions);
+        }
+        line.into_any_element()
     }
 }
 
@@ -550,7 +592,7 @@ impl Render for QueueDockView {
             .py(px(2.0))
             .rounded_tl(px(radius::LG))
             .rounded_tr(px(radius::LG))
-            .bg(p.alias_bg_layer_2)
+            .bg(p.specific_menu)
             .border(px(0.5))
             .border_color(p.alias_border_l1)
             .border_b(px(0.0))
@@ -619,11 +661,14 @@ impl Render for QueueDockView {
 
         if list_visible {
             let mut rows: Vec<AnyElement> = Vec::new();
+            let mut row_index = 0usize;
             for row in queue {
-                rows.push(self.durable_row(row, row_count, cx));
+                rows.push(self.durable_row(row, row_count, row_index > 0, cx));
+                row_index += 1;
             }
             for submission in pending {
-                rows.push(self.pending_row(submission, row_count, cx));
+                rows.push(self.pending_row(submission, row_count, row_index > 0, cx));
+                row_index += 1;
             }
             panel = panel.child(
                 div()
