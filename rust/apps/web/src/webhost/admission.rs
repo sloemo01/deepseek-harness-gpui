@@ -10,8 +10,8 @@ use axum::response::IntoResponse;
 use dsh_api_gateway::units::u001::types::{
     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
 };
-use dsh_client_connection::units::u139a::{
-    ConnectionTrustRequest as TrustFenceRequest, is_trusted_api_request,
+use dsh_client_connection_trust::{
+    ConnectionTrustRequest as TrustFenceRequest, is_trusted_api_request_with_protocol,
 };
 use dsh_host_authentication_token::units::u010c::{
     ApiMuxAdmission, ApiPeerHandle, AuthenticatedPeer, AuthenticationTokenError,
@@ -118,7 +118,7 @@ impl AdmissionController {
         };
         Arc::new(Self {
             runtime: tokio::sync::Mutex::new(runtime),
-            secure: config.secure_cookies,
+            secure: config.tls.is_some(),
             trusted_hosts: config.trusted_hosts.clone(),
             bind_host: config.bind.ip().to_string(),
             browser: AdmittedPeer {
@@ -136,10 +136,11 @@ impl AdmissionController {
 
     /// DNS-rebinding/cross-site fence shared by resources, unary calls, and upgrades.
     pub fn is_trusted(&self, method: &Method, target: &str, headers: &HeaderMap) -> bool {
-        is_trusted_api_request(
+        is_trusted_api_request_with_protocol(
             &fence_request(method, target, headers),
             &self.trusted_hosts,
             Some(&self.bind_host),
+            if self.secure { "https:" } else { "http:" },
         )
     }
 
@@ -364,8 +365,7 @@ mod tests {
         Config as AuthConfig, InMemoryCredentialProvider,
     };
 
-    async fn controller() -> Arc<AdmissionController> {
-        let config = WebHostConfig::ephemeral();
+    async fn controller_with_config(config: WebHostConfig) -> Arc<AdmissionController> {
         let credentials = InMemoryCredentialProvider::default();
         let runtime = AuthenticationTokenRuntime::create(
             &ProcessOwner::new(),
@@ -375,6 +375,10 @@ mod tests {
         .await
         .unwrap();
         AdmissionController::from_runtime(&config, runtime)
+    }
+
+    async fn controller() -> Arc<AdmissionController> {
+        controller_with_config(WebHostConfig::ephemeral()).await
     }
 
     #[tokio::test]
@@ -395,5 +399,34 @@ mod tests {
             HeaderValue::from_static("http://127.0.0.1:3080"),
         );
         assert!(admission.is_trusted(&Method::GET, "/api/remote.mux", &matching));
+    }
+
+    #[tokio::test]
+    async fn tls_admission_uses_https_default_port_semantics() {
+        let mut config = WebHostConfig::ephemeral();
+        config.trusted_hosts = vec!["harness.internal:443".to_owned()];
+        config.tls = Some(dsh_host_webserver::units::u007c::TlsConfig {
+            cert_file: "unused-in-admission.pem".to_owned(),
+            key_file: "unused-in-admission.pem".to_owned(),
+        });
+        let admission = controller_with_config(config).await;
+
+        let mut implicit = HeaderMap::new();
+        implicit.insert(header::HOST, HeaderValue::from_static("harness.internal"));
+        assert!(admission.is_trusted(&Method::GET, "/api/remote.mux", &implicit));
+
+        let mut explicit = HeaderMap::new();
+        explicit.insert(
+            header::HOST,
+            HeaderValue::from_static("harness.internal:443"),
+        );
+        assert!(admission.is_trusted(&Method::GET, "/api/remote.mux", &explicit));
+
+        let mut wrong_port = HeaderMap::new();
+        wrong_port.insert(
+            header::HOST,
+            HeaderValue::from_static("harness.internal:444"),
+        );
+        assert!(!admission.is_trusted(&Method::GET, "/api/remote.mux", &wrong_port));
     }
 }

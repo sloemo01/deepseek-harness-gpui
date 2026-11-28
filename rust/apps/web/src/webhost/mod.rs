@@ -20,14 +20,14 @@ use axum::{Json, Router, extract::State, routing::get};
 use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
 use dsh_api_gateway::units::u001::stream_server::RemoteStreamMuxServerOptions;
 use dsh_bundle_web_app::units::u099c::{WebAppConfig, WebServerFacts, validate_web_mount};
-use dsh_client_connection::units::u139a::assert_trusted_authority;
-use dsh_host::Lifecycle;
+use dsh_client_connection_trust::assert_trusted_authority;
+use dsh_host::{Lifecycle, TlsListener, load_tls_server_config};
 use dsh_host_authentication_token::units::u010c::{
     CapturedResponse, Config as AuthenticationConfig, CredentialProviderFacade, ProcessOwner,
     ResponseHeaderValue,
 };
 use dsh_host_webserver::units::u007c::{
-    RegistrationGuard, WebCompression, WebServer, WebServerConfig,
+    RegistrationGuard, TlsConfig as WebTlsConfig, WebCompression, WebServer, WebServerConfig,
 };
 use serde_json::{Value, json};
 
@@ -54,7 +54,7 @@ use assets::AssetService;
 pub struct WebHostConfig {
     pub bind: SocketAddr,
     pub dist_index: Option<String>,
-    pub secure_cookies: bool,
+    pub tls: Option<WebTlsConfig>,
     pub trusted_hosts: Vec<String>,
     pub cookie_max_age_days: u64,
     pub websocket: RemoteStreamMuxServerOptions,
@@ -66,7 +66,7 @@ impl Default for WebHostConfig {
         Self {
             bind: SocketAddr::from(([127, 0, 0, 1], 3080)),
             dist_index: None,
-            secure_cookies: false,
+            tls: None,
             trusted_hosts: Vec::new(),
             cookie_max_age_days: 30,
             websocket: RemoteStreamMuxServerOptions {
@@ -98,7 +98,7 @@ impl WebHostConfig {
         WebServerConfig {
             host: self.host_text(),
             port: self.bind.port(),
-            tls: None,
+            tls: self.tls.clone(),
             compression: WebCompression::None,
             compression_level: 1,
             compression_threshold_bytes: 1024,
@@ -116,7 +116,7 @@ impl WebHostConfig {
         }
         let facts = WebServerFacts {
             host: self.host_text(),
-            protocol: if self.secure_cookies {
+            protocol: if self.tls.is_some() {
                 "https:"
             } else {
                 "http:"
@@ -315,6 +315,19 @@ pub async fn serve_until(
             "web host has already been started",
         ));
     }
+    let tls_config = match state.config.tls.as_ref().map(|tls| {
+        load_tls_server_config(&dsh_host::TlsConfig {
+            cert_file: tls.cert_file.clone(),
+            key_file: tls.key_file.clone(),
+        })
+    }) {
+        Some(Ok(config)) => Some(config),
+        Some(Err(error)) => {
+            state.lifecycle.mark_stopped();
+            return Err(error);
+        }
+        None => None,
+    };
     let mut shutdown = Box::pin(shutdown);
     let listener = tokio::select! {
         biased;
@@ -342,15 +355,23 @@ pub async fn serve_until(
     tracing::info!(bind = %address, "dsh web host ready");
     let stopping = state.clone();
     let stopping_admission = state.admission().cloned();
-    let result = axum::serve(listener, router(state.clone()))
-        .with_graceful_shutdown(async move {
-            shutdown.await;
-            stopping.lifecycle.mark_stopping();
-            if let Some(admission) = stopping_admission {
-                admission.shutdown().await;
-            }
-        })
-        .await;
+    let shutdown = async move {
+        shutdown.await;
+        stopping.lifecycle.mark_stopping();
+        if let Some(admission) = stopping_admission {
+            admission.shutdown().await;
+        }
+    };
+    let app = router(state.clone());
+    let result = if let Some(tls_config) = tls_config {
+        axum::serve(TlsListener::new(listener, tls_config), app)
+            .with_graceful_shutdown(shutdown)
+            .await
+    } else {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(shutdown)
+            .await
+    };
     if let Some(admission) = state.admission() {
         admission.shutdown().await;
     }
@@ -433,6 +454,19 @@ mod tests {
         let _ = shutdown_tx.send(());
         server.await.unwrap().unwrap();
         assert_eq!(state.lifecycle().phase(), dsh_host::Phase::Stopped);
+    }
+
+    #[tokio::test]
+    async fn tls_material_failure_is_fatal_before_web_readiness() {
+        let mut config = WebHostConfig::ephemeral();
+        config.tls = Some(WebTlsConfig {
+            cert_file: "/definitely/missing/dsh-web-cert.pem".to_owned(),
+            key_file: "/definitely/missing/dsh-web-key.pem".to_owned(),
+        });
+        let state = WebHostState::isolated(config).unwrap();
+        let error = serve_until(state.clone(), async {}).await.unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert_eq!(state.lifecycle().ready().await, Err(dsh_host::NeverReady));
     }
 
     #[test]
