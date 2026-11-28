@@ -119,6 +119,7 @@ fn serialize_tool_calls(content: &[ContentBlock]) -> Vec<Value> {
         .iter()
         .filter_map(|block| match block {
             ContentBlock::ToolCall {
+        extra: _, 
                 id,
                 name,
                 arguments,
@@ -139,7 +140,8 @@ fn text_content(content: &[ContentBlock]) -> String {
     content
         .iter()
         .filter_map(|block| match block {
-            ContentBlock::Text { text } => Some(text.as_str()),
+            ContentBlock::Text {
+        extra: _,  text } => Some(text.as_str()),
             _ => None,
         })
         .collect()
@@ -149,7 +151,8 @@ fn reasoning_content(content: &[ContentBlock]) -> String {
     content
         .iter()
         .filter_map(|block| match block {
-            ContentBlock::Reasoning { text } => Some(text.as_str()),
+            ContentBlock::Reasoning {
+        extra: _,  text } => Some(text.as_str()),
             _ => None,
         })
         .collect()
@@ -179,10 +182,12 @@ pub fn serialize_messages(
                 let mut parts = Vec::new();
                 for block in content {
                     match block {
-                        ContentBlock::Text { text } => {
+                        ContentBlock::Text {
+        extra: _,  text } => {
                             parts.push(json!({"type":"text","text":text}))
                         }
                         ContentBlock::Image {
+        extra: _, 
                             attachment,
                             offloaded,
                         } if *offloaded != Some(true) => {
@@ -294,13 +299,15 @@ pub fn serialize_messages_request_body(
         let mut out = Vec::new();
         for block in blocks {
             match block {
-                ContentBlock::Text { text } if !text.is_empty() => {
+                ContentBlock::Text {
+        extra: _,  text } if !text.is_empty() => {
                     out.push(json!({"type":"text","text":text}))
                 }
                 ContentBlock::Text { .. }
                 | ContentBlock::Reasoning { .. }
                 | ContentBlock::ToolCall { .. } => {}
                 ContentBlock::Image {
+        extra: _, 
                     attachment,
                     offloaded,
                 } if *offloaded != Some(true) => {
@@ -376,10 +383,13 @@ pub fn serialize_messages_request_body(
             let mut blocks = Vec::new();
             for block in content {
                 match block {
-                    ContentBlock::Text { text } if !text.is_empty() => blocks.push(json!({"type":"text","text":text})),
+                    ContentBlock::Text {
+        extra: _,  text } if !text.is_empty() => blocks.push(json!({"type":"text","text":text})),
                     ContentBlock::Text { .. } => {}
-                    ContentBlock::ToolAddition { tool_name } => blocks.push(json!({"type":"tool_addition","tool":{"type":"tool_reference","name":tool_name}})),
-                    ContentBlock::ToolRemoval { tool_name } => blocks.push(json!({"type":"tool_removal","tool":{"type":"tool_reference","name":tool_name}})),
+                    ContentBlock::ToolAddition {
+        extra: _,  tool_name } => blocks.push(json!({"type":"tool_addition","tool":{"type":"tool_reference","name":tool_name}})),
+                    ContentBlock::ToolRemoval {
+        extra: _,  tool_name } => blocks.push(json!({"type":"tool_removal","tool":{"type":"tool_reference","name":tool_name}})),
                     other => return Err(unsupported(format!("DeepSeek Messages cannot represent developer content {}", other.block_type()))),
                 }
             }
@@ -428,10 +438,13 @@ pub fn serialize_messages_request_body(
             "assistant" => {
                 for block in content {
                     match block {
-                        ContentBlock::Text { text } if !text.is_empty() => blocks.push(json!({"type":"text","text":text})),
+                        ContentBlock::Text {
+        extra: _,  text } if !text.is_empty() => blocks.push(json!({"type":"text","text":text})),
                         ContentBlock::Text { .. } => {}
-                        ContentBlock::Reasoning { text } => blocks.push(json!({"type":"thinking","thinking":text})),
-                        ContentBlock::ToolCall { id, name, arguments } => blocks.push(json!({"type":"tool_use","id":id,"name":name,"input":parse_tool_arguments_or_empty(arguments)})),
+                        ContentBlock::Reasoning {
+        extra: _,  text } => blocks.push(json!({"type":"thinking","thinking":text})),
+                        ContentBlock::ToolCall {
+        extra: _,  id, name, arguments } => blocks.push(json!({"type":"tool_use","id":id,"name":name,"input":parse_tool_arguments_or_empty(arguments)})),
                         other => return Err(unsupported(format!("DeepSeek Messages cannot represent assistant content {}", other.block_type()))),
                     }
                 }
@@ -649,7 +662,7 @@ pub fn translate_deepseek_event(value: &Value) -> Vec<StreamChunk> {
     }
     if let Some(choices) = value.get("choices").and_then(Value::as_array) {
         for choice in choices {
-            let index = choice.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let index = choice.get("index").and_then(Value::as_u64).unwrap_or(0) as f64;
             if let Some(delta) = choice.get("delta") {
                 if let Some(text) = delta
                     .get("content")
@@ -713,7 +726,7 @@ pub fn translate_deepseek_event(value: &Value) -> Vec<StreamChunk> {
 
 #[derive(Clone, Debug)]
 struct WireBlockState {
-    canonical_index: usize,
+    canonical_index: f64,
     block: ContentBlock,
     json: String,
     signature: String,
@@ -817,10 +830,11 @@ impl DeepSeekMessagesTranslator {
                     ));
                 }
                 let native = event.get("content_block").cloned().unwrap_or(Value::Null);
-                let canonical_index = self.blocks.len();
+                let canonical_index = self.blocks.len() as f64;
                 let (block, initial, signature) = match native.get("type").and_then(Value::as_str) {
                     Some("text") => (
                         ContentBlock::Text {
+        extra: Default::default(), 
                             text: wire_string(native.get("text"))?,
                         },
                         Some(("text", wire_string(native.get("text"))?)),
@@ -828,6 +842,7 @@ impl DeepSeekMessagesTranslator {
                     ),
                     Some("thinking") => (
                         ContentBlock::Reasoning {
+        extra: Default::default(), 
                             text: wire_string(native.get("thinking"))?,
                         },
                         Some(("reasoning", wire_string(native.get("thinking"))?)),
@@ -852,6 +867,7 @@ impl DeepSeekMessagesTranslator {
                             serde_json::to_string(&input_object).unwrap_or_else(|_| "{}".into());
                         (
                             ContentBlock::ToolCall {
+        extra: Default::default(), 
                                 id,
                                 name,
                                 arguments: input,
@@ -930,7 +946,8 @@ impl DeepSeekMessagesTranslator {
                 match delta.get("type").and_then(Value::as_str) {
                     Some("text_delta") => {
                         let text = wire_string(delta.get("text"))?;
-                        if let ContentBlock::Text { text: existing } = &mut state.block {
+                        if let ContentBlock::Text {
+        extra: _,  text: existing } = &mut state.block {
                             existing.push_str(&text)
                         } else {
                             return Err(malformed("unsupported delta text_delta for non-text"));
@@ -942,7 +959,8 @@ impl DeepSeekMessagesTranslator {
                     }
                     Some("thinking_delta") => {
                         let text = wire_string(delta.get("thinking"))?;
-                        if let ContentBlock::Reasoning { text: existing } = &mut state.block {
+                        if let ContentBlock::Reasoning {
+        extra: _,  text: existing } = &mut state.block {
                             existing.push_str(&text)
                         } else {
                             return Err(malformed(

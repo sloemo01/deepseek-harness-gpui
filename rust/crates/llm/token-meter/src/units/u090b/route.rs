@@ -84,7 +84,8 @@ pub fn price_surface(
             tokens -= node.file_structural_tokens as i128;
             for file in &node.files {
                 let projected = file_text.expect("checked is_some")(file);
-                tokens += estimate_content(&[ContentBlock::Text { text: projected }]) as i128;
+                tokens += estimate_content(&[ContentBlock::Text {
+        extra: Default::default(),  text: projected }]) as i128;
             }
         }
         if pricing.is_some() && !node.images.is_empty() {
@@ -94,6 +95,7 @@ pub fn price_surface(
                 cursor += 1;
                 tokens += price.visual_tokens as i128;
                 tokens += estimate_content(&[ContentBlock::Text {
+        extra: Default::default(), 
                     text: price.text.clone(),
                 }]) as i128;
             }

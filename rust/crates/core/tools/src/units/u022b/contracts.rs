@@ -622,6 +622,7 @@ impl ToolExecutionResult {
                 info,
             }),
             content: vec![ContentBlock::Text {
+        extra: Default::default(), 
                 text: format!("Error: {message}"),
             }],
             meta: None,

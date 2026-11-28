@@ -57,7 +57,8 @@ pub(crate) fn collect_projected_attachments(
                 images.push(block.clone());
                 image_tokens += estimate_structural_block(block);
             }
-            ContentBlock::File { attachment } => {
+            ContentBlock::File {
+        extra: _,  attachment } => {
                 files.push(attachment.clone());
                 file_tokens += estimate_structural_block(block);
             }

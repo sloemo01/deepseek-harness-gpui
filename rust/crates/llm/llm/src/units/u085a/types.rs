@@ -1,8 +1,5 @@
 //! Canonical provider-neutral LLM vocabulary and exact JSON wire shapes.
 
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
-
 // Compile-time dedup: types wire-identical to the canonical u085b data plane
 // are single-owned there and re-exported here only for legacy consumer paths.
 pub use crate::units::u085b::types::{
