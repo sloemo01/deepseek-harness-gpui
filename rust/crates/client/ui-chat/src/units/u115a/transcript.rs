@@ -8,18 +8,22 @@ use dsh_client_ui_conversation::units::u117a::assembler::ConversationSnapshot;
 
 use crate::browser::{
     BrowserAssistantBlock, BrowserSurfaceRow, BrowserToolCall, BrowserTranscriptRow,
-    BrowserTranscriptSnapshot,
+    BrowserTranscriptSnapshot, BrowserTurnEndReason, BrowserTurnFacts,
 };
 use dsh_client_ui_conversation::units::u117a::records::{
     AssistantBlock, ConversationNode, ToolCallBlock, content_text,
 };
 use dsh_ui_prelude::gpui::App;
 use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::{ActiveTheme, div, gpui, px};
+use dsh_ui_prelude::{ActiveTheme, Locale, div, gpui, icon, px};
 
+use super::format::format_run_duration;
 use super::l10n::t;
-use super::model::TurnTailChatData;
-use super::process::{process_title, running_title, summarize};
+use super::markdown_view::markdown_document;
+use super::model::{
+    ProcessActivity, ProcessActivityCount, ProcessActivitySummary, TurnTailChatData,
+};
+use super::process::{activity, normalize_live_text, process_title, running_title, summarize};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Row {
@@ -43,6 +47,7 @@ pub enum Row {
         title: String,
         running: Option<String>,
         calls: usize,
+        activity: ProcessActivity,
     },
     Tool {
         seq: u64,
@@ -69,6 +74,21 @@ pub enum Row {
         data: Box<TurnTailChatData>,
         has_later_chat_node: bool,
     },
+    /// Completed Turn process control (`TurnProcessNodeView`). The label is
+    /// locale-owned at projection time because this legacy row adapter has no
+    /// per-render locale parameter.
+    TurnProcess {
+        seq: u64,
+        turn: u32,
+        label: String,
+        can_collapse: bool,
+    },
+    /// Live elapsed indicator after the running Turn's content.
+    Running {
+        seq: u64,
+        start_time_ms: Option<i64>,
+        language: String,
+    },
 }
 
 #[derive(Default)]
@@ -87,6 +107,10 @@ impl<'a> Group<'a> {
             title: process_title(&summary, lang),
             running: running_title(&summary, lang),
             calls: self.calls.len(),
+            activity: summary
+                .running
+                .or_else(|| summary.counts.first().map(|count| count.kind))
+                .unwrap_or(ProcessActivity::Tools),
         });
         self.calls.clear();
         self.contexts = 0;
@@ -280,17 +304,174 @@ fn surface_display_text(row: &BrowserSurfaceRow) -> String {
 /// Project the lossless browser transcript into native display rows. Unlike
 /// [`rows`], this path does not collapse tool calls into process summaries and
 /// carries attachment/request/provider/tool metadata through to the renderer.
+fn browser_tool_summary<'a>(
+    calls: &[&'a BrowserToolCall],
+    contexts: usize,
+) -> ProcessActivitySummary {
+    let mut summary = ProcessActivitySummary::default();
+    let mut seen = std::collections::BTreeSet::new();
+    fn bump(counts: &mut Vec<ProcessActivityCount>, kind: ProcessActivity) {
+        match counts.iter_mut().find(|entry| entry.kind == kind) {
+            Some(entry) => entry.count += 1,
+            None => counts.push(ProcessActivityCount { kind, count: 1 }),
+        }
+    }
+    fn walk(
+        call: &BrowserToolCall,
+        summary: &mut ProcessActivitySummary,
+        seen: &mut std::collections::BTreeSet<String>,
+    ) {
+        if !seen.insert(call.call_id.clone()) {
+            return;
+        }
+        let kind = activity(&call.name);
+        bump(&mut summary.counts, kind);
+        if call.phase != "result" {
+            summary.running = Some(kind);
+            summary.preparing = call.phase == "preparing";
+            if let Ok(args) = serde_json::from_str::<serde_json::Value>(&call.args_raw)
+                && let Some(object) = args.as_object()
+            {
+                summary.running_detail = [
+                    "title",
+                    "description",
+                    "objective",
+                    "task",
+                    "task_name",
+                    "name",
+                    "question",
+                    "questions",
+                    "prompt",
+                    "message",
+                    "command",
+                    "cmd",
+                    "queries",
+                    "query",
+                    "pattern",
+                    "url",
+                    "uri",
+                    "file_path",
+                    "path",
+                    "target",
+                    "action",
+                    "status",
+                ]
+                .iter()
+                .filter_map(|key| object.get(*key).and_then(serde_json::Value::as_str))
+                .map(normalize_live_text)
+                .find(|detail| !detail.is_empty())
+                .unwrap_or_default();
+            }
+        }
+        for child in &call.sub_calls {
+            walk(child, summary, seen);
+        }
+    }
+    for call in calls {
+        walk(call, &mut summary, &mut seen);
+    }
+    for _ in 0..contexts {
+        bump(&mut summary.counts, ProcessActivity::Context);
+    }
+    summary.counts.sort_by(|a, b| b.count.cmp(&a.count));
+    summary
+}
+
+#[derive(Default)]
+struct BrowserGroup<'a> {
+    seq: Option<u64>,
+    calls: Vec<&'a BrowserToolCall>,
+    contexts: usize,
+}
+
+impl<'a> BrowserGroup<'a> {
+    fn flush(&mut self, rows: &mut Vec<Row>, lang: &str) {
+        let Some(seq) = self.seq.take() else { return };
+        let summary = browser_tool_summary(&self.calls, self.contexts);
+        rows.push(Row::Process {
+            seq,
+            title: process_title(&summary, lang),
+            running: running_title(&summary, lang),
+            calls: self.calls.len(),
+            activity: summary
+                .running
+                .or_else(|| summary.counts.first().map(|count| count.kind))
+                .unwrap_or(ProcessActivity::Tools),
+        });
+        self.calls.clear();
+        self.contexts = 0;
+    }
+}
+
+fn turn_process_label(fact: &BrowserTurnFacts, lang: &str) -> Option<String> {
+    let reason = fact.end_reason?;
+    let stopped = matches!(
+        reason,
+        BrowserTurnEndReason::Aborted | BrowserTurnEndReason::Interrupted
+    );
+    if stopped {
+        return Some(t(lang, "message.stopped", &[]));
+    }
+    if reason == BrowserTurnEndReason::Error {
+        return Some(t(lang, "message.turnProcess.failed", &[]));
+    }
+    match (fact.start_time, fact.end_time) {
+        (Some(start), Some(end)) => {
+            let elapsed = (end - start).max(1000.0) as i64;
+            let duration: String = format_run_duration(elapsed, dsh_ui_prelude::Locale::detect())
+                .into_iter()
+                .map(|part| part.text)
+                .collect();
+            Some(format!(
+                "{}{duration}",
+                t(lang, "message.turnProcess.took", &[])
+            ))
+        }
+        _ => Some(t(lang, "message.turnProcess.worked", &[])),
+    }
+}
+
+fn row_seq(row: &Row) -> u64 {
+    match row {
+        Row::User { seq, .. }
+        | Row::Assistant { seq, .. }
+        | Row::Reasoning { seq, .. }
+        | Row::Process { seq, .. }
+        | Row::Tool { seq, .. }
+        | Row::Notice { seq, .. }
+        | Row::Error { seq, .. }
+        | Row::TurnTail { seq, .. }
+        | Row::TurnProcess { seq, .. }
+        | Row::Running { seq, .. } => *seq,
+    }
+}
+
+/// Project the lossless browser transcript into native display rows. Tool work
+/// is grouped exactly at the visual boundary instead of exposing raw payloads;
+/// metadata remains in the bounded row projection for diagnostics and advanced
+/// cards but is not dumped into the user-visible transcript.
 fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Vec<Row> {
     let mut out = Vec::new();
+    let mut group = BrowserGroup::default();
     for row in &snapshot.rows {
         match row {
+            BrowserTranscriptRow::Tool(row) => {
+                group.seq.get_or_insert(browser_seq(row.anchor_seq));
+                group.calls.push(&row.call);
+            }
+            BrowserTranscriptRow::Surface(surface) if surface.kind == "context" => {
+                group.seq.get_or_insert(browser_seq(surface.seq));
+                group.contexts += 1;
+            }
             BrowserTranscriptRow::Assistant(row) => {
+                let has_reply = row.blocks.iter().any(|block| matches!(block, BrowserAssistantBlock::Text { text } if !text.trim().is_empty()));
+                if has_reply {
+                    group.flush(&mut out, lang);
+                }
                 let metadata = assistant_metadata(row);
-                let mut visible_text = false;
                 for block in &row.blocks {
                     match block {
                         BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
-                            visible_text = true;
                             out.push(Row::Assistant {
                                 seq: browser_seq(row.anchor_seq),
                                 text: text.clone(),
@@ -307,17 +488,9 @@ fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Ve
                         _ => {}
                     }
                 }
-                if !visible_text && metadata.is_some() {
-                    out.push(Row::Assistant {
-                        seq: browser_seq(row.anchor_seq),
-                        text: String::new(),
-                        streaming: row.status == "running",
-                        metadata,
-                    });
-                }
             }
-            BrowserTranscriptRow::Tool(row) => push_browser_tool(&mut out, &row.call, 0),
             BrowserTranscriptRow::Surface(row) => {
+                group.flush(&mut out, lang);
                 let seq = browser_seq(row.seq);
                 match row.kind.as_str() {
                     "user" | "steering" => out.push(Row::User {
@@ -328,13 +501,12 @@ fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Ve
                             .iter()
                             .take(4)
                             .map(|attachment| {
-                                let label = attachment
+                                attachment
                                     .name
                                     .clone()
                                     .or_else(|| attachment.path.clone())
                                     .or_else(|| attachment.url.clone())
-                                    .unwrap_or_else(|| attachment.kind.clone());
-                                format!("{} {}", label, compact_json(&attachment.raw))
+                                    .unwrap_or_else(|| attachment.kind.clone())
                             })
                             .collect(),
                     }),
@@ -350,14 +522,45 @@ fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Ve
                         seq,
                         text: t(lang, "message.retry.started", &[]),
                     }),
-                    _ => out.push(Row::Notice {
+                    "command" | "compaction" => out.push(Row::Notice {
                         seq,
                         text: surface_display_text(row),
                     }),
+                    _ => {}
                 }
             }
         }
     }
+    group.flush(&mut out, lang);
+    for fact in &snapshot.turn_facts {
+        if fact.end_time.is_none() {
+            continue;
+        }
+        let Some(label) = turn_process_label(fact, lang) else {
+            continue;
+        };
+        out.push(Row::TurnProcess {
+            seq: browser_seq(fact.end_seq.unwrap_or_default()),
+            turn: fact.turn,
+            label,
+            can_collapse: fact.message_count + fact.tool_call_count + fact.subagent_count > 0,
+        });
+    }
+    if snapshot.running {
+        let latest_open = snapshot
+            .turn_facts
+            .iter()
+            .rev()
+            .find(|fact| fact.end_time.is_none());
+        out.push(Row::Running {
+            seq: u64::MAX,
+            start_time_ms: latest_open
+                .and_then(|fact| fact.start_time)
+                .map(|time| time as i64),
+            language: lang.to_owned(),
+        });
+    }
+    out.sort_by_key(row_seq);
     out
 }
 
@@ -405,7 +608,10 @@ fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
         Row::Reasoning { text, .. } | Row::Notice { text, .. } | Row::Error { text, .. } => {
             clip_budget(text, field_budget);
         }
-        Row::Process { .. } | Row::TurnTail { .. } => {}
+        Row::Process { .. }
+        | Row::TurnTail { .. }
+        | Row::TurnProcess { .. }
+        | Row::Running { .. } => {}
     }
 }
 
@@ -428,99 +634,310 @@ pub fn browser_rows_within(
     rows
 }
 
-/// Render one row with the chat column geometry (16px gaps, 12px bubble padding).
+fn process_icon(activity: ProcessActivity) -> &'static str {
+    match activity {
+        ProcessActivity::Read | ProcessActivity::ReadImage | ProcessActivity::WebFetch => {
+            "browse-outline"
+        }
+        ProcessActivity::Search => "search-outline",
+        ProcessActivity::Write | ProcessActivity::Edit => "edit-outline",
+        ProcessActivity::Commands => "api-outline",
+        ProcessActivity::Code => "code-outline",
+        ProcessActivity::WebSearch => "globe-outline",
+        ProcessActivity::Subagents => "agent-preset-outline",
+        ProcessActivity::Plan => "plan-outline",
+        ProcessActivity::Questions => "question-outline",
+        ProcessActivity::Context => "context-injection-outline",
+        ProcessActivity::Tools => "sparkle",
+    }
+}
+
+fn running_duration_text(start_time_ms: Option<i64>, now_ms: i64) -> String {
+    let elapsed = start_time_ms.map_or(1000, |start| (now_ms - start).max(1000));
+    format_run_duration(elapsed, Locale::detect())
+        .into_iter()
+        .map(|part| part.text)
+        .collect()
+}
+
+/// Render one row using the oracle transcript geometry: 525px/82% user
+/// bubble, full-width markdown assistant prose, 24px process rows, footer
+/// dividers, locale-owned elapsed text, and no raw event payload dumps.
 pub fn render_row(row: &Row, cx: &App) -> gpui::AnyElement {
     let c = cx.theme().palette;
     match row {
         Row::User {
             text, attachments, ..
-        } => div()
-            .flex()
-            .justify_end()
-            .child(
-                div()
-                    .max_w(px(560.))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(px(dsh_ui_prelude::metrics::radius::XL))
-                    .bg(c.alias_card_fill)
-                    .text_color(c.alias_label_primary)
-                    .child(text.clone())
-                    .children(attachments.iter().map(|attachment| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(c.alias_label_secondary)
-                            .child(attachment.clone())
-                    })),
-            )
-            .into_any_element(),
-        Row::Assistant { text, metadata, .. } => div()
+        } => {
+            let mut stack = div()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(8.0))
+                .max_w(px(525.0));
+            if !attachments.is_empty() {
+                stack = stack.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .justify_end()
+                        .gap(px(8.0))
+                        .children(attachments.iter().map(|attachment| {
+                            div()
+                                .w(px(240.0))
+                                .min_h(px(64.0))
+                                .px(px(12.0))
+                                .py(px(8.0))
+                                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+                                .border(px(0.5))
+                                .border_color(c.alias_border_l2)
+                                .bg(c.specific_input_major)
+                                .text_size(px(14.0))
+                                .line_height(px(22.0))
+                                .text_color(c.alias_label_primary)
+                                .child(attachment.clone())
+                        })),
+                );
+            }
+            if !text.is_empty() {
+                stack = stack.child(
+                    div()
+                        .max_w_full()
+                        .px(px(16.0))
+                        .py(px(10.0))
+                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+                        .bg(c.specific_bubble)
+                        .text_color(c.alias_label_primary)
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .child(text.clone()),
+                );
+            }
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(6.0))
+                .child(stack)
+                .into_any_element()
+        }
+        Row::Assistant { text, .. } => div()
             .flex()
             .flex_col()
-            .gap(px(4.))
+            .gap(px(16.0))
+            .min_w_0()
             .text_color(c.alias_label_primary)
-            .child(text.clone())
-            .children(metadata.iter().map(|metadata| {
+            .text_size(px(14.0))
+            .line_height(px(24.0))
+            .child(markdown_document(text, None, cx))
+            .into_any_element(),
+        Row::Reasoning { text, .. } => {
+            let preview = text
+                .lines()
+                .next()
+                .unwrap_or("")
+                .chars()
+                .take(160)
+                .collect::<String>();
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(6.0))
+                .h(px(24.0))
+                .text_size(px(13.0))
+                .line_height(px(20.0))
+                .text_color(c.alias_label_secondary)
+                .child(icon("think-outline").size(14.0))
+                .child(t("en", "message.think", &[]))
+                .child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_color(c.alias_label_tertiary)
+                        .child(preview),
+                )
+                .into_any_element()
+        }
+        Row::Process {
+            title,
+            running,
+            activity,
+            ..
+        } => div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(6.0))
+            .h(px(24.0))
+            .text_size(px(14.0))
+            .line_height(px(24.0))
+            .text_color(if running.is_some() {
+                c.alias_label_deep_diving
+            } else {
+                c.alias_label_tertiary
+            })
+            .child(icon(process_icon(*activity)).size(14.0))
+            .child(
                 div()
-                    .text_size(px(11.))
-                    .text_color(c.alias_label_secondary)
-                    .child(metadata.clone())
-            }))
-            .into_any_element(),
-        Row::Reasoning { text, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
-            .child(text.clone())
-            .into_any_element(),
-        Row::Process { title, running, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
-            .child(running.clone().unwrap_or_else(|| title.clone()))
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(running.clone().unwrap_or_else(|| title.clone())),
+            )
             .into_any_element(),
         Row::Tool {
             name,
             phase,
             depth,
-            args_raw,
-            result_text,
             is_error,
-            metadata,
             ..
-        } => {
-            let mut lines = vec![format!("{} · {}", phase, name)];
-            if !args_raw.is_empty() {
-                lines.push(format!("args: {args_raw}"));
-            }
-            if !result_text.is_empty() {
-                lines.push(result_text.clone());
-            }
-            if let Some(metadata) = metadata {
-                lines.push(metadata.clone());
-            }
-            div()
-                .pl(px((*depth as f32) * 16.))
-                .text_size(px(13.))
-                .text_color(if *is_error {
-                    c.alias_state_warn_primary
-                } else {
-                    c.alias_label_secondary
-                })
-                .child(lines.join("\n"))
-                .into_any_element()
-        }
+        } => div()
+            .pl(px((*depth as f32) * 16.0 + 22.0))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(6.0))
+            .h(px(24.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(if *is_error {
+                c.alias_state_error_primary
+            } else {
+                c.alias_label_secondary
+            })
+            .child(icon(process_icon(activity(name))).size(14.0))
+            .child(format!("{phase} · {name}"))
+            .into_any_element(),
         Row::Notice { text, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
+            .py(px(2.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(c.alias_label_tertiary)
             .child(text.clone())
             .into_any_element(),
         Row::TurnTail { data, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
-            .child(format!("Turn {}", data.turn))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.0))
+            .h(px(28.0))
+            .ml(px(-6.0))
+            .text_color(c.alias_label_tertiary)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(28.0))
+                    .rounded(px(dsh_ui_prelude::metrics::radius::SM))
+                    .child(icon("copy-outline").size(16.0)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(28.0))
+                    .rounded(px(dsh_ui_prelude::metrics::radius::SM))
+                    .opacity(if data.branch_unavailable { 0.4 } else { 1.0 })
+                    .child(icon("branch-outline").size(16.0)),
+            )
             .into_any_element(),
+        Row::TurnProcess {
+            label,
+            can_collapse,
+            ..
+        } => {
+            let mut body = div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .w_full()
+                .min_w_0()
+                .h(px(33.0))
+                .pb(px(8.0))
+                .border_b(px(0.5))
+                .border_color(c.alias_border_l2)
+                .text_size(px(14.0))
+                .line_height(px(24.0))
+                .text_color(c.alias_label_tertiary)
+                .child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(label.clone()),
+                );
+            if *can_collapse {
+                body = body.child(
+                    div()
+                        .ml(px(4.0))
+                        .flex_none()
+                        .child(icon("chevron-down-outline").size(14.0)),
+                );
+            }
+            body.into_any_element()
+        }
+        Row::Running {
+            start_time_ms,
+            language,
+            ..
+        } => {
+            let now_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_millis() as i64)
+                .unwrap_or(0);
+            let duration = running_duration_text(*start_time_ms, now_ms);
+            let label = if start_time_ms.is_some() {
+                t(language, "chat.deepDivingFor", &[("duration", &duration)])
+            } else {
+                t(language, "chat.deepDiving", &[])
+            };
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .items_start()
+                .text_size(px(12.0))
+                .line_height(px(22.0))
+                .text_color(c.alias_label_deep_diving)
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(-4.0))
+                        .left_0()
+                        .right_0()
+                        .h(px(0.5))
+                        .bg(c.alias_border_l1),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(6.0))
+                        .mt(px(4.0))
+                        .h(px(28.0))
+                        .child(
+                            gpui::img("assets/ui-chat/running-whale@2x.png")
+                                .size(px(14.0))
+                                .flex_none(),
+                        )
+                        .child(div().min_w_0().child(label)),
+                )
+                .into_any_element()
+        }
         Row::Error { text, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_state_warn_primary)
+            .py(px(2.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(c.alias_state_error_primary)
             .child(text.clone())
             .into_any_element(),
     }
