@@ -114,6 +114,7 @@ use dsh_client_ui_conversation::units::u117c::{
     ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
     render_workspace_chip,
 };
+use dsh_client_ui_conversation::units::u121b::hub::decode_inbox_projection;
 use dsh_client_ui_conversation::units::u121c::{
     CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
 };
@@ -312,6 +313,12 @@ actions!(
         Quit
     ]
 );
+
+/// Empty detection trims like the oracle input machine, but the admitted draft
+/// remains the exact editor snapshot including edge whitespace.
+fn composer_submission_body(draft: &str) -> Option<String> {
+    (!draft.trim().is_empty()).then(|| draft.to_owned())
+}
 
 /// Read the busy-Enter preference the conversation settings expose under the
 /// canonical `ui-conversation` namespace. Queue stays the default because it is
@@ -2921,6 +2928,7 @@ struct HarnessShell {
     composer: Entity<ComposerInput>,
     composer_placeholder_mode: ComposerPlaceholderMode,
     composer_submitting: bool,
+    composer_submit_gate: Rc<Cell<bool>>,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
@@ -3236,12 +3244,22 @@ impl HarnessShell {
             cx.update_global::<Theme, _>(|theme, _| theme.set_system_appearance(system));
             cx.notify();
         });
-        let composer = cx.new(|cx| {
-            ComposerInput::new(
+        let composer_submit_gate = Rc::new(Cell::new(true));
+        let composer_submit_gate_input = composer_submit_gate.clone();
+        let composer = cx.new(move |cx| {
+            let mut input = ComposerInput::new(
                 Draft::new(""),
                 cx.t(ns::CONVERSATION, "placeholder.hero"),
                 cx,
-            )
+            );
+            // The oracle's editable gate is lock/machine-phase state, not draft
+            // emptiness: empty Enter reaches the input machine, whose own rules
+            // make it a no-op, and attachment-capable embeddings may submit an
+            // otherwise empty draft. This direct shell owns empty rejection in
+            // submit_composer and supplies the live machine-freeze gate here.
+            let submit_gate = composer_submit_gate_input.clone();
+            input.set_can_submit(move |_| submit_gate.get());
+            input
         });
         let composer_focus = composer.read(cx).focus_handle(cx);
         window.focus(&composer_focus);
@@ -3865,6 +3883,7 @@ impl HarnessShell {
         let plugin_manager_surface = cx.new(|cx| {
             plugin_manager::PluginManagerSurface::new(
                 host_bridge.clone(),
+                host_events.clone(),
                 locale,
                 f32::from(window.viewport_size().width),
                 window,
@@ -4135,6 +4154,7 @@ impl HarnessShell {
             composer,
             composer_placeholder_mode: ComposerPlaceholderMode::Hero,
             composer_submitting: false,
+            composer_submit_gate,
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
@@ -4525,7 +4545,10 @@ impl HarnessShell {
         {
             return;
         }
-        self.settings_values.insert(ns, value);
+        self.settings_values.insert(ns, value.clone());
+        self.plugin_manager_surface.update(cx, |surface, cx| {
+            surface.accept_settings_namespace(&value, cx);
+        });
         self.sync_welcome_settings_revision();
         self.project_permission_picker(cx);
         self.sync_chat_preference_rows(cx);
@@ -4768,6 +4791,25 @@ impl HarnessShell {
                 if name.starts_with("plugin-manager/") {
                     self.plugin_manager_surface.update(cx, |surface, cx| {
                         surface.host_event(name, &args, cx);
+                    });
+                } else if name == "web/providers-changed" {
+                    self.plugin_manager_surface.update(cx, |surface, cx| {
+                        surface.web_providers_changed(cx);
+                    });
+                } else if name == "credentials/reference-updated" {
+                    let reference = args
+                        .as_array()
+                        .and_then(|args| args.first())
+                        .and_then(Value::as_str)
+                        .or_else(|| args.as_str())
+                        .unwrap_or("")
+                        .to_owned();
+                    self.plugin_manager_surface.update(cx, |surface, cx| {
+                        surface.web_credential_changed(&reference, cx);
+                    });
+                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+                    self.plugin_manager_surface.update(cx, |surface, cx| {
+                        surface.subagent_catalog_changed(cx);
                     });
                 }
             }
@@ -5058,7 +5100,16 @@ impl HarnessShell {
             }
             self.settings_served = served;
         }
+        let plugin_manager_namespaces: Vec<Value> = namespaces_retained.values().cloned().collect();
+        let plugin_manager_writable = self.settings_writable;
         self.settings_values = namespaces_retained;
+        self.plugin_manager_surface.update(cx, |surface, cx| {
+            surface.apply_settings_directory(
+                &plugin_manager_namespaces,
+                plugin_manager_writable,
+                cx,
+            );
+        });
         self.sync_welcome_settings_revision();
         self.project_permission_picker(cx);
         if let Some(preference) = self.setting("locale", "preference").and_then(Value::as_str) {
@@ -9043,16 +9094,64 @@ impl HarnessShell {
             return;
         }
         let draft_text = self.composer.read(cx).draft().text().to_owned();
-        let body = draft_text.trim().to_owned();
-        if body.is_empty() {
-            return;
-        }
-        let (running, subagent) = match self.runtime.read(cx).session.as_ref() {
+        let (running, subagent, session, queued) = match self.runtime.read(cx).session.as_ref() {
             Some(session) => {
                 let snapshot = session.snapshot();
-                (snapshot.running, snapshot.subagent)
+                let queued = session
+                    .projections
+                    .get("inbox")
+                    .map(|inbox| decode_inbox_projection(&inbox).next_turn)
+                    .unwrap_or_default();
+                (
+                    snapshot.running,
+                    snapshot.subagent,
+                    Some(session.clone()),
+                    queued,
+                )
             }
-            None => (false, None),
+            None => (false, None, None, Vec::new()),
+        };
+        let steering_available = composer_steering_available(subagent.as_ref());
+        // Empty-draft accelerated Enter is a queue gesture before it is a
+        // submission gesture. The oracle draws it only from authoritative
+        // next-turn rows; pending next-step steering rows are not flushable.
+        if accelerated
+            && draft_text.trim().is_empty()
+            && running
+            && steering_available
+            && !queued.is_empty()
+        {
+            let Some(session) = session else { return };
+            let runtime_entity = self.runtime.clone();
+            let steer_failed_text = cx.t(ns::CONVERSATION, "queue.steerFailed").to_string();
+            cx.spawn(async move |_, cx| {
+                for item in queued {
+                    match session
+                        .update_queue(api::MessageId::from(item.id), api::QueueAction::Steer)
+                        .await
+                    {
+                        Ok(_) => continue,
+                        Err(error)
+                            if error.code == "session/steer-unavailable"
+                                || error.code == "session/queue-item-not-found" =>
+                        {
+                            return;
+                        }
+                        Err(_) => {
+                            let _ = runtime_entity.update(cx, |runtime, cx| {
+                                runtime.error = Some(steer_failed_text.clone());
+                                cx.notify();
+                            });
+                            return;
+                        }
+                    }
+                }
+            })
+            .detach();
+            return;
+        }
+        let Some(body) = composer_submission_body(&draft_text) else {
+            return;
         };
         let preferred = busy_enter_preference(self.setting("ui-conversation", "busyEnter"));
         let gesture = if accelerated {
@@ -9060,12 +9159,7 @@ impl HarnessShell {
         } else {
             ComposerSubmitGesture::Enter
         };
-        let input_mode = resolve_submit_mode(
-            preferred,
-            running,
-            gesture,
-            composer_steering_available(subagent.as_ref()),
-        );
+        let input_mode = resolve_submit_mode(preferred, running, gesture, steering_available);
         let prompt_mode = composer_prompt_mode(input_mode);
         let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
         let on_accept: api::session::AcceptCallback = Arc::new(move || {
@@ -9079,6 +9173,7 @@ impl HarnessShell {
             return;
         };
         self.composer_submitting = true;
+        self.composer_submit_gate.set(false);
         cx.notify();
         let runtime_entity = self.runtime.clone();
         let composer = self.composer.clone();
@@ -9133,6 +9228,7 @@ impl HarnessShell {
             }
             let _ = this.update(cx, |this, cx| {
                 this.composer_submitting = false;
+                this.composer_submit_gate.set(true);
                 if admitted && this.composer.read(cx).draft().text() == draft_text {
                     this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
                     composer.update(cx, |input, cx| {
@@ -15651,6 +15747,15 @@ mod permission_settings_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn composer_submission_body_preserves_exact_nonempty_draft_text() {
+        assert_eq!(composer_submission_body("  \n\t"), None);
+        assert_eq!(
+            composer_submission_body("  hello  \n"),
+            Some("  hello  \n".to_owned())
+        );
+    }
 
     #[gpui::test]
     async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
