@@ -88,9 +88,9 @@ use dsh_client_ui_chat::units::u115a::stats_pills::{
     session_stats_projection, token_usage_projection, usage_pill_model,
 };
 use dsh_client_ui_chat::units::u115a::transcript::{
-    CompactionRowBinding, Row, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
-    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
-    scale_turn_tail_rows_for_browser,
+    CompactionRowBinding, Row, SystemPromptInteraction, TurnTailInteraction,
+    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
 };
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
@@ -438,6 +438,56 @@ enum ComposerPlaceholderMode {
     #[default]
     Hero,
     Session,
+}
+
+/// Oracle Conversation shell phase. `Hero` is the only state that may show
+/// home copy; `Settling` keeps the existing-session composer mounted but
+/// invisible while history replay makes blankness unknowable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ConversationShellPhase {
+    Hero,
+    Settling,
+    Active,
+}
+
+/// Port of `conversationPhase` plus the hero/settling decision in the
+/// TypeScript `ConversationMainPanel`. Catalog blank evidence stands in for
+/// the blank state the oracle's lazily materialized Session object already
+/// carries before its open round-trip settles.
+#[allow(clippy::too_many_arguments)]
+fn conversation_shell_phase(
+    session_present: bool,
+    live_session_blank: Option<bool>,
+    live_awaiting_first_turn: Option<bool>,
+    live_prompt_attempted: Option<bool>,
+    live_running: bool,
+    live_open_state: Option<api::OpenState>,
+    binding_pending: bool,
+    selected_session_blank: Option<bool>,
+    conversation_active: bool,
+) -> ConversationShellPhase {
+    if !session_present {
+        return ConversationShellPhase::Hero;
+    }
+    let blank = live_session_blank.or(selected_session_blank);
+    let nonblank_active = blank == Some(false) && live_awaiting_first_turn != Some(true);
+    let active = conversation_active || live_running || nonblank_active;
+    let shell_blank = !active && live_prompt_attempted != Some(true);
+    if !shell_blank {
+        return ConversationShellPhase::Active;
+    }
+    // A reference starts opening as soon as it is retained. Before the native
+    // binding is installed there is no live open state, which is the same
+    // replay-settling window rather than evidence of a blank home session.
+    let loading = binding_pending || live_open_state == Some(api::OpenState::Loading);
+    if loading && selected_session_blank != Some(true) {
+        return ConversationShellPhase::Settling;
+    }
+    if live_open_state == Some(api::OpenState::Open) || selected_session_blank == Some(true) {
+        ConversationShellPhase::Hero
+    } else {
+        ConversationShellPhase::Active
+    }
 }
 
 fn composer_placeholder_mode(
@@ -2991,6 +3041,7 @@ struct HarnessShell {
     transcript_limits: ResidencyLimits,
     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+    system_prompt_open_rows: RefCell<BTreeSet<String>>,
     sidebar_scroll: ScrollHandle,
     _central_effects: CentralWorkflowEffects,
     central_engine: CentralConversationEngine,
@@ -4241,6 +4292,7 @@ impl HarnessShell {
             transcript_limits: ResidencyLimits::default(),
             compaction_interactions: RefCell::new(BTreeMap::new()),
             compaction_cancellations: RefCell::new(BTreeMap::new()),
+            system_prompt_open_rows: RefCell::new(BTreeSet::new()),
             sidebar_scroll: ScrollHandle::new(),
             _central_effects: central_effects,
             central_engine,
@@ -10591,18 +10643,12 @@ impl HarnessShell {
                 )
                 .child(self.account_ui.read(cx).render_notices())
                 .child(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .gap(px(4.0))
-                        .child(
-                            div().flex().flex_1().min_w_0().child(
-                                self.account_ui
-                                    .update(cx, |ui, cx| ui.render_menu(window, cx)),
-                            ),
-                        )
-                        .child(self.settings_trigger(true, cx)),
+                    div().flex().flex_none().items_center().gap(px(4.0)).child(
+                        div().flex().flex_1().min_w_0().child(
+                            self.account_ui
+                                .update(cx, |ui, cx| ui.render_menu(window, cx)),
+                        ),
+                    ),
                 )
         } else {
             div()
@@ -10629,7 +10675,6 @@ impl HarnessShell {
                     self.account_ui
                         .update(cx, |ui, cx| ui.render_menu(window, cx)),
                 )
-                .child(self.settings_trigger(false, cx))
         };
         root.child(content)
     }
@@ -14110,6 +14155,8 @@ impl HarnessShell {
             session_connected,
             session_present,
             live_session_blank,
+            live_awaiting_first_turn,
+            live_prompt_attempted,
             live_open_state,
             selected_session_blank,
         ) = {
@@ -14135,13 +14182,31 @@ impl HarnessShell {
                 runtime_state
                     .session
                     .as_ref()
+                    .map(|session| session.snapshot().awaiting_first_turn),
+                runtime_state
+                    .session
+                    .as_ref()
+                    .map(|session| session.snapshot().prompt_attempted),
+                runtime_state
+                    .session
+                    .as_ref()
                     .map(|session| session.snapshot().open_state),
                 runtime_state.active_session_blank,
             )
         };
         let workflow_nodes = self.central_engine.view_nodes("chat");
-        let blank =
-            snapshot.rows.is_empty() && workflow_nodes.is_empty() && runtime_error.is_none();
+        let shell_phase = conversation_shell_phase(
+            session_present,
+            live_session_blank,
+            live_awaiting_first_turn,
+            live_prompt_attempted,
+            session_running,
+            live_open_state,
+            live_open_state.is_none() && runtime_error.is_none(),
+            selected_session_blank,
+            !snapshot.rows.is_empty() || !workflow_nodes.is_empty(),
+        );
+        let blank = shell_phase == ConversationShellPhase::Hero;
         let desired_placeholder_mode = composer_placeholder_mode(
             session_present,
             live_session_blank,
@@ -14385,6 +14450,17 @@ impl HarnessShell {
             base_rows.extend(terminal_rows);
             base_rows.sort_by_key(Row::seq);
             let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+            if live_open_state == Some(api::OpenState::Loading)
+                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+            {
+                transcript_rows.insert(
+                    0,
+                    Row::Notice {
+                        seq: 0,
+                        text: chat_t(chat_locale, "chat.loadingHistory"),
+                    },
+                );
+            }
             if session_running || running_turn_start_ms.is_some() {
                 transcript_rows.push(Row::RunningStatus {
                     start_time_ms: running_turn_start_ms,
@@ -14514,6 +14590,10 @@ impl HarnessShell {
             let usage_open_turns = self.usage_open_turns.clone();
             let copied_turn = self.copied_turn.map(|(turn, _)| turn);
             let shell_entity = cx.entity();
+            let transcript_session_key = compaction_session
+                .as_ref()
+                .map(|session| session.as_str().to_owned())
+                .unwrap_or_else(|| "offline".to_owned());
             let now_ms = chrono::Utc::now().timestamp_millis();
             let latest_tail_turn = transcript_rows
                 .iter()
@@ -14524,7 +14604,37 @@ impl HarnessShell {
                 .max();
             let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
                 let turn_tail_interaction;
+                let system_prompt_interaction;
                 let row = if index < chat_row_count {
+                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+                        let key = format!("{transcript_session_key}:{seq}");
+                        let open = shell_entity
+                            .read(cx)
+                            .system_prompt_open_rows
+                            .borrow()
+                            .contains(&key);
+                        let entity = shell_entity.clone();
+                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+                            let _ = entity.update(cx, |this, cx| {
+                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+                                if !rows.insert(key.clone()) {
+                                    rows.remove(&key);
+                                }
+                                while rows.len() > 128 {
+                                    let Some(oldest) = rows.iter().next().cloned() else {
+                                        break;
+                                    };
+                                    rows.remove(&oldest);
+                                }
+                                drop(rows);
+                                cx.notify();
+                            });
+                        })
+                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+                    } else {
+                        system_prompt_interaction = None;
+                    }
                     if let Row::TurnTail {
                         data,
                         has_later_chat_node,
@@ -14624,6 +14734,7 @@ impl HarnessShell {
                         &transcript_rows[index],
                         compaction_bindings[index].as_ref(),
                         turn_tail_interaction.as_ref(),
+                        system_prompt_interaction.as_ref(),
                         cx,
                     )
                 } else if index - chat_row_count < workflow_row_count {
@@ -14665,7 +14776,13 @@ impl HarnessShell {
                     transcript_list,
                     cx,
                 ))
-                .child(div().child(self.composer(false, column, &snapshot, window, cx)))
+                .child(
+                    div()
+                        .when(shell_phase == ConversationShellPhase::Settling, |seat| {
+                            seat.invisible()
+                        })
+                        .child(self.composer(false, column, &snapshot, window, cx)),
+                )
                 .into_any_element()
         };
         div()
@@ -16436,6 +16553,86 @@ mod tests {
         }
     }
 
+    struct ReplayEventStream {
+        publish: api::remote::JournalListener,
+        entry: api::SessionWireEvent,
+        disposed: Arc<AtomicU64>,
+    }
+
+    #[async_trait]
+    impl api::SessionEventStream for ReplayEventStream {
+        async fn open(&self, _options: api::remote::SessionPageOptions) -> api::RemoteResult<()> {
+            (self.publish)(api::remote::SessionJournalChange::Replace {
+                entries: vec![api::SessionEventLikeEntry::Event(self.entry.clone())],
+                has_more: false,
+                projections: None,
+                assistant_stream: None,
+            });
+            Ok(())
+        }
+
+        async fn prepend(
+            &self,
+            _options: api::remote::SessionPrependOptions,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        fn buffer_older(
+            &self,
+            _entries: Vec<api::SessionEventLikeEntry>,
+            _first_seq: i64,
+            _has_more: bool,
+        ) {
+        }
+
+        fn restart(&self) {}
+
+        async fn dispose(&self) {
+            self.disposed.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    struct ReplayEventStreams {
+        entry: api::SessionWireEvent,
+        disposed: Arc<AtomicU64>,
+    }
+
+    impl api::SessionEventStreamFactory for ReplayEventStreams {
+        fn create(
+            &self,
+            _address: api::SessionAddress,
+            publish: api::remote::JournalListener,
+            _failed: api::remote::StreamFailureListener,
+        ) -> Arc<dyn api::SessionEventStream> {
+            Arc::new(ReplayEventStream {
+                publish,
+                entry: self.entry.clone(),
+                disposed: Arc::clone(&self.disposed),
+            })
+        }
+    }
+
+    fn replay_wire_event() -> api::SessionWireEvent {
+        api::SessionWireEvent {
+            event_type: "user/message".to_owned(),
+            seq: 10,
+            time: 1000,
+            data: json!({
+                "turn": 1,
+                "step": 1,
+                "message": {
+                    "role": "user",
+                    "content": [{"type":"text","text":"restored user prompt"}],
+                    "id": "user-1"
+                }
+            }),
+            ignorable: None,
+            source_event_seqs: None,
+            surface_op: Some(json!("append")),
+        }
+    }
+
     #[tokio::test]
     async fn composer_prompt_admission_sends_registered_echo_identity_and_text() {
         let namespace = Arc::new(RecordingSessionNamespace::default());
@@ -16521,6 +16718,204 @@ mod tests {
         assert_eq!(retained.retained_by.get("recentViews"), Some(&1));
         assert!(retained.retained_facets.is_empty());
         drop(recent);
+    }
+
+    #[tokio::test]
+    async fn recent_view_retention_keeps_replayed_history_available_for_reselection() {
+        let disposed = Arc::new(AtomicU64::new(0));
+        let sessions = ClientSessions::new(api::SessionRemotes {
+            session: Arc::new(RecordingSessionNamespace::default()),
+            subagents: Arc::new(UnusedSubagents),
+            commands: Arc::new(UnusedCommands),
+            event_streams: Arc::new(ReplayEventStreams {
+                entry: replay_wire_event(),
+                disposed: Arc::clone(&disposed),
+            }),
+        });
+        let session_id = api::SessionId::new("session-a");
+        sessions.handle_session_added(api::SessionSummary {
+            agent_available: true,
+            format_status: None,
+            session_id: session_id.clone(),
+            updated_at: 1,
+            running: false,
+            blank: false,
+            parent_session_id: None,
+            origin: None,
+            cwd: Some("/workspace-a".to_owned()),
+            projections: None,
+        });
+        let main = sessions
+            .retain(
+                SessionTarget::Session(session_id.clone()),
+                "mainView",
+                vec!["conversation".to_owned()],
+                Some(true),
+                None,
+            )
+            .expect("main reference is retained");
+        let binding = main.ready().await.expect("history replay opens");
+        assert_eq!(binding.event_source.snapshot().entries.len(), 1);
+        let recent = retain_recent_session_view(&sessions, None, &session_id)
+            .expect("nonblank Session receives a recent-view reference");
+
+        main.release();
+        tokio::time::sleep(Duration::from_millis(20)).await;
+
+        assert_eq!(
+            binding.event_source.snapshot().entries.len(),
+            1,
+            "recentViews must preserve the replayed window for reselection"
+        );
+        assert_eq!(disposed.load(Ordering::SeqCst), 0);
+
+        drop(recent);
+        for _ in 0..20 {
+            if disposed.load(Ordering::SeqCst) != 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(disposed.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn live_wire_system_message_follows_native_transcript_assembler_path_as_typed_prompt() {
+        let wire = api::SessionWireEvent {
+            event_type: "system/message".to_owned(),
+            seq: 10,
+            time: 1000,
+            data: json!({
+                "turn": 1,
+                "step": 1,
+                "message": {
+                    "role": "system",
+                    "content": [
+                        {"type":"text","text":" first system "},
+                        {"type":"text","text":"second paragraph"}
+                    ],
+                    "source": {"provider":"nvidia-nim","model":"nemotron"},
+                    "id": "system-1"
+                }
+            }),
+            ignorable: None,
+            source_event_seqs: None,
+            surface_op: Some(json!("append")),
+        };
+        let entries = vec![api::SessionEventLikeEntry::Event(wire)];
+        let mut assembler = BrowserTranscriptAssembler::new();
+        assembler.replace(entries.iter().map(runtime_event));
+        let snapshot = assembler.snapshot();
+
+        assert!(
+            snapshot.rows.iter().any(|row| matches!(
+                row,
+                BrowserTranscriptRow::Surface(row)
+                    if row.kind == "system-prompt" && !row.unknown_append_surface
+            )),
+            "native runtime wire conversion must type the exact append system/message shape: {:?}",
+            snapshot.rows
+        );
+        assert!(
+            !snapshot.rows.iter().any(|row| matches!(
+                row,
+                BrowserTranscriptRow::Surface(row)
+                    if row.kind == "system/message" || row.unknown_append_surface
+            )),
+            "system/message must never reach the unknown surface fallback: {:?}",
+            snapshot.rows
+        );
+    }
+}
+
+#[cfg(test)]
+mod conversation_shell_phase_tests {
+    use super::*;
+
+    #[test]
+    fn completed_session_reselection_is_active_before_replay_rows_arrive() {
+        assert_eq!(
+            conversation_shell_phase(
+                true,
+                None,
+                None,
+                None,
+                false,
+                None,
+                true,
+                Some(false),
+                false
+            ),
+            ConversationShellPhase::Active
+        );
+    }
+
+    #[test]
+    fn loading_session_with_unknown_blankness_is_settling_not_hero() {
+        assert_eq!(
+            conversation_shell_phase(
+                true,
+                Some(true),
+                None,
+                None,
+                false,
+                Some(api::OpenState::Loading),
+                false,
+                None,
+                false,
+            ),
+            ConversationShellPhase::Settling
+        );
+        assert_eq!(
+            conversation_shell_phase(true, None, None, None, false, None, true, None, false),
+            ConversationShellPhase::Settling
+        );
+    }
+
+    #[test]
+    fn genuinely_blank_session_and_absent_session_are_the_only_hero_states() {
+        assert_eq!(
+            conversation_shell_phase(
+                true,
+                Some(true),
+                None,
+                None,
+                false,
+                Some(api::OpenState::Open),
+                false,
+                Some(true),
+                false,
+            ),
+            ConversationShellPhase::Hero
+        );
+        assert_eq!(
+            conversation_shell_phase(false, None, None, None, false, None, false, None, false),
+            ConversationShellPhase::Hero
+        );
+    }
+
+    #[test]
+    fn restored_rows_prompt_attempt_and_running_state_preclude_hero() {
+        for (prompt_attempted, running, rows) in [
+            (true, false, false),
+            (false, true, false),
+            (false, false, true),
+        ] {
+            assert_eq!(
+                conversation_shell_phase(
+                    true,
+                    Some(true),
+                    None,
+                    Some(prompt_attempted),
+                    running,
+                    Some(api::OpenState::Open),
+                    false,
+                    Some(true),
+                    rows,
+                ),
+                ConversationShellPhase::Active
+            );
+        }
     }
 }
 

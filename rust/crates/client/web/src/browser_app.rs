@@ -14,8 +14,8 @@ use crate::browser_settings::{
 };
 use dsh_client_ui_core::chat::browser_transcript::{
     BrowserAssistantRow, BrowserChatRow, BrowserToolPhase, BrowserToolRow, BrowserTranscriptBudget,
-    BrowserTranscriptProjection, BrowserTurnUsage, browser_running_status_label,
-    browser_turn_status_content, project_browser_transcript,
+    BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnUsage,
+    browser_running_status_label, browser_turn_status_content, project_browser_transcript,
 };
 use dsh_client_ui_core::chat::format::{
     format_cache_hit_percent, format_exact_tokens, format_tokens,
@@ -31,12 +31,26 @@ use dsh_client_ui_core::conversation::{
     SessionFollowFrame, SessionWireEvent, TranscriptProjection, TranscriptRow,
     TranscriptRowContent, TranscriptRowKind,
 };
+use dsh_client_ui_core::interaction::{
+    ASK_CANCELLED_MESSAGE, ASK_TIMED_OUT_MESSAGE, ApprovalDecision, ApprovalKeyboardEffect,
+    ApprovalKeyboardEvent, MAX_PENDING_INTERACTIONS, PlanReview, QuestionCountdownAction,
+    QuestionDraftAnswer, QuestionItem, UserQuestionProjectionView, UserQuestionState,
+    approval_keyboard_effect, choose_option, edit_custom, fold_user_question_events_with_baseline,
+    initial_question_drafts, localized_text, markdown_plain_text, parse_approval_request,
+    parse_question_items, parse_remote_event_downlink, parse_user_questions_view, plan_review_of,
+    question_answer_value, question_attach_deadline, question_countdown_action,
+    question_custom_enter_continues, question_engage_countdown, question_hold_focus_countdown,
+    question_release_focus_countdown, question_reply_pairs, question_reply_values,
+    remote_event_rejection_args, remote_event_result_args, skip_draft,
+};
 use dsh_client_ui_core::layout::{RightbarPresentation, ShellLayout, ShellPlatform};
 use dsh_client_ui_core::locale::{BrowserChromeCopy, Locale, MessageCatalog};
 use dsh_client_ui_core::theme::ThemePreference;
 use dsh_client_ui_core::theme::settings::{
     FontRole, ThemeSettings, is_font_size, normalize_font_family,
 };
+use dsh_client_ui_leptos::markdown::Markdown;
+use dsh_client_ui_leptos::platform::CompositionGuard;
 use dsh_client_ui_leptos::shell::AppFrame as OracleAppFrame;
 use futures::channel::mpsc;
 use gloo_net::http::Request;
@@ -114,6 +128,28 @@ fn copy_icon(size: u32) -> impl IntoView {
 }
 fn close_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.5 3.5L12.5 12.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.5 3.5L3.5 12.5" stroke="currentColor"></path></svg> }
+}
+
+fn shield_icon(size: u32) -> impl IntoView {
+    view! {
+        <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path vector-effect="non-scaling-stroke" d="M6.80132 2.14853C7.70663 1.80917 8.70422 1.80919 9.60952 2.14859L14.1296 3.84317V7.11961C14.1296 11.6089 10.7615 13.5975 8.20543 14.5779C5.64931 13.5975 2.28052 11.6089 2.28052 7.11961V3.84317L6.80132 2.14853Z" stroke="currentColor" stroke-linejoin="round"></path>
+        </svg>
+    }
+}
+
+fn question_icon(size: u32) -> impl IntoView {
+    view! {
+        <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path vector-effect="non-scaling-stroke" d="M8 14.5C11.5899 14.5 14.5 11.5899 14.5 8C14.5 4.41015 11.5899 1.5 8 1.5C4.41015 1.5 1.5 4.41015 1.5 8C1.5 11.5899 4.41015 14.5 8 14.5Z" stroke="currentColor"></path>
+            <path vector-effect="non-scaling-stroke" d="M5.75 6.69646C5.75 6.29865 5.88196 5.90976 6.12919 5.57899C6.37643 5.24821 6.72783 4.99041 7.13896 4.83817C7.5501 4.68593 8.0025 4.6461 8.43895 4.72371C8.87541 4.80132 9.27632 4.99289 9.59099 5.27419C9.90566 5.55549 10.12 5.91388 10.2068 6.30406C10.2936 6.69423 10.249 7.09866 10.0787 7.4662C9.90843 7.83373 9.62004 8.14787 9.25003 8.36889C9.19476 8.4019 9.13803 8.43262 9.08004 8.46099C8.52566 8.73217 8 9.20817 8 9.82532" stroke="currentColor"></path>
+            <path vector-effect="non-scaling-stroke" d="M8 10.7416V11.7416" stroke="currentColor"></path>
+        </svg>
+    }
+}
+
+fn list_icon(size: u32) -> impl IntoView {
+    flat_list_icon(size)
 }
 fn chevron_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6" stroke="currentColor"></path></svg> }
@@ -534,6 +570,86 @@ struct BrowserResizeObservation {
 
 type BrowserResizeSlot = StoredValue<Vec<BrowserResizeObservation>, LocalStorage>;
 
+#[derive(Clone, Debug, PartialEq)]
+struct BrowserApprovalInteraction {
+    event_id: String,
+    agent_id: String,
+    key: String,
+    tool_name: String,
+    call_id: Option<String>,
+    reason: Option<String>,
+    display_reason: Option<Value>,
+    answered: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct BrowserQuestionInteraction {
+    event_id: String,
+    agent_id: String,
+    key: String,
+    questions: Vec<QuestionItem>,
+    call_id: Option<String>,
+    timed: bool,
+    hidden: bool,
+    minimized: bool,
+    busy: Option<&'static str>,
+    feedback: Option<String>,
+    index: usize,
+    drafts: Vec<QuestionDraftAnswer>,
+    deadline_ms: Option<i64>,
+    remaining_ms: Option<i64>,
+    focused: bool,
+    engaged: bool,
+    held: bool,
+    continued: bool,
+    settled: bool,
+    waterfall: bool,
+    projection_state: UserQuestionState,
+}
+
+impl BrowserQuestionInteraction {
+    fn is_plan_review(&self) -> bool {
+        plan_review_of(&self.questions).is_some()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum BrowserPendingInteraction {
+    Approval(BrowserApprovalInteraction),
+    Question(BrowserQuestionInteraction),
+}
+
+impl BrowserPendingInteraction {
+    fn event_id(&self) -> &str {
+        match self {
+            Self::Approval(row) => &row.event_id,
+            Self::Question(row) => &row.event_id,
+        }
+    }
+
+    fn agent_id(&self) -> &str {
+        match self {
+            Self::Approval(row) => &row.agent_id,
+            Self::Question(row) => &row.agent_id,
+        }
+    }
+
+    fn precedence(&self) -> u8 {
+        match self {
+            Self::Approval(_) => 0,
+            Self::Question(row) if row.is_plan_review() => 2,
+            Self::Question(_) => 1,
+        }
+    }
+
+    fn visible(&self) -> bool {
+        match self {
+            Self::Approval(_) => true,
+            Self::Question(row) => !row.hidden,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum BrowserSettingsConnection {
     #[default]
@@ -556,6 +672,11 @@ struct ShellState {
     transcript_rows: RwSignal<Vec<TranscriptRow>>,
     browser_transcript: RwSignal<BrowserTranscriptProjection>,
     transcript_events: RwSignal<Vec<SessionWireEvent>>,
+    user_questions_baseline: RwSignal<UserQuestionProjectionView>,
+    user_questions: RwSignal<UserQuestionProjectionView>,
+    pending_interactions: RwSignal<Vec<BrowserPendingInteraction>>,
+    remote_event_client_id: RwSignal<Option<String>>,
+    remote_event_generation: RwSignal<u64>,
     clock_ms: RwSignal<i64>,
     search_expanded: RwSignal<bool>,
     search_query: RwSignal<String>,
@@ -606,18 +727,27 @@ struct ShellState {
     layout: RwSignal<ShellLayout>,
 }
 
+fn question_copy(locale: Locale, key: &str) -> String {
+    dsh_client_ui_core::locale::MessageCatalog::new(locale)
+        .text("question", key)
+        .to_owned()
+}
+
 fn copy_value(locale: &str, key: &str) -> String {
     static COPY: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
     let copy = COPY.get_or_init(|| serde_json::from_str(COPY_JSON).unwrap_or_else(|_| json!({})));
     let Some((namespace, item)) = key.split_once(':') else {
         return key.to_owned();
     };
-    copy.get(namespace)
+    if let Some(text) = copy
+        .get(namespace)
         .and_then(|entries| entries.get(item))
         .and_then(|translations| translations.get(locale).or_else(|| translations.get("en")))
         .and_then(Value::as_str)
-        .unwrap_or(key)
-        .to_owned()
+    {
+        return text.to_owned();
+    }
+    MessageCatalog::new(locale_value(locale)).text(namespace, item)
 }
 
 fn supported_locale(tag: &str) -> Option<String> {
@@ -1632,6 +1762,14 @@ fn capture_snapshot_chrome_projection(state: ShellState, frame: &SessionFollowFr
             .unwrap_or(i64::MIN);
         state.session_model_baseline.set(Some((as_of, selection)));
     }
+    if values.is_object() {
+        state.user_questions_baseline.set(
+            values
+                .get("userQuestions")
+                .and_then(parse_user_questions_view)
+                .unwrap_or_default(),
+        );
+    }
 }
 
 fn parse_presets(value: &Value) -> Vec<PresetRow> {
@@ -1840,6 +1978,16 @@ fn refresh_browser_transcript_projection(state: ShellState) {
     state
         .browser_transcript
         .set(project_wire_transcript(&events));
+    let question_events = events
+        .iter()
+        .map(|event| (event.event_type.clone(), event.data.clone()))
+        .collect::<Vec<_>>();
+    let questions = fold_user_question_events_with_baseline(
+        &state.user_questions_baseline.get_untracked(),
+        &question_events,
+    );
+    state.user_questions.set(questions);
+    reconcile_user_questions(state);
 }
 
 fn cache_follow_events(state: ShellState, frame: &SessionFollowFrame) {
@@ -1894,6 +2042,12 @@ fn clear_session_transcript(state: ShellState) {
     state.transcript_rows.set(Vec::new());
     state.transcript_events.set(Vec::new());
     state
+        .user_questions_baseline
+        .set(UserQuestionProjectionView::default());
+    state
+        .user_questions
+        .set(UserQuestionProjectionView::default());
+    state
         .browser_transcript
         .set(BrowserTranscriptProjection::default());
 }
@@ -1932,6 +2086,586 @@ fn apply_session_follow_value(
 thread_local! {
     static SESSION_FOLLOW_MUX: std::cell::RefCell<Option<BrowserWebSocketMux>> =
         const { std::cell::RefCell::new(None) };
+    static REMOTE_EVENT_MUX: std::cell::RefCell<Option<BrowserWebSocketMux>> =
+        const { std::cell::RefCell::new(None) };
+    static COMPOSITION_GUARD: CompositionGuard =
+        CompositionGuard::new().expect("composition observer");
+}
+
+fn upsert_pending_interaction(state: ShellState, interaction: BrowserPendingInteraction) {
+    state.pending_interactions.update(|rows| {
+        rows.retain(|row| row.event_id() != interaction.event_id());
+        rows.push(interaction);
+        while rows.len() > MAX_PENDING_INTERACTIONS {
+            rows.remove(0);
+        }
+    });
+}
+
+fn remove_pending_interaction(state: ShellState, event_id: &str) {
+    state
+        .pending_interactions
+        .update(|rows| rows.retain(|row| row.event_id() != event_id));
+}
+
+fn clear_pending_interactions(state: ShellState) {
+    state.pending_interactions.set(Vec::new());
+}
+
+fn interaction_key(prefix: &str, agent_id: &str, call_id: Option<&str>, event_id: &str) -> String {
+    match call_id {
+        Some(call_id) => format!("{prefix}:{agent_id}:{call_id}"),
+        None => format!("{prefix}:{agent_id}:event:{event_id}"),
+    }
+}
+
+fn reconcile_user_questions(state: ShellState) {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    let view = state.user_questions.get_untracked();
+    for row in &view.active {
+        let key = interaction_key("question", &session_id, Some(&row.call_id), "projection");
+        let exists = state
+            .pending_interactions
+            .get_untracked()
+            .iter()
+            .any(|interaction| matches!(interaction, BrowserPendingInteraction::Question(question) if question.key == key));
+        if !exists {
+            upsert_pending_interaction(
+                state,
+                BrowserPendingInteraction::Question(BrowserQuestionInteraction {
+                    event_id: format!("question-projection:{session_id}:{}", row.call_id),
+                    agent_id: session_id.clone(),
+                    key,
+                    questions: row.questions.clone(),
+                    call_id: Some(row.call_id.clone()),
+                    timed: true,
+                    hidden: false,
+                    minimized: false,
+                    busy: None,
+                    feedback: None,
+                    index: 0,
+                    drafts: initial_question_drafts(&row.questions),
+                    deadline_ms: None,
+                    remaining_ms: None,
+                    focused: false,
+                    engaged: false,
+                    held: false,
+                    continued: row.state == UserQuestionState::Continued,
+                    settled: false,
+                    waterfall: false,
+                    projection_state: row.state,
+                }),
+            );
+        }
+    }
+    let active = view
+        .active
+        .iter()
+        .map(|row| row.call_id.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    state.pending_interactions.update(|rows| {
+        for interaction in rows.iter_mut() {
+            if let BrowserPendingInteraction::Question(question) = interaction
+                && question.agent_id == session_id
+                && let Some(call_id) = &question.call_id
+                && let Some(projected) = view.active.iter().find(|row| &row.call_id == call_id)
+            {
+                question.projection_state = projected.state;
+                question.continued = projected.state == UserQuestionState::Continued;
+                if question.continued {
+                    question.waterfall = false;
+                    question.deadline_ms = None;
+                    question.remaining_ms = None;
+                }
+            }
+        }
+        rows.retain(|interaction| match interaction {
+            BrowserPendingInteraction::Question(question)
+                if question.agent_id == session_id && question.call_id.is_some() =>
+            {
+                let call_id = question.call_id.as_deref().unwrap_or_default();
+                active.contains(call_id)
+                    || question.waterfall
+                    || question.busy.is_some()
+                    || question.settled
+            }
+            _ => true,
+        });
+    });
+}
+
+fn spawn_question_attach_wait(
+    state: ShellState,
+    event_id: String,
+    agent_id: String,
+    call_id: String,
+) {
+    wasm_bindgen_futures::spawn_local(async move {
+        let Some(mux) = REMOTE_EVENT_MUX.with(|slot| slot.borrow().clone()) else {
+            return;
+        };
+        let mut stream = match mux
+            .open(
+                "userQuestions/attachWait",
+                json!({"args":{"agentId":agent_id,"callId":call_id}}),
+            )
+            .await
+        {
+            Ok(stream) => stream,
+            Err(_) => return,
+        };
+        let first = match stream.next().await {
+            Ok(Some(Some(value))) => value,
+            Ok(Some(None)) => Value::Null,
+            _ => return,
+        };
+        let Some(remaining) = first.get("remainingMs").and_then(Value::as_f64) else {
+            return;
+        };
+        let now = js_sys::Date::now() as i64;
+        let deadline = now.saturating_add(remaining.max(0.0) as i64);
+        update_question(state, &event_id, |row| {
+            if row.engaged || row.held || row.continued || row.settled {
+                return;
+            }
+            let (next_deadline, next_remaining) =
+                question_attach_deadline(deadline, row.focused, now);
+            row.deadline_ms = next_deadline;
+            row.remaining_ms = next_remaining;
+        });
+        loop {
+            match stream.next().await {
+                Ok(Some(Some(_))) | Ok(Some(None)) => continue,
+                Ok(None) => {
+                    let active = lookup_question(state, &event_id).is_some_and(|row| {
+                        row.waterfall && !row.settled && !row.continued && row.busy.is_none()
+                    });
+                    if active {
+                        reject_question(
+                            state,
+                            event_id.clone(),
+                            "ASK_TIMED_OUT",
+                            ASK_TIMED_OUT_MESSAGE,
+                        );
+                    }
+                    break;
+                }
+                Err(_) => break,
+            }
+        }
+    });
+}
+
+fn accept_remote_event_invocation(
+    state: ShellState,
+    invocation: dsh_client_ui_core::interaction::RemoteEventInvocation,
+) {
+    match invocation.event.as_str() {
+        "approval/request" => {
+            let Some(request) = parse_approval_request(&invocation.request) else {
+                return;
+            };
+            upsert_pending_interaction(
+                state,
+                BrowserPendingInteraction::Approval(BrowserApprovalInteraction {
+                    key: interaction_key(
+                        "approval",
+                        &invocation.agent_id,
+                        request.call_id.as_deref(),
+                        &invocation.event_id,
+                    ),
+                    event_id: invocation.event_id,
+                    agent_id: invocation.agent_id,
+                    tool_name: request.tool_name,
+                    call_id: request.call_id,
+                    reason: request.reason,
+                    display_reason: request.display_reason,
+                    answered: false,
+                }),
+            );
+        }
+        "user-questions/request" => {
+            let Some(questions) =
+                parse_question_items(invocation.request.get("questions").unwrap_or(&Value::Null))
+            else {
+                return;
+            };
+            if questions.is_empty() {
+                return;
+            }
+            let wait = invocation.request.get("wait").and_then(Value::as_object);
+            let call_id = wait
+                .and_then(|wait| wait.get("callId"))
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            let timed = wait
+                .and_then(|wait| wait.get("timed"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let key = interaction_key(
+                "question",
+                &invocation.agent_id,
+                call_id.as_deref(),
+                &invocation.event_id,
+            );
+            let event_id = invocation.event_id.clone();
+            let agent_id = invocation.agent_id.clone();
+            let existing = state
+                .pending_interactions
+                .get_untracked()
+                .iter()
+                .any(|row| matches!(row, BrowserPendingInteraction::Question(question) if question.key == key));
+            if existing {
+                state.pending_interactions.update(|rows| {
+                    if let Some(BrowserPendingInteraction::Question(question)) = rows.iter_mut().find(|row| {
+                        matches!(row, BrowserPendingInteraction::Question(question) if question.key == key)
+                    }) {
+                        question.event_id = event_id.clone();
+                        question.questions = questions.clone();
+                        question.drafts = initial_question_drafts(&questions);
+                        question.timed = timed;
+                        question.hidden = false;
+                        question.continued = false;
+                        question.settled = false;
+                        question.waterfall = true;
+                        question.projection_state = UserQuestionState::Open;
+                    }
+                });
+            } else {
+                upsert_pending_interaction(
+                    state,
+                    BrowserPendingInteraction::Question(BrowserQuestionInteraction {
+                        key,
+                        event_id: event_id.clone(),
+                        agent_id: agent_id.clone(),
+                        drafts: initial_question_drafts(&questions),
+                        questions,
+                        call_id: call_id.clone(),
+                        timed,
+                        hidden: false,
+                        minimized: false,
+                        busy: None,
+                        feedback: None,
+                        index: 0,
+                        deadline_ms: None,
+                        remaining_ms: None,
+                        focused: false,
+                        engaged: false,
+                        held: false,
+                        continued: false,
+                        settled: false,
+                        waterfall: true,
+                        projection_state: UserQuestionState::Open,
+                    }),
+                );
+            }
+            if timed && let Some(call_id) = call_id {
+                spawn_question_attach_wait(state, event_id, agent_id, call_id);
+            }
+        }
+        _ => {}
+    }
+}
+
+async fn post_remote_event_result(args: Value) -> Result<(), String> {
+    unary_call("$events/result", args).await.map(|_| ())
+}
+
+fn spawn_answer_remote_event(
+    state: ShellState,
+    event_id: String,
+    outcome: Value,
+    rejection: Option<(&'static str, &'static str)>,
+    after: impl FnOnce(ShellState, String, Result<(), String>) + 'static,
+) {
+    let Some(client_id) = state.remote_event_client_id.get_untracked() else {
+        after(
+            state,
+            event_id,
+            Err("remote event stream is not ready".to_owned()),
+        );
+        return;
+    };
+    let args = match rejection {
+        Some((code, message)) => remote_event_rejection_args(&client_id, &event_id, code, message),
+        None => remote_event_result_args(&client_id, &event_id, outcome),
+    };
+    wasm_bindgen_futures::spawn_local(async move {
+        let result = post_remote_event_result(args).await;
+        after(state, event_id, result);
+    });
+}
+
+fn settle_approval(state: ShellState, event_id: String, decision: ApprovalDecision) {
+    let can_answer = state.pending_interactions.get_untracked().iter().any(|row| {
+        matches!(row, BrowserPendingInteraction::Approval(approval) if approval.event_id == event_id && !approval.answered)
+    });
+    if !can_answer {
+        return;
+    }
+    state.pending_interactions.update(|rows| {
+        if let Some(BrowserPendingInteraction::Approval(approval)) =
+            rows.iter_mut().find(|row| row.event_id() == event_id)
+        {
+            approval.answered = true;
+        }
+    });
+    spawn_answer_remote_event(
+        state,
+        event_id,
+        json!(decision.wire_value()),
+        None,
+        |state, event_id, result| {
+            if result.is_err() {
+                state.pending_interactions.update(|rows| {
+                    if let Some(BrowserPendingInteraction::Approval(approval)) =
+                        rows.iter_mut().find(|row| row.event_id() == event_id)
+                    {
+                        approval.answered = false;
+                    }
+                });
+            }
+        },
+    );
+}
+
+fn settle_question(state: ShellState, event_id: String, answer: Value, remote_channel: bool) {
+    let Some(current) = lookup_question(state, &event_id) else {
+        return;
+    };
+    state.pending_interactions.update(|rows| {
+        if let Some(BrowserPendingInteraction::Question(question)) =
+            rows.iter_mut().find(|row| row.event_id() == event_id)
+        {
+            question.busy = Some("answer");
+            question.feedback = None;
+        }
+    });
+    if current.continued && !current.waterfall {
+        let Some(call_id) = current.call_id.clone() else {
+            return;
+        };
+        let agent_id = current.agent_id.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = unary_call(
+                "userQuestions/answer",
+                json!({"agentId":agent_id,"callId":call_id,"answer":answer}),
+            )
+            .await
+            .map(|_| ());
+            state.pending_interactions.update(|rows| {
+                if let Some(BrowserPendingInteraction::Question(question)) =
+                    rows.iter_mut().find(|row| row.event_id() == event_id)
+                {
+                    match result {
+                        Ok(()) => {
+                            question.busy = None;
+                            question.settled = true;
+                            question.hidden = true;
+                        }
+                        Err(error) => {
+                            question.busy = None;
+                            question.feedback = Some(error.chars().take(512).collect());
+                        }
+                    }
+                }
+            });
+        });
+        return;
+    }
+    spawn_answer_remote_event(
+        state,
+        event_id,
+        answer,
+        None,
+        move |state, event_id, result| {
+            state.pending_interactions.update(|rows| {
+                if let Some(BrowserPendingInteraction::Question(question)) =
+                    rows.iter_mut().find(|row| row.event_id() == event_id)
+                {
+                    match result {
+                        Ok(()) => {
+                            question.busy = None;
+                            question.settled = true;
+                            question.waterfall = false;
+                            if remote_channel {
+                                question.hidden = true;
+                            }
+                        }
+                        Err(error) => {
+                            question.busy = None;
+                            question.feedback = Some(error.chars().take(512).collect());
+                        }
+                    }
+                }
+            });
+        },
+    );
+}
+
+fn reject_question(state: ShellState, event_id: String, code: &'static str, message: &'static str) {
+    state.pending_interactions.update(|rows| {
+        if let Some(BrowserPendingInteraction::Question(question)) =
+            rows.iter_mut().find(|row| row.event_id() == event_id)
+        {
+            question.busy = Some("cancel");
+            question.feedback = None;
+        }
+    });
+    spawn_answer_remote_event(
+        state,
+        event_id,
+        Value::Null,
+        Some((code, message)),
+        |state, event_id, result| {
+            if result.is_ok() {
+                let keep = lookup_question(state, &event_id)
+                    .is_some_and(|row| row.call_id.is_some() && row.timed);
+                if keep {
+                    update_question(state, &event_id, |row| {
+                        row.busy = None;
+                        row.waterfall = false;
+                        row.deadline_ms = None;
+                        row.remaining_ms = None;
+                    });
+                } else {
+                    remove_pending_interaction(state, &event_id);
+                }
+                return;
+            }
+            state.pending_interactions.update(|rows| {
+                if let Some(BrowserPendingInteraction::Question(question)) =
+                    rows.iter_mut().find(|row| row.event_id() == event_id)
+                {
+                    question.busy = None;
+                    question.feedback = result.err().map(|error| error.chars().take(512).collect());
+                }
+            });
+        },
+    );
+}
+
+fn hide_question_panel(state: ShellState, event_id: &str) {
+    state.pending_interactions.update(|rows| {
+        if let Some(BrowserPendingInteraction::Question(question)) =
+            rows.iter_mut().find(|row| row.event_id() == event_id)
+        {
+            question.hidden = true;
+        }
+    });
+}
+
+fn update_question(
+    state: ShellState,
+    event_id: &str,
+    update: impl FnOnce(&mut BrowserQuestionInteraction),
+) {
+    state.pending_interactions.update(|rows| {
+        if let Some(question) = rows.iter_mut().find_map(|row| match row {
+            BrowserPendingInteraction::Question(question) if question.event_id == event_id => {
+                Some(question)
+            }
+            _ => None,
+        }) {
+            update(question);
+        }
+    });
+}
+
+fn spawn_remote_event_listener(state: ShellState) {
+    state
+        .remote_event_generation
+        .update(|generation| *generation += 1);
+    let generation = state.remote_event_generation.get_untracked();
+    wasm_bindgen_futures::spawn_local(async move {
+        let mut retry_ms = 500_u32;
+        loop {
+            if state.remote_event_generation.get_untracked() != generation {
+                break;
+            }
+            let mux = match BrowserWebSocketMux::current_origin(true) {
+                Ok(mux) => mux,
+                Err(error) => {
+                    state
+                        .connection_error
+                        .set(Some(format!("remote events: {error}")));
+                    gloo_timers::future::TimeoutFuture::new(500).await;
+                    continue;
+                }
+            };
+            REMOTE_EVENT_MUX.with(|slot| *slot.borrow_mut() = Some(mux.clone()));
+            let mut stream = match mux.open("$events", json!({"args":{}})).await {
+                Ok(stream) => stream,
+                Err(error) => {
+                    let carrier_lost = error.is_carrier_loss();
+                    state
+                        .connection_error
+                        .set(Some(format!("remote events: {error}")));
+                    if carrier_lost {
+                        mux.reconnect();
+                    }
+                    gloo_timers::future::TimeoutFuture::new(retry_ms).await;
+                    retry_ms = (retry_ms.saturating_mul(2)).min(5_000);
+                    continue;
+                }
+            };
+            let failed: Option<(String, bool)>;
+            loop {
+                if state.remote_event_generation.get_untracked() != generation {
+                    failed = Some(("generation ended".to_owned(), false));
+                    break;
+                }
+                let item = match stream.next().await {
+                    Ok(Some(item)) => item.unwrap_or(Value::Null),
+                    Ok(None) => {
+                        failed = Some(("remote event stream ended".to_owned(), false));
+                        break;
+                    }
+                    Err(error) => {
+                        failed = Some((error.to_string(), error.is_carrier_loss()));
+                        break;
+                    }
+                };
+                match parse_remote_event_downlink(&item) {
+                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Ready {
+                        client_id,
+                    }) => {
+                        retry_ms = 500;
+                        state.remote_event_client_id.set(Some(client_id));
+                        state.connection_error.set(None);
+                    }
+                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Waterfall(
+                        invocation,
+                    )) => accept_remote_event_invocation(state, invocation),
+                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Cancel {
+                        event_id,
+                    }) => remove_pending_interaction(state, &event_id),
+                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Emit { .. }) => {}
+                    Err(error) => state
+                        .connection_error
+                        .set(Some(format!("remote events: {error}"))),
+                }
+            }
+            clear_pending_interactions(state);
+            state.remote_event_client_id.set(None);
+            stream.cancel();
+            if state.remote_event_generation.get_untracked() != generation {
+                break;
+            }
+            if let Some((error, carrier_lost)) = failed {
+                state
+                    .connection_error
+                    .set(Some(format!("remote events: {error}")));
+                if carrier_lost {
+                    mux.reconnect();
+                }
+            }
+            gloo_timers::future::TimeoutFuture::new(retry_ms).await;
+            retry_ms = (retry_ms.saturating_mul(2)).min(5_000);
+        }
+    });
 }
 
 fn close_session_follow(state: ShellState) {
@@ -2099,6 +2833,63 @@ async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
             {
                 element.set_text_content(Some(""));
             }
+            state.notice.set(None);
+            refresh_sessions(state).await;
+        }
+        Err(error) => state.notice.set(Some(format!("Prompt failed: {error}"))),
+    }
+    state.sending.set(false);
+}
+
+fn browser_retryable_failure(state: ShellState) -> bool {
+    if state.session_id.get_untracked().is_none()
+        || current_session_running(state)
+        || state.sending.get_untracked()
+        || !state.draft.get_untracked().trim().is_empty()
+        || pending_interaction_for_session(state).is_some()
+    {
+        return false;
+    }
+    state
+        .browser_transcript
+        .get_untracked()
+        .rows
+        .iter()
+        .rev()
+        .take(12)
+        .any(|row| match row {
+            BrowserChatRow::Turn(row) => matches!(
+                row.end_kind,
+                BrowserTurnEndKind::Error | BrowserTurnEndKind::MaxTokens
+            ),
+            BrowserChatRow::Surface(row) => {
+                matches!(row.kind.as_str(), "turn-error" | "turn-max-tokens")
+            }
+            _ => false,
+        })
+}
+
+/// Retry a completed failed turn through the same queue-click path as the
+/// TypeScript input hub. The retry projection, not the empty draft, supplies
+/// the user message identity; this deliberately bypasses the normal blank-draft
+/// rejection exactly once a retryable failure is selected.
+async fn retry_failed_turn(state: ShellState) {
+    if !browser_retryable_failure(state) {
+        return;
+    }
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    state.sending.set(true);
+    let request = json!({
+        "requestId": Uuid::new_v4().to_string(),
+        "sessionId": session_id,
+        "mode": "queue",
+        "content": [],
+    });
+    let result = unary_call("session/prompt", json!({"request": request})).await;
+    match result {
+        Ok(_) => {
             state.notice.set(None);
             refresh_sessions(state).await;
         }
@@ -2758,10 +3549,23 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
             </div></div>
           </div></div>
         </div><span class="sb-scrollFade" aria-hidden="true"></span></div>
-        <div class="sb-footArea"><div class="sb-footerActions"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.more")><span class="sb-panelGlyph">{more_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.more")}</span></button></div><div class="sb-settingsArea"><div class="st-triggerRow"><button type="button" class="sb-panelRow st-trigger" aria-label=move || settings_copy(&locale.get(), "settings", "trigger") aria-haspopup="dialog" aria-expanded=move || state.settings_open.get().to_string() on:click=move |_| {
-                state.settings_open.set(true);
-                focus_settings_dialog();
-            }><span class="sb-panelGlyph">{settings_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || settings_copy(&locale.get(), "settings", "trigger")}</span></button><SettingsConnectionIndicator state=state/></div></div></div>
+        <div class="sb-footArea"><div class="sb-footerActions"></div><div class="sb-settingsArea"><div class="st-triggerRow acct-menuRoot" data-menu-root><button type="button" class="sb-panelRow acct-trigger" data-signed-out="true" aria-label=move || settings_copy(&locale.get(), "settings.account", "menu") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("account")).to_string() on:click=move |_| open_menu(state, "account")><span class="sb-panelGlyph acct-triggerGlyph">{more_icon(14)}</span><span class="sb-panelTitle sb-wide acct-triggerLabel">{move || settings_copy(&locale.get(), "settings.account", "more")}</span></button>
+              <Show when=move || state.active_menu.get() == Some("account")><div class="dsh-workspace-menu acct-signedOutMenu" data-menu="account" role="menu" on:keydown=menu_keydown>
+                <button type="button" role="menuitem" on:click=move |_| {
+                  state.active_menu.set(None);
+                  state.settings_open.set(true);
+                  focus_settings_dialog();
+                }><span class="acct-menuIcon">{settings_icon(14)}</span><span>{move || settings_copy(&locale.get(), "settings.account", "settings")}</span></button>
+                <button type="button" role="menuitem" on:click=move |_| {
+                  state.active_menu.set(None);
+                  if let Some(window) = web_sys::window() { let _ = window.open_with_url("https://www.deepseek.com/"); }
+                }><span class="acct-menuIcon">{guide_more_icon()}</span><span>{move || settings_copy(&locale.get(), "settings.account", "contactUs")}</span></button>
+                <button type="button" role="menuitem" on:click=move |_| {
+                  state.active_menu.set(None);
+                  state.notice.set(Some(settings_copy(&state.locale.get_untracked(), "settings.account", "signedOut")));
+                }><span class="acct-menuIcon">{question_icon(14)}</span><span>{move || settings_copy(&locale.get(), "settings.account", "signIn")}</span></button>
+              </div></Show>
+            </div></div></div>
       </div>
     }
 }
@@ -3114,8 +3918,30 @@ fn BrowserUsagePanel(usage: BrowserTurnUsage, locale: Locale) -> impl IntoView {
     }
 }
 
+fn reveal_question_call(state: ShellState, call_id: &str) {
+    state.pending_interactions.update(|rows| {
+        if let Some(BrowserPendingInteraction::Question(question)) = rows.iter_mut().find(|row| {
+            matches!(row, BrowserPendingInteraction::Question(question) if question.call_id.as_deref() == Some(call_id))
+        }) {
+            question.hidden = false;
+            question.minimized = false;
+        }
+    });
+}
+
+fn question_call_hidden(state: ShellState, call_id: &str) -> bool {
+    state.pending_interactions.get().iter().any(|row| {
+        matches!(row, BrowserPendingInteraction::Question(question) if question.call_id.as_deref() == Some(call_id) && question.hidden)
+    })
+}
+
 #[component]
-fn BrowserChatRowView(row: BrowserChatRow, locale: Locale, detailed_usage: bool) -> impl IntoView {
+fn BrowserChatRowView(
+    state: ShellState,
+    row: BrowserChatRow,
+    locale: Locale,
+    detailed_usage: bool,
+) -> impl IntoView {
     match row {
         BrowserChatRow::User(row) => view! {
             <div class="tm-userRow" data-key=row.key><div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{row.text}</div></div></div>
@@ -3146,9 +3972,25 @@ fn BrowserChatRowView(row: BrowserChatRow, locale: Locale, detailed_usage: bool)
                 </div>
             }.into_any()
         }
-        BrowserChatRow::Tool(row) => view! {
-            <div class="tp-row" data-key=row.key.clone()>{tool_call_view(row.clone())}</div>
-        }.into_any(),
+        BrowserChatRow::Tool(row) => {
+            let question_call = (row.name == "ask_user_question").then(|| row.call_id.clone());
+            view! {
+                <div class="tp-row" data-key=row.key.clone()>
+                    {tool_call_view(row.clone())}
+                    {question_call.and_then(|call_id| {
+                        let hidden = question_call_hidden(state, &call_id);
+                        hidden.then(|| {
+                            let reopen = call_id.clone();
+                            view! {
+                                <button type="button" class="tm-questionReopen" on:click=move |_| reveal_question_call(state, &reopen)>
+                                    {copy_value(&locale.code(), "conversation:ask.reopen")}
+                                </button>
+                            }
+                        })
+                    })}
+                </div>
+            }.into_any()
+        },
         BrowserChatRow::Turn(row) => {
             let (label, parts) = browser_turn_status_content(&row, locale);
             let plain = format!("{}{}", label, parts.iter().map(|part| part.text.as_str()).collect::<String>());
@@ -3166,9 +4008,59 @@ fn BrowserChatRowView(row: BrowserChatRow, locale: Locale, detailed_usage: bool)
                 </div>
             }.into_any()
         }
-        BrowserChatRow::Surface(row) => view! {
-            <div class="tm-surfaceRow" data-key=row.key data-event-kind=row.kind>{row.text}</div>
-        }.into_any(),
+        BrowserChatRow::Surface(row) => match row.kind.as_str() {
+            "turn-max-tokens" => view! {
+                <div class="tm-turnErrorRow" data-key=row.key data-event-kind=row.kind role="status">
+                    <span class="tm-stateDot tm-stateWarning" aria-hidden="true"></span>
+                    <div class="tm-turnErrorCopy">
+                        <span class="tm-maxTokensTitle">{chat_t(locale, "message.maxTokens")}</span>
+                        <span class="tm-turnErrorMessage">{chat_t(locale, "message.maxTokens.hint")}</span>
+                    </div>
+                </div>
+            }.into_any(),
+            "question-reply" => {
+                let pairs = question_reply_pairs(&row.text);
+                if pairs.questions.is_empty() {
+                    view! {
+                        <div class="tm-userRow tm-questionReplyRow" data-key=row.key data-question-reply="" data-reply-outcome="answered" role="group" aria-label=question_copy(locale, "reply.label")>
+                            <div class="tm-userStack"><div class="tm-bubble tm-questionReplyBubble"><p class="tm-questionReplyText">{row.text}</p></div></div>
+                        </div>
+                    }.into_any()
+                } else {
+                    view! {
+                        <div class="tm-userRow tm-questionReplyRow" data-key=row.key data-question-reply=row.data.pointer("/source/callId").and_then(Value::as_str).unwrap_or_default().to_owned() data-reply-outcome="answered" role="group" aria-label=question_copy(locale, "reply.label")>
+                            <div class="tm-userStack"><div class="tm-bubble tm-questionReplyBubble"><dl class="tm-questionReplyDetails">
+                                {pairs.questions.iter().cloned().map(|question| {
+                                    let values = question_reply_values(&pairs, &question.id);
+                                    let answer = if values.is_empty() { question_copy(locale, "reply.skipped") } else { values.join(", ") };
+                                    view! {
+                                        <div>
+                                            <dt class="tm-questionReplyQuestion">
+                                                {question.header.filter(|header| header != &question.question).map(|header| view! { <span class="tm-questionReplyHeader">{header}</span> })}
+                                                <span>{question.question}</span>
+                                            </dt>
+                                            <dd class="tm-questionReplyAnswer">{answer}</dd>
+                                        </div>
+                                    }
+                                }).collect_view()}
+                            </dl></div></div>
+                        </div>
+                    }.into_any()
+                }
+            }
+            "turn-error" => view! {
+                <div class="tm-turnErrorRow" data-key=row.key data-event-kind=row.kind role="alert">
+                    <span class="tm-stateDot tm-stateError" aria-hidden="true"></span>
+                    <div class="tm-turnErrorCopy">
+                        <span class="tm-turnErrorTitle">{chat_t(locale, "message.turnError")}</span>
+                        <span class="tm-turnErrorMessage">{row.text}</span>
+                    </div>
+                </div>
+            }.into_any(),
+            _ => view! {
+                <div class="tm-surfaceRow" data-key=row.key data-event-kind=row.kind>{row.text}</div>
+            }.into_any(),
+        },
     }
 }
 
@@ -3734,6 +4626,452 @@ fn SettingsModal(state: ShellState) -> impl IntoView {
     }
 }
 
+fn pending_interaction_for_session(state: ShellState) -> Option<BrowserPendingInteraction> {
+    let session_id = state.session_id.get()?;
+    state
+        .pending_interactions
+        .get()
+        .into_iter()
+        .filter(|row| row.visible() && row.agent_id() == session_id)
+        .max_by_key(BrowserPendingInteraction::precedence)
+}
+
+fn lookup_question(state: ShellState, event_id: &str) -> Option<BrowserQuestionInteraction> {
+    state
+        .pending_interactions
+        .get()
+        .into_iter()
+        .find_map(|row| match row {
+            BrowserPendingInteraction::Question(question) if question.event_id == event_id => {
+                Some(question)
+            }
+            _ => None,
+        })
+}
+
+fn current_question_item(
+    question: &BrowserQuestionInteraction,
+) -> Option<(usize, QuestionItem, QuestionDraftAnswer)> {
+    let index = question
+        .index
+        .min(question.questions.len().saturating_sub(1));
+    Some((
+        index,
+        question.questions.get(index)?.clone(),
+        question.drafts.get(index)?.clone(),
+    ))
+}
+
+fn continue_question_flow(state: ShellState, event_id: String) {
+    let Some(question) = lookup_question(state, &event_id) else {
+        return;
+    };
+    if question.busy.is_some() {
+        return;
+    }
+    let Some((index, _item, draft)) = current_question_item(&question) else {
+        return;
+    };
+    if !draft.completed() {
+        update_question(state, &event_id, |question| {
+            question.feedback = Some(copy_value(
+                &state.locale.get_untracked(),
+                "question:error.unanswered",
+            ));
+        });
+        return;
+    }
+    if index + 1 < question.questions.len() {
+        update_question(state, &event_id, |question| {
+            question.index += 1;
+            question.feedback = None;
+        });
+    } else if let Ok(answer) = question_answer_value(&question.questions, &question.drafts) {
+        settle_question(state, event_id, answer, true);
+    }
+}
+
+#[component]
+fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) -> impl IntoView {
+    let locale = state.locale;
+    let event_id = approval.event_id.clone();
+    let title = approval.reason.clone().unwrap_or_else(|| {
+        copy_value(&locale.get(), "approval:escalation").replace("{toolName}", &approval.tool_name)
+    });
+    let detail_keydown_id = event_id.clone();
+    let approval_key = approval.key.clone();
+    let display_reason = approval.display_reason.clone();
+    let disabled_reject_id = event_id.clone();
+    let disabled_allow_id = event_id.clone();
+    view! {
+      <div class="aq-frame" data-approval-key=approval_key on:keydown=move |event: web_sys::KeyboardEvent| {
+        let target_element = event.target().and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+        let editable = target_element.as_ref().and_then(|target| target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']").ok().flatten()).is_some();
+        let activation = target_element.as_ref().and_then(|target| target.closest("button, a[href], [role='button']").ok().flatten()).is_some();
+        let composition_guarded = COMPOSITION_GUARD.with(|guard| guard.guards(&event));
+        if composition_guarded && (event.key() == "Enter" || event.key() == "Escape") {
+          event.prevent_default();
+          event.stop_propagation();
+          return;
+        }
+        let effect = approval_keyboard_effect(&ApprovalKeyboardEvent {
+          key: event.key(),
+          default_prevented: event.default_prevented(),
+          focus_within: true,
+          target_editable: editable,
+          target_activation: activation,
+          control: event.ctrl_key(),
+          meta: event.meta_key(),
+          alt: event.alt_key(),
+          shift: event.shift_key(),
+          repeat: event.repeat(),
+          composing: false,
+          composition_ended: false,
+          native_composing: event.is_composing(),
+          key_code: event.key_code(),
+        });
+        match effect {
+          ApprovalKeyboardEffect::Ignore => {}
+          ApprovalKeyboardEffect::Consume => {
+            event.prevent_default();
+            event.stop_propagation();
+          }
+          ApprovalKeyboardEffect::Answer(decision) => {
+            event.prevent_default();
+            event.stop_propagation();
+            settle_approval(state, detail_keydown_id.clone(), decision);
+          }
+        }
+      }>
+        <div class="aq-card">
+          <div class="aq-head"><span class="aq-icon" aria-hidden="true">{shield_icon(16)}</span><span class="aq-title">{title}</span></div>
+          {move || {
+            let display = display_reason.clone();
+            match display.as_ref().and_then(|display| display.get("kind").and_then(Value::as_str)) {
+              Some("markdown") => {
+                let text = display.as_ref().expect("display kind checked").get("content").and_then(Value::as_str).unwrap_or_default().to_owned();
+                view! { <div class="aq-detail aq-detailMarkdown" aria-label=copy_value(&locale.get(), "approval:detail.aria")><Markdown source=text/></div> }.into_any()
+              }
+              Some("text") => {
+                let text = display.as_ref().expect("display kind checked").get("content").and_then(Value::as_str).unwrap_or_default().to_owned();
+                view! { <p class="aq-detail">{text}</p> }.into_any()
+              }
+              _ if display.is_some() => {
+                let text = localized_text(display.as_ref().expect("checked"), &locale.get()).unwrap_or_default();
+                if text.is_empty() { ().into_view().into_any() } else { view! { <p class="aq-detail">{text}</p> }.into_any() }
+              }
+              _ => ().into_view().into_any(),
+            }
+          }}
+          <div class="aq-actions">
+            <button type="button" class="dsh-button dsh-button-outline aq-reject" disabled=move || state.pending_interactions.get().iter().any(|row| matches!(row, BrowserPendingInteraction::Approval(row) if row.event_id == disabled_reject_id && row.answered)) on:click={
+              let id = event_id.clone();
+              move |_| settle_approval(state, id.clone(), ApprovalDecision::Rejected)
+            }>{move || copy_value(&locale.get(), "approval:reject")}</button>
+            <button type="button" class="dsh-button dsh-button-primary" disabled=move || state.pending_interactions.get().iter().any(|row| matches!(row, BrowserPendingInteraction::Approval(row) if row.event_id == disabled_allow_id && row.answered)) on:click={
+              let id = event_id.clone();
+              move |_| settle_approval(state, id.clone(), ApprovalDecision::AllowedOnce)
+            }>{move || copy_value(&locale.get(), "approval:allowOnce")}</button>
+          </div>
+        </div>
+      </div>
+    }
+}
+
+#[component]
+fn BrowserPlanReviewCard(
+    state: ShellState,
+    question: BrowserQuestionInteraction,
+    review: PlanReview,
+) -> impl IntoView {
+    let locale = state.locale;
+    let event_id = question.event_id.clone();
+    Effect::new({
+        let event_id = event_id.clone();
+        move |_| {
+            let now = state.clock_ms.get();
+            let Some(current) = lookup_question(state, &event_id) else {
+                return;
+            };
+            if current.busy.is_none()
+                && question_countdown_action(
+                    current.deadline_ms,
+                    current.held,
+                    current.engaged,
+                    current.focused,
+                    now,
+                ) == QuestionCountdownAction::Timeout
+            {
+                reject_question(
+                    state,
+                    event_id.clone(),
+                    "ASK_TIMED_OUT",
+                    ASK_TIMED_OUT_MESSAGE,
+                );
+            }
+        }
+    });
+    let summary = markdown_plain_text(&review.plan, "first-paragraph");
+    let title = markdown_plain_text(&review.plan, "first-line");
+    let busy_state = state;
+    let busy_event_id = event_id.clone();
+    let busy_now =
+        move || lookup_question(busy_state, &busy_event_id).is_some_and(|row| row.busy.is_some());
+    view! {
+      <div class="prv-frame" data-plan-review=review.call_id.clone()>
+        <div class="prv-card">
+          <div class="prv-head">
+            <span class="prv-icon" aria-hidden="true">{list_icon(16)}</span>
+            <div class="prv-titleBlock"><span class="prv-header">{move || copy_value(&locale.get(), "question:plan.header")}</span><span class="prv-title">{if title.is_empty() { review.question.clone() } else { title.clone() }}</span></div>
+          </div>
+          <div class="prv-body"><Markdown source=review.plan.clone()/></div>
+          <p class="prv-summary">{summary}</p>
+          <div class="prv-actions">
+            <button type="button" class="dsh-button dsh-button-outline prv-discuss" disabled=busy_now.clone() on:click={
+              let id = event_id.clone();
+              move |_| {
+                let Some(current) = lookup_question(state, &id) else { return };
+                if current.call_id.is_some() { hide_question_panel(state, &id) } else { reject_question(state, id.clone(), "ASK_CANCELLED", ASK_CANCELLED_MESSAGE) }
+              }
+            }>{move || copy_value(&locale.get(), "question:plan.discuss")}</button>
+            <button type="button" class="dsh-button dsh-button-primary prv-approve" disabled=busy_now on:click={
+              let id = event_id.clone();
+              let label = review.approve.label.clone();
+              move |_| {
+                if let Some(current) = lookup_question(state, &id) {
+                  let answer = json!({"answers":[{"id":review.id,"selected":[label.clone()]}]});
+                  settle_question(state, id.clone(), answer, current.call_id.is_none());
+                }
+              }
+            }>{move || copy_value(&locale.get(), "question:plan.approve")}</button>
+          </div>
+        </div>
+      </div>
+    }
+}
+
+#[component]
+fn BrowserQuestionCard(state: ShellState, initial: BrowserQuestionInteraction) -> impl IntoView {
+    let locale = state.locale;
+    let event_id = initial.event_id.clone();
+    if let Some(review) = plan_review_of(&initial.questions) {
+        return view! { <BrowserPlanReviewCard state=state question=initial review=review/> }
+            .into_any();
+    }
+    Effect::new({
+        let event_id = event_id.clone();
+        move |_| {
+            let now = state.clock_ms.get();
+            let Some(current) = lookup_question(state, &event_id) else {
+                return;
+            };
+            if current.busy.is_none()
+                && question_countdown_action(
+                    current.deadline_ms,
+                    current.held,
+                    current.engaged,
+                    current.focused,
+                    now,
+                ) == QuestionCountdownAction::Timeout
+            {
+                reject_question(
+                    state,
+                    event_id.clone(),
+                    "ASK_TIMED_OUT",
+                    ASK_TIMED_OUT_MESSAGE,
+                );
+            }
+        }
+    });
+    view! {
+      {move || {
+        let Some(question) = lookup_question(state, &event_id) else { return ().into_view().into_any() };
+        if question.minimized {
+          return view! {
+            <div class="qu-frame qu-minimized" data-question-key=question.key.clone()>
+              <button type="button" class="qu-nav" aria-label=copy_value(&locale.get(), "question:nav.maximize") on:click={
+                let id = event_id.clone();
+                move |_| update_question(state, &id, |row| row.minimized = false)
+              }>{question_icon(16)}</button>
+            </div>
+          }.into_any();
+        }
+        let Some((index, item, draft)) = current_question_item(&question) else { return ().into_view().into_any() };
+        let questions_len = question.questions.len();
+        let last = index + 1 == questions_len;
+        let busy = question.busy.is_some();
+        let item_choose = item.clone();
+        let item_custom = item.clone();
+        let draft_custom = draft.custom.clone();
+        let countdown_id = event_id.clone();
+        view! {
+          <div class="qu-frame" data-question-key=question.key.clone()>
+            <div class="qu-card">
+              <div class="qu-head">
+                <span class="qu-icon" aria-hidden="true">{question_icon(16)}</span>
+                <span class="qu-title">{item.header.clone().unwrap_or_else(|| item.question.clone())}</span>
+                {move || {
+                  let now = state.clock_ms.get();
+                  let Some(question) = lookup_question(state, &countdown_id) else {
+                    return ().into_view().into_any();
+                  };
+                  if question.held {
+                    return view! { <span class="qu-countdown" data-countdown-state="held">{question_copy(locale_value(&locale.get()), "wait.held")}</span> }.into_any();
+                  }
+                  if question.continued {
+                    return view! { <span class="qu-countdown" data-countdown-state="continued">{question_copy(locale_value(&locale.get()), "wait.continued")}</span> }.into_any();
+                  }
+                  if let Some(remaining) = question.remaining_ms {
+                    let seconds = remaining.saturating_add(999) / 1000.max(0);
+                    return view! { <span class="qu-countdown" data-countdown-state="paused">{question_copy(locale_value(&locale.get()), "wait.paused").replace("{seconds}", &seconds.to_string())}</span> }.into_any();
+                  }
+                  if let Some(deadline) = question.deadline_ms {
+                    let seconds = deadline.saturating_sub(now).saturating_add(999) / 1000.max(0);
+                    return view! { <span class="qu-countdown" data-countdown-state="running" role="timer">{question_copy(locale_value(&locale.get()), "wait.countdown").replace("{seconds}", &seconds.to_string())}</span> }.into_any();
+                  }
+                  ().into_view().into_any()
+                }}
+                <div class="qu-navs">
+                  <button type="button" class="qu-nav" aria-label=copy_value(&locale.get(), "question:nav.minimize") on:click={
+                    let id = event_id.clone();
+                    move |_| update_question(state, &id, |row| row.minimized = true)
+                  }>{chevron_icon(14)}</button>
+                  <button type="button" class="qu-nav" aria-label=copy_value(&locale.get(), if question.call_id.is_some() { "question:nav.close" } else { "question:nav.cancel" }) on:click={
+                    let id = event_id.clone();
+                    move |_| {
+                      let Some(row) = lookup_question(state, &id) else { return };
+                      if row.call_id.is_some() { hide_question_panel(state, &id) } else { reject_question(state, id.clone(), "ASK_CANCELLED", ASK_CANCELLED_MESSAGE) }
+                    }
+                  }>{close_icon(14)}</button>
+                </div>
+              </div>
+              <div class="qu-body">
+                {item.detail.clone().map(|detail| view! { <div class="qu-detail"><Markdown source=detail/></div> })}
+                {(!item.options.is_empty()).then(|| view! {
+                  <div class="qu-options" role=if item.multi_select { "group" } else { "radiogroup" }>
+                    {item_choose.options.iter().cloned().map(|option| {
+                      let selected = draft.selected.iter().any(|label| label == &option.label);
+                      let id = event_id.clone();
+                      let item_for_click = item_choose.clone();
+                      let label = option.label.clone();
+                      view! {
+                        <button type="button" class=if selected { "qu-option qu-selected" } else { "qu-option" } aria-pressed=selected.to_string() disabled=busy on:click=move |_| {
+                          update_question(state, &id, |row| {
+                            if let Some(draft) = row.drafts.get_mut(row.index) {
+                              choose_option(&item_for_click, draft, &label);
+                              let now = js_sys::Date::now() as i64;
+                              let (deadline, remaining) = question_engage_countdown(row.deadline_ms, row.remaining_ms, now);
+                              row.deadline_ms = deadline;
+                              row.remaining_ms = remaining;
+                              row.engaged = true;
+                            }
+                            row.feedback = None;
+                          });
+                          if !item_for_click.multi_select { continue_question_flow(state, id.clone()) }
+                        }>
+                          <span class="qu-optionLabel">{option.label.clone()}</span>
+                          {option.description.clone().map(|description| view! { <span class="qu-optionDescription">{description}</span> })}
+                        </button>
+                      }
+                    }).collect_view()}
+                  </div>
+                })}
+                <textarea class="qu-custom" placeholder=copy_value(&locale.get(), "question:custom.placeholder") prop:value=draft_custom disabled=busy on:input={
+                  let id = event_id.clone();
+                  move |event| {
+                    if let Some(target) = event.target() {
+                      let value = target.unchecked_into::<web_sys::HtmlTextAreaElement>().value();
+                      update_question(state, &id, |row| {
+                        if let Some(draft) = row.drafts.get_mut(row.index) { edit_custom(&item_custom, draft, value.clone()) }
+                        let now = js_sys::Date::now() as i64;
+                        let (deadline, remaining) = question_engage_countdown(row.deadline_ms, row.remaining_ms, now);
+                        row.deadline_ms = deadline;
+                        row.remaining_ms = remaining;
+                        row.engaged = true;
+                      });
+                    }
+                  }
+                } on:focus={
+                  let id = event_id.clone();
+                  move |_| update_question(state, &id, |row| {
+                    row.focused = true;
+                    let now = js_sys::Date::now() as i64;
+                    let (deadline, remaining) = question_hold_focus_countdown(row.deadline_ms, now);
+                    row.deadline_ms = deadline;
+                    row.remaining_ms = remaining;
+                  })
+                } on:blur={
+                  let id = event_id.clone();
+                  move |_| update_question(state, &id, |row| {
+                    row.focused = false;
+                    let now = js_sys::Date::now() as i64;
+                    let (deadline, remaining) = question_release_focus_countdown(row.timed, row.remaining_ms, now);
+                    row.deadline_ms = deadline;
+                    row.remaining_ms = remaining;
+                  })
+                } on:keydown={
+                  let id = event_id.clone();
+                  move |event: web_sys::KeyboardEvent| {
+                    let guarded = COMPOSITION_GUARD.with(|guard| guard.guards(&event));
+                    if !guarded && question_custom_enter_continues(&event.key(), event.shift_key(), event.is_composing(), event.key_code()) {
+                      event.prevent_default();
+                      continue_question_flow(state, id.clone());
+                    }
+                  }
+                }></textarea>
+                {question.feedback.clone().map(|feedback| view! { <div class="qu-feedback" role="alert">{feedback}</div> })}
+              </div>
+              <div class="qu-foot">
+                <div class="qu-pager">{move || format!("{} / {}", index + 1, questions_len)}</div>
+                <div class="qu-actions">
+                  {(question.timed && !question.held && !question.continued && !question.settled).then(|| view! {
+                    <button type="button" class="dsh-button dsh-button-outline" disabled=busy on:click={
+                      let id = event_id.clone();
+                      move |_| update_question(state, &id, |row| {
+                        row.held = true;
+                        row.focused = false;
+                        row.deadline_ms = None;
+                        row.remaining_ms = None;
+                      })
+                    }>{move || question_copy(locale_value(&locale.get()), "wait.takeTime")}</button>
+                  })}
+                  <button type="button" class="dsh-button dsh-button-outline" disabled=busy || index == 0 on:click={
+                    let id = event_id.clone();
+                    move |_| update_question(state, &id, |row| row.index = row.index.saturating_sub(1))
+                  }>{move || copy_value(&locale.get(), "question:nav.prev")}</button>
+                  <button type="button" class="dsh-button dsh-button-outline" disabled=busy on:click={
+                    let id = event_id.clone();
+                    move |_| {
+                      update_question(state, &id, |row| {
+                        if let Some(draft) = row.drafts.get_mut(row.index) { skip_draft(draft) }
+                      });
+                      continue_question_flow(state, id.clone());
+                    }
+                  }>{move || copy_value(&locale.get(), "question:action.skip")}</button>
+                  <button type="button" class="dsh-button dsh-button-primary" disabled=busy on:click={
+                    let id = event_id.clone();
+                    move |_| continue_question_flow(state, id.clone())
+                  }>{move || copy_value(&locale.get(), if last { "common:submit" } else { "question:action.next" })}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        }.into_any()
+      }}
+    }.into_any()
+}
+
+#[component]
+fn PendingInteractionSeat(state: ShellState) -> impl IntoView {
+    view! {
+      {move || match pending_interaction_for_session(state) {
+        Some(BrowserPendingInteraction::Approval(approval)) => view! { <BrowserApprovalCard state=state approval=approval/> }.into_any(),
+        Some(BrowserPendingInteraction::Question(question)) => view! { <BrowserQuestionCard state=state initial=question/> }.into_any(),
+        None => view! { <Composer state=state hero=false/> }.into_any(),
+      }}
+    }
+}
+
 #[component]
 fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     let locale = state.locale;
@@ -3818,9 +5156,11 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
               <Show when=move || current_session_running(state) && state.sending.get()>
                 <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") on:mousedown=move |event| event.prevent_default() on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_turn(state))>{stop_icon(16)}</button>
               </Show>
-              <button type="button" class="ib-primary" data-sending=move || state.sending.get().then_some("") aria-busy=move || state.sending.get().to_string() aria-label=move || copy_value(&locale.get(), if current_session_running(state) && state.draft.with(|text| text.trim().is_empty()) && !state.sending.get() { "conversation:input.stop" } else if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || if current_session_running(state) && empty() && !state.sending.get() { false } else { empty() || state.sending.get() } on:mousedown=move |event| event.prevent_default() on:click=move |_| {
+              <button type="button" class="ib-primary" data-sending=move || state.sending.get().then_some("") aria-busy=move || state.sending.get().to_string() aria-label=move || copy_value(&locale.get(), if current_session_running(state) && state.draft.with(|text| text.trim().is_empty()) && !state.sending.get() { "conversation:input.stop" } else if state.sending.get() { "conversation:input.sending" } else if browser_retryable_failure(state) { "conversation:input.continue" } else { "conversation:input.send" }) disabled=move || if current_session_running(state) && empty() && !state.sending.get() { false } else if browser_retryable_failure(state) { state.sending.get() } else { empty() || state.sending.get() } on:mousedown=move |event| event.prevent_default() on:click=move |_| {
                 if current_session_running(state) && empty() && !state.sending.get() {
                   wasm_bindgen_futures::spawn_local(cancel_turn(state));
+                } else if browser_retryable_failure(state) {
+                  wasm_bindgen_futures::spawn_local(retry_failed_turn(state));
                 } else {
                   wasm_bindgen_futures::spawn_local(send_prompt(state, ComposerSubmitGesture::Enter));
                 }
@@ -5591,6 +6931,11 @@ fn BrowserApp() -> impl IntoView {
         transcript_rows: RwSignal::new(Vec::new()),
         browser_transcript: RwSignal::new(BrowserTranscriptProjection::default()),
         transcript_events: RwSignal::new(Vec::new()),
+        user_questions_baseline: RwSignal::new(UserQuestionProjectionView::default()),
+        user_questions: RwSignal::new(UserQuestionProjectionView::default()),
+        pending_interactions: RwSignal::new(Vec::new()),
+        remote_event_client_id: RwSignal::new(None),
+        remote_event_generation: RwSignal::new(0),
         search_expanded: RwSignal::new(false),
         search_query: RwSignal::new(String::new()),
         search_hits: RwSignal::new(Vec::new()),
@@ -5660,6 +7005,7 @@ fn BrowserApp() -> impl IntoView {
         }
     });
     install_menu_lifecycle(state);
+    spawn_remote_event_listener(state);
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(window) = web_sys::window() {
             if let Ok(search) = window.location().search() {
@@ -5917,7 +7263,7 @@ fn BrowserApp() -> impl IntoView {
                                 let live_rows = live_browser_rows(&state.transcript_rows.get());
                                 let detailed_usage = state.performance_usage.get() == "detailed";
                                 durable_rows.into_iter().chain(live_rows).map(|row| {
-                                  view! { <BrowserChatRowView row=row locale=locale detailed_usage=detailed_usage/> }
+                                  view! { <BrowserChatRowView state=state row=row locale=locale detailed_usage=detailed_usage/> }
                                 }).collect_view()
                               }}
                               {move || {
@@ -5939,7 +7285,7 @@ fn BrowserApp() -> impl IntoView {
                       </div>
                     }.into_any()
                   }}
-                  <div node_ref=composer_seat_ref class="cr-composerSeat"><Composer state=state hero=false/></div>
+                  <div node_ref=composer_seat_ref class="cr-composerSeat"><PendingInteractionSeat state=state/></div>
                 }.into_any()
               } else {
                 view! { <div class="cr-composerSeat"><Hero state=state/></div> }.into_any()

@@ -204,6 +204,7 @@ pub struct BrowserSurfaceRow {
     pub time_ms: i64,
     pub kind: String,
     pub text: String,
+    pub data: Value,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -434,6 +435,25 @@ pub fn project_browser_transcript(
                     .get("source")
                     .and_then(|source| source.get("kind"))
                     .and_then(Value::as_str);
+                if source_kind == Some("user-question-reply")
+                    && data.pointer("/source/outcome").and_then(Value::as_str) == Some("answered")
+                {
+                    let (text, _, _) = content_text(data.get("content").unwrap_or(&Value::Null));
+                    push_row(
+                        &mut rows,
+                        BrowserChatRow::Surface(BrowserSurfaceRow {
+                            key: format!("question-reply:{seq}"),
+                            seq,
+                            time_ms: time,
+                            kind: "question-reply".into(),
+                            text,
+                            data: data.clone(),
+                        }),
+                        budget,
+                        &mut projection.dropped_rows,
+                    );
+                    continue;
+                }
                 if source_kind.is_some_and(|kind| kind != "user" && kind != "retry") {
                     continue;
                 }
@@ -651,6 +671,7 @@ pub fn project_browser_transcript(
                         time_ms: time,
                         kind: "turn-error".into(),
                         text,
+                        data: data.clone(),
                     }),
                     budget,
                     &mut projection.dropped_rows,
@@ -665,6 +686,7 @@ pub fn project_browser_transcript(
                         time_ms: time,
                         kind: "turn-max-tokens".into(),
                         text: String::new(),
+                        data: data.clone(),
                     }),
                     budget,
                     &mut projection.dropped_rows,
