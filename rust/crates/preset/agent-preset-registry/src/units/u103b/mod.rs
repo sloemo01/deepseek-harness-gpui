@@ -1171,7 +1171,7 @@ impl Plugin for RegistryPlugin {
 
         if let Some(plane) = ctx.get::<EventPlane>(EVENT_PLANE_SERVICE_KEY) {
             self.0.attach_event_plane(plane.clone());
-            let selected = plane.event::<AgentPresetSelectedNotice>("agent-preset/selected");
+            let selected = plane.event::<Vec<Value>>("agent-preset/selected");
             let forward = plane
                 .event::<dsh_core_session::units::u023a::SessionEventPublication>("session/event");
             forward.on(
@@ -1190,10 +1190,10 @@ impl Plugin for RegistryPlugin {
                     else {
                         return Ok(());
                     };
-                    selected.emit(&AgentPresetSelectedNotice {
-                        session_id: publication.session.id().to_string(),
-                        agent_preset,
-                    })
+                    selected.emit(&vec![
+                        Value::String(publication.session.id().to_string()),
+                        Value::String(agent_preset),
+                    ])
                 },
             )?;
         }
