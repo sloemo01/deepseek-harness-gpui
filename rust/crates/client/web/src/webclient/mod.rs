@@ -13,6 +13,7 @@ pub mod locale;
 pub mod memory;
 pub mod styling;
 pub mod theme;
+pub mod transport;
 
 pub use accessibility::{AccessibilityAdapter, AccessibilityNode, LiveRegion, SemanticRole};
 pub use app::*;

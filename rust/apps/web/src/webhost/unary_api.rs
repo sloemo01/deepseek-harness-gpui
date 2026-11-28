@@ -143,15 +143,13 @@ pub async fn handle(
         )
         .await;
     let result = match result {
-        Ok(dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Value(value)) => {
-            RpcResult::Ok {
-                value: Some(value),
-                // u001's serde_json facade cannot carry detached byte values yet;
-                // when a native byte facade supplies them, ServerResponse already
-                // owns canonical multipart framing below.
-                attachments: Vec::new(),
-            }
-        }
+        Ok(dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Value {
+            value,
+            attachments,
+        }) => RpcResult::Ok {
+            value: Some(value),
+            attachments,
+        },
         Ok(dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent) => RpcResult::Ok {
             value: None,
             attachments: Vec::new(),
@@ -231,6 +229,42 @@ mod host_tests {
         }
     }
 
+    struct Binary;
+
+    #[async_trait]
+    impl RemoteMethodHandler for Binary {
+        async fn invoke(
+            &self,
+            _args: Vec<serde_json::Value>,
+            _invocation: Arc<dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
+        ) -> Result<serde_json::Value, dsh_api_gateway::units::u001::error::RemoteFailure> {
+            Ok(json!({"file":{"data":null}}))
+        }
+
+        async fn invoke_binary(
+            &self,
+            args: Vec<serde_json::Value>,
+            invocation: Arc<dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
+        ) -> Result<
+            (
+                serde_json::Value,
+                Vec<dsh_api_gateway::unary::RpcAttachment>,
+            ),
+            dsh_api_gateway::units::u001::error::RemoteFailure,
+        > {
+            Ok((
+                self.invoke(args, invocation).await?,
+                vec![dsh_api_gateway::unary::RpcAttachment {
+                    path: vec![
+                        dsh_api_gateway::unary::PathSegment::Key("file".into()),
+                        dsh_api_gateway::unary::PathSegment::Key("data".into()),
+                    ],
+                    bytes: bytes::Bytes::from_static(b"abc\x00\xff"),
+                }],
+            ))
+        }
+    }
+
     fn gateway_runtime() -> Arc<TypertGatewayRuntime> {
         let mut dispatcher = TypertGatewayDispatcher::new();
         dispatcher.register(RegisteredRemoteMethod {
@@ -250,6 +284,24 @@ mod host_tests {
             },
             resources: Vec::new(),
             handler: Arc::new(Echo),
+        });
+        dispatcher.register(RegisteredRemoteMethod {
+            descriptor: InvocationDescriptor {
+                id: "test/binary".into(),
+                service: "test".into(),
+                namespace: "test".into(),
+                method: "binary".into(),
+                implementation: None,
+                mode: None,
+                invocation: InvocationReceiver::Direct,
+                parameters: Vec::new(),
+                uplink: None,
+                cancellation: false,
+                result: TypertCodec::SrcJson,
+                scope: None,
+            },
+            resources: Vec::new(),
+            handler: Arc::new(Binary),
         });
         Arc::new(TypertGatewayRuntime::new(
             dispatcher,
@@ -328,6 +380,82 @@ mod host_tests {
         assert_eq!(
             std::str::from_utf8(&body).unwrap(),
             r#"{"type":"server-response","rpcId":"r-1","result":{"ok":true,"value":{"answer":42}}}"#
+        );
+    }
+
+    #[tokio::test]
+    async fn byte_result_is_multipart_and_reconstructed_by_connection_client() {
+        let (mut router, cookie) = fixture().await;
+        let response = router
+            .call(rpc_request(
+                "/api/test/binary",
+                &cookie,
+                json!({"type":"client-request","rpcId":"r-bin","method":"test/binary","payload":{"args":{}}}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let content_type = response.headers()[header::CONTENT_TYPE]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        assert!(content_type.starts_with("multipart/form-data; boundary="));
+        let body = axum::body::to_bytes(response.into_body(), 8192)
+            .await
+            .unwrap()
+            .to_vec();
+        let browser = dsh_client_web::webclient::transport::wire::parse_multipart_response(
+            &body,
+            &content_type,
+        )
+        .unwrap();
+        assert_eq!(browser.rpc_id, "r-bin");
+        let dsh_client_web::webclient::transport::wire::UnaryResult::Ok {
+            value:
+                Some(dsh_client_web::webclient::transport::wire::WireValue::Object(browser_value)),
+        } = browser.result
+        else {
+            panic!("browser multipart response must contain an object value")
+        };
+        let Some(dsh_client_web::webclient::transport::wire::WireValue::Object(browser_file)) =
+            browser_value.get("file")
+        else {
+            panic!("browser multipart response must contain file")
+        };
+        assert_eq!(
+            browser_file.get("data"),
+            Some(
+                &dsh_client_web::webclient::transport::wire::WireValue::Bytes(
+                    b"abc\x00\xff".to_vec()
+                )
+            )
+        );
+
+        let transport = dsh_client_connection::units::u139b::RpcTransportResponse {
+            status: 200,
+            headers: std::collections::HashMap::from([("content-type".into(), content_type)]),
+            body,
+        };
+        let parsed =
+            dsh_client_connection::units::u139b::parse_binary_response(&transport).unwrap();
+        assert_eq!(parsed.rpc_id.as_str(), "r-bin");
+        let dsh_client_connection::units::u139b::ClientRpcResult::Ok { value } = parsed.result
+        else {
+            panic!("binary response must succeed")
+        };
+        let dsh_client_connection::units::u139b::ClientValue::Object(value) = value else {
+            panic!("binary response value must be an object")
+        };
+        let Some(dsh_client_connection::units::u139b::ClientValue::Object(file)) =
+            value.get("file")
+        else {
+            panic!("binary response must contain file")
+        };
+        assert_eq!(
+            file.get("data"),
+            Some(&dsh_client_connection::units::u139b::ClientValue::Bytes(
+                b"abc\x00\xff".to_vec()
+            ))
         );
     }
 
