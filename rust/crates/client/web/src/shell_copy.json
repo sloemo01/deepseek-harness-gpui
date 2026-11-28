@@ -213,6 +213,16 @@
       "de": "Wählen Sie einen Arbeitsbereich",
       "ru": "Выберите рабочее пространство",
       "pt": "Escolha o espaço de trabalho"
+    },
+    "input.stop": {
+      "zh": "停止生成",
+      "en": "Stop generating",
+      "ja": "生成を停止",
+      "es": "Detener generación",
+      "fr": "Arrêter la génération",
+      "de": "Generierung stoppen",
+      "ru": "Остановить генерацию",
+      "pt": "Parar geração"
     }
   },
   "settings.agentPreset": {
@@ -2023,6 +2033,58 @@
       "de": "Unbenannter Ordner",
       "ru": "Папка без названия",
       "pt": "Pasta sem nome"
+    }
+  },
+  "chat": {
+    "deepDiving": {
+      "zh": "深度求索中",
+      "en": "Deep diving",
+      "ja": "深掘り中",
+      "es": "Razonamiento profundo",
+      "fr": "Réflexion approfondie",
+      "de": "Gründliches Nachdenken",
+      "ru": "Глубокое размышление",
+      "pt": "Raciocínio profundo"
+    },
+    "deepDivingFor": {
+      "zh": "深度求索中，用时 {duration} ···",
+      "en": "Deep diving for {duration} ···",
+      "ja": "{duration} の間深く分析中 ···",
+      "es": "Razonando a fondo durante {duration} ···",
+      "fr": "Réflexion approfondie depuis {duration} ···",
+      "de": "Gründliches Nachdenken seit {duration} ···",
+      "ru": "Глубокое размышление в течение {duration} ···",
+      "pt": "Raciocínio profundo há {duration} ···"
+    },
+    "duration.secondUnit": {
+      "zh": "秒",
+      "en": "s",
+      "ja": "秒",
+      "es": "s",
+      "fr": "s",
+      "de": "s",
+      "ru": "с",
+      "pt": "s"
+    },
+    "duration.minuteUnit": {
+      "zh": "分",
+      "en": "m ",
+      "ja": "分 ",
+      "es": "m ",
+      "fr": "m ",
+      "de": "m ",
+      "ru": "м ",
+      "pt": "m "
+    },
+    "duration.hourUnit": {
+      "zh": "小时",
+      "en": "h ",
+      "ja": "時間 ",
+      "es": "h ",
+      "fr": "h ",
+      "de": "h ",
+      "ru": "ч ",
+      "pt": "h "
     }
   }
 }
