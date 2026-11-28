@@ -18,9 +18,9 @@ use super::schema::validate_json_schema_value;
 use super::types::{
     APPROVAL_SERVICE_KEY, ModelToolFixtureInput, OpaqueAgent, OpaqueResolvedToolSet,
     PostToolDecision, PreToolDecision, TOOLS_SERVICE_KEY, ToolBatchInput, ToolBatchResult,
-    ToolCallResult, ToolErrorInfo, ToolExecutionInput, ToolExecutionMode, ToolExecutionResult,
-    ToolExecutionToken, ToolFixtureError, ToolGuardDenial, ToolRunContext,
-    tool_aborted_before_dispatch_result, tool_aborted_result, tool_error_result,
+    ToolErrorInfo, ToolExecutionInput, ToolExecutionMode, ToolExecutionResult, ToolExecutionToken,
+    ToolFixtureError, ToolGuardDenial, ToolRunContext, tool_aborted_before_dispatch_result,
+    tool_aborted_result, tool_error_result,
 };
 
 /// Object-safe continuation passed through the executor's around-dispatch chain.
@@ -904,6 +904,7 @@ pub async fn execute_model_tool_fixture(
 
 #[cfg(test)]
 mod tests {
+    use super::super::types::ToolCallResult;
     use super::*;
     use crate::units::u072b::definition::{ContentToolFixtureOptions, define_content_tool_fixture};
     use dsh_cordis::{Plugin, Runtime};
