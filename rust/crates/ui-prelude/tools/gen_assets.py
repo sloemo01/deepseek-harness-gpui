@@ -7,9 +7,9 @@ projection belongs to ui-prelude, while the platform-neutral token values and
 locale catalog rows each have exactly one canonical output under
 `client/ui-core` because that catalog cannot depend on this crate. The prelude
 locale module is only a compatibility re-export, not a second catalog.
-Extraction reads the oracle's compiler output; when the rewrite checkout does
-not contain the TypeScript oracle or its installed workspace links, point
-DSH_TS_ORACLE_ROOT at a read-only full oracle checkout. Run from any directory:
+Extraction executes the oracle's current TypeScript sources through that
+checkout's tsx loader; point DSH_TS_ORACLE_ROOT at a read-only full oracle
+checkout with installed workspace links. Run from any directory:
 `python3 rust/crates/ui-prelude/tools/gen_assets.py`.
 """
 import json, os, re, pathlib, subprocess, sys

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Render deterministic Rust porting skeletons from dsh-ts2rust-ir-v2.
+// Render deterministic Rust porting skeletons from dsh-ts2rust-ir-v2/v3.
 // The output is a migration aid, not final production code: exact bodies are
 // carried as references and must be completed/validated by the owning lane.
 import fs from 'node:fs'
@@ -12,11 +12,29 @@ function valueOf(flag, fallback) {
 }
 const irPath = path.resolve(valueOf('--ir', ''))
 const outDir = path.resolve(valueOf('--out', ''))
+const stylesPath = valueOf('--styles', '')
 if (!irPath || !outDir) {
-  console.error('usage: node rust/tools/ts2rust-skeleton.mjs --ir <ir.json> --out <dir>')
+  console.error('usage: node rust/tools/ts2rust-skeleton.mjs --ir <ir.json> --out <dir> [--styles <styles.generated.json>]')
   process.exit(2)
 }
 const ir = JSON.parse(fs.readFileSync(irPath, 'utf8'))
+let styleSheets = null
+if (stylesPath) {
+  const styles = JSON.parse(fs.readFileSync(path.resolve(stylesPath), 'utf8'))
+  styleSheets = {
+    artifact: path.basename(stylesPath),
+    schema: styles.schema,
+    files: styles.totals?.files ?? 0,
+    moduleFiles: styles.totals?.moduleFiles ?? 0,
+    rules: styles.totals?.rules ?? 0,
+    classes: styles.totals?.classes ?? 0,
+    customPropertyDefinitions: styles.totals?.customPropertyDefinitions ?? 0,
+    customPropertyReferences: styles.totals?.customPropertyReferences ?? 0,
+    statePseudoClasses: styles.totals?.statePseudoClasses ?? 0,
+    atRules: styles.totals?.atRules ?? 0,
+    parseDiagnostics: styles.totals?.parseDiagnostics ?? 0,
+  }
+}
 fs.mkdirSync(outDir, { recursive: true })
 
 const snake = value => value
@@ -291,11 +309,28 @@ function paramParts(paramsIn, context) {
   }).join(', ')
 }
 
+function behaviorComment(behavior) {
+  if (!behavior) return ''
+  const hooks = {}
+  for (const hook of behavior.hooks ?? []) hooks[hook.name ?? hook.operation] = (hooks[hook.name ?? hook.operation] ?? 0) + 1
+  const parts = []
+  const hookText = Object.keys(hooks).sort().map(name => `${name}=${hooks[name]}`).join(',')
+  if (hookText) parts.push(`hooks(${hookText})`)
+  for (const [key, label] of [['refs', 'refs'], ['timers', 'timers'], ['subscriptions', 'subscriptions'], ['focusScroll', 'focus-scroll'], ['nestedComponents', 'nested-components']]) {
+    const count = behavior[key]?.length ?? 0
+    if (count > 0) parts.push(`${label}=${count}`)
+  }
+  return parts.length ? `// behavior oracle: ${parts.join(' ')}; exact entries are in component-behavior.generated.json.\n` : ''
+}
+
 function renderFunction(nameInput, callable, context) {
   const name = rustIdent(nameInput)
   const paramsRendered = paramParts(callable.params ?? [], context)
   const ret = rustType(callable.returnType, context)
-  return `pub ${callable.async ? 'async ' : ''}fn ${name}${renderTypeParameters(callable)}(${paramsRendered}) -> ${ret} {\n    todo!("port exact TypeScript body from migration IR")\n}\n`
+  const wrapperComment = (callable.wrappers ?? []).length
+    ? `// wrapper oracle: ${callable.wrappers.map(x => x.callee).join(' -> ')}; preserve wrapper semantics before the function body.\n`
+    : ''
+  return `${wrapperComment}${behaviorComment(callable.behavior)}pub ${callable.async ? 'async ' : ''}fn ${name}${renderTypeParameters(callable)}(${paramsRendered}) -> ${ret} {\n    todo!("port exact TypeScript body from migration IR")\n}\n`
 }
 
 function functionParts(decl) {
@@ -330,7 +365,9 @@ function renderClass(decl) {
       const receiver = member.kind === 'Constructor' || isStatic ? '' : (paramsRendered ? '&self, ' : '&self')
       const joined = receiver + paramsRendered
       const ret = member.kind === 'Constructor' ? 'Self' : rustType(member.returnType, `${decl.name}.${methodName}`)
-      methods.push(`    pub ${member.async ? 'async ' : ''}fn ${rustIdent(methodName)}(${joined}) -> ${ret} {\n        todo!("port exact TypeScript method body from migration IR")\n    }`)
+      const note = behaviorComment(member.behavior)
+      const notePrefix = note ? `        ${note.trimEnd()}\n` : ''
+      methods.push(`    pub ${member.async ? 'async ' : ''}fn ${rustIdent(methodName)}(${joined}) -> ${ret} {\n${notePrefix}        todo!("port exact TypeScript method body from migration IR")\n    }`)
     }
   }
   return {
@@ -341,11 +378,16 @@ function renderClass(decl) {
 
 let typesOut = '// GENERATED MIGRATION SKELETON — complete exact behavior from IR.\n#![allow(dead_code)]\n\n'
 let functionsOut = '// GENERATED MIGRATION SKELETON — complete exact behavior from IR.\n#![allow(dead_code, unused_variables)]\n\n'
-const componentMap = { schema: 'dsh-ts2rust-jsxmap-v2', sources: [] }
-const index = { schema: 'dsh-ts2rust-skeleton-index-v2', sources: [], interfaces: [], enums: [], typeAliases: [], classes: [], functions: [], jsxRoots: 0, typeConversionNotes: 0 }
+const componentMap = { schema: ir.schema === 'dsh-ts2rust-ir-v3' ? 'dsh-ts2rust-jsxmap-v3' : 'dsh-ts2rust-jsxmap-v2', sources: [] }
+const componentBehavior = { schema: 'dsh-ts2rust-component-behavior-v1', sources: [], files: [] }
+const index = { schema: 'dsh-ts2rust-skeleton-index-v3', sources: [], interfaces: [], enums: [], typeAliases: [], classes: [], functions: [], components: [], jsxRoots: 0, componentBehaviorEntries: 0, topLevelBehaviorFiles: 0, typeConversionNotes: 0, styleSheets }
 
 for (const file of ir.files) {
   index.sources.push({ path: file.path, lines: file.lines, bytes: file.bytes, parseDiagnostics: (file.parseDiagnostics ?? []).length })
+  if (file.topLevelBehavior && Object.values(file.topLevelBehavior).some(entries => entries.length > 0)) {
+    index.topLevelBehaviorFiles += 1
+    componentBehavior.files.push({ source: file.path, topLevelBehavior: file.topLevelBehavior })
+  }
   for (const decl of file.declarations) {
     if (decl.kind === 'InterfaceDeclaration') { typesOut += `\n// source: ${file.path}\n${renderInterface(decl)}\n`; index.interfaces.push(decl.name) }
     if (decl.kind === 'EnumDeclaration') { typesOut += `\n// source: ${file.path}\n${renderEnum(decl)}\n`; index.enums.push(decl.name) }
@@ -361,6 +403,11 @@ for (const file of ir.files) {
       index.functions.push(fun.name)
     }
   }
+  for (const component of file.components ?? []) {
+    index.components.push(component.name)
+    index.componentBehaviorEntries += 1
+    componentBehavior.sources.push({ source: file.path, ...component })
+  }
   for (const [rootIndex, root] of (file.jsxRoots ?? []).entries()) {
     index.jsxRoots += 1
     componentMap.sources.push({ source: file.path, rootIndex, tree: root })
@@ -371,7 +418,8 @@ index.typeConversionNotes = typeNotes.length
 fs.writeFileSync(path.join(outDir, 'types.generated.rs'), typesOut)
 fs.writeFileSync(path.join(outDir, 'functions.generated.rs'), functionsOut)
 fs.writeFileSync(path.join(outDir, 'components.generated.jsxmap'), JSON.stringify(componentMap, null, 2) + '\n')
+fs.writeFileSync(path.join(outDir, 'component-behavior.generated.json'), JSON.stringify(componentBehavior, null, 2) + '\n')
 fs.writeFileSync(path.join(outDir, 'skeleton-index.json'), JSON.stringify(index, null, 2) + '\n')
 fs.writeFileSync(path.join(outDir, 'type-conversion-notes.json'), JSON.stringify({ schema: 'dsh-ts2rust-type-notes-v1', notes: typeNotes }, null, 2) + '\n')
-fs.writeFileSync(path.join(outDir, 'README.md'), `# TypeScript-to-Rust migration bundle\n\nGenerated from \`${ir.fileCount}\` TypeScript source file(s).\n\n- \`types.generated.rs\`: mechanically translated interfaces/enums/type aliases; review variance, nullability, branded types, and exact serde representation before use.\n- \`functions.generated.rs\`: function, arrow-function, and class-method signatures with \`todo!\` bodies; translate bodies from the IR, not from memory.\n- \`components.generated.jsxmap\`: schema-versioned deterministic JSX tree/props/expression map for GPUI or Leptos reconstruction.\n- \`skeleton-index.json\`: inventory and coverage checklist.\n- \`type-conversion-notes.json\`: explicit lossy conversion notes. Unknown types intentionally fall back to \`serde_json::Value\` rather than fabricated identifiers.\n\nDo not commit these generated files blindly as implementation. Use them as the mechanical starting point, then validate against TypeScript tests/oracles.\n`)
-console.log(`wrote ${outDir}: ${index.interfaces.length} interfaces, ${index.enums.length} enums, ${index.typeAliases.length} aliases, ${index.classes.length} classes, ${index.functions.length} functions, ${index.jsxRoots} jsx roots, ${typeNotes.length} type notes`)
+fs.writeFileSync(path.join(outDir, 'README.md'), `# TypeScript-to-Rust migration bundle\n\nGenerated from \`${ir.fileCount}\` TypeScript source file(s).\n\n- \`types.generated.rs\`: mechanically translated interfaces/enums/type aliases; review variance, nullability, branded types, and exact serde representation before use.\n- \`functions.generated.rs\`: function, arrow-function, and class-method signatures with \`todo!\` bodies; translate bodies from the IR, not from memory. Behavior comments are loss prevention cues, not implementations.\n- \`components.generated.jsxmap\`: schema-versioned deterministic JSX tree/props/expression map for GPUI or Leptos reconstruction, including event/ref/controlled-attribute roles and child-component boundaries.\n- \`component-behavior.generated.json\`: schema-versioned component ownership for hooks, refs, effect dependencies/cleanup, timers, subscriptions, focus/scroll operations, nested/factory-produced component boundaries, and per-component JSX summaries.\n- \`styles.generated.json\` and \`style-token-map.generated.json\` when produced by \`ts2rust_bundle.py\`: byte-exact oracle stylesheets plus class/token/state/visual-property resolution evidence. Treat them as mandatory UI conversion inputs.\n- \`assets.generated.json\` when produced by \`ts2rust_bundle.py\`: exact visual-input references, digests, unresolved inputs, imported stylesheet inputs, and assigned-package asset inventory. Copy or embed resolved assets byte-exactly; never infer artwork by hand.\n- \`skeleton-index.json\`: inventory and coverage checklist.\n- \`type-conversion-notes.json\`: explicit lossy conversion notes. Unknown types intentionally fall back to \`serde_json::Value\` rather than fabricated identifiers.\n\nDo not commit these generated files blindly as implementation. Use them as the mechanical starting point, then validate against TypeScript tests/oracles.\n`)
+console.log(`wrote ${outDir}: ${index.interfaces.length} interfaces, ${index.enums.length} enums, ${index.typeAliases.length} aliases, ${index.classes.length} classes, ${index.functions.length} functions, ${index.components.length} components, ${index.jsxRoots} jsx roots, ${typeNotes.length} type notes`)

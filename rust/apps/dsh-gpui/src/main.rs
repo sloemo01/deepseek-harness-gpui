@@ -130,6 +130,8 @@ use dsh_client_ui_permission_presets::units::u147b::{
 use dsh_client_ui_plugin_manager::units::u153b::presentation::translate as plugin_copy;
 use dsh_client_ui_reference::units::u147c::{Kind as ReferenceKind, format_mention, next_mention};
 use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
+use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
+use dsh_client_ui_schedule::units::u149a::{StatusFilter, render_task_manager_list};
 use dsh_client_ui_settings_account::units::u152b::{
     AccountUi, Balance as AccountBalanceUi, Command as AccountCommand,
     Identity as AccountIdentityUi, Phase as AccountPhaseUi, Profile as AccountProfileUi,
@@ -237,7 +239,9 @@ use dsh_client_ui_workspace::units::u165c::{
 use dsh_client_web::units::u143c::{BrowserActivationReport, activate_static_settings_manifest};
 use dsh_host::supervisor::{BackendController, ProcessBackend};
 use dsh_prelude::anyhow;
-use dsh_ui_prelude::components::{icon_button, list_scroll_area, scroll_area, truncated};
+use dsh_ui_prelude::components::{
+    icon_button, list_scroll_area, scroll_area, switch_visual, truncated,
+};
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
     self, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity, ExternalPaths,
@@ -512,7 +516,7 @@ struct ChatRuntime {
     host_runtime: Option<tokio::runtime::Handle>,
     workspaces: Option<Arc<ClientWorkspaceModel>>,
     workspace_follow: Option<remote::NativeWorkspaceFollowControl>,
-    session_control: Option<remote::NativeSessionControlControl>,
+    session_control: Option<remote::NativeSessionControl>,
     workspace_subscription: Option<workspace_api::WorkspaceSubscription>,
     active_session_id: Option<api::SessionId>,
     running_turn_start_ms: Option<i64>,
@@ -1460,7 +1464,6 @@ impl HostBridge {
             let _ = events.send(HostEvent { method, result });
         });
     }
-
     /// Positional generated-Remote call bridged from the Host Tokio runtime
     /// into a local future. GPUI feature controllers may await it without a
     /// Tokio reactor in their own executor context.
@@ -1529,17 +1532,7 @@ impl HostBridge {
                         .clone()
                         .expect("ready receiver settled")
                         .map_err(|error| error.to_string())?;
-                    let mut url = format!("{}/api/remote.mux", ready.url.trim_end_matches('/'));
-                    if let Some(rest) = url.strip_prefix("https://") {
-                        url = format!("wss://{rest}");
-                    } else if let Some(rest) = url.strip_prefix("http://") {
-                        url = format!("ws://{rest}");
-                    }
-                    let request = tokio_tungstenite::tungstenite::http::Request::builder()
-                        .uri(url)
-                        .header("cookie", ready.authentication_cookie)
-                        .header("origin", ready.url)
-                        .body(())
+                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
                         .map_err(|error| error.to_string())?;
                     let (socket, _) = tokio_tungstenite::connect_async(request)
                         .await
@@ -1741,20 +1734,9 @@ async fn permission_event_generation(
         .clone()
         .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
     let (base_url, cookie) = host_ready_metadata(&backend).await?;
-    let mut url = format!("{}/api/remote.mux", base_url.trim_end_matches('/'));
-    if let Some(rest) = url.strip_prefix("https://") {
-        url = format!("wss://{rest}");
-    } else if let Some(rest) = url.strip_prefix("http://") {
-        url = format!("ws://{rest}");
-    }
-    let request = tokio_tungstenite::tungstenite::http::Request::builder()
-        .uri(url)
-        .header("cookie", cookie)
-        .header("origin", base_url)
-        .body(())
-        .map_err(|error| {
-            HostRpcError::transport(format!("Remote event request failed: {error}"))
-        })?;
+    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+        HostRpcError::transport(format!("Remote event request failed: {error}"))
+    })?;
     let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
         .read_buffer_size(16 * 1024)
         .write_buffer_size(8 * 1024)
@@ -7189,6 +7171,7 @@ impl HarnessShell {
         draft_prompt: Option<String>,
         cx: &mut Context<Self>,
     ) {
+        self.sidebar_state.active_panel_id = None;
         self.usage_open_turns.clear();
         self.copied_turn = None;
         let previous_draft = if draft_prompt.is_some() {
@@ -10091,20 +10074,6 @@ impl HarnessShell {
         cx.notify();
     }
 
-    fn cycle_appearance(&mut self, cx: &mut Context<Self>) {
-        let preference = cx.theme().preference.next();
-        cx.update_global::<Theme, _>(|theme, _| {
-            theme.set_preference(preference);
-        });
-        let stored = match preference {
-            dsh_ui_prelude::ThemePreference::System => "system",
-            dsh_ui_prelude::ThemePreference::Light => "light",
-            dsh_ui_prelude::ThemePreference::Dark => "dark",
-        };
-        self.persist_setting("ui-theme", "preference", json!(stored));
-        cx.notify();
-    }
-
     fn settings_rows(&self, cx: &App) -> Rc<Vec<SettingsSectionRow>> {
         let locale = cx.global::<Catalog>().locale();
         let rows = self.settings_sections.rows(locale);
@@ -10276,13 +10245,15 @@ impl HarnessShell {
         cx: &App,
     ) -> Div {
         let p = cx.theme().palette;
+        // Shared settings row text (Language/Permission/Upload rows): 4px
+        // title-description rhythm and a 48px wide-row gutter before control.
         let mut text = div()
             .flex()
             .flex_col()
             .flex_1()
             .min_w_0()
-            .gap(px(3.0))
-            .pr(px(24.0))
+            .gap(px(4.0))
+            .pr(px(48.0))
             .child(
                 truncated(title.into())
                     .text_size(px(14.0))
@@ -10302,8 +10273,8 @@ impl HarnessShell {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(12.0))
-            .py(px(14.0))
+            .gap(px(24.0))
+            .py(px(16.0))
             .border_b(px(0.5))
             .border_color(p.alias_border_l2)
             .child(text);
@@ -10326,16 +10297,18 @@ impl HarnessShell {
             .flex()
             .items_center()
             .justify_center()
-            .min_w(px(88.0))
-            .h(px(34.0))
-            .px(px(12.0))
+            .h(px(36.0))
+            .px(px(14.0))
+            .gap(px(12.0))
             .rounded(px(radius::MD))
             .bg(p.alias_bg_module_platform)
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .cursor_pointer()
-            .text_size(px(13.0))
+            .text_size(px(14.0))
+            .line_height(px(22.0))
             .text_color(p.alias_label_primary)
             .child(label)
+            .child(icon("chevron-down-outline").size(16.0))
             .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
             .into_any_element()
     }
@@ -11048,28 +11021,9 @@ impl HarnessShell {
                 dev_title,
                 Some(dev_description.into()),
                 Some(
-                    div()
+                    switch_visual(enabled, cx)
                         .id("settings-developer-tools")
-                        .flex()
-                        .items_center()
-                        .w(px(36.0))
-                        .h(px(20.0))
-                        .p(px(2.0))
-                        .rounded(px(radius::PILL))
                         .cursor_pointer()
-                        .bg(if enabled {
-                            p.alias_brand_primary
-                        } else {
-                            p.alias_border_l1
-                        })
-                        .when(enabled, |d| d.justify_end())
-                        .when(!enabled, |d| d.justify_start())
-                        .child(
-                            div()
-                                .size(px(16.0))
-                                .rounded(px(radius::PILL))
-                                .bg(p.alias_label_on_color),
-                        )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.developer_tools = !this.developer_tools;
                             cx.notify();
@@ -11872,6 +11826,43 @@ impl HarnessShell {
             .into_any_element()
     }
 
+    fn main_panel(&self, panel_id: &str, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        match panel_id {
+            "plugins" => Some(self.plugin_manager_surface.clone().into_any_element()),
+            "schedules" => {
+                let locale = cx.global::<Catalog>().locale();
+                let copy = TaskManagerCopy::new(locale);
+                let dispatch: dsh_client_ui_schedule::units::u149a::TaskManagerDispatch =
+                    Rc::new(|_, _, _| {});
+                let list = render_task_manager_list(
+                    &[],
+                    StatusFilter::All,
+                    "",
+                    true,
+                    None,
+                    false,
+                    chrono::Utc::now().timestamp_millis(),
+                    locale.code(),
+                    "local",
+                    &dispatch,
+                    &copy,
+                    cx,
+                );
+                Some(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .bg(cx.theme().palette.alias_bg_base)
+                        .child(list)
+                        .into_any_element(),
+                )
+            }
+            _ => None,
+        }
+    }
+
     fn conversation(
         &mut self,
         column: f32,
@@ -11928,14 +11919,20 @@ impl HarnessShell {
         let agent_preset_copy = AgentPresetCopy::new(cx.global::<Catalog>().locale());
         // Whole-second running clock: one latched task per running stretch,
         // so ticks never announce themselves or multiply across renders.
-        if snapshot.running && !self.running_clock_active.get() {
+        if session_running && !self.running_clock_active.get() {
             self.running_clock_active.set(true);
             let runtime = self.runtime.clone();
             cx.spawn(async move |this, cx| {
                 loop {
                     gpui::Timer::after(Duration::from_millis(LIVE_RUN_CLOCK_INTERVAL_MS)).await;
                     let still_running = runtime
-                        .update(cx, |runtime, _| runtime.snapshot().running)
+                        .update(cx, |runtime, _| {
+                            runtime
+                                .session
+                                .as_ref()
+                                .map(|session| session.snapshot().running)
+                                .unwrap_or(false)
+                        })
                         .unwrap_or(false);
                     if !still_running {
                         break;
@@ -12247,13 +12244,10 @@ impl HarnessShell {
                 .collect();
             let chat_row_count = transcript_rows.len();
             let workflow_row_count = workflow_rows.len();
-            // Session-level running indicator at the running Turn's tail: it
-            // follows the transcript rows while the Session runs. The hidden
-            // holding slot after a stop belongs to the Turn actions row, whose
-            // data path is not yet assembled in this shell.
-            let running_tail = usize::from(snapshot.running);
-            let turn_start_ms = running_turn_start_ms;
-            let row_count = chat_row_count + workflow_row_count + running_tail;
+            // The session-level running indicator is already the final
+            // transcript row above, so it participates in tail retention and
+            // memory budgeting. Do not add a second copy outside that window.
+            let row_count = chat_row_count + workflow_row_count;
             if self.transcript_list.item_count() != row_count {
                 self.transcript_list.reset(row_count);
             }
@@ -12386,16 +12380,7 @@ impl HarnessShell {
                         .child(workflow_rows[index - chat_row_count].clone())
                         .into_any_element()
                 } else {
-                    let locale = cx
-                        .try_global::<Catalog>()
-                        .map_or(Locale::En, |catalog| catalog.locale());
-                    render_running_status(
-                        turn_start_ms,
-                        chrono::Local::now().timestamp_millis(),
-                        false,
-                        locale,
-                        cx,
-                    )
+                    div().into_any_element()
                 };
                 div()
                     .flex()
@@ -12503,13 +12488,17 @@ impl Render for HarnessShell {
             layout::SIDEBAR_COLLAPSED
         };
         let session_present = self.runtime.read(cx).active_session_id.is_some();
-        let right_sidebar_requested = {
+        let (right_sidebar_requested, right_fullscreen) = {
             let controller = &self.right_sidebar.read(cx).controller;
-            if session_present && controller.is_expanded() {
-                controller.layout.width
-            } else {
-                0.0
-            }
+            let expanded = session_present && controller.is_expanded();
+            (
+                if expanded {
+                    controller.layout.width
+                } else {
+                    0.0
+                },
+                expanded && (controller.layout.fullscreen || viewport < 768.0),
+            )
         };
         let terminal_requested = if session_present && self.terminal_sidebar.is_expanded() {
             self.terminal_sidebar.layout.width
@@ -12627,8 +12616,14 @@ impl Render for HarnessShell {
         if columns.sidebar > 0.0 {
             root = root.child(self.sidebar(columns.sidebar, false, window, cx));
         }
-        root = root.child(self.conversation(columns.center, window, cx));
-        if right_sidebar_width > 0.0 {
+        if let Some(panel_id) = self.sidebar_state.active_panel_id.clone()
+            && let Some(panel) = self.main_panel(&panel_id, cx)
+        {
+            root = root.child(panel);
+        } else {
+            root = root.child(self.conversation(columns.center, window, cx));
+        }
+        if right_sidebar_width > 0.0 && !right_fullscreen {
             root = root.child(self.right_sidebar.clone());
         }
         if terminal_width > 0.0 {
@@ -12673,6 +12668,17 @@ impl Render for HarnessShell {
                         cx.stop_propagation();
                         cx.notify();
                     })),
+            );
+        }
+        if right_fullscreen {
+            root = root.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bottom_0()
+                    .w(px(viewport + 1.0))
+                    .child(self.right_sidebar.clone()),
             );
         }
         root = root.child(self.open_toast.clone());
@@ -13120,7 +13126,7 @@ fn main() {
                                         let terminals = ClientTerminals::start(terminal_remote, terminal_storage);
                                         let remotes = remote::native_session_remotes(client.base_url(), client.cookie());
                                         let sessions = ClientSessions::new(remotes);
-                                        let session_control = remote::NativeSessionControlControl::start(
+                                        let session_control = remote::NativeSessionControl::start(
                                             client.clone(),
                                             sessions.clone(),
                                         );
