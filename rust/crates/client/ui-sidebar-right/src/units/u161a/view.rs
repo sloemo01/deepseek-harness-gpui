@@ -48,9 +48,11 @@ impl SidebarRightView {
         let mut strip = div()
             .flex()
             .items_center()
-            .h(px(32.0))
-            .border_b_1()
-            .border_color(p.alias_border_l1)
+            .h(px(38.0))
+            .pt(px(10.0))
+            .pl(px(10.0))
+            .pr(px(6.0))
+            .gap(px(4.0))
             .overflow_hidden();
         for tab in pane.tabs.clone() {
             let key = occurrence_key(&tab);
@@ -62,16 +64,14 @@ impl SidebarRightView {
                     .id(SharedString::from(format!("right-tab-{key}")))
                     .flex()
                     .items_center()
-                    .h_full()
-                    .pl(px(9.0))
-                    .pr(px(4.0))
+                    .h(px(28.0))
+                    .min_w(px(80.0))
+                    .max_w(px(170.0))
+                    .px(px(10.0))
                     .gap(px(5.0))
+                    .rounded(px(6.0))
                     .cursor_pointer()
-                    .bg(if active {
-                        p.alias_bg_base
-                    } else {
-                        p.alias_bg_layer_1
-                    })
+                    .when(active, |this| this.bg(p.alias_markdown_tag))
                     .text_color(if active {
                         p.alias_label_primary
                     } else {
@@ -104,7 +104,7 @@ impl SidebarRightView {
                     .child(
                         div()
                             .id(SharedString::from(format!("right-close-{close_key}")))
-                            .size(px(18.0))
+                            .size(px(20.0))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -119,7 +119,7 @@ impl SidebarRightView {
                                     cx.stop_propagation();
                                 }),
                             )
-                            .child(icon("close").size(10.0)),
+                            .child(icon("close-outline").size(14.0)),
                     ),
             );
         }
@@ -136,11 +136,24 @@ impl SidebarRightView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_color(p.alias_label_secondary)
-                    .child(sidebar_copy(cx, "empty", &[])),
+                    .p(px(12.0))
+                    .text_size(px(13.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(sidebar_copy(cx, "dock.emptyPane", &[])),
             );
         } else if let Some(render) = self.render_body {
-            body = body.child(render(&pane, cx));
+            let content = render(&pane, cx);
+            if content.is_empty() {
+                body = body.child(
+                    div()
+                        .p(px(12.0))
+                        .text_size(px(13.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+                );
+            } else {
+                body = body.child(content);
+            }
         }
         div()
             .flex()
