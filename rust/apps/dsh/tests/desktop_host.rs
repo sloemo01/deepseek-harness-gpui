@@ -106,6 +106,116 @@ async fn supervised_desktop_host_authenticates_and_stops_gracefully() {
         sessions["result"]["ok"], true,
         "session/list failed: {sessions}"
     );
+
+    let session_id = "desktop-host-terminal-integration";
+    let terminal_id = "desktop-host-terminal-integration";
+    let shells = rpc(
+        &ready.url,
+        &ready.authentication_cookie,
+        "terminal/shells",
+        serde_json::json!({ "agentId": session_id }),
+    )
+    .await;
+    assert_eq!(
+        shells["result"]["ok"], true,
+        "terminal/shells failed: {shells}"
+    );
+    let shell_path = shells["result"]["value"]
+        .as_array()
+        .and_then(|shells| shells.first())
+        .and_then(|shell| shell["path"].as_str())
+        .expect("terminal/shells returns a shell path")
+        .to_owned();
+    let created = rpc(
+        &ready.url,
+        &ready.authentication_cookie,
+        "terminal/create",
+        serde_json::json!({
+            "agentId": session_id,
+            "request": {
+                "shellPath": shell_path,
+                "id": terminal_id,
+                "cols": 80,
+                "rows": 24
+            }
+        }),
+    )
+    .await;
+    assert_eq!(
+        created["result"]["ok"], true,
+        "terminal/create failed: {created}"
+    );
+    let listed = rpc(
+        &ready.url,
+        &ready.authentication_cookie,
+        "terminal/list",
+        serde_json::json!({ "sessionId": session_id }),
+    )
+    .await;
+    assert!(
+        listed["result"]["value"]
+            .as_array()
+            .is_some_and(|terminals| terminals
+                .iter()
+                .any(|terminal| terminal["id"] == terminal_id)),
+        "terminal/list omitted the created terminal: {listed}"
+    );
+    let closed = rpc(
+        &ready.url,
+        &ready.authentication_cookie,
+        "terminal/close",
+        serde_json::json!({ "agentId": session_id, "id": terminal_id }),
+    )
+    .await;
+    assert_eq!(
+        closed["result"]["ok"], true,
+        "terminal/close failed: {closed}"
+    );
+
+    let agents = rpc(
+        &ready.url,
+        &ready.authentication_cookie,
+        "agentPresets/list",
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(
+        agents["result"]["ok"], true,
+        "agentPresets/list failed: {agents}"
+    );
+    let agent_ids = agents["result"]["value"]["presets"]
+        .as_array()
+        .expect("agent preset rows")
+        .iter()
+        .map(|row| row["id"].as_str().unwrap().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(agent_ids, ["standard", "ptc", "minimal", "cordis"]);
+    assert_eq!(agents["result"]["value"]["presets"][0]["isDefault"], true);
+    let catalog = rpc(
+        &ready.url,
+        &ready.authentication_cookie,
+        "permissionPresets/catalog",
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(
+        catalog["result"]["ok"], true,
+        "permissionPresets/catalog failed: {catalog}"
+    );
+    let permission_ids = catalog["result"]["value"]["options"]
+        .as_array()
+        .expect("permission preset rows")
+        .iter()
+        .map(|row| row["value"].as_str().unwrap().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        permission_ids,
+        ["read-only", "workspace-write", "danger-full-access"]
+    );
+    assert_eq!(
+        catalog["result"]["value"]["defaultPreset"],
+        "workspace-write"
+    );
     let inspection = host.inspect_quit().await.unwrap();
     assert!(!inspection.active_tasks && !inspection.scheduled_tasks);
     host.stop(true).await.unwrap();

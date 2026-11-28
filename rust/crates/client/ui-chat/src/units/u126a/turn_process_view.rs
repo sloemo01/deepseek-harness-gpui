@@ -273,6 +273,9 @@ pub fn transcript_turn_status_rows(
             seq: end.seq,
             label: content.label,
             duration: content.duration_parts,
+            message_count: None,
+            tool_call_count: None,
+            subagent_count: None,
         });
     }
     rows

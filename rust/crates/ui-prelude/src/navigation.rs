@@ -476,7 +476,7 @@ fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<
                         .relative()
                         .child(
                             div()
-                                .group_hover(group, |style| style.hidden())
+                                .group_hover(group, |style| style.invisible())
                                 .child(icon(glyph).color(color)),
                         )
                         .child(
@@ -486,7 +486,7 @@ fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .hidden()
+                                .invisible()
                                 .group_hover(group, |mut style| {
                                     style.visibility = Some(Visibility::Visible);
                                     style

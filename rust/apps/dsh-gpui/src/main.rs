@@ -13,7 +13,7 @@ mod terminal;
 mod workspace_files;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
@@ -85,11 +85,11 @@ use dsh_client_ui_chat::units::u115a::stats_pills::{
     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
     activity_pill_model, apply_stats_pill_gesture, decode_session_stats, decode_token_usage,
-    derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, render_stats_pills,
-    session_stats_projection, token_usage_projection, usage_pill_model,
+    derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, session_stats_projection,
+    stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
 };
 use dsh_client_ui_chat::units::u115a::transcript::{
-    CompactionRowBinding, Row, SystemPromptInteraction, TurnTailInteraction,
+    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
     browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
     render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
 };
@@ -102,12 +102,11 @@ use dsh_client_ui_chat::units::u120a::{
     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
 };
 use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_running_status};
-use dsh_client_ui_conversation::units::u117a::InputSubmitMode;
 use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
-use dsh_client_ui_conversation::units::u117a::input_machine::InputPhase;
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+use dsh_client_ui_conversation::units::u117a::{InputPhase, InputSubmitMode};
 use dsh_client_ui_conversation::units::u117b::view_binding::{
     ComposerSubmitGesture, resolve_submit_mode,
 };
@@ -116,9 +115,11 @@ use dsh_client_ui_conversation::units::u117c::{
     ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
     render_workspace_chip,
 };
-use dsh_client_ui_conversation::units::u119c::{InputBarFacts, derive_input_bar};
-use dsh_client_ui_conversation::units::u121a::fixed_stop_shortcut;
-use dsh_client_ui_conversation::units::u121b::hub::decode_inbox_projection;
+use dsh_client_ui_conversation::units::u119c::{
+    InputBar, InputBarEvent, InputBarFacts, InputBarProps, InputBarSlot, InputBarVariant,
+    derive_input_bar,
+};
+use dsh_client_ui_conversation::units::u121b::hub::{HubQueuedMessage, decode_inbox_projection};
 use dsh_client_ui_conversation::units::u121c::{
     CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
 };
@@ -128,6 +129,7 @@ use dsh_client_ui_entry_customization::units::u139c::{
     self as entry_customization, Entry as SidebarMenuEntry, EntryFocusHandles, EntryIconRequest,
     EntryMenuFocusHandles, Region as EntryRegion,
 };
+use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_trigger};
 use dsh_client_ui_open_in_app::units::u169a::{
     applications::app_label_key,
     locales::message as open_in_app_message,
@@ -159,7 +161,7 @@ use dsh_client_ui_settings_account::units::u152c::links::{
 use dsh_client_ui_settings_account::units::u152c::locales::copy as account_copy;
 use dsh_client_ui_settings_general::units::u158a::types::{
     BridgeReply, DesktopChannelBridge, DesktopChannelState, DesktopUpdateBridge,
-    DesktopUpdatePresentation, Unsubscribe,
+    DesktopUpdatePhase, DesktopUpdatePresentation, Unsubscribe,
 };
 use dsh_client_ui_settings_general::units::u158a::{
     self as settings_shell, ConnectionIndicatorState, DesktopUpdateView, SettingsDocumentState,
@@ -229,6 +231,9 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
     terminal_copy, terminal_cursor_colors, terminal_row_styled_text, terminal_row_window,
     terminal_status, terminal_visible_rows,
 };
+use dsh_client_ui_skill::units::u154c::row::{
+    ResultBlock as SkillResultBlock, SkillCall, SkillRow, ToolError as SkillToolError,
+};
 use dsh_client_ui_theme::units::u138a::{FontRole, ThemeRuntime, ThemeSettings, ThemeSnapshot};
 use dsh_client_ui_theme::units::u138b::{
     AppearanceRow as ThemeAppearanceRow, FontSettingsGroup,
@@ -246,8 +251,9 @@ use dsh_client_ui_workspace::units::u163a::{
 };
 use dsh_client_ui_workspace::units::u163b::contract::{
     RowToast, SessionArchiveConfirmRequest, SessionRenameTarget, ToastActionId,
+    WorkspaceActionKind, WorkspaceActionRequest,
 };
-use dsh_client_ui_workspace::units::u163b::dialogs::{WorkspaceDialogEvent, WorkspaceDialogsView};
+use dsh_client_ui_workspace::units::u163b::{WorkspaceDialogEvent, WorkspaceDialogsView};
 use dsh_client_ui_workspace::units::u163c::{
     ArchiveConfirmEvent, SessionArchiveConfirmView, SessionRenameEvent, SessionRenameView,
     WorkspaceToastEvent, WorkspaceToastView,
@@ -267,11 +273,11 @@ use dsh_ui_prelude::components::{
 };
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    self, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity, ExternalPaths,
-    FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent, ListAlignment,
-    ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollHandle,
-    SharedString, Subscription, Task, Timer, Window, actions, anchored, deferred, div,
-    linear_color_stop, linear_gradient, point, prelude::*, px, relative,
+    self, AnyElement, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity,
+    ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent,
+    ListAlignment, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ScrollHandle, SharedString, Styled, Subscription, Task, Timer, Window, actions, anchored,
+    deferred, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
 use dsh_ui_prelude::layout::{self, SidebarPresentation};
 use dsh_ui_prelude::locale::ns;
@@ -408,16 +414,10 @@ struct ComposerProjectionValues {
     token_usage: Option<TokenUsageWireProjection>,
     context_pressure: Option<ContextPressureProjection>,
     context_breakdown: Option<ContextBreakdown>,
-    retryable_failure_seq: Option<u64>,
-    pending_human_input: bool,
-    queued_message_count: usize,
-    plan_active: bool,
-    has_goal: bool,
 }
 
 fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
     let projections = &session.projections;
-    let inbox = projections.get("inbox");
     ComposerProjectionValues {
         session_stats: projections
             .get(SESSION_STATS_KEY)
@@ -431,180 +431,7 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
         context_breakdown: projections
             .get(CONTEXT_BREAKDOWN_KEY)
             .and_then(|value| decode_context_breakdown(&value)),
-        retryable_failure_seq: projections
-            .get("conversationContinuation")
-            .and_then(|value| value.as_u64()),
-        pending_human_input: projections.get("inbox").is_some_and(|inbox| {
-            inbox
-                .get("next-step")
-                .and_then(Value::as_array)
-                .is_some_and(|messages| {
-                    messages.iter().any(|message| {
-                        message
-                            .get("source")
-                            .and_then(|source| source.get("kind"))
-                            .and_then(Value::as_str)
-                            == Some("user")
-                    })
-                })
-        }),
-        queued_message_count: inbox
-            .as_ref()
-            .map_or(0, |inbox| decode_inbox_projection(inbox).next_turn.len()),
-        plan_active: plan_projection_active(projections.get("plan").as_ref()),
-        has_goal: projections.get("goal").is_some_and(|goal| !goal.is_null()),
     }
-}
-
-/// InputBar's plan fact: `pending ? !active : active`; an absent projection is inactive.
-fn plan_projection_active(plan: Option<&Value>) -> bool {
-    plan.is_some_and(|plan| {
-        let active = plan.get("active").and_then(Value::as_bool) == Some(true);
-        let pending = plan.get("pending").and_then(Value::as_bool) == Some(true);
-        if pending { !active } else { active }
-    })
-}
-
-/// Minimum-scroll caret reveal rule shared by focus restoration and draft adoption.
-fn composer_reveal_scroll_top(
-    caret_top: f32,
-    caret_bottom: f32,
-    viewport_height: f32,
-    max_scroll: f32,
-    current_top: f32,
-) -> f32 {
-    if caret_top < current_top {
-        caret_top
-    } else if caret_bottom > current_top + viewport_height {
-        caret_bottom - viewport_height
-    } else {
-        current_top
-    }
-    .clamp(0.0, max_scroll)
-}
-
-/// Ids of still-pending, well-formed next-turn inbox messages in FIFO order.
-fn queued_message_ids(session: &api::Session) -> Vec<api::MessageId> {
-    let Some(inbox) = session.projections.get("inbox") else {
-        return Vec::new();
-    };
-    decode_inbox_projection(&inbox)
-        .next_turn
-        .into_iter()
-        .map(|message| api::MessageId::from(message.id))
-        .collect()
-}
-
-/// One still-pending next-turn inbox row projected for the queue dock.
-///
-/// Mirrors QueueDock.tsx: `text` is `Some` only when every content block is
-/// text (the edit gate); `preview` is the whitespace-collapsed, trimmed
-/// concatenation of text blocks (the `collapseWhitespace`/`trimWhitespace`
-/// user-text facts); `rpc_id` is the user source's rpcId used to filter rows
-/// already echoed as transcript-placed pending submissions.
-#[derive(Clone, Debug, PartialEq)]
-struct QueueDockRow {
-    id: api::MessageId,
-    text: Option<String>,
-    preview: String,
-    rpc_id: Option<String>,
-}
-
-/// `collapseWhitespace` user-text fact: every whitespace run becomes one space.
-fn collapse_user_text(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// Project durable next-turn inbox rows in FIFO order, exactly the data
-/// QueueDock.tsx reads before pending-submission filtering.
-fn queue_dock_rows(inbox: Option<&Value>) -> Vec<QueueDockRow> {
-    let Some(messages) = inbox
-        .and_then(|inbox| inbox.get("next-turn"))
-        .and_then(Value::as_array)
-    else {
-        return Vec::new();
-    };
-    messages
-        .iter()
-        .filter_map(|message| {
-            let id = message.get("id").and_then(Value::as_str)?;
-            let content = message.get("content").and_then(Value::as_array);
-            let (mut text_concat, mut all_text) = (String::new(), true);
-            if let Some(blocks) = content {
-                for block in blocks {
-                    if block.get("type").and_then(Value::as_str) == Some("text") {
-                        if let Some(text) = block.get("text").and_then(Value::as_str) {
-                            text_concat.push_str(text);
-                        }
-                    } else {
-                        all_text = false;
-                    }
-                }
-            }
-            let rpc_id = message.get("source").and_then(|source| {
-                (source.get("kind").and_then(Value::as_str) == Some("user"))
-                    .then(|| source.get("rpcId").and_then(Value::as_str))
-                    .flatten()
-            });
-            Some(QueueDockRow {
-                id: api::MessageId::from(id),
-                text: if content.is_some() && all_text {
-                    Some(text_concat.clone())
-                } else {
-                    None
-                },
-                preview: collapse_user_text(text_concat.trim()),
-                rpc_id: rpc_id.map(ToOwned::to_owned),
-            })
-        })
-        .collect()
-}
-
-/// QueueDock filtering: drop admitted rows already echoed transcript-placed,
-/// and keep only queued-placement echoes not yet admitted into the inbox.
-fn queue_dock_visible(
-    rows: Vec<QueueDockRow>,
-    pending: &[api::PendingSubmission],
-) -> (Vec<QueueDockRow>, Vec<api::PendingSubmission>) {
-    let in_chat: BTreeSet<&str> = pending
-        .iter()
-        .filter(|submission| submission.placement == api::PendingSubmissionPlacement::Transcript)
-        .map(|submission| submission.request_id.as_str())
-        .collect();
-    let rows: Vec<QueueDockRow> = if in_chat.is_empty() {
-        rows
-    } else {
-        rows.into_iter()
-            .filter(|row| {
-                row.rpc_id
-                    .as_deref()
-                    .is_none_or(|rpc_id| !in_chat.contains(rpc_id))
-            })
-            .collect()
-    };
-    let admitted: BTreeSet<&str> = rows
-        .iter()
-        .filter_map(|row| row.rpc_id.as_deref())
-        .collect();
-    let pending_queue: Vec<api::PendingSubmission> = pending
-        .iter()
-        .filter(|submission| {
-            submission.placement == api::PendingSubmissionPlacement::Queued
-                && !admitted.contains(submission.request_id.as_str())
-        })
-        .cloned()
-        .collect();
-    (rows, pending_queue)
-}
-
-/// Queue-dock gestures carried through one small action-button helper.
-#[derive(Clone)]
-enum QueueDockAction {
-    SaveEdit(api::MessageId),
-    CancelEdit,
-    BeginEdit(api::MessageId, String),
-    Remove(api::MessageId),
-    Steer(api::MessageId),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -650,7 +477,7 @@ enum ComposerPlaceholderMode {
 
 /// Oracle Conversation shell phase. `Hero` is the only state that may show
 /// home copy; `Settling` keeps the existing-session composer mounted but
-/// transparent while history replay makes blankness unknowable.
+/// invisible while history replay makes blankness unknowable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ConversationShellPhase {
     Hero,
@@ -734,52 +561,12 @@ enum NativeTurnEndReason {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CompletedTurnEvidence {
+    turn: u64,
     seq: u64,
+    start_seq: Option<u64>,
     start_time_ms: Option<i64>,
     end_time_ms: i64,
     reason: Option<NativeTurnEndReason>,
-}
-
-/// Shell-owned running clock state. Ticks are committed only while the session
-/// event stream is observable, so disconnection freezes the visible duration in
-/// the same way the oracle's `RunningStatus` state does.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct RunningClockBridge {
-    start_time_ms: Option<i64>,
-    now_ms: Option<i64>,
-}
-
-impl RunningClockBridge {
-    fn seed(&mut self, start_time_ms: Option<i64>, paused: bool, wall_now_ms: i64) {
-        // First mount mirrors useState(Date.now); later paused windows leave that
-        // committed instant untouched even when their start boundary changes.
-        if self.now_ms.is_some() && (paused || self.start_time_ms == start_time_ms) {
-            return;
-        }
-        self.start_time_ms = start_time_ms;
-        self.now_ms = Some(wall_now_ms);
-    }
-
-    fn advance(&mut self, start_time_ms: Option<i64>, paused: bool, wall_now_ms: i64) -> bool {
-        if paused {
-            return false;
-        }
-        if self.start_time_ms == start_time_ms && self.now_ms == Some(wall_now_ms) {
-            return false;
-        }
-        self.start_time_ms = start_time_ms;
-        self.now_ms = Some(wall_now_ms);
-        true
-    }
-
-    fn now_ms(&self) -> Option<i64> {
-        self.now_ms
-    }
-}
-
-/// The running clock is observable only while the Session event stream is open.
-fn running_clock_paused(open_state: api::OpenState) -> bool {
-    open_state != api::OpenState::Open
 }
 
 fn native_turn_end_reason(data: &Value) -> Option<NativeTurnEndReason> {
@@ -802,6 +589,7 @@ fn completed_turn_evidence(entries: &[api::SessionEventLikeEntry]) -> Vec<Comple
 
     #[derive(Default)]
     struct OpenTurn {
+        start_seq: Option<u64>,
         start_time_ms: Option<i64>,
         end: Option<CompletedTurnEvidence>,
     }
@@ -821,11 +609,14 @@ fn completed_turn_evidence(entries: &[api::SessionEventLikeEntry]) -> Vec<Comple
         });
         match event.event_type.as_str() {
             "turn/start" if evidence.start_time_ms.is_none() => {
+                evidence.start_seq = Some(event.seq.max(0) as u64);
                 evidence.start_time_ms = Some(event.time);
             }
             "turn/end" if evidence.end.is_none() => {
                 evidence.end = Some(CompletedTurnEvidence {
+                    turn,
                     seq: event.seq.max(0) as u64,
+                    start_seq: evidence.start_seq,
                     start_time_ms: evidence.start_time_ms,
                     end_time_ms: event.time,
                     reason: native_turn_end_reason(&event.data),
@@ -866,7 +657,70 @@ fn project_turn_tail_rows(entries: &[api::SessionEventLikeEntry]) -> Vec<Row> {
     rows
 }
 
-fn completed_turn_rows(turns: &[CompletedTurnEvidence], locale: Locale) -> Vec<Row> {
+fn skill_error_from_metadata(metadata: Option<&str>) -> Option<SkillToolError> {
+    let value = serde_json::from_str::<Value>(metadata?).ok()?;
+    let error = value.get("error")?.as_object()?;
+    Some(SkillToolError {
+        name: error.get("name")?.as_str()?.to_owned(),
+        code: error.get("code")?.as_str()?.to_owned(),
+    })
+}
+
+/// Rebuild the exact keyed skill payload retained by the flat transcript row.
+fn skill_call_from_tool_row(row: &Row) -> Option<SkillCall> {
+    let Row::Tool {
+        call_id,
+        name,
+        phase,
+        args_raw,
+        result_content,
+        is_error,
+        metadata,
+        ..
+    } = row
+    else {
+        return None;
+    };
+    if name != "skill" {
+        return None;
+    }
+    let args_raw = (!args_raw.is_empty()).then(|| args_raw.clone());
+    match phase.as_str() {
+        "preparing" => Some(SkillCall::Preparing),
+        "result" => {
+            let content = result_content
+                .iter()
+                .map(|part| {
+                    if part.get("type").and_then(Value::as_str) == Some("text") {
+                        if let Some(text) = part.get("text").and_then(Value::as_str) {
+                            return SkillResultBlock::Text(text.to_owned());
+                        }
+                    }
+                    SkillResultBlock::StructuredJson(
+                        serde_json::to_string_pretty(part).unwrap_or_else(|_| "null".into()),
+                    )
+                })
+                .collect();
+            Some(SkillCall::Settled {
+                call_id: call_id.clone(),
+                args_raw,
+                is_error: *is_error,
+                error: skill_error_from_metadata(metadata.as_deref()),
+                content,
+            })
+        }
+        _ => Some(SkillCall::Started {
+            call_id: call_id.clone(),
+            args_raw,
+        }),
+    }
+}
+
+fn completed_turn_rows(
+    turns: &[CompletedTurnEvidence],
+    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+    locale: Locale,
+) -> Vec<Row> {
     turns
         .iter()
         .filter_map(|turn| {
@@ -892,13 +746,31 @@ fn completed_turn_rows(turns: &[CompletedTurnEvidence], locale: Locale) -> Vec<R
             } else {
                 chat_t(locale, "message.turnProcess.took")
             };
+            let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
             Some(Row::TurnStatus {
                 seq: turn.seq,
                 label,
                 duration,
+                message_count: facts.map(|facts| facts.message_count),
+                tool_call_count: facts.map(|facts| facts.tool_call_count),
+                subagent_count: facts.map(|facts| facts.subagent_count),
             })
         })
         .collect()
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeCommandInputDescriptor {
+    hint: String,
+    #[serde(default)]
+    attachments: bool,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeCommandDescriptor {
+    name: String,
+    description: String,
+    input: Option<NativeCommandInputDescriptor>,
 }
 
 #[derive(Default)]
@@ -933,7 +805,6 @@ struct ChatRuntime {
     /// keeping only the latest left Session bounds native resident history.
     recent_session_view: Option<(api::SessionId, RetainedRecentSession)>,
     running_turn_start_ms: Option<i64>,
-    running_clock: RunningClockBridge,
     running_turn_id: Option<u64>,
     session_runtime: Option<SessionRuntimeOwner>,
     session_generation: u64,
@@ -992,12 +863,6 @@ fn runtime_central_event(entry: &api::SessionEventLikeEntry) -> CentralEvent {
     }
 }
 
-fn stop_trace(message: impl AsRef<str>) {
-    if std::env::var_os("DSH_TRACE_STOP").is_some() {
-        eprintln!("dsh-gpui stop: {}", message.as_ref());
-    }
-}
-
 fn open_turns(entries: &[api::SessionEventLikeEntry]) -> Vec<(u64, i64)> {
     let mut open: Vec<(u64, i64)> = Vec::new();
     for entry in entries {
@@ -1039,6 +904,12 @@ fn ended_turns(entries: &[api::SessionEventLikeEntry]) -> HashSet<u64> {
         .collect()
 }
 
+fn stop_trace(message: impl AsRef<str>) {
+    if std::env::var_os("DSH_TRACE_STOP").is_some() {
+        eprintln!("dsh-gpui stop: {}", message.as_ref());
+    }
+}
+
 impl ChatRuntime {
     fn owns_session_generation(&self, generation: u64) -> bool {
         self.session_runtime
@@ -1057,7 +928,6 @@ impl ChatRuntime {
         &mut self,
         entries: Arc<Vec<api::SessionEventLikeEntry>>,
         composer_projections: ComposerProjectionValues,
-        clock_paused: bool,
     ) {
         let ended_turns = ended_turns(&entries);
         let open_turns = open_turns(&entries);
@@ -1067,13 +937,8 @@ impl ChatRuntime {
                     .is_some_and(|turn| !ended_turns.contains(&turn))
             })
         });
-        self.running_clock.seed(
-            self.running_turn_start_ms,
-            clock_paused,
-            chrono::Utc::now().timestamp_millis(),
-        );
         // Bounded windows may begin after turn/start while the turn is still
-        // streaming. Retain the scalar active-turn identity across those
+        // streaming. Retain scalar active-turn identity across those
         // replacements, but clear it as soon as this window carries turn/end.
         self.running_turn_id = open_turns.last().map(|(turn, _)| *turn).or_else(|| {
             self.running_turn_id
@@ -1090,11 +955,6 @@ impl ChatRuntime {
 
     fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
         self.pending_central_events.take()
-    }
-
-    fn advance_running_clock(&mut self, paused: bool, wall_now_ms: i64) -> bool {
-        self.running_clock
-            .advance(self.running_turn_start_ms, paused, wall_now_ms)
     }
 
     fn begin_text_submission(
@@ -1139,17 +999,12 @@ struct ComposerPromptSubmission {
 async fn submit_composer_prompt(
     submission: &ComposerPromptSubmission,
 ) -> api::RemoteResult<api::SessionPromptValue> {
-    let content = if submission.text.is_empty() {
-        Vec::new()
-    } else {
-        vec![api::PromptContentPart::Text {
-            text: submission.text.clone(),
-        }]
-    };
     submission
         .session
         .prompt(
-            content,
+            vec![api::PromptContentPart::Text {
+                text: submission.text.clone(),
+            }],
             submission.mode,
             None,
             Some(submission.request_id.clone()),
@@ -1253,11 +1108,7 @@ fn install_session_runtime(
         runtime.error = None;
         runtime.running_turn_id = None;
         runtime.running_turn_start_ms = None;
-        runtime.replace_window(
-            Arc::new(Vec::new()),
-            ComposerProjectionValues::default(),
-            true,
-        );
+        runtime.replace_window(Arc::new(Vec::new()), ComposerProjectionValues::default());
         cx.notify();
         generation
     });
@@ -1271,7 +1122,6 @@ fn install_session_runtime(
             let initial_revision = initial_window.revision;
             let initial_entries = initial_window.entries;
             let initial_projections = composer_projection_values(&binding.session);
-            let initial_clock_paused = running_clock_paused(binding.session.snapshot().open_state);
             let Some(entity) = weak.upgrade() else {
                 return;
             };
@@ -1283,11 +1133,7 @@ fn install_session_runtime(
                     runtime.session = Some(binding.session.clone());
                     runtime.sessions = Some(sessions.clone());
                     runtime.terminals = Some(terminals.clone());
-                    runtime.replace_window(
-                        initial_entries,
-                        initial_projections,
-                        initial_clock_paused,
-                    );
+                    runtime.replace_window(initial_entries, initial_projections);
                     cx.notify();
                     true
                 })
@@ -1313,28 +1159,10 @@ fn install_session_runtime(
                     session.projections.subscribe_any(Arc::new(move || {
                         let _ = projection_notice.try_send(());
                     }));
-                let session_notice = notice_tx.clone();
-                let unsubscribe_session = session.subscribe(Arc::new(move || {
-                    let _ = session_notice.try_send(());
-                }));
                 let _ = notice_tx.try_send(());
                 drop(notice_tx);
                 let mut revision = initial_revision;
                 let mut last_projections = Some(initial_projections);
-                let initial_session_snapshot = session.snapshot();
-                let mut last_open_state = Some(initial_session_snapshot.open_state);
-                let mut last_running = Some(initial_session_snapshot.running);
-                let initial_state_facts = (
-                    initial_session_snapshot.running,
-                    initial_session_snapshot.removed,
-                    initial_session_snapshot.open_state,
-                    initial_session_snapshot
-                        .subagent
-                        .as_ref()
-                        .map(|address| address.mode),
-                    initial_session_snapshot.pending_submissions.len(),
-                );
-                let mut last_state_facts = Some(initial_state_facts);
                 loop {
                     tokio::select! {
                         notice = notice_rx.recv() => {
@@ -1356,52 +1184,20 @@ fn install_session_runtime(
                     }
                     let window = source.snapshot();
                     let projections = composer_projection_values(&session);
-                    let session_snapshot = session.snapshot();
-                    let open_state_changed = last_open_state != Some(session_snapshot.open_state);
-                    let running_changed = last_running != Some(session_snapshot.running);
-                    let state_facts = (
-                        session_snapshot.running,
-                        session_snapshot.removed,
-                        session_snapshot.open_state,
-                        session_snapshot
-                            .subagent
-                            .as_ref()
-                            .map(|address| address.mode),
-                        session_snapshot.pending_submissions.len(),
-                    );
-                    let state_changed = last_state_facts != Some(state_facts);
-                    last_state_facts = Some(state_facts);
                     let events_changed = window.revision != revision;
                     let projections_changed = last_projections != Some(projections);
-                    if !events_changed && !projections_changed && !state_changed {
+                    if !events_changed && !projections_changed {
                         continue;
                     }
-                    let window_revision = window.revision;
+                    revision = window.revision;
+                    last_projections = Some(projections);
                     let entries = window.entries;
                     let keep_watching = entity
                         .update(cx, |runtime, cx| {
                             if !runtime.owns_session_generation(generation) {
                                 return false;
                             }
-                            if events_changed || projections_changed {
-                                revision = window_revision;
-                                last_projections = Some(projections);
-                                runtime.replace_window(
-                                    entries,
-                                    projections,
-                                    running_clock_paused(session_snapshot.open_state),
-                                );
-                            }
-                            if open_state_changed {
-                                last_open_state = Some(session_snapshot.open_state);
-                                runtime.advance_running_clock(
-                                    running_clock_paused(session_snapshot.open_state),
-                                    chrono::Utc::now().timestamp_millis(),
-                                );
-                            }
-                            if running_changed {
-                                last_running = Some(session_snapshot.running);
-                            }
+                            runtime.replace_window(entries, projections);
                             cx.notify();
                             true
                         })
@@ -1412,7 +1208,6 @@ fn install_session_runtime(
                 }
                 unsubscribe_events();
                 unsubscribe_projections();
-                unsubscribe_session();
             })
             .detach();
         }
@@ -1622,6 +1417,47 @@ fn project_browser_snapshot(
         };
     let workspace_phase_ready = workspace_snapshot
         .is_some_and(|snapshot| matches!(snapshot.phase, workspace_api::WorkspaceListPhase::Ready));
+    // The GPUI shell is the owner principal of its Host. Publish explicit access
+    // snapshots rather than letting rows implicitly infer capability; viewer/principal
+    // denial can therefore be projected through the same map without changing rows.
+    let workspace_access = workspaces
+        .iter()
+        .map(|workspace| {
+            (
+                workspace.workspace_id.clone(),
+                [
+                    "session/create",
+                    "workspace/insertBefore",
+                    "workspace/rename",
+                    "workspace/delete",
+                ]
+                .into_iter()
+                .map(|endpoint| (endpoint.to_owned(), true))
+                .collect(),
+            )
+        })
+        .collect();
+    let session_access = session_list
+        .ids
+        .iter()
+        .map(|session_id| {
+            (
+                session_id.as_str().to_owned(),
+                [
+                    "workspace/pinSession",
+                    "workspace/unpinSession",
+                    "workspace/archiveSession",
+                    "workspace/unarchiveSession",
+                    "workspace/insertSessionBefore",
+                    "session/rename",
+                    "session/fork",
+                ]
+                .into_iter()
+                .map(|endpoint| (endpoint.to_owned(), true))
+                .collect(),
+            )
+        })
+        .collect();
     BrowserSnapshot {
         wide: true,
         panel_active: false,
@@ -1648,6 +1484,10 @@ fn project_browser_snapshot(
                     .ok()
                     .filter(|home| !home.is_empty())
             }),
+        workspace_access,
+        session_access,
+        file_manager_available: true,
+        finder_available: cfg!(target_os = "macos"),
         search_shortcut_keys: None,
         add_shortcut_keys: None,
     }
@@ -3282,6 +3122,7 @@ struct HarnessShell {
     permission_directory: PermissionDirectory<String>,
     permission_connection_generation: u64,
     permission_picker: Entity<PermissionPicker>,
+    permission_session_picker: Entity<PermissionPicker>,
     permission_error: Option<String>,
     permission_descriptor_error: Option<String>,
     permission_refresh_after_pending: bool,
@@ -3344,23 +3185,25 @@ struct HarnessShell {
     right_tab_drag: Option<RightTabDrag>,
     right_strip_scrolls: HashMap<String, ScrollHandle>,
     last_viewport: f32,
-    composer: Entity<ComposerInput>,
+    composer: Entity<InputBar>,
     composer_placeholder_mode: ComposerPlaceholderMode,
     composer_submitting: bool,
     composer_submit_gate: Rc<Cell<bool>>,
-    composer_scroll: ScrollHandle,
-    composer_busy_phase_seen: bool,
-    composer_focus_key: Option<(Option<String>, bool)>,
-    composer_draft_was_empty: bool,
-    composer_placeholder_key: Option<&'static str>,
-    stop_sequence: stop_sequence::StopSequence,
-    queue_dock_collapsed: bool,
-    queue_dock_editing: Option<(api::MessageId, Entity<ComposerInput>)>,
-    queue_dock_edit_subscription: Option<Subscription>,
-    queue_dock_busy: Option<api::MessageId>,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
+    stop_sequence: stop_sequence::StopSequence,
+    command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
+    command_catalog_loading: BTreeSet<String>,
+    command_menu_candidates: Rc<
+        RefCell<
+            Vec<(
+                NativeCommandDescriptor,
+                dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+            )>,
+        >,
+    >,
+    command_menu_highlight: usize,
     context_meter: ContextMeterState,
     context_meter_dispatch: ContextMeterDispatch,
     running_clock_active: Cell<bool>,
@@ -3422,6 +3265,8 @@ struct HarnessShell {
     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
     system_prompt_open_rows: RefCell<BTreeSet<String>>,
+    process_open_rows: RefCell<VecDeque<String>>,
+    skill_rows: BTreeMap<String, Entity<SkillRow>>,
     sidebar_scroll: ScrollHandle,
     _central_effects: CentralWorkflowEffects,
     central_engine: CentralConversationEngine,
@@ -3522,6 +3367,30 @@ fn render_plugins_settings_section(
     cx: &mut Context<'_, HarnessShell>,
 ) -> gpui::AnyElement {
     shell.simple_settings_body("plugins", cx).into_any_element()
+}
+
+/// Oracle desktop-onboarding completion rules (`onboarding-state.ts`
+/// `finish`): an office completion collapses the process, a skip keeps the
+/// standard process, and a development completion keeps the selected process
+/// while switching usage detailed and enabling developer tools.
+fn derive_onboarding_completion(
+    outcome: &str,
+    purpose: Option<&str>,
+    current_process: Option<&str>,
+) -> (String, String, bool) {
+    let office = outcome == "completed" && purpose == Some("office");
+    let development = outcome == "completed" && !office;
+    let process = if office {
+        "compact".to_owned()
+    } else if outcome == "skipped" {
+        "standard".to_owned()
+    } else {
+        current_process
+            .map(str::to_owned)
+            .unwrap_or_else(|| "standard".to_owned())
+    };
+    let usage = if development { "detailed" } else { "compact" }.to_owned();
+    (process, usage, development)
 }
 
 fn render_agent_presets_settings_section(
@@ -3676,29 +3545,81 @@ impl HarnessShell {
             cx.notify();
         });
         let composer_submit_gate = Rc::new(Cell::new(true));
-        let composer_submit_gate_input = composer_submit_gate.clone();
-        let composer = cx.new(move |cx| {
-            let mut input = ComposerInput::new(
-                Draft::new(""),
-                cx.t(ns::CONVERSATION, "placeholder.hero"),
+        let initial_placeholder = cx.t(ns::CONVERSATION, "placeholder.hero");
+        let composer = cx.new(|cx| {
+            InputBar::new(
+                InputBarProps {
+                    facts: InputBarFacts {
+                        live_input: true,
+                        live_keyboard: true,
+                        live_actions: true,
+                        owner_placeholder: Some(initial_placeholder.clone()),
+                        uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+                        column_width: 1_000.0,
+                        ..InputBarFacts::default()
+                    },
+                    variant: InputBarVariant::Hero,
+                    language: cx.global::<Catalog>().locale().code().into(),
+                    render_slot: None,
+                },
+                window,
                 cx,
-            );
-            // The oracle's editable gate is lock/machine-phase state, not draft
-            // emptiness: empty Enter reaches the input machine, whose own rules
-            // make it a no-op, and attachment-capable embeddings may submit an
-            // otherwise empty draft. This direct shell owns empty rejection in
-            // submit_composer and supplies the live machine-freeze gate here.
-            let submit_gate = composer_submit_gate_input.clone();
-            input.set_can_submit(move |_| submit_gate.get());
-            input
+            )
         });
-        let composer_focus = composer.read(cx).focus_handle(cx);
+        let composer_focus = composer.read(cx).editor().read(cx).focus_handle(cx);
         window.focus(&composer_focus);
-        let composer_events = cx.subscribe(&composer, |this, _input, event, cx| {
-            if let ComposerInputEvent::Submit { modified } = event {
-                this.submit_composer(*modified, cx);
-            }
-        });
+        let composer_events = cx.subscribe_in(
+            &composer,
+            window,
+            |this, _input, event, window, cx| match event {
+                InputBarEvent::DraftChanged(_) => {
+                    this.command_menu_highlight = 0;
+                    cx.notify();
+                }
+                InputBarEvent::Submit { draft, mode, .. } => {
+                    let trimmed = draft.trim();
+                    let command = trimmed
+                        .strip_prefix('/')
+                        .and_then(|line| line.split_whitespace().next())
+                        .and_then(|name| {
+                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+                            this.command_catalog
+                                .get(session_id.as_str())
+                                .and_then(|commands| {
+                                    commands.iter().find(|command| command.name == name)
+                                })
+                                .cloned()
+                        });
+                    if let Some(command) = command {
+                        let bare = trimmed == format!("/{}", command.name);
+                        if bare || command.input.is_some() {
+                            this.execute_command_line(trimmed.to_owned(), true, cx);
+                            return;
+                        }
+                    }
+                    this.submit_composer_admission(draft.clone(), *mode, cx);
+                }
+                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+                InputBarEvent::UploadsHeld(text) => {
+                    let text = text.to_string();
+                    this.runtime.update(cx, |runtime, cx| {
+                        runtime.error = Some(text);
+                        cx.notify();
+                    });
+                }
+                InputBarEvent::Stop => this.stop_composer(cx),
+                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+                InputBarEvent::ToggleCommandMenu => {
+                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+                    window.focus(&focus);
+                    this.toggle_composer_command_menu(cx);
+                }
+                InputBarEvent::CommandMenuKey(key) => {
+                    this.handle_command_menu_key(key, cx);
+                }
+                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+            },
+        );
         let workspace_view_store = WorkspaceViewStore::new();
         let workspace_snapshot = BrowserSnapshot {
             wide: true,
@@ -3781,10 +3702,7 @@ impl HarnessShell {
                 WorkspaceDialogEvent::DeleteRequested { workspace_id } => {
                     this.confirm_workspace_delete(workspace_id, cx);
                 }
-                WorkspaceDialogEvent::Settled => {
-                    this.workspace_dialogs
-                        .update(cx, |dialog, cx| dialog.settle(cx));
-                }
+                WorkspaceDialogEvent::Settled => {}
             }
             cx.notify();
         });
@@ -4367,13 +4285,12 @@ impl HarnessShell {
                         ("foldedReplies", replies.as_str())
                     }
                 };
-                transcript_bridge.spawn_rpc_named(
+                transcript_bridge.spawn_rpc(
                     "settings/mutate",
-                    settings_mutate_args(
-                        "ui-chat",
+                    vec![
+                        json!("ui-chat"),
                         json!([{ "op": "set", "path": [key], "value": value }]),
-                        None,
-                    ),
+                    ],
                     transcript_events.clone(),
                 );
             }))
@@ -4431,6 +4348,21 @@ impl HarnessShell {
         let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
             this.select_permission_preset(mutation.clone(), cx);
         });
+        let permission_session_picker = cx.new(|cx| {
+            PermissionPicker::new(
+                PermissionSurface::Session {
+                    current: String::new(),
+                    locked: true,
+                    compact: false,
+                },
+                locale,
+                cx,
+            )
+        });
+        let permission_session_events =
+            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+                this.select_session_permission_preset(mutation.clone(), cx);
+            });
 
         let desktop_channel_path = launch::instance_directory().join("desktop/settings.json");
         let desktop_channel_bridge = Rc::new(DesktopChannelFileBridge::new(
@@ -4540,6 +4472,7 @@ impl HarnessShell {
             permission_directory: PermissionDirectory::default(),
             permission_connection_generation: 1,
             permission_picker,
+            permission_session_picker,
             permission_error: None,
             permission_descriptor_error: None,
             permission_refresh_after_pending: false,
@@ -4606,19 +4539,14 @@ impl HarnessShell {
             composer_placeholder_mode: ComposerPlaceholderMode::Hero,
             composer_submitting: false,
             composer_submit_gate,
-            composer_scroll: ScrollHandle::new(),
-            composer_busy_phase_seen: false,
-            composer_focus_key: None,
-            composer_draft_was_empty: true,
-            composer_placeholder_key: Some("placeholder.hero"),
-            stop_sequence: stop_sequence::StopSequence::new(Arc::new(|| 500), Arc::new(|| {})),
-            queue_dock_collapsed: true,
-            queue_dock_editing: None,
-            queue_dock_edit_subscription: None,
-            queue_dock_busy: None,
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
+            stop_sequence: stop_sequence::StopSequence::new(Arc::new(|| 500), Arc::new(|| {})),
+            command_catalog: BTreeMap::new(),
+            command_catalog_loading: BTreeSet::new(),
+            command_menu_candidates: Rc::new(RefCell::new(Vec::new())),
+            command_menu_highlight: 0,
             context_meter: ContextMeterState::default(),
             context_meter_dispatch,
             running_clock_active: Cell::new(false),
@@ -4680,6 +4608,8 @@ impl HarnessShell {
             compaction_interactions: RefCell::new(BTreeMap::new()),
             compaction_cancellations: RefCell::new(BTreeMap::new()),
             system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+            process_open_rows: RefCell::new(VecDeque::new()),
+            skill_rows: BTreeMap::new(),
             sidebar_scroll: ScrollHandle::new(),
             _central_effects: central_effects,
             central_engine,
@@ -4751,6 +4681,7 @@ impl HarnessShell {
                 font_events,
                 shortcut_write_events,
                 permission_events,
+                permission_session_events,
             ],
         };
         this.request_permission_catalog(cx);
@@ -4778,6 +4709,7 @@ impl HarnessShell {
         this.load_open_apps(cx);
         this.start_workspace_polling(cx);
         this.start_host_listener(host_rx, cx);
+        this.start_running_clock(cx);
         this.start_account_stream(cx);
         this.host_bridge
             .spawn_events_stream(this.host_events.clone());
@@ -4816,6 +4748,23 @@ impl HarnessShell {
                 }
             }
         }
+    }
+
+    fn start_running_clock(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |entity, cx| {
+            loop {
+                Timer::after(Duration::from_millis(
+                    dsh_client_ui_chat::units::u126a::running::LIVE_RUN_CLOCK_INTERVAL_MS,
+                ))
+                .await;
+                let _ = entity.update(cx, |this, cx| {
+                    if this.runtime.read(cx).running_turn_start_ms.is_some() {
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
     }
 
     fn start_desktop_carrier_listener(
@@ -5086,6 +5035,79 @@ impl HarnessShell {
         });
     }
 
+    /// Current-session permission projection (`permissions.currentValue` in
+    /// the oracle). Absence means the capability is not composed and the
+    /// composer seat stays empty.
+    fn permission_session_current(&self, cx: &App) -> Option<String> {
+        self.runtime
+            .read(cx)
+            .session
+            .as_ref()?
+            .projections
+            .get("permissions")?
+            .get("currentValue")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    }
+
+    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+        let Some(current) = self.permission_session_current(cx) else {
+            return;
+        };
+        let catalog = self.permission_directory.value().cloned();
+        let locale = cx.global::<Catalog>().locale();
+        self.permission_session_picker.update(cx, |picker, cx| {
+            picker.project(
+                catalog,
+                PermissionSurface::Session {
+                    current,
+                    locked,
+                    compact: false,
+                },
+                locale,
+                cx,
+            );
+        });
+    }
+
+    /// Session picks use the oracle's existing `/permission <preset>` command
+    /// writer rather than the settings mutation path used by the general
+    /// settings row.
+    fn select_session_permission_preset(
+        &mut self,
+        mutation: PermissionMutation,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            self.permission_session_picker.update(cx, |picker, cx| {
+                picker.settle(&mutation, cx);
+            });
+            return;
+        };
+        let picker_entity = self.permission_session_picker.clone();
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            let result = session
+                .command(format!("/permission {}", mutation.preset))
+                .await;
+            let failure = match result {
+                Ok(true) => None,
+                Ok(false) => Some("the host offers no /permission command".to_owned()),
+                Err(error) => Some(format!("{}: {}", error.code, error.message)),
+            };
+            let _ = picker_entity.update(cx, |picker, cx| {
+                picker.settle(&mutation, cx);
+            });
+            if let Some(failure) = failure {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(format!("permission switch failed: {failure}"));
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
     fn select_permission_preset(&mut self, mutation: PermissionMutation, cx: &mut Context<Self>) {
         if !self.settings_writable {
             self.permission_picker.update(cx, |picker, cx| {
@@ -5234,74 +5256,6 @@ impl HarnessShell {
             if let Ok(value) = event.result {
                 let name = value.get("event").and_then(Value::as_str).unwrap_or("");
                 let args = value.get("args").cloned().unwrap_or(Value::Null);
-                if name == "api-session/status" {
-                    // Forwarded Host running-bit: the sole live authority for
-                    // `snapshot.running` between control baselines, exactly as
-                    // the oracle client's api-session/status subscription.
-                    let pair = args.as_array();
-                    let session_id = pair
-                        .and_then(|pair| pair.first())
-                        .and_then(Value::as_str)
-                        .map(str::to_owned);
-                    let running = pair.and_then(|pair| pair.get(1)).and_then(Value::as_bool);
-                    if let (Some(session_id), Some(running)) = (session_id, running)
-                        && let Some(sessions) = self.runtime.read(cx).sessions.clone()
-                    {
-                        sessions.handle_session_status(&api::SessionId::new(session_id), running);
-                        cx.notify();
-                    }
-                    return;
-                }
-                if name.starts_with("api-session/") {
-                    // The remaining forwarded Session Controller lifecycle
-                    // events, mirroring the oracle client's subscriptions.
-                    let pair = args.as_array().cloned().unwrap_or_default();
-                    if let Some(sessions) = self.runtime.read(cx).sessions.clone() {
-                        match name {
-                            "api-session/added" => {
-                                if let Some(first) = pair.first()
-                                    && let Ok(summary) =
-                                        serde_json::from_value::<api::SessionSummary>(first.clone())
-                                {
-                                    sessions.handle_session_added(summary);
-                                    cx.notify();
-                                }
-                            }
-                            "api-session/removed" => {
-                                if let Some(id) = pair.first().and_then(Value::as_str) {
-                                    sessions.handle_session_removed(&api::SessionId::new(id));
-                                    cx.notify();
-                                }
-                            }
-                            "api-session/activity" => {
-                                if let (Some(id), Some(updated_at)) = (
-                                    pair.first().and_then(Value::as_str),
-                                    pair.get(1).and_then(Value::as_i64),
-                                ) {
-                                    sessions.handle_session_activity(
-                                        &api::SessionId::new(id),
-                                        updated_at,
-                                    );
-                                    cx.notify();
-                                }
-                            }
-                            "api-session/error" => {
-                                if let (Some(id), Some(message)) = (
-                                    pair.first().and_then(Value::as_str),
-                                    pair.get(1).and_then(Value::as_str),
-                                ) {
-                                    sessions.handle_session_error(
-                                        &api::SessionId::new(id),
-                                        message.to_owned(),
-                                    );
-                                    cx.notify();
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                    return;
-                }
                 if name.starts_with("plugin-manager/") {
                     self.plugin_manager_surface.update(cx, |surface, cx| {
                         surface.host_event(name, &args, cx);
@@ -6516,6 +6470,15 @@ impl HarnessShell {
             }
             AccountCommand::Onboarding(change) => {
                 use dsh_client_ui_settings_account::units::u152b as account_ui_model;
+                let onboarding_preferences = match &change {
+                    account_ui_model::OnboardingChange::Complete => {
+                        Some(self.onboarding_completion_preferences("completed"))
+                    }
+                    account_ui_model::OnboardingChange::Skip => {
+                        Some(self.onboarding_completion_preferences("skipped"))
+                    }
+                    _ => None,
+                };
                 let patch = match change {
                     account_ui_model::OnboardingChange::Step(step) => json!({"step": match step {
                         account_ui_model::Step::Welcome => "welcome",
@@ -6539,10 +6502,10 @@ impl HarnessShell {
                         }})
                     }
                     account_ui_model::OnboardingChange::Complete => {
-                        json!({"step":"done","completion":{"outcome":"completed","time":0}})
+                        self.onboarding_completion_patch("completed")
                     }
                     account_ui_model::OnboardingChange::Skip => {
-                        json!({"step":"done","completion":{"outcome":"skipped","time":0}})
+                        self.onboarding_completion_patch("skipped")
                     }
                     account_ui_model::OnboardingChange::Retry => json!({}),
                 };
@@ -6554,6 +6517,19 @@ impl HarnessShell {
                 let mut args = json!({ "ns": "ui-settings-account", "patch": patch });
                 if let Some(revision) = revision {
                     args["expectedRevision"] = json!(revision);
+                }
+                // The oracle applies active chat/developer-tool preferences
+                // before the durable completion marker so a refused preference
+                // write can never leave a falsely completed installation.
+                if let Some((process, usage, developer_tools)) = onboarding_preferences {
+                    self.persist_settings_ops(
+                        "ui-chat",
+                        vec![
+                            json!({"op": "set", "path": ["transcriptView"], "value": process}),
+                            json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
+                        ],
+                    );
+                    self.persist_setting("ui-settings", "enabled", json!(developer_tools));
                 }
                 self.host_bridge
                     .spawn_rpc_named("settings/update", args, self.host_events.clone());
@@ -6582,6 +6558,29 @@ impl HarnessShell {
             }
         }
         cx.notify();
+    }
+
+    fn onboarding_completion_preferences(&self, outcome: &str) -> (String, String, bool) {
+        let purpose = self
+            .setting("ui-settings-account", "purpose")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let current_process = self
+            .setting("ui-settings-account", "process")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        derive_onboarding_completion(outcome, purpose.as_deref(), current_process.as_deref())
+    }
+
+    fn onboarding_completion_patch(&self, outcome: &str) -> Value {
+        let (process, usage, developer_tools) = self.onboarding_completion_preferences(outcome);
+        json!({
+            "step": "done",
+            "completion": outcome,
+            "process": process,
+            "usage": usage,
+            "developerTools": developer_tools,
+        })
     }
 
     fn credential_onboarding_automatic(&self) -> bool {
@@ -7309,7 +7308,7 @@ impl HarnessShell {
         if self.terminal_focus.contains_focused(window, cx) {
             return ShortcutRegion::Terminal;
         }
-        let composer_focus = self.composer.read(cx).focus_handle(cx);
+        let composer_focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
         if composer_focus.contains_focused(window, cx)
             || self.operation_focus.contains_focused(window, cx)
         {
@@ -7541,13 +7540,6 @@ impl HarnessShell {
             "escape key target resolution start held={} composing={}",
             event.is_held, identity.composition
         ));
-        // QueueDock InlineEditor: Escape cancels the row edit. The oracle does
-        // not preventDefault there, so the press still feeds stop sequencing.
-        if let Some((_, input)) = self.queue_dock_editing.clone() {
-            if input.read(cx).focus_handle(cx).contains_focused(window, cx) {
-                self.cancel_queue_edit(cx);
-            }
-        }
         let modifiers = event.keystroke.modifiers;
         let filtered = event.is_held
             || identity.composition
@@ -7638,6 +7630,8 @@ impl HarnessShell {
         }) as Arc<dyn Fn() + Send + Sync>;
         let composer_focused = self
             .composer
+            .read(cx)
+            .editor()
             .read(cx)
             .focus_handle(cx)
             .contains_focused(window, cx);
@@ -8451,15 +8445,17 @@ impl HarnessShell {
                             .filter_map(|path| format_mention(path, ReferenceKind::File, true))
                             .collect();
                         if !mentions.is_empty() {
-                            this.composer.update(cx, |input, cx| {
-                                let mut draft = input.draft().text().to_owned();
-                                for mention in mentions {
-                                    if !draft.is_empty() && !draft.ends_with([' ', '\n']) {
-                                        draft.push(' ');
+                            this.composer.update(cx, |bar, cx| {
+                                bar.editor().update(cx, |input, cx| {
+                                    let mut draft = input.draft().text().to_owned();
+                                    for mention in mentions {
+                                        if !draft.is_empty() && !draft.ends_with([' ', '\n']) {
+                                            draft.push(' ');
+                                        }
+                                        draft.push_str(&mention);
                                     }
-                                    draft.push_str(&mention);
-                                }
-                                input.set_draft(Draft::new(draft.as_str()), cx);
+                                    input.set_draft(Draft::new(draft.as_str()), cx);
+                                });
                             });
                         }
                         this.refresh_workspace(cx);
@@ -8610,7 +8606,7 @@ impl HarnessShell {
         self.usage_open_turns.clear();
         self.copied_turn = None;
         let previous_draft = if draft_prompt.is_some() {
-            Some(self.composer.read(cx).draft().text().to_owned())
+            Some(self.composer_draft_text(cx))
         } else {
             None
         };
@@ -8648,9 +8644,10 @@ impl HarnessShell {
     ) {
         if clear_previous_draft {
             self.composer_placeholder_mode = ComposerPlaceholderMode::Hero;
-            self.composer.update(cx, |input, cx| {
-                input.set_draft(Draft::new(""), cx);
-                input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.hero"), cx);
+            self.composer.update(cx, |bar, cx| {
+                bar.editor().update(cx, |input, cx| {
+                    input.set_draft(Draft::new(""), cx);
+                });
             });
         }
         let (sessions, workspaces, active_session, terminals) = {
@@ -8720,8 +8717,10 @@ impl HarnessShell {
                             draft.push('\n');
                         }
                         draft.push_str(&prompt);
-                        let _ = composer_entity.update(cx, |input, cx| {
-                            input.set_draft(Draft::new(&draft), cx);
+                        let _ = composer_entity.update(cx, |bar, cx| {
+                            bar.editor().update(cx, |input, cx| {
+                                input.set_draft(Draft::new(&draft), cx);
+                            });
                         });
                     }
                 }
@@ -8892,10 +8891,9 @@ impl HarnessShell {
             .collect();
         if snapshot != self.workspace_snapshot {
             let workspaces = snapshot.workspaces.clone();
-            self.workspace_dialogs.update(cx, |dialog, cx| {
-                dialog.set_workspaces(workspaces, cx);
-            });
             self.workspace_snapshot = snapshot;
+            self.workspace_dialogs
+                .update(cx, |dialog, cx| dialog.set_workspaces(workspaces, cx));
             self.publish_workspace_snapshot(cx);
         }
         self.rebind_file_workspace(
@@ -9287,60 +9285,6 @@ impl HarnessShell {
         .detach();
     }
 
-    fn confirm_workspace_rename(
-        &mut self,
-        workspace_id: &str,
-        title: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
-            return;
-        };
-        let workspace_id = workspace_id.to_owned();
-        let title = title.to_owned();
-        cx.spawn(
-            async move |this, cx| match workspaces.rename(workspace_id, title).await {
-                workspace_api::RemoteResult::Ok(_) => {
-                    let _ = this.update(cx, |this, cx| {
-                        this.workspace_dialogs
-                            .update(cx, |dialog, cx| dialog.rename_resolved(cx));
-                    });
-                }
-                workspace_api::RemoteResult::Err(error) => {
-                    let _ = this.update(cx, |this, cx| {
-                        this.workspace_dialogs
-                            .update(cx, |dialog, cx| dialog.rename_rejected(error.message, cx));
-                    });
-                }
-            },
-        )
-        .detach();
-    }
-
-    fn confirm_workspace_delete(&mut self, workspace_id: &str, cx: &mut Context<Self>) {
-        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
-            return;
-        };
-        let workspace_id = workspace_id.to_owned();
-        cx.spawn(
-            async move |this, cx| match workspaces.delete(workspace_id).await {
-                workspace_api::RemoteResult::Ok(_) => {
-                    let _ = this.update(cx, |this, cx| {
-                        this.workspace_dialogs
-                            .update(cx, |dialog, cx| dialog.delete_committed(cx));
-                    });
-                }
-                workspace_api::RemoteResult::Err(error) => {
-                    let _ = this.update(cx, |this, cx| {
-                        this.workspace_dialogs
-                            .update(cx, |dialog, cx| dialog.delete_rejected(error.message, cx));
-                    });
-                }
-            },
-        )
-        .detach();
-    }
-
     fn confirm_session_rename(&mut self, session_id: &str, title: &str, cx: &mut Context<Self>) {
         let Some(sessions) = self.runtime.read(cx).sessions.clone() else {
             return;
@@ -9602,6 +9546,62 @@ impl HarnessShell {
             WorkspaceBrowserEvent::UnpinSession(session_id) => {
                 self.pin_workspace_session(&session_id, false, cx);
             }
+            WorkspaceBrowserEvent::RenameWorkspaceRequest {
+                workspace_id,
+                display_title,
+            } => {
+                let stored_title = self
+                    .workspace_snapshot
+                    .workspaces
+                    .iter()
+                    .find(|workspace| workspace.workspace_id == workspace_id)
+                    .map(|workspace| workspace.title.clone())
+                    .unwrap_or_else(|| display_title.clone());
+                self.workspace_dialogs.update(cx, |dialog, cx| {
+                    dialog.set_workspaces(self.workspace_snapshot.workspaces.clone(), cx);
+                    dialog.open(
+                        &WorkspaceActionRequest {
+                            action: WorkspaceActionKind::Rename,
+                            workspace_id,
+                            display_title,
+                            stored_title,
+                        },
+                        cx,
+                    );
+                });
+            }
+            WorkspaceBrowserEvent::DeleteWorkspaceRequest {
+                workspace_id,
+                display_title,
+            } => {
+                let stored_title = self
+                    .workspace_snapshot
+                    .workspaces
+                    .iter()
+                    .find(|workspace| workspace.workspace_id == workspace_id)
+                    .map(|workspace| workspace.title.clone())
+                    .unwrap_or_else(|| display_title.clone());
+                self.workspace_dialogs.update(cx, |dialog, cx| {
+                    dialog.set_workspaces(self.workspace_snapshot.workspaces.clone(), cx);
+                    dialog.open(
+                        &WorkspaceActionRequest {
+                            action: WorkspaceActionKind::Delete,
+                            workspace_id,
+                            display_title,
+                            stored_title,
+                        },
+                        cx,
+                    );
+                });
+            }
+            WorkspaceBrowserEvent::RevealWorkspace { path, .. } => {
+                let source = self.open_toast_source.clone();
+                cx.spawn(async move |_, _| {
+                    let outcome = open_target_path(&path, OpenTargetOperation::Reveal).await;
+                    source.report(outcome);
+                })
+                .detach();
+            }
             WorkspaceBrowserEvent::RenameSessionRequest {
                 session_id,
                 current_title,
@@ -9615,10 +9615,6 @@ impl HarnessShell {
                         cx,
                     )
                 });
-            }
-            WorkspaceBrowserEvent::RequestWorkspaceAction(request) => {
-                self.workspace_dialogs
-                    .update(cx, |dialog, cx| dialog.open(&request, cx));
             }
             WorkspaceBrowserEvent::SetGroupBy(mode) => {
                 self.workspace_view_store.set_group_by(mode);
@@ -9691,6 +9687,62 @@ impl HarnessShell {
         });
     }
 
+    fn confirm_workspace_rename(
+        &mut self,
+        workspace_id: &str,
+        title: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+            return;
+        };
+        let workspace_id = workspace_id.to_owned();
+        let title = title.to_owned();
+        cx.spawn(async move |this, cx| {
+            let result = workspaces.rename(workspace_id, title).await;
+            let outcome = match result {
+                workspace_api::RemoteResult::Ok(_) => Ok(()),
+                workspace_api::RemoteResult::Err(error) => {
+                    Err(format!("{}: {}", error.code, error.message))
+                }
+            };
+            let _ = this.update(cx, |this, cx| match outcome {
+                Ok(()) => this
+                    .workspace_dialogs
+                    .update(cx, |dialog, cx| dialog.rename_resolved(cx)),
+                Err(message) => this
+                    .workspace_dialogs
+                    .update(cx, |dialog, cx| dialog.rename_rejected(message, cx)),
+            });
+        })
+        .detach();
+    }
+
+    fn confirm_workspace_delete(&mut self, workspace_id: &str, cx: &mut Context<Self>) {
+        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+            return;
+        };
+        let workspace_id = workspace_id.to_owned();
+        cx.spawn(async move |this, cx| {
+            let result = workspaces.delete(workspace_id).await;
+            let outcome = match result {
+                workspace_api::RemoteResult::Ok(_) => Ok(()),
+                workspace_api::RemoteResult::Err(error) => {
+                    Err(format!("{}: {}", error.code, error.message))
+                }
+            };
+            let _ = this.update(cx, |this, cx| match outcome {
+                Ok(()) => this
+                    .workspace_dialogs
+                    .update(cx, |dialog, cx| dialog.delete_committed(cx)),
+                Err(message) => this
+                    .workspace_dialogs
+                    .update(cx, |dialog, cx| dialog.delete_rejected(message, cx)),
+            });
+        })
+        .detach();
+    }
+
     fn rename_workspace_session(
         &mut self,
         session_id: &str,
@@ -9733,7 +9785,7 @@ impl HarnessShell {
 
     fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
         self.reset_session(cx);
-        let focus = self.composer.read(cx).focus_handle(cx);
+        let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
         window.focus(&focus);
         cx.notify();
     }
@@ -9804,250 +9856,386 @@ impl HarnessShell {
         .detach();
     }
 
-    /// Scroll the draft scrollport the minimum amount that brings the caret's
-    /// line into view. This is the native equivalent of the oracle's
-    /// `revealDraftSelection`: the shaped text layout supplies the position;
-    /// the shell owns only viewport arithmetic.
-    fn reveal_composer_selection_parts(
-        composer: &Entity<ComposerInput>,
-        scroll: &ScrollHandle,
-        cx: &App,
-    ) {
-        let Some((caret_top, caret_bottom, content_height)) =
-            composer.read(cx).caret_document_metrics()
-        else {
-            return;
+    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
         };
-        let max_scroll = f32::from(scroll.max_offset().height).max(0.0);
-        if max_scroll <= 0.0 {
+        let key = session_id.as_str().to_owned();
+        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
             return;
         }
-        let measured_viewport = f32::from(scroll.bounds().size.height);
-        let viewport_height = if measured_viewport > 1.0 {
-            measured_viewport
-        } else {
-            (content_height - max_scroll).max(1.0)
-        };
-        let current_top = -f32::from(scroll.offset().y);
-        let next_top = composer_reveal_scroll_top(
-            caret_top,
-            caret_bottom,
-            viewport_height,
-            max_scroll,
-            current_top,
-        );
-        if (next_top - current_top).abs() > 0.5 {
-            scroll.set_offset(point(px(0.0), px(-next_top)));
-        }
-    }
-
-    /// InputBar focus ownership: focus on a session/lock transition, restore
-    /// after a busy submission only when focus did not move to another control,
-    /// and reveal the caret when a restored draft becomes non-empty.
-    fn sync_composer_focus_and_selection(
-        &mut self,
-        decision: &dsh_client_ui_conversation::units::u119c::InputBarDecision,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let active_session = self
-            .runtime
-            .read(cx)
-            .active_session_id
-            .as_ref()
-            .map(ToString::to_string);
-        let focus_key = (active_session, decision.locked);
-        let key_changed = self.composer_focus_key.as_ref() != Some(&focus_key);
-        let focus_changed = key_changed && !decision.locked;
-        if key_changed {
-            self.composer_focus_key = Some(focus_key);
-        }
-
-        let busy_finished = self.composer_busy_phase_seen && !decision.machine_busy;
-        if decision.machine_busy {
-            self.composer_busy_phase_seen = true;
-        } else {
-            self.composer_busy_phase_seen = false;
-        }
-        let restore_focus = busy_finished && !decision.locked;
-        if focus_changed || restore_focus {
-            let focus = self.composer.read(cx).focus_handle(cx);
-            window.defer(cx, move |window, cx| {
-                // The unlock path restores only the body/no-focus position;
-                // a control the user selected meanwhile keeps focus.
-                if focus_changed || (restore_focus && window.focused(cx).is_none()) {
-                    focus.focus(window);
+        self.command_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<Vec<NativeCommandDescriptor>>(
+                    "commands/list",
+                    json!({ "agentId": session_id }),
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.command_catalog_loading.remove(&key);
+                match result {
+                    Ok(commands) => {
+                        this.command_catalog.insert(key, commands);
+                    }
+                    Err(error) => {
+                        this.command_catalog.insert(key, Vec::new());
+                        this.runtime.update(cx, |runtime, cx| {
+                            runtime.error = Some(error.to_string());
+                            cx.notify();
+                        });
+                    }
                 }
-            });
-        }
-
-        // The oracle effect keys on exact emptiness (`draft !== ''`), so even a
-        // whitespace-only restored draft reveals its trailing caret.
-        let draft_empty = self.composer.read(cx).draft().text().is_empty();
-        let became_non_empty = self.composer_draft_was_empty && !draft_empty;
-        self.composer_draft_was_empty = draft_empty;
-        if !decision.locked && (key_changed || busy_finished || became_non_empty) {
-            let composer = self.composer.clone();
-            let scroll = self.composer_scroll.clone();
-            window.defer(cx, move |_, cx| {
-                Self::reveal_composer_selection_parts(&composer, &scroll, cx);
-            });
-        }
-    }
-
-    /// Placeholder precedence from InputBar: an owner placeholder (the hero
-    /// copy in the native shell) wins; otherwise unavailable, steer-queue,
-    /// plan, then default.
-    fn composer_placeholder_key(
-        hero: bool,
-        decision: &dsh_client_ui_conversation::units::u119c::InputBarDecision,
-        plan_active: bool,
-    ) -> &'static str {
-        if hero {
-            "placeholder.hero"
-        } else if decision.disabled {
-            "placeholder.unavailable"
-        } else if decision.can_steer_queue {
-            "placeholder.steerQueue"
-        } else if plan_active {
-            "placeholder.plan"
-        } else {
-            "placeholder.default"
-        }
-    }
-
-    fn composer_decision(
-        &self,
-        cx: &App,
-    ) -> dsh_client_ui_conversation::units::u119c::InputBarDecision {
-        let draft = self.composer.read(cx).draft().text().to_owned();
-        let runtime = self.runtime.read(cx);
-        let session_snapshot = runtime.session.as_ref().map(|session| session.snapshot());
-        let live = session_snapshot.is_some();
-        let subagent = session_snapshot
-            .as_ref()
-            .and_then(|snapshot| snapshot.subagent.as_ref());
-        derive_input_bar(&InputBarFacts {
-            live_input: live,
-            live_keyboard: live,
-            live_actions: live,
-            draft,
-            queue_len: runtime.composer_projections.queued_message_count,
-            phase: if self.composer_submitting {
-                InputPhase::Sending
-            } else {
-                InputPhase::Plain
-            },
-            inert: !live,
-            removed: session_snapshot
-                .as_ref()
-                .is_some_and(|snapshot| snapshot.removed),
-            running: session_snapshot
-                .as_ref()
-                .is_some_and(|snapshot| snapshot.running),
-            retryable_failure: runtime.composer_projections.retryable_failure_seq.is_some(),
-            // The oracle's `retry !== undefined` gate: the inject face exists
-            // whenever the input machine is live, so natively it is the same
-            // session-liveness fact rather than an extra capability probe.
-            retry_available: live,
-            pending_human_input: runtime.composer_projections.pending_human_input,
-            history_open: session_snapshot
-                .as_ref()
-                .is_some_and(|snapshot| snapshot.open_state == api::OpenState::Open),
-            submission_pending: session_snapshot
-                .as_ref()
-                .is_some_and(|snapshot| !snapshot.pending_submissions.is_empty()),
-            subagent: subagent.is_some(),
-            continuable_subagent: subagent
-                .is_some_and(|address| address.mode == api::SubagentMode::Continuable),
-            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
-            plan_active: runtime.composer_projections.plan_active,
-            has_goal: runtime.composer_projections.has_goal,
-            session_present: live,
-            ..InputBarFacts::default()
-        })
-    }
-
-    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
-        let Some(session) = self.runtime.read(cx).session.clone() else {
-            stop_trace("cancel dropped: no installed session");
-            return;
-        };
-        if !self.runtime.read(cx).owns_session_generation(generation) {
-            stop_trace(format!(
-                "cancel dropped: stale generation={generation} current={}",
-                self.runtime.read(cx).session_generation
-            ));
-            return;
-        }
-        stop_trace(format!("invoking session.cancel generation={generation}"));
-        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
-        self.runtime_handle.spawn(async move {
-            let _ = done_tx.send(session.cancel().await);
-        });
-        let runtime_entity = self.runtime.clone();
-        cx.spawn(async move |_, cx| {
-            let outcome = done_rx.await;
-            let _ = runtime_entity.update(cx, |runtime, cx| {
-                if !runtime.owns_session_generation(generation) {
-                    return;
-                }
-                let failure = match outcome {
-                    Ok(Ok(value)) if value.accepted => None,
-                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
-                    Ok(Err(error)) => Some(error.to_string()),
-                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
-                };
-                if let Some(failure) = failure {
-                    stop_trace(format!("session.cancel failed: {failure}"));
-                    runtime.error = Some(failure);
-                    cx.notify();
-                } else {
-                    stop_trace("session.cancel accepted");
-                }
+                cx.notify();
             });
         })
         .detach();
     }
 
-    fn continue_generation(&mut self, failure_seq: u64, cx: &mut Context<Self>) {
-        let current = self
-            .runtime
-            .read(cx)
-            .composer_projections
-            .retryable_failure_seq;
-        if current != Some(failure_seq) {
+    fn replace_composer_span(
+        &mut self,
+        start: usize,
+        end: usize,
+        replacement: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let mut draft = self.composer_draft_text(cx);
+        if start > end
+            || end > draft.len()
+            || !draft.is_char_boundary(start)
+            || !draft.is_char_boundary(end)
+        {
             return;
         }
-        self.submit_composer_impl(false, true, cx);
+        draft.replace_range(start..end, replacement);
+        self.composer.update(cx, |bar, cx| {
+            bar.editor().update(cx, |input, cx| {
+                input.set_draft(Draft::new(&draft), cx);
+            });
+        });
     }
 
-    fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
-        if accelerated && self.composer_decision(cx).can_steer_queue {
-            self.steer_composer_queue(cx);
-            return;
-        }
-        self.submit_composer_impl(accelerated, false, cx);
-    }
-
-    /// Empty-draft accelerated Enter: steer every still-pending queued message
-    /// in FIFO order. Host convergence (`steer-unavailable` or a row already
-    /// gone) is a silent no-op exactly as in the oracle hub.
-    fn steer_composer_queue(&mut self, cx: &mut Context<Self>) {
+    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
         let Some(session) = self.runtime.read(cx).session.clone() else {
             return;
         };
-        let ids = queued_message_ids(&session);
-        if ids.is_empty() {
-            return;
+        if clear_draft {
+            self.composer.update(cx, |bar, cx| {
+                bar.editor().update(cx, |input, cx| {
+                    input.set_draft(Draft::new(""), cx);
+                });
+            });
         }
-        let generation = self.runtime.read(cx).session_generation;
-        let failure_text: SharedString = cx.t(ns::CONVERSATION, "queue.steerFailed");
         let runtime_entity = self.runtime.clone();
         cx.spawn(async move |_, cx| {
-            for id in ids {
-                match session.update_queue(id, api::QueueAction::Steer).await {
-                    Ok(_) => {}
+            if let Err(error) = session.command(line).await {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(error.to_string());
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+        let candidates = self.command_menu_candidates.borrow().clone();
+        if candidates.is_empty() {
+            return;
+        }
+        match key {
+            "up" | "down" | "home" | "end" => {
+                let len = candidates.len();
+                let current = self.command_menu_highlight.min(len - 1);
+                self.command_menu_highlight = match key {
+                    "home" => 0,
+                    "end" => len - 1,
+                    "up" => (current + len - 1) % len,
+                    _ => (current + 1) % len,
+                };
+                cx.notify();
+            }
+            "enter" | "tab" => {
+                let index = self.command_menu_highlight.min(candidates.len() - 1);
+                let (command, hit) = candidates[index].clone();
+                self.pick_command_candidate(command, hit, cx);
+                self.command_menu_highlight = 0;
+            }
+            "escape" => {
+                let index = self.command_menu_highlight.min(candidates.len() - 1);
+                let hit = candidates[index].1.clone();
+                self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+                self.command_menu_highlight = 0;
+            }
+            _ => {}
+        }
+    }
+
+    fn pick_command_candidate(
+        &mut self,
+        command: NativeCommandDescriptor,
+        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        cx: &mut Context<Self>,
+    ) {
+        if command.input.is_some() {
+            self.replace_composer_span(
+                hit.span.start,
+                hit.span.end,
+                &format!("/{} ", command.name),
+                cx,
+            );
+        } else {
+            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+            self.execute_command_line(format!("/{}", command.name), false, cx);
+        }
+    }
+
+    fn command_menu_overlay(
+        &self,
+        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        commands: Vec<NativeCommandDescriptor>,
+        loading: bool,
+        shell: Entity<Self>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let locale = cx.global::<Catalog>().locale();
+        let query = hit.query.to_lowercase();
+        let mut rows: Vec<(NativeCommandDescriptor, String, String, Option<String>)> = commands
+            .into_iter()
+            .filter(|command| {
+                hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
+                    || command.input.is_none()
+            })
+            .map(|command| {
+                let localized = matches!(
+                    command.name.as_str(),
+                    "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+                );
+                let label = if localized {
+                    cx.t("command", &format!("label.{}", command.name))
+                        .to_string()
+                } else {
+                    command.name.clone()
+                };
+                let description = if localized {
+                    cx.t("command", &format!("description.{}", command.name))
+                        .to_string()
+                } else {
+                    command.description.clone()
+                };
+                let section = if hit.query.is_empty() {
+                    Some(
+                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+                            cx.t("command", "section.add").to_string()
+                        } else {
+                            cx.t("command", "section.commands").to_string()
+                        },
+                    )
+                } else {
+                    None
+                };
+                (command, label, description, section)
+            })
+            .filter(|(command, label, description, _)| {
+                query.is_empty()
+                    || command.name.to_lowercase().contains(&query)
+                    || label.to_lowercase().contains(&query)
+                    || description.to_lowercase().contains(&query)
+            })
+            .collect();
+        rows.sort_by_key(|(command, _, _, _)| {
+            if hit.query.is_empty() {
+                match command.name.as_str() {
+                    "file" => 0,
+                    "goal" => 1,
+                    "plan" => 2,
+                    "feedback" => 3,
+                    "compact" => 10,
+                    "permission" => 11,
+                    "model" => 12,
+                    "export" => 13,
+                    _ => 20,
+                }
+            } else {
+                0
+            }
+        });
+        *self.command_menu_candidates.borrow_mut() = rows
+            .iter()
+            .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+            .collect();
+        if self.command_menu_highlight >= rows.len() {
+            // Rendering is immutable here; the next key/render normalizes this
+            // value. Keeping the stored index monotonic mirrors the oracle's
+            // clamped active row without mutating during layout.
+        }
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .overflow_hidden()
+            .max_h(px(400.0));
+        let mut last_section: Option<String> = None;
+        if loading && rows.is_empty() {
+            for width in [0.32_f32, 0.48] {
+                list = list.child(
+                    div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
+                        div()
+                            .h(px(18.0))
+                            .w(relative(width))
+                            .rounded(px(radius::XS))
+                            .bg(p.alias_bg_skeleton),
+                    ),
+                );
+            }
+        }
+        let active_index = self.command_menu_highlight;
+        for (row_index, (command, label, description, section)) in rows.into_iter().enumerate() {
+            if section.is_some() && section != last_section {
+                let first = last_section.is_none();
+                last_section = section.clone();
+                list = list.child(
+                    div()
+                        .flex_none()
+                        .min_h(px(23.0))
+                        .px(px(8.0))
+                        .pt(px(5.0))
+                        .pb(px(2.0))
+                        .when(!first, |row| row.mt(px(3.0)))
+                        .text_size(px(11.0))
+                        .line_height(px(16.0))
+                        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+                        .text_color(p.alias_label_tertiary)
+                        .child(section.unwrap_or_default()),
+                );
+            }
+            let row_command = command.clone();
+            let row_hit = hit.clone();
+            let row_shell = shell.clone();
+            let name = command.name.clone();
+            let alias = (!label.eq_ignore_ascii_case(&name)).then_some(name);
+            list = list.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "slash-command-{}",
+                        command.name
+                    )))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .w_full()
+                    .min_h(px(34.0))
+                    .px(px(8.0))
+                    .py(px(6.0))
+                    .rounded(px(radius::MD))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_label_primary)
+                    .when(row_index == active_index, |row| {
+                        row.bg(p.alias_interactive_bg_hover)
+                    })
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        cx.stop_propagation();
+                        let _ = row_shell.update(cx, |this, cx| {
+                            this.pick_command_candidate(row_command.clone(), row_hit.clone(), cx);
+                        });
+                    })
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(relative(0.4))
+                            .truncate()
+                            .whitespace_nowrap()
+                            .child(label),
+                    )
+                    .when_some(alias, |row, alias| {
+                        row.child(
+                            div()
+                                .flex_none()
+                                .max_w(relative(0.2))
+                                .truncate()
+                                .text_size(px(12.0))
+                                .line_height(px(18.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child(alias),
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_right()
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(description),
+                    ),
+            );
+        }
+        div()
+            .absolute()
+            .bottom_full()
+            .left_0()
+            .right_0()
+            .mb(px(4.0))
+            .p(px(4.0))
+            .rounded(px(radius::LG))
+            .bg(p.specific_menu)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .child(list)
+            .into_any_element()
+    }
+
+    fn composer_draft_text(&self, cx: &App) -> String {
+        self.composer
+            .read(cx)
+            .editor()
+            .read(cx)
+            .draft()
+            .text()
+            .to_owned()
+    }
+
+    fn steer_composer_queue(&mut self, cx: &mut Context<Self>) {
+        let (running, subagent, session, queued) = match self.runtime.read(cx).session.as_ref() {
+            Some(session) => {
+                let snapshot = session.snapshot();
+                let queued = session
+                    .projections
+                    .get("inbox")
+                    .map(|inbox| decode_inbox_projection(&inbox).next_turn)
+                    .unwrap_or_default();
+                (
+                    snapshot.running,
+                    snapshot.subagent,
+                    Some(session.clone()),
+                    queued,
+                )
+            }
+            None => (false, None, None, Vec::new()),
+        };
+        let steering_available = composer_steering_available(subagent.as_ref());
+        if !running || !steering_available || queued.is_empty() {
+            return;
+        }
+        let Some(session) = session else { return };
+        let runtime_entity = self.runtime.clone();
+        let steer_failed_text = cx.t(ns::CONVERSATION, "queue.steerFailed").to_string();
+        cx.spawn(async move |_, cx| {
+            for item in queued {
+                match session
+                    .update_queue(api::MessageId::from(item.id), api::QueueAction::Steer)
+                    .await
+                {
+                    Ok(_) => continue,
                     Err(error)
                         if error.code == "session/steer-unavailable"
                             || error.code == "session/queue-item-not-found" =>
@@ -10055,12 +10243,9 @@ impl HarnessShell {
                         return;
                     }
                     Err(_) => {
-                        let failure_text = failure_text.to_string();
                         let _ = runtime_entity.update(cx, |runtime, cx| {
-                            if runtime.owns_session_generation(generation) {
-                                runtime.error = Some(failure_text);
-                                cx.notify();
-                            }
+                            runtime.error = Some(steer_failed_text.clone());
+                            cx.notify();
                         });
                         return;
                     }
@@ -10070,468 +10255,8 @@ impl HarnessShell {
         .detach();
     }
 
-    /// QueueDock `applyAction`: one in-flight row mutation at a time, busy
-    /// cleared only when it still names this row, failure surfaced through the
-    /// shell error channel with the oracle's localized failure copy.
-    fn apply_queue_action(
-        &mut self,
-        item_id: api::MessageId,
-        action: api::QueueAction,
-        failure_key: &'static str,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(session) = self.runtime.read(cx).session.clone() else {
-            return;
-        };
-        self.queue_dock_busy = Some(item_id.clone());
-        cx.notify();
-        let generation = self.runtime.read(cx).session_generation;
-        let failure_text: SharedString = cx.t(ns::CONVERSATION, failure_key);
-        let runtime_entity = self.runtime.clone();
-        let busy_id = item_id.clone();
-        cx.spawn(async move |this, cx| {
-            let outcome = session.update_queue(item_id, action).await;
-            let succeeded = outcome.is_ok();
-            if !succeeded {
-                let failure_text = failure_text.to_string();
-                let _ = runtime_entity.update(cx, |runtime, cx| {
-                    if runtime.owns_session_generation(generation) {
-                        runtime.error = Some(failure_text);
-                        cx.notify();
-                    }
-                });
-            }
-            let _ = this.update(cx, |this, cx| {
-                if this.queue_dock_busy.as_ref() == Some(&busy_id) {
-                    this.queue_dock_busy = None;
-                }
-                // The oracle editor stays open through the mutation and closes
-                // only on success, so a failed edit never loses its text.
-                if succeeded
-                    && this
-                        .queue_dock_editing
-                        .as_ref()
-                        .is_some_and(|(id, _)| *id == busy_id)
-                {
-                    this.queue_dock_editing = None;
-                    this.queue_dock_edit_subscription = None;
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// QueueDock edit entry: only all-text rows are editable, seeded with the
-    /// exact concatenated row text. Enter saves, Escape cancels through the
-    /// shell Escape routing.
-    fn begin_queue_edit(
-        &mut self,
-        row_id: api::MessageId,
-        text: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let label: SharedString = cx.t(ns::CONVERSATION, "queue.edit");
-        let input = cx.new(|cx| ComposerInput::new(Draft::new(&text), label, cx));
-        let edit_id = row_id.clone();
-        let subscription = cx.subscribe(&input, move |this, input, event, cx| {
-            if matches!(event, ComposerInputEvent::Submit { .. }) {
-                let text = input.read(cx).draft().text().to_owned();
-                this.save_queue_edit(edit_id.clone(), text, cx);
-            }
-        });
-        let focus = input.read(cx).focus_handle(cx);
-        window.focus(&focus);
-        self.queue_dock_editing = Some((row_id, input));
-        self.queue_dock_edit_subscription = Some(subscription);
-        cx.notify();
-    }
-
-    /// QueueDock `saveEdit`: blank edits never reach the Host; a successful
-    /// mutation closes the editor, a failure keeps it open beside the toast.
-    fn save_queue_edit(&mut self, row_id: api::MessageId, text: String, cx: &mut Context<Self>) {
-        if text.trim().is_empty() {
-            return;
-        }
-        self.apply_queue_action(
-            row_id,
-            api::QueueAction::Edit {
-                content: vec![json!({ "type": "text", "text": text })],
-            },
-            "queue.editFailed",
-            cx,
-        );
-    }
-
-    fn cancel_queue_edit(&mut self, cx: &mut Context<Self>) {
-        if self.queue_dock_editing.take().is_some() {
-            self.queue_dock_edit_subscription = None;
-            cx.notify();
-        }
-    }
-
-    /// Native QueueDock strip: admitted next-turn rows plus not-yet-admitted
-    /// queued echoes. One row renders directly; several collapse behind the
-    /// count header. Steer is running-only, edit is all-text-only, and a row
-    /// mutation in flight disables every action exactly as QueueDock.tsx does.
-    fn queue_dock_panel(&mut self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        let (rows, pending_echoes, running, queue_mutable) = {
-            let runtime = self.runtime.read(cx);
-            match runtime.session.as_ref() {
-                Some(session) => {
-                    let snapshot = session.snapshot();
-                    let queue_mutable = snapshot
-                        .subagent
-                        .as_ref()
-                        .is_none_or(|address| address.mode == api::SubagentMode::Continuable);
-                    let (rows, pending) = queue_dock_visible(
-                        queue_dock_rows(session.projections.get("inbox").as_ref()),
-                        &snapshot.pending_submissions,
-                    );
-                    (rows, pending, snapshot.running, queue_mutable)
-                }
-                None => (Vec::new(), Vec::new(), false, false),
-            }
-        };
-        let row_count = rows.len() + pending_echoes.len();
-
-        // QueueDock effects: an emptied queue re-collapses; an edit whose row
-        // or mutability disappeared closes without saving.
-        if row_count == 0 && !self.queue_dock_collapsed {
-            self.queue_dock_collapsed = true;
-        }
-        if let Some((edit_id, _)) = self.queue_dock_editing.clone() {
-            if !queue_mutable || !rows.iter().any(|row| row.id == edit_id) {
-                self.queue_dock_editing = None;
-                self.queue_dock_edit_subscription = None;
-            }
-        }
-        if row_count == 0 {
-            return None;
-        }
-
-        let p = cx.theme().palette;
-        let interaction_active =
-            queue_mutable && (self.queue_dock_editing.is_some() || self.queue_dock_busy.is_some());
-        let expanded = !self.queue_dock_collapsed || interaction_active;
-        let list_visible = row_count == 1 || expanded;
-        let busy = self.queue_dock_busy.clone();
-
-        let mut panel = div()
-            .id("queue-dock")
-            .flex()
-            .flex_col()
-            .w_full()
-            .gap(px(2.0))
-            .mt(px(4.0))
-            .px(px(8.0))
-            .py(px(4.0))
-            .rounded(px(radius::MD))
-            .bg(p.alias_bg_layer_2);
-
-        if row_count > 1 {
-            let count_text: SharedString = cx.t_with(
-                ns::CONVERSATION,
-                "queue.count",
-                &[("n", &row_count.to_string())],
-            );
-            let sending_text: SharedString = cx.t(ns::CONVERSATION, "queue.sending");
-            let chevron = if expanded {
-                "chevron-down-outline"
-            } else {
-                "chevron-up-outline"
-            };
-            let mut header = div()
-                .id("queue-dock-header")
-                .flex()
-                .items_center()
-                .gap(px(6.0))
-                .text_size(px(12.0))
-                .text_color(p.alias_label_secondary)
-                .child(
-                    icon("queue-outline")
-                        .size(14.0)
-                        .color(p.alias_label_secondary),
-                )
-                .child(count_text);
-            if !list_visible && !pending_echoes.is_empty() {
-                header = header.child(div().text_color(p.alias_label_tertiary).child(sending_text));
-            }
-            header = header.child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .justify_end()
-                    .child(icon(chevron).size(14.0).color(p.alias_label_secondary)),
-            );
-            if !interaction_active {
-                header = header
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.queue_dock_collapsed = !this.queue_dock_collapsed;
-                        cx.notify();
-                    }));
-            }
-            panel = panel.child(header);
-        }
-
-        if list_visible {
-            let mut list = div().flex().flex_col().gap(px(2.0));
-            for row in &rows {
-                list = list.child(self.queue_dock_row(
-                    row,
-                    row_count,
-                    running,
-                    queue_mutable,
-                    busy.as_ref(),
-                    cx,
-                ));
-            }
-            for echo in &pending_echoes {
-                let preview = collapse_user_text(echo.text.trim());
-                let sending_text: SharedString = cx.t(ns::CONVERSATION, "queue.sending");
-                let mut echo_row = div()
-                    .id(SharedString::from(format!(
-                        "queue-echo-{}",
-                        echo.request_id
-                    )))
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .min_w_0()
-                    .text_size(px(12.0))
-                    .text_color(p.alias_label_tertiary)
-                    .opacity(0.75);
-                if row_count == 1 {
-                    echo_row = echo_row.child(
-                        icon("queue-outline")
-                            .size(14.0)
-                            .color(p.alias_label_tertiary),
-                    );
-                }
-                echo_row = echo_row
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(preview),
-                    )
-                    .child(div().flex_none().child(sending_text));
-                list = list.child(echo_row);
-            }
-            panel = panel.child(list);
-        }
-
-        Some(panel.into_any_element())
-    }
-
-    /// One admitted queue row: lead glyph only in the single-row strip, inline
-    /// editor while editing, otherwise the collapsed preview plus actions.
-    fn queue_dock_row(
-        &mut self,
-        row: &QueueDockRow,
-        row_count: usize,
-        running: bool,
-        queue_mutable: bool,
-        busy: Option<&api::MessageId>,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
-        let p = cx.theme().palette;
-        let editing_this = self
-            .queue_dock_editing
-            .as_ref()
-            .is_some_and(|(id, _)| *id == row.id);
-        let mut element = div()
-            .id(SharedString::from(format!("queue-row-{}", row.id)))
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .min_w_0()
-            .text_size(px(12.0))
-            .text_color(p.alias_label_primary);
-        if row_count == 1 {
-            element = element.child(
-                icon("queue-outline")
-                    .size(14.0)
-                    .color(p.alias_label_secondary),
-            );
-        }
-
-        if editing_this {
-            let Some((_, input)) = self.queue_dock_editing.clone() else {
-                return element.into_any_element();
-            };
-            let save_disabled = busy.is_some() || input.read(cx).draft().text().trim().is_empty();
-            let save_label: SharedString = cx.t(ns::CONVERSATION, "queue.save");
-            let cancel_label: SharedString = cx.t(ns::CONVERSATION, "queue.cancelEdit");
-            let row_id = row.id.clone();
-            let editor_surface = div()
-                .flex_1()
-                .min_w_0()
-                .rounded(px(radius::SM))
-                .bg(p.specific_input_major)
-                .px(px(6.0))
-                .child(input);
-            element = element.child(editor_surface);
-            if queue_mutable {
-                element = element
-                    .child(self.queue_dock_action_button(
-                        "queue-edit-save",
-                        "check-outline",
-                        save_label,
-                        save_disabled,
-                        QueueDockAction::SaveEdit(row_id.clone()),
-                        cx,
-                    ))
-                    .child(self.queue_dock_action_button(
-                        "queue-edit-cancel",
-                        "close-outline",
-                        cancel_label,
-                        busy.is_some(),
-                        QueueDockAction::CancelEdit,
-                        cx,
-                    ));
-            }
-            return element.into_any_element();
-        }
-
-        element = element.child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .child(row.preview.clone()),
-        );
-
-        if queue_mutable {
-            let edit_label: SharedString = cx.t(ns::CONVERSATION, "queue.edit");
-            let remove_label: SharedString = cx.t(ns::CONVERSATION, "queue.remove");
-            let steer_label: SharedString = cx.t(ns::CONVERSATION, "queue.steer");
-            let edit_text = row.text.clone();
-            let edit_id = row.id.clone();
-            let remove_id = row.id.clone();
-            let steer_id = row.id.clone();
-            if let Some(text) = edit_text.clone() {
-                element = element.child(self.queue_dock_action_button(
-                    "queue-row-edit",
-                    "edit-outline",
-                    edit_label,
-                    busy.is_some(),
-                    QueueDockAction::BeginEdit(edit_id.clone(), text),
-                    cx,
-                ));
-            } else {
-                element = element.child(self.queue_dock_action_button(
-                    "queue-row-edit",
-                    "edit-outline",
-                    edit_label,
-                    true,
-                    QueueDockAction::CancelEdit,
-                    cx,
-                ));
-            }
-            element = element
-                .child(self.queue_dock_action_button(
-                    "queue-row-remove",
-                    "trash-outline",
-                    remove_label,
-                    busy.is_some(),
-                    QueueDockAction::Remove(remove_id.clone()),
-                    cx,
-                ))
-                .child(self.queue_dock_action_button(
-                    "queue-row-steer",
-                    "send-outline",
-                    steer_label,
-                    busy.is_some() || !running,
-                    QueueDockAction::Steer(steer_id.clone()),
-                    cx,
-                ));
-        }
-        element.into_any_element()
-    }
-
-    /// One small icon action button of the queue dock, disabled by opacity and
-    /// inert click exactly like the oracle's disabled native button.
-    fn queue_dock_action_button(
-        &mut self,
-        id: &'static str,
-        glyph: &'static str,
-        label: SharedString,
-        disabled: bool,
-        action: QueueDockAction,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
-        let p = cx.theme().palette;
-        let mut button = div()
-            .id(id)
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(px(20.0))
-            .rounded(px(radius::SM))
-            .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
-            .child(icon(glyph).size(14.0).color(p.alias_label_secondary));
-        if disabled {
-            button = button.opacity(0.4);
-        } else {
-            button = button
-                .cursor_pointer()
-                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.run_queue_dock_action(action.clone(), window, cx);
-                }));
-        }
-        button.into_any_element()
-    }
-
-    /// Dispatch one queue-dock gesture; clone-friendly so listeners can own it.
-    fn run_queue_dock_action(
-        &mut self,
-        action: QueueDockAction,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match action {
-            QueueDockAction::SaveEdit(row_id) => {
-                let text = self
-                    .queue_dock_editing
-                    .as_ref()
-                    .map(|(_, input)| input.read(cx).draft().text().to_owned());
-                if let Some(text) = text {
-                    self.save_queue_edit(row_id, text, cx);
-                }
-            }
-            QueueDockAction::CancelEdit => self.cancel_queue_edit(cx),
-            QueueDockAction::BeginEdit(row_id, text) => {
-                self.begin_queue_edit(row_id, text, window, cx);
-            }
-            QueueDockAction::Remove(row_id) => {
-                self.apply_queue_action(row_id, api::QueueAction::Remove, "queue.removeFailed", cx);
-            }
-            QueueDockAction::Steer(row_id) => {
-                self.apply_queue_action(row_id, api::QueueAction::Steer, "queue.steerFailed", cx);
-            }
-        }
-    }
-
-    fn submit_composer_impl(
-        &mut self,
-        accelerated: bool,
-        continuation: bool,
-        cx: &mut Context<Self>,
-    ) {
-        if self.composer_submitting {
-            return;
-        }
-        let draft_text = self.composer.read(cx).draft().text().to_owned();
+    fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+        let draft_text = self.composer_draft_text(cx);
         let (running, subagent) = match self.runtime.read(cx).session.as_ref() {
             Some(session) => {
                 let snapshot = session.snapshot();
@@ -10540,24 +10265,31 @@ impl HarnessShell {
             None => (false, None),
         };
         let steering_available = composer_steering_available(subagent.as_ref());
-        let body = if continuation {
-            String::new()
-        } else {
-            let Some(body) = composer_submission_body(&draft_text) else {
-                return;
-            };
-            body
-        };
+        if accelerated && draft_text.trim().is_empty() {
+            self.steer_composer_queue(cx);
+            return;
+        }
         let preferred = busy_enter_preference(self.setting("ui-conversation", "busyEnter"));
         let gesture = if accelerated {
             ComposerSubmitGesture::Accelerated
         } else {
             ComposerSubmitGesture::Enter
         };
-        let input_mode = if continuation {
-            InputSubmitMode::Queue
-        } else {
-            resolve_submit_mode(preferred, running, gesture, steering_available)
+        let input_mode = resolve_submit_mode(preferred, running, gesture, steering_available);
+        self.submit_composer_admission(draft_text, input_mode, cx);
+    }
+
+    fn submit_composer_admission(
+        &mut self,
+        draft_text: String,
+        input_mode: InputSubmitMode,
+        cx: &mut Context<Self>,
+    ) {
+        if self.composer_submitting {
+            return;
+        }
+        let Some(body) = composer_submission_body(&draft_text) else {
+            return;
         };
         let prompt_mode = composer_prompt_mode(input_mode);
         let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -10628,17 +10360,98 @@ impl HarnessShell {
             let _ = this.update(cx, |this, cx| {
                 this.composer_submitting = false;
                 this.composer_submit_gate.set(true);
-                if admitted && this.composer.read(cx).draft().text() == draft_text {
+                if admitted && this.composer_draft_text(cx) == draft_text {
                     this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
-                    composer.update(cx, |input, cx| {
-                        input.set_draft(Draft::new(""), cx);
-                        input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
+                    composer.update(cx, |bar, cx| {
+                        bar.editor().update(cx, |input, cx| {
+                            input.set_draft(Draft::new(""), cx);
+                        });
                     });
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            stop_trace("cancel dropped: no installed session");
+            return;
+        };
+        if !self.runtime.read(cx).owns_session_generation(generation) {
+            stop_trace(format!(
+                "cancel dropped: stale generation={generation} current={}",
+                self.runtime.read(cx).session_generation
+            ));
+            return;
+        }
+        stop_trace(format!("invoking session.cancel generation={generation}"));
+        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+        self.runtime_handle.spawn(async move {
+            let _ = done_tx.send(session.cancel().await);
+        });
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            let outcome = done_rx.await;
+            let _ = runtime_entity.update(cx, |runtime, cx| {
+                if !runtime.owns_session_generation(generation) {
+                    return;
+                }
+                let failure = match outcome {
+                    Ok(Ok(value)) if value.accepted => None,
+                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+                    Ok(Err(error)) => Some(error.to_string()),
+                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+                };
+                if let Some(failure) = failure {
+                    stop_trace(format!("session.cancel failed: {failure}"));
+                    runtime.error = Some(failure);
+                    cx.notify();
+                } else {
+                    stop_trace("session.cancel accepted");
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+        let generation = self.runtime.read(cx).session_generation;
+        self.cancel_active_session(generation, cx);
+    }
+
+    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+        // Exact retry is owned by the input object model's empty submission path.
+        // Until that shell is installed the native bar does not advertise retry
+        // (`retry_available` remains false), so this event is unreachable.
+    }
+
+    fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+        let draft = self.composer_draft_text(cx);
+        if detect_trigger(
+            &draft,
+            draft.len(),
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
+        )
+        .is_some()
+        {
+            cx.notify();
+            return;
+        }
+        let mut next = draft;
+        if !next.is_empty() && !next.ends_with([' ', '\n']) {
+            next.push(' ');
+        }
+        next.push('/');
+        self.composer.update(cx, |bar, cx| {
+            bar.editor().update(cx, |input, cx| {
+                input.set_draft(Draft::new(&next), cx);
+            });
+        });
+        cx.notify();
     }
 
     fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
@@ -11777,6 +11590,22 @@ impl HarnessShell {
         list
     }
 
+    fn footer_connection_indicator(
+        &self,
+        cx: &App,
+    ) -> Option<dsh_client_ui_primitives::units::u131a::render::ConnectionIndicatorLabels> {
+        let locale = cx.global::<Catalog>().locale();
+        Some(
+            dsh_client_ui_primitives::units::u131a::render::ConnectionIndicatorLabels {
+                disconnected: settings_shell::copy(locale, "connection.error"),
+                connecting: settings_shell::copy(locale, "connection.connecting"),
+                recovered: settings_shell::copy(locale, "connection.connected"),
+                reconnect_action: settings_shell::copy(locale, "connection.reconnect"),
+                restart_action: settings_shell::copy(locale, "connection.restart"),
+            },
+        )
+    }
+
     fn settings_trigger(&self, wide: bool, cx: &App) -> Div {
         // Backend/session reachability is not the same fact as a settings
         // read failure. Once the typed Host client is installed the shell is
@@ -11920,14 +11749,64 @@ impl HarnessShell {
                         ),
                 )
                 .child(self.account_ui.read(cx).render_notices())
-                .child(
-                    div().flex().flex_none().items_center().gap(px(4.0)).child(
+                .child({
+                    let connected = self.runtime.read(cx).session_client.is_some();
+                    let indicator = if connected {
+                        None
+                    } else {
+                        self.connection_indicator
+                    };
+                    let installing = self
+                        .settings_desktop_update
+                        .presentation
+                        .as_ref()
+                        .is_some_and(|state| state.phase == DesktopUpdatePhase::Installing);
+                    let locale = cx.global::<Catalog>().locale();
+                    let mut footer = div().flex().flex_none().items_center().gap(px(4.0)).child(
                         div().flex().flex_1().min_w_0().child(
                             self.account_ui
                                 .update(cx, |ui, cx| ui.render_menu(window, cx)),
                         ),
-                    ),
-                )
+                    );
+                    if !installing {
+                        if let Some(state) = indicator {
+                            use dsh_client_ui_primitives::units::u131a::behavior::ConnectionIndicatorState as PrimitiveConnectionState;
+                            let primitive_state = match state {
+                                ConnectionIndicatorState::Connecting => PrimitiveConnectionState::Connecting,
+                                ConnectionIndicatorState::Disconnected => PrimitiveConnectionState::Disconnected,
+                                ConnectionIndicatorState::Recovered => PrimitiveConnectionState::Recovered,
+                            };
+                            let dispatch = self.settings_dispatch.clone();
+                            let reconnect: dsh_client_ui_primitives::units::u131a::render::UiAction =
+                                Rc::new(move |window, cx| {
+                                    dispatch(settings_shell::Gesture::Reconnect, window, cx);
+                                });
+                            if let Some(labels) = self.footer_connection_indicator(cx) {
+                                footer = footer.child(
+                                    dsh_client_ui_primitives::units::u131a::render::connection_indicator(
+                                        primitive_state,
+                                        &labels,
+                                        false,
+                                        reconnect,
+                                        cx,
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                    let desktop_hidden = indicator.is_some() && !installing;
+                    if let Some(update) = desktop_shell::views::render_desktop_update_indicator(
+                        true,
+                        desktop_hidden,
+                        &self.settings_desktop_update,
+                        locale,
+                        &self.settings_dispatch,
+                        cx,
+                    ) {
+                        footer = footer.child(update);
+                    }
+                    footer
+                })
         } else {
             div()
                 .flex()
@@ -14578,9 +14457,12 @@ impl HarnessShell {
                     switch_visual(enabled, cx)
                         .id("settings-developer-tools")
                         .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.developer_tools = !this.developer_tools;
-                            cx.notify();
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.handle_settings_gesture(
+                                settings_shell::Gesture::ToggleDeveloperTools(!enabled),
+                                window,
+                                cx,
+                            );
                         }))
                         .into_any_element(),
                 ),
@@ -15177,294 +15059,255 @@ impl HarnessShell {
         hero: bool,
         column: f32,
         transcript: &BrowserTranscriptSnapshot,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let popover_viewport = PopoverViewport::new(
-            f32::from(window.viewport_size().width),
-            f32::from(window.viewport_size().height),
-        );
-        let theme = cx.theme();
-        let p = theme.palette;
-        let token = theme.typography.composer();
-        let family = theme.typography.text_family.clone();
-        let shadow = theme.elevation_soft(p.alias_border_l2);
-        let input = div()
-            .id("composer-input-surface")
-            .debug_selector(|| "composer-input-surface".into())
-            .relative()
-            .min_h(px(if hero {
-                cm::INPUT_MIN_HERO
-            } else {
-                cm::INPUT_MIN_DOCKED
-            }))
-            .max_h(px(cm::TEXT_MAX_HEIGHT))
-            .overflow_y_scroll()
-            .track_scroll(&self.composer_scroll)
-            .mr(px(cm::SCROLL_MARGIN_RIGHT))
-            .pt(px(cm::INPUT_PADDING.0))
-            .pr(px(cm::INPUT_PADDING.1))
-            .pl(px(cm::INPUT_PADDING.3))
-            .font_family(family)
-            .text_color(p.alias_label_primary)
-            .child(self.composer.clone());
-        let round = |id: &'static str, glyph: &'static str, bg, fg| {
-            div()
-                .id(id)
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(px(cm::ROUND_BUTTON))
-                .rounded(px(radius::PILL))
-                .cursor_pointer()
-                .bg(bg)
-                .child(icon(glyph).size(16.0).color(fg))
-        };
-        let decision = self.composer_decision(cx);
-        self.sync_composer_focus_and_selection(&decision, window, cx);
-        let placeholder_key = Self::composer_placeholder_key(
-            hero,
-            &decision,
-            self.runtime.read(cx).composer_projections.plan_active,
-        );
-        if self.composer_placeholder_key != Some(placeholder_key) {
-            self.composer_placeholder_key = Some(placeholder_key);
-            let placeholder = cx.t(ns::CONVERSATION, placeholder_key);
-            self.composer.update(cx, |input, cx| {
-                input.set_placeholder(placeholder, cx);
-            });
-        }
-        let stop_label: SharedString = cx.t(ns::CONVERSATION, "input.stop");
-        let stop_keys = fixed_stop_shortcut().keys;
-        let stop_visual = |color| {
-            div().relative().size(px(16.0)).child(
-                div()
-                    .absolute()
-                    .left(px(3.0))
-                    .top(px(3.0))
-                    .size(px(10.0))
-                    .rounded(px(3.0))
-                    .bg(color),
-            )
-        };
-        let build_stop =
-            |id: &'static str, generation: u64, label: SharedString, keys: Vec<String>| {
-                div()
-                    .id(id)
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(cm::ROUND_BUTTON))
-                    .rounded(px(radius::PILL))
-                    .cursor_pointer()
-                    .bg(p.alias_button_info_fill)
-                    .tooltip(move |_, cx| {
-                        cx.new(|_| ShortcutTooltip {
-                            label: label.clone(),
-                            keys: keys.clone(),
-                        })
-                        .into()
-                    })
-                    .child(div().hidden().child(stop_label.clone()))
-                    .child(stop_visual(p.alias_label_on_color))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.cancel_active_session(generation, cx);
-                    }))
-            };
-        let session_generation = self.runtime.read(cx).session_generation;
-        let primary = if decision.primary_stops {
-            build_stop(
-                "composer-stop-primary",
-                session_generation,
-                stop_label.clone(),
-                stop_keys.clone(),
-            )
-            .when(decision.primary_disabled, |b| {
-                b.opacity(0.4).cursor_default()
-            })
-            .into_any_element()
-        } else {
-            round(
-                "composer-send",
-                if decision.primary_retries {
-                    "triangle-right-fill"
-                } else if decision.sending {
-                    "loading-outline"
-                } else {
-                    "send-outline"
-                },
-                p.alias_button_info_fill,
-                p.alias_label_on_color,
-            )
-            .when(decision.primary_disabled, |b| {
-                b.opacity(0.4).cursor_default()
-            })
-            .on_click(cx.listener(|this, _, window, cx| {
-                let decision = this.composer_decision(cx);
-                if decision.primary_disabled {
-                    return;
-                }
-                if decision.primary_retries {
-                    if let Some(failure_seq) = this
-                        .runtime
-                        .read(cx)
-                        .composer_projections
-                        .retryable_failure_seq
-                    {
-                        this.continue_generation(failure_seq, cx);
-                    }
-                } else {
-                    this.send(&SendMessage, window, cx);
-                }
-            }))
-            .into_any_element()
-        };
-        let independent_stop = decision.interruptible.then(|| {
-            build_stop(
-                "composer-stop-independent",
-                session_generation,
-                stop_label.clone(),
-                stop_keys.clone(),
-            )
-            .into_any_element()
-        });
         let performance_mode = self
             .setting("ui-chat", "performanceUsage")
             .and_then(Value::as_str)
             .and_then(PerformanceUsageMode::parse)
             .unwrap_or_default();
         if self.composer_stats_mode != performance_mode {
-            // Compact replaces dialog pills with static readings. As in the
-            // oracle's component replacement, that transition discards open
-            // dialog state instead of restoring a stale dialog on the way back.
             self.composer_stats_mode = performance_mode;
             self.composer_stats_open = ComposerStatsOpen::default();
         }
-        let card = div()
-            .id("composer-card")
-            .debug_selector(|| "composer-card".into())
-            .flex()
-            .flex_col()
-            .gap(px(cm::CARD_GAP))
-            .w_full()
-            .max_w(px(cm::card_max_width(column)))
-            .pt(px(cm::CARD_PADDING_TOP))
-            .rounded(px(cm::CARD_RADIUS))
-            .bg(p.specific_input_major)
-            .shadow(shadow)
-            .text_size(px(token.size))
-            .line_height(px(token.line_height))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, _, window, cx| {
-                    let focus = this.composer.read(cx).focus_handle(cx);
-                    window.focus(&focus);
-                    cx.notify();
-                }),
-            )
-            .child(input)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(cm::ROW_GAP))
-                    .pt(px(cm::ROW_PADDING.0))
-                    .px(px(cm::ROW_PADDING.1))
-                    .pb(px(cm::ROW_PADDING.2))
-                    .child(round(
-                        "composer-add",
-                        "plus-outline",
-                        p.specific_selector,
-                        p.alias_label_primary,
-                    ))
-                    .when_some(independent_stop, |row, stop| row.child(stop))
-                    .child(primary),
-            );
-        let (projections, session_connected) = {
-            let runtime = self.runtime.read(cx);
-            (runtime.composer_projections, runtime.session.is_some())
-        };
         let locale = cx.global::<Catalog>().locale();
+        let language = locale.code();
+        self.ensure_command_catalog(cx);
+        let draft = self.composer_draft_text(cx);
+        let trigger_hit = detect_trigger(
+            &draft,
+            draft.len(),
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
+        );
+        let slash_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+        }) && self
+            .runtime
+            .read(cx)
+            .active_session_id
+            .as_ref()
+            .is_some_and(|session_id| {
+                let key = session_id.as_str();
+                self.command_catalog_loading.contains(key)
+                    || self
+                        .command_catalog
+                        .get(key)
+                        .is_some_and(|commands| !commands.is_empty())
+            });
+        let (
+            projections,
+            session_present,
+            running,
+            subagent,
+            removed,
+            open_state,
+            pending_submissions,
+            queue_len,
+            pending_human_input,
+            retryable_failure,
+            plan_active,
+            has_goal,
+        ) = {
+            let runtime = self.runtime.read(cx);
+            let session_facts = runtime.session.as_ref().map(|session| {
+                let snapshot = session.snapshot();
+                let inbox = session
+                    .projections
+                    .get("inbox")
+                    .map(|inbox| decode_inbox_projection(&inbox));
+                let plan_active = session
+                    .projections
+                    .get("plan")
+                    .and_then(|plan| {
+                        let active = plan.get("active").and_then(Value::as_bool)?;
+                        let pending = plan
+                            .get("pending")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        Some(if pending { !active } else { active })
+                    })
+                    .unwrap_or(false);
+                (
+                    snapshot.running,
+                    snapshot.subagent,
+                    snapshot.removed,
+                    Some(snapshot.open_state),
+                    !snapshot.pending_submissions.is_empty(),
+                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+                    inbox.as_ref().is_some_and(|inbox| {
+                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+                    }),
+                    session
+                        .projections
+                        .get("conversationContinuation")
+                        .is_some(),
+                    plan_active,
+                    session
+                        .projections
+                        .get("goal")
+                        .is_some_and(|goal| !goal.is_null()),
+                )
+            });
+            match session_facts {
+                Some((
+                    running,
+                    subagent,
+                    removed,
+                    open_state,
+                    submission_pending,
+                    queue_len,
+                    pending_human_input,
+                    retryable_failure,
+                    plan_active,
+                    has_goal,
+                )) => (
+                    runtime.composer_projections,
+                    true,
+                    running,
+                    subagent,
+                    removed,
+                    open_state,
+                    submission_pending,
+                    queue_len,
+                    pending_human_input,
+                    retryable_failure,
+                    plan_active,
+                    has_goal,
+                ),
+                None => (
+                    runtime.composer_projections,
+                    false,
+                    false,
+                    None,
+                    false,
+                    None,
+                    false,
+                    0,
+                    false,
+                    false,
+                    false,
+                    false,
+                ),
+            }
+        };
+        let continuable_subagent = subagent
+            .as_ref()
+            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
         let stats: WindowStats = projections
             .session_stats
             .map(Into::into)
             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
-        let mode = performance_mode;
-        let activity = activity_pill_model(stats, mode, locale);
-        let usage = usage_pill_model(projections.token_usage.as_ref(), mode, locale);
-        let stat_entries = if !hero && session_connected {
-            render_stats_pills(
-                activity.as_ref(),
-                usage.as_ref(),
-                self.composer_stats_open,
-                &self.composer_stats_dispatch,
-                popover_viewport,
-                cx,
-            )
-        } else {
-            Vec::new()
+        let activity = (!hero && session_present)
+            .then(|| activity_pill_model(stats, performance_mode, locale))
+            .flatten();
+        let usage = (!hero && session_present)
+            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+            .flatten();
+        let placeholder_key = match self.composer_placeholder_mode {
+            ComposerPlaceholderMode::Hero => "placeholder.hero",
+            ComposerPlaceholderMode::Session => "placeholder.default",
         };
-        let meter = render_context_meter(
-            &self.context_meter,
-            locale.code(),
-            &self.context_meter_dispatch,
-            popover_viewport,
-            cx,
+        let facts = InputBarFacts {
+            live_input: session_present,
+            live_keyboard: session_present,
+            live_actions: session_present,
+            draft: draft.clone(),
+            draft_rev: 0,
+            attachment_count: 0,
+            queue_len,
+            phase: if self.composer_submitting {
+                InputPhase::Sending
+            } else {
+                InputPhase::Plain
+            },
+            claim: None,
+            inert: !session_present,
+            blocked: false,
+            removed,
+            running,
+            retryable_failure,
+            retry_available: false,
+            pending_human_input,
+            history_open: open_state == Some(api::OpenState::Open),
+            submission_pending: pending_submissions,
+            subagent: subagent.is_some(),
+            continuable_subagent,
+            plan_active,
+            has_goal,
+            command_menu_open: slash_trigger_open,
+            enter_claimed: slash_trigger_open,
+            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+            workspace_trigger_available: true,
+            workspace_picker_open: self.workspace_picker_open,
+            prompt_denied: false,
+            cancel_denied: false,
+            upload_denied: true,
+            file_intake_available: false,
+            uploads_pending: false,
+            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+            notice: None,
+            toast: None,
+            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+            session_present,
+            column_width: column,
+            user_width: None,
+            activity_expanded: false,
+            context_pressure: projections.context_pressure,
+            context_breakdown: projections.context_breakdown,
+        };
+        let permission_current = self.permission_session_current(cx);
+        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+        let permission_seat = self.permission_session_picker.clone();
+        let command_menu = trigger_hit
+            .filter(|hit| {
+                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+            })
+            .and_then(|hit| {
+                let session_id = self.runtime.read(cx).active_session_id.clone()?;
+                let key = session_id.as_str();
+                let loading = self.command_catalog_loading.contains(key);
+                let commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+                if !loading && commands.is_empty() {
+                    return None;
+                }
+                Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+            });
+        let command_menu = Rc::new(RefCell::new(command_menu));
+        let stats_renderer = stats_pills_dock_slot_renderer(
+            activity,
+            usage,
+            self.composer_stats_open,
+            self.composer_stats_dispatch.clone(),
         );
-        let mut dock = div()
-            .id("composer-dock")
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(12.0))
-            .max_w_full()
-            .pt(px(4.0));
-        if !hero {
-            dock = dock.min_h(px(22.0));
-        }
-        for entry in stat_entries {
-            dock = dock.child(entry);
-        }
-        if let Some(meter) = meter {
-            dock = dock.child(meter);
-        }
-        let queue_panel = if hero {
-            None
-        } else {
-            self.queue_dock_panel(cx)
-        };
-        let mut card_lane = div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .w_full()
-            .px(px(cm::SIDE_CLEARANCE))
-            .pb(px(if hero { 0.0 } else { cm::DOCK_BOTTOM }))
-            .child(div().flex().justify_center().w_full().child(card));
-        if let Some(queue_panel) = queue_panel {
-            card_lane = card_lane.child(
-                div()
-                    .flex()
-                    .justify_center()
-                    .w_full()
-                    .max_w(px(cm::card_max_width(column)))
-                    .child(queue_panel),
+        self.composer.update(cx, |bar, cx| {
+            bar.update(
+                InputBarProps {
+                    facts,
+                    variant: if hero {
+                        InputBarVariant::Hero
+                    } else {
+                        InputBarVariant::Docked
+                    },
+                    language: language.into(),
+                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+                        if slot == InputBarSlot::Overlay && !locked {
+                            if let Some(menu) = command_menu.borrow_mut().take() {
+                                return Some(menu);
+                            }
+                        }
+                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+                            return Some(permission_seat.clone().into_any_element());
+                        }
+                        stats_renderer(slot, locked, viewport, cx)
+                    })),
+                },
+                cx,
             );
-        }
-        let mut root = div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .w_full()
-            .child(card_lane)
-            .child(dock);
-        if !hero {
-            root = root.pb(px(4.0));
-        }
-        root
+        });
+        self.composer.clone()
     }
 
     fn terminal_header_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -15544,7 +15387,6 @@ impl HarnessShell {
             turn_tail_rows,
             session_running,
             running_turn_start_ms,
-            running_clock_now_ms,
             compaction_session,
             session_connected,
             session_present,
@@ -15566,7 +15408,6 @@ impl HarnessShell {
                     .map(|session| session.snapshot().running)
                     .unwrap_or(false),
                 runtime_state.running_turn_start_ms,
-                runtime_state.running_clock.now_ms(),
                 runtime_state.active_session_id.clone(),
                 runtime_state.session_client.is_some() && runtime_state.sessions.is_some(),
                 runtime_state.active_session_id.is_some(),
@@ -15609,16 +15450,7 @@ impl HarnessShell {
             selected_session_blank,
             !snapshot.rows.is_empty(),
         );
-        if self.composer_placeholder_mode != desired_placeholder_mode {
-            self.composer_placeholder_mode = desired_placeholder_mode;
-            let key = match desired_placeholder_mode {
-                ComposerPlaceholderMode::Hero => "placeholder.hero",
-                ComposerPlaceholderMode::Session => "placeholder.default",
-            };
-            self.composer.update(cx, |input, cx| {
-                input.set_placeholder(cx.t(ns::CONVERSATION, key), cx)
-            });
-        }
+        self.composer_placeholder_mode = desired_placeholder_mode;
         let agent_preset_session = self.sync_agent_preset_current_session(cx);
         let seat_state = Self::agent_preset_seat_view_state(
             &self.agent_preset_seat_controller.store().snapshot(),
@@ -15639,24 +15471,19 @@ impl HarnessShell {
             cx.spawn(async move |this, cx| {
                 loop {
                     gpui::Timer::after(Duration::from_millis(LIVE_RUN_CLOCK_INTERVAL_MS)).await;
-                    let (still_running, clock_advanced) = runtime
+                    let still_running = runtime
                         .update(cx, |runtime, _| {
-                            let Some(session) = runtime.session.as_ref() else {
-                                return (false, false);
-                            };
-                            let snapshot = session.snapshot();
-                            let paused = running_clock_paused(snapshot.open_state);
-                            let advanced = runtime.advance_running_clock(
-                                paused,
-                                chrono::Utc::now().timestamp_millis(),
-                            );
-                            (snapshot.running, advanced)
+                            runtime
+                                .session
+                                .as_ref()
+                                .map(|session| session.snapshot().running)
+                                .unwrap_or(false)
                         })
-                        .unwrap_or((false, false));
+                        .unwrap_or(false);
                     if !still_running {
                         break;
                     }
-                    if clock_advanced && this.update(cx, |_, cx| cx.notify()).is_err() {
+                    if this.update(cx, |_, cx| cx.notify()).is_err() {
                         return;
                     }
                 }
@@ -15850,10 +15677,17 @@ impl HarnessShell {
                 .into_any_element()
         } else {
             let width = conv::chat_content_width(column);
-            let mut terminal_rows = completed_turn_rows(&turn_statuses, chat_locale);
+            let mut terminal_rows =
+                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+            let mut turn_ranges = Vec::new();
             for row in &mut terminal_rows {
                 if let Row::TurnStatus { seq, .. } = row {
                     *seq *= 1024;
+                }
+            }
+            for turn in &turn_statuses {
+                if let Some(start) = turn.start_seq {
+                    turn_ranges.push((start.saturating_mul(1024), turn.seq.saturating_mul(1024)));
                 }
             }
             let browser_rows = browser_rows_tail_within(
@@ -15866,6 +15700,29 @@ impl HarnessShell {
             let mut base_rows = browser_rows;
             base_rows.extend(terminal_rows);
             base_rows.sort_by_key(Row::seq);
+            if !turn_ranges.is_empty() {
+                let session_prefix = compaction_session
+                    .as_ref()
+                    .map(|session| session.as_str().to_owned())
+                    .unwrap_or_else(|| "offline".to_owned());
+                let open_rows = self.process_open_rows.borrow();
+                base_rows.retain(|row| {
+                    let process = matches!(
+                        row,
+                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+                    );
+                    if !process {
+                        return true;
+                    }
+                    let seq = row.seq();
+                    turn_ranges.iter().all(|(start, end)| {
+                        if seq < *start || seq >= *end {
+                            return true;
+                        }
+                        open_rows.contains(&format!("{session_prefix}:turn:{end}"))
+                    })
+                });
+            }
             let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
             if live_open_state == Some(api::OpenState::Loading)
                 || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
@@ -15881,7 +15738,7 @@ impl HarnessShell {
             if session_running || running_turn_start_ms.is_some() {
                 transcript_rows.push(Row::RunningStatus {
                     start_time_ms: running_turn_start_ms,
-                    now_ms: running_clock_now_ms.unwrap_or(0),
+                    now_ms: chrono::Utc::now().timestamp_millis(),
                     holding: !session_running && running_turn_start_ms.is_some(),
                 });
             }
@@ -15890,6 +15747,44 @@ impl HarnessShell {
                 self.transcript_limits.max_items,
                 self.transcript_limits.max_bytes,
             );
+            let transcript_session_key_for_skills = compaction_session
+                .as_ref()
+                .map(|session| session.as_str().to_owned())
+                .unwrap_or_else(|| "offline".to_owned());
+            let mut active_skill_keys = BTreeSet::new();
+            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+            for row in &transcript_rows {
+                let mut item = None;
+                if let Row::Tool {
+                    call_id,
+                    name,
+                    depth,
+                    ..
+                } = row
+                {
+                    if name == "skill" {
+                        if let Some(call) = skill_call_from_tool_row(row) {
+                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+                            active_skill_keys.insert(key.clone());
+                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+                            {
+                                let _ = existing.update(cx, |skill_row, cx| {
+                                    skill_row.update(&call, None, cx);
+                                });
+                                existing
+                            } else {
+                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+                                self.skill_rows.insert(key, entity.clone());
+                                entity
+                            };
+                            item = Some((entity, *depth));
+                        }
+                    }
+                }
+                skill_row_entities.push(item);
+            }
+            self.skill_rows
+                .retain(|key, _| active_skill_keys.contains(key));
             let compaction_available = session_connected && compaction_session.is_some();
             if let Some(session) = compaction_session.as_ref() {
                 let prefix = format!("{}:", session.as_str());
@@ -15996,18 +15891,7 @@ impl HarnessShell {
             // memory budgeting. Do not add a second copy outside that window.
             let row_count = chat_row_count + workflow_row_count;
             if self.transcript_list.item_count() != row_count {
-                // Append growth without resetting the list: bottom-aligned
-                // readers keep the oracle's follow-tail behavior, while a
-                // reader who scrolled away keeps their logical anchor instead
-                // of being yanked to the tail on every completed row. Shrinks
-                // are session/window identity changes here, so those reset.
-                let old_count = self.transcript_list.item_count();
-                if row_count > old_count {
-                    self.transcript_list
-                        .splice(old_count..old_count, row_count - old_count);
-                } else {
-                    self.transcript_list.reset(row_count);
-                }
+                self.transcript_list.reset(row_count);
             }
             let detailed_usage = self
                 .setting("ui-chat", "performanceUsage")
@@ -16033,6 +15917,7 @@ impl HarnessShell {
             let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
                 let turn_tail_interaction;
                 let system_prompt_interaction;
+                let process_interaction;
                 let row = if index < chat_row_count {
                     if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
                         let key = format!("{transcript_session_key}:{seq}");
@@ -16062,6 +15947,40 @@ impl HarnessShell {
                         system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
                     } else {
                         system_prompt_interaction = None;
+                    }
+                    let process_key = match &transcript_rows[index] {
+                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+                        _ => None,
+                    };
+                    if let Some(identity) = process_key {
+                        let key = format!("{transcript_session_key}:{identity}");
+                        let open = shell_entity
+                            .read(cx)
+                            .process_open_rows
+                            .borrow()
+                            .contains(&key);
+                        let entity = shell_entity.clone();
+                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+                            let _ = entity.update(cx, |this, cx| {
+                                let mut rows = this.process_open_rows.borrow_mut();
+                                if let Some(index) = rows.iter().position(|row| row == &key) {
+                                    rows.remove(index);
+                                } else {
+                                    rows.push_back(key.clone());
+                                }
+                                while rows.len() > 128 {
+                                    rows.pop_front();
+                                }
+                                drop(rows);
+                                cx.notify();
+                            });
+                        })
+                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+                    } else {
+                        process_interaction = None;
                     }
                     if let Row::TurnTail {
                         data,
@@ -16158,13 +16077,23 @@ impl HarnessShell {
                     } else {
                         turn_tail_interaction = None;
                     }
-                    render_row_with_interactions(
-                        &transcript_rows[index],
-                        compaction_bindings[index].as_ref(),
-                        turn_tail_interaction.as_ref(),
-                        system_prompt_interaction.as_ref(),
-                        cx,
-                    )
+                    if let Some((skill_entity, depth)) =
+                        skill_row_entities.get(index).cloned().flatten()
+                    {
+                        div()
+                            .pl(px((depth as f32) * 16.0))
+                            .child(skill_entity)
+                            .into_any_element()
+                    } else {
+                        render_row_with_interactions(
+                            &transcript_rows[index],
+                            compaction_bindings[index].as_ref(),
+                            turn_tail_interaction.as_ref(),
+                            system_prompt_interaction.as_ref(),
+                            process_interaction.as_ref(),
+                            cx,
+                        )
+                    }
                 } else if index - chat_row_count < workflow_row_count {
                     div()
                         .flex()
@@ -17371,6 +17300,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn onboarding_completion_applies_oracle_preference_rules() {
+        // Oracle `finish`: office completions collapse to compact without
+        // developer tools, development completions keep the chosen process and
+        // enable detailed usage plus developer tools, skips stay standard.
+        assert_eq!(
+            derive_onboarding_completion("completed", Some("office"), Some("detailed")),
+            ("compact".to_owned(), "compact".to_owned(), false)
+        );
+        assert_eq!(
+            derive_onboarding_completion("completed", Some("development"), Some("detailed")),
+            ("detailed".to_owned(), "detailed".to_owned(), true)
+        );
+        assert_eq!(
+            derive_onboarding_completion("skipped", Some("office"), Some("detailed")),
+            ("standard".to_owned(), "compact".to_owned(), false)
+        );
+    }
+
+    #[test]
     fn composer_submission_body_preserves_exact_nonempty_draft_text() {
         assert_eq!(composer_submission_body("  \n\t"), None);
         assert_eq!(
@@ -17398,11 +17346,13 @@ mod tests {
             this.runtime.update(cx, |runtime, _| {
                 runtime.active_session_id = Some(api::SessionId::new("test-session"));
             });
-            this.composer.update(cx, |input, cx| {
-                input.set_draft(
-                    Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
-                    cx,
-                );
+            this.composer.update(cx, |bar, cx| {
+                bar.editor().update(cx, |input, cx| {
+                    input.set_draft(
+                        Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
+                        cx,
+                    );
+                });
             });
             this.right_sidebar.update(cx, |view, _| {
                 if !view.controller.is_expanded() {
@@ -17461,113 +17411,6 @@ mod tests {
     }
 
     #[test]
-    fn running_clock_freezes_while_paused_and_resumes_wall_time() {
-        let mut clock = RunningClockBridge::default();
-        clock.seed(Some(10_000), false, 20_000);
-        assert_eq!(clock.now_ms(), Some(20_000));
-        assert!(clock.advance(Some(10_000), false, 21_000));
-        assert!(!clock.advance(Some(10_000), true, 25_000));
-        assert_eq!(clock.now_ms(), Some(21_000));
-        assert!(clock.advance(Some(10_000), false, 30_000));
-        assert_eq!(clock.now_ms(), Some(30_000));
-    }
-
-    #[test]
-    fn running_clock_does_not_rebase_a_changed_start_until_resume() {
-        let mut clock = RunningClockBridge::default();
-        clock.seed(Some(10_000), false, 20_000);
-        assert!(!clock.advance(Some(30_000), true, 25_000));
-        assert_eq!(clock.now_ms(), Some(20_000));
-        assert!(clock.advance(Some(30_000), false, 40_000));
-        assert_eq!(clock.now_ms(), Some(40_000));
-        assert_eq!(clock.start_time_ms, Some(30_000));
-    }
-
-    #[test]
-    fn running_clock_window_seed_never_rebases_while_paused() {
-        let mut clock = RunningClockBridge::default();
-        clock.seed(Some(10_000), true, 20_000);
-        assert_eq!(clock.now_ms(), Some(20_000));
-
-        clock.seed(Some(30_000), true, 25_000);
-        assert_eq!(clock.now_ms(), Some(20_000));
-        assert_eq!(clock.start_time_ms, Some(10_000));
-
-        clock.seed(Some(30_000), false, 40_000);
-        assert_eq!(clock.now_ms(), Some(40_000));
-        assert_eq!(clock.start_time_ms, Some(30_000));
-    }
-
-    #[test]
-    fn running_clock_pause_follows_event_stream_observability() {
-        for state in [
-            api::OpenState::Cold,
-            api::OpenState::Loading,
-            api::OpenState::Error,
-        ] {
-            assert!(running_clock_paused(state));
-        }
-        assert!(!running_clock_paused(api::OpenState::Open));
-    }
-
-    #[test]
-    fn completed_turn_rows_use_end_event_time_and_terminal_replacements() {
-        let rows = completed_turn_rows(
-            &[
-                CompletedTurnEvidence {
-                    seq: 2,
-                    start_time_ms: Some(1_000),
-                    end_time_ms: 49_000,
-                    reason: Some(NativeTurnEndReason::Completed),
-                },
-                CompletedTurnEvidence {
-                    seq: 4,
-                    start_time_ms: Some(1_000),
-                    end_time_ms: 49_000,
-                    reason: Some(NativeTurnEndReason::Interrupted),
-                },
-                CompletedTurnEvidence {
-                    seq: 6,
-                    start_time_ms: Some(1_000),
-                    end_time_ms: 49_000,
-                    reason: Some(NativeTurnEndReason::Error),
-                },
-                CompletedTurnEvidence {
-                    seq: 8,
-                    start_time_ms: None,
-                    end_time_ms: 49_000,
-                    reason: Some(NativeTurnEndReason::Completed),
-                },
-            ],
-            Locale::En,
-        );
-        let rendered: Vec<(String, String)> = rows
-            .iter()
-            .map(|row| {
-                let Row::TurnStatus {
-                    label, duration, ..
-                } = row
-                else {
-                    panic!("completed evidence projects only turn-status rows");
-                };
-                (
-                    label.clone(),
-                    duration.iter().map(|part| part.text.as_str()).collect(),
-                )
-            })
-            .collect();
-        assert_eq!(
-            rendered,
-            vec![
-                ("Completed in ".to_owned(), "48s".to_owned()),
-                ("Stopped".to_owned(), String::new()),
-                ("Failed".to_owned(), String::new()),
-                ("Completed".to_owned(), String::new()),
-            ]
-        );
-    }
-
-    #[test]
     fn busy_enter_setting_defaults_to_queue() {
         assert_eq!(busy_enter_preference(None), InputSubmitMode::Queue);
         assert_eq!(
@@ -17614,91 +17457,6 @@ mod tests {
                 "{mode:?} must degrade to followup/queue admission"
             );
         }
-    }
-
-    #[test]
-    fn queue_dock_rows_project_inbox_content_exactly() {
-        let inbox = json!({
-            "next-turn": [
-                {
-                    "id": "m1",
-                    "content": [
-                        { "type": "text", "text": "first\n  line " },
-                        { "type": "text", "text": "second" }
-                    ],
-                    "source": { "kind": "user", "rpcId": "r1" }
-                },
-                {
-                    "id": "m2",
-                    "content": [
-                        { "type": "text", "text": "has image" },
-                        { "type": "image", "attachment": { "attachmentId": "a1" } }
-                    ],
-                    "source": { "kind": "user", "rpcId": "r2" }
-                }
-            ]
-        });
-        let rows = queue_dock_rows(Some(&inbox));
-        assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0].id, api::MessageId::from("m1"));
-        // Oracle textOf: concatenation is exact and unmodified for editing.
-        assert_eq!(rows[0].text.as_deref(), Some("first\n  line second"));
-        // Preview applies the collapseWhitespace/trimWhitespace facts.
-        assert_eq!(rows[0].preview, "first line second");
-        assert_eq!(rows[0].rpc_id.as_deref(), Some("r1"));
-        // A non-text block removes edit eligibility but keeps the text preview.
-        assert_eq!(rows[1].text, None);
-        assert_eq!(rows[1].preview, "has image");
-        assert!(queue_dock_rows(None).is_empty());
-        assert!(queue_dock_rows(Some(&json!({}))).is_empty());
-    }
-
-    #[test]
-    fn queue_dock_visible_filters_transcript_echoes_and_admitted_submissions() {
-        let rows = vec![
-            QueueDockRow {
-                id: api::MessageId::from("m1"),
-                text: Some("one".into()),
-                preview: "one".into(),
-                rpc_id: Some("r1".into()),
-            },
-            QueueDockRow {
-                id: api::MessageId::from("m2"),
-                text: Some("two".into()),
-                preview: "two".into(),
-                rpc_id: Some("r2".into()),
-            },
-        ];
-        let pending = vec![
-            api::PendingSubmission {
-                request_id: "r1".into(),
-                placement: api::PendingSubmissionPlacement::Transcript,
-                time: 0,
-                text: "one".into(),
-                attachments: Vec::new(),
-            },
-            api::PendingSubmission {
-                request_id: "r2".into(),
-                placement: api::PendingSubmissionPlacement::Queued,
-                time: 0,
-                text: "two".into(),
-                attachments: Vec::new(),
-            },
-            api::PendingSubmission {
-                request_id: "r3".into(),
-                placement: api::PendingSubmissionPlacement::Queued,
-                time: 0,
-                text: "three".into(),
-                attachments: Vec::new(),
-            },
-        ];
-        let (visible, echoes) = queue_dock_visible(rows, &pending);
-        // r1 is transcript-placed, so its admitted row is filtered out.
-        assert_eq!(visible.len(), 1);
-        assert_eq!(visible[0].id, api::MessageId::from("m2"));
-        // r2 is already admitted into the inbox; only r3 stays a pending echo.
-        assert_eq!(echoes.len(), 1);
-        assert_eq!(echoes[0].request_id, "r3".into());
     }
 
     #[test]
@@ -18157,77 +17915,6 @@ mod tests {
         ) -> Arc<dyn api::SessionEventStream> {
             Arc::new(UnusedEventStream)
         }
-    }
-
-    #[test]
-    fn composer_projection_facts_match_inputbar_oracle() {
-        assert!(!plan_projection_active(None));
-        assert!(!plan_projection_active(Some(
-            &json!({ "active": true, "pending": true })
-        )));
-        assert!(plan_projection_active(Some(
-            &json!({ "active": false, "pending": true })
-        )));
-        assert!(plan_projection_active(Some(
-            &json!({ "active": true, "pending": false })
-        )));
-        assert!(!plan_projection_active(Some(
-            &json!({ "active": false, "pending": false })
-        )));
-    }
-
-    #[test]
-    fn accelerated_empty_enter_steer_gate_matches_inputbar_oracle() {
-        let base = InputBarFacts {
-            live_input: true,
-            live_keyboard: true,
-            live_actions: true,
-            running: true,
-            queue_len: 2,
-            ..InputBarFacts::default()
-        };
-        assert!(derive_input_bar(&base).can_steer_queue);
-        assert!(
-            !derive_input_bar(&InputBarFacts {
-                command_menu_open: true,
-                ..base.clone()
-            })
-            .can_steer_queue
-        );
-        assert!(
-            !derive_input_bar(&InputBarFacts {
-                phase: InputPhase::Sending,
-                ..base.clone()
-            })
-            .can_steer_queue
-        );
-        assert!(
-            !derive_input_bar(&InputBarFacts {
-                blocked: true,
-                ..base
-            })
-            .can_steer_queue
-        );
-    }
-
-    #[test]
-    fn caret_reveal_scrolls_the_minimum_clamped_distance() {
-        assert_eq!(
-            composer_reveal_scroll_top(20.0, 40.0, 100.0, 500.0, 80.0),
-            20.0
-        );
-        assert_eq!(
-            composer_reveal_scroll_top(150.0, 170.0, 100.0, 500.0, 0.0),
-            70.0
-        );
-        assert_eq!(
-            composer_reveal_scroll_top(50.0, 70.0, 100.0, 500.0, 10.0),
-            10.0
-        );
-        assert_eq!(
-            composer_reveal_scroll_top(600.0, 620.0, 100.0, 500.0, 0.0),
-            500.0
-        );
     }
 
     struct ReplayEventStream {

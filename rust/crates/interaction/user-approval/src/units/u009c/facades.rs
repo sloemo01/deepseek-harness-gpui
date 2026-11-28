@@ -53,6 +53,11 @@ pub trait ApprovalAgent: Send + Sync {
     /// Queue one user-role message for the agent's next model step. The real
     /// Agent lane should implement this as `agent.inject(message)`.
     fn inject_policy_notice(&self, message: UserApprovalMessage) -> Result<(), anyhow::Error>;
+
+    /// Stable native agent identity used for scoped remote events.
+    fn identity(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Identity key for the exact agent object used in scoped dispatch.

@@ -18,6 +18,8 @@ dsh-client-central-workflows = { path = "../../crates/client/central-workflows" 
 dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
 dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
 dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+dsh-client-ui-skill = { path = "../../crates/client/ui-skill" }
 dsh-client-ui-workspace = { path = "../../crates/client/ui-workspace" }
 dsh-client-ui-directory-picker-native = { path = "../../crates/client/ui-directory-picker-native" }
 dsh-client-ui-sidebar-right = { path = "../../crates/client/ui-sidebar-right" }
@@ -30,6 +32,7 @@ dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models
 dsh-client-ui-settings-session-log = { path = "../../crates/client/ui-settings-session-log" }
 dsh-client-ui-action-cards = { path = "../../crates/client/ui-action-cards" }
 dsh-client-ui-theme = { path = "../../crates/client/ui-theme" }
+dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
 dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }
 dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset" }
 dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }

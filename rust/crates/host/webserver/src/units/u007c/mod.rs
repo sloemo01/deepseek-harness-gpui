@@ -5,6 +5,7 @@
 //! resource reads, and index rendering behind narrow host-integration facades.
 
 pub mod injections;
+pub mod js_mirror;
 pub mod server;
 
 pub use injections::{

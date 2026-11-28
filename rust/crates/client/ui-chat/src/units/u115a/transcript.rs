@@ -4,55 +4,46 @@
 //! markdown, step-process groups (consecutive tool/context work between
 //! assistant prose), retry/max-token notices, and turn errors.
 
-use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::rc::Rc;
-use std::sync::{LazyLock, Mutex};
 
 use dsh_client_ui_conversation::units::u117a::assembler::ConversationSnapshot;
 use dsh_client_ui_conversation::units::u117a::records::{
     AssistantBlock, CompactionProgress, ConversationNode, ToolCallBlock, content_text,
 };
-use dsh_client_ui_tool::units::u127a::{
-    AskQuestionInputs, RunningPhase, RunningToolCall, ToolArgs as NativeToolArgs,
-    ToolCallBlock as NativeToolCallBlock, ToolCallHead, ToolContentBlock,
-    ToolError as NativeToolError, ToolResultNode as NativeToolResultNode, ToolRowActions,
-    answer_entries, assemble_tool_row_with_ask_inputs, tool_row as render_native_tool_row,
-};
 use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::gpui::{App, ScrollHandle, Window};
+use dsh_ui_prelude::gpui::{App, Window};
 use dsh_ui_prelude::locale::Catalog;
-use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, gpui, icon, px};
+use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, gpui, icon, metrics::radius, px};
 
 use crate::browser::{
     BrowserAssistantBlock, BrowserSurfaceRow, BrowserToolCall, BrowserTranscriptRow,
     BrowserTranscriptSnapshot,
 };
+use dsh_client_ui_core::locale::MessageCatalog;
+use dsh_client_ui_tool::units::u127a::{
+    RunningPhase, RunningToolCall, ToolArgs, ToolCallBlock as ExactToolCallBlock, ToolCallHead,
+    ToolContentBlock, ToolError as ExactToolError, ToolResultNode, ToolRowActions,
+    render_assembled_tool_row,
+};
 
 use super::compaction_preview::{CompactionInteractionState, render_compaction_item};
-use super::format::{RunDurationPart, reasoning_text};
+use super::format::RunDurationPart;
 use super::l10n::t;
 use super::locale::t as locale_t;
-use super::markdown_view::{MarkdownLinkHandler, compact_markdown_document, markdown_document};
+use super::markdown_view::markdown_document;
 use super::model::{
     AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode, ProcessActivity,
-    ProcessActivityCount, ProcessActivitySummary, TurnEndReason as ChatTurnEndReason,
-    TurnProcessChatData, TurnStatus as ChatTurnStatus, TurnTailChatData,
+    TurnTailChatData,
 };
-use super::process::{activity, normalize_live_text, process_title, running_title, summarize};
+use super::process::{activity, process_title, running_title, summarize};
 use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
-use crate::units::u116b::process_group::{ProcessTitleActivity, render_process_group_header};
 use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
-use crate::units::u126a::commands::UiAction;
 use crate::units::u126a::contracts::SystemPromptData;
 use crate::units::u126a::running::render_running_status;
 use crate::units::u126a::system_prompt::render_system_prompt_row;
-use crate::units::u126a::user_content::{
-    PreparedUserAttachment, PreparedUserContent, PreparedUserFile, UserContentSlots,
-    render_user_content,
-};
 
 /// Shell-owned interaction state for one rendered turn-tail footer row. The
 /// pure renderer stays platform-neutral while the shell supplies clipboard,
@@ -73,11 +64,20 @@ pub struct SystemPromptInteraction {
     pub toggle: Rc<dyn Fn(&mut Window, &mut App)>,
 }
 
+/// Shell-owned expansion state for a process disclosure row (reasoning, skill,
+/// or generic tool call). Identity is owned by the transcript host so expansion
+/// survives virtualization; rows remain collapsed by default.
+pub struct ProcessRowInteraction {
+    pub open: bool,
+    pub toggle: RowCallback,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Row {
     User {
         seq: u64,
-        content: PreparedUserContent,
+        text: String,
+        attachments: Vec<String>,
     },
     Assistant {
         seq: u64,
@@ -86,9 +86,7 @@ pub enum Row {
     },
     Reasoning {
         seq: u64,
-        key: String,
         text: String,
-        streaming: bool,
         language: String,
     },
     Process {
@@ -98,19 +96,6 @@ pub enum Row {
         calls: usize,
         activity: ProcessActivity,
     },
-    /// Oracle-style collapsible process range reconstructed from browser rows.
-    ProcessGroup {
-        seq: u64,
-        key: String,
-        turn: u32,
-        turn_disclosure_key: Option<String>,
-        turn_always_open: bool,
-        closed: bool,
-        title: String,
-        activity: Option<ProcessActivity>,
-        running: bool,
-        members: Vec<Row>,
-    },
     Tool {
         seq: u64,
         call_id: String,
@@ -119,9 +104,9 @@ pub enum Row {
         depth: usize,
         args_raw: String,
         result_text: String,
+        result_content: Vec<serde_json::Value>,
         is_error: bool,
-        call: BrowserToolCall,
-        ask_inputs: Rc<HashMap<String, AskQuestionInputs>>,
+        metadata: Option<String>,
     },
     Compaction {
         seq: u64,
@@ -153,11 +138,6 @@ pub enum Row {
         seq: u64,
         text: String,
     },
-    /// Turn-scoped process disclosure footer/control.
-    TurnProcess {
-        seq: u64,
-        row: Box<crate::browser::BrowserTurnRow>,
-    },
     /// Live or held running-turn tail indicator.
     RunningStatus {
         start_time_ms: Option<i64>,
@@ -169,6 +149,9 @@ pub enum Row {
         seq: u64,
         label: String,
         duration: Vec<RunDurationPart>,
+        message_count: Option<u32>,
+        tool_call_count: Option<u32>,
+        subagent_count: Option<u32>,
     },
     /// Completed-turn footer projected by the turn-tail accounting bridge.
     TurnTail {
@@ -185,7 +168,6 @@ impl Row {
             | Self::Assistant { seq, .. }
             | Self::Reasoning { seq, .. }
             | Self::Process { seq, .. }
-            | Self::ProcessGroup { seq, .. }
             | Self::Tool { seq, .. }
             | Self::Compaction { seq, .. }
             | Self::Command { seq, .. }
@@ -193,8 +175,7 @@ impl Row {
             | Self::SystemPrompt { seq, .. }
             | Self::Error { seq, .. }
             | Self::TurnStatus { seq, .. }
-            | Self::TurnTail { seq, .. }
-            | Self::TurnProcess { seq, .. } => *seq,
+            | Self::TurnTail { seq, .. } => *seq,
             Self::RunningStatus { .. } => u64::MAX,
         }
     }
@@ -275,13 +256,11 @@ fn push_blocks(
     streaming: bool,
     lang: &str,
 ) {
-    for (block_index, b) in blocks.iter().enumerate() {
+    for b in blocks {
         match b {
             AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
                 seq,
-                key: format!("legacy:{seq}:{block_index}"),
                 text: r.clone(),
-                streaming,
                 language: lang.to_owned(),
             }),
             AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
@@ -324,10 +303,8 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
                     ConversationNode::User { content, .. }
                     | ConversationNode::Steering { content, .. } => out.push(Row::User {
                         seq,
-                        content: PreparedUserContent {
-                            text: content_text(content),
-                            ..PreparedUserContent::default()
-                        },
+                        text: content_text(content),
+                        attachments: Vec::new(),
                     }),
                     ConversationNode::Compaction {
                         summary_event_seq,
@@ -432,134 +409,8 @@ fn compact_json(value: &serde_json::Value) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "{}".into())
 }
 
-fn browser_first_result_text(call: &BrowserToolCall) -> Option<&str> {
-    call.result_content.iter().find_map(|part| {
-        (part.get("type").and_then(serde_json::Value::as_str) == Some("text"))
-            .then(|| part.get("text").and_then(serde_json::Value::as_str))
-            .flatten()
-    })
-}
-
-fn browser_tool_call_name(call: &BrowserToolCall) -> &str {
-    if call.phase == "result" {
-        call.call.as_ref().map_or("", |head| head.name.as_str())
-    } else {
-        call.name.as_str()
-    }
-}
-
-fn browser_timed_ask(call: &BrowserToolCall) -> bool {
-    browser_tool_call_name(call) == "ask_user_question"
-        && serde_json::from_str::<serde_json::Value>(&call.args_raw)
-            .ok()
-            .and_then(|args| args.get("timeout").and_then(serde_json::Value::as_u64))
-            .is_some_and(|timeout| timeout > 0)
-}
-
-fn collect_browser_ask_calls<'a>(call: &'a BrowserToolCall, out: &mut Vec<&'a BrowserToolCall>) {
-    if browser_timed_ask(call) {
-        out.push(call);
-    }
-    for child in &call.sub_calls {
-        collect_browser_ask_calls(child, out);
-    }
-}
-
-fn browser_surface_answer(
-    row: &BrowserSurfaceRow,
-) -> Option<(
-    String,
-    Vec<dsh_client_ui_tool::units::u127a::AskUserQuestionAnswerItem>,
-)> {
-    let source = row.source.as_ref()?;
-    if source.get("kind").and_then(serde_json::Value::as_str) != Some("user-question-reply") {
-        return None;
-    }
-    let call_id = source.get("callId").and_then(serde_json::Value::as_str)?;
-    let text = row.content.iter().find_map(|part| {
-        (part.get("type").and_then(serde_json::Value::as_str) == Some("text"))
-            .then(|| part.get("text").and_then(serde_json::Value::as_str))
-            .flatten()
-    })?;
-    Some((call_id.to_owned(), answer_entries(text).unwrap_or_default()))
-}
-
-fn browser_pending_tool_result(call: &BrowserToolCall) -> bool {
-    browser_first_result_text(call)
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
-        .and_then(|parsed| parsed.get("pending").and_then(serde_json::Value::as_bool))
-        == Some(true)
-}
-
-/// Reconstruct the timed user-question projection facts representable in the
-/// lossless browser rows. Admitted reply messages settle a pending timed call;
-/// direct result answers settle immediately; otherwise an admitted/running timed
-/// call remains answerable. Queued-but-unadmitted inbox entries are not present
-/// in this transcript snapshot and remain an exactness gap.
-fn browser_ask_question_inputs(
-    snapshot: &BrowserTranscriptSnapshot,
-) -> HashMap<String, AskQuestionInputs> {
-    let mut replies = HashMap::new();
-    for row in &snapshot.rows {
-        if let BrowserTranscriptRow::Surface(surface) = row
-            && let Some((call_id, answers)) = browser_surface_answer(surface)
-        {
-            replies.insert(call_id, answers);
-        }
-    }
-    let mut out = HashMap::new();
-    for row in &snapshot.rows {
-        let BrowserTranscriptRow::Tool(tool_row) = row else {
-            continue;
-        };
-        let mut calls = Vec::new();
-        collect_browser_ask_calls(&tool_row.call, &mut calls);
-        for call in calls {
-            let first_result = browser_first_result_text(call);
-            let direct = (call.phase == "result" && !call.is_error && call.error.is_none())
-                .then(|| first_result.and_then(answer_entries))
-                .flatten();
-            let recovery_unknown = call
-                .error
-                .as_ref()
-                .is_some_and(|error| error.code == "TOOL_OUTCOME_UNKNOWN");
-            let continued =
-                call.phase == "result" && (browser_pending_tool_result(call) || recovery_unknown);
-            let reply = replies.get(&call.call_id).cloned();
-            let (answerable, settled) = if let Some(answers) = direct {
-                (false, Some(answers))
-            } else if continued || call.phase == "start" {
-                if let Some(answers) = reply {
-                    (false, Some(answers))
-                } else {
-                    (true, None)
-                }
-            } else {
-                // A terminal malformed/error result removes the question from
-                // the oracle projection instead of leaving it answerable.
-                continue;
-            };
-            out.insert(
-                call.call_id.clone(),
-                AskQuestionInputs {
-                    answerable,
-                    settled_answers: settled,
-                    queued_reply: None,
-                },
-            );
-        }
-    }
-    out
-}
-
-fn push_browser_tool(
-    rows: &mut impl FnMut(Row),
-    anchor_seq: f64,
-    call: &BrowserToolCall,
-    depth: usize,
-    ask_inputs: Rc<HashMap<String, AskQuestionInputs>>,
-) {
-    let result_text = call
+fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: usize) {
+    let flattened_result_text = call
         .result_content
         .iter()
         .map(|part| {
@@ -570,111 +421,73 @@ fn push_browser_tool(
         })
         .collect::<Vec<_>>()
         .join("\n");
+    let result_text = if flattened_result_text.is_empty() {
+        call.error
+            .as_ref()
+            .map(|error| format!("{}: {}", error.name, error.code))
+            .unwrap_or_default()
+    } else {
+        flattened_result_text
+    };
+    let mut metadata = serde_json::Map::new();
+    if let Some(seq) = call.result_seq {
+        metadata.insert("resultSeq".into(), seq.into());
+    }
+    if let Some(time) = call.result_time {
+        metadata.insert("resultTime".into(), time.into());
+    }
+    if let Some(error) = &call.error {
+        metadata.insert(
+            "error".into(),
+            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),
+        );
+    }
+    if let Some(meta) = &call.meta {
+        metadata.insert("meta".into(), meta.clone());
+    }
+    let metadata = if metadata.is_empty() {
+        None
+    } else {
+        Some(compact_json(&serde_json::Value::Object(metadata)))
+    };
     rows(Row::Tool {
-        // The oracle Tool conversation node anchors the complete recursive tree
-        // at the lifecycle start, not at the root result time.
-        seq: browser_seq(anchor_seq),
+        seq: browser_seq(call.result_seq.unwrap_or(call.time)),
         call_id: call.call_id.clone(),
         name: call.name.clone(),
         phase: call.phase.clone(),
         depth,
         args_raw: call.args_raw.clone(),
         result_text,
+        result_content: call.result_content.clone(),
         is_error: call.is_error,
-        call: call.clone(),
-        ask_inputs,
+        metadata,
     });
-    // Subcalls stay inside the root row. Oracle ToolCallBranch renders them in
-    // the bordered nested container rather than as flat sibling transcript rows.
-}
-
-fn attachment_string(value: &serde_json::Value, keys: &[&str]) -> Option<String> {
-    keys.iter().find_map(|key| {
-        value
-            .get(*key)
-            .and_then(serde_json::Value::as_str)
-            .filter(|text| !text.is_empty())
-            .map(str::to_owned)
-    })
-}
-
-/// Partition user/steering content exactly like the oracle `contentParts`:
-/// only `type:text` contributes prose (joined without a separator), valid
-/// image/file blocks become ordered attachments, and every other block stays
-/// in the bubble's explicit extra-block area. Event-level transport metadata
-/// is never a fallback prose document.
-fn browser_user_content(row: &BrowserSurfaceRow) -> PreparedUserContent {
-    let mut texts = Vec::new();
-    let mut attachments = Vec::new();
-    let mut extra_blocks = Vec::new();
-    for block in &row.content {
-        let kind = block.get("type").and_then(serde_json::Value::as_str);
-        if kind == Some("text") {
-            if let Some(text) = block.get("text").and_then(serde_json::Value::as_str) {
-                texts.push(text.to_owned());
-                continue;
-            }
-        } else if kind == Some("image") {
-            if let Some(image) = block.get("attachment") {
-                attachments.push(PreparedUserAttachment::Image {
-                    image: image.clone(),
-                });
-                continue;
-            }
-        } else if kind == Some("file") {
-            if let Some(file) = block.get("attachment") {
-                let name = attachment_string(file, &["name", "fileName", "filename", "path"])
-                    .unwrap_or_default();
-                let bytes = file
-                    .get("bytes")
-                    .and_then(serde_json::Value::as_u64)
-                    .or_else(|| file.get("size").and_then(serde_json::Value::as_u64))
-                    .unwrap_or(0);
-                attachments.push(PreparedUserAttachment::File {
-                    file: PreparedUserFile { name, bytes },
-                });
-                continue;
-            }
-        }
-        extra_blocks.push(block.clone());
-    }
-    PreparedUserContent {
-        text: texts.join(""),
-        attachments,
-        extra_blocks,
-        reference_labels: Vec::new(),
+    for child in &call.sub_calls {
+        push_browser_tool(rows, child, depth + 1);
     }
 }
 
-/// Extract only oracle content-part prose. Event-level transport metadata is
-/// never a fallback prose document.
 fn surface_content_text(row: &BrowserSurfaceRow) -> String {
     row.content
         .iter()
-        .filter(|part| part.get("type").and_then(serde_json::Value::as_str) == Some("text"))
         .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
         .collect::<Vec<_>>()
-        .join("")
+        .join("\n")
 }
 
-/// Display text for non-user surface notices without serializing transport
-/// payloads into the transcript. Structured command/compaction rows are
-/// handled before this fallback.
-fn surface_notice_text(row: &BrowserSurfaceRow) -> String {
+fn surface_display_text(row: &BrowserSurfaceRow) -> String {
     let content = surface_content_text(row);
     if !content.is_empty() {
-        return content;
+        content
+    } else if let Some(data) = &row.data {
+        compact_json(data)
+    } else {
+        row.content
+            .iter()
+            .map(compact_json)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
-    row.data
-        .as_ref()
-        .and_then(|data| {
-            data.get("message")
-                .or_else(|| data.get("error"))
-                .or_else(|| data.get("text"))
-        })
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_owned)
-        .unwrap_or_else(|| row.kind.clone())
 }
 
 fn json_u64(value: Option<&serde_json::Value>) -> Option<u64> {
@@ -699,15 +512,10 @@ fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionPr
 /// [`rows`], this path does not collapse tool calls into process summaries.
 /// Assistant request/provider/usage/timing facts stay in typed statistics,
 /// turn-tail, and running-status surfaces rather than transcript text.
-fn push_browser_row(
-    out: &mut impl FnMut(Row),
-    row: &BrowserTranscriptRow,
-    lang: &str,
-    ask_inputs: &Rc<HashMap<String, AskQuestionInputs>>,
-) {
+fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
     match row {
         BrowserTranscriptRow::Assistant(row) => {
-            for (block_index, block) in row.blocks.iter().enumerate() {
+            for block in &row.blocks {
                 match block {
                     BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
                         out(Row::Assistant {
@@ -719,32 +527,40 @@ fn push_browser_row(
                     BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
                         out(Row::Reasoning {
                             seq: browser_seq(row.anchor_seq),
-                            key: format!("{}:{block_index}", row.key),
                             text: text.clone(),
-                            streaming: row.status == "running",
                             language: lang.to_owned(),
                         });
                     }
-                    // Assistant usage/timing/request/provider facts stay in the
-                    // lossless browser row for StatsPills, usage panels, and
-                    // trajectory inspection; they are not transcript prose.
                     _ => {}
                 }
             }
         }
-        BrowserTranscriptRow::Tool(row) => {
-            push_browser_tool(out, row.anchor_seq, &row.call, 0, ask_inputs.clone())
-        }
-        BrowserTranscriptRow::Turn(row) => out(Row::TurnProcess {
-            seq: browser_seq(row.anchor_seq),
-            row: Box::new(row.clone()),
-        }),
+        BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
+        // Turn chrome is composed by the shell from exact turn evidence so it
+        // can coalesce open/holding/closed states without emitting a second
+        // footer from the lossless row mirror. Browser SSR renders this row
+        // directly through `leptos::turn_component_locale`.
+        BrowserTranscriptRow::Turn(_) => {}
         BrowserTranscriptRow::Surface(row) => {
             let seq = browser_seq(row.seq);
             match row.kind.as_str() {
                 "user" | "steering" => out(Row::User {
                     seq,
-                    content: browser_user_content(row),
+                    text: surface_display_text(row),
+                    attachments: row
+                        .attachments
+                        .iter()
+                        .take(4)
+                        .map(|attachment| {
+                            let label = attachment
+                                .name
+                                .clone()
+                                .or_else(|| attachment.path.clone())
+                                .or_else(|| attachment.url.clone())
+                                .unwrap_or_else(|| attachment.kind.clone());
+                            format!("{} {}", label, compact_json(&attachment.raw))
+                        })
+                        .collect(),
                 }),
                 "context" => {
                     let body = surface_content_text(row)
@@ -911,570 +727,11 @@ fn push_browser_row(
     }
 }
 
-#[derive(Clone, Debug)]
-struct BrowserTurnFacts {
-    key: String,
-    status_closed: bool,
-    always_open: bool,
-    end_seq: Option<f64>,
-    start_seq: Option<f64>,
-    control_anchor_seq: f64,
-    process_start_seq: f64,
-    answer_anchor_seq: Option<f64>,
-    input_seqs: Vec<f64>,
-}
-
-fn browser_interleaved_input(facts: &BrowserTurnFacts) -> bool {
-    let mut opening_human_anchor: Option<f64> = None;
-    for seq in &facts.input_seqs {
-        if facts
-            .start_seq
-            .is_some_and(|start| facts.control_anchor_seq == start)
-            || *seq < facts.control_anchor_seq
-        {
-            opening_human_anchor =
-                Some(opening_human_anchor.map_or(*seq, |anchor| anchor.max(*seq)));
-        }
-    }
-    facts
-        .input_seqs
-        .iter()
-        .any(|seq| opening_human_anchor.is_none_or(|opening| *seq > opening))
-}
-
-fn collect_browser_turn_facts(rows: &[BrowserTranscriptRow]) -> HashMap<u32, BrowserTurnFacts> {
-    let mut facts: HashMap<u32, BrowserTurnFacts> = rows
-        .iter()
-        .filter_map(|row| {
-            let BrowserTranscriptRow::Turn(row) = row else {
-                return None;
-            };
-            let end_reason = browser_turn_end_reason(row);
-            Some((
-                row.turn,
-                BrowserTurnFacts {
-                    key: row.key.clone(),
-                    status_closed: row.status == "closed",
-                    always_open: row.status == "open"
-                        || matches!(
-                            end_reason,
-                            Some(
-                                ChatTurnEndReason::Aborted
-                                    | ChatTurnEndReason::Interrupted
-                                    | ChatTurnEndReason::Error
-                            )
-                        ),
-                    end_seq: row.end_seq,
-                    start_seq: row.start_seq,
-                    control_anchor_seq: row.control_anchor_seq,
-                    process_start_seq: row.process_start_seq,
-                    answer_anchor_seq: row.answer_anchor_seq,
-                    input_seqs: Vec::new(),
-                },
-            ))
-        })
-        .collect();
-    for row in rows {
-        let BrowserTranscriptRow::Surface(surface) = row else {
-            continue;
-        };
-        if !matches!(surface.kind.as_str(), "user" | "steering") {
-            continue;
-        }
-        if let Some(fact) = facts.values_mut().find(|fact| {
-            fact.start_seq.is_none_or(|start| surface.seq >= start)
-                && fact.end_seq.is_none_or(|end| surface.seq <= end)
-        }) {
-            fact.input_seqs.push(surface.seq);
-        }
-    }
-    for fact in facts.values_mut() {
-        fact.input_seqs.sort_by(|left, right| left.total_cmp(right));
-        fact.always_open = fact.always_open || browser_interleaved_input(fact);
-    }
-    facts
-}
-
-fn browser_fact_contains_process_seq(
-    facts: &BrowserTurnFacts,
-    seq: f64,
-    before_answer: bool,
-) -> bool {
-    seq >= facts.process_start_seq
-        && facts.end_seq.is_none_or(|end| seq <= end)
-        && (!before_answer || facts.answer_anchor_seq.is_none_or(|answer| seq < answer))
-}
-
-fn browser_fact_at_seq<'a>(
-    facts: &'a HashMap<u32, BrowserTurnFacts>,
-    seq: f64,
-    before_answer: bool,
-) -> Option<(u32, &'a BrowserTurnFacts)> {
-    facts
-        .iter()
-        .find(|(_, fact)| browser_fact_contains_process_seq(fact, seq, before_answer))
-        .map(|(turn, fact)| (*turn, fact))
-}
-
-const BROWSER_LIVE_TOOL_DETAIL_KEYS: &[&str] = &[
-    "title",
-    "description",
-    "objective",
-    "task",
-    "task_name",
-    "name",
-    "question",
-    "questions",
-    "prompt",
-    "message",
-    "command",
-    "cmd",
-    "queries",
-    "query",
-    "pattern",
-    "url",
-    "uri",
-    "file_path",
-    "path",
-    "target",
-    "action",
-    "status",
-];
-
-fn browser_detail_value(key: &str, value: &serde_json::Value) -> String {
-    match value {
-        serde_json::Value::String(text) => normalize_live_text(text),
-        serde_json::Value::Array(items) if key == "questions" => items
-            .iter()
-            .filter_map(|item| item.get("question").and_then(serde_json::Value::as_str))
-            .map(normalize_live_text)
-            .find(|detail| !detail.is_empty())
-            .unwrap_or_default(),
-        serde_json::Value::Array(items) if items.iter().all(serde_json::Value::is_string) => {
-            normalize_live_text(
-                &items
-                    .iter()
-                    .filter_map(serde_json::Value::as_str)
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            )
-        }
-        _ => String::new(),
-    }
-}
-
-/// Oracle live-detail key priority over the lossless browser argument payload.
-fn browser_live_tool_detail(call: &crate::browser::BrowserToolCall) -> String {
-    if let Some(args) =
-        dsh_client_ui_core::conversation::records::partial_json_object(&call.args_raw)
-    {
-        if let Some(detail) = BROWSER_LIVE_TOOL_DETAIL_KEYS
-            .iter()
-            .filter_map(|key| args.get(*key).map(|value| browser_detail_value(key, value)))
-            .find(|detail| !detail.is_empty())
-        {
-            return detail;
-        }
-    }
-    // A started call has sealed arguments, so the oracle falls back to the tool
-    // name. While preparing, a later high-priority field can still arrive.
-    (call.phase != "preparing")
-        .then(|| normalize_live_text(&call.name))
-        .unwrap_or_default()
-}
-
-fn increment_browser_activity(counts: &mut Vec<ProcessActivityCount>, kind: ProcessActivity) {
-    match counts.iter_mut().find(|entry| entry.kind == kind) {
-        Some(entry) => entry.count += 1,
-        None => counts.push(ProcessActivityCount { kind, count: 1 }),
-    }
-}
-
-fn visit_browser_process_tool(
-    call: &crate::browser::BrowserToolCall,
-    summary: &mut ProcessActivitySummary,
-    seen: &mut HashSet<String>,
-    running_time: &mut f64,
-) {
-    if !seen.insert(call.call_id.clone()) {
-        return;
-    }
-    // A window-truncated settled root has no paired call head in the oracle and
-    // contributes neither its category nor a live detail.
-    let head = if call.phase == "result" {
-        call.call.as_ref().map(|head| head.name.as_str())
-    } else {
-        Some(call.name.as_str())
-    };
-    if let Some(name) = head {
-        let kind = activity(name);
-        increment_browser_activity(&mut summary.counts, kind);
-        if call.phase != "result" && call.time >= *running_time {
-            *running_time = call.time;
-            summary.running = Some(kind);
-            summary.preparing = call.phase == "preparing";
-            summary.running_detail = browser_live_tool_detail(call);
-        }
-    }
-    for child in &call.sub_calls {
-        visit_browser_process_tool(child, summary, seen, running_time);
-    }
-}
-
-fn latest_browser_reasoning_detail(members: &[Row]) -> String {
-    for row in members.iter().rev() {
-        let Row::Reasoning {
-            text,
-            streaming: true,
-            ..
-        } = row
-        else {
-            continue;
-        };
-        let cleaned = reasoning_text(text);
-        let bytes = cleaned.as_bytes();
-        let mut paragraph_start = 0usize;
-        let mut latest = String::new();
-        while paragraph_start <= cleaned.len() {
-            let mut paragraph_end = cleaned.len();
-            let mut separator_end = cleaned.len();
-            let mut scan = paragraph_start;
-            while scan + 1 < cleaned.len() {
-                if bytes[scan] == b'\n' {
-                    let mut end = scan + 1;
-                    while end < cleaned.len() && matches!(bytes[end], b'\t' | b' ' | b'\r' | b'\n')
-                    {
-                        end += 1;
-                    }
-                    if end > scan + 1 && bytes[end - 1] == b'\n' {
-                        paragraph_end = scan;
-                        separator_end = end;
-                        break;
-                    }
-                }
-                scan += 1;
-            }
-            let paragraph = cleaned[paragraph_start..paragraph_end].replace("**", "");
-            let detail = normalize_live_text(&paragraph);
-            if !detail.is_empty() {
-                latest = detail;
-            }
-            if separator_end == cleaned.len() {
-                break;
-            }
-            paragraph_start = separator_end;
-        }
-        if !latest.is_empty() {
-            return latest;
-        }
-    }
-    String::new()
-}
-
-/// Oracle `processActivity` over browser member rows: distinct recursive calls,
-/// latest running call, reasoning detail, and context-only categorization.
-fn browser_process_summary(
-    members: &[Row],
-    context_members: usize,
-    non_context_members: usize,
-) -> ProcessActivitySummary {
-    let mut summary = ProcessActivitySummary::default();
-    let mut seen = HashSet::new();
-    let mut running_time = f64::NEG_INFINITY;
-    for member in members {
-        if let Row::Tool { call, .. } = member {
-            visit_browser_process_tool(call, &mut summary, &mut seen, &mut running_time);
-        }
-    }
-    if summary.running.is_none() {
-        summary.running_detail = latest_browser_reasoning_detail(members);
-    }
-    if context_members > 0 && non_context_members == 0 {
-        increment_browser_activity(&mut summary.counts, ProcessActivity::Context);
-    }
-    summary.counts.sort_by(|a, b| b.count.cmp(&a.count));
-    summary
-}
-
-#[derive(Debug)]
-struct PendingBrowserProcess {
-    first_key: String,
-    first_part: Option<&'static str>,
-    seq: u64,
-    turn: u32,
-    turn_disclosure_key: Option<String>,
-    turn_always_open: bool,
-    turn_closed: bool,
-    members: Vec<Row>,
-    context_members: usize,
-    non_context_members: usize,
-}
-
-struct BrowserProcessGrouper<'a> {
-    facts: HashMap<u32, BrowserTurnFacts>,
-    ask_inputs: Rc<HashMap<String, AskQuestionInputs>>,
-    lang: &'a str,
-    pending: Option<PendingBrowserProcess>,
-}
-
-impl<'a> BrowserProcessGrouper<'a> {
-    fn new(snapshot: &BrowserTranscriptSnapshot, lang: &'a str) -> Self {
-        Self {
-            facts: collect_browser_turn_facts(&snapshot.rows),
-            ask_inputs: Rc::new(browser_ask_question_inputs(snapshot)),
-            lang,
-            pending: None,
-        }
-    }
-
-    fn tool_membership(&self, row: &crate::browser::BrowserToolRow) -> (bool, u32) {
-        if row.call.turn != 0 {
-            if let Some(facts) = self.facts.get(&row.call.turn) {
-                return (
-                    browser_fact_contains_process_seq(facts, row.anchor_seq, true),
-                    row.call.turn,
-                );
-            }
-            return (true, row.call.turn);
-        }
-        if let Some((turn, _)) = browser_fact_at_seq(&self.facts, row.anchor_seq, true) {
-            return (true, turn);
-        }
-        // Exact settled rows can carry zero turn coordinates in a partial
-        // window. Keep them process members so window truncation does not split
-        // the visible run merely because the head event is outside the window.
-        (true, self.pending.as_ref().map_or(0, |group| group.turn))
-    }
-
-    fn context_membership(&self, row: &crate::browser::BrowserSurfaceRow) -> (bool, u32) {
-        if row.kind != "context" {
-            return (false, 0);
-        }
-        if let Some((turn, _)) = browser_fact_at_seq(&self.facts, row.seq, true) {
-            return (true, turn);
-        }
-        (self.facts.is_empty(), 0)
-    }
-
-    fn reasoning_membership(&self, row: &crate::browser::BrowserAssistantRow) -> (bool, u32) {
-        if let Some(facts) = self.facts.get(&row.turn) {
-            // Unlike tool/context members, reasoning in the answer Step joins
-            // the process while its reply becomes the independent response row.
-            return (
-                row.anchor_seq >= facts.process_start_seq
-                    && facts.end_seq.is_none_or(|end| row.anchor_seq <= end),
-                row.turn,
-            );
-        }
-        (true, row.turn)
-    }
-
-    fn add_member(
-        &mut self,
-        first_key: &str,
-        first_part: Option<&'static str>,
-        seq: u64,
-        turn: u32,
-        members: Vec<Row>,
-        context: bool,
-    ) -> Option<Row> {
-        let flushed = if self
-            .pending
-            .as_ref()
-            .is_some_and(|group| group.turn != turn)
-        {
-            self.flush(true)
-        } else {
-            None
-        };
-        if self.pending.is_none() {
-            let facts = self.facts.get(&turn);
-            self.pending = Some(PendingBrowserProcess {
-                first_key: first_key.to_owned(),
-                first_part,
-                seq,
-                turn,
-                turn_disclosure_key: facts.map(|facts| format!("turn-process:{}", facts.key)),
-                turn_always_open: facts.is_some_and(|facts| facts.always_open),
-                turn_closed: facts.is_some_and(|facts| facts.status_closed),
-                members: Vec::new(),
-                context_members: 0,
-                non_context_members: 0,
-            });
-        }
-        if let Some(group) = self.pending.as_mut() {
-            if context {
-                group.context_members += 1;
-            } else {
-                group.non_context_members += 1;
-            }
-            group.members.extend(members);
-        }
-        flushed
-    }
-
-    fn flush(&mut self, closed: bool) -> Option<Row> {
-        let group = self.pending.take()?;
-        let mut summary = browser_process_summary(
-            &group.members,
-            group.context_members,
-            group.non_context_members,
-        );
-        let effective_closed = closed || group.turn_closed;
-        if effective_closed {
-            summary.running = None;
-            summary.running_detail.clear();
-            summary.preparing = false;
-        }
-        let activity = if effective_closed {
-            summary.counts.first().map(|count| count.kind)
-        } else {
-            summary.running
-        };
-        let mut title = if effective_closed {
-            process_title(&summary, self.lang)
-        } else {
-            running_title(&summary, self.lang)
-                .unwrap_or_else(|| t(self.lang, "message.stepProcess.thinking", &[]))
-        };
-        if !effective_closed && !summary.running_detail.is_empty() {
-            title.push_str(&t(self.lang, "message.turnProcess.separator", &[]));
-            title.push_str(&summary.running_detail);
-        }
-        let key = serde_json::to_string(&serde_json::json!([
-            "process",
-            group.first_key,
-            group.first_part,
-        ]))
-        .unwrap_or_else(|_| format!("process:{}", group.first_key));
-        Some(Row::ProcessGroup {
-            seq: group.seq,
-            key,
-            turn: group.turn,
-            turn_disclosure_key: group.turn_disclosure_key,
-            turn_always_open: group.turn_always_open,
-            closed: effective_closed,
-            title,
-            activity,
-            running: !effective_closed,
-            members: group.members,
-        })
-    }
-
-    fn convert_boundary(&self, row: &BrowserTranscriptRow) -> Vec<Row> {
-        let mut rows = Vec::new();
-        push_browser_row(&mut |row| rows.push(row), row, self.lang, &self.ask_inputs);
-        rows
-    }
-
-    fn accept(&mut self, row: &BrowserTranscriptRow) -> Vec<Row> {
-        let mut out = Vec::new();
-        match row {
-            BrowserTranscriptRow::Assistant(assistant) => {
-                let (reasoning_member, turn) = self.reasoning_membership(assistant);
-                for converted in self.convert_boundary(row) {
-                    let reasoning_key = match &converted {
-                        Row::Reasoning { key, .. } => Some(key.clone()),
-                        _ => None,
-                    };
-                    match converted {
-                        Row::Reasoning { .. } if reasoning_member => {
-                            let seq = converted.seq();
-                            let part = Some("reasoning");
-                            let key = reasoning_key.expect("reasoning rows carry a key");
-                            if let Some(group) =
-                                self.add_member(&key, part, seq, turn, vec![converted], false)
-                            {
-                                out.push(group);
-                            }
-                        }
-                        Row::Reasoning { .. } => {
-                            if let Some(group) = self.flush(true) {
-                                out.push(group);
-                            }
-                            out.push(converted);
-                        }
-                        Row::Assistant { .. } => {
-                            if let Some(group) = self.flush(true) {
-                                out.push(group);
-                            }
-                            out.push(converted);
-                        }
-                        other => out.push(other),
-                    }
-                }
-            }
-            BrowserTranscriptRow::Tool(tool_row) => {
-                let (member, turn) = self.tool_membership(tool_row);
-                if member {
-                    let mut members = Vec::new();
-                    push_browser_tool(
-                        &mut |row| members.push(row),
-                        tool_row.anchor_seq,
-                        &tool_row.call,
-                        0,
-                        self.ask_inputs.clone(),
-                    );
-                    if let Some(group) = self.add_member(
-                        &tool_row.key,
-                        None,
-                        browser_seq(tool_row.anchor_seq),
-                        turn,
-                        members,
-                        false,
-                    ) {
-                        out.push(group);
-                    }
-                } else {
-                    if let Some(group) = self.flush(true) {
-                        out.push(group);
-                    }
-                    out.extend(self.convert_boundary(row));
-                }
-            }
-            BrowserTranscriptRow::Surface(surface) => {
-                let (member, turn) = self.context_membership(surface);
-                if member {
-                    let members = self.convert_boundary(row);
-                    if let Some(group) = self.add_member(
-                        &surface.key,
-                        None,
-                        browser_seq(surface.seq),
-                        turn,
-                        members,
-                        true,
-                    ) {
-                        out.push(group);
-                    }
-                } else {
-                    if let Some(group) = self.flush(true) {
-                        out.push(group);
-                    }
-                    out.extend(self.convert_boundary(row));
-                }
-            }
-            BrowserTranscriptRow::Turn(_) => {
-                if let Some(group) = self.flush(true) {
-                    out.push(group);
-                }
-                out.extend(self.convert_boundary(row));
-            }
-        }
-        out
-    }
-
-    fn finish(&mut self) -> Vec<Row> {
-        self.flush(false).into_iter().collect()
-    }
-}
-
 fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Vec<Row> {
     let mut out = Vec::new();
-    let mut grouper = BrowserProcessGrouper::new(snapshot, lang);
     for row in &snapshot.rows {
-        out.extend(grouper.accept(row));
+        push_browser_row(&mut |row| out.push(row), row, lang);
     }
-    out.extend(grouper.finish());
     out
 }
 
@@ -1521,25 +778,52 @@ fn clip_turn_tail_blocks(blocks: &mut Vec<ChatAssistantBlock>, max_bytes: usize)
 pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
     let field_budget = (max_item_bytes / 8).max(256);
     match row {
-        Row::User { content, .. } => {
-            clip_budget(&mut content.text, field_budget);
+        Row::User {
+            text, attachments, ..
+        } => {
+            clip_budget(text, field_budget);
+            for attachment in attachments {
+                clip_budget(attachment, field_budget);
+            }
         }
         Row::Assistant { text, .. } => {
             clip_budget(text, field_budget);
         }
+        Row::Reasoning { text, language, .. } => {
+            clip_budget(text, field_budget);
+            clip_budget(language, 32);
+        }
+        Row::Notice { text, .. } | Row::SystemPrompt { text, .. } | Row::Error { text, .. } => {
+            clip_budget(text, field_budget);
+        }
+        Row::Process { title, running, .. } => {
+            clip_budget(title, field_budget);
+            if let Some(running) = running {
+                clip_budget(running, field_budget);
+            }
+        }
         Row::Tool {
             args_raw,
             result_text,
+            result_content,
+            metadata,
             ..
         } => {
             clip_budget(args_raw, field_budget);
             clip_budget(result_text, field_budget);
-        }
-        Row::Reasoning { text, .. }
-        | Row::Notice { text, .. }
-        | Row::SystemPrompt { text, .. }
-        | Row::Error { text, .. } => {
-            clip_budget(text, field_budget);
+            if let Some(metadata) = metadata {
+                clip_budget(metadata, field_budget);
+            }
+            let mut remaining = field_budget;
+            result_content.retain_mut(|part| {
+                let bytes = serde_json::to_string(part).map_or(0, |text| text.len());
+                if bytes <= remaining {
+                    remaining -= bytes;
+                    true
+                } else {
+                    false
+                }
+            });
         }
         Row::Command {
             title,
@@ -1576,21 +860,7 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
                 }
             }
         }
-        Row::ProcessGroup { title, members, .. } => {
-            clip_budget(title, field_budget);
-            for member in members.iter_mut() {
-                enforce_row_budget(member, max_item_bytes);
-            }
-            while members.len() > 1
-                && members.iter().map(row_resident_bytes).sum::<usize>() > max_item_bytes
-            {
-                members.remove(0);
-            }
-        }
-        Row::Process { .. }
-        | Row::TurnProcess { .. }
-        | Row::RunningStatus { .. }
-        | Row::TurnStatus { .. } => {}
+        Row::Process { .. } | Row::RunningStatus { .. } | Row::TurnStatus { .. } => {}
     }
 }
 
@@ -1676,53 +946,13 @@ fn turn_tail_resident_bytes(data: &TurnTailChatData) -> usize {
         })
 }
 
-fn browser_tool_call_resident_bytes(call: &BrowserToolCall) -> usize {
-    std::mem::size_of::<BrowserToolCall>()
-        + call.call_id.len()
-        + call.parent_call_id.as_ref().map_or(0, String::len)
-        + call.name.len()
-        + call.phase.len()
-        + call.args_raw.len()
-        + call
-            .call
-            .as_ref()
-            .map_or(0, |head| head.name.len() + head.args_raw.len())
-        + call
-            .result_content
-            .iter()
-            .map(json_resident_bytes)
-            .sum::<usize>()
-        + call.error.as_ref().map_or(0, |error| {
-            error.name.len() + error.code.len() + error.reason.as_ref().map_or(0, String::len)
-        })
-        + call.meta.as_ref().map_or(0, json_resident_bytes)
-        + call
-            .sub_calls
-            .iter()
-            .map(browser_tool_call_resident_bytes)
-            .sum::<usize>()
-}
-
 /// Approximate resident cost of one projected row, including payload strings
 /// retained by the row but excluding renderer-owned element state.
 pub fn row_resident_bytes(row: &Row) -> usize {
     let text_bytes = match row {
-        Row::User { content, .. } => {
-            content.text.len()
-                + content
-                    .attachments
-                    .iter()
-                    .map(|attachment| match attachment {
-                        PreparedUserAttachment::Image { image } => json_resident_bytes(image),
-                        PreparedUserAttachment::File { file } => file.name.len() + 8,
-                    })
-                    .sum::<usize>()
-                + content
-                    .extra_blocks
-                    .iter()
-                    .map(json_resident_bytes)
-                    .sum::<usize>()
-        }
+        Row::User {
+            text, attachments, ..
+        } => text.len() + attachments.iter().map(String::len).sum::<usize>(),
         Row::Assistant { text, .. } => text.len(),
         Row::Reasoning { text, language, .. } => text.len() + language.len(),
         Row::Notice { text, .. } | Row::SystemPrompt { text, .. } | Row::Error { text, .. } => {
@@ -1731,18 +961,21 @@ pub fn row_resident_bytes(row: &Row) -> usize {
         Row::Process { title, running, .. } => {
             title.len() + running.as_ref().map_or(0, String::len)
         }
-        Row::ProcessGroup {
-            key,
-            title,
-            members,
-            ..
-        } => key.len() + title.len() + members.iter().map(row_resident_bytes).sum::<usize>(),
         Row::Tool {
             args_raw,
             result_text,
-            call,
+            result_content,
+            metadata,
             ..
-        } => args_raw.len() + result_text.len() + browser_tool_call_resident_bytes(call),
+        } => {
+            args_raw.len()
+                + result_text.len()
+                + metadata.as_ref().map_or(0, String::len)
+                + result_content
+                    .iter()
+                    .map(|part| serde_json::to_string(part).map_or(0, |text| text.len()))
+                    .sum::<usize>()
+        }
         Row::Compaction {
             progress,
             fallback_summary,
@@ -1760,7 +993,7 @@ pub fn row_resident_bytes(row: &Row) -> usize {
             body,
             ..
         } => title.len() + summary.len() + body.as_ref().map_or(0, String::len),
-        Row::RunningStatus { .. } | Row::TurnProcess { .. } => 0,
+        Row::RunningStatus { .. } => 0,
         Row::TurnStatus {
             label, duration, ..
         } => label.len() + duration.iter().map(|part| part.text.len()).sum::<usize>(),
@@ -1796,267 +1029,6 @@ pub struct CompactionRowBinding {
     pub available: bool,
     pub interaction: CompactionInteractionState,
     pub open: RowCallback,
-}
-
-/// Compatibility disclosure store for the legacy browser-row adapter.
-///
-/// The GPUI shell currently renders rows through a pure list callback and does
-/// not yet pass the Chat store into this adapter. Keep expansion state bounded
-/// here so rows remain interactive; keys are stable row/call identities and the
-/// store is an adapter seam rather than transcript data.
-#[derive(Default)]
-struct LegacyRowDisclosures {
-    open: HashSet<String>,
-    order: VecDeque<String>,
-}
-
-static LEGACY_ROW_DISCLOSURES: LazyLock<Mutex<LegacyRowDisclosures>> =
-    LazyLock::new(|| Mutex::new(LegacyRowDisclosures::default()));
-
-thread_local! {
-    static PROCESS_SCROLL_HANDLES: RefCell<HashMap<String, ScrollHandle>> =
-        RefCell::new(HashMap::new());
-    static PROCESS_SCROLL_INITIAL: RefCell<HashMap<String, &'static str>> =
-        RefCell::new(HashMap::new());
-}
-
-fn process_scroll_handle(key: &str) -> ScrollHandle {
-    PROCESS_SCROLL_HANDLES.with(|handles| {
-        handles
-            .borrow_mut()
-            .entry(key.to_owned())
-            .or_insert_with(ScrollHandle::new)
-            .clone()
-    })
-}
-
-fn mark_process_scroll_initial(key: &str, position: &'static str) {
-    PROCESS_SCROLL_INITIAL.with(|initial| {
-        initial.borrow_mut().insert(key.to_owned(), position);
-    });
-}
-
-fn take_process_scroll_initial(key: &str) -> Option<&'static str> {
-    PROCESS_SCROLL_INITIAL.with(|initial| initial.borrow_mut().remove(key))
-}
-
-fn clear_process_scroll(key: &str) {
-    PROCESS_SCROLL_HANDLES.with(|handles| {
-        handles.borrow_mut().remove(key);
-    });
-    PROCESS_SCROLL_INITIAL.with(|initial| {
-        initial.borrow_mut().remove(key);
-    });
-}
-
-fn legacy_disclosures() -> std::sync::MutexGuard<'static, LegacyRowDisclosures> {
-    LEGACY_ROW_DISCLOSURES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-fn legacy_row_open(key: &str) -> bool {
-    legacy_disclosures().open.contains(key)
-}
-
-fn close_legacy_row(key: &str) {
-    if key.starts_with("process-group:") {
-        clear_process_scroll(key);
-    }
-    let mut disclosures = legacy_disclosures();
-    disclosures.open.remove(key);
-    disclosures.order.retain(|candidate| candidate != key);
-}
-
-fn close_legacy_member_disclosures(rows: &[Row]) {
-    for row in rows {
-        match row {
-            Row::Reasoning { key, .. } => close_legacy_row(key),
-            Row::Tool { call_id, depth, .. } => {
-                close_legacy_row(&format!("tool:{call_id}:{depth}"));
-            }
-            Row::ProcessGroup { members, .. } => close_legacy_member_disclosures(members),
-            _ => {}
-        }
-    }
-}
-
-fn toggle_legacy_row(key: String, window: &mut Window) {
-    let mut disclosures = legacy_disclosures();
-    if !disclosures.open.insert(key.clone()) {
-        disclosures.open.remove(&key);
-        disclosures.order.retain(|candidate| candidate != &key);
-    } else {
-        disclosures.order.push_back(key);
-        while disclosures.order.len() > 512 {
-            if let Some(oldest) = disclosures.order.pop_front() {
-                disclosures.open.remove(&oldest);
-            }
-        }
-    }
-    drop(disclosures);
-    window.refresh();
-}
-
-fn transcript_link_handler() -> MarkdownLinkHandler {
-    Rc::new(|destination, _window, cx| {
-        // Oracle MarkdownDelegate classification: settled local paths activate
-        // through the file opener vocabulary, while only safe absolute URL
-        // schemes are handed to the platform opener. The shell cannot yet
-        // inject Chat's in-app file preview callback through this pure list
-        // adapter, so the local fallback resolves workspace-relative paths and
-        // opens the decoded file URL rather than treating the relative text as
-        // a web URL.
-        if let Some(file) = dsh_client_ui_primitives::units::u146c::parse_file_link(&destination) {
-            let cwd = legacy_session_cwd();
-            let resolved = dsh_client_ui_tool::units::u127a::resolve_workspace_path(
-                cwd.as_deref(),
-                &file.path,
-            );
-            cx.open_url(&file_url(&resolved));
-            return;
-        }
-        let normalized = dsh_client_ui_primitives::units::u130c::normalize_uri(&destination);
-        let safe = dsh_client_ui_primitives::units::u130c::sanitize_url(&normalized);
-        if !safe.is_empty() {
-            cx.open_url(&safe);
-        }
-    })
-}
-
-fn legacy_session_cwd() -> Option<String> {
-    std::env::current_dir()
-        .ok()
-        .map(|path| path.to_string_lossy().into_owned())
-}
-
-fn legacy_home() -> Option<String> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(std::path::PathBuf::from)
-        .map(|path| path.to_string_lossy().into_owned())
-}
-
-fn file_url(path: &str) -> String {
-    let mut encoded = String::from("file://");
-    for byte in path.as_bytes() {
-        match *byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' => {
-                encoded.push(*byte as char)
-            }
-            other => encoded.push_str(&format!("%{other:02X}")),
-        }
-    }
-    encoded
-}
-
-fn legacy_tool_actions(key: &str) -> ToolRowActions {
-    let toggle_key = key.to_owned();
-    let cwd = legacy_session_cwd();
-    ToolRowActions {
-        toggle: Some(Rc::new(move |window, _cx| {
-            toggle_legacy_row(toggle_key.clone(), window)
-        })),
-        open_file: Some(Rc::new(move |path, _line, _window, cx| {
-            let resolved =
-                dsh_client_ui_tool::units::u127a::resolve_workspace_path(cwd.as_deref(), &path);
-            cx.open_url(&file_url(&resolved));
-        })),
-        inspect: None,
-        open_url: Some(Rc::new(move |url, _window, cx| cx.open_url(&url))),
-        // No question-panel provider reaches this pure transcript adapter.
-        panel: None,
-    }
-}
-
-fn first_line(text: &str) -> String {
-    text.split_once('\n')
-        .map(|(first, _)| first)
-        .unwrap_or(text)
-        .to_owned()
-}
-
-/// Oracle `latestCompletedParagraphFirstLine`: streaming previews advance only
-/// when a paragraph's first line completes; settled rows use the first line.
-fn reasoning_summary(text: &str, running: bool) -> String {
-    if !running {
-        return first_line(text).replace("**", "");
-    }
-    // Oracle `latestCompletedParagraphFirstLine`: a paragraph contributes its
-    // first line only after that line is newline-terminated; the incomplete
-    // trailing paragraph never leaks partial words into the streaming preview.
-    let bytes = text.as_bytes();
-    let mut summary = String::new();
-    let mut paragraph_start = 0usize;
-    let mut scan = 0usize;
-    loop {
-        let mut separator = None;
-        while scan < bytes.len() {
-            if bytes[scan] == b'\n' {
-                let mut end = scan + 1;
-                let mut count = 1usize;
-                while end < bytes.len() {
-                    let mut line_end = end;
-                    while line_end < bytes.len() && matches!(bytes[line_end], b'\t' | b' ') {
-                        line_end += 1;
-                    }
-                    if line_end < bytes.len() && bytes[line_end] == b'\r' {
-                        line_end += 1;
-                    }
-                    if line_end < bytes.len() && bytes[line_end] == b'\n' {
-                        count += 1;
-                        end = line_end + 1;
-                    } else {
-                        break;
-                    }
-                }
-                if count > 1 {
-                    separator = Some((scan, end));
-                    break;
-                }
-            }
-            scan += 1;
-        }
-        let paragraph_end = separator.map_or(text.len(), |(start, _)| start);
-        if let Some(newline) = text[paragraph_start..]
-            .find('\n')
-            .map(|offset| paragraph_start + offset)
-            .filter(|newline| *newline <= paragraph_end)
-        {
-            let candidate = text[paragraph_start..newline].trim();
-            if !candidate.is_empty() {
-                summary = candidate.to_owned();
-            }
-        }
-        let Some((_, end)) = separator else {
-            break;
-        };
-        paragraph_start = end;
-        scan = end;
-    }
-    summary.replace("**", "")
-}
-
-fn render_legacy_reasoning_row(
-    key: &str,
-    text: &str,
-    streaming: bool,
-    language: &str,
-    cx: &App,
-) -> gpui::AnyElement {
-    // The native shell default is Standard work-details mode, whose oracle
-    // policy previews settled reasoning. Use the shared ReasoningRow model and
-    // renderer rather than maintaining a second summary/disclosure copy here.
-    let model = reasoning_row_model(text, streaming, legacy_row_open(key), true);
-    if model.hidden {
-        return div().into_any_element();
-    }
-    let toggle_key = key.to_owned();
-    let toggle: RowCallback = Rc::new(move |window, _cx| {
-        toggle_legacy_row(toggle_key.clone(), window);
-    });
-    let locale = Locale::from_tag(language).unwrap_or_else(|| render_locale(cx));
-    render_reasoning_row(key, &model, false, None, toggle, locale, cx)
 }
 
 fn render_locale(cx: &App) -> Locale {
@@ -2192,12 +1164,13 @@ pub fn render_row_with_interactions(
     compaction: Option<&CompactionRowBinding>,
     turn_tail: Option<&TurnTailInteraction>,
     system_prompt: Option<&SystemPromptInteraction>,
+    process: Option<&ProcessRowInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
     if let Row::Compaction { .. } = row {
         return render_compaction_row(row, compaction, cx);
     }
-    render_row_impl(row, turn_tail, system_prompt, cx)
+    render_row_impl(row, turn_tail, system_prompt, process, cx)
 }
 
 /// Render one row with an optional shell compaction opener. [`render_row`]
@@ -2207,7 +1180,7 @@ pub fn render_row_with_compaction(
     binding: Option<&CompactionRowBinding>,
     cx: &App,
 ) -> gpui::AnyElement {
-    render_row_with_interactions(row, binding, None, None, cx)
+    render_row_with_interactions(row, binding, None, None, None, cx)
 }
 
 /// Project only the tail that fits the shell residency budget.
@@ -2229,31 +1202,26 @@ pub fn browser_rows_tail_within(
     }
     let mut out = VecDeque::new();
     let mut resident_bytes = 0usize;
-    let mut emit = |mut row: Row| {
-        enforce_row_budget(&mut row, max_item_bytes);
-        let row_bytes = row_resident_bytes(&row);
-        while !out.is_empty() && (out.len() >= max_items || resident_bytes + row_bytes > max_bytes)
-        {
-            if let Some(evicted) = out.pop_front() {
-                resident_bytes = resident_bytes.saturating_sub(row_resident_bytes(&evicted));
-            }
-        }
-        if row_bytes <= max_bytes
-            && out.len() < max_items
-            && resident_bytes + row_bytes <= max_bytes
-        {
-            resident_bytes += row_bytes;
-            out.push_back(row);
-        }
-    };
-    let mut grouper = BrowserProcessGrouper::new(snapshot, lang);
     for transcript_row in &snapshot.rows {
-        for row in grouper.accept(transcript_row) {
-            emit(row);
-        }
-    }
-    for row in grouper.finish() {
-        emit(row);
+        let mut emit = |mut row: Row| {
+            enforce_row_budget(&mut row, max_item_bytes);
+            let row_bytes = row_resident_bytes(&row);
+            while !out.is_empty()
+                && (out.len() >= max_items || resident_bytes + row_bytes > max_bytes)
+            {
+                if let Some(evicted) = out.pop_front() {
+                    resident_bytes = resident_bytes.saturating_sub(row_resident_bytes(&evicted));
+                }
+            }
+            if row_bytes <= max_bytes
+                && out.len() < max_items
+                && resident_bytes + row_bytes <= max_bytes
+            {
+                resident_bytes += row_bytes;
+                out.push_back(row);
+            }
+        };
+        push_browser_row(&mut emit, transcript_row, lang);
     }
     out.into_iter().collect()
 }
@@ -2276,296 +1244,6 @@ pub fn retain_rows_tail_within(rows: &mut Vec<Row>, max_items: usize, max_bytes:
     }
 }
 
-/// Convert the lossless browser payload back into the ui-tool row slice used by
-/// the oracle-derived native assembler.
-fn browser_native_tool_block(call: &BrowserToolCall) -> NativeToolCallBlock {
-    let sub_calls = call
-        .sub_calls
-        .iter()
-        .map(browser_native_tool_block)
-        .collect();
-    if call.phase == "result" {
-        let error = call.error.as_ref().map(|error| {
-            let mut extra = BTreeMap::new();
-            if let Some(reason) = &error.reason {
-                extra.insert(
-                    "reason".to_string(),
-                    serde_json::Value::String(reason.clone()),
-                );
-            }
-            NativeToolError {
-                name: error.name.clone(),
-                code: error.code.clone(),
-                extra,
-            }
-        });
-        NativeToolCallBlock::Result(NativeToolResultNode {
-            kind: "tool-result".to_string(),
-            seq: call.result_seq.unwrap_or_default() as i64,
-            time: call.result_time.unwrap_or(call.time) as i64,
-            call_id: call.call_id.clone(),
-            parent_call_id: call.parent_call_id.clone(),
-            name: call.name.clone(),
-            args: NativeToolArgs::from_text(call.args_raw.clone()),
-            call: call.call.as_ref().map(|head| ToolCallHead {
-                name: head.name.clone(),
-                args_raw: head.args_raw.clone(),
-            }),
-            call_time: call.call_time.map(|time| time as i64),
-            content: call
-                .result_content
-                .iter()
-                .filter_map(ToolContentBlock::from_value)
-                .collect(),
-            is_error: call.is_error,
-            error,
-            meta: call.meta.clone(),
-            sub_calls,
-        })
-    } else {
-        NativeToolCallBlock::Running(RunningToolCall {
-            phase: if call.phase == "preparing" {
-                RunningPhase::Preparing
-            } else {
-                RunningPhase::Start
-            },
-            call_id: call.call_id.clone(),
-            parent_call_id: call.parent_call_id.clone(),
-            name: call.name.clone(),
-            args: if call.phase == "start" {
-                NativeToolArgs::from_text(call.args_raw.clone())
-            } else {
-                NativeToolArgs::streaming(call.args_raw.clone())
-            },
-            args_raw: (call.phase == "start").then(|| call.args_raw.clone()),
-            sub_calls,
-        })
-    }
-}
-
-/// Render one oracle `ToolCallBranch`: the atomic row followed by its recursive
-/// subcalls inside the bordered 22px/8px nested container.
-fn render_browser_tool_tree(
-    call: &BrowserToolCall,
-    depth: usize,
-    cwd: Option<&str>,
-    home: Option<&str>,
-    locale: Locale,
-    ask_inputs: &HashMap<String, AskQuestionInputs>,
-    translate: &dsh_client_ui_tool::units::u127a::TranslateFn<'_>,
-    cx: &App,
-) -> gpui::AnyElement {
-    let block = browser_native_tool_block(call);
-    let tool_name = if call.phase == "result" {
-        call.call.as_ref().map_or("", |head| head.name.as_str())
-    } else {
-        call.name.as_str()
-    };
-    let disclosure_key = format!("tool:{}:{depth}", call.call_id);
-    let model = assemble_tool_row_with_ask_inputs(
-        &block,
-        tool_name,
-        cwd,
-        home,
-        locale.code(),
-        legacy_row_open(&disclosure_key),
-        ask_inputs.get(&call.call_id),
-        translate,
-    );
-    let actions = legacy_tool_actions(&disclosure_key);
-    let mut root = div()
-        .flex()
-        .flex_col()
-        .min_w_0()
-        .child(render_native_tool_row(&model, &actions, translate, cx));
-    if call.phase != "preparing" && !call.sub_calls.is_empty() {
-        root = root.child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(4.0))
-                .mt(px(4.0))
-                .mb(px(2.0))
-                .ml(px(22.0))
-                .pl(px(8.0))
-                .border_l(px(0.5))
-                .border_color(cx.theme().palette.alias_border_l2)
-                .children(call.sub_calls.iter().map(|child| {
-                    render_browser_tool_tree(
-                        child,
-                        depth + 1,
-                        cwd,
-                        home,
-                        locale,
-                        ask_inputs,
-                        translate,
-                        cx,
-                    )
-                })),
-        );
-    }
-    root.into_any_element()
-}
-
-/// Render one row with the chat column geometry (16px gaps, 12px bubble padding).
-/// Interactive turn tails require the shell-owned interaction state.
-pub fn browser_turn_end_reason(row: &crate::browser::BrowserTurnRow) -> Option<ChatTurnEndReason> {
-    match row
-        .end_reason
-        .as_ref()
-        .and_then(|reason| reason.get("kind"))
-        .and_then(serde_json::Value::as_str)
-    {
-        Some("aborted") => Some(ChatTurnEndReason::Aborted),
-        Some("interrupted") => Some(ChatTurnEndReason::Interrupted),
-        Some("error") => Some(ChatTurnEndReason::Error),
-        Some("max-tokens" | "maxTokens") => Some(ChatTurnEndReason::MaxTokens),
-        Some("completed") => Some(ChatTurnEndReason::Completed),
-        _ => None,
-    }
-}
-
-fn render_browser_turn_process_row(
-    row: &crate::browser::BrowserTurnRow,
-    cx: &App,
-) -> gpui::AnyElement {
-    let turn_status = match row.status.as_str() {
-        "closed" => Some(ChatTurnStatus::Closed),
-        "open" => Some(ChatTurnStatus::Open),
-        _ => None,
-    };
-    let end_reason = browser_turn_end_reason(row);
-    let data = TurnProcessChatData {
-        turn: row.turn,
-        control_anchor_seq: row.control_anchor_seq.round().max(0.0) as u64,
-        process_start_seq: row.process_start_seq.round().max(0.0) as u64,
-        answer_anchor_seq: row.answer_anchor_seq.map(|seq| seq.round().max(0.0) as u64),
-        answer_step: row.answer_step,
-        inline_reasoning: row.inline_reasoning,
-        message_count: row.message_count,
-        tool_call_count: row.tool_call_count,
-        subagent_count: row.subagent_count,
-        turn_status,
-        end_reason,
-        start_time_ms: row.start_time.map(|time| time.round() as i64),
-        end_time_ms: row.end_time.map(|time| time.round() as i64),
-    };
-    let always_open = turn_status == Some(ChatTurnStatus::Open)
-        || matches!(
-            end_reason,
-            Some(
-                ChatTurnEndReason::Aborted
-                    | ChatTurnEndReason::Interrupted
-                    | ChatTurnEndReason::Error
-            )
-        );
-    let has_content = row.inline_reasoning
-        || row.message_count > 0
-        || row.tool_call_count > 0
-        || row.subagent_count > 0;
-    let input = crate::units::u126a::turn_process_view::TurnProcessPresentation {
-        data: &data,
-        turn_status,
-        end_reason,
-        start_time_ms: data.start_time_ms,
-        end_time_ms: data.end_time_ms,
-        foldable: true,
-        has_content,
-        always_open,
-    };
-    let disclosure_key = format!("turn-process:{}", row.key);
-    let open = always_open || legacy_row_open(&disclosure_key);
-    let toggle_key = disclosure_key.clone();
-    let toggle: UiAction = Rc::new(move |window, _cx| {
-        toggle_legacy_row(toggle_key.clone(), window);
-    });
-    let locale = render_locale(cx);
-    crate::units::u126a::turn_process_view::render_turn_process_footer(
-        &input,
-        open,
-        Some(toggle),
-        locale,
-        cx,
-    )
-}
-
-fn render_browser_process_group_row(
-    key: &str,
-    title: &str,
-    activity: Option<ProcessActivity>,
-    running: bool,
-    closed: bool,
-    turn_disclosure_key: Option<&str>,
-    turn_always_open: bool,
-    members: &[Row],
-    interaction: Option<&TurnTailInteraction>,
-    cx: &App,
-) -> gpui::AnyElement {
-    // The outer Turn footer owns process-member visibility for settled Turns.
-    // A hidden group contributes no independent row; opening the footer reveals
-    // the same stable group and its own disclosure state.
-    if !turn_always_open
-        && let Some(turn_key) = turn_disclosure_key
-        && !legacy_row_open(turn_key)
-    {
-        let disclosure_key = format!("process-group:{key}");
-        close_legacy_row(&disclosure_key);
-        close_legacy_member_disclosures(members);
-        return div().into_any_element();
-    }
-    let disclosure_key = format!("process-group:{key}");
-    let open = legacy_row_open(&disclosure_key);
-    let toggle_key = disclosure_key.clone();
-    let live_at_open = running && !closed;
-    let toggle: RowCallback = Rc::new(move |window, _cx| {
-        if !legacy_row_open(&toggle_key) {
-            mark_process_scroll_initial(&toggle_key, if live_at_open { "bottom" } else { "top" });
-        }
-        toggle_legacy_row(toggle_key.clone(), window);
-    });
-    let title_activity = activity
-        .map(ProcessTitleActivity::Activity)
-        .unwrap_or(ProcessTitleActivity::Thinking);
-    let mut root = div()
-        .flex()
-        .flex_col()
-        .min_w_0()
-        .child(render_process_group_header(
-            &disclosure_key,
-            title,
-            title_activity,
-            running && !closed,
-            open,
-            toggle,
-            0.0,
-            cx,
-        ));
-    if open {
-        root = root.child({
-            let scroll = process_scroll_handle(&disclosure_key);
-            if take_process_scroll_initial(&disclosure_key) == Some("bottom") {
-                scroll.scroll_to_bottom();
-            }
-            div()
-                .id(dsh_ui_prelude::gpui::ElementId::Name(
-                    format!("transcript-process-group-scroll-{key}").into(),
-                ))
-                .flex()
-                .flex_col()
-                .gap(px(4.0))
-                .max_h(px(400.0))
-                .overflow_y_scroll()
-                .track_scroll(&scroll)
-                .children(
-                    members
-                        .iter()
-                        .map(|member| render_row(member, interaction, cx)),
-                )
-        });
-    }
-    root.into_any_element()
-}
-
 fn process_icon(activity_kind: ProcessActivity) -> &'static str {
     match activity_kind {
         ProcessActivity::Read | ProcessActivity::ReadImage | ProcessActivity::WebFetch => {
@@ -2584,18 +1262,422 @@ fn process_icon(activity_kind: ProcessActivity) -> &'static str {
     }
 }
 
+fn first_line(text: &str) -> &str {
+    text.split_once('\n').map_or(text, |(first, _)| first)
+}
+
+fn strip_markdown_strong(text: &str) -> String {
+    text.replace("**", "")
+}
+
+fn process_toggle_key(action: RowCallback) -> impl Fn(&gpui::KeyDownEvent, &mut Window, &mut App) {
+    move |event, window, cx| {
+        if event.is_held || !matches!(event.keystroke.key.as_str(), "enter" | "space") {
+            return;
+        }
+        cx.stop_propagation();
+        action(window, cx);
+    }
+}
+
+/// Shared DisclosureRow chrome used by Think and Skill rows. This mirrors the
+/// oracle's 24px tertiary row, 16px leading slot, 6px gap, 14px glyph, lazy body,
+/// whole-row click, and Enter/Space keyboard toggling.
+fn disclosure_process_row(
+    id: String,
+    glyph: &'static str,
+    title: String,
+    summary: String,
+    summary_error: bool,
+    open: bool,
+    expandable: bool,
+    toggle: RowCallback,
+    body: Option<gpui::AnyElement>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let p = cx.theme().palette;
+    let delta = cx.theme().typography.delta();
+    let row_height = 24.0 + delta;
+    let icon_size = 14.0 + delta;
+    let leading_size = 16.0 + delta;
+    let group = format!("process-row-{id}");
+    let ink = if summary_error {
+        p.alias_state_error_primary
+    } else {
+        p.alias_label_tertiary
+    };
+    let leading = if open {
+        icon("chevron-up-outline")
+            .size(icon_size)
+            .color(ink)
+            .into_any_element()
+    } else {
+        div()
+            .relative()
+            .size(px(leading_size))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .group_hover(group.clone(), |style| {
+                        style.opacity(if expandable { 0.0 } else { 1.0 })
+                    })
+                    .child(icon(glyph).size(icon_size).color(ink)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .opacity(0.0)
+                    .group_hover(group.clone(), |style| {
+                        style.opacity(if expandable { 1.0 } else { 0.0 })
+                    })
+                    .child(icon("chevron-down-outline").size(icon_size).color(ink)),
+            )
+            .into_any_element()
+    };
+    let mut header = div()
+        .id(gpui::SharedString::from(format!("process-row-{id}")))
+        .group(group.clone())
+        .flex()
+        .flex_row()
+        .items_center()
+        .h(px(row_height))
+        .min_w_0()
+        .overflow_hidden()
+        .text_size(px(cx.theme().typography.secondary_size()))
+        .line_height(px(row_height))
+        .text_color(p.alias_label_tertiary)
+        .child(div().flex_none().child(leading))
+        .child(div().flex_none().ml(px(6.0)).text_color(ink).child(title));
+    if !summary.is_empty() {
+        header = header
+            .child(
+                div()
+                    .flex_none()
+                    .mx(px(8.0))
+                    .size(px(2.0))
+                    .rounded_full()
+                    .bg(p.alias_label_tertiary),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_color(ink)
+                    .child(summary),
+            );
+    }
+    if expandable {
+        header = header
+            .cursor_pointer()
+            .focusable()
+            .tab_index(0)
+            .focus_ring(cx)
+            .hover(|style| style.text_color(p.alias_label_secondary))
+            .on_click({
+                let toggle = toggle.clone();
+                move |_, window, cx| toggle(window, cx)
+            })
+            .on_key_down(process_toggle_key(toggle));
+    }
+    let mut root = div().flex().flex_col().min_w_0().w_full().child(header);
+    if open {
+        if let Some(body) = body {
+            root = root.child(body);
+        }
+    }
+    root.into_any_element()
+}
+
+fn exact_error_from_metadata(metadata: Option<&str>) -> Option<ExactToolError> {
+    let value = serde_json::from_str::<serde_json::Value>(metadata?).ok()?;
+    let error = value.get("error")?.as_object()?;
+    let mut extra = std::collections::BTreeMap::new();
+    if let Some(reason) = error.get("reason").and_then(serde_json::Value::as_str) {
+        extra.insert("reason".into(), serde_json::Value::String(reason.into()));
+    }
+    Some(ExactToolError {
+        name: error.get("name")?.as_str()?.into(),
+        code: error.get("code")?.as_str()?.into(),
+        extra,
+    })
+}
+
+fn exact_meta_from_metadata(metadata: Option<&str>) -> Option<serde_json::Value> {
+    serde_json::from_str::<serde_json::Value>(metadata?)
+        .ok()?
+        .get("meta")
+        .cloned()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn exact_tool_block(
+    seq: u64,
+    call_id: &str,
+    name: &str,
+    phase: &str,
+    args_raw: &str,
+    result_content: &[serde_json::Value],
+    is_error: bool,
+    metadata: Option<&str>,
+) -> ExactToolCallBlock {
+    let durable_seq = (seq / 1024) as i64;
+    if phase == "result" {
+        ExactToolCallBlock::Result(ToolResultNode {
+            kind: "tool-result".into(),
+            seq: durable_seq,
+            time: durable_seq,
+            call_id: call_id.into(),
+            parent_call_id: None,
+            name: name.into(),
+            args: ToolArgs::from_text(args_raw),
+            call: Some(ToolCallHead {
+                name: name.into(),
+                args_raw: args_raw.into(),
+            }),
+            call_time: Some(durable_seq),
+            content: result_content
+                .iter()
+                .filter_map(ToolContentBlock::from_value)
+                .collect(),
+            is_error,
+            error: exact_error_from_metadata(metadata),
+            meta: exact_meta_from_metadata(metadata),
+            sub_calls: Vec::new(),
+        })
+    } else {
+        ExactToolCallBlock::Running(RunningToolCall {
+            phase: if phase == "preparing" {
+                RunningPhase::Preparing
+            } else {
+                RunningPhase::Start
+            },
+            call_id: call_id.into(),
+            parent_call_id: None,
+            name: name.into(),
+            args: ToolArgs::streaming(args_raw),
+            args_raw: Some(args_raw.into()),
+            sub_calls: Vec::new(),
+        })
+    }
+}
+
+fn translate_conversation<'a>(cx: &'a App) -> impl Fn(&str, &[(&str, String)]) -> String + 'a {
+    let locale = render_locale(cx);
+    move |key, args| {
+        let pairs = args
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect::<Vec<_>>();
+        MessageCatalog::new(locale).text_with("conversation", key, &pairs)
+    }
+}
+
+fn translate_skill(cx: &App, key: &str) -> String {
+    MessageCatalog::new(render_locale(cx)).text("skill", key)
+}
+
+fn reasoning_row(
+    seq: u64,
+    text: &str,
+    language: &str,
+    interaction: Option<&ProcessRowInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let open = interaction.is_some_and(|state| state.open);
+    let noop: RowCallback = Rc::new(|_, _| {});
+    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+    let model = reasoning_row_model(text, false, open, true);
+    let locale = Locale::from_tag(language).unwrap_or_default();
+    render_reasoning_row(
+        &format!("flat-{seq}"),
+        &model,
+        false,
+        None,
+        toggle,
+        locale,
+        cx,
+    )
+}
+
+fn skill_row(
+    seq: u64,
+    name: &str,
+    args_raw: &str,
+    result_text: &str,
+    is_error: bool,
+    interaction: Option<&ProcessRowInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let delta = cx.theme().typography.delta();
+    let skill_name = serde_json::from_str::<serde_json::Value>(args_raw)
+        .ok()
+        .and_then(|args| {
+            args.get("name")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        })
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| {
+            if args_raw.is_empty() {
+                String::new()
+            } else {
+                first_line(args_raw).to_owned()
+            }
+        });
+    let output = if result_text.is_empty() {
+        None
+    } else {
+        Some(result_text.to_owned())
+    };
+    let error_summary =
+        is_error.then(|| output.as_deref().map(first_line).unwrap_or("").to_owned());
+    let summary = error_summary.clone().unwrap_or(skill_name);
+    let open = interaction.is_some_and(|state| state.open) && output.is_some();
+    let noop: RowCallback = Rc::new(|_, _| {});
+    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+    let body = open.then(|| {
+        let p = cx.theme().palette;
+        div()
+            .mt(px(4.0))
+            .mb(px(4.0))
+            .ml(px(4.0))
+            .max_h(px(260.0))
+            .overflow_hidden()
+            .rounded(px(radius::MD))
+            .border(px(0.5))
+            .border_color(p.alias_border_l2)
+            .bg(p.alias_markdown_code_block)
+            .child(
+                div()
+                    .px(px(12.0))
+                    .pt(px(8.0))
+                    .text_size(px(11.0))
+                    .line_height(px(16.0))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(p.alias_label_tertiary)
+                    .child(translate_skill(cx, "row.instructions").to_uppercase()),
+            )
+            .child(
+                div()
+                    .px(px(12.0))
+                    .pt(px(4.0))
+                    .pb(px(12.0))
+                    .whitespace_normal()
+                    .text_color(p.alias_label_secondary)
+                    .font_family(cx.theme().typography.text_family.clone())
+                    .text_size(px(13.0))
+                    .line_height(px(20.0 + delta))
+                    .child(output.clone().unwrap_or_default()),
+            )
+            .into_any_element()
+    });
+    disclosure_process_row(
+        format!("skill-{seq}-{name}"),
+        "skill-outline",
+        translate_skill(cx, "row.title"),
+        summary,
+        is_error,
+        open,
+        output.is_some(),
+        toggle,
+        body,
+        cx,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn native_tool_row(
+    seq: u64,
+    call_id: &str,
+    name: &str,
+    phase: &str,
+    depth: usize,
+    args_raw: &str,
+    result_text: &str,
+    result_content: &[serde_json::Value],
+    is_error: bool,
+    metadata: Option<&str>,
+    interaction: Option<&ProcessRowInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    if name == "skill" {
+        return skill_row(
+            seq,
+            call_id,
+            args_raw,
+            result_text,
+            is_error,
+            interaction,
+            cx,
+        );
+    }
+    let block = exact_tool_block(
+        seq,
+        call_id,
+        name,
+        phase,
+        args_raw,
+        result_content,
+        is_error,
+        metadata,
+    );
+    let locale = render_locale(cx).code().to_owned();
+    let translate = translate_conversation(cx);
+    let actions = ToolRowActions {
+        toggle: interaction.and_then(|state| {
+            if state.open || phase == "result" || !args_raw.is_empty() {
+                Some(state.toggle.clone())
+            } else {
+                None
+            }
+        }),
+        open_file: None,
+        inspect: None,
+        open_url: None,
+        panel: None,
+    };
+    let row = render_assembled_tool_row(
+        &block,
+        name,
+        None,
+        None,
+        &locale,
+        interaction.is_some_and(|state| state.open),
+        &actions,
+        &translate,
+        cx,
+    );
+    div()
+        .pl(px((depth as f32) * 16.0))
+        .child(row)
+        .into_any_element()
+}
+
+/// Render one row with the oracle transcript geometry. Interactive turn tails
+/// require the shell-owned interaction state.
 pub fn render_row(
     row: &Row,
     interaction: Option<&TurnTailInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
-    render_row_impl(row, interaction, None, cx)
+    render_row_impl(row, interaction, None, None, cx)
 }
 
 fn render_row_impl(
     row: &Row,
     interaction: Option<&TurnTailInteraction>,
     system_prompt: Option<&SystemPromptInteraction>,
+    process: Option<&ProcessRowInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
     let c = cx.theme().palette;
@@ -2617,18 +1699,62 @@ fn render_row_impl(
                 cx,
             )
         }
-        Row::User { content, .. } => div()
-            .flex()
-            .justify_end()
-            .child(render_user_content(
-                content,
-                false,
-                false,
-                &UserContentSlots::default(),
-                render_locale(cx),
-                cx,
-            ))
-            .into_any_element(),
+        Row::User {
+            text, attachments, ..
+        } => {
+            let mut stack = div()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(8.0))
+                .max_w(px(525.0));
+            if !attachments.is_empty() {
+                stack = stack.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .justify_end()
+                        .gap(px(8.0))
+                        .children(attachments.iter().map(|attachment| {
+                            div()
+                                .w(px(240.0))
+                                .min_h(px(64.0))
+                                .px(px(12.0))
+                                .py(px(8.0))
+                                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+                                .border(px(0.5))
+                                .border_color(c.alias_border_l2)
+                                .bg(c.specific_input_major)
+                                .text_size(px(14.0))
+                                .line_height(px(22.0))
+                                .text_color(c.alias_label_primary)
+                                .child(attachment.clone())
+                        })),
+                );
+            }
+            if !text.is_empty() {
+                stack = stack.child(
+                    div()
+                        .max_w_full()
+                        .px(px(16.0))
+                        .py(px(10.0))
+                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+                        .bg(c.specific_bubble)
+                        .text_color(c.alias_label_primary)
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .child(text.clone()),
+                );
+            }
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(6.0))
+                .child(stack)
+                .into_any_element()
+        }
         Row::Assistant { text, .. } => div()
             .flex()
             .flex_col()
@@ -2637,42 +1763,14 @@ fn render_row_impl(
             .text_color(c.alias_label_primary)
             .text_size(px(14.0))
             .line_height(px(24.0))
-            .child(markdown_document(
-                text,
-                Some(&transcript_link_handler()),
-                cx,
-            ))
+            .child(markdown_document(text, None, cx))
             .into_any_element(),
         Row::Reasoning {
-            key,
+            seq,
             text,
-            streaming,
             language,
             ..
-        } => render_legacy_reasoning_row(key, text, *streaming, language, cx),
-        Row::TurnProcess { row: turn, .. } => render_browser_turn_process_row(turn, cx),
-        Row::ProcessGroup {
-            key,
-            title,
-            activity,
-            running,
-            closed,
-            turn_disclosure_key,
-            turn_always_open,
-            members,
-            ..
-        } => render_browser_process_group_row(
-            key,
-            title,
-            *activity,
-            *running,
-            *closed,
-            turn_disclosure_key.as_deref(),
-            *turn_always_open,
-            members,
-            interaction,
-            cx,
-        ),
+        } => reasoning_row(*seq, text, language, process, cx),
         Row::Process {
             title,
             running,
@@ -2702,36 +1800,31 @@ fn render_row_impl(
             )
             .into_any_element(),
         Row::Tool {
+            seq,
+            call_id,
+            name,
+            phase,
             depth,
-            call,
-            ask_inputs,
+            args_raw,
+            result_text,
+            result_content,
+            is_error,
+            metadata,
             ..
-        } => {
-            let locale = render_locale(cx);
-            let catalog = dsh_client_ui_core::locale::MessageCatalog::new(locale);
-            let translate = |key: &str, args: &[(&str, String)]| {
-                let refs = args
-                    .iter()
-                    .map(|(name, value)| (*name, value.as_str()))
-                    .collect::<Vec<_>>();
-                catalog.text_with("conversation", key, &refs)
-            };
-            let cwd = legacy_session_cwd();
-            let home = legacy_home();
-            div()
-                .pl(px((*depth as f32) * 16.))
-                .child(render_browser_tool_tree(
-                    call,
-                    0,
-                    cwd.as_deref(),
-                    home.as_deref(),
-                    locale,
-                    ask_inputs,
-                    &translate,
-                    cx,
-                ))
-                .into_any_element()
-        }
+        } => native_tool_row(
+            *seq,
+            call_id,
+            name,
+            phase,
+            *depth,
+            args_raw,
+            result_text,
+            result_content,
+            *is_error,
+            metadata.as_deref(),
+            process,
+            cx,
+        ),
         Row::Command {
             title,
             summary,
@@ -2768,7 +1861,12 @@ fn render_row_impl(
             holding,
         } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
         Row::TurnStatus {
-            label, duration, ..
+            label,
+            duration,
+            message_count,
+            tool_call_count,
+            subagent_count,
+            ..
         } => {
             let delta = cx.theme().typography.delta();
             let mut duration_font =
@@ -2792,7 +1890,25 @@ fn render_row_impl(
                     fragment.into_any_element()
                 });
             }
-            div()
+            if let Some(state) = process {
+                let chevron = dsh_ui_prelude::gpui::svg()
+                    .path(dsh_ui_prelude::icons::icon_asset_path(
+                        "chevron-down-outline",
+                        dsh_ui_prelude::icons::IconWeight::Regular,
+                    ))
+                    .size(px(14.0))
+                    .text_color(c.alias_label_tertiary)
+                    .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+                        dsh_ui_prelude::gpui::radians(if state.open {
+                            std::f32::consts::PI
+                        } else {
+                            0.0
+                        }),
+                    ));
+                content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
+            }
+            let mut root = div()
+                .id("turn-process-row")
                 .w_full()
                 .h(px(33. + delta))
                 .pb(px(8.))
@@ -2801,8 +1917,29 @@ fn render_row_impl(
                 .text_size(px(cx.theme().typography.content_font_size))
                 .line_height(px(24. + delta))
                 .text_color(c.alias_label_tertiary)
-                .child(content)
-                .into_any_element()
+                .child(content);
+            if let (Some(messages), Some(tool_calls), Some(subagents)) =
+                (*message_count, *tool_call_count, *subagent_count)
+            {
+                root = root.debug_selector(move || {
+                    format!(
+                        "turn-process messages={messages} tool-calls={tool_calls} subagents={subagents}"
+                    )
+                    .into()
+                });
+            }
+            if let Some(state) = process {
+                let toggle = state.toggle.clone();
+                root = root
+                    .cursor_pointer()
+                    .focusable()
+                    .tab_index(0)
+                    .focus_ring(cx)
+                    .hover(|style| style.text_color(c.alias_label_secondary))
+                    .on_click(move |_, window, cx| toggle(window, cx))
+                    .on_key_down(process_toggle_key(state.toggle.clone()));
+            }
+            root.into_any_element()
         }
         Row::Error { text, .. } => div()
             .py(px(2.0))
@@ -2854,114 +1991,6 @@ mod tests {
             }),
             has_later_chat_node: false,
         }
-    }
-
-    fn flatten_rows<'a>(rows: &'a [Row], out: &mut Vec<&'a Row>) {
-        for row in rows {
-            out.push(row);
-            if let Row::ProcessGroup { members, .. } = row {
-                flatten_rows(members, out);
-            }
-        }
-    }
-
-    fn flattened_rows(rows: &[Row]) -> Vec<&Row> {
-        let mut out = Vec::new();
-        flatten_rows(rows, &mut out);
-        out
-    }
-
-    fn browser_result_call(
-        head: Option<crate::browser::BrowserToolCallSummary>,
-        call_time: Option<f64>,
-        args_raw: &str,
-    ) -> BrowserToolCall {
-        BrowserToolCall {
-            call_id: "call".into(),
-            parent_call_id: None,
-            name: "read".into(),
-            turn: 1,
-            step: 1,
-            time: 30.0,
-            phase: "result".into(),
-            args_raw: args_raw.into(),
-            call: head,
-            call_time,
-            result_seq: Some(3.0),
-            result_time: Some(30.0),
-            result_content: Vec::new(),
-            is_error: false,
-            error: None,
-            meta: None,
-            sub_calls: Vec::new(),
-        }
-    }
-
-    fn browser_running_call(phase: &str, args_raw: &str) -> BrowserToolCall {
-        BrowserToolCall {
-            call_id: "call".into(),
-            parent_call_id: None,
-            name: "read".into(),
-            turn: 1,
-            step: 1,
-            time: 10.0,
-            phase: phase.into(),
-            args_raw: args_raw.into(),
-            call: None,
-            call_time: None,
-            result_seq: None,
-            result_time: None,
-            result_content: Vec::new(),
-            is_error: false,
-            error: None,
-            meta: None,
-            sub_calls: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn native_tool_conversion_preserves_argument_streaming_state() {
-        let preparing = browser_running_call("preparing", "{\"path\":\"a");
-        let NativeToolCallBlock::Running(running) = browser_native_tool_block(&preparing) else {
-            panic!("expected native running call");
-        };
-        assert_eq!(running.args, NativeToolArgs::streaming("{\"path\":\"a"));
-
-        let started = browser_running_call("start", "{\"path\":\"a\"}");
-        let NativeToolCallBlock::Running(running) = browser_native_tool_block(&started) else {
-            panic!("expected native running call");
-        };
-        assert_eq!(running.args, NativeToolArgs::from_text("{\"path\":\"a\"}"));
-    }
-
-    #[test]
-    fn native_tool_conversion_preserves_exact_call_edge_state() {
-        let missing = browser_result_call(None, None, "{\"path\":\"a\"}");
-        let NativeToolCallBlock::Result(result) = browser_native_tool_block(&missing) else {
-            panic!("expected native result");
-        };
-        assert_eq!(result.call, None);
-        assert_eq!(result.call_time, None);
-
-        let paired = browser_result_call(
-            Some(crate::browser::BrowserToolCallSummary {
-                name: "read".into(),
-                args_raw: "{\"path\":\"a\"}".into(),
-            }),
-            Some(10.0),
-            "{\"path\":\"a\"}",
-        );
-        let NativeToolCallBlock::Result(result) = browser_native_tool_block(&paired) else {
-            panic!("expected native result");
-        };
-        assert_eq!(
-            result.call,
-            Some(ToolCallHead {
-                name: "read".into(),
-                args_raw: "{\"path\":\"a\"}".into(),
-            })
-        );
-        assert_eq!(result.call_time, Some(10));
     }
 
     #[test]
@@ -3259,7 +2288,7 @@ mod tests {
             ev(6, "turn/end", json!({"turn": 1})),
         ]);
         let r = rows(&a.snapshot(), "en");
-        assert!(matches!(&r[0], Row::User { content, .. } if content.text == "hi"));
+        assert!(matches!(&r[0], Row::User { text, .. } if text == "hi"));
         assert!(matches!(&r[1], Row::Process { calls: 1, .. }));
         assert!(matches!(&r[2], Row::Assistant { text, .. } if text == "done"));
     }
@@ -3365,39 +2394,38 @@ mod tests {
         };
 
         let rows = browser_rows(&snapshot, "en");
-        let flat_rows = flattened_rows(&rows);
         assert!(
-            flat_rows.iter().any(|row| matches!(
+            rows.iter().any(|row| matches!(
                 row,
-                Row::User { content, .. } if content.text == "visible user text"
+                Row::User { text, .. } if text == "visible user text"
             )),
             "typed user rows must remain: {rows:?}"
         );
         assert!(
-            flat_rows.iter().any(|row| matches!(
+            rows.iter().any(|row| matches!(
                 row,
                 Row::Assistant { text, .. } if text == "visible assistant answer"
             )),
             "typed assistant rows must remain: {rows:?}"
         );
         assert!(
-            flat_rows.iter().any(|row| matches!(
+            rows.iter().any(|row| matches!(
                 row,
                 Row::Tool { name, result_text, .. } if name == "read" && result_text == "tool result text"
             )),
             "typed tool rows must remain: {rows:?}"
         );
         assert!(
-            !flat_rows
+            !rows
                 .iter()
                 .any(|row| matches!(row, Row::Assistant { text, .. } if text.is_empty())),
             "metadata-only assistant rows are not user content: {rows:?}"
         );
-        let transcript_text = flat_rows
+        let transcript_text = rows
             .iter()
             .filter_map(|row| match row {
-                Row::User { content, .. } => Some(content.text.as_str()),
-                Row::Assistant { text, .. }
+                Row::User { text, .. }
+                | Row::Assistant { text, .. }
                 | Row::Notice { text, .. }
                 | Row::Error { text, .. } => Some(text.as_str()),
                 _ => None,
@@ -3476,7 +2504,7 @@ mod tests {
             "unknown append surface must use the localized type-only oracle row: {rows:?}"
         );
         assert!(
-            flattened_rows(&rows).iter().any(|row| matches!(
+            rows.iter().any(|row| matches!(
                 row,
                 Row::Notice { text, .. } if text == "Context injection typed context body"
             )),
@@ -3489,7 +2517,7 @@ mod tests {
             )),
             "turn errors must project their typed message: {rows:?}"
         );
-        let visible = flattened_rows(&rows)
+        let visible = rows
             .iter()
             .filter_map(|row| match row {
                 Row::Notice { text, .. } | Row::Error { text, .. } => Some(text.as_str()),
@@ -3502,89 +2530,7 @@ mod tests {
     }
 
     #[test]
-    fn complete_turn_browser_pipeline_types_system_and_renders_settled_answer() {
-        fn append(
-            kind: &str,
-            seq: f64,
-            data: dsh_ui_prelude::serde_json::Value,
-        ) -> crate::browser::BrowserEvent {
-            let mut event = crate::browser::BrowserEvent::durable(kind, seq, seq * 10.0, data);
-            event.surface_op = Some(json!("append"));
-            event
-        }
-        let usage = json!({
-            "inputTokens": 100,
-            "outputTokens": 20,
-            "totalTokens": 170,
-            "cacheReadTokens": 50,
-            "cacheWriteTokens": 0,
-        });
-        let mut assembler = crate::browser::BrowserTranscriptAssembler::new();
-        assembler.apply(append(
-            "system/message",
-            1.0,
-            json!({"turn":1,"step":1,"message":{"content":[{"type":"text","text":"system prompt"}],"source":{"kind":"runtime-context"}}}),
-        ));
-        assembler.apply(crate::browser::BrowserEvent::durable(
-            "turn/start",
-            2.0,
-            20.0,
-            json!({"turn":1}),
-        ));
-        assembler.apply(crate::browser::BrowserEvent::durable(
-            "step/start",
-            3.0,
-            30.0,
-            json!({"turn":1,"step":1}),
-        ));
-        assembler.apply(crate::browser::BrowserEvent::transient(
-            "assistant/live-chunk",
-            3.5,
-            35.0,
-            json!({"turn":1,"step":1,"chunk":{"type":"text-delta","index":0,"text":"hello"}}),
-        ));
-        assembler.apply(append(
-            "assistant/message",
-            4.0,
-            json!({
-                "turn":1,
-                "step":1,
-                "usage":usage.clone(),
-                "stream":[{"type":"chunk","time":35,"chunk":{"type":"usage","usage":usage}}],
-                "message":{"id":"m","role":"assistant","source":{"kind":"model","provider":"deepseek","model":"deepseek-chat"},"content":[{"type":"text","text":"hello"}]}
-            }),
-        ));
-        assembler.apply(crate::browser::BrowserEvent::durable(
-            "step/end",
-            5.0,
-            50.0,
-            json!({"turn":1,"step":1}),
-        ));
-        assembler.apply(crate::browser::BrowserEvent::durable(
-            "turn/end",
-            6.0,
-            60.0,
-            json!({"turn":1,"reason":{"kind":"completed"}}),
-        ));
-        let rows = browser_rows(&assembler.snapshot(), "en");
-        assert!(
-            rows.iter().any(|row| matches!(row, Row::Assistant { text, streaming: false, .. } if text == "hello")),
-            "settled append assistant must remain a visible markdown row: {rows:?}"
-        );
-        let visible_text = rows
-            .iter()
-            .filter_map(|row| match row {
-                Row::Notice { text, .. } | Row::Error { text, .. } => Some(text.as_str()),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert!(!visible_text.contains("Unknown surface event"));
-        assert!(!visible_text.contains("system/message"));
-    }
-
-    #[test]
-    fn typed_system_prompt_surface_is_typed_disclosure_not_unknown_or_json() {
+    fn typed_system_prompt_surface_is_localized_content_not_unknown_or_json() {
         let snapshot = BrowserTranscriptSnapshot {
             rows: vec![BrowserTranscriptRow::Surface(BrowserSurfaceRow {
                 key: "system-prompt:1".into(),
@@ -3640,345 +2586,6 @@ mod tests {
     }
 
     #[test]
-    fn assistant_transport_metadata_is_not_projected_as_transcript_text() {
-        let BrowserTranscriptRow::Assistant(mut assistant) =
-            browser_assistant_transcript_row(2.0, "settled", Vec::new())
-        else {
-            unreachable!()
-        };
-        assistant.usage = Some(json!({"inputTokens": 10, "outputTokens": 2}));
-        assistant.request_config = Some(json!({"model": "deepseek-chat"}));
-        assistant.timing = Some(crate::browser::BrowserAssistantTiming {
-            step_start_time: Some(1.0),
-            first_token_time: Some(2.0),
-            completed_time: 3.0,
-        });
-        assistant.interrupted = true;
-        let snapshot = BrowserTranscriptSnapshot {
-            rows: vec![BrowserTranscriptRow::Assistant(assistant)],
-            running: false,
-            revision: 1,
-            diagnostics: Vec::new(),
-            turn_facts: Vec::new(),
-        };
-        assert!(browser_rows(&snapshot, "en").is_empty());
-    }
-
-    #[test]
-    fn user_content_partitions_text_attachments_and_extras_without_transport_fallback() {
-        let mut row = browser_user_row(1.0, "first");
-        let BrowserTranscriptRow::Surface(surface) = &mut row else {
-            unreachable!()
-        };
-        surface.content = vec![
-            json!({"type":"text","text":"first"}),
-            json!({"type":"file","attachment":{"name":"notes.md","bytes":1024}}),
-            json!({"type":"text","text":"second"}),
-            json!({"type":"mutation","payload":{"op":"replace"}}),
-        ];
-        surface.data = Some(json!({"requestId":"must-not-leak"}));
-        let rows = browser_rows(
-            &BrowserTranscriptSnapshot {
-                rows: vec![row],
-                running: false,
-                revision: 1,
-                diagnostics: Vec::new(),
-                turn_facts: Vec::new(),
-            },
-            "en",
-        );
-        let content = match rows.as_slice() {
-            [Row::User { content, .. }] => content,
-            other => panic!("unexpected rows: {other:?}"),
-        };
-        assert_eq!(content.text, "firstsecond");
-        assert_eq!(content.attachments.len(), 1);
-        assert!(matches!(
-            &content.attachments[0],
-            PreparedUserAttachment::File { file }
-                if file.name == "notes.md" && file.bytes == 1024
-        ));
-        assert_eq!(content.extra_blocks.len(), 1);
-        assert!(!content.text.contains("must-not-leak"));
-    }
-
-    fn browser_turn_row(status: &str) -> BrowserTranscriptRow {
-        BrowserTranscriptRow::Turn(crate::browser::BrowserTurnRow {
-            key: "turn:1".into(),
-            anchor_seq: 1.001,
-            turn: 1,
-            status: status.into(),
-            start_seq: Some(1.0),
-            start_time: Some(1_000.0),
-            end_seq: (status == "closed").then_some(8.0),
-            end_time: (status == "closed").then_some(49_000.0),
-            end_reason: (status == "closed").then(|| json!({"kind":"completed"})),
-            control_anchor_seq: 1.0,
-            process_start_seq: 1.0,
-            answer_anchor_seq: Some(5.0),
-            answer_step: Some(1),
-            inline_reasoning: true,
-            message_count: 1,
-            tool_call_count: 1,
-            subagent_count: 0,
-        })
-    }
-
-    fn browser_tool_transcript_row(seq: f64, call: BrowserToolCall) -> BrowserTranscriptRow {
-        BrowserTranscriptRow::Tool(crate::browser::BrowserToolRow {
-            key: format!("tool:{seq}"),
-            anchor_seq: seq,
-            call,
-        })
-    }
-
-    fn browser_assistant_transcript_row(
-        seq: f64,
-        status: &str,
-        blocks: Vec<BrowserAssistantBlock>,
-    ) -> BrowserTranscriptRow {
-        BrowserTranscriptRow::Assistant(crate::browser::BrowserAssistantRow {
-            key: format!("assistant:{seq}"),
-            anchor_seq: seq,
-            time: seq,
-            turn: 1,
-            step: 1,
-            status: status.into(),
-            blocks,
-            usage: None,
-            provider_metadata: None,
-            request_config: None,
-            timing: None,
-            interrupted: false,
-        })
-    }
-
-    #[test]
-    fn browser_recursive_subcalls_stay_inside_the_root_tool_row() {
-        let mut root = browser_result_call(
-            Some(crate::browser::BrowserToolCallSummary {
-                name: "task".into(),
-                args_raw: "{}".into(),
-            }),
-            Some(20.0),
-            "{}",
-        );
-        let mut child = browser_result_call(
-            Some(crate::browser::BrowserToolCallSummary {
-                name: "read".into(),
-                args_raw: "{}".into(),
-            }),
-            Some(21.0),
-            "{}",
-        );
-        child.call_id = "child".into();
-        child.parent_call_id = Some(root.call_id.clone());
-        root.sub_calls.push(child);
-        let snapshot = BrowserTranscriptSnapshot {
-            rows: vec![browser_tool_transcript_row(3.0, root)],
-            running: false,
-            revision: 1,
-            diagnostics: Vec::new(),
-            turn_facts: Vec::new(),
-        };
-        let rows = browser_rows(&snapshot, "en");
-        let flat_rows = flattened_rows(&rows);
-        assert_eq!(
-            flat_rows
-                .iter()
-                .filter(|row| matches!(row, Row::Tool { .. }))
-                .count(),
-            1
-        );
-        let tool_rows = flat_rows
-            .iter()
-            .filter_map(|row| match row {
-                Row::Tool {
-                    seq, depth, call, ..
-                } => Some((seq, depth, call)),
-                _ => None,
-            })
-            .collect::<Vec<_>>();
-        assert!(
-            matches!(tool_rows.as_slice(), [(seq, depth, call)] if **seq == browser_seq(3.0) && **depth == 0 && call.sub_calls.len() == 1)
-        );
-        assert!(
-            rows.iter()
-                .any(|row| matches!(row, Row::ProcessGroup { .. }))
-        );
-    }
-
-    #[test]
-    fn browser_timed_question_inputs_track_pending_and_admitted_reply_states() {
-        let mut call = browser_result_call(
-            Some(crate::browser::BrowserToolCallSummary {
-                name: "ask_user_question".into(),
-                args_raw: "{\"questions\":[{\"id\":\"q\",\"question\":\"pick\"}],\"timeout\":1000}"
-                    .into(),
-            }),
-            Some(20.0),
-            "{\"questions\":[{\"id\":\"q\",\"question\":\"pick\"}],\"timeout\":1000}",
-        );
-        call.name = "ask_user_question".into();
-        call.result_content = vec![json!({"type":"text","text":"{\"pending\":true}"})];
-        let pending_snapshot = BrowserTranscriptSnapshot {
-            rows: vec![browser_tool_transcript_row(3.0, call.clone())],
-            running: true,
-            revision: 1,
-            diagnostics: Vec::new(),
-            turn_facts: Vec::new(),
-        };
-        let pending_inputs = browser_ask_question_inputs(&pending_snapshot);
-        assert!(
-            pending_inputs
-                .get("call")
-                .is_some_and(|input| input.answerable)
-        );
-
-        let mut reply = browser_user_row(4.0, "{}");
-        let BrowserTranscriptRow::Surface(surface) = &mut reply else {
-            unreachable!()
-        };
-        surface.source = Some(json!({"kind":"user-question-reply","callId":"call"}));
-        surface.content = vec![
-            json!({"type":"text","text":"{\"answers\":[{\"id\":\"q\",\"selected\":[\"yes\"]}]}"}),
-        ];
-        let settled_snapshot = BrowserTranscriptSnapshot {
-            rows: vec![browser_tool_transcript_row(3.0, call), reply],
-            running: true,
-            revision: 2,
-            diagnostics: Vec::new(),
-            turn_facts: Vec::new(),
-        };
-        let settled_inputs = browser_ask_question_inputs(&settled_snapshot);
-        let input = settled_inputs.get("call").expect("settled ask input");
-        assert!(!input.answerable);
-        assert_eq!(
-            input
-                .settled_answers
-                .as_ref()
-                .and_then(|answers| answers.first())
-                .map(|answer| answer.selected.clone()),
-            Some(vec!["yes".to_owned()])
-        );
-    }
-
-    #[test]
-    fn browser_process_group_reconstructs_reasoning_tool_range_before_reply() {
-        let mut call = browser_result_call(
-            Some(crate::browser::BrowserToolCallSummary {
-                name: "read".into(),
-                args_raw: "{\"file_path\":\"src/a.rs\"}".into(),
-            }),
-            Some(20.0),
-            "{\"file_path\":\"src/a.rs\"}",
-        );
-        call.turn = 0;
-        call.step = 0;
-        let snapshot = BrowserTranscriptSnapshot {
-            rows: vec![
-                browser_turn_row("closed"),
-                browser_user_row(2.0, "inspect this"),
-                browser_tool_transcript_row(3.0, call),
-                browser_assistant_transcript_row(
-                    5.0,
-                    "settled",
-                    vec![
-                        BrowserAssistantBlock::Reasoning {
-                            text: "**inspect** the implementation".into(),
-                        },
-                        BrowserAssistantBlock::Text {
-                            text: "done".into(),
-                        },
-                    ],
-                ),
-            ],
-            running: false,
-            revision: 1,
-            diagnostics: Vec::new(),
-            turn_facts: Vec::new(),
-        };
-        let rows = browser_rows(&snapshot, "en");
-        let group = rows
-            .iter()
-            .find_map(|row| match row {
-                Row::ProcessGroup { .. } => Some(row),
-                _ => None,
-            })
-            .expect("browser tools and reasoning form one process group");
-        let Row::ProcessGroup {
-            closed,
-            members,
-            title,
-            turn_disclosure_key,
-            ..
-        } = group
-        else {
-            unreachable!()
-        };
-        assert!(*closed);
-        assert_eq!(turn_disclosure_key.as_deref(), Some("turn-process:turn:1"));
-        assert_eq!(title.as_str(), "Read files");
-        assert!(members.iter().any(|row| matches!(row, Row::Tool { .. })));
-        assert!(
-            members
-                .iter()
-                .any(|row| matches!(row, Row::Reasoning { .. }))
-        );
-        assert!(
-            rows.iter()
-                .any(|row| matches!(row, Row::Assistant { text, .. } if text == "done"))
-        );
-    }
-
-    #[test]
-    fn browser_live_process_title_uses_sealed_argument_detail() {
-        let snapshot = BrowserTranscriptSnapshot {
-            rows: vec![browser_tool_transcript_row(
-                3.0,
-                browser_running_call("start", "{\"file_path\":\"src/a.rs\"}"),
-            )],
-            running: true,
-            revision: 1,
-            diagnostics: Vec::new(),
-            turn_facts: Vec::new(),
-        };
-        let rows = browser_rows(&snapshot, "en");
-        assert!(matches!(
-            rows.as_slice(),
-            [Row::ProcessGroup {
-                closed: false,
-                title,
-                running: true,
-                ..
-            }] if title.as_str() == "Reading files · src/a.rs"
-        ));
-    }
-
-    #[test]
-    fn reasoning_summary_matches_oracle_streaming_and_settled_forms() {
-        assert_eq!(reasoning_summary("**first**\nrest", false), "first");
-        assert_eq!(
-            reasoning_summary(
-                "first paragraph line\ncontinued\n\nsecond line partial",
-                true
-            ),
-            "first paragraph line"
-        );
-        assert_eq!(
-            reasoning_summary(
-                "first paragraph line\ncontinued\n\nsecond line\ncontinued",
-                true
-            ),
-            "second line"
-        );
-        assert_eq!(
-            reasoning_summary("first paragraph line\ncontinued\n\n", true),
-            "first paragraph line"
-        );
-    }
-
-    #[test]
     fn tail_projection_preserves_order_within_count_and_byte_budgets() {
         let snapshot = BrowserTranscriptSnapshot {
             rows: (1..=32)
@@ -3993,7 +2600,7 @@ mod tests {
         let texts: Vec<&str> = rows
             .iter()
             .map(|row| match row {
-                Row::User { content, .. } => content.text.as_str(),
+                Row::User { text, .. } => text.as_str(),
                 other => panic!("unexpected row: {other:?}"),
             })
             .collect();
@@ -4008,11 +2615,63 @@ mod tests {
         let byte_texts: Vec<&str> = byte_bounded
             .iter()
             .map(|row| match row {
-                Row::User { content, .. } => content.text.as_str(),
+                Row::User { text, .. } => text.as_str(),
                 other => panic!("unexpected row: {other:?}"),
             })
             .collect();
         assert_eq!(byte_texts, ["row-31", "row-32"]);
         assert!(byte_bounded.iter().map(row_resident_bytes).sum::<usize>() <= tail_two_bytes);
+    }
+    #[test]
+    fn exact_generic_tool_model_preserves_wire_summary_and_error_line() {
+        let block = exact_tool_block(
+            5 * 1024,
+            "call-1",
+            "mcp__tinyfish__browse",
+            "result",
+            "{\"description\":\"Inspect GitHub\\nignored\",\"url\":\"https://example.com\"}",
+            &[json!({"type":"text","text":"Error: first failure\nsecond failure"})],
+            true,
+            None,
+        );
+        let model = dsh_client_ui_tool::units::u127a::tool_row_model(
+            "mcp__tinyfish__browse",
+            &block,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(model.title_key, "tool.title.generic");
+        assert_eq!(model.summary, "mcp__tinyfish__browse · Inspect GitHub");
+        assert_eq!(model.error_summary.as_deref(), Some("Error: first failure"));
+        assert_eq!(
+            model.output.as_deref(),
+            Some("Error: first failure\nsecond failure")
+        );
+    }
+
+    #[test]
+    fn reasoning_summary_is_first_line_without_strong_markers() {
+        assert_eq!(
+            strip_markdown_strong(first_line("**Plan** first\n**detail** second")),
+            "Plan first"
+        );
+    }
+
+    #[test]
+    fn tool_row_residency_counts_structured_result_content() {
+        let row = Row::Tool {
+            seq: 1,
+            call_id: "call".into(),
+            name: "tool".into(),
+            phase: "result".into(),
+            depth: 0,
+            args_raw: String::new(),
+            result_text: String::new(),
+            result_content: vec![json!({"type":"text","text":"abc"})],
+            is_error: false,
+            metadata: None,
+        };
+        assert!(row_resident_bytes(&row) >= std::mem::size_of::<Row>() + 27);
     }
 }

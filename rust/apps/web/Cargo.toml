@@ -14,8 +14,6 @@ dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-client-file-upload = { path = "../../crates/client/file-upload" }
 dsh-client-web = { path = "../../crates/client/web" }
-dsh-client-ui-settings = { path = "../../crates/client/ui-settings" }
-dsh-settings-settings = { path = "../../crates/settings/settings" }
 dsh-host = { path = "../../crates/host" }
 dsh-host-authentication-token = { path = "../../crates/host/authentication-token" }
 dsh-host-directory-picker-auto = { path = "../../crates/host/directory-picker-auto" }
@@ -23,16 +21,17 @@ dsh-host-directory-picker-browse = { path = "../../crates/host/directory-picker-
 dsh-host-directory-picker-native = { path = "../../crates/host/directory-picker-native" }
 dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
-dsh-interaction-permission-presets = { path = "../../crates/interaction/permission-presets" }
 dsh-core = { path = "../../crates/core" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-core-session = { path = "../../crates/core/session" }
 dsh-core-tools = { path = "../../crates/core/tools" }
+dsh-cordis = { path = "../../crates/cordis" }
 dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
 dsh-core-agent-loop = { path = "../../crates/core/agent-loop" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
 dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-subprocess-subprocess = { path = "../../crates/subprocess/subprocess" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
 dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }

@@ -4,7 +4,7 @@
 //! the migrated Workspace/Session domain implementations. It registers real
 //! Remote methods; it does not implement a parallel browser protocol.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -51,6 +51,9 @@ use dsh_api_session_controller::units::u003::wire::{
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
 };
+use dsh_api_settings_controller::units::u006b::{
+    self as settings_controller, SettingsController, StaticServiceLocator,
+};
 use dsh_api_terminal_controller::units::u004b::controller::{
     TerminalController, TerminalControllerConfig, TerminalControllerError,
 };
@@ -70,8 +73,9 @@ use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
-use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
-use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_core_session::units::u023a::SessionEventInput;
+use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
+use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, HarnessError, define_tool};
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
 use dsh_host_directory_picker_auto::units::u005b::{
     DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
@@ -83,12 +87,6 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
-use dsh_interaction_permission_presets::units::u006b::{
-    ApprovalPolicy, LiveSessions, PERMISSIONS_PROJECTION_KEY, PERMISSIONS_STATE_VERSION,
-    PermissionPresetService, PermissionPresetSetRequest, PermissionPresetsConfig,
-    PermissionProjectionState, PermissionSession, PresetSpec, PresetTable, SandboxMode,
-    SessionEventView, apply_permission_event,
-};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
@@ -97,9 +95,7 @@ use dsh_session_session_persistence::{
 use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
 use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
-use dsh_session_session_projection::units::u038a::{
-    ProjectionDefinition, ProjectionEvent, ProjectionSession, ProjectionWire,
-};
+use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
 use dsh_util_native_command::units::u082c::NativeCommandSignal;
 use dsh_workspace_workspace::units::u036b::{
     ArchiveSessionOptions, MemorySessionCatalog, SessionCatalog,
@@ -111,7 +107,9 @@ use futures::stream::{BoxStream, StreamExt};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use tokio::io::AsyncReadExt;
 use tokio::sync::{Mutex as AsyncMutex, Mutex, broadcast};
+use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken as TokioCancellationToken;
 
 use crate::account_backend::AccountBackend;
@@ -149,6 +147,22 @@ fn serving_failure(
         _ => serde_json::Map::new(),
     };
     RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+fn settings_controller_failure(error: settings_controller::RemoteFailure) -> RemoteFailure {
+    let details = match error.details {
+        Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+fn settings_controller_result<T: Serialize>(
+    result: Result<T, settings_controller::RemoteFailure>,
+) -> Result<Value, RemoteFailure> {
+    result
+        .map_err(settings_controller_failure)
+        .and_then(|value| encode(value))
 }
 
 /// Oracle `principalOf`: the caller principal only when it is not the owner.
@@ -609,481 +623,51 @@ fn decode<T: DeserializeOwned>(
     serde_json::from_value(value).map_err(|error| bad_request(format!("invalid {what}: {error}")))
 }
 
+fn decode_optional<T: DeserializeOwned>(
+    args: &[Value],
+    index: usize,
+    what: &str,
+) -> Result<Option<T>, RemoteFailure> {
+    match args.get(index) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => serde_json::from_value(value.clone())
+            .map(Some)
+            .map_err(|error| bad_request(format!("invalid {what}: {error}"))),
+    }
+}
+
 fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
     serde_json::to_value(value)
         .map_err(|error| internal(format!("result serialization failed: {error}")))
 }
 
-const SETTINGS_CATALOG_JSON: &str = include_str!("settings_catalog.json");
+const SETTINGS_DOCUMENT_MAX_BYTES: usize = 1024 * 1024;
+const SETTINGS_RETIRED_REVISION_LIMIT: usize = 1024;
+const SETTINGS_WATCH_INTERVAL: Duration = Duration::from_millis(100);
 
-fn settings_catalog() -> &'static Value {
-    static CATALOG: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
-    CATALOG.get_or_init(|| {
-        serde_json::from_str(SETTINGS_CATALOG_JSON)
-            .expect("embedded oracle settings catalog parses")
-    })
+/// RAII owner for the settings document observer. The task is aborted when the
+/// last backend clone releases this owner; it never keeps the backend alive.
+struct SettingsFileWatch {
+    task: tokio::task::JoinHandle<()>,
 }
 
-fn settings_catalog_entry(ns: &str) -> Option<&'static Value> {
-    settings_catalog().get(ns)
-}
-
-/// Serialized schemastery form exactly as the TypeScript oracle's
-/// `volatileForm(Config).toJSON()` exposes it for this namespace.
-fn settings_namespace_schema(ns: &str) -> Value {
-    settings_catalog_entry(ns)
-        .and_then(|entry| entry.get("schema"))
-        .cloned()
-        .unwrap_or_else(|| json!({"type":"object","meta":{"default":{}},"dict":{}}))
-}
-
-fn settings_schema_node(
-    ns: &str,
-) -> Result<dsh_settings_settings::units::u041a::SchemaNode, RemoteFailure> {
-    dsh_settings_settings::units::u041a::SchemaNode::from_json_value(settings_namespace_schema(ns))
-        .map_err(|error| {
-            internal(format!(
-                "invalid embedded settings schema for {ns}: {error}"
-            ))
-        })
-}
-
-/// Resolved composition base of the volatile form. The catalog JSON is
-/// generated from the oracle by validating each shipped Config and projecting
-/// its volatile form, so schema defaults live here rather than being repeated
-/// in the user layer.
-fn settings_base_value(ns: &str) -> Value {
-    settings_catalog_entry(ns)
-        .and_then(|entry| entry.get("defaultValue"))
-        .cloned()
-        .unwrap_or_else(|| json!({}))
-}
-
-/// Raw inherited volatile form used by writes. This is deliberately not the
-/// schema-resolved `base`: oracle replacement and unset semantics pin only
-/// values explicitly present in composition layers, never schema defaults.
-fn settings_write_base(ns: &str) -> Value {
-    settings_catalog_entry(ns)
-        .and_then(|entry| entry.get("writeBase"))
-        .cloned()
-        .unwrap_or_else(|| json!({}))
-}
-
-fn settings_access_tree(ns: &str) -> Option<&'static Value> {
-    settings_catalog_entry(ns).and_then(|entry| entry.get("volatileAccess"))
-}
-
-fn access_path_allowed(access: &Value, path: &[&str]) -> bool {
-    if access.as_bool().unwrap_or(false) {
-        return true;
-    }
-    let Some(first) = path.first() else {
-        return false;
-    };
-    access
-        .get("dict")
-        .and_then(|dict| dict.get(*first))
-        .is_some_and(|child| access_path_allowed(child, &path[1..]))
-}
-
-/// Port of the oracle's recursive `validatePaths`: a key beneath a wholly
-/// volatile node is free-form, while a partially volatile object admits only
-/// paths that continue toward a volatile descendant.
-fn validate_access_paths(
-    value: &Value,
-    access: &Value,
-    path: &mut Vec<String>,
-) -> Result<(), RemoteFailure> {
-    if access.as_bool().unwrap_or(false) {
-        return Ok(());
-    }
-    let Some(object) = value.as_object() else {
-        return Ok(());
-    };
-    for (key, child) in object {
-        path.push(key.clone());
-        let child_access = access.get("dict").and_then(|dict| dict.get(key));
-        let allowed = match child_access {
-            Some(child_access) if child_access.as_bool().unwrap_or(false) => true,
-            Some(child_access) if child.is_object() => {
-                validate_access_paths(child, child_access, path)?;
-                true
-            }
-            _ => false,
-        };
-        if !allowed {
-            return Err(bad_request(format!(
-                "Config field \"{}\" is not volatile",
-                path.join(".")
-            )));
-        }
-        path.pop();
-    }
-    Ok(())
-}
-
-fn settings_auto_generate(ns: &str) -> bool {
-    !matches!(
-        ns,
-        "agent-default-model"
-            | "llm-deepseek"
-            | "product-analytics"
-            | "ui-settings-general"
-            | "ui-settings-account"
-            | "ui-chat"
-            | "ui-conversation"
-            | "ui-settings"
-            | "locale"
-            | "ui-theme"
-            | "permission"
-            | "agent-preset-registry"
-            | "llm-pi-ai"
-    )
-}
-
-fn project_settings_form(ns: &str, value: &Value) -> Result<Value, RemoteFailure> {
-    let schema = settings_schema_node(ns)?;
-    Ok(dsh_settings_settings::units::u041a::project_form(
-        &schema, value,
-    ))
-}
-
-/// Validate one sparse volatile user section against the oracle schema.
-/// Ordinary configuration keys are rejected through the oracle-equivalent
-/// recursive volatile-path walk before the non-strict schemastery walk;
-/// content beneath a volatile root is then type-checked by the ported schema
-/// walker.
-fn validate_settings_access(ns: &str, value: &Value) -> Result<(), RemoteFailure> {
-    if !value.is_object() {
-        return Err(bad_request("Config root must be a plain object"));
-    }
-    let access = settings_access_tree(ns)
-        .ok_or_else(|| internal(format!("missing volatile access metadata for {ns}")))?;
-    validate_access_paths(value, access, &mut Vec::new())
-}
-
-fn validate_settings_type(ns: &str, value: &Value) -> Result<(), RemoteFailure> {
-    let service = dsh_client_ui_settings::units::u155a::SettingsSchemaService::default();
-    let schema = service
-        .rehydrate(&settings_namespace_schema(ns))
-        .map_err(|error| {
-            internal(format!(
-                "invalid embedded settings schema for {ns}: {error}"
-            ))
-        })?;
-    service
-        .validate(&schema, value)
-        .map_err(|error| bad_request(error))
-}
-
-#[cfg(test)]
-fn validate_settings_user_section(ns: &str, value: &Value) -> Result<(), RemoteFailure> {
-    validate_settings_access(ns, value)?;
-    validate_settings_type(ns, value)
-}
-
-fn json_member<'a>(node: Option<&'a Value>, key: &str) -> Option<&'a Value> {
-    match node? {
-        Value::Object(object) => object.get(key),
-        Value::Array(array) => key.parse::<usize>().ok().and_then(|index| array.get(index)),
-        _ => None,
+impl SettingsFileWatch {
+    fn spawn(
+        file: Arc<PathBuf>,
+        state: Arc<SyncMutex<Value>>,
+        events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+        io: Arc<AsyncMutex<()>>,
+    ) -> Self {
+        let task = tokio::spawn(async move {
+            watch_settings_file(file, state, events, io).await;
+        });
+        Self { task }
     }
 }
 
-fn json_path<'a>(root: &'a Value, path: &[&str]) -> Option<&'a Value> {
-    path.iter()
-        .fold(Some(root), |node, key| json_member(node, key))
-}
-
-#[cfg(test)]
-mod settings_catalog_tests {
-    use super::*;
-
-    fn schema_node(ns: &str, key: &str) -> Value {
-        let schema = settings_namespace_schema(ns);
-        let refs = schema
-            .get("refs")
-            .expect("schema refs")
-            .as_object()
-            .expect("refs object");
-        let root = refs[schema["uid"]
-            .as_u64()
-            .expect("numeric uid")
-            .to_string()
-            .as_str()]
-        .clone();
-        let reference = root["dict"][key]
-            .as_u64()
-            .expect("field reference")
-            .to_string();
-        refs[reference.as_str()].clone()
-    }
-
-    #[test]
-    fn catalog_is_the_oracle_schemastery_envelope_not_json_schema() {
-        let schema = settings_namespace_schema("ui-theme");
-        assert!(schema.get("uid").is_some());
-        assert!(schema.get("refs").is_some());
-        assert!(schema.get("properties").is_none());
-        let preference = schema_node("ui-theme", "preference");
-        assert_eq!(preference["type"], "union");
-        assert_eq!(preference["meta"]["default"], "system");
-        assert!(preference["meta"].get("writable").is_none());
-    }
-
-    #[test]
-    fn oracle_defaults_include_chat_upload_and_account_scalar_usage() {
-        assert_eq!(settings_base_value("ui-conversation")["busyEnter"], "queue");
-        assert_eq!(
-            settings_base_value("ui-conversation")["maxConcurrentFileUploads"],
-            2
-        );
-        assert_eq!(
-            settings_base_value("ui-settings-account")["usage"],
-            "compact"
-        );
-        assert_eq!(
-            settings_base_value("ui-settings-account")["developerTools"],
-            false
-        );
-        assert_eq!(settings_base_value("ui-theme")["fontSize"], 14);
-        assert_eq!(settings_base_value("permission"), json!({}));
-    }
-
-    #[test]
-    fn validation_rejects_wrong_type_enum_and_nonvolatile_key() {
-        for (ns, value) in [
-            ("ui-theme", json!({"fontSize": 9})),
-            ("ui-chat", json!({"performanceUsage": "verbose"})),
-            ("ui-settings", json!({"enabled": "yes"})),
-            ("permission", json!({"presets": {}})),
-        ] {
-            assert!(
-                validate_settings_user_section(ns, &value).is_err(),
-                "{ns} accepted invalid write {value}"
-            );
-        }
-        assert!(validate_settings_user_section("ui-theme", &json!({"fontSize": 15})).is_ok());
-        assert!(
-            validate_settings_user_section("ui-chat", &json!({"performanceUsage": "compact"}))
-                .is_ok()
-        );
-    }
-
-    #[test]
-    fn catalog_covers_chat_and_model_settings_namespaces() {
-        for ns in [
-            "agent-default-model",
-            "ui-chat",
-            "ui-conversation",
-            "ui-theme",
-            "locale",
-            "shortcuts",
-            "connection",
-            "ui-settings-models",
-            "llm-deepseek",
-            "llm-deepseek-account",
-            "llm-pi-ai",
-        ] {
-            let entry = settings_catalog_entry(ns).unwrap_or_else(|| panic!("missing {ns}"));
-            assert!(entry["schema"].is_object(), "{ns} schema");
-            assert!(entry["defaultValue"].is_object(), "{ns} defaults");
-            assert!(
-                entry.get("volatileAccess").is_some(),
-                "{ns} access metadata"
-            );
-        }
-        assert_eq!(
-            settings_base_value("agent-default-model"),
-            json!({"provider":"deepseek-official","model":"deepseek-flash"})
-        );
-        assert_eq!(settings_base_value("shortcuts")["stopSequenceMs"], 500);
-        assert!(!settings_auto_generate("agent-default-model"));
-        assert!(!settings_auto_generate("llm-deepseek"));
-        assert!(settings_auto_generate("llm-deepseek-account"));
-        assert!(settings_auto_generate("ui-settings-models"));
-    }
-
-    #[test]
-    fn legacy_effective_values_diff_back_to_sparse_user_layers() {
-        let base = json!({"a":1,"nested":{"keep":true,"change":"base"},"same":[1]});
-        let effective = json!({"a":1,"nested":{"keep":true,"change":"user"},"same":[1],"added":2});
-        assert_eq!(
-            sparse_user_diff(&effective, &base),
-            json!({"nested":{"change":"user"},"added":2})
-        );
-    }
-
-    #[tokio::test]
-    async fn writes_layer_persist_conflict_and_mutate_object_forms() {
-        let root = std::env::temp_dir().join(format!(
-            "dsh-settings-backend-test-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .expect("clock")
-                .as_nanos()
-        ));
-        std::fs::create_dir_all(&root).expect("temp root");
-        let backend = SettingsBackend::open(&root).await.expect("open settings");
-        let described = backend.describe().expect("describe");
-        let chat = described["namespaces"]
-            .as_array()
-            .expect("namespaces")
-            .iter()
-            .find(|row| row["ns"] == "ui-chat")
-            .expect("ui-chat namespace");
-        assert_eq!(chat["value"]["performanceUsage"], "detailed");
-        assert_eq!(chat["base"]["linkOpening"], "sidebar");
-        assert_eq!(chat["user"], json!({}));
-
-        let updated = backend
-            .update(
-                "ui-chat".into(),
-                json!({"performanceUsage":"compact"}),
-                Some(0),
-            )
-            .await
-            .expect("update");
-        assert_eq!(updated["revision"], 1);
-        assert_eq!(updated["user"], json!({"performanceUsage":"compact"}));
-        assert_eq!(updated["value"]["performanceUsage"], "compact");
-        assert_eq!(updated["value"]["linkOpening"], "sidebar");
-
-        let unchanged = backend
-            .update(
-                "ui-chat".into(),
-                json!({"performanceUsage":"compact"}),
-                Some(1),
-            )
-            .await
-            .expect("unchanged write");
-        assert_eq!(unchanged["revision"], 1);
-
-        let conflict = backend
-            .update(
-                "ui-chat".into(),
-                json!({"performanceUsage":"detailed"}),
-                Some(0),
-            )
-            .await
-            .expect_err("stale revision");
-        assert_eq!(conflict.code, "settings/conflict");
-
-        let mutated = backend
-            .mutate(
-                "llm-pi-ai".into(),
-                json!([
-                    {"op":"set","path":["providers","custom"],"value":{"api":"openai-completions","baseURL":"https://example.test/v1","models":[{"id":"x"}]}},
-                    {"op":"set","path":["providers","custom","models",0,"id"],"value":"y"}
-                ]),
-                Some(0),
-            )
-            .await
-            .expect("object-form mutate");
-        assert_eq!(
-            mutated["user"]["providers"]["custom"]["models"][0]["id"],
-            "y"
-        );
-        assert_eq!(
-            mutated["value"]["providers"]["custom"]["api"],
-            "openai-completions"
-        );
-
-        let replaced = backend
-            .replace(
-                "ui-conversation".into(),
-                json!({"busyEnter":"steer"}),
-                Some(0),
-            )
-            .await
-            .expect("replace writes only the replacement over raw inherited config");
-        assert_eq!(replaced["revision"], 1);
-        assert_eq!(replaced["user"], json!({"busyEnter":"steer"}));
-        assert_eq!(replaced["value"]["busyEnter"], "steer");
-        assert_eq!(replaced["value"]["maxConcurrentFileUploads"], 2);
-
-        let unset = backend
-            .mutate(
-                "ui-conversation".into(),
-                json!([{"op":"unset","path":["busyEnter"]}]),
-                Some(1),
-            )
-            .await
-            .expect("object unset restores inherited resolution");
-        assert_eq!(unset["revision"], 2);
-        assert_eq!(unset["user"], json!({}));
-        assert_eq!(unset["value"]["busyEnter"], "queue");
-
-        let model = backend
-            .replace(
-                "agent-default-model".into(),
-                json!({"model":"deepseek-v4-pro"}),
-                Some(0),
-            )
-            .await
-            .expect("replace pins explicitly inherited composition values");
-        assert_eq!(
-            model["user"],
-            json!({"provider":"deepseek-official","model":"deepseek-v4-pro"})
-        );
-        let model_reset = backend
-            .replace("agent-default-model".into(), json!({}), Some(1))
-            .await
-            .expect("empty replace canonicalizes back to the inherited entry");
-        assert_eq!(model_reset["user"], json!({}));
-        assert_eq!(model_reset["value"]["model"], "deepseek-flash");
-
-        let invalid = backend
-            .update("ui-theme".into(), json!({"fontSize":9}), None)
-            .await
-            .expect_err("schema type/range rejection");
-        assert_eq!(invalid.code, "settings/rejected");
-        assert_eq!(invalid.details["ns"], "ui-theme");
-
-        drop(backend);
-        let reopened = SettingsBackend::open(&root).await.expect("reopen settings");
-        let described = reopened.describe().expect("describe reopened");
-        let chat = described["namespaces"]
-            .as_array()
-            .expect("namespaces")
-            .iter()
-            .find(|row| row["ns"] == "ui-chat")
-            .expect("ui-chat namespace");
-        assert_eq!(chat["user"]["performanceUsage"], "compact");
-        let pi = described["namespaces"]
-            .as_array()
-            .expect("namespaces")
-            .iter()
-            .find(|row| row["ns"] == "llm-pi-ai")
-            .expect("llm-pi-ai namespace");
-        assert_eq!(pi["user"]["providers"]["custom"]["models"][0]["id"], "y");
-        let conversation = described["namespaces"]
-            .as_array()
-            .expect("namespaces")
-            .iter()
-            .find(|row| row["ns"] == "ui-conversation")
-            .expect("ui-conversation namespace");
-        assert_eq!(conversation["user"], json!({}));
-        assert_eq!(conversation["value"]["busyEnter"], "queue");
-        assert_eq!(conversation["value"]["maxConcurrentFileUploads"], 2);
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn nested_object_form_sections_validate_and_unknown_top_level_is_rejected() {
-        assert!(
-            validate_settings_user_section(
-                "llm-pi-ai",
-                &json!({"providers":{"custom":{"api":"openai-completions","baseURL":"https://example.test/v1","models":[{"id":"x"}]}}})
-            )
-            .is_ok()
-        );
-        assert!(
-            validate_settings_user_section("llm-pi-ai", &json!({"providers":{"custom":{"api":7}}}))
-                .is_err()
-        );
-        assert!(validate_settings_user_section("llm-pi-ai", &json!({"unknown":{}})).is_err());
+impl Drop for SettingsFileWatch {
+    fn drop(&mut self) {
+        self.task.abort();
     }
 }
 
@@ -1092,220 +676,282 @@ pub(crate) struct SettingsBackend {
     file: Arc<PathBuf>,
     pub(crate) state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    io: Arc<AsyncMutex<()>>,
+    _watch: Arc<SettingsFileWatch>,
 }
 
-/// Recover the sparse override whose merge over `base` reproduces a legacy
-/// effective value. Objects recurse because `mergeLayers` merges objects;
-/// scalars and arrays compare wholesale.
-fn sparse_user_diff(effective: &Value, base: &Value) -> Value {
-    let (Some(effective), Some(base)) = (effective.as_object(), base.as_object()) else {
-        return if effective == base {
-            json!({})
-        } else {
-            effective.clone()
-        };
-    };
-    let mut out = serde_json::Map::new();
-    for (key, value) in effective {
-        match base.get(key) {
-            Some(base_value) if base_value == value => {}
-            Some(base_value) if value.is_object() && base_value.is_object() => {
-                let child = sparse_user_diff(value, base_value);
-                if child.as_object().is_some_and(|child| !child.is_empty()) {
-                    out.insert(key.clone(), child);
-                }
-            }
-            _ => {
-                out.insert(key.clone(), value.clone());
+fn settings_defaults() -> Value {
+    json!({
+        "ui-settings-general": {"welcomeNoticeVersion": null},
+        "ui-settings-models": {"credentialOnboarding": null},
+        "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": "compact", "developerTools": false},
+        "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
+        "ui-conversation": {"busyEnter": "queue"},
+        "ui-settings": {"enabled": false},
+        "locale": {"preference": null},
+        "ui-theme": {"preference": "system"},
+        "permission": {"defaultPreset": null},
+        "action-cards": {"enabled": true},
+        "session-log-deepseek": {"enabled": false},
+        "llm": {"providers": {}},
+    })
+}
+
+fn merge_json(target: &mut Value, patch: Value) {
+    match (target, patch) {
+        (Value::Object(target), Value::Object(patch)) => {
+            for (key, value) in patch {
+                merge_json(target.entry(key).or_insert(Value::Null), value);
             }
         }
+        (target, patch) => *target = patch,
     }
-    Value::Object(out)
 }
 
-fn settings_rejected(ns: &str, message: impl Into<String>) -> RemoteFailure {
-    RemoteFailure::with_details(
-        "settings/rejected",
-        message.into(),
-        json!({"ns": ns})
-            .as_object()
-            .expect("details object")
-            .clone(),
-    )
+async fn read_settings_document_bytes(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    let file = match tokio::fs::File::open(path).await {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    let mut bytes = Vec::new();
+    file.take((SETTINGS_DOCUMENT_MAX_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|error| error.to_string())?;
+    if bytes.len() > SETTINGS_DOCUMENT_MAX_BYTES {
+        return Err(format!(
+            "settings document exceeds the {} byte budget",
+            SETTINGS_DOCUMENT_MAX_BYTES
+        ));
+    }
+    Ok(Some(bytes))
+}
+
+/// Project the durable document into the complete namespace value set it
+/// represents. Revision metadata stays service-owned: a hand edit cannot move
+/// the conflict clock backwards or forwards without changing a value.
+fn parse_external_settings_document(
+    bytes: Option<&[u8]>,
+) -> Result<BTreeMap<String, Value>, String> {
+    let document = match bytes {
+        None => json!({}),
+        Some(bytes) => serde_json::from_slice::<Value>(bytes)
+            .map_err(|error| format!("invalid settings store: {error}"))?,
+    };
+    let document = document
+        .as_object()
+        .ok_or_else(|| "invalid settings store: root must be an object".to_owned())?;
+    let mut rows = BTreeMap::new();
+    for (ns, value) in settings_defaults().as_object().expect("defaults object") {
+        rows.insert(ns.clone(), value.clone());
+    }
+    for (ns, row) in document {
+        let row = row.as_object().ok_or_else(|| {
+            format!("invalid settings store: namespace \"{ns}\" must be an object")
+        })?;
+        if !row.contains_key("value") {
+            return Err(format!(
+                "invalid settings store: namespace \"{ns}\" has no value"
+            ));
+        }
+        rows.insert(ns.clone(), row.get("value").cloned().unwrap_or(Value::Null));
+    }
+    Ok(rows)
+}
+
+fn advanced_revision(revision: u64) -> u64 {
+    revision.saturating_add(1)
+}
+
+/// Atomically adopt one complete external document and return revisioned
+/// namespace change notifications. `retired` carries revisions across removal
+/// and re-addition, matching the oracle Settings service's memory of inactive
+/// namespaces without persisting that clock into the user-editable document.
+fn apply_external_settings_rows(
+    state: &Arc<SyncMutex<Value>>,
+    incoming: BTreeMap<String, Value>,
+    retired: &mut BTreeMap<String, u64>,
+) -> Vec<(String, u64)> {
+    let mut rows = state.lock().expect("settings state poisoned");
+    let object = rows.as_object_mut().expect("settings object");
+    let current = object
+        .iter()
+        .map(|(ns, row)| {
+            (
+                ns.clone(),
+                (
+                    row.get("value").cloned(),
+                    row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                ),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let names = current
+        .keys()
+        .cloned()
+        .chain(incoming.keys().cloned())
+        .collect::<BTreeSet<_>>();
+    let mut next = serde_json::Map::new();
+    let mut changes = Vec::new();
+    for ns in names {
+        match (current.get(&ns), incoming.get(&ns)) {
+            (Some((previous_value, previous_revision)), Some(value)) => {
+                let unchanged = previous_value.as_ref() == Some(value);
+                let revision = if unchanged {
+                    *previous_revision
+                } else {
+                    advanced_revision(*previous_revision)
+                };
+                if !unchanged {
+                    changes.push((ns.clone(), revision));
+                }
+                next.insert(ns, json!({"value": value, "revision": revision}));
+            }
+            (None, Some(value)) => {
+                let revision = retired.remove(&ns).map(advanced_revision).unwrap_or(0);
+                changes.push((ns.clone(), revision));
+                next.insert(ns, json!({"value": value, "revision": revision}));
+            }
+            (Some((_, previous_revision)), None) => {
+                let revision = advanced_revision(*previous_revision);
+                // Arbitrary file keys can churn forever; cap the oracle's inactive-namespace
+                // memory rather than letting an adversarial document sequence grow the task.
+                if retired.len() >= SETTINGS_RETIRED_REVISION_LIMIT {
+                    retired.clear();
+                }
+                retired.insert(ns.clone(), revision);
+                changes.push((ns, revision));
+            }
+            (None, None) => {}
+        }
+    }
+    *object = next;
+    changes
+}
+
+fn publish_settings_changes(
+    events: &Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    changes: Vec<(String, u64)>,
+) {
+    let Some(broker) = events
+        .lock()
+        .expect("settings events poisoned")
+        .as_ref()
+        .cloned()
+    else {
+        return;
+    };
+    for (ns, revision) in changes {
+        broker.publish_notification(
+            "settings/document-updated",
+            vec![json!(ns), json!(revision)],
+        );
+    }
+}
+
+fn warn_settings_reload_once(last_error: &mut Option<String>, error: String) {
+    if last_error.as_ref() != Some(&error) {
+        tracing::warn!(%error, "settings document reload failed");
+        *last_error = Some(error);
+    }
+}
+
+/// Poll the exact document path, including deletion and recreation. Polling
+/// mirrors the native HMR watcher and keeps this observer platform-neutral;
+/// reads are byte-capped, serialized against service writes, and owned by the
+/// backend's RAII watch handle.
+async fn watch_settings_file(
+    file: Arc<PathBuf>,
+    state: Arc<SyncMutex<Value>>,
+    events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    io: Arc<AsyncMutex<()>>,
+) {
+    let mut interval = tokio::time::interval(SETTINGS_WATCH_INTERVAL);
+    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut observed = None::<Option<Vec<u8>>>;
+    let mut retired = BTreeMap::new();
+    let mut last_error = None;
+    loop {
+        interval.tick().await;
+        let _serialized = io.lock().await;
+        let bytes = match read_settings_document_bytes(&file).await {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                warn_settings_reload_once(&mut last_error, error);
+                continue;
+            }
+        };
+        if observed.as_ref() == Some(&bytes) {
+            continue;
+        }
+        observed = Some(bytes.clone());
+        let incoming = match parse_external_settings_document(bytes.as_deref()) {
+            Ok(incoming) => incoming,
+            Err(error) => {
+                warn_settings_reload_once(&mut last_error, error);
+                continue;
+            }
+        };
+        let changes = apply_external_settings_rows(&state, incoming, &mut retired);
+        publish_settings_changes(&events, changes);
+        last_error = None;
+    }
 }
 
 impl SettingsBackend {
     async fn open(state_root: &Path) -> Result<Self, String> {
         let file = state_root.join("settings.json");
-        let mut rows = match tokio::fs::read_to_string(&file).await {
-            Ok(text) => serde_json::from_str::<Value>(&text)
+        let mut rows = match read_settings_document_bytes(&file).await? {
+            Some(bytes) => serde_json::from_slice::<Value>(&bytes)
                 .map_err(|error| format!("invalid settings store: {error}"))?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => json!({}),
-            Err(error) => return Err(error.to_string()),
+            None => json!({}),
         };
         if !rows.is_object() {
             return Err("invalid settings store: root must be an object".into());
         }
-        let catalog_names = settings_catalog()
-            .as_object()
-            .expect("catalog object")
-            .keys()
-            .cloned()
-            .collect::<Vec<_>>();
-        rows.as_object_mut()
-            .expect("settings object")
-            .retain(|ns, _| catalog_names.iter().any(|known| known == ns));
-        for ns in &catalog_names {
+        for (ns, value) in settings_defaults().as_object().expect("defaults object") {
             rows.as_object_mut()
                 .expect("settings object")
                 .entry(ns.clone())
-                .or_insert_with(|| {
-                    json!({
-                        "base": settings_base_value(ns),
-                        "revision": 0,
-                    })
-                });
+                .or_insert_with(|| json!({"value": value, "revision": 0}));
         }
-        // Wave-17 stores held one effective `value`. Interpret it once as the
-        // sparse user layer whose overlay reproduces that effective value, while
-        // the catalog-owned base is refreshed on every launch.
-        for (ns, row) in rows.as_object_mut().expect("settings object").iter_mut() {
-            let Some(object) = row.as_object_mut() else {
-                return Err("invalid settings store: namespace rows must be objects".into());
-            };
-            let base = settings_base_value(ns);
-            if !object.contains_key("user")
-                && let Some(value) = object.remove("value")
-                && value.is_object()
-            {
-                object.insert("user".into(), sparse_user_diff(&value, &base));
-            }
-            object.insert("base".into(), base);
-            if object.get("user") == Some(&settings_write_base(ns)) {
-                object.remove("user");
-            }
-        }
+        let file = Arc::new(file);
+        let state = Arc::new(SyncMutex::new(rows));
+        let events = Arc::new(SyncMutex::new(None));
+        let io = Arc::new(AsyncMutex::new(()));
+        let watch = Arc::new(SettingsFileWatch::spawn(
+            file.clone(),
+            state.clone(),
+            events.clone(),
+            io.clone(),
+        ));
         let backend = Self {
-            file: Arc::new(file),
-            state: Arc::new(SyncMutex::new(rows)),
-            events: Arc::new(SyncMutex::new(None)),
+            file,
+            state,
+            events,
+            io,
+            _watch: watch,
         };
         backend.persist().await.map_err(|error| error.message)?;
         Ok(backend)
     }
 
-    fn layer(row: &Value, name: &str, ns: &str) -> Value {
-        row.get(name).cloned().unwrap_or_else(|| {
-            if name == "base" {
-                settings_base_value(ns)
-            } else {
-                json!({})
-            }
-        })
-    }
-
-    fn effective_value(ns: &str, row: &Value) -> Value {
-        let base = Self::layer(row, "base", ns);
-        if let Some(user) = row.get("user") {
-            dsh_settings_settings::units::u041a::merge_layers(&base, user)
-        } else {
-            base
-        }
-    }
-
-    fn namespace_row(ns: &str, row: &Value) -> Value {
-        let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
-        let mut value = Self::effective_value(ns, row);
-        let mut base = Self::layer(row, "base", ns);
-        let mut user = row
-            .get("user")
-            .filter(|user| user.is_object())
-            .cloned()
-            .unwrap_or_else(|| json!({}));
-        let mut secrets = Vec::new();
-        if let Ok(schema) = settings_schema_node(ns) {
-            let redacted =
-                dsh_settings_settings::units::u041a::redact_secrets(&schema, Some(&value));
-            if let Some(redacted_value) = redacted.value {
-                value = redacted_value;
-            }
-            secrets = redacted
-                .secrets
-                .into_iter()
-                .map(|secret| json!({"path": secret.path, "set": secret.set}))
-                .collect();
-            if let Some(redacted_base) =
-                dsh_settings_settings::units::u041a::redact_secrets(&schema, Some(&base)).value
-            {
-                base = redacted_base;
-            }
-            if let Some(redacted_user) =
-                dsh_settings_settings::units::u041a::redact_secrets(&schema, Some(&user)).value
-            {
-                user = redacted_user;
-            }
-        }
+    fn namespace_row(ns: &str, value: &Value, revision: u64) -> Value {
         json!({
             "ns": ns,
-            "autoGenerate": settings_auto_generate(ns),
-            "schema": settings_namespace_schema(ns),
+            "autoGenerate": false,
+            "schema": {"type": "object"},
             "value": value,
-            "base": base,
-            "user": user,
-            "applies": "live",
-            "secrets": secrets,
+            "base": value,
+            "user": value,
             "revision": revision,
+            "applies": "live",
+            "secrets": []
         })
     }
 
-    fn describe(&self) -> Result<Value, RemoteFailure> {
-        let rows = self.state.lock().expect("settings state poisoned");
-        let mut namespaces = rows
-            .as_object()
-            .map(|rows| {
-                rows.iter()
-                    .map(|(ns, row)| {
-                        let projected = {
-                            let mut projected = row.clone();
-                            if let Some(object) = projected.as_object_mut() {
-                                for layer in ["base", "user"] {
-                                    if let Some(value) = object.get(layer).cloned()
-                                        && let Ok(form) = project_settings_form(ns, &value)
-                                    {
-                                        object.insert(layer.into(), form);
-                                    }
-                                }
-                            }
-                            projected
-                        };
-                        Self::namespace_row(ns, &projected)
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-        namespaces.sort_by(|left, right| {
-            left.get("ns")
-                .and_then(Value::as_str)
-                .cmp(&right.get("ns").and_then(Value::as_str))
-        });
-        Ok(json!({"writable": true, "hasDocument": true, "namespaces": namespaces}))
-    }
-
-    /// Current volatile `permission.defaultPreset` user setting. `null` and
-    /// absence both mean the schema/config fallback, matching the oracle's
-    /// nullish volatile read.
-    fn permission_default_preset(&self) -> Option<String> {
-        self.state
-            .lock()
-            .expect("settings state poisoned")
-            .get("permission")
-            .and_then(|row| row.get("value"))
-            .and_then(|value| value.get("defaultPreset"))
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-    }
-
-    async fn persist(&self) -> Result<(), RemoteFailure> {
+    async fn persist_unlocked(&self) -> Result<(), RemoteFailure> {
         let text =
             serde_json::to_string_pretty(&*self.state.lock().expect("settings state poisoned"))
                 .map_err(|error| internal(error.to_string()))?;
@@ -1318,6 +964,11 @@ impl SettingsBackend {
             .map_err(|error| internal(error.to_string()))
     }
 
+    async fn persist(&self) -> Result<(), RemoteFailure> {
+        let _serialized = self.io.lock().await;
+        self.persist_unlocked().await
+    }
+
     fn set_event_broker(&self, broker: RemoteEventBroker) {
         *self.events.lock().expect("settings events poisoned") = Some(broker);
     }
@@ -1326,89 +977,61 @@ impl SettingsBackend {
         &self,
         ns: String,
         expected: Option<u64>,
-        change: impl FnOnce(Value, Value) -> Result<Value, RemoteFailure>,
+        change: impl FnOnce(&mut Value) -> Result<(), RemoteFailure>,
     ) -> Result<Value, RemoteFailure> {
-        if settings_catalog_entry(&ns).is_none() {
-            return Err(RemoteFailure::with_details(
-                "settings/rejected",
-                format!("No configurable plugin entry \"{ns}\""),
-                json!({"ns": ns})
-                    .as_object()
-                    .expect("details object")
-                    .clone(),
-            ));
-        }
+        let _serialized = self.io.lock().await;
         let namespace = ns.clone();
-        let mut write_changed = false;
         {
             let mut rows = self.state.lock().expect("settings state poisoned");
             let row = rows
                 .as_object_mut()
                 .ok_or_else(|| internal("invalid settings store"))?
-                .get_mut(&ns)
-                .ok_or_else(|| internal("invalid settings namespace"))?;
+                .entry(ns.clone())
+                .or_insert_with(|| json!({"value": {}, "revision": 0}));
             let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
-            if let Some(expected) = expected
-                && expected != revision
-            {
-                return Err(RemoteFailure::with_details(
-                    "settings/conflict",
-                    format!(
-                        "settings namespace \"{ns}\" changed since it was read (expected revision {expected}, now {revision})"
-                    ),
-                    json!({"ns": ns, "expected": expected, "actual": revision})
-                        .as_object()
-                        .expect("details object")
-                        .clone(),
-                ));
+            if let Some(expected) = expected {
+                if expected != revision {
+                    return Err(RemoteFailure::with_details(
+                        "settings/conflict",
+                        format!(
+                            "settings revision conflict: expected {expected}, actual {revision}"
+                        ),
+                        json!({"ns": ns, "expected": expected, "actual": revision})
+                            .as_object()
+                            .expect("details object")
+                            .clone(),
+                    ));
+                }
             }
-            let previous_user = row.get("user").cloned();
-            let current_raw = previous_user.clone().unwrap_or_else(|| json!({}));
-            let current = project_settings_form(&ns, &current_raw)?;
-            let resolved_base = project_settings_form(&ns, &Self::layer(row, "base", &ns))?;
-            let write_base = project_settings_form(&ns, &settings_write_base(&ns))?;
-            let change_base = write_base.clone();
-            let next = change(current, change_base)
-                .map_err(|error| settings_rejected(&ns, error.message))?;
-            validate_settings_access(&ns, &next)
-                .map_err(|error| settings_rejected(&ns, error.message))?;
-            let effective =
-                dsh_settings_settings::units::u041a::merge_layers(&resolved_base, &next);
-            validate_settings_type(&ns, &effective)
-                .map_err(|error| settings_rejected(&ns, error.message))?;
-            let next_user = (next != write_base).then_some(next);
-            write_changed = previous_user != next_user;
-            let row_object = row.as_object_mut().expect("namespace object");
-            if let Some(next_user) = next_user {
-                row_object.insert("user".into(), next_user);
-            } else {
-                row_object.remove("user");
-            }
-            if write_changed {
-                row["revision"] = json!(revision + 1);
-            }
+            let value = row
+                .get_mut("value")
+                .ok_or_else(|| internal("invalid settings namespace"))?;
+            change(value).map_err(|error| {
+                RemoteFailure::with_details(
+                    if error.code == "settings/conflict" {
+                        "settings/conflict"
+                    } else {
+                        "settings/rejected"
+                    },
+                    error.message,
+                    error.details,
+                )
+            })?;
+            row["revision"] = json!(advanced_revision(revision));
         }
-        self.persist().await?;
-        let row = {
+        self.persist_unlocked().await?;
+        let (value, revision) = {
             let rows = self.state.lock().expect("settings state poisoned");
-            rows.get(&namespace)
-                .cloned()
-                .ok_or_else(|| internal("invalid settings namespace"))?
+            let row = rows
+                .get(&namespace)
+                .ok_or_else(|| internal("invalid settings namespace"))?;
+            (
+                row.get("value").cloned().unwrap_or_else(|| json!({})),
+                row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+            )
         };
-        let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
-        if write_changed
-            && let Some(broker) = self
-                .events
-                .lock()
-                .expect("settings events poisoned")
-                .as_ref()
-        {
-            broker.publish_notification(
-                "settings/document-updated",
-                vec![json!(namespace), json!(revision)],
-            );
-        }
-        Ok(Self::namespace_row(&namespace, &row))
+        publish_settings_changes(&self.events, vec![(namespace.clone(), revision)]);
+        Ok(Self::namespace_row(&namespace, &value, revision))
     }
 
     pub(crate) async fn update(
@@ -1417,13 +1040,12 @@ impl SettingsBackend {
         patch: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
-        self.write(ns, expected, move |current, _base| {
+        self.write(ns, expected, move |value| {
             if !patch.is_object() {
-                return Err(bad_request("Config $ contains a non-plain root"));
+                return Err(bad_request("settings patch must be an object"));
             }
-            Ok(dsh_settings_settings::units::u041a::merge_layers(
-                &current, &patch,
-            ))
+            merge_json(value, patch);
+            Ok(())
         })
         .await
     }
@@ -1434,14 +1056,12 @@ impl SettingsBackend {
         replacement: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
-        self.write(ns, expected, move |_current, base| {
+        self.write(ns, expected, move |value| {
             if !replacement.is_object() {
-                return Err(bad_request("Config $ contains a non-plain root"));
+                return Err(bad_request("settings section must be an object"));
             }
-            Ok(dsh_settings_settings::units::u041a::merge_layers(
-                &base,
-                &replacement,
-            ))
+            *value = replacement;
+            Ok(())
         })
         .await
     }
@@ -1452,240 +1072,157 @@ impl SettingsBackend {
         ops: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
-        let schema = settings_schema_node(&ns)?;
-        let access = settings_access_tree(&ns)
-            .cloned()
-            .ok_or_else(|| internal(format!("missing volatile access metadata for {ns}")))?;
-        self.write(ns, expected, move |current, base| {
+        self.write(ns, expected, move |value| {
             let Some(ops) = ops.as_array() else {
                 return Err(bad_request("settings ops must be an array"));
             };
-            let mut value = current;
             for op in ops {
                 let path = op
                     .get("path")
                     .and_then(Value::as_array)
-                    .and_then(|path| {
-                        path.iter()
-                            .map(|part| {
-                                part.as_str()
-                                    .map(str::to_owned)
-                                    .or_else(|| part.as_u64().map(|index| index.to_string()))
-                            })
-                            .collect::<Option<Vec<_>>>()
-                    })
+                    .and_then(|path| path.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
                     .ok_or_else(|| bad_request("invalid settings path"))?;
-                if path.len() > 32 {
+                if path.is_empty() || path.len() > 32 {
                     return Err(bad_request("invalid settings path"));
                 }
-                let path_refs = path.iter().map(String::as_str).collect::<Vec<_>>();
-                if !path.is_empty() && !access_path_allowed(&access, &path_refs) {
-                    return Err(bad_request(format!(
-                        "Config field \"{}\" is not volatile",
-                        path.join(".")
-                    )));
+                let mut node = &mut *value;
+                for key in &path[..path.len() - 1] {
+                    if !node.is_object() {
+                        *node = json!({});
+                    }
+                    node = node
+                        .as_object_mut()
+                        .and_then(|object| object.get_mut(*key))
+                        .ok_or_else(|| bad_request("invalid settings path"))?;
                 }
-                let operation = match op.get("op").and_then(Value::as_str) {
+                let object = node
+                    .as_object_mut()
+                    .ok_or_else(|| bad_request("invalid settings target"))?;
+                let last = *path.last().expect("nonempty path");
+                match op.get("op").and_then(Value::as_str) {
                     Some("set") => {
-                        let Some(value) = op.get("value").cloned() else {
-                            return Err(bad_request("invalid settings value"));
-                        };
-                        dsh_settings_settings::units::u041a::SettingsPathOp::Set {
-                            path: path.clone(),
-                            value,
-                        }
+                        object.insert(
+                            last.to_owned(),
+                            op.get("value").cloned().unwrap_or(Value::Null),
+                        );
                     }
                     Some("unset") => {
-                        let parent = path[..path.len().saturating_sub(1)]
-                            .iter()
-                            .fold(Some(&value), |node, key| json_member(node, key));
-                        let inherited = json_path(&base, &path_refs).cloned();
-                        if inherited.is_some() && !matches!(parent, Some(Value::Array(_))) {
-                            dsh_settings_settings::units::u041a::SettingsPathOp::Set {
-                                path: path.clone(),
-                                value: inherited.expect("checked inherited"),
-                            }
-                        } else {
-                            dsh_settings_settings::units::u041a::SettingsPathOp::Unset {
-                                path: path.clone(),
-                            }
-                        }
+                        object.remove(last);
                     }
                     _ => return Err(bad_request("invalid settings operation")),
-                };
-                value = Value::Object(
-                    dsh_settings_settings::units::u041a::apply_path_op(&value, &operation, &schema)
-                        .map_err(bad_request)?,
-                );
+                }
             }
-            Ok(value)
+            Ok(())
         })
         .await
     }
 }
 
-/// Shipped permission table from `packages/bundle/base/cordis.patch.yml`.
-/// Declaration order and the absence of configured labels/descriptions are
-/// both wire-visible in the process catalog.
-fn shipped_permission_preset_table() -> PresetTable {
-    PresetTable::new(vec![
-        (
-            "read-only".to_owned(),
-            PresetSpec {
-                sandbox: SandboxMode::ReadOnly,
-                approval: ApprovalPolicy::Ask,
-                name: None,
-                description: None,
+fn settings_write_error(error: RemoteFailure, ns: &str) -> settings_controller::SettingsWriteError {
+    if error.code == "settings/conflict" {
+        let expected = error
+            .details
+            .get("expected")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let actual = error
+            .details
+            .get("actual")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        return settings_controller::SettingsWriteError::Conflict(
+            settings_controller::SettingsConflictFacts {
+                message: format!(
+                    "settings namespace \"{ns}\" changed since it was read (expected revision {expected}, now {actual})"
+                ),
+                expected,
+                actual,
             },
-        ),
-        (
-            "workspace-write".to_owned(),
-            PresetSpec {
-                sandbox: SandboxMode::WorkspaceWrite,
-                approval: ApprovalPolicy::Ask,
-                name: None,
-                description: None,
-            },
-        ),
-        (
-            "danger-full-access".to_owned(),
-            PresetSpec {
-                sandbox: SandboxMode::DangerFullAccess,
-                approval: ApprovalPolicy::Never,
-                name: None,
-                description: None,
-            },
-        ),
-    ])
-}
-
-/// Deployment permission mode exactly as the shipped base composition reads
-/// it: `DSH_PERMISSION_MODE`, falling back to `workspace-write`.
-fn composed_permission_mode() -> Result<(SandboxMode, ApprovalPolicy), String> {
-    let mode = std::env::var("DSH_PERMISSION_MODE")
-        .ok()
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| "workspace-write".to_owned());
-    match mode.as_str() {
-        "read-only" => Ok((SandboxMode::ReadOnly, ApprovalPolicy::Ask)),
-        "workspace-write" => Ok((SandboxMode::WorkspaceWrite, ApprovalPolicy::Ask)),
-        "danger-full-access" => Ok((SandboxMode::DangerFullAccess, ApprovalPolicy::Never)),
-        _ => Err(format!(
-            "DSH_PERMISSION_MODE must be read-only, workspace-write, or danger-full-access; got \"{mode}\""
-        )),
+        );
     }
+    settings_controller::SettingsWriteError::Rejected(error.message)
 }
 
-/// Real live-Session adapter of the permission crate's narrow seam. Cloning
-/// the `LiveSession` keeps the exact materialized object alive for one Remote
-/// call, as the TypeScript object reference does.
-struct BackendPermissionSession {
-    session: LiveSession,
-}
-
-impl PermissionSession for BackendPermissionSession {
-    fn id(&self) -> CoreSessionId {
-        self.session.id()
+#[async_trait]
+impl settings_controller::SettingsFormsPort for SettingsBackend {
+    fn writable(&self) -> bool {
+        true
     }
 
-    fn append(&self, kind: &str, data: Value) {
-        self.session
-            .append(SessionEventInput {
-                kind: kind.to_owned(),
-                data,
-                surface_op: None,
-                source_event_seqs: None,
-                ignorable: None,
-                time: None,
+    fn describe_redacted(&self) -> Result<Vec<settings_controller::SettingsDescriptor>, String> {
+        let rows = self.state.lock().expect("settings state poisoned");
+        let mut namespaces = rows
+            .as_object()
+            .map(|rows| {
+                rows.iter()
+                    .map(|(ns, row)| settings_controller::SettingsDescriptor {
+                        ns: ns.clone(),
+                        auto_generate: false,
+                        schema: json!({"type": "object"}),
+                        value: row.get("value").cloned().unwrap_or(Value::Null),
+                        base: row.get("value").cloned(),
+                        user: row.get("value").cloned(),
+                        revision: row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                        applies: settings_controller::SettingsApplies::Live,
+                        secrets: Some(Vec::new()),
+                    })
+                    .collect::<Vec<_>>()
             })
-            .expect("permission knob event validated by its typed writer");
+            .unwrap_or_default();
+        namespaces.sort_by(|left, right| left.ns.cmp(&right.ns));
+        Ok(namespaces)
     }
 
-    fn events(&self) -> Vec<SessionEventView> {
-        self.session
-            .events()
-            .iter()
-            .map(|event| SessionEventView {
-                kind: event.kind.clone(),
-                data: event.data.clone(),
-            })
-            .collect()
+    async fn update(
+        &self,
+        ns: &str,
+        patch: serde_json::Map<String, Value>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        SettingsBackend::update(self, ns.to_owned(), Value::Object(patch), expected_revision)
+            .await
+            .map(|_| ())
+            .map_err(|error| settings_write_error(error, ns))
+    }
+
+    async fn replace(
+        &self,
+        ns: &str,
+        section: serde_json::Map<String, Value>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        SettingsBackend::replace(
+            self,
+            ns.to_owned(),
+            Value::Object(section),
+            expected_revision,
+        )
+        .await
+        .map(|_| ())
+        .map_err(|error| settings_write_error(error, ns))
+    }
+
+    async fn mutate(
+        &self,
+        ns: &str,
+        ops: Vec<settings_controller::SettingsPathOpView>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        let ops = serde_json::to_value(ops).map_err(|error| {
+            settings_controller::SettingsWriteError::Rejected(error.to_string())
+        })?;
+        SettingsBackend::mutate(self, ns.to_owned(), ops, expected_revision)
+            .await
+            .map(|_| ())
+            .map_err(|error| settings_write_error(error, ns))
+    }
+
+    async fn prepare_document(&self) -> Result<String, String> {
+        Ok(self.file.to_string_lossy().into_owned())
     }
 }
 
-struct BackendLiveSessions {
-    runtime: SessionPersistenceRuntime,
-}
-
-impl LiveSessions for BackendLiveSessions {
-    fn get(&self, id: &CoreSessionId) -> Option<Arc<dyn PermissionSession>> {
-        self.runtime.materialized_session(id).map(|session| {
-            Arc::new(BackendPermissionSession { session }) as Arc<dyn PermissionSession>
-        })
-    }
-}
-
-fn compose_permission_presets(
-    settings: &SettingsBackend,
-    runtime: SessionPersistenceRuntime,
-) -> Result<Arc<PermissionPresetService>, String> {
-    let (sandbox, approval) = composed_permission_mode()?;
-    let permission_settings = settings.clone();
-    let config = PermissionPresetsConfig {
-        presets: Some(shipped_permission_preset_table()),
-        default_preset: Arc::new(move || permission_settings.permission_default_preset()),
-    };
-    let service = PermissionPresetService::new(
-        config,
-        Some(sandbox),
-        Some(approval),
-        Arc::new(BackendLiveSessions { runtime }),
-    )
-    .map_err(|error| error.0)?;
-    // Startup owns no materialized sessions; later materialization invokes the
-    // same pinning path explicitly at the commit point.
-    service.activate(&[]).map_err(|error| error.0)?;
-    Ok(Arc::new(service))
-}
-
-/// Register the oracle's `permissions` projection closure. The wire derivation
-/// must close over this composition's defaults, so it cannot be a static member
-/// of the shared ready-unit table.
-fn register_permission_projection(
-    projections: &SessionProjectionRuntime,
-    service: Arc<PermissionPresetService>,
-) -> Result<(), String> {
-    projections
-        .register(ProjectionDefinition {
-            key: PERMISSIONS_PROJECTION_KEY.to_owned(),
-            init: Box::new(|_header, _inherited| {
-                serde_json::to_value(PermissionProjectionState::init()).unwrap_or(Value::Null)
-            }),
-            apply: Box::new(|state, event| {
-                let state = serde_json::from_value::<PermissionProjectionState>(state.clone())
-                    .unwrap_or_else(|_| PermissionProjectionState::init());
-                serde_json::to_value(apply_permission_event(&state, &event.kind, &event.data))
-                    .unwrap_or(Value::Null)
-            }),
-            wire: Some(ProjectionWire {
-                view: Box::new(move |state| {
-                    let state = serde_json::from_value::<PermissionProjectionState>(state.clone())
-                        .unwrap_or_else(|_| PermissionProjectionState::init());
-                    json!({"currentValue": service.derive(&state.knobs())})
-                }),
-                summary: true,
-            }),
-            state_version: u64::from(PERMISSIONS_STATE_VERSION),
-        })
-        .map(|_registration| ())
-}
-
-fn permission_remote_failure(
-    error: dsh_interaction_permission_presets::units::u006b::RemoteError,
-) -> RemoteFailure {
-    RemoteFailure::with_details(error.code, error.message, error.details)
-}
-
+#[derive(Clone)]
 struct CredentialsBackend {
     provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
 }
@@ -1732,59 +1269,70 @@ impl CredentialsBackend {
             provider: Arc::new(provider),
         })
     }
+}
 
-    fn reference(
+#[async_trait]
+impl settings_controller::CredentialProviderPort for CredentialsBackend {
+    async fn describe(
+        &self,
         reference: &str,
-    ) -> Result<dsh_credentials_credentials::units::u007a::CredentialRef, RemoteFailure> {
-        dsh_credentials_credentials::units::u007a::CredentialRef::new(reference)
-            .map_err(|error| bad_request(error.to_string()))
-    }
-
-    async fn describe(&self, refs: Vec<String>) -> Result<Value, RemoteFailure> {
-        if refs.len() > 64 {
-            return Err(bad_request(
-                "credentials describe accepts at most 64 references",
-            ));
-        }
-        let mut result = serde_json::Map::new();
-        for reference in refs {
-            let parsed = Self::reference(&reference)?;
-            let info = self
-                .provider
-                .describe(&parsed)
-                .await
-                .map_err(|error| internal(error.to_string()))?;
-            result.insert(reference, encode(info)?);
-        }
-        Ok(Value::Object(result))
-    }
-
-    async fn set(&self, reference: String, value: String) -> Result<(), RemoteFailure> {
-        let parsed = Self::reference(&reference)?;
-        self.provider.set(&parsed, &value).await.map_err(|error| {
-            RemoteFailure::with_details(
-                "credential/rejected",
-                error.to_string(),
-                json!({"ref": reference})
-                    .as_object()
-                    .expect("details object")
-                    .clone(),
-            )
+    ) -> Result<settings_controller::CredentialInfo, String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        let info = self
+            .provider
+            .describe(&reference)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(settings_controller::CredentialInfo {
+            configured: info.configured,
+            source: info.source,
+            writable: info.writable,
+            masked: info.masked,
         })
     }
 
-    async fn unset(&self, reference: String) -> Result<(), RemoteFailure> {
-        let parsed = Self::reference(&reference)?;
-        self.provider.unset(&parsed).await.map_err(|error| {
-            RemoteFailure::with_details(
-                "credential/rejected",
-                error.to_string(),
-                json!({"ref": reference})
-                    .as_object()
-                    .expect("details object")
-                    .clone(),
-            )
-        })
+    async fn set(&self, reference: &str, value: &str) -> Result<(), String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        self.provider
+            .set(&reference, value)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    async fn unset(&self, reference: &str) -> Result<(), String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        self.provider
+            .unset(&reference)
+            .await
+            .map_err(|error| error.to_string())
+    }
+}
+
+struct ScopedSettingsCancellation {
+    token: settings_controller::CancelToken,
+    forward_task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for ScopedSettingsCancellation {
+    fn drop(&mut self) {
+        self.forward_task.abort();
+        self.token.cancel();
+    }
+}
+
+fn settings_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> ScopedSettingsCancellation {
+    let token = settings_controller::CancelToken::new();
+    let gateway = signal.clone();
+    let forwarded = token.clone();
+    let forward_task = tokio::spawn(async move {
+        gateway.wait().await;
+        forwarded.cancel();
+    });
+    ScopedSettingsCancellation {
+        token,
+        forward_task,
     }
 }
 
@@ -1894,6 +1442,7 @@ pub struct BrowserBackendOptions {
     pub documents_directory: Option<String>,
     pub documents_lookup_timeout: Duration,
     pub directory_picker: DirectoryPickerBackendKind,
+    pub legacy_tools: Option<LegacyToolingConfig>,
 }
 
 impl Default for BrowserBackendOptions {
@@ -1902,8 +1451,32 @@ impl Default for BrowserBackendOptions {
             documents_directory: None,
             documents_lookup_timeout: Duration::from_secs(10),
             directory_picker: DirectoryPickerBackendKind::Browse,
+            legacy_tools: None,
         }
     }
+}
+
+/// Oracle legacy-tooling composition for the command plane.
+///
+/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+/// against the live runtime. In the hybrid composition they execute inside
+/// the isolated Node compatibility worker; `entries` activate in order
+/// (service providers before consumers, exactly like the oracle tree) and
+/// their `ctx.tools.register` calls mirror into the command plane's native
+/// registry. `payload_root` is a materialized legacy payload directory
+/// containing `node_modules` (see `apps/dsh/src/assets/
+/// legacy-payload-materializer.mjs`).
+#[derive(Debug, Clone)]
+pub struct LegacyToolingConfig {
+    pub payload_root: PathBuf,
+    pub entries: Vec<LegacyToolingEntry>,
+}
+
+#[derive(Debug, Clone)]
+pub struct LegacyToolingEntry {
+    pub id: String,
+    pub specifier: String,
+    pub config: Value,
 }
 
 fn bridged_tokio_cancellation(
@@ -1946,6 +1519,340 @@ fn bridged_browse_cancellation(
     (local, bridge)
 }
 
+/// Oracle-faithful foreground `bash` tool surface used by the native browser
+/// command plane while the legacy JavaScript compatibility lane is migrated.
+/// It executes through the real shell and preserves the oracle's model-visible
+/// output markers for foreground completion and timeout.
+fn bash_result_text(value: &Value) -> String {
+    let stream = |key: &str| {
+        value
+            .get(key)
+            .and_then(|stream| stream.get("text"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let mut body = stream("stdout");
+    let stderr = stream("stderr");
+    if !stderr.is_empty() {
+        if !body.is_empty() && !body.ends_with('\n') {
+            body.push('\n');
+        }
+        body.push_str("[stderr]\n");
+        body.push_str(&stderr);
+    }
+    if body.is_empty() {
+        body.push_str("(no output)");
+    }
+    let mut markers = Vec::new();
+    if value.get("timedOut").and_then(Value::as_bool) == Some(true) {
+        markers.push(format!(
+            "[timed out after {}ms]",
+            value
+                .get("timeoutMs")
+                .and_then(Value::as_f64)
+                .unwrap_or_default()
+        ));
+    }
+    if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+        markers.push(format!("[killed by signal: {signal}]"));
+    } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+        markers.push(format!(
+            "[exit code: {}]",
+            value
+                .get("exitCode")
+                .and_then(Value::as_i64)
+                .unwrap_or_default()
+        ));
+    }
+    if markers.is_empty() {
+        return body;
+    }
+    if !body.ends_with('\n') {
+        body.push('\n');
+    }
+    body + &markers.join("\n")
+}
+
+struct BashTempFiles {
+    script: PathBuf,
+    stdout: PathBuf,
+    stderr: PathBuf,
+}
+
+impl BashTempFiles {
+    fn create() -> Result<(Self, std::fs::File, std::fs::File), HarnessError> {
+        let id = uuid::Uuid::new_v4();
+        let root = std::env::temp_dir();
+        let files = Self {
+            script: root.join(format!("dsh-bash-{id}.sh")),
+            stdout: root.join(format!("dsh-bash-{id}.stdout")),
+            stderr: root.join(format!("dsh-bash-{id}.stderr")),
+        };
+        let stdout = std::fs::File::create(&files.stdout).map_err(|error| {
+            HarnessError::type_error(format!("bash output file failed: {error}"))
+        })?;
+        let stderr = std::fs::File::create(&files.stderr).map_err(|error| {
+            HarnessError::type_error(format!("bash error file failed: {error}"))
+        })?;
+        Ok((files, stdout, stderr))
+    }
+
+    fn read_capped(path: &std::path::Path) -> (String, bool) {
+        const CAP: usize = 64 * 1024;
+        let bytes = std::fs::read(path).unwrap_or_default();
+        let truncated = bytes.len() > CAP;
+        (
+            String::from_utf8_lossy(&bytes[..bytes.len().min(CAP)]).into_owned(),
+            truncated,
+        )
+    }
+
+    fn stdout(&self) -> (String, bool) {
+        Self::read_capped(&self.stdout)
+    }
+    fn stderr(&self) -> (String, bool) {
+        Self::read_capped(&self.stderr)
+    }
+}
+
+impl Drop for BashTempFiles {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.script);
+        let _ = std::fs::remove_file(&self.stdout);
+        let _ = std::fs::remove_file(&self.stderr);
+    }
+}
+
+fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration, String> {
+    let definition = define_tool(DefineToolOptions {
+        name: "bash".into(),
+        description: "Run a bash command in the shell and return its output.".into(),
+        parameters: json!({
+            "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
+            "command": {"type":"string","required":true,"description":"The bash command to execute."},
+            "timeoutMs": {"type":"number","description":"Timeout in milliseconds."}
+        }),
+        output_schema: json!({"type":"object","additionalProperties":true}),
+        render: Arc::new(|_args, value| {
+            Ok(vec![ContentBlock::Text {
+                text: bash_result_text(value),
+                extra: Default::default(),
+            }])
+        }),
+        presentation_meta: None,
+        defer_loading: None,
+        timeout_ms: Some(120_000.0),
+        is_concurrency_safe: Some(Arc::new(|_| true)),
+        execute: Arc::new(|args, exec| {
+            Box::pin(async move {
+                let command = args
+                    .get("command")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| HarnessError::type_error("bash command must be a string"))?
+                    .to_owned();
+                let timeout_ms = args
+                    .get("timeoutMs")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(120_000.0)
+                    .max(1.0);
+                if exec.signal().aborted() {
+                    return Err(HarnessError::abort(
+                        "tool call aborted before dispatch",
+                        "ABORTED_BEFORE_DISPATCH",
+                    ));
+                }
+                let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+                let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
+                std::fs::write(&files.script, &command).map_err(|error| {
+                    HarnessError::type_error(format!("bash script file failed: {error}"))
+                })?;
+                let mut process = tokio::process::Command::new("/bin/bash");
+                process
+                    .arg(&files.script)
+                    .current_dir(&cwd)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::from(stdout_file))
+                    .stderr(std::process::Stdio::from(stderr_file))
+                    .kill_on_drop(true);
+                let child = process.spawn().map_err(|error| {
+                    HarnessError::named(
+                        "ShellExecutionError",
+                        format!("failed to spawn bash: {error}"),
+                        "SPAWN_FAILED",
+                    )
+                })?;
+                let wait = child.wait_with_output();
+                let output = match tokio::time::timeout(
+                    Duration::from_millis(timeout_ms as u64),
+                    wait,
+                )
+                .await
+                {
+                    Ok(Ok(output)) => output,
+                    Ok(Err(error)) => {
+                        return Err(HarnessError::named(
+                            "ShellExecutionError",
+                            format!("bash execution failed: {error}"),
+                            "EXECUTION_FAILED",
+                        ));
+                    }
+                    Err(_) => {
+                        return Ok(json!({
+                            "kind":"foreground",
+                            "cwd":cwd,
+                            "exitCode":null,
+                            "signal":null,
+                            "timedOut":true,
+                            "aborted":false,
+                            "timeoutMs":timeout_ms,
+                            "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+                            "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+                        }));
+                    }
+                };
+                let code = output.status.code();
+                #[cfg(unix)]
+                let signal = {
+                    use std::os::unix::process::ExitStatusExt;
+                    output.status.signal().map(|signal| signal.to_string())
+                };
+                #[cfg(not(unix))]
+                let signal: Option<String> = None;
+                Ok(json!({
+                    "kind":"foreground",
+                    "cwd":cwd,
+                    "exitCode":code,
+                    "signal":signal,
+                    "timedOut":false,
+                    "aborted":false,
+                    "timeoutMs":timeout_ms,
+                    "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+                    "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+                }))
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        present_call: None,
+        present_result: None,
+    })
+    .map_err(|error| format!("native bash tool definition failed: {error}"))?;
+    registry
+        .register(Arc::new(definition))
+        .map_err(|error| format!("native bash tool registration failed: {error}"))
+}
+
+/// Live ownership of the legacy-tooling composition. Dropping the backend
+/// shuts the Cordis runtime down, which unwinds every JS plugin activation
+/// LIFO and terminates the worker through the bridge provider effect.
+pub struct LegacyToolingRuntime {
+    runtime: Option<dsh_cordis::Runtime>,
+}
+
+impl Drop for LegacyToolingRuntime {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.runtime.take()
+            && let Ok(handle) = tokio::runtime::Handle::try_current()
+        {
+            handle.spawn(async move {
+                runtime.shutdown().await;
+            });
+        }
+    }
+}
+
+struct LegacyToolsPresence;
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::Plugin for LegacyToolsPresence {
+    fn name(&self) -> &'static str {
+        "legacy-tools-presence"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+        // Native presence facts consumed by the worker's inject gate and
+        // capture-projection installation: `tools`/`systemPrompt` are backed
+        // by the real native services through the mirror. `workingDirectory`
+        // is a composition presence fact only; agent-less tool executions
+        // never consult it, and agent-ful working-directory resolution is a
+        // documented interop gap (see crate docs).
+        ctx.provide("tools", Arc::new(0_u8))?;
+        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+        Ok(())
+    }
+}
+
+struct LegacyMirrorProvider {
+    mirror: Arc<dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror>,
+}
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::Plugin for LegacyMirrorProvider {
+    fn name(&self) -> &'static str {
+        "legacy-mirror-provider"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+        ctx.provide(
+            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+        )?;
+        Ok(())
+    }
+}
+
+/// Activate the oracle legacy-tooling composition against one native tool
+/// registry. Entries mount in order through the production
+/// `JsBridgePlugin` path, so every oracle activation semantic (config
+/// validation, inject gating, LIFO disposal, capture mirroring) is the one
+/// the profile loader applies.
+async fn activate_legacy_tooling(
+    tooling: &LegacyToolingConfig,
+    registry: Arc<ToolRegistry>,
+    cwd: &str,
+) -> Result<LegacyToolingRuntime, String> {
+    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+    let mirror =
+        dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new((*registry).clone());
+    let mut runtime = dsh_cordis::Runtime::new();
+    let bridge = Arc::new(NodeJsBridge::default());
+    runtime
+        .mount(&JsBridgeProvider::new(bridge))
+        .await
+        .map_err(|error| format!("legacy tooling bridge mount failed: {error}"))?;
+    runtime
+        .mount(&LegacyToolsPresence)
+        .await
+        .map_err(|error| format!("legacy tooling presence mount failed: {error}"))?;
+    runtime
+        .mount(&LegacyMirrorProvider { mirror })
+        .await
+        .map_err(|error| format!("legacy tooling mirror mount failed: {error}"))?;
+    let base_url = tooling.payload_root.display().to_string();
+    for entry in &tooling.entries {
+        let mut config = entry.config.clone();
+        if let Value::Object(map) = &mut config {
+            map.entry("cwd".to_owned())
+                .or_insert_with(|| Value::String(cwd.to_owned()));
+        }
+        let spec = JsPluginSpec::new(&entry.id, &entry.specifier)
+            .with_base_url(base_url.clone())
+            .with_config(config);
+        runtime
+            .mount(&JsBridgePlugin::new(spec))
+            .await
+            .map_err(|error| {
+                format!("legacy tool entry {} failed to activate: {error}", entry.id)
+            })?;
+    }
+    Ok(LegacyToolingRuntime {
+        runtime: Some(runtime),
+    })
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -1973,9 +1880,10 @@ pub struct BrowserBackend {
     account: AccountBackend,
     settings: SettingsBackend,
     credentials: CredentialsBackend,
-    permission_presets: Arc<PermissionPresetService>,
     home: String,
     cwd: String,
+    _builtin_tool_registrations: Vec<ToolRegistration>,
+    _legacy_runtime: Option<LegacyToolingRuntime>,
 }
 
 fn truncate_code_points(text: &str, limit: usize) -> String {
@@ -2046,6 +1954,18 @@ impl Drop for BrowserBackend {
 }
 
 impl BrowserBackend {
+    /// Live `permission.defaultPreset` settings value backing the permission catalog's volatile read.
+    pub fn permission_default_preset(&self) -> Option<String> {
+        self.settings
+            .state
+            .lock()
+            .expect("settings state poisoned")
+            .pointer("/permission/value/defaultPreset")
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    }
+
     pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
         Self::open_with_options(state_root, BrowserBackendOptions::default()).await
     }
@@ -2146,9 +2066,6 @@ impl BrowserBackend {
         let settings = SettingsBackend::open(state_root).await?;
         let credentials = CredentialsBackend::open(state_root).await?;
         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
-        let permission_presets = compose_permission_presets(&settings, runtime.clone())?;
-        register_permission_projection(&projections, permission_presets.clone())
-            .map_err(|error| format!("permission projection registration failed: {error}"))?;
         let terminals = TerminalController::new(
             LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
             TerminalControllerConfig::default(),
@@ -2172,6 +2089,14 @@ impl BrowserBackend {
             credentials.provider.clone(),
         ));
         let attachments = crate::command_plane::open_attachment_store(state_root);
+        let tool_registry = Arc::new(ToolRegistry::new());
+        let bash_registration = register_native_bash_tool(&tool_registry)?;
+        let legacy_runtime = match &options.legacy_tools {
+            Some(tooling) => {
+                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+            }
+            None => None,
+        };
         let (services, shared) = crate::command_plane::command_plane_services(
             workspace.clone(),
             projections.clone(),
@@ -2180,7 +2105,7 @@ impl BrowserBackend {
             attachments,
             runtime.clone(),
             TurnCompositionServices::nvidia_nim_with_api_key_resolver(
-                Arc::new(ToolRegistry::new()),
+                tool_registry,
                 api_key_resolver,
             ),
             crate::command_plane::ComposedModelRoute {
@@ -2226,12 +2151,13 @@ impl BrowserBackend {
             account,
             settings,
             credentials,
-            permission_presets,
             home,
             cwd,
+            _builtin_tool_registrations: vec![bash_registration],
+            _legacy_runtime: legacy_runtime,
         });
-        backend.install_session_status_events();
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+        backend.install_session_status_events();
         Ok(backend)
     }
 
@@ -2425,36 +2351,6 @@ impl BrowserBackend {
         self.catalog.add_live(workspace_header(header));
     }
 
-    /// Oracle `agent/created` permission pinning for one materialized Session.
-    /// The service's fold makes repeat calls exact no-ops when all three knob
-    /// facts are already present.
-    fn pin_initial_permission(&self, session: &LiveSession) -> Result<(), RemoteFailure> {
-        let adapter = BackendPermissionSession {
-            session: session.clone(),
-        };
-        self.permission_presets
-            .pin_initial_permission(&adapter)
-            .map_err(|error| failure("session/create-failed", error.0))
-    }
-
-    async fn permission_preset_set(
-        &self,
-        request: PermissionPresetSetRequest,
-    ) -> Result<Value, RemoteFailure> {
-        let session_id = request.session_id.clone();
-        let selection = self
-            .permission_presets
-            .set_preset(&request)
-            .map_err(permission_remote_failure)?;
-        if let Some(session) = self.runtime.materialized_session(&session_id) {
-            self.runtime
-                .flush_session(&session)
-                .await
-                .map_err(|error| failure("session/write-failed", error.to_string()))?;
-        }
-        encode(selection)
-    }
-
     async fn read_session(
         &self,
         session_id: &str,
@@ -2488,7 +2384,6 @@ impl BrowserBackend {
                 .await
                 .map_err(|error| failure("session/unavailable", error.to_string()))?,
         };
-        self.pin_initial_permission(&session)?;
         self.forward_live_session_events(session_id);
         let inputs = events
             .iter()
@@ -3200,8 +3095,10 @@ impl BrowserBackend {
     }
 
     fn workspace_follow_stream(&self) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
-        let baseline = self.baseline();
+        // Subscribe before reading the baseline, matching the oracle WorkspaceFeed. A
+        // mutation in the inverse order can otherwise be absent from both frames.
         let mut receiver = self.workspace_events.subscribe();
+        let baseline = self.baseline();
         stream! {
             yield Ok(Some(serde_json::to_value(WorkspaceFollowFrame::Baseline { value: Box::new(baseline) }).unwrap_or(Value::Null)));
             loop {
@@ -3339,11 +3236,6 @@ impl BrowserBackend {
         let id = CoreSessionId::from(named);
         let (header, events, materialized) =
             if let Some(session) = self.runtime.materialized_session(&id) {
-                self.pin_initial_permission(&session)?;
-                self.runtime
-                    .flush_session(&session)
-                    .await
-                    .map_err(|error| failure("session/create-failed", error.to_string()))?;
                 (session.header(), session.events(), true)
             } else {
                 match self.runtime.inspect_session(&id).await {
@@ -3402,11 +3294,6 @@ impl BrowserBackend {
                     {
                         return Ok(SessionCreateResolution::Create(minted_session_id()));
                     }
-                    self.pin_initial_permission(&session)?;
-                    self.runtime
-                        .flush_session(&session)
-                        .await
-                        .map_err(|error| failure("session/create-failed", error.to_string()))?;
                 }
                 Err(SessionPersistenceRuntimeError::AlreadyOwned(_)) => {
                     let Some(session) = self.runtime.materialized_session(&id) else {
@@ -3419,11 +3306,6 @@ impl BrowserBackend {
                     {
                         return Ok(SessionCreateResolution::Create(minted_session_id()));
                     }
-                    self.pin_initial_permission(&session)?;
-                    self.runtime
-                        .flush_session(&session)
-                        .await
-                        .map_err(|error| failure("session/create-failed", error.to_string()))?;
                 }
                 Err(error) => {
                     return Err(failure("session/create-failed", error.to_string()));
@@ -3545,7 +3427,6 @@ impl BrowserBackend {
                 .create_session(header.clone())
                 .await
                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
-            self.pin_initial_permission(&session)?;
             self.runtime
                 .flush_session(&session)
                 .await
@@ -4085,6 +3966,14 @@ pub fn compose_dispatcher_with_backend_and_llm(
     default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
 ) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
+    let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+        Arc::new(backend.settings.clone());
+    let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =
+        Arc::new(backend.credentials.clone());
+    let controller = Arc::new(SettingsController::new(Arc::new(StaticServiceLocator {
+        settings: Some(settings_provider),
+        credentials: Some(credential_provider),
+    })));
 
     register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
         let backend = backend.clone();
@@ -4420,10 +4309,10 @@ pub fn compose_dispatcher_with_backend_and_llm(
     });
 
     register_unary(&mut dispatcher, "settings", "describe", vec![], {
-        let backend = backend.clone();
+        let controller = controller.clone();
         Arc::new(move |_args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move { backend.settings.describe() })
+            let controller = controller.clone();
+            Box::pin(async move { settings_controller_result(controller.describe()) })
         })
     });
     register_unary(
@@ -4432,18 +4321,17 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "update",
         vec!["ns", "patch", "expectedRevision"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .settings
-                        .update(
-                            decode(&args, 0, "settings namespace")?,
-                            args.get(1).cloned().unwrap_or_else(|| json!({})),
-                            args.get(2).and_then(Value::as_u64),
-                        )
-                        .await
+                    let ns = decode(&args, 0, "settings namespace")?;
+                    let patch = decode(&args, 1, "settings patch")?;
+                    let expected_revision =
+                        decode_optional(&args, 2, "settings expected revision")?;
+                    settings_controller_result(
+                        controller.update(ns, patch, expected_revision).await,
+                    )
                 })
             })
         },
@@ -4454,18 +4342,17 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "replace",
         vec!["ns", "section", "expectedRevision"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .settings
-                        .replace(
-                            decode(&args, 0, "settings namespace")?,
-                            args.get(1).cloned().unwrap_or_else(|| json!({})),
-                            args.get(2).and_then(Value::as_u64),
-                        )
-                        .await
+                    let ns = decode(&args, 0, "settings namespace")?;
+                    let section = decode(&args, 1, "settings section")?;
+                    let expected_revision =
+                        decode_optional(&args, 2, "settings expected revision")?;
+                    settings_controller_result(
+                        controller.replace(ns, section, expected_revision).await,
+                    )
                 })
             })
         },
@@ -4476,86 +4363,47 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "mutate",
         vec!["ns", "ops", "expectedRevision"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .settings
-                        .mutate(
-                            decode(&args, 0, "settings namespace")?,
-                            args.get(1).cloned().unwrap_or_else(|| json!([])),
-                            args.get(2).and_then(Value::as_u64),
-                        )
-                        .await
+                    let ns = decode(&args, 0, "settings namespace")?;
+                    let ops = decode(&args, 1, "settings operations")?;
+                    let expected_revision =
+                        decode_optional(&args, 2, "settings expected revision")?;
+                    settings_controller_result(controller.mutate(ns, ops, expected_revision).await)
                 })
             })
         },
     );
-    register_unary(
+    register_unary_cancellable(
         &mut dispatcher,
         "settings",
         "openSettingsDocument",
         vec![],
         {
-            let backend = backend.clone();
-            Arc::new(move |_args, _invocation| {
-                let backend = backend.clone();
+            let controller = controller.clone();
+            Arc::new(move |_args, invocation| {
+                let controller = controller.clone();
                 Box::pin(async move {
-                    let path = backend.settings.file.to_string_lossy().into_owned();
-                    #[cfg(target_os = "macos")]
-                    let command = "open";
-                    #[cfg(not(target_os = "macos"))]
-                    let command = "xdg-open";
-                    std::process::Command::new(command)
-                        .arg(&path)
-                        .spawn()
-                        .map_err(|error| internal(format!("path open failed: {error}")))?;
-                    Ok(json!({"opened": true}))
-                })
-            })
-        },
-    );
-
-    register_unary(&mut dispatcher, "permissionPresets", "catalog", vec![], {
-        let backend = backend.clone();
-        Arc::new(move |_args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move {
-                backend
-                    .permission_presets
-                    .catalog()
-                    .map_err(|error| bad_request(error.0))
-                    .and_then(encode)
-            })
-        })
-    });
-    register_unary(
-        &mut dispatcher,
-        "permissionPresets",
-        "set",
-        vec!["request"],
-        {
-            let backend = backend.clone();
-            Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
-                Box::pin(async move {
-                    let request = decode(&args, 0, "permissionPresets/set request")?;
-                    backend.permission_preset_set(request).await
+                    let cancellation = settings_cancellation(&invocation.signal);
+                    settings_controller_result(
+                        controller
+                            .open_settings_document(cancellation.token.clone())
+                            .await,
+                    )
                 })
             })
         },
     );
 
     register_unary(&mut dispatcher, "credentials", "describe", vec!["refs"], {
-        let backend = backend.clone();
+        let controller = controller.clone();
         Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Box::pin(async move {
-                backend
-                    .credentials
-                    .describe(decode(&args, 0, "credential references")?)
-                    .await
+                let refs = decode(&args, 0, "credential references")?;
+                settings_controller_result(controller.credentials_controller().describe(refs).await)
             })
         })
     });
@@ -4565,32 +4413,34 @@ pub fn compose_dispatcher_with_backend_and_llm(
         "set",
         vec!["ref", "value"],
         {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Arc::new(move |args, _invocation| {
-                let backend = backend.clone();
+                let controller = controller.clone();
                 Box::pin(async move {
-                    backend
-                        .credentials
-                        .set(
-                            decode(&args, 0, "credential reference")?,
-                            decode(&args, 1, "credential value")?,
-                        )
+                    let reference = decode(&args, 0, "credential reference")?;
+                    let value = decode(&args, 1, "credential value")?;
+                    controller
+                        .credentials_controller()
+                        .set(reference, value)
                         .await
                         .map(|()| json!({}))
+                        .map_err(settings_controller_failure)
                 })
             })
         },
     );
     register_unary(&mut dispatcher, "credentials", "unset", vec!["ref"], {
-        let backend = backend.clone();
+        let controller = controller.clone();
         Arc::new(move |args, _invocation| {
-            let backend = backend.clone();
+            let controller = controller.clone();
             Box::pin(async move {
-                backend
-                    .credentials
-                    .unset(decode(&args, 0, "credential reference")?)
+                let reference = decode(&args, 0, "credential reference")?;
+                controller
+                    .credentials_controller()
+                    .unset(reference)
                     .await
                     .map(|()| json!({}))
+                    .map_err(settings_controller_failure)
             })
         })
     });
@@ -4981,219 +4831,400 @@ mod tests {
         (backend, session_id, root)
     }
 
-    fn namespaced_remote_request(
-        namespace: &str,
-        method: &str,
-        args: Value,
-    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
-        dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
-            namespace: namespace.into(),
-            method: method.into(),
-            args: args.as_object().expect("object args").clone(),
-            uplink_window: None,
-            peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
-            signal: None,
+    async fn edit_settings_document(path: &Path, edit: impl FnOnce(&mut Value)) {
+        let text = tokio::fs::read_to_string(path)
+            .await
+            .expect("read settings document");
+        let mut document = serde_json::from_str::<Value>(&text).expect("settings json");
+        edit(&mut document);
+        tokio::fs::write(
+            path,
+            serde_json::to_string_pretty(&document).expect("serialize settings"),
+        )
+        .await
+        .expect("write settings document");
+    }
+
+    async fn await_settings_event(
+        events: &mut dsh_api_gateway::units::u001::host_events::RemoteEventClientStream,
+        ns: &str,
+    ) -> Value {
+        tokio::time::timeout(std::time::Duration::from_secs(3), async {
+            loop {
+                let frame = events.next().await.expect("event stream remains open");
+                if frame.get("event").and_then(Value::as_str) == Some("settings/document-updated")
+                    && frame
+                        .get("args")
+                        .and_then(Value::as_array)
+                        .and_then(|args| args.first())
+                        .and_then(Value::as_str)
+                        == Some(ns)
+                {
+                    return frame;
+                }
+            }
+        })
+        .await
+        .expect("settings file watch publishes document-updated")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn settings_file_watch_reloads_external_edits_into_live_consumers() {
+        use futures::StreamExt;
+
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let default_model = crate::command_plane::SettingsDefaultModel::new(
+            settings.clone(),
+            AgentModelSelection {
+                provider: "fallback-provider".into(),
+                model: "fallback-model".into(),
+                reasoning_effort: None,
+            },
+        );
+        let broker = RemoteEventBroker::new(None);
+        settings.set_event_broker(broker.clone());
+        let _source = broker
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<
+                        Result<_, dsh_api_gateway::units::u001::error::RemoteFailure>,
+                    >()
+                    .boxed()
+                }),
+                dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo {
+                    home: root.display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let mut events = broker
+            .open_remote_events(
+                &json!({"args":{}}),
+                PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+            .expect("owner event stream opens");
+        assert_eq!(events.next().await.expect("ready frame")["type"], "ready");
+
+        let path = root.join("settings.json");
+        edit_settings_document(&path, |document| {
+            document["ui-chat"]["value"]["performanceUsage"] = json!("compact");
+            document["llm"]["value"]["defaultModel"] = json!({
+                "provider": "file-provider",
+                "model": "file-model",
+                "reasoningEffort": "high",
+            });
+        })
+        .await;
+        let llm_event = await_settings_event(&mut events, "llm").await;
+        assert_eq!(llm_event["args"], json!(["llm", 1]));
+        let chat_event = await_settings_event(&mut events, "ui-chat").await;
+        assert_eq!(chat_event["args"], json!(["ui-chat", 1]));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while default_model.current_model().model != "file-model" {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "live default model did not observe the external edit"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
+        let selection = default_model.current_model();
+        assert_eq!(selection.provider, "file-provider");
+        assert_eq!(selection.reasoning_effort.as_deref(), Some("high"));
+        let conflict = settings
+            .update("llm".into(), json!({"defaultModel": null}), Some(0))
+            .await
+            .expect_err("external reload advances the conflict revision");
+        assert_eq!(conflict.code, "settings/conflict");
+
+        let valid_text = tokio::fs::read_to_string(&path)
+            .await
+            .expect("read accepted settings document");
+        tokio::fs::write(&path, "{broken")
+            .await
+            .expect("write invalid settings");
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(300), events.next())
+                .await
+                .is_err(),
+            "invalid external edit must not publish a settings revision"
+        );
+        assert_eq!(default_model.current_model().model, "file-model");
+
+        let mut repaired_document =
+            serde_json::from_str::<Value>(&valid_text).expect("accepted settings json");
+        repaired_document["llm"]["value"]["defaultModel"] = json!({
+            "provider": "repaired-provider",
+            "model": "repaired-model",
+        });
+        tokio::fs::write(
+            &path,
+            serde_json::to_string_pretty(&repaired_document).expect("serialize repair"),
+        )
+        .await
+        .expect("write repaired settings");
+        let repaired = await_settings_event(&mut events, "llm").await;
+        assert_eq!(repaired["args"], json!(["llm", 2]));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while default_model.current_model().model != "repaired-model" {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "repaired settings edit did not reach the live default model"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+
+        tokio::fs::remove_file(&path)
+            .await
+            .expect("remove settings document");
+        let removed = await_settings_event(&mut events, "llm").await;
+        assert_eq!(removed["args"], json!(["llm", 3]));
+        assert_eq!(default_model.current_model().model, "fallback-model");
+        tokio::fs::write(
+            &path,
+            serde_json::to_string_pretty(&repaired_document).expect("serialize recreation"),
+        )
+        .await
+        .expect("recreate settings document");
+        let recreated = await_settings_event(&mut events, "llm").await;
+        assert_eq!(recreated["args"], json!(["llm", 4]));
+        assert_eq!(default_model.current_model().model, "repaired-model");
+
+        drop(default_model);
+        drop(settings);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
+    async fn nvidia_nim_bash_tool_turn_writes_durable_tool_events() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required"
+        );
+        let (backend, session_id, root) = backend_with_session().await;
+        backend.session_prompt(SessionPromptRequest {
+            request_id: "request-nim-bash-tool".into(), session_id: session_id.as_str().into(),
+            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                text: "Use the bash tool exactly once to run the command `printf vm4-tool-ok`. After the tool result returns, reply with only the exact output.".into(),
+            }], client_time_zone: None,
+        }, None).await.expect("prompt accepted");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        loop {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            let kinds = events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>();
+            if kinds.contains(&"turn/end") {
+                assert!(
+                    kinds.contains(&"tool/call"),
+                    "missing tool/call in {kinds:?}"
+                );
+                assert!(
+                    kinds.contains(&"tool/result"),
+                    "missing tool/result in {kinds:?}"
+                );
+                let result = events
+                    .iter()
+                    .find(|event| event.kind == "tool/result")
+                    .expect("tool result");
+                let rendered = serde_json::to_string(&result.data).expect("result json");
+                assert!(
+                    rendered.contains("vm4-tool-ok"),
+                    "tool output missing marker: {rendered}"
+                );
+                println!(
+                    "durable-tool-events-ok session={session_id} root={} kinds={kinds:?}",
+                    root.display()
+                );
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                panic!("turn did not settle; kinds={kinds:?}");
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Last bytes of the durable tool-chain trace, for failure evidence. The
+    /// trace captures every link of the live chain (request tools payload, raw
+    /// model stream events, dispatch decisions, mirror invocation outcomes) so
+    /// a failed live run names the broken link instead of a bare assert.
+    fn tool_chain_trace_tail() -> String {
+        let Ok(path) = std::env::var("DSH_TOOL_TRACE_LOG") else {
+            return "DSH_TOOL_TRACE_LOG unset".to_owned();
+        };
+        let Ok(content) = std::fs::read_to_string(&path) else {
+            return format!("trace log {path} unreadable");
+        };
+        let tail = content
+            .char_indices()
+            .rev()
+            .nth(8192)
+            .map(|(index, _)| &content[index..])
+            .unwrap_or(&content);
+        format!("trace {path} tail:\n{tail}")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a real NVIDIA_NIM_API_KEY, network access, and a materialized legacy payload"]
+    async fn nvidia_nim_legacy_write_tool_turn_writes_durable_tool_events() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required"
+        );
+        let payload = std::env::var("DSH_TEST_LEGACY_PAYLOAD")
+            .expect("DSH_TEST_LEGACY_PAYLOAD payload root required");
+        let root = test_root();
+        if std::env::var("DSH_TOOL_TRACE_LOG").is_err() {
+            // The trace sink is process-global by design; this ignored proof
+            // never runs beside another live tool-chain consumer in one process.
+            unsafe {
+                std::env::set_var(
+                    "DSH_TOOL_TRACE_LOG",
+                    root.join("tool-chain-trace.jsonl").display().to_string(),
+                )
+            };
+        }
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                legacy_tools: Some(LegacyToolingConfig {
+                    payload_root: PathBuf::from(payload),
+                    entries: vec![
+                        LegacyToolingEntry {
+                            id: "fs-local".into(),
+                            specifier: "@deepseek-ai/dsh-fs-local".into(),
+                            config: json!({}),
+                        },
+                        LegacyToolingEntry {
+                            id: "tool-fs".into(),
+                            specifier: "@deepseek-ai/dsh-tool-fs".into(),
+                            config: json!({ "readImage": false }),
+                        },
+                    ],
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("open backend with legacy tooling");
+        let work =
+            std::env::temp_dir().join(format!("dsh-nim-legacy-write-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&work).expect("work dir");
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(work.display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"]
+            .as_str()
+            .expect("session id")
+            .to_owned();
+        // The prompt carries the absolute target path because per-session
+        // working-directory resolution is a documented JS-interop gap: mirrored
+        // executions cross the bridge without an agent projection, so the
+        // oracle fs-local backend can only fall back to its activation cwd
+        // (the process cwd) for relative paths. The mirror unit test
+        // (`oracle_tool_fs_activates_and_executes_through_mirror`) pins the
+        // same absolute-path contract for exactly this reason.
+        let target = work.join("nim-legacy-proof.txt");
+        backend.session_prompt(SessionPromptRequest {
+            request_id: "request-nim-legacy-write".into(), session_id: session_id.as_str().into(),
+            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                text: format!(
+                    "Use the write tool exactly once to create a file at the absolute path {} containing exactly the text vm4-legacy-tool-ok. After the tool result returns, reply with only the word done.",
+                    target.display()
+                ),
+            }], client_time_zone: None,
+        }, None).await.expect("prompt accepted");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        loop {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            let kinds = events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>();
+            if kinds.contains(&"turn/end") {
+                assert!(
+                    kinds.contains(&"tool/call"),
+                    "missing tool/call in {kinds:?}\n{}",
+                    tool_chain_trace_tail()
+                );
+                assert!(
+                    kinds.contains(&"tool/result"),
+                    "missing tool/result in {kinds:?}\n{}",
+                    tool_chain_trace_tail()
+                );
+                let calls = events
+                    .iter()
+                    .filter(|event| event.kind == "tool/call")
+                    .map(|event| serde_json::to_string(&event.data).expect("call json"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                assert!(
+                    calls.contains("\"write\"") || calls.contains("write"),
+                    "expected oracle write tool call: {calls}\n{}",
+                    tool_chain_trace_tail()
+                );
+                let written = work.join("nim-legacy-proof.txt");
+                let content = std::fs::read_to_string(&written).unwrap_or_else(|error| {
+                    panic!(
+                        "oracle write tool must have created {}: {error}\n{}",
+                        written.display(),
+                        tool_chain_trace_tail()
+                    )
+                });
+                assert!(
+                    content.contains("vm4-legacy-tool-ok"),
+                    "written file missing marker: {content}"
+                );
+                println!(
+                    "durable-legacy-tool-events-ok session={session_id} root={} file={} kinds={kinds:?}",
+                    root.display(),
+                    written.display()
+                );
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                panic!(
+                    "turn did not settle; kinds={kinds:?}\n{}",
+                    tool_chain_trace_tail()
+                );
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(work);
     }
 
     fn remote_request(
         method: &str,
         args: Value,
     ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
-        namespaced_remote_request("terminal", method, args)
-    }
-
-    #[tokio::test]
-    async fn permission_catalog_matches_shipped_oracle_and_tracks_settings_writes() {
-        let root = test_root();
-        let backend = BrowserBackend::open(&root).await.expect("open backend");
-        let dispatcher = compose_dispatcher_with_backend(backend.clone());
-        let invoke = |method: &str, args: Value| {
-            namespaced_remote_request("permissionPresets", method, args)
-        };
-
-        let catalog = dispatcher
-            .invoke(invoke("catalog", json!({})))
-            .await
-            .expect("permissionPresets/catalog dispatches");
-        let expected_options = json!([
-            {"value": "read-only", "name": "read-only"},
-            {"value": "workspace-write", "name": "workspace-write"},
-            {"value": "danger-full-access", "name": "danger-full-access"},
-        ]);
-        assert_eq!(catalog["options"], expected_options);
-        assert_eq!(catalog["defaultOptions"], expected_options);
-        assert_eq!(catalog["defaultPreset"], json!("workspace-write"));
-
-        let settings =
-            |method: &str, args: Value| namespaced_remote_request("settings", method, args);
-        let described = dispatcher
-            .invoke(settings("describe", json!({})))
-            .await
-            .expect("settings/describe still dispatches");
-        let permission = described["namespaces"]
-            .as_array()
-            .expect("namespaces")
-            .iter()
-            .find(|row| row["ns"] == json!("permission"))
-            .expect("permission namespace");
-        assert_eq!(permission["revision"], json!(0));
-
-        let updated = dispatcher
-            .invoke(settings(
-                "update",
-                json!({"ns": "permission", "patch": {"defaultPreset": "read-only"}, "expectedRevision": 0}),
-            ))
-            .await
-            .expect("settings/update still dispatches");
-        assert_eq!(updated["value"]["defaultPreset"], json!("read-only"));
-        assert_eq!(updated["revision"], json!(1));
-        let replaced = dispatcher
-            .invoke(settings(
-                "replace",
-                json!({"ns": "permission", "section": {"defaultPreset": "workspace-write"}, "expectedRevision": 1}),
-            ))
-            .await
-            .expect("settings/replace still dispatches");
-        assert_eq!(replaced["value"]["defaultPreset"], json!("workspace-write"));
-        assert_eq!(replaced["revision"], json!(2));
-        let mutated = dispatcher
-            .invoke(settings(
-                "mutate",
-                json!({"ns": "permission", "ops": [{"op": "set", "path": ["defaultPreset"], "value": "danger-full-access"}], "expectedRevision": 2}),
-            ))
-            .await
-            .expect("settings/mutate still dispatches");
-        assert_eq!(
-            mutated["value"]["defaultPreset"],
-            json!("danger-full-access")
-        );
-        assert_eq!(mutated["revision"], json!(3));
-
-        let catalog = dispatcher
-            .invoke(invoke("catalog", json!({})))
-            .await
-            .expect("catalog re-read after settings mutation");
-        assert_eq!(catalog["defaultPreset"], json!("danger-full-access"));
-
-        let created = backend
-            .session_create(SessionCreateRequest {
-                workspace_id: None,
-                cwd: Some(std::env::temp_dir().display().to_string()),
-                session_id: None,
-                agent_preset: None,
-            })
-            .await
-            .expect("create after changing the default preset");
-        let created_id = created["sessionId"].as_str().expect("created id");
-        let (_header, events) = backend.read_session(created_id).await.expect("created log");
-        assert_eq!(
-            events
-                .iter()
-                .map(|event| (event.kind.as_str(), event.data.clone()))
-                .collect::<Vec<_>>(),
-            vec![
-                ("permission/preset", json!({"preset": "danger-full-access"})),
-                ("sandbox/mode", json!({"mode": "danger-full-access"})),
-                ("approval/policy", json!({"policy": "never"})),
-            ]
-        );
-        let _ = std::fs::remove_dir_all(root);
-    }
-
-    #[tokio::test]
-    async fn permission_set_writes_oracle_knob_events_and_updates_projection() {
-        let (backend, session_id, root) = backend_with_session().await;
-        let dispatcher = compose_dispatcher_with_backend(backend.clone());
-        let invoke = |method: &str, args: Value| {
-            namespaced_remote_request("permissionPresets", method, args)
-        };
-
-        let (_header, initial) = backend
-            .read_session(&session_id)
-            .await
-            .expect("initial log");
-        assert_eq!(
-            initial
-                .iter()
-                .map(|event| (event.kind.as_str(), event.data.clone()))
-                .collect::<Vec<_>>(),
-            vec![
-                ("permission/preset", json!({"preset": "workspace-write"})),
-                ("sandbox/mode", json!({"mode": "workspace-write"})),
-                ("approval/policy", json!({"policy": "ask"})),
-            ]
-        );
-
-        let selection = dispatcher
-            .invoke(invoke(
-                "set",
-                json!({"request": {"sessionId": session_id, "preset": "read-only"}}),
-            ))
-            .await
-            .expect("permissionPresets/set dispatches");
-        assert_eq!(selection, json!({"currentValue": "read-only"}));
-
-        let (_header, events) = backend
-            .read_session(&session_id)
-            .await
-            .expect("switched log");
-        assert_eq!(
-            events
-                .iter()
-                .skip(3)
-                .map(|event| (event.kind.as_str(), event.data.clone()))
-                .collect::<Vec<_>>(),
-            vec![
-                ("permission/preset", json!({"preset": "read-only"})),
-                ("sandbox/mode", json!({"mode": "read-only"})),
-            ],
-            "the unchanged ask approval knob must not append a redundant event"
-        );
-        let projections = backend
-            .session_projections(SessionProjectionsRequest {
-                session_id: session_id.as_str().into(),
-            })
-            .await
-            .expect("projections after permission switch");
-        assert_eq!(
-            projections["values"]["permissions"],
-            json!({"currentValue": "read-only"})
-        );
-
-        let before = events.len();
-        let unknown = dispatcher
-            .invoke(invoke(
-                "set",
-                json!({"request": {"sessionId": session_id, "preset": "plan"}}),
-            ))
-            .await
-            .expect_err("unknown preset is rejected");
-        assert_eq!(unknown.code, "gateway/bad-request");
-        let (_header, after_unknown) = backend
-            .read_session(&session_id)
-            .await
-            .expect("log after refusal");
-        assert_eq!(
-            after_unknown.len(),
-            before,
-            "a refused preset writes nothing"
-        );
-
-        let missing = dispatcher
-            .invoke(invoke(
-                "set",
-                json!({"request": {"sessionId": "session-not-live", "preset": "read-only"}}),
-            ))
-            .await
-            .expect_err("persisted-only or absent sessions are rejected");
-        assert_eq!(missing.code, "gateway/bad-request");
-        assert!(
-            missing
-                .message
-                .contains("permission: no live session \"session-not-live\"")
-        );
-        let _ = std::fs::remove_dir_all(root);
+        dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+            namespace: "terminal".into(),
+            method: method.into(),
+            args: args.as_object().expect("object args").clone(),
+            uplink_window: None,
+            peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
+            signal: None,
+        }
     }
 
     #[tokio::test]
@@ -5386,7 +5417,7 @@ mod tests {
     #[tokio::test]
     async fn session_create_mints_when_named_session_has_started_work() {
         let (backend, session_id, root) = backend_with_session().await;
-        let started = event("turn/start", 3, json!({"turn": 1})).expect("turn start event");
+        let started = event("turn/start", 0, json!({"turn": 1})).expect("turn start event");
         backend
             .append_events(&session_id, vec![started])
             .await
@@ -5404,7 +5435,7 @@ mod tests {
 
         assert_ne!(replacement["sessionId"], json!(session_id));
         let (_header, events) = backend.read_session(&session_id).await.expect("original");
-        assert_eq!(events.len(), 4);
+        assert_eq!(events.len(), 1);
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -5425,7 +5456,7 @@ mod tests {
             .await
             .expect("projections read");
         assert_eq!(value["kind"], json!("sequenced"));
-        assert_eq!(value["asOfSeq"], json!(3));
+        assert_eq!(value["asOfSeq"], json!(0));
         let values = value["values"].as_object().expect("values object");
         for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
             assert!(values.contains_key(key), "missing projection key {key}");
@@ -5460,7 +5491,7 @@ mod tests {
         for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
-        assert_eq!(projections["asOfSeq"], json!(2));
+        assert_eq!(projections["asOfSeq"], json!(-1));
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -5600,7 +5631,7 @@ mod tests {
             .expect("start value");
         assert_eq!(live_start["type"], json!("assistant-stream"));
         assert_eq!(live_start["frame"]["type"], json!("start"));
-        assert_eq!(live_start["frame"]["startedAfterSeq"], json!(2));
+        assert_eq!(live_start["frame"]["startedAfterSeq"], json!(-1));
         let chunk: AssistantFrame = serde_json::from_value(json!({
             "type": "chunk",
             "attemptId": "attempt-live",
@@ -5890,18 +5921,18 @@ mod tests {
             && frame["type"] == json!("projection")
         {
             assert_eq!(frame["sessionId"], json!(session_id.as_str()));
-            assert_eq!(frame["seq"], json!(3));
+            assert_eq!(frame["seq"], json!(0));
             assert!(frame["changes"].is_array());
         }
         // What must hold regardless: the committed event drove the registry,
-        // so the exact read covers the rename seq.
+        // so the exact read covers seq 0.
         let value = backend
             .session_projections(SessionProjectionsRequest {
                 session_id: session_id.as_str().into(),
             })
             .await
             .expect("projections read");
-        assert_eq!(value["asOfSeq"], json!(3));
+        assert_eq!(value["asOfSeq"], json!(0));
         let _ = std::fs::remove_dir_all(root);
     }
 

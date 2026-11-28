@@ -14,6 +14,7 @@
 //! the real lanes; no behavior is stubbed behind them.
 
 pub mod facades;
+pub mod integration;
 pub mod projection;
 pub mod registry;
 pub mod request;
@@ -23,13 +24,14 @@ pub mod types;
 pub use facades::{
     ApprovalAgent, ApprovalAgentKey, ApprovalSession, ApprovalSessionEvent, MemoryApprovalSession,
 };
+pub use integration::{JsApprovalBridgeHandler, LiveApprovalSession, ToolPipelineApprovalService};
 pub use projection::{APPROVAL_STATE_VERSION, ApprovalState, approval_state_of};
 pub use registry::{
     AnswererResponse, AnswererResult, ApprovalAnswerer, ApprovalAnswererNext,
     ApprovalAnswererRegistry, answerer_fn, immediate_answerer, invalid_answerer,
     normalize_answerer_result,
 };
-pub use request::{ApprovalRequest, ApprovalRequestEvent};
+pub use request::{ApprovalRequest, ApprovalRequestEvent, ApprovalSignal};
 pub use service::{
     APPROVAL_SYSTEM_PROMPT_CONTEXT_NAME, APPROVAL_SYSTEM_PROMPT_ORDER, ApprovalConfig,
     ApprovalPlugin, ApprovalRequestError, ApprovalService, ApprovalSystemPromptContext,

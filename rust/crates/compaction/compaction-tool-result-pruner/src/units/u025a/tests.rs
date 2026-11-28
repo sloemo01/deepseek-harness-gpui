@@ -31,6 +31,7 @@ fn tool_message(call_id: &str, content: Vec<ContentBlock>, is_error: Option<bool
         content,
         source: MessageSource::Tool {
             call_id: call_id.to_owned(),
+            extra: Default::default(),
         },
         tool_call_id: call_id.to_owned(),
         is_error,
@@ -153,7 +154,7 @@ fn estimate(message: &Message) -> u64 {
         .content()
         .iter()
         .map(|block| match block {
-            ContentBlock::Text { text } => (text.len() as u64).div_ceil(4),
+            ContentBlock::Text { text, .. } => (text.len() as u64).div_ceil(4),
             _ => 0,
         })
         .sum()
@@ -236,9 +237,11 @@ fn measures_text_code_points_only_and_skips_content_within_threshold() {
     let blocks = vec![
         ContentBlock::Text {
             text: "a\u{1F600}b".to_owned(),
+            extra: Default::default(),
         },
         ContentBlock::Reasoning {
             text: "not measured".to_owned(),
+            extra: Default::default(),
         },
     ];
     assert_eq!(prune.measure_content(&blocks), 3);
@@ -252,6 +255,7 @@ fn keeps_configured_head_and_tail_without_splitting_surrogate_pairs() {
     let result = prune
         .prune_content(&[ContentBlock::Text {
             text: "\u{1F600}".repeat(60),
+            extra: Default::default(),
         }])
         .unwrap()
         .unwrap();
@@ -263,6 +267,7 @@ fn keeps_configured_head_and_tail_without_splitting_surrogate_pairs() {
                 "\u{1F600}".repeat(4),
                 "\u{1F600}".repeat(3)
             ),
+            extra: Default::default(),
         }]
     );
     assert!(prune.measure_content(&result) <= 50);
@@ -273,24 +278,29 @@ fn preserves_non_text_blocks_and_their_relative_ordering_across_removed_text() {
     let prune = small();
     let reasoning = ContentBlock::Reasoning {
         text: "private-rich-block".to_owned(),
+        extra: Default::default(),
     };
     let call = ContentBlock::ToolCall {
         id: "nested".to_owned(),
         name: "nested".to_owned(),
         arguments: "{}".to_owned(),
+        extra: Default::default(),
     };
     let result = prune
         .prune_content(&[
             ContentBlock::Text {
                 text: "A".repeat(40),
+                extra: Default::default(),
             },
             reasoning.clone(),
             ContentBlock::Text {
                 text: "B".repeat(30),
+                extra: Default::default(),
             },
             call.clone(),
             ContentBlock::Text {
                 text: "C".repeat(30),
+                extra: Default::default(),
             },
         ])
         .unwrap()
@@ -300,11 +310,13 @@ fn preserves_non_text_blocks_and_their_relative_ordering_across_removed_text() {
         vec![
             ContentBlock::Text {
                 text: format!("AAAA{PRUNE_MARKER}"),
+                extra: Default::default(),
             },
             reasoning,
             call,
             ContentBlock::Text {
                 text: "CCC".to_owned(),
+                extra: Default::default(),
             },
         ]
     );
@@ -321,6 +333,7 @@ fn supports_zero_sized_head_and_tail_while_still_shrinking() {
     let result = prune
         .prune_content(&[ContentBlock::Text {
             text: "x".repeat(100),
+            extra: Default::default(),
         }])
         .unwrap()
         .unwrap();
@@ -328,6 +341,7 @@ fn supports_zero_sized_head_and_tail_while_still_shrinking() {
         result,
         vec![ContentBlock::Text {
             text: PRUNE_MARKER.to_owned(),
+            extra: Default::default(),
         }]
     );
     assert_eq!(
@@ -349,6 +363,7 @@ fn prunes_a_stable_snapshot_preserves_all_data_and_cites_the_replaced_result() {
         "one",
         vec![ContentBlock::Text {
             text: "x".repeat(100),
+            extra: Default::default(),
         }],
         json!({
             "isError": true,
@@ -416,6 +431,7 @@ fn prunes_a_stable_snapshot_preserves_all_data_and_cites_the_replaced_result() {
         "one",
         vec![ContentBlock::Text {
             text: "x".repeat(100),
+            extra: Default::default(),
         }],
         Some(true),
     );
@@ -432,6 +448,7 @@ fn prunes_multiple_results_skips_short_ones_and_converges_in_one_pass() {
         "a",
         vec![ContentBlock::Text {
             text: "A".repeat(100),
+            extra: Default::default(),
         }],
         json!({}),
     );
@@ -439,6 +456,7 @@ fn prunes_multiple_results_skips_short_ones_and_converges_in_one_pass() {
         "b",
         vec![ContentBlock::Text {
             text: "short".to_owned(),
+            extra: Default::default(),
         }],
         json!({}),
     );
@@ -446,6 +464,7 @@ fn prunes_multiple_results_skips_short_ones_and_converges_in_one_pass() {
         "c",
         vec![ContentBlock::Text {
             text: "C".repeat(80),
+            extra: Default::default(),
         }],
         json!({}),
     );

@@ -7,6 +7,9 @@ mod runtime_boot;
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
+use dsh_boot_plugin_manager::units::u094c::{
+    InstallLogStream, PackageOperationContext, PackageOperationOptions, run_plugin_command,
+};
 use dsh_bundle_web_app::units::u099c::{
     WEB_STARTUP_SERVICE, WebAppConfig, WebServerFacts, WebStartup, validate_web_mount,
 };
@@ -31,6 +34,7 @@ async fn main() -> anyhow::Result<ExitCode> {
             args,
             overlays,
         } => serve_web(profile, args, overlays).await,
+        config::Command::Plugin { profile, args } => run_plugin(profile, args).await,
         config::Command::DesktopHost {
             runtime_dir,
             project_dir,
@@ -42,6 +46,53 @@ async fn main() -> anyhow::Result<ExitCode> {
             anyhow::bail!("desktop-host is not supported on this platform");
         }
     }
+}
+
+async fn run_plugin(profile: String, args: Vec<String>) -> anyhow::Result<ExitCode> {
+    let home = harness_home(None)?;
+    let install_anchor = crate::runtime_boot::install_anchor(&discover_install_directory());
+    let context = PackageOperationContext {
+        profile,
+        dir: None,
+        install_anchor,
+        cwd: std::env::current_dir()?,
+        home: Some(home),
+    };
+    let options = PackageOperationOptions {
+        execution: "cli".into(),
+        output_bytes: 16_384,
+        lock_wait_ms: Some(120_000),
+        lookup_timeout_ms: Some(120_000),
+        on_output: Some(Arc::new(|text, stream| {
+            if stream == InstallLogStream::Stdout {
+                print!("{text}");
+            } else {
+                eprint!("{text}");
+            }
+        })),
+        ..PackageOperationOptions::default()
+    };
+    let result = run_plugin_command(&context, &args, &options)
+        .await
+        .map_err(anyhow::Error::msg)?;
+    if result.exit_code == 127 {
+        eprintln!("dsh: pnpm was not found; install pnpm and make it available on PATH.");
+    }
+    if let Some(incompatible) = result.incompatible {
+        for issue in incompatible {
+            eprintln!(
+                "dsh: to accept the risk, run: dsh plugin --profile {} allow-version {}@{} --dsh-version {} --accept-risk",
+                context.profile, issue.name, issue.version, issue.runtime_version
+            );
+        }
+    }
+    if result.exit_code != 0 {
+        eprintln!(
+            "dsh: plugin command failed; diagnostics: {}",
+            result.log_path
+        );
+    }
+    Ok(ExitCode::from(result.exit_code.clamp(0, 255) as u8))
 }
 
 async fn settle_interrupted_boot(
@@ -167,7 +218,16 @@ async fn serve_web(
     }
 
     let (stop, stopped) = oneshot::channel::<()>();
-    let state = Arc::new(HostState::default());
+    // Plugin routes registered on the composition's `webServer` service serve
+    // through the same listener, exactly as the oracle's single node server.
+    let host_webserver = runtime
+        .booted
+        .runtime
+        .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+    let state = Arc::new(match host_webserver {
+        Some(webserver) => HostState::default().with_webserver(webserver),
+        None => HostState::default(),
+    });
     let options = listen.options;
     let lifecycle = state.lifecycle().subscribe();
     let mut server = tokio::spawn(serve_until(options, state, async move {

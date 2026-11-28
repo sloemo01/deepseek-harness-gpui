@@ -595,7 +595,7 @@ pub fn load_profile_directory(
             let issue = evaluate_plugin_compatibility(
                 &bundle_manifest.to_value(),
                 &exemptions,
-                env_runtime_version(),
+                env_runtime_version().as_str(),
             )?;
             if let Some(issue) = issue.filter(|issue| !issue.exempted) {
                 return Err(plugin_compatibility_warning(&issue));
@@ -640,11 +640,8 @@ pub fn load_profile_directory(
     })
 }
 
-fn env_runtime_version() -> &'static str {
-    // The TypeScript package reads its own package.json. During the migration
-    // the crate version is the integration contract point; expose an explicit
-    // environment override for release embedders until package metadata is generated.
-    "0.0.0"
+fn env_runtime_version() -> String {
+    super::compatibility::dsh_runtime_version()
 }
 
 /// Load a named Harness-home profile, initializing a template only when the

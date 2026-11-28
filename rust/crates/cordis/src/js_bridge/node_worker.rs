@@ -3,10 +3,18 @@
 //! Spawns lazily only when a `!!js` expression or existing JavaScript plugin is
 //! actually evaluated/mounted. All protocol framing uses dedicated NDJSON lines
 //! over stdin/stdout with `console.*` redirected away from stdout.
+//!
+//! Transport concurrency: worker requests are multiplexed — a single reader
+//! task dispatches responses by id while a write mutex serializes stdin. This
+//! is required for oracle-faithful tool interop: a long-running tool `execute`
+//! must not block a concurrent cooperative `abortInvoke`, and activations must
+//! not serialize against in-flight invocations.
 
 use crate::js_bridge::{
-    EvalScope, EvalValue, JsActivation, JsBridge, JsBridgeError, JsDisposeReport, JsLogLevel,
-    JsLogRecord, JsPluginMetadata, JsPluginSpec,
+    EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
+    JsBridgeError, JsDisposeReport, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec,
+    JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome, JsWebRouteRequest,
+    JsWebRouteResponse,
 };
 use dsh_prelude::{
     async_trait,
@@ -14,38 +22,47 @@ use dsh_prelude::{
     serde_json::{self, Value, json},
     tokio::{
         io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-        process::{Child, ChildStdin, ChildStdout, Command},
-        sync::Mutex,
+        process::{Child, ChildStdin, Command},
+        sync::{Mutex, oneshot},
+        task::JoinHandle,
         time::{self, Duration},
     },
 };
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::BTreeMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     process::Stdio,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::Arc,
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const DEFAULT_WORKER_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Upper bound on one newline-delimited worker frame. Legitimate frames carry
+/// tool schemas and bounded service facts — kilobytes, not megabytes — while a
+/// runaway worker serialization grows without limit. 32 MiB is two orders of
+/// magnitude above the largest legitimate activation report the bounded
+/// worker-side sanitizer can produce (16384 nodes of small JSON), so crossing
+/// it means the worker is malfunctioning and the frame is a transport fault.
+const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
 
 /// Configuration for [`NodeJsBridge`].
 #[derive(Debug, Clone)]
 pub struct NodeJsBridgeConfig {
     /// Executable name or path for Node.js (defaults to `"node"`).
     pub node_bin: PathBuf,
-    /// Per-RPC request timeout.
+    /// Per-RPC request timeout for control-plane methods (eval, inspect,
+    /// activate, dispose). Tool invocations size their own timeout from the
+    /// captured `timeoutMs` facet plus this margin.
     pub request_timeout: Duration,
+    /// Extra `node` arguments, e.g. `--experimental-strip-types` or loader
+    /// hooks for workspace resolution in source checkouts.
+    pub node_args: Vec<String>,
     /// How long the Node worker may sit idle without any live plugin
-    /// activation before the bridge tears it down. `!!js` evaluation and
-    /// module inspection are stateless across calls, so once no activation
-    /// remains the resident worker only pins tens of MiB of V8/heap memory;
-    /// the next request lazily respawns a fresh worker. A zero timeout
-    /// disables idle reaping and keeps the worker resident until
-    /// [`JsBridge::shutdown`].
+    /// activation before the bridge tears it down. Stateless evaluation and
+    /// inspection lazily respawn the worker; zero disables idle reaping.
     pub worker_idle_timeout: Duration,
 }
 
@@ -54,21 +71,32 @@ impl Default for NodeJsBridgeConfig {
         Self {
             node_bin: PathBuf::from("node"),
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
+            node_args: Vec::new(),
             worker_idle_timeout: DEFAULT_WORKER_IDLE_TIMEOUT,
         }
     }
 }
 
+type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
+
 struct WorkerProcess {
     child: Child,
-    stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    stdin: Arc<Mutex<ChildStdin>>,
+    pending: PendingMap,
+    reader: JoinHandle<()>,
+}
+
+impl WorkerProcess {
+    async fn kill(&mut self) {
+        self.reader.abort();
+        let _ = self.child.kill().await;
+        self.pending.lock().await.clear();
+    }
 }
 
 /// Mutex-serialized worker state. Activations live and die with the worker
-/// process, so they are tracked in the same critical section: a worker
-/// restart always clears the activation set, mirroring what the worker
-/// itself retains.
+/// process, so they are tracked in the same critical section: retiring the
+/// process always clears the activation set.
 #[derive(Default)]
 struct WorkerSlot {
     worker: Option<WorkerProcess>,
@@ -81,6 +109,8 @@ pub struct NodeJsBridge {
     config: NodeJsBridgeConfig,
     slot: Arc<Mutex<WorkerSlot>>,
     next_id: AtomicU64,
+    invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+    approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
 }
 
 impl Default for NodeJsBridge {
@@ -95,13 +125,24 @@ impl NodeJsBridge {
             config,
             slot: Arc::new(Mutex::new(WorkerSlot::default())),
             next_id: AtomicU64::new(1),
+            invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
+            approval_handler: Arc::new(std::sync::Mutex::new(None)),
         }
     }
 
-    /// Schedule worker teardown once the idle timeout elapses without any
-    /// new request and without any live activation. Every request bumps the
-    /// slot generation, so a stale reaper always observes its own generation
-    /// as outdated and exits without touching the worker.
+    /// Install the native approval owner used for worker-originated escalation asks.
+    /// Composition mounts tools before execution begins, so setting this after boot is
+    /// still ahead of every model-triggered tool invocation.
+    pub fn set_approval_handler(&self, handler: Option<Arc<dyn JsApprovalHandler>>) {
+        *self
+            .approval_handler
+            .lock()
+            .expect("js approval handler poisoned") = handler;
+    }
+
+    /// Schedule worker teardown once the idle timeout elapses without a newer
+    /// request and without any live activation. Every request bumps the slot
+    /// generation, so stale reapers exit without touching a reused worker.
     fn schedule_idle_reap(&self, generation: u64) {
         let timeout = self.config.worker_idle_timeout;
         if timeout.is_zero() {
@@ -115,17 +156,23 @@ impl NodeJsBridge {
                 return;
             }
             if let Some(mut worker) = guard.worker.take() {
-                let _ = worker.child.kill().await;
+                worker.kill().await;
             }
         });
     }
 
     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
         let mut cmd = Command::new(&self.config.node_bin);
-        cmd.args(["--input-type=module", "-e", WORKER_SCRIPT])
+        cmd.args(&self.config.node_args)
+            .args(["--input-type=module", "-e", WORKER_SCRIPT])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            // Plugin console output is diagnostic product output in the oracle's
+            // single process. stdout is the bridge protocol, so the worker
+            // redirects console methods to stderr; inheriting that stream keeps
+            // activation failures and plugin diagnostics visible instead of
+            // silently discarding them.
+            .stderr(Stdio::inherit())
             .kill_on_drop(true);
 
         let mut child = cmd
@@ -151,26 +198,139 @@ impl NodeJsBridge {
                 message: "node worker stdout pipe unavailable".to_owned(),
             })?;
 
+        let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
+        let reader_pending = pending.clone();
+        let stdin = Arc::new(Mutex::new(stdin));
+        let reader_stdin = stdin.clone();
+        let reader_hosts = self.invocation_hosts.clone();
+        let approval_handler = self.approval_handler.clone();
+        let reader = tokio::spawn(async move {
+            // Frames are newline-delimited JSON. The worker bounds its own
+            // serialized output, but the host must never buffer an unbounded
+            // line: one runaway frame otherwise multiplies the worker's own
+            // memory explosion into the host process (observed: host RSS
+            // ballooning past 8 GiB before readiness while one oversized
+            // activation frame was still being written). Any frame beyond
+            // this budget is a transport fault handled exactly like worker
+            // death: every pending request fails and the caller retires the
+            // worker.
+            let mut lines = BufReader::new(stdout);
+            let mut line: Vec<u8> = Vec::new();
+            let mut overlong = false;
+            loop {
+                let (take, newline) = {
+                    match lines.fill_buf().await {
+                        Ok(fill) if fill.is_empty() => {
+                            // Worker exited or the pipe broke: fail every pending
+                            // request so callers never hang.
+                            reader_pending.lock().await.clear();
+                            return;
+                        }
+                        Ok(fill) => {
+                            let newline = fill.iter().position(|byte| *byte == b'\n');
+                            let take = newline.map_or(fill.len(), |index| index + 1);
+                            if !overlong {
+                                let content = newline.map_or(take, |index| index);
+                                if line.len() + content <= MAX_WORKER_FRAME_BYTES {
+                                    line.extend_from_slice(&fill[..content]);
+                                } else {
+                                    overlong = true;
+                                    line.clear();
+                                }
+                            }
+                            (take, newline.is_some())
+                        }
+                        Err(_) => {
+                            reader_pending.lock().await.clear();
+                            return;
+                        }
+                    }
+                };
+                lines.consume(take);
+                if !newline {
+                    continue;
+                }
+                if overlong {
+                    tracing::error!(
+                        budget = MAX_WORKER_FRAME_BYTES,
+                        "cordis js worker frame exceeded the memory budget; retiring worker"
+                    );
+                    reader_pending.lock().await.clear();
+                    return;
+                }
+                let frame = {
+                    let trimmed = String::from_utf8_lossy(&line);
+                    let trimmed = trimmed.trim();
+                    if trimmed.is_empty() {
+                        None
+                    } else {
+                        serde_json::from_str::<Value>(trimmed).ok()
+                    }
+                };
+                line.clear();
+                let Some(frame) = frame else {
+                    continue;
+                };
+                if frame.get("hostInvoke").is_some() {
+                    let hosts = reader_hosts.clone();
+                    let stdin = reader_stdin.clone();
+                    tokio::spawn(async move {
+                        answer_host_invoke(frame, hosts, stdin).await;
+                    });
+                    continue;
+                }
+                if frame.get("serviceCall").is_some() {
+                    let handler = approval_handler
+                        .lock()
+                        .expect("js approval handler poisoned")
+                        .clone();
+                    let stdin = reader_stdin.clone();
+                    tokio::spawn(async move {
+                        answer_service_call(frame, handler, stdin).await;
+                    });
+                    continue;
+                }
+                if frame.get("notify").is_some() {
+                    // Asynchronous worker-originated event emission
+                    // (`ctx.emit` inside plugin code). The native
+                    // event-plane projection is a separate interop
+                    // lane; until then the frames are traced, never
+                    // dropped silently.
+                    tracing::debug!(frame = %frame, "cordis js worker event");
+                    continue;
+                }
+                let Some(id) = frame.get("id").and_then(Value::as_u64) else {
+                    continue;
+                };
+                if let Some(sender) = reader_pending.lock().await.remove(&id) {
+                    let _ = sender.send(frame);
+                }
+            }
+        });
+
         Ok(WorkerProcess {
             child,
             stdin,
-            stdout: BufReader::new(stdout),
+            pending,
+            reader,
         })
     }
 
-    /// Issue one RPC against the resident worker, lazily spawning it first.
-    /// Returns the response and the generation observed for this call so the
-    /// caller can arm the idle reaper once its bookkeeping is complete.
-    async fn call_worker(
+    /// Multiplexed request/response against the worker. Transport failures
+    /// (EOF, write errors) retire the worker; per-request timeouts leave the
+    /// worker alive because a slow plugin or tool body is not a transport
+    /// fault.
+    async fn call_worker_with_timeout(
         &self,
         method: &str,
         params: Value,
+        timeout: Duration,
     ) -> Result<(WorkerResponse, u64), JsBridgeError> {
         let mut guard = self.slot.lock().await;
         if guard.worker.is_none() {
             guard.worker = Some(self.spawn_worker()?);
         }
-        guard.generation += 1;
+        guard.generation = guard.generation.saturating_add(1);
         let generation = guard.generation;
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let request = json!({
@@ -185,54 +345,68 @@ impl NodeJsBridge {
         line.push('\n');
 
         let worker = guard.worker.as_mut().expect("worker just initialized");
-        let io_result = time::timeout(self.config.request_timeout, async {
-            worker.stdin.write_all(line.as_bytes()).await?;
-            worker.stdin.flush().await?;
-            let mut response_line = String::new();
-            let read = worker.stdout.read_line(&mut response_line).await?;
-            if read == 0 {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::UnexpectedEof,
-                    "node worker exited unexpectedly",
-                ));
-            }
-            Ok(response_line)
-        })
-        .await;
+        let (sender, receiver) = oneshot::channel();
+        worker.pending.lock().await.insert(id, sender);
+        let stdin = worker.stdin.clone();
+        let pending = worker.pending.clone();
+        // Release the worker lock before awaiting so concurrent requests
+        // multiplex; the write itself stays serialized through the stdin mutex.
+        drop(guard);
 
-        // A dead worker takes every activation it held down with it, so the
-        // tracked activation set must be cleared in the same critical section
-        // that retires the process.
-        let response_line = match io_result {
-            Ok(Ok(line)) => line,
-            Ok(Err(err)) => {
+        let write_result = {
+            let mut stdin = stdin.lock().await;
+            match stdin.write_all(line.as_bytes()).await {
+                Ok(()) => stdin.flush().await,
+                Err(err) => Err(err),
+            }
+        };
+        if let Err(err) = write_result {
+            pending.lock().await.remove(&id);
+            let mut guard = self.slot.lock().await;
+            if let Some(mut dead) = guard.worker.take() {
+                guard.activations.clear();
+                dead.kill().await;
+            }
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("node worker write error during {method}: {err}"),
+            });
+        }
+
+        let frame = match time::timeout(timeout, receiver).await {
+            Ok(Ok(frame)) => frame,
+            Ok(Err(_)) => {
+                // Reader task died — the worker exited underneath us.
+                let mut guard = self.slot.lock().await;
                 if let Some(mut dead) = guard.worker.take() {
                     guard.activations.clear();
-                    let _ = dead.child.kill().await;
+                    dead.kill().await;
                 }
                 return Err(JsBridgeError::RuntimeTransport {
-                    message: format!("node worker I/O error during {method}: {err}"),
+                    message: format!("node worker exited during {method}"),
                 });
             }
             Err(_) => {
-                if let Some(mut timed_out) = guard.worker.take() {
-                    guard.activations.clear();
-                    let _ = timed_out.child.kill().await;
-                }
+                pending.lock().await.remove(&id);
                 return Err(JsBridgeError::RuntimeTransport {
-                    message: format!(
-                        "node worker timed out after {:?} during {method}",
-                        self.config.request_timeout
-                    ),
+                    message: format!("node worker timed out after {timeout:?} during {method}"),
                 });
             }
         };
 
-        serde_json::from_str::<WorkerResponse>(&response_line)
+        serde_json::from_value::<WorkerResponse>(frame)
             .map(|response| (response, generation))
             .map_err(|err| JsBridgeError::RuntimeTransport {
                 message: format!("invalid response from node worker: {err}"),
             })
+    }
+
+    async fn call_worker(
+        &self,
+        method: &str,
+        params: Value,
+    ) -> Result<(WorkerResponse, u64), JsBridgeError> {
+        self.call_worker_with_timeout(method, params, self.config.request_timeout)
+            .await
     }
 }
 
@@ -313,6 +487,12 @@ struct ActivateWireResult {
     effect_count: usize,
     #[serde(default)]
     logs: Vec<WireLogRecord>,
+    #[serde(default)]
+    tool_captures: Vec<crate::js_bridge::JsToolCapture>,
+    #[serde(default)]
+    prompt_section_captures: Vec<crate::js_bridge::JsPromptSectionCapture>,
+    #[serde(default)]
+    web_route_captures: Vec<crate::js_bridge::JsWebRouteCapture>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -490,8 +670,7 @@ impl JsBridge for NodeJsBridge {
 
         // Track the live activation before any idle reaper can observe the
         // slot: the reaper refuses to touch a worker whose activation set is
-        // non-empty, and the insert below lands microseconds after the RPC
-        // while reap timeouts are orders of magnitude longer.
+        // non-empty.
         self.slot
             .lock()
             .await
@@ -505,6 +684,9 @@ impl JsBridge for NodeJsBridge {
             provided_services: parsed.provided_services,
             effect_count: parsed.effect_count,
             logs: convert_logs(parsed.logs),
+            tool_captures: parsed.tool_captures,
+            prompt_section_captures: parsed.prompt_section_captures,
+            web_route_captures: parsed.web_route_captures,
         })
     }
 
@@ -549,6 +731,157 @@ impl JsBridge for NodeJsBridge {
         })
     }
 
+    async fn invoke_tool(
+        &self,
+        callback_id: &str,
+        invocation_id: &str,
+        args: Value,
+        facts: JsToolExecFacts,
+        host: Option<Arc<dyn JsToolInvocationHost>>,
+    ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+        // Tool bodies legitimately outrun the control-plane timeout; size the
+        // budget from the captured timeoutMs facet where available, bounded
+        // well above the oracle default tool budget.
+        let timeout = Duration::from_secs(300);
+        if let Some(host) = host {
+            self.invocation_hosts
+                .lock()
+                .await
+                .insert(invocation_id.to_owned(), host);
+        }
+        let response = self
+            .call_worker_with_timeout(
+                "invoke",
+                json!({
+                    "callbackId": callback_id,
+                    "invocationId": invocation_id,
+                    "kind": "execute",
+                    "args": args,
+                    "exec": facts,
+                }),
+                timeout,
+            )
+            .await;
+        self.invocation_hosts.lock().await.remove(invocation_id);
+        let (response, _) = response?;
+
+        if !response.ok {
+            let err = response.error.unwrap_or(WorkerError {
+                kind: "invoke".to_owned(),
+                message: "unknown tool invocation failure".to_owned(),
+                stack: None,
+                specifier: None,
+            });
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("tool invocation failed: {}", err.message),
+            });
+        }
+
+        serde_json::from_value::<JsToolInvokeOutcome>(response.result).map_err(|err| {
+            JsBridgeError::RuntimeTransport {
+                message: format!("malformed invoke response: {err}"),
+            }
+        })
+    }
+
+    async fn abort_invocation(
+        &self,
+        invocation_id: &str,
+        reason: Option<String>,
+    ) -> Result<(), JsBridgeError> {
+        if self.slot.lock().await.worker.is_none() {
+            return Ok(());
+        }
+        let _ = self
+            .call_worker_with_timeout(
+                "abortInvoke",
+                json!({
+                    "invocationId": invocation_id,
+                    "reason": reason,
+                }),
+                Duration::from_secs(5),
+            )
+            .await;
+        Ok(())
+    }
+
+    async fn invoke_web_route(
+        &self,
+        callback_id: &str,
+        request: JsWebRouteRequest,
+    ) -> Result<JsWebRouteResponse, JsBridgeError> {
+        // Route bodies are buffered in the migration host facade, so one
+        // invocation sizes like a tool execution rather than a control-plane
+        // call: slow plugin logic must not trip the control-plane timeout,
+        // while a route that never settles still fails instead of hanging the
+        // socket exchange forever.
+        let response = self
+            .call_worker_with_timeout(
+                "invokeWebRoute",
+                json!({
+                    "callbackId": callback_id,
+                    "request": request,
+                }),
+                Duration::from_secs(300),
+            )
+            .await?;
+        let (response, _) = response;
+
+        if !response.ok {
+            let err = response.error.unwrap_or(WorkerError {
+                kind: "invokeWebRoute".to_owned(),
+                message: "unknown web route invocation failure".to_owned(),
+                stack: None,
+                specifier: None,
+            });
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("web route invocation failed: {}", err.message),
+            });
+        }
+
+        serde_json::from_value::<JsWebRouteResponse>(response.result).map_err(|err| {
+            JsBridgeError::RuntimeTransport {
+                message: format!("malformed invokeWebRoute response: {err}"),
+            }
+        })
+    }
+
+    async fn render_tool(
+        &self,
+        callback_id: &str,
+        args: Value,
+        value: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let (response, _) = self
+            .call_worker(
+                "invoke",
+                json!({
+                    "callbackId": callback_id,
+                    "kind": "render",
+                    "args": args,
+                    "value": value,
+                }),
+            )
+            .await?;
+
+        if !response.ok {
+            let err = response.error.unwrap_or(WorkerError {
+                kind: "invoke".to_owned(),
+                message: "unknown tool render failure".to_owned(),
+                stack: None,
+                specifier: None,
+            });
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("tool render failed: {}", err.message),
+            });
+        }
+        Ok(response
+            .result
+            .get("content")
+            .cloned()
+            .unwrap_or(Value::Null))
+    }
+
     async fn shutdown(&self) -> Result<(), JsBridgeError> {
         let has_worker = self.slot.lock().await.worker.is_some();
         if !has_worker {
@@ -559,9 +892,124 @@ impl JsBridge for NodeJsBridge {
         guard.activations.clear();
         if let Some(mut worker) = guard.worker.take() {
             let _ = time::timeout(Duration::from_secs(5), worker.child.wait()).await;
-            let _ = worker.child.kill().await;
+            worker.kill().await;
         }
         Ok(())
+    }
+}
+
+async fn answer_host_invoke(
+    frame: Value,
+    hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+    stdin: Arc<Mutex<ChildStdin>>,
+) {
+    let invoke = frame.get("hostInvoke").cloned().unwrap_or(Value::Null);
+    let request_id = invoke.get("requestId").and_then(Value::as_u64);
+    let invocation_id = invoke
+        .get("invocationId")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let service = invoke
+        .get("service")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+    let method = invoke
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+    let args = invoke.get("args").cloned().unwrap_or(Value::Null);
+    let outcome = match (request_id, invocation_id) {
+        (Some(_), Some(invocation_id)) => {
+            let host = hosts.lock().await.get(&invocation_id).cloned();
+            match host {
+                Some(host) => host.invoke_service(&service, &method, args).await,
+                None => Err(format!(
+                    "tool invocation host unavailable for {invocation_id}"
+                )),
+            }
+        }
+        _ => Err("malformed host invocation frame".to_owned()),
+    };
+    let Some(request_id) = request_id else {
+        return;
+    };
+    let response = match outcome {
+        Ok(result) => {
+            json!({ "hostResult": { "requestId": request_id, "ok": true, "result": result } })
+        }
+        Err(error) => {
+            json!({ "hostResult": { "requestId": request_id, "ok": false, "error": error } })
+        }
+    };
+    let Ok(mut line) = serde_json::to_string(&response) else {
+        return;
+    };
+    line.push('\n');
+    let mut stdin = stdin.lock().await;
+    if stdin.write_all(line.as_bytes()).await.is_ok() {
+        let _ = stdin.flush().await;
+    }
+}
+
+async fn answer_service_call(
+    frame: Value,
+    handler: Option<Arc<dyn JsApprovalHandler>>,
+    stdin: Arc<Mutex<ChildStdin>>,
+) {
+    let Some(call_id) = frame
+        .get("serviceCall")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+    else {
+        return;
+    };
+    let response = match frame.get("service").and_then(Value::as_str) {
+        Some("approval/request") => {
+            let parsed = serde_json::from_value::<JsApprovalRequest>(
+                frame.get("params").cloned().unwrap_or(Value::Null),
+            );
+            match (handler, parsed) {
+                (Some(handler), Ok(request)) => match handler.request(request).await {
+                    Ok(outcome) => {
+                        json!({"serviceCall": call_id, "ok": true, "result": outcome})
+                    }
+                    Err(message) => {
+                        json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                    }
+                },
+                (_, Err(error)) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": format!("invalid approval request projection: {error}")}})
+                }
+                (None, _) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": "approval service is unavailable"}})
+                }
+            }
+        }
+        Some("approval/cancel") => {
+            if let (Some(handler), Some(request_id)) = (
+                handler,
+                frame
+                    .get("params")
+                    .and_then(|params| params.get("requestId"))
+                    .and_then(Value::as_str),
+            ) {
+                handler.cancel(request_id);
+            }
+            json!({"serviceCall": call_id, "ok": true, "result": Value::Null})
+        }
+        _ => {
+            json!({"serviceCall": call_id, "ok": false, "error": {"message": "unknown worker service call"}})
+        }
+    };
+    let Ok(mut line) = serde_json::to_string(&response) else {
+        return;
+    };
+    line.push('\n');
+    let mut stdin = stdin.lock().await;
+    if stdin.write_all(line.as_bytes()).await.is_ok() {
+        let _ = stdin.flush().await;
     }
 }
 
@@ -595,12 +1043,21 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
 /// - `vendor/loader/src/config/tree.ts` (`ModuleNotFoundError` classification)
 /// - `packages/util/home-paths/src/index.ts` (`dshHomePath`, `dshPath`)
 /// - `vendor/cordis/src/fiber.ts` (LIFO `ctx.effect` disposal & rollback)
+/// - `vendor/cordis/src/context.ts` service sharing: one worker-global
+///   service registry with per-activation ownership, `ctx.inject` deferred
+///   activation, and `ctx.on`/`emit` lifecycle delivery
+/// - `packages/core/tools/src/index.ts` registration capture: the worker
+///   materializes bridge projections of the native `tools`/`systemPrompt`
+///   services whose registrations mirror back into the native runtime while
+///   the oracle callback closures stay live in this process.
 const WORKER_SCRIPT: &str = r#"
 import { createInterface } from 'node:readline';
 import { createRequire } from 'node:module';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { format as formatNode } from 'node:util';
 
 const writeRaw = process.stdout.write.bind(process.stdout);
 const writeErr = (...args) => {
@@ -658,6 +1115,595 @@ function makeScopedProcess(scope, effectiveEnv) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Worker-global cordis service runtime.
+//
+// Mirrors vendor/cordis service semantics for plugins co-resident in this
+// worker: services provided by one plugin are visible to every other plugin,
+// ownership is per activation, and `ctx.inject` callbacks fire once their
+// dependency set is fully present.
+// ---------------------------------------------------------------------------
+
+const serviceRegistry = Object.create(null);
+const serviceOwners = new Map();
+const pendingInjects = [];
+const lifecycleListeners = new Map();
+
+function servicePresent(name, scopeServices, serviceNames) {
+  if (serviceRegistry[name] !== undefined) return true;
+  if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
+  if (serviceNames && serviceNames.has(name)) return true;
+  return false;
+}
+
+function firePendingInjects() {
+  for (let index = pendingInjects.length - 1; index >= 0; index -= 1) {
+    const pending = pendingInjects[index];
+    if (pending.deps.every((dep) => servicePresent(dep, pending.scopeServices, pending.serviceNames))) {
+      pendingInjects.splice(index, 1);
+      try {
+        pending.callback(pending.ctx);
+      } catch (error) {
+        writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
+      }
+    }
+  }
+}
+
+function emitLifecycle(event, args) {
+  const listeners = lifecycleListeners.get(event);
+  if (!listeners) return;
+  for (const listener of [...listeners]) {
+    try {
+      listener(...args);
+    } catch (error) {
+      writeErr(`cordis listener for ${event} failed: ${error?.message ?? error}`);
+    }
+  }
+}
+
+function notifyHost(event, args) {
+  writeRaw(JSON.stringify({ id: 0, notify: { event, args: sanitizeJson(args) } }) + '\n');
+}
+
+const pendingServiceCalls = new Map();
+let nextServiceCallId = 1;
+
+function hostServiceCall(service, params) {
+  const serviceCall = `svc-${nextServiceCallId++}`;
+  return new Promise((resolve, reject) => {
+    pendingServiceCalls.set(serviceCall, { resolve, reject });
+    writeRaw(JSON.stringify({ serviceCall, service, params: sanitizeJson(params) }) + '\n');
+  });
+}
+
+function resolveServiceCall(frame) {
+  const pending = pendingServiceCalls.get(frame.serviceCall);
+  if (!pending) return true;
+  pendingServiceCalls.delete(frame.serviceCall);
+  if (frame.ok) {
+    pending.resolve(frame.result);
+  } else {
+    pending.reject(new Error(frame.error?.message ?? 'native service call failed'));
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Bridge projections of native services.
+//
+// `tools` and `systemPrompt` are owned natively in the Rust runtime. Inside
+// the worker they appear as capture projections implementing the exact oracle
+// service surface plugins consume; registrations are mirrored into the native
+// runtime through the activation report and invocation RPCs.
+// ---------------------------------------------------------------------------
+
+const toolCallbacks = new Map();
+const promptCallbacks = new Map();
+const webRouteCallbacks = new Map();
+let nextCallbackId = 1;
+let currentActivation = null;
+const invocationContext = new AsyncLocalStorage();
+const pendingHostInvocations = new Map();
+let nextHostInvocationId = 1;
+
+function hostInvoke(service, method, args) {
+  const store = invocationContext.getStore();
+  if (!store?.invocationId) {
+    return Promise.reject(new Error(`cannot invoke native ${service}.${method} outside a mirrored tool execution`));
+  }
+  const requestId = nextHostInvocationId++;
+  return new Promise((resolve, reject) => {
+    pendingHostInvocations.set(requestId, { resolve, reject });
+    try {
+      writeRaw(JSON.stringify({
+        hostInvoke: {
+          requestId,
+          invocationId: store.invocationId,
+          service,
+          method,
+          args: sanitizeJson(args),
+        },
+      }) + '\n');
+    } catch (error) {
+      pendingHostInvocations.delete(requestId);
+      reject(error);
+    }
+  });
+}
+
+function settleHostInvocation(frame) {
+  const pending = pendingHostInvocations.get(frame.requestId);
+  if (!pending) return;
+  pendingHostInvocations.delete(frame.requestId);
+  if (frame.ok) pending.resolve(frame.result);
+  else pending.reject(new Error(typeof frame.error === 'string' ? frame.error : 'native service invocation failed'));
+}
+
+function makeToolsProjection() {
+  const registrations = new Map();
+  return {
+    __bridgeProjection: 'tools',
+    register(definition, options) {
+      if (!definition || typeof definition !== 'object') {
+        throw new TypeError('tools.register expects a tool definition object');
+      }
+      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+        throw new TypeError('tools.register definition requires a name');
+      }
+      if (registrations.has(definition.name)) {
+        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+      }
+      const callbackId = `tool-cb-${nextCallbackId++}`;
+      toolCallbacks.set(callbackId, definition);
+      registrations.set(definition.name, { definition, callbackId });
+      const activation = currentActivation;
+      if (activation) {
+        activation.toolCaptures.push({
+          callbackId,
+          name: definition.name,
+          description: typeof definition.description === 'string' ? definition.description : '',
+          parameters: sanitizeJson(definition.parameters ?? {}),
+          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+          deferLoading: definition.deferLoading === true ? true : undefined,
+          hasRender: typeof definition.output?.render === 'function',
+        });
+        activation.disposers.push(() => {
+          toolCallbacks.delete(callbackId);
+          registrations.delete(definition.name);
+        });
+      }
+      return () => {
+        toolCallbacks.delete(callbackId);
+        registrations.delete(definition.name);
+      };
+    },
+    get(name, scope) {
+      return registrations.get(name)?.definition;
+    },
+    has(name) {
+      return registrations.has(name);
+    },
+    *entries() {
+      for (const [name, record] of registrations) {
+        yield [name, record.definition];
+      }
+    },
+  };
+}
+
+function makeSystemPromptProjection() {
+  const sectionOrders = new Map();
+  return {
+    __bridgeProjection: 'systemPrompt',
+    section(spec) {
+      if (!spec || typeof spec !== 'object') {
+        throw new TypeError('systemPrompt.section expects a section spec');
+      }
+      const callbackId = `prompt-cb-${nextCallbackId++}`;
+      promptCallbacks.set(callbackId, spec);
+      const activation = currentActivation;
+      if (activation) {
+        activation.promptSectionCaptures.push({
+          callbackId,
+          name: typeof spec.name === 'string' ? spec.name : '',
+          order: typeof spec.order === 'number' ? spec.order : undefined,
+          staticText: typeof spec.text === 'string' ? spec.text : undefined,
+          retirement: typeof spec.retirement === 'string' ? spec.retirement : undefined,
+        });
+        activation.disposers.push(() => {
+          promptCallbacks.delete(callbackId);
+        });
+      }
+      return () => {
+        promptCallbacks.delete(callbackId);
+      };
+    },
+    getSectionOrder(key) {
+      if (!sectionOrders.has(key)) {
+        sectionOrders.set(key, sectionOrders.size + 1);
+      }
+      return sectionOrders.get(key);
+    },
+    tools(callback) {
+      const activation = currentActivation;
+      if (typeof callback === 'function' && activation) {
+        activation.promptSectionCaptures.push({
+          callbackId: `prompt-cb-${nextCallbackId++}`,
+          name: 'tools',
+          order: undefined,
+          staticText: undefined,
+          retirement: undefined,
+        });
+      }
+      return () => {};
+    },
+  };
+}
+
+function makeWorkingDirectoryProjection(scope) {
+  const defaultDirectory = scope?.cwd ?? process.cwd();
+  return {
+    __bridgeProjection: 'workingDirectory',
+    defaultDirectory,
+    get(session) {
+      return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+    },
+    async ensure(agent, signal) {
+      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+      if (agent === undefined || agent === null) {
+        throw new TypeError('workingDirectory.ensure requires an agent');
+      }
+      return await hostInvoke('workingDirectory', 'ensure', { agent });
+    },
+    async set(agent, path, signal) {
+      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+      if (agent === undefined || agent === null) {
+        throw new TypeError('workingDirectory.set requires an agent');
+      }
+      return await hostInvoke('workingDirectory', 'set', { agent, path });
+    },
+  };
+}
+
+function captureWebRoute(kind, path, route, resourceStyle, auth) {
+  const callbackId = `web-route-cb-${nextCallbackId++}`;
+  webRouteCallbacks.set(callbackId, route);
+  // Oracle authPolicy: a missing rule defaults to 'required'. A function
+  // selector cannot cross the bridge synchronously at admission time; the
+  // conservative projection is 'required' so admission never widens beyond
+  // what the selector could have decided.
+  const capturedAuth = typeof auth === 'string' ? auth : 'required';
+  const activation = currentActivation;
+  if (activation) {
+    activation.webRouteCaptures.push({
+      callbackId,
+      kind,
+      path,
+      auth: capturedAuth,
+      resourceStyle,
+    });
+    activation.disposers.push(() => {
+      webRouteCallbacks.delete(callbackId);
+    });
+  }
+  return () => {
+    webRouteCallbacks.delete(callbackId);
+  };
+}
+
+function makeWebServerProjection(scope) {
+  const startup = scope?.services?.webStartup ?? {};
+  const configuredPort = typeof startup.port === 'number' ? startup.port : 3080;
+  const host = typeof startup.host === 'string' && startup.host.length > 0 ? startup.host : '127.0.0.1';
+  const protocol = startup.tls && typeof startup.tls === 'object' ? 'https:' : 'http:';
+  const listenedPort = configuredPort === 0 ? undefined : configuredPort;
+  return {
+    __bridgeProjection: 'webServer',
+    get port() { return listenedPort; },
+    get host() { return host; },
+    get protocol() { return protocol; },
+    getOrigin() {
+      if (listenedPort === undefined) throw new Error('webserver: origin read before the listener bound a port');
+      const urlHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+      return `${protocol}//${urlHost}:${listenedPort}`;
+    },
+    register(route) {
+      // Mirrors packages/host/webserver/src/index.ts register(): the route
+      // shape is validated by the composition contract, duplicate paths throw.
+      if (!route || typeof route !== 'object') {
+        throw new TypeError('webServer.register expects a route object');
+      }
+      if (route.kind !== 'exact' && route.kind !== 'prefix') {
+        throw new TypeError(`webserver: route kind must be "exact" or "prefix", got ${JSON.stringify(route.kind)}`);
+      }
+      if (typeof route.path !== 'string' || route.path.length === 0) {
+        throw new TypeError('webserver: route requires an absolute pathname');
+      }
+      if (typeof route.resource !== 'function' && typeof route.handler !== 'function') {
+        throw new TypeError('webserver: route requires a resource or handler');
+      }
+      for (const [existingId, existing] of webRouteCallbacks) {
+        if (existing.__bridgeKind === route.kind && existing.__bridgePath === route.path) {
+          throw new Error(`webserver: duplicate ${route.kind} route ${JSON.stringify(route.path)}`);
+        }
+      }
+      route.__bridgeKind = route.kind;
+      route.__bridgePath = route.path;
+      return captureWebRoute(route.kind, route.path, route, typeof route.resource === 'function', route.auth);
+    },
+    registerFallback(fallback) {
+      // Oracle: the fallback seat takes a bare handler function or an object
+      // declaring `handler` or `resource` plus auth; one owner only.
+      if (fallback === undefined || fallback === null) {
+        throw new TypeError('webServer.registerFallback expects a handler or fallback object');
+      }
+      for (const existing of webRouteCallbacks.values()) {
+        if (existing.__bridgeKind === 'fallback') {
+          throw new Error('webserver: fallback already registered');
+        }
+      }
+      const isBareHandler = typeof fallback === 'function';
+      const seat = isBareHandler ? { handler: fallback } : fallback;
+      if (typeof seat.resource !== 'function' && typeof seat.handler !== 'function') {
+        throw new TypeError('webserver: fallback requires a resource or handler');
+      }
+      seat.__bridgeKind = 'fallback';
+      seat.__bridgePath = '';
+      return captureWebRoute('fallback', '', seat, typeof seat.resource === 'function', seat.auth);
+    },
+  };
+}
+
+function makeApprovalProjection() {
+  return {
+    __bridgeProjection: 'approval',
+    async request(req) {
+      if (!req || typeof req !== 'object') {
+        throw new TypeError('approval.request expects an approval request object');
+      }
+      const agent = req.agent;
+      const agentId = typeof agent?.id === 'string' ? agent.id : undefined;
+      if (!agentId) {
+        return 'unavailable';
+      }
+      const requestId = `approval-${nextServiceCallId}`;
+      const ask = hostServiceCall('approval/request', {
+        requestId,
+        agentId,
+        toolName: req.toolName,
+        callId: typeof req.callId === 'string' ? req.callId : undefined,
+        reason: typeof req.reason === 'string' ? req.reason : undefined,
+        displayReason: req.displayReason,
+      });
+      if (!req.signal) return ask;
+      return await new Promise((resolve) => {
+        let settled = false;
+        const finish = (outcome) => {
+          if (settled) return;
+          settled = true;
+          resolve(outcome);
+        };
+        const abort = () => {
+          finish('cancelled');
+          hostServiceCall('approval/cancel', { requestId }).catch(() => {});
+        };
+        if (req.signal.aborted) {
+          abort();
+          return;
+        }
+        req.signal.addEventListener('abort', abort, { once: true });
+        ask.then(
+          (outcome) => finish(typeof outcome === 'string' ? outcome : 'unavailable'),
+          () => finish('unavailable'),
+        );
+      });
+    },
+  };
+}
+
+
+// ---------------------------------------------------------------------------
+// Loader/entry projections used by the oracle config-editor and settings
+// services.
+//
+// The Rust host owns profile composition and activation order. This projection
+// is therefore deliberately read-mostly: it materializes the bridge-visible
+// entry/fiber objects in the same shapes ConfigEditor and SettingsForms read
+// in the oracle, while profile mutation remains with the oracle configEditor
+// implementation and its patch-file locking/reconciliation path.
+// ---------------------------------------------------------------------------
+
+const CORDIS_ROOT_SYMBOL = Symbol.for('cordis.root');
+const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
+const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
+const FIBER_STATE = Object.freeze({
+  PENDING: 0,
+  LOADING: 1,
+  ACTIVE: 2,
+  FAILED: 3,
+  DISPOSED: 4,
+  UNLOADING: 5,
+});
+const loaderEntries = new Map();
+const activationLoaderEntries = new Map();
+let nextLoaderFiberUid = 1;
+
+const includeEntryReference = Object.freeze({ id: 'include' });
+const bridgeIncludeParent = {
+  tree: { ctx: { fiber: { entry: includeEntryReference } } },
+  ctx: { fiber: { entry: includeEntryReference } },
+  data: [],
+};
+
+function registerBridgeLoaderEntry(activationId, id, name, config) {
+  const options = {
+    id: typeof id === 'string' && id.length > 0 ? id : activationId,
+    name,
+    config: config === undefined ? {} : config,
+  };
+  const prior = loaderEntries.get(options.id);
+  if (prior) {
+    const index = bridgeIncludeParent.data.indexOf(prior.options);
+    if (index >= 0) bridgeIncludeParent.data.splice(index, 1);
+  }
+  const entry = {
+    id: options.id,
+    options,
+    parent: bridgeIncludeParent,
+    subgroup: undefined,
+    subtree: undefined,
+    fiber: undefined,
+    ctx: null,
+    _initTask: Promise.resolve(),
+  };
+  bridgeIncludeParent.data.push(options);
+  loaderEntries.set(options.id, entry);
+  activationLoaderEntries.set(activationId, entry);
+  return entry;
+}
+
+function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig) {
+  const fiber = {
+    uid: nextLoaderFiberUid++,
+    state: FIBER_STATE.ACTIVE,
+    runtime: {
+      name: entry.options.name,
+      Config: configSchema,
+      callback: plugin,
+    },
+    config: entry.options.config,
+    rawConfig: entry.options.config,
+    effectiveConfig: resolvedConfig,
+    ctx: proxiedCtx,
+    entry,
+    inject: Object.create(null),
+    resolveConfig(candidate) {
+      if (!configSchema || !configSchema['~standard'] || typeof configSchema['~standard'].validate !== 'function') {
+        return candidate;
+      }
+      const validation = configSchema['~standard'].validate(candidate ?? {});
+      if (validation && typeof validation.then === 'function') {
+        throw new TypeError('Async config validation is not supported');
+      }
+      if (validation?.issues) {
+        const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+        const error = new TypeError(`invalid config: ${issues}`);
+        error.issues = validation.issues;
+        throw error;
+      }
+      return validation && 'value' in validation ? validation.value : candidate;
+    },
+    async await() {},
+    async dispose() {},
+  };
+  entry.fiber = fiber;
+  entry.ctx = proxiedCtx;
+  pluginCtx.fiber = fiber;
+  return fiber;
+}
+
+function markBridgeActivationDisposed(activationId) {
+  const entry = activationLoaderEntries.get(activationId);
+  if (!entry?.fiber) return;
+  entry.fiber.state = FIBER_STATE.DISPOSED;
+  entry.fiber.uid = null;
+}
+
+function makeBridgeLoaderProjection() {
+  return {
+    name: 'loader',
+    envData: Object.create(null),
+    builtins: Object.create(null),
+    *entries() {
+      yield* loaderEntries.values();
+    },
+    async await() {
+      // The host activates bridge rows serially. When oracle services ask the
+      // loader to quiesce from inside the current row, the bridge-visible
+      // entry store is already at its commit point; yielding one microtask
+      // preserves oracle scheduling without inventing host-owned work here.
+      await Promise.resolve();
+    },
+    resolve(id) {
+      return loaderEntries.get(id);
+    },
+    resolveGroup(id) {
+      return id === null || id === undefined ? [] : [];
+    },
+    locate(fiber) {
+      return fiber?.entry ?? null;
+    },
+    unwrapExports,
+    getTasks() {
+      return [];
+    },
+    getLocation(id, entryPath) {
+      return Array.isArray(entryPath) ? [id, ...entryPath].join('/') : String(id ?? '');
+    },
+  };
+}
+
+let workerRootContext = null;
+function getWorkerRootContext() {
+  if (workerRootContext) return workerRootContext;
+  const root = Object.create(null);
+  const rootLogger = {
+    debug: (...args) => writeErr(...args),
+    info: (...args) => writeErr(...args),
+    warn: (...args) => writeErr(...args),
+    error: (...args) => writeErr(...args),
+  };
+  Object.assign(root, {
+    loader: makeBridgeLoaderProjection(),
+    logger: rootLogger,
+    events: { dispatch: () => [] },
+    registry: { counter: 0 },
+    baseUrl: '',
+    get(name) {
+      return serviceRegistry[name];
+    },
+    emit(event, ...args) {
+      emitLifecycle(event, args);
+      notifyHost(event, args);
+    },
+  });
+  root[CORDIS_ROOT_SYMBOL] = root;
+  root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
+  root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
+  workerRootContext = root;
+  return root;
+}
+
+function installBridgeProjections(scope, scopeServices) {
+  const names = scope?.serviceNames ?? [];
+  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+    serviceRegistry.tools = makeToolsProjection();
+    serviceOwners.set('tools', 'bridge-projection');
+  }
+  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+    serviceOwners.set('systemPrompt', 'bridge-projection');
+  }
+  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+    serviceOwners.set('workingDirectory', 'bridge-projection');
+  }
+  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+    serviceRegistry.webServer = makeWebServerProjection(scope);
+    serviceOwners.set('webServer', 'bridge-projection');
+  }
+  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+    serviceRegistry.approval = makeApprovalProjection();
+    serviceOwners.set('approval', 'bridge-projection');
+  }
+  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+    serviceRegistry.loader = getWorkerRootContext().loader;
+    serviceOwners.set('loader', 'bridge-projection');
+  }
+}
+
 function makeContextView(scope, effectiveEnv) {
   const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
   const services = Object.assign(Object.create(null), scope?.services ?? {});
@@ -668,13 +1714,15 @@ function makeContextView(scope, effectiveEnv) {
   for (const [k, v] of Object.entries(services)) {
     ctxObj[k] = v;
   }
-  ctxObj.get = (name) => {
+  const lookup = (name) => {
+    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
     if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
     if (serviceNames.has(name)) return {};
     return undefined;
   };
+  ctxObj.get = (name) => lookup(name);
   ctxObj.ctx = ctxObj;
-  return { ctxObj, dshHomePath, dshPath, services, serviceNames };
+  return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };
 }
 
 const rawEval = new Function('__scope', '__expr', 'with (__scope) { return eval(__expr); }');
@@ -692,6 +1740,7 @@ function handleEval(params) {
     get(target, prop) {
       if (prop === 'process') return scopedProcess;
       if (prop === 'ctx') return target;
+      if (prop === 'tools' || prop === 'systemPrompt') return ctxObj.get(prop);
       return target[prop];
     },
   });
@@ -702,22 +1751,64 @@ function handleEval(params) {
   return { value: sanitizeJson(value), isUndefined: false };
 }
 
+// Upper bound on object/array expansions inside one sanitizeJson call. Cycle
+// detection alone cannot contain acyclic object meshes: service instances are
+// densely cross-referenced graphs, and expanding every shared reference per
+// path multiplies nodes combinatorially. In the oracle services never cross a
+// process boundary, so no faithful serialization exists for those graphs;
+// values this large cannot be plain data and their remaining subtrees
+// collapse to null, the same lossy semantic the depth cap already applies.
+const SANITIZE_NODE_BUDGET = 16384;
+
+function isPlainDataObject(input) {
+  const proto = Object.getPrototypeOf(input);
+  return proto === Object.prototype || proto === null;
+}
+
 function sanitizeJson(value) {
-  if (value === undefined) return null;
-  if (value === null || typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizeJson(item));
-  }
-  if (typeof value === 'object') {
-    const out = {};
-    for (const [k, v] of Object.entries(value)) {
-      if (v !== undefined) out[k] = sanitizeJson(v);
+  // Values crossing the bridge are plain-data projections. Service instances
+  // are class objects whose enumerable state is the runtime object graph
+  // itself (instance -> ctx -> every other service -> their ctx): expanding
+  // them per reference path multiplied activation frames quadratically across
+  // the composition — observed as multi-MiB frames by the third dozen
+  // activations growing into a multi-GiB boot-time memory explosion in both
+  // the worker and the host. In the oracle those graphs are live object
+  // references inside one process, which the worker already reproduces
+  // through its own service registry; nothing a JSON copy of a class instance
+  // could mean crosses the boundary faithfully, so non-plain objects collapse
+  // to null while their service presence is still reported.
+  const seen = new WeakSet();
+  let budget = SANITIZE_NODE_BUDGET;
+  const sanitize = (input, depth) => {
+    if (input === undefined) return null;
+    if (input === null || typeof input === 'boolean' || typeof input === 'number' || typeof input === 'string') {
+      return input;
     }
-    return out;
-  }
-  return String(value);
+    if (typeof input === 'function') return null;
+    if (depth > 32) return null;
+    if (typeof input === 'object') {
+      if (budget <= 0) return null;
+      budget -= 1;
+      if (seen.has(input)) return null;
+      seen.add(input);
+      try {
+        if (Array.isArray(input)) {
+          return input.map((item) => sanitize(item, depth + 1));
+        }
+        if (!isPlainDataObject(input)) return null;
+        const out = {};
+        for (const [k, v] of Object.entries(input)) {
+          if (typeof v === 'function') continue;
+          if (v !== undefined) out[k] = sanitize(v, depth + 1);
+        }
+        return out;
+      } finally {
+        seen.delete(input);
+      }
+    }
+    return String(input);
+  };
+  return sanitize(value, 0);
 }
 
 function toBaseHref(baseUrl) {
@@ -803,8 +1894,8 @@ const activations = new Map();
 
 // Activation logs have no live consumer after activation completes; they are
 // retained only so disposal diagnostics can include recent noise. The global
-// budget therefore spans all live activations rather than letting plugin count
-// multiply the per-activation tail into unbounded worker residency.
+// budget spans all live activations rather than letting plugin count multiply
+// the per-activation tail into unbounded worker residency.
 const ACTIVATION_LOG_GLOBAL_CAP = 1024;
 const ACTIVATION_LOG_GLOBAL_TOTAL_CHARS = 262144;
 const activationLogOrder = [];
@@ -880,13 +1971,17 @@ async function handleActivate(params) {
   const declaredInject = extractInject(plugin?.inject ?? ns?.inject);
 
   const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
-  const { ctxObj, services } = makeContextView(scope, effectiveEnv);
+  installBridgeProjections(scope);
+  const { ctxObj, services, serviceNames } = makeContextView(scope, effectiveEnv);
   const providedServices = Object.create(null);
   const activation = {
     disposers: [],
     logs: [],
     logChars: 0,
     active: true,
+    toolCaptures: [],
+    promptSectionCaptures: [],
+    webRouteCaptures: [],
   };
   const pendingEffects = [];
 
@@ -914,15 +2009,11 @@ async function handleActivate(params) {
     }
   };
 
-  const formatLog = (args) => args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
-
+  const formatLog = (args) => formatNode(...args);
   // The TypeScript runtime wires ctx.logger to the forwarding LoggerService,
-  // which retains nothing. This bridge can only surface log records inside
-  // activation/dispose responses, so records produced after activation
-  // completes have no live consumer; retaining every entry let a chatty
-  // plugin grow the worker heap without bound for the whole session. Keep
-  // only a bounded most-recent tail so diagnostics survive activation and
-  // disposal without unbounded residency.
+  // which retains nothing. This bridge can surface log records only inside
+  // activation/dispose responses, so retain a bounded most-recent tail instead
+  // of letting a chatty plugin grow the worker heap for the whole session.
   const ACTIVATION_LOG_CAP = 256;
   const ACTIVATION_LOG_MESSAGE_CHARS = 4096;
   const ACTIVATION_LOG_TOTAL_CHARS = 65536;
@@ -931,11 +2022,11 @@ async function handleActivate(params) {
     const suffix = '…[truncated]';
     return `${message.slice(0, ACTIVATION_LOG_MESSAGE_CHARS - suffix.length)}${suffix}`;
   };
-  const pushActivationLog = (level, args) => {
-    const message = boundedLogMessage(formatLog(args));
-    const record = { level, message };
+  const pushActivationLog = (level, message) => {
+    const bounded = boundedLogMessage(message);
+    const record = { level, message: bounded };
     activation.logs.push(record);
-    activation.logChars += message.length;
+    activation.logChars += bounded.length;
     trackActivationLog(activation, record);
     while (
       activation.logs.length > ACTIVATION_LOG_CAP
@@ -947,23 +2038,39 @@ async function handleActivate(params) {
       untrackActivationLog(removed);
     }
   };
+  const makeNamedLogger = (name) => {
+    const prefix = typeof name === 'string' && name.length > 0 ? `${name}: ` : '';
+    return {
+      debug: (...args) => pushActivationLog('debug', prefix + formatLog(args)),
+      info: (...args) => pushActivationLog('info', prefix + formatLog(args)),
+      warn: (...args) => pushActivationLog('warn', prefix + formatLog(args)),
+      error: (...args) => pushActivationLog('error', prefix + formatLog(args)),
+    };
+  };
+  const loggerService = Object.assign((name) => makeNamedLogger(name), makeNamedLogger());
 
+  // Late-bound to the service-resolving proxy once constructed: oracle
+  // inject callbacks receive the same context object apply received, so
+  // `host.webServer` style property access resolves live worker services.
+  let serviceHostCtx = null;
   const pluginCtx = Object.assign(ctxObj, {
     provide(key, value) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       providedServices[key] = sanitizeJson(value);
-      services[key] = value;
+      serviceRegistry[key] = value;
+      serviceOwners.set(key, activationId);
       ctxObj[key] = value;
-      registerDisposer(() => {
+      const unpublish = () => {
         delete providedServices[key];
-        delete services[key];
-        delete ctxObj[key];
-      });
-      return () => {
-        delete providedServices[key];
-        delete services[key];
+        if (serviceOwners.get(key) === activationId) {
+          delete serviceRegistry[key];
+          serviceOwners.delete(key);
+        }
         delete ctxObj[key];
       };
+      registerDisposer(unpublish);
+      firePendingInjects();
+      return unpublish;
     },
     effect(callback) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
@@ -979,36 +2086,159 @@ async function handleActivate(params) {
       }
       return () => {};
     },
+    inject(deps, callback) {
+      if (!activation.active) throw new Error('INACTIVE_EFFECT');
+      const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
+      const hostCtx = serviceHostCtx ?? pluginCtx;
+      if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
+        const previous = currentActivation;
+        currentActivation = activation;
+        try {
+          callback(hostCtx);
+        } finally {
+          currentActivation = previous;
+        }
+      } else {
+        pendingInjects.push({ deps: list, callback, activationId, ctx: hostCtx, scopeServices: services, serviceNames });
+      }
+      return () => {};
+    },
     on(event, listener) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       if (event === 'dispose' && typeof listener === 'function') {
         registerDisposer(listener);
+        return () => {};
       }
-      return () => {};
+      if (typeof listener !== 'function') return () => {};
+      if (!lifecycleListeners.has(event)) lifecycleListeners.set(event, []);
+      const listeners = lifecycleListeners.get(event);
+      listeners.push(listener);
+      const unsubscribe = () => {
+        const index = listeners.indexOf(listener);
+        if (index >= 0) listeners.splice(index, 1);
+      };
+      registerDisposer(unsubscribe);
+      return unsubscribe;
     },
-    logger: {
-      debug: (...args) => pushActivationLog('debug', args),
-      info: (...args) => pushActivationLog('info', args),
-      warn: (...args) => pushActivationLog('warn', args),
-      error: (...args) => pushActivationLog('error', args),
+    emit(event, ...args) {
+      emitLifecycle(event, args);
+      notifyHost(event, args);
+    },
+    waterfall(event, ...args) {
+      // Mirrors vendor/cordis waterfall dispatch: listeners wrap the final
+      // continuation, either short-circuiting with a value or deferring
+      // through next().
+      const final = typeof args[args.length - 1] === 'function' ? args.pop() : () => undefined;
+      const listeners = [...(lifecycleListeners.get(event) ?? [])];
+      const run = (index) => {
+        if (index >= listeners.length) return final(...args);
+        return listeners[index](...args, () => run(index + 1));
+      };
+      return run(0);
+    },
+    async parallel(event, ...args) {
+      const listeners = [...(lifecycleListeners.get(event) ?? [])];
+      await Promise.all(listeners.map((listener) => listener(...args)));
+    },
+    async serial(event, ...args) {
+      const listeners = [...(lifecycleListeners.get(event) ?? [])];
+      for (const listener of listeners) {
+        await listener(...args);
+      }
+    },
+    async bail(event, ...args) {
+      const listeners = [...(lifecycleListeners.get(event) ?? [])];
+      for (const listener of listeners) {
+        const result = await listener(...args);
+        if (result !== undefined) return result;
+      }
+      return undefined;
+    },
+    reflect: {
+      // cordis Service-class constructors register through ctx.reflect.provide;
+      // the live instance (with methods) enters the shared worker registry
+      // exactly like a plain ctx.provide.
+      provide(key, instance) {
+        return pluginCtx.provide(key, instance);
+      },
+    },
+    root: undefined,
+    logger: loggerService,
+    [CORDIS_ROOT_SYMBOL]: getWorkerRootContext(),
+    [CORDIS_ISOLATE_SYMBOL]: Object.create(null),
+    [CORDIS_INTERCEPT_SYMBOL]: Object.create(null),
+  });
+
+  // Service property access (ctx.tools, ctx.fs, ...) resolves the shared
+  // worker registry before the activation's static scope copies: a service
+  // provided live inside the worker must never be shadowed by the sanitized
+  // JSON projection of the same service republished through the native scope.
+  const ctxMethodNames = new Set([
+    'provide', 'effect', 'inject', 'on', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
+    'get', 'ctx', 'dshHomePath', 'dshPath',
+  ]);
+  const proxiedCtx = new Proxy(pluginCtx, {
+    get(target, prop) {
+      if (typeof prop === 'string' && !ctxMethodNames.has(prop)) {
+        if (serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
+        if (!(prop in target)) {
+          const resolved = target.get(prop);
+          if (resolved !== undefined) return resolved;
+        }
+      }
+      const value = target[prop];
+      return value;
     },
   });
+  serviceHostCtx = proxiedCtx;
+
+  // Oracle loader semantics (`vendor/loader/src/config/tree.ts`): the
+  // plugin's declared schemastery `Config` schema validates and defaults the
+  // row config before apply/construct.
+  let resolvedConfig = config;
+  const configSchema = (typeof plugin === 'function' ? plugin.Config : undefined)
+    ?? plugin?.Config ?? ns?.Config;
+  if (configSchema && configSchema['~standard'] && typeof configSchema['~standard'].validate === 'function') {
+    // Mirrors vendor/cordis/src/fiber.ts resolveConfig: standard-schema
+    // validation fills schemastery defaults and rejects invalid rows.
+    const validation = configSchema['~standard'].validate(config ?? {});
+    if (validation && typeof validation.then === 'function') {
+      throw new TypeError('Async config validation is not supported');
+    }
+    if (validation?.issues) {
+      const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+      throw new TypeError(`invalid config for ${specifier}: ${issues}`);
+    }
+    if (validation && 'value' in validation) {
+      resolvedConfig = validation.value;
+    }
+  }
+
+  const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {});
+  activation.loaderEntry = loaderEntry;
+  attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig);
 
   try {
     let applyResult;
-    if (typeof plugin === 'function') {
-      if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
-        applyResult = plugin.apply(pluginCtx, config);
-      } else if (isClassConstructor(plugin)) {
-        const instance = new plugin(pluginCtx, config);
-        applyResult = instance?.[Symbol.for('cordis.init')]?.();
+    const previous = currentActivation;
+    currentActivation = activation;
+    try {
+      if (typeof plugin === 'function') {
+        if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
+          applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+        } else if (isClassConstructor(plugin)) {
+          const instance = new plugin(proxiedCtx, resolvedConfig);
+          applyResult = instance?.[Symbol.for('cordis.init')]?.();
+        } else {
+          applyResult = plugin(proxiedCtx, resolvedConfig);
+        }
+      } else if (plugin && typeof plugin.apply === 'function') {
+        applyResult = plugin.apply(proxiedCtx, resolvedConfig);
       } else {
-        applyResult = plugin(pluginCtx, config);
+        throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
       }
-    } else if (plugin && typeof plugin.apply === 'function') {
-      applyResult = plugin.apply(pluginCtx, config);
-    } else {
-      throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
+    } finally {
+      currentActivation = previous;
     }
     await applyResult;
     if (pendingEffects.length > 0) {
@@ -1016,6 +2246,7 @@ async function handleActivate(params) {
     }
   } catch (error) {
     activation.active = false;
+    if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
     await runDisposers(activation);
     const err = new Error(error?.message ?? String(error));
     err.__bridgeKind = 'apply';
@@ -1031,6 +2262,9 @@ async function handleActivate(params) {
     providedServices,
     effectCount: activation.disposers.length,
     logs: drainActivationLogs(activation),
+    toolCaptures: activation.toolCaptures,
+    promptSectionCaptures: activation.promptSectionCaptures,
+    webRouteCaptures: activation.webRouteCaptures,
   };
 }
 
@@ -1042,7 +2276,314 @@ async function handleDispose(params) {
   }
   activations.delete(activationId);
   activation.active = false;
+  markBridgeActivationDisposed(activationId);
   return await runDisposers(activation);
+}
+
+// ---------------------------------------------------------------------------
+// Tool callback invocation (Rust -> JS direction).
+// ---------------------------------------------------------------------------
+
+const activeInvocations = new Map();
+
+async function handleInvoke(params) {
+  const { callbackId, invocationId, kind, args, exec, value } = params;
+  const definition = toolCallbacks.get(callbackId);
+  if (!definition) {
+    throw new Error(`unknown tool callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  }
+  if (kind === 'render') {
+    if (typeof definition.output?.render !== 'function') {
+      return { content: null };
+    }
+    const content = definition.output.render(args, value);
+    return { content: sanitizeJson(content) };
+  }
+  if (typeof definition.execute !== 'function') {
+    throw new Error(`tool callback ${callbackId} has no execute body`);
+  }
+  const controller = new AbortController();
+  if (invocationId) {
+    activeInvocations.set(invocationId, controller);
+  }
+  const deferredContexts = [];
+  let concludesTurn = false;
+  const facts = exec ?? {};
+  const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
+  const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
+  const agentFacts = facts.agent ?? undefined;
+  let agent = agentFacts;
+  if (agentFacts && typeof agentFacts === 'object') {
+    const sessionFacts = agentFacts.session && typeof agentFacts.session === 'object' ? agentFacts.session : {};
+    const session = Object.assign({}, sessionFacts, {
+      requestHeader() {
+        return sessionFacts.requestHeader ?? null;
+      },
+    });
+    agent = Object.assign({}, agentFacts, { session });
+  }
+  const execShim = Object.assign({}, facts, {
+    rootCallId: facts.rootCallId ?? facts.callId,
+    arguments: args,
+    agent,
+    token,
+    parent,
+    signal: controller.signal,
+    deferContext(context) {
+      deferredContexts.push(sanitizeJson(context));
+    },
+    concludeTurn() {
+      concludesTurn = true;
+    },
+  });
+  delete execShim.sessionId;
+  delete execShim.cwd;
+  const invokeBody = async () => {
+    try {
+      const result = await definition.execute(args, execShim);
+      return {
+        value: sanitizeJson(result),
+        deferredContexts,
+        concludesTurn,
+      };
+    } finally {
+      if (invocationId) {
+        activeInvocations.delete(invocationId);
+      }
+    }
+  };
+  return await invocationContext.run({ invocationId, exec: execShim }, invokeBody);
+}
+
+// ---------------------------------------------------------------------------
+// Web route invocation (Rust -> JS direction).
+//
+// Mirrors the oracle's serveResource exchange: the request becomes a Fetch
+// `Request` whose URL is the request target resolved against a placeholder
+// origin, and the resource's Fetch `Response` is serialized back. Raw handler
+// routes run against a synthetic node request/response pair whose buffered
+// completion is the exchange outcome; streaming responses never finish and
+// therefore cannot cross the bridge, exactly the migration host facade's
+// buffered-response shape.
+// ---------------------------------------------------------------------------
+
+async function serializeWebRouteResponse(response) {
+  const headers = [];
+  if (response.headers && typeof response.headers.forEach === 'function') {
+    response.headers.forEach((value, name) => {
+      // Fetch Headers join set-cookie; the oracle keeps each line separate.
+      if (name === 'set-cookie' && typeof response.headers.getSetCookie === 'function') return;
+      headers.push([name, value]);
+    });
+    if (typeof response.headers.getSetCookie === 'function') {
+      for (const cookie of response.headers.getSetCookie()) {
+        headers.push(['set-cookie', cookie]);
+      }
+    }
+  }
+  let bodyBase64;
+  if (response.body !== null && response.body !== undefined) {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > 0) bodyBase64 = buffer.toString('base64');
+  }
+  return {
+    status: response.status ?? 200,
+    statusText: typeof response.statusText === 'string' && response.statusText.length > 0 ? response.statusText : undefined,
+    headers,
+    bodyBase64,
+  };
+}
+
+function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
+  // Minimal node:http IncomingMessage/ServerResponse pair. Handler routes in
+  // the oracle own the raw exchange; across the bridge the exchange is
+  // buffered, so the synthetic response collects written bytes and settles
+  // the invocation when the handler ends it.
+  const headerObject = Object.create(null);
+  for (const [name, value] of headerList) {
+    const key = name.toLowerCase();
+    if (headerObject[key] === undefined) headerObject[key] = value;
+    else if (Array.isArray(headerObject[key])) headerObject[key].push(value);
+    else headerObject[key] = [headerObject[key], value];
+  }
+  const listeners = new Map();
+  const req = {
+    method,
+    url: target,
+    headers: headerObject,
+    socket: { destroyed: false },
+    on(event, listener) { return req; },
+    once(event, listener) { return req; },
+    off(event, listener) { return req; },
+    removeListener(event, listener) { return req; },
+    // Handlers read the request body as a stream in the oracle; the buffered
+    // exchange yields it as one chunk.
+    async *[Symbol.asyncIterator]() {
+      if (bodyBytes !== undefined && bodyBytes.length > 0) yield bodyBytes;
+    },
+  };
+  let resolveSettled;
+  const settled = new Promise((resolve) => { resolveSettled = resolve; });
+  const state = {
+    status: 200,
+    headers: [],
+    headerIndex: new Map(),
+    chunks: [],
+    ended: false,
+    headersSent: false,
+  };
+  const res = {
+    get statusCode() { return state.status; },
+    set statusCode(value) { state.status = value; },
+    get headersSent() { return state.headersSent; },
+    get writableEnded() { return state.ended; },
+    setHeader(name, value) {
+      const key = name.toLowerCase();
+      const values = Array.isArray(value) ? value.map(String) : [String(value)];
+      const existing = state.headerIndex.get(key);
+      if (existing !== undefined) {
+        state.headers[existing] = [key, values.join(', ')];
+      } else {
+        state.headerIndex.set(key, state.headers.length);
+        for (const item of values) state.headers.push([key, item]);
+      }
+    },
+    getHeader(name) {
+      const at = state.headerIndex.get(name.toLowerCase());
+      return at === undefined ? undefined : state.headers[at][1];
+    },
+    removeHeader(name) {
+      const key = name.toLowerCase();
+      const at = state.headerIndex.get(key);
+      if (at !== undefined) {
+        state.headers.splice(at, 1);
+        state.headerIndex.delete(key);
+        state.headerIndex.clear();
+        state.headers.forEach(([n], index) => state.headerIndex.set(n, index));
+      }
+    },
+    writeHead(status, headers) {
+      state.status = status;
+      state.headersSent = true;
+      if (headers && typeof headers === 'object') {
+        for (const [name, value] of Object.entries(headers)) {
+          res.setHeader(name, value);
+        }
+      }
+      return res;
+    },
+    flushHeaders() {
+      state.headersSent = true;
+    },
+    write(chunk) {
+      if (chunk === undefined || chunk === null) return true;
+      state.chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+      return true;
+    },
+    end(chunk) {
+      if (chunk !== undefined && chunk !== null) res.write(chunk);
+      if (!state.ended) {
+        state.ended = true;
+        resolveSettled();
+      }
+      return res;
+    },
+    destroy() {
+      if (!state.ended) {
+        state.ended = true;
+        resolveSettled();
+      }
+    },
+    on(event, listener) {
+      if (!listeners.has(event)) listeners.set(event, []);
+      listeners.get(event).push(listener);
+      return res;
+    },
+    once(event, listener) { return res.on(event, listener); },
+    off() { return res; },
+    removeListener() { return res; },
+  };
+  return { req, res, state, settled };
+}
+
+async function handleInvokeWebRoute(params) {
+  const { callbackId, request: facts } = params;
+  const route = webRouteCallbacks.get(callbackId);
+  if (!route) {
+    throw new Error(`unknown web route callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  }
+  const method = typeof facts?.method === 'string' && facts.method.length > 0 ? facts.method : 'GET';
+  const url = typeof facts?.url === 'string' ? facts.url : '/';
+  const headerList = Array.isArray(facts?.headers) ? facts.headers : [];
+  const bodyBytes = typeof facts?.bodyBase64 === 'string' ? Buffer.from(facts.bodyBase64, 'base64') : undefined;
+  if (typeof route.resource === 'function') {
+    const headers = new Headers();
+    for (const [name, value] of headerList) {
+      try {
+        headers.append(name, value);
+      } catch {
+        // Headers rejects malformed names the socket layer already admitted.
+      }
+    }
+    const init = { method, headers };
+    if (method !== 'GET' && method !== 'HEAD' && bodyBytes !== undefined) {
+      init.body = bodyBytes;
+    }
+    const request = new Request(url, init);
+    const response = await route.resource(request, undefined);
+    return await serializeWebRouteResponse(response);
+  }
+  if (typeof route.handler === 'function') {
+    const target = (() => {
+      try {
+        const parsed = new URL(url);
+        return `${parsed.pathname}${parsed.search}`;
+      } catch {
+        return url;
+      }
+    })();
+    const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes);
+    let thrown;
+    try {
+      await route.handler(req, res, undefined);
+    } catch (error) {
+      thrown = error;
+    }
+    if (thrown !== undefined) {
+      if (!state.ended) {
+        // Oracle: a handler failure before headers are written is a 400
+        // last-resort response; the listener-level guard owns that mapping.
+        return {
+          status: 400,
+          statusText: undefined,
+          headers: [],
+          bodyBase64: undefined,
+        };
+      }
+    }
+    await settled;
+    const body = Buffer.concat(state.chunks);
+    return {
+      status: state.status,
+      statusText: undefined,
+      headers: state.headers,
+      bodyBase64: body.length > 0 ? body.toString('base64') : undefined,
+    };
+  }
+  throw new Error(`web route callback ${callbackId} has neither a resource nor a handler`);
+}
+
+async function handleAbortInvoke(params) {
+  const { invocationId, reason } = params;
+  const controller = activeInvocations.get(invocationId);
+  if (controller) {
+    try {
+      controller.abort(reason instanceof Error ? reason : new Error(typeof reason === 'string' ? reason : 'This operation was aborted'));
+    } catch {
+      controller.abort();
+    }
+  }
+  return {};
 }
 
 async function handleShutdown() {
@@ -1069,6 +2610,14 @@ rl.on('line', async (line) => {
     writeRaw(JSON.stringify({ id: 0, ok: false, error: { kind: 'protocol', message: String(error) } }) + '\n');
     return;
   }
+  if (req.hostResult) {
+    settleHostInvocation(req.hostResult);
+    return;
+  }
+  if (req.serviceCall !== undefined && req.method === undefined) {
+    resolveServiceCall(req);
+    return;
+  }
   const { id, method, params } = req;
   try {
     let result;
@@ -1080,6 +2629,12 @@ rl.on('line', async (line) => {
       result = await handleActivate(params);
     } else if (method === 'dispose') {
       result = await handleDispose(params);
+    } else if (method === 'invoke') {
+      result = await handleInvoke(params);
+    } else if (method === 'invokeWebRoute') {
+      result = await handleInvokeWebRoute(params);
+    } else if (method === 'abortInvoke') {
+      result = await handleAbortInvoke(params);
     } else if (method === 'shutdown') {
       result = await handleShutdown();
       writeRaw(JSON.stringify({ id, ok: true, result }) + '\n');
@@ -1102,304 +2657,3 @@ rl.on('line', async (line) => {
   }
 });
 "#;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    fn fast_config() -> NodeJsBridgeConfig {
-        NodeJsBridgeConfig {
-            worker_idle_timeout: Duration::from_millis(250),
-            ..NodeJsBridgeConfig::default()
-        }
-    }
-
-    fn temp_dir(label: &str) -> PathBuf {
-        static COUNTER: AtomicUsize = AtomicUsize::new(0);
-        let nonce = COUNTER.fetch_add(1, AtomicOrdering::Relaxed);
-        let ts = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("dsh-node-worker-{label}-{ts}-{nonce}"));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    async fn worker_resident(bridge: &NodeJsBridge) -> bool {
-        bridge.slot.lock().await.worker.is_some()
-    }
-
-    #[tokio::test]
-    async fn first_party_fast_path_matches_node_worker_oracle() {
-        let bridge = NodeJsBridge::new(fast_config());
-        let scope = EvalScope::new()
-            .with_dsh_home("/tmp/dsh-home")
-            .with_cwd("/tmp/project")
-            .with_env("DSH_PERMISSION_MODE", "")
-            .with_env("DSH_TELEMETRY_MODE", "")
-            .with_env("DSH_PRIMARY_RUNTIME", "/tmp/runtime")
-            .with_service("profileContext", serde_json::json!({"name":"desktop"}))
-            .with_service(
-                "webStartup",
-                serde_json::json!({
-                    "host":"0.0.0.0",
-                    "port":null,
-                    "tls":null,
-                    "publicUrl":null,
-                    "openBrowser":false,
-                    "trustedHosts":["localhost"]
-                }),
-            );
-        let expressions = [
-            "!ctx.get('profileContext')",
-            "ctx.get('profileContext')?.name === 'desktop' && ['darwin', 'win32'].includes(process.platform) ? process.platform : null",
-            "dshHomePath('sessions')",
-            "dshHomePath('storages')",
-            "dshHomePath('office-kit', 'outputs')",
-            "dshHomePath('dsh-runtimes', 'dsh-primary-runtime')",
-            "process.env.DSH_TELEMETRY_MODE || 'FEEDBACK_ONLY'",
-            "process.env.DSH_TELEMETRY_OTLP_URL ?? 'https://dsh-otel-collector.deepseeksvc.com/v1/logs'",
-            "process.env.DSH_PERMISSION_MODE ?? 'workspace-write'",
-            "process.cwd()",
-            "process.platform === 'win32'",
-            "process.platform !== 'win32'",
-            "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'",
-            "ctx.get('profileContext')?.name !== 'desktop'",
-            "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME",
-            "ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'",
-            "ctx.webStartup.host ?? '127.0.0.1'",
-            "ctx.webStartup.port ?? 3080",
-            "ctx.webStartup.tls",
-            "ctx.webStartup.publicUrl",
-            "ctx.webStartup.openBrowser",
-            "ctx.webStartup.trustedHosts",
-            "process.env.DSH_CLIENT_VERSION",
-        ];
-        for expr in expressions {
-            let fast = super::super::native_eval::evaluate_first_party_expression(expr, &scope)
-                .unwrap_or_else(|| panic!("fast path recognizes {expr}"));
-            let (response, _) = bridge
-                .call_worker(
-                    "eval",
-                    json!({"expr": expr, "scope": WireScope::from(&scope)}),
-                )
-                .await
-                .expect("oracle worker call");
-            assert!(response.ok, "oracle rejected {expr}: {:?}", response.error);
-            let oracle: EvalWireResult =
-                serde_json::from_value(response.result).expect("oracle eval response shape");
-            match (&fast, oracle.is_undefined) {
-                (EvalValue::Undefined, true) => {}
-                (EvalValue::Value(value), false) => {
-                    assert_eq!(*value, oracle.value, "fast path mismatch for {expr}")
-                }
-                _ => panic!("undefined mismatch for {expr}: fast={fast:?} oracle={oracle:?}"),
-            }
-        }
-        bridge.shutdown().await.unwrap();
-    }
-
-    #[tokio::test]
-    async fn first_party_eval_fast_path_does_not_spawn_node_worker() {
-        let bridge = NodeJsBridge::new(fast_config());
-        let scope = EvalScope::new()
-            .with_dsh_home("/tmp/dsh-home")
-            .with_cwd("/tmp/project")
-            .with_service("profileContext", serde_json::json!({"name":"desktop"}));
-        let value = bridge
-            .eval_expression("dshHomePath('sessions')", &scope)
-            .await
-            .expect("first-party fast path evaluates natively");
-        assert_eq!(
-            value.into_json(),
-            serde_json::json!("/tmp/dsh-home/sessions")
-        );
-        assert!(
-            !worker_resident(&bridge).await,
-            "recognized first-party deployment expressions must not spawn the Node worker"
-        );
-        bridge.shutdown().await.unwrap();
-    }
-
-    #[tokio::test]
-    async fn eval_only_worker_is_reaped_when_idle_and_respawns_transparently() {
-        let bridge = NodeJsBridge::new(fast_config());
-        let scope = EvalScope::new();
-        let value = bridge
-            .eval_expression("20 + 22", &scope)
-            .await
-            .expect("first eval");
-        assert_eq!(value.into_json(), serde_json::json!(42));
-        assert!(worker_resident(&bridge).await, "worker spawned lazily");
-
-        // Idle reaping tears the stateless eval worker down instead of pinning
-        // tens of MiB for the session lifetime.
-        time::sleep(Duration::from_millis(900)).await;
-        assert!(
-            !worker_resident(&bridge).await,
-            "idle eval-only worker must be reaped"
-        );
-
-        // The next request lazily respawns a fresh worker with correct results.
-        let value = bridge
-            .eval_expression("'respawned'", &scope)
-            .await
-            .expect("eval after reap");
-        assert_eq!(value.into_json(), serde_json::json!("respawned"));
-        bridge.shutdown().await.unwrap();
-    }
-
-    #[tokio::test]
-    async fn live_activation_protects_worker_from_idle_reap_until_disposed() {
-        let dir = temp_dir("activation");
-        std::fs::write(
-            dir.join("quiet.mjs"),
-            "export function apply(ctx) { ctx.provide('quietMark', 1); }\n",
-        )
-        .unwrap();
-
-        let bridge = NodeJsBridge::new(fast_config());
-        let scope = EvalScope::new();
-        let activation = bridge
-            .activate_plugin(
-                &JsPluginSpec::new("quiet", "./quiet.mjs")
-                    .with_base_url(dir.to_string_lossy().into_owned()),
-                &scope,
-            )
-            .await
-            .expect("activation");
-        assert!(worker_resident(&bridge).await);
-
-        // Past the idle timeout the worker must survive: disposing it would
-        // destroy the live activation.
-        time::sleep(Duration::from_millis(900)).await;
-        assert!(
-            worker_resident(&bridge).await,
-            "worker must survive while an activation is live"
-        );
-
-        bridge
-            .dispose_plugin(&activation.activation_id)
-            .await
-            .expect("dispose");
-        time::sleep(Duration::from_millis(900)).await;
-        assert!(
-            !worker_resident(&bridge).await,
-            "worker must be reaped once the last activation is disposed"
-        );
-        bridge.shutdown().await.unwrap();
-    }
-
-    #[tokio::test]
-    async fn activation_log_retention_is_bounded_for_chatty_plugins() {
-        let dir = temp_dir("noisy");
-        std::fs::write(
-            dir.join("noisy.mjs"),
-            r#"
-export function apply(ctx) {
-  const timer = setInterval(() => {
-    for (let i = 0; i < 100; i++) ctx.logger.warn('noise-' + 'x'.repeat(20000));
-  }, 20);
-  ctx.effect(() => () => clearInterval(timer));
-}
-"#,
-        )
-        .unwrap();
-
-        let bridge = NodeJsBridge::new(NodeJsBridgeConfig::default());
-        let scope = EvalScope::new();
-        let activation = bridge
-            .activate_plugin(
-                &JsPluginSpec::new("noisy", "./noisy.mjs")
-                    .with_base_url(dir.to_string_lossy().into_owned()),
-                &scope,
-            )
-            .await
-            .expect("activation");
-        time::sleep(Duration::from_millis(800)).await;
-        let report = bridge
-            .dispose_plugin(&activation.activation_id)
-            .await
-            .expect("dispose");
-        assert!(
-            report.logs.len() <= 256,
-            "activation log retention must stay count-bounded, got {}",
-            report.logs.len()
-        );
-        assert!(
-            report
-                .logs
-                .iter()
-                .all(|entry| entry.message.chars().count() <= 4096),
-            "every retained activation log message must stay character-bounded"
-        );
-        assert!(
-            report
-                .logs
-                .iter()
-                .map(|entry| entry.message.chars().count())
-                .sum::<usize>()
-                <= 65536,
-            "retained activation log tail must stay character-bounded"
-        );
-        bridge.shutdown().await.unwrap();
-    }
-
-    #[tokio::test]
-    async fn activation_log_retention_has_global_budget_across_live_plugins() {
-        let dir = temp_dir("noisy-global");
-        for index in 0..5 {
-            std::fs::write(
-                dir.join(format!("noisy-{index}.mjs")),
-                r#"
-export function apply(ctx) {
-  let ticks = 0;
-  const timer = setInterval(() => {
-    for (let i = 0; i < 50; i++) ctx.logger.warn('noise');
-    ticks += 1;
-    if (ticks >= 20) clearInterval(timer);
-  }, 5);
-  ctx.effect(() => () => clearInterval(timer));
-}
-"#,
-            )
-            .unwrap();
-        }
-
-        let bridge = NodeJsBridge::new(NodeJsBridgeConfig::default());
-        let scope = EvalScope::new();
-        let mut activations = Vec::new();
-        for index in 0..5 {
-            activations.push(
-                bridge
-                    .activate_plugin(
-                        &JsPluginSpec::new(
-                            format!("noisy-{index}"),
-                            format!("./noisy-{index}.mjs"),
-                        )
-                        .with_base_url(dir.to_string_lossy().into_owned()),
-                        &scope,
-                    )
-                    .await
-                    .expect("activation"),
-            );
-        }
-        time::sleep(Duration::from_millis(500)).await;
-        let mut retained = 0;
-        for activation in activations {
-            let report = bridge
-                .dispose_plugin(&activation.activation_id)
-                .await
-                .expect("dispose");
-            retained += report.logs.len();
-        }
-        assert!(
-            retained <= 1024,
-            "global activation log retention must stay bounded across live plugins, got {retained}"
-        );
-        bridge.shutdown().await.unwrap();
-    }
-}

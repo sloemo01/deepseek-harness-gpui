@@ -1073,6 +1073,12 @@ struct NativeProviderEditor {
     customized_open: bool,
     key_removal: Option<String>,
     key: Entity<ApiKeyField>,
+    authorization_entry: Option<Value>,
+    authorization_attempt: Option<Value>,
+    authorization_error: Option<String>,
+    authorization_busy: bool,
+    authorization_opened_url: Option<String>,
+    authorization_input: Entity<FieldInput>,
     display_name: Entity<FieldInput>,
     base_url: Entity<FieldInput>,
     protocol: Entity<FieldInput>,
@@ -1329,7 +1335,8 @@ impl NativeProviderEditor {
             }));
         }
 
-        Self {
+        let authorization_input = cx.new(|cx| FieldInput::new("", window, cx));
+        let view = Self {
             host,
             schema,
             committed_original: original.cloned(),
@@ -1346,6 +1353,12 @@ impl NativeProviderEditor {
             customized_open: false,
             key_removal: None,
             key,
+            authorization_entry: None,
+            authorization_attempt: None,
+            authorization_error: None,
+            authorization_busy: false,
+            authorization_opened_url: None,
+            authorization_input,
             display_name,
             base_url,
             protocol,
@@ -1354,7 +1367,9 @@ impl NativeProviderEditor {
             pi_ai_models,
             focuses: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             _subscriptions: subscriptions,
-        }
+        };
+        view.load_authorization(cx);
+        view
     }
 
     fn key_ref(&self, _cx: &App) -> String {
@@ -1409,6 +1424,362 @@ impl NativeProviderEditor {
                 .unwrap_or_else(|_| self.draft.clone()),
         };
         cx.notify();
+    }
+
+    fn authorization_key(&self) -> String {
+        format!("llm-pi-ai/{}", self.target.identity.provider)
+    }
+
+    fn load_authorization(&self, cx: &mut Context<Self>) {
+        if layout_of(&self.namespace.ns) != EditorLayout::PiAi
+            || self
+                .target
+                .native_auth
+                .as_ref()
+                .is_none_or(|auth| !auth.oauth)
+        {
+            return;
+        }
+        let host = self.host.clone();
+        let key = self.authorization_key();
+        cx.spawn(async move |view, cx| {
+            let result = host.rpc("authorization/list", json!({})).await;
+            let _ = view.update(cx, |view, cx| {
+                if let Ok(value) = result {
+                    view.authorization_entry = value
+                        .get("entries")
+                        .and_then(Value::as_array)
+                        .and_then(|entries| {
+                            entries.iter().find(|entry| {
+                                entry.get("key").and_then(Value::as_str) == Some(key.as_str())
+                            })
+                        })
+                        .cloned();
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn begin_sign_in(&mut self, cx: &mut Context<Self>) {
+        if self.authorization_busy || self.authorization_entry.is_none() {
+            return;
+        }
+        self.authorization_busy = true;
+        self.authorization_error = None;
+        cx.notify();
+        let host = self.host.clone();
+        let key = self.authorization_key();
+        cx.spawn(async move |view, cx| {
+            let result = host.rpc("authorization/begin", json!({ "key": key })).await;
+            let _ = view.update(cx, |view, cx| {
+                view.authorization_busy = false;
+                match result {
+                    Ok(value) => {
+                        if let Some(id) = value.get("attemptId").and_then(Value::as_str) {
+                            let id = id.to_owned();
+                            view.authorization_attempt = Some(json!({
+                                "attemptId": id,
+                                "status": "running",
+                                "notices": [],
+                            }));
+                            view.authorization_opened_url = None;
+                            view.poll_sign_in(id, cx);
+                        }
+                    }
+                    Err(error) => view.authorization_error = Some(error.message),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn poll_sign_in(&mut self, attempt_id: String, cx: &mut Context<Self>) {
+        let host = self.host.clone();
+        cx.spawn(async move |view, cx| {
+            loop {
+                gpui::Timer::after(std::time::Duration::from_millis(500)).await;
+                let result = host
+                    .rpc("authorization/status", json!({ "attemptId": attempt_id }))
+                    .await;
+                let terminal = view
+                    .update(cx, |view, cx| {
+                        let current = view
+                            .authorization_attempt
+                            .as_ref()
+                            .and_then(|attempt| attempt.get("attemptId"))
+                            .and_then(Value::as_str)
+                            == Some(attempt_id.as_str());
+                        if !current {
+                            return true;
+                        }
+                        if let Ok(status) = result {
+                            if let Some(url) = status
+                                .get("notices")
+                                .and_then(Value::as_array)
+                                .and_then(|notices| {
+                                    notices.iter().rev().find_map(|notice| {
+                                        notice.get("url").and_then(Value::as_str)
+                                    })
+                                })
+                            {
+                                if view.authorization_opened_url.as_deref() != Some(url) {
+                                    view.authorization_opened_url = Some(url.to_owned());
+                                    cx.open_url(url);
+                                }
+                            }
+                            let terminal =
+                                status.get("status").and_then(Value::as_str) != Some("running");
+                            view.authorization_attempt = Some(status);
+                            cx.notify();
+                            terminal
+                        } else {
+                            false
+                        }
+                    })
+                    .unwrap_or(true);
+                if terminal {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn answer_sign_in(&mut self, answer: String, cx: &mut Context<Self>) {
+        let Some(attempt_id) = self
+            .authorization_attempt
+            .as_ref()
+            .and_then(|attempt| attempt.get("attemptId"))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+        else {
+            return;
+        };
+        let host = self.host.clone();
+        cx.spawn(async move |view, cx| {
+            let result = host
+                .rpc(
+                    "authorization/answer",
+                    json!({ "attemptId": attempt_id, "answer": answer }),
+                )
+                .await;
+            let _ = view.update(cx, |view, cx| {
+                if let Err(error) = result {
+                    view.authorization_error = Some(error.message);
+                } else {
+                    view.authorization_error = None;
+                    view.authorization_input
+                        .update(cx, |input, cx| input.set_value("", cx));
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn cancel_sign_in(&mut self, cx: &mut Context<Self>) {
+        let Some(attempt_id) = self
+            .authorization_attempt
+            .as_ref()
+            .and_then(|attempt| attempt.get("attemptId"))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+        else {
+            return;
+        };
+        let host = self.host.clone();
+        cx.spawn(async move |view, cx| {
+            let result = host
+                .rpc("authorization/cancel", json!({ "attemptId": attempt_id }))
+                .await;
+            let _ = view.update(cx, |view, cx| {
+                if let Err(error) = result {
+                    view.authorization_error = Some(error.message);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn authorization_panel(&mut self, cx: &mut Context<Self>) -> Option<Div> {
+        let copy = ModelsCopy::current(cx);
+        let p = cx.theme().palette;
+        let disabled = self.read_only || self.busy || self.authorization_busy;
+        self.authorization_input.update(cx, |input, cx| {
+            let placeholder = self
+                .authorization_attempt
+                .as_ref()
+                .and_then(|attempt| attempt.get("prompt"))
+                .and_then(|prompt| prompt.get("placeholder"))
+                .and_then(Value::as_str)
+                .unwrap_or("Authorization response")
+                .to_owned();
+            input.configure(placeholder, disabled, false, false, cx)
+        });
+        let mut panel = div().flex().flex_col().gap(px(8.)).pt(px(4.));
+        let Some(attempt) = self.authorization_attempt.clone() else {
+            let entry = self.authorization_entry.as_ref()?;
+            let label = entry
+                .get("methods")
+                .and_then(Value::as_array)
+                .and_then(|methods| methods.first())
+                .and_then(|method| method.get("label"))
+                .and_then(Value::as_str)
+                .unwrap_or("Sign in")
+                .to_owned();
+            panel = panel.child(
+                card_button("provider-sign-in", label, true, disabled, cx)
+                    .on_click(cx.listener(|view, _, _, cx| view.begin_sign_in(cx))),
+            );
+            if let Some(error) = &self.authorization_error {
+                panel = panel.child(error_text(error.clone(), cx));
+            }
+            return Some(panel);
+        };
+
+        let status = attempt
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("running");
+        if let Some(notice) = attempt
+            .get("notices")
+            .and_then(Value::as_array)
+            .and_then(|notices| notices.last())
+            .cloned()
+        {
+            if let Some(message) = notice.get("message").and_then(Value::as_str) {
+                panel = panel.child(hint(message.to_owned(), cx));
+            }
+            if let Some(code) = notice.get("code").and_then(Value::as_str) {
+                panel = panel.child(
+                    div()
+                        .text_size(px(13.))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(p.alias_label_primary)
+                        .child(code.to_owned()),
+                );
+            }
+            if let Some(url) = notice.get("url").and_then(Value::as_str).map(str::to_owned) {
+                panel = panel.child(
+                    card_button(
+                        "provider-sign-in-open",
+                        "Open sign-in page".into(),
+                        false,
+                        false,
+                        cx,
+                    )
+                    .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&url))),
+                );
+            }
+        }
+        if status == "running" {
+            if let Some(prompt) = attempt
+                .get("prompt")
+                .cloned()
+                .filter(|prompt| !prompt.is_null())
+            {
+                if let Some(message) = prompt.get("message").and_then(Value::as_str) {
+                    panel = panel.child(hint(message.to_owned(), cx));
+                }
+                match prompt.get("kind").and_then(Value::as_str) {
+                    Some("select") => {
+                        let mut options_row = div().flex().flex_wrap().gap(px(8.));
+                        if let Some(options) = prompt.get("options").and_then(Value::as_array) {
+                            for (index, option) in options.iter().enumerate() {
+                                let id = option
+                                    .get("id")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default()
+                                    .to_owned();
+                                let label = option
+                                    .get("label")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or(&id)
+                                    .to_owned();
+                                let answer = id.clone();
+                                options_row = options_row.child(
+                                    card_button(
+                                        ("provider-sign-in-option", index),
+                                        label,
+                                        false,
+                                        false,
+                                        cx,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |view, _, _, cx| {
+                                            view.answer_sign_in(answer.clone(), cx)
+                                        },
+                                    )),
+                                );
+                            }
+                        }
+                        panel = panel.child(options_row);
+                    }
+                    Some("text") | Some("secret") => {
+                        panel = panel.child(self.authorization_input.clone()).child(
+                            card_button(
+                                "provider-sign-in-submit",
+                                "Submit".into(),
+                                true,
+                                disabled,
+                                cx,
+                            )
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                let answer = view.authorization_input.read(cx).value().to_owned();
+                                view.answer_sign_in(answer, cx)
+                            })),
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            panel = panel.child(
+                card_button(
+                    "provider-sign-in-cancel",
+                    copy.text("cancel"),
+                    false,
+                    false,
+                    cx,
+                )
+                .on_click(cx.listener(|view, _, _, cx| view.cancel_sign_in(cx))),
+            );
+        } else {
+            let text = match status {
+                "authorized" => "Signed in.",
+                "cancelled" => "Sign-in cancelled.",
+                _ => self
+                    .authorization_attempt
+                    .as_ref()
+                    .and_then(|attempt| attempt.get("error"))
+                    .and_then(|error| error.get("message"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("Sign-in failed."),
+            };
+            panel = panel.child(hint(text.to_owned(), cx));
+            if status != "authorized" {
+                panel = panel.child(
+                    card_button(
+                        "provider-sign-in-retry",
+                        copy.text("retry"),
+                        true,
+                        disabled,
+                        cx,
+                    )
+                    .on_click(cx.listener(|view, _, _, cx| {
+                        view.authorization_attempt = None;
+                        view.begin_sign_in(cx);
+                    })),
+                );
+            }
+        }
+        if let Some(error) = &self.authorization_error {
+            panel = panel.child(error_text(error.clone(), cx));
+        }
+        Some(panel)
     }
 
     fn validation_failure(&self, cx: &App) -> Option<String> {
@@ -1925,6 +2296,9 @@ impl Render for NativeProviderEditor {
 
         if let Some(failure) = self.failure.clone().or(validation.clone()) {
             body = body.child(error_text(failure, cx));
+        }
+        if let Some(sign_in) = self.authorization_panel(cx) {
+            body = body.child(sign_in);
         }
         let submit_disabled = disabled || layout == EditorLayout::Unknown || validation.is_some();
         let mut footer = div().flex().justify_end().gap(px(8.));
