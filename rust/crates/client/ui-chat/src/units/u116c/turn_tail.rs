@@ -56,15 +56,30 @@ enum AttemptState {
     },
 }
 
+const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+
+/// Token counts cross the TypeScript wire as JavaScript numbers; values beyond
+/// the oracle's safe-integer guard invalidate exact accounting rather than
+/// gaining precision JavaScript could not have represented.
+fn count_u64(value: &Value) -> Option<u64> {
+    let count = value.as_u64()?;
+    (count <= MAX_SAFE_INTEGER).then_some(count)
+}
+
+fn safe_add(left: u64, right: u64) -> Option<u64> {
+    left.checked_add(right)
+        .filter(|total| *total <= MAX_SAFE_INTEGER)
+}
+
 fn u64v(value: Option<&Value>) -> Option<u64> {
-    value.and_then(Value::as_u64)
+    value.and_then(count_u64)
 }
 
 fn numeric_field(record: &Value, key: &str) -> Option<Option<u64>> {
     if !record.as_object()?.contains_key(key) {
         return Some(None);
     }
-    record.get(key).and_then(Value::as_u64).map(Some)
+    record.get(key).and_then(count_u64).map(Some)
 }
 
 /// Extract the final usage sample embedded in one compact assistant stream.
@@ -98,9 +113,10 @@ fn normalize_usage(usage: &Value, route: Option<Route>) -> Option<NormalizedAtte
     if reasoning.is_some_and(|value| value > output) {
         return None;
     }
-    let known_prompt = input
-        .checked_add(cache_read.unwrap_or(0))?
-        .checked_add(cache_write.unwrap_or(0))?;
+    let known_prompt = safe_add(
+        safe_add(input, cache_read.unwrap_or(0))?,
+        cache_write.unwrap_or(0),
+    )?;
     let total = if let Some(exact) = u64v(usage.get("totalTokens")) {
         let exact_prompt = exact.checked_sub(output)?;
         if exact_prompt < known_prompt {
@@ -114,7 +130,7 @@ fn normalize_usage(usage: &Value, route: Option<Route>) -> Option<NormalizedAtte
         if cache_read.is_none() || cache_write.is_none() {
             return None;
         }
-        known_prompt.checked_add(output)?
+        safe_add(known_prompt, output)?
     };
     Some(NormalizedAttempt {
         input,
@@ -135,15 +151,15 @@ fn aggregate_attempts(attempts: &[NormalizedAttempt]) -> Option<TurnTokenUsage> 
     let mut output = 0u64;
     let mut total = 0u64;
     for attempt in attempts {
-        input = input.checked_add(attempt.input)?;
-        output = output.checked_add(attempt.output)?;
-        total = total.checked_add(attempt.total)?;
+        input = safe_add(input, attempt.input)?;
+        output = safe_add(output, attempt.output)?;
+        total = safe_add(total, attempt.total)?;
     }
     let optional_sum = |pick: fn(&NormalizedAttempt) -> Option<u64>| -> Option<u64> {
         if attempts.iter().all(|attempt| pick(attempt).is_some()) {
             let mut sum = 0u64;
             for attempt in attempts {
-                sum = sum.checked_add(pick(attempt)?)?;
+                sum = safe_add(sum, pick(attempt)?)?;
             }
             Some(sum)
         } else {
