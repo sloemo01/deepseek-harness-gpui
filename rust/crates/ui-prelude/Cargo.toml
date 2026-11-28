@@ -12,3 +12,7 @@ dsh-client-ui-core = { path = "../client/ui-core" }
 gpui = { workspace = true }
 pulldown-cmark = { version = "0.13", default-features = false }
 unicode-segmentation = "1"
+woff2-patched = "0.4"
+
+[dev-dependencies]
+ttf-parser = "0.25"
