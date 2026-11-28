@@ -4441,7 +4441,9 @@ fn report_rightbar_layout(state: ShellState, layout: RwSignal<ShellLayout>) {
     } else {
         RightbarPresentation::Body { track: true }
     };
-    layout.update(|layout| layout.report_rightbar(presentation));
+    if layout.with_untracked(|layout| layout.frame().rightbar) != presentation {
+        layout.update(|layout| layout.report_rightbar(presentation));
+    }
 }
 
 fn selected_session_row(state: ShellState) -> Option<SessionRow> {

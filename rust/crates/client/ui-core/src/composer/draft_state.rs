@@ -1,6 +1,6 @@
 //! Plain-text draft state, caret/selection/undo rules, IME composition and Enter policy.
 
-use std::{collections::VecDeque, ops::Range};
+use std::{collections::VecDeque, ops::Range, time::Instant};
 
 use unicode_segmentation::UnicodeSegmentation;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +28,7 @@ pub struct Draft {
     current: Snapshot,
     marked: Option<Range<usize>>,
     composition_start: Option<Snapshot>,
+    composition_ended_at: Option<Instant>,
     undo: VecDeque<Snapshot>,
     redo: Vec<Snapshot>,
 }
@@ -68,6 +69,25 @@ impl Draft {
 
     pub fn is_composing(&self) -> bool {
         self.composition_start.is_some()
+    }
+
+    /// Composition guard trusted by keyboard arbitration. Safari can deliver
+    /// the composition-closing Enter just after compositionend; keep the guard
+    /// for the oracle's ten millisecond window.
+    pub fn composition_guard(&self) -> bool {
+        self.is_composing()
+            || self
+                .composition_ended_at
+                .is_some_and(|ended| ended.elapsed() < std::time::Duration::from_millis(10))
+    }
+
+    /// Testable form of [`Draft::composition_guard`] at an explicit instant.
+    pub fn composition_guard_at(&self, now: Instant) -> bool {
+        self.is_composing()
+            || self.composition_ended_at.is_some_and(|ended| {
+                now.checked_duration_since(ended)
+                    .is_some_and(|elapsed| elapsed < std::time::Duration::from_millis(10))
+            })
     }
 
     /// Move to a shaped byte offset (rounded down to the nearest grapheme boundary).
@@ -209,10 +229,11 @@ impl Draft {
 
     pub fn finish_composition(&mut self) {
         self.marked = None;
-        if let Some(before) = self.composition_start.take()
-            && before.text != self.current.text
-        {
-            self.record(before);
+        if let Some(before) = self.composition_start.take() {
+            self.composition_ended_at = Some(Instant::now());
+            if before.text != self.current.text {
+                self.record(before);
+            }
         }
     }
 
@@ -364,6 +385,21 @@ mod tests {
         assert!(draft.undo());
         assert_eq!(draft.text(), "a😀z");
         assert!(!draft.undo());
+    }
+
+    #[test]
+    fn composition_end_holds_enter_guard_for_oracle_window_even_when_cancelled() {
+        let mut draft = Draft::new("hello");
+        draft.mark_text(None, "", None);
+        assert!(draft.is_composing());
+        draft.finish_composition();
+        assert!(!draft.is_composing());
+        let ended = draft
+            .composition_ended_at
+            .expect("composition end recorded");
+        assert!(draft.composition_guard_at(ended));
+        assert!(draft.composition_guard_at(ended + std::time::Duration::from_millis(9)));
+        assert!(!draft.composition_guard_at(ended + std::time::Duration::from_millis(10)));
     }
 
     #[test]
