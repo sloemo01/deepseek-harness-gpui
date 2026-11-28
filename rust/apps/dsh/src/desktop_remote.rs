@@ -442,7 +442,7 @@ mod tests {
     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None)
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
@@ -663,6 +663,8 @@ mod tests {
         let gateway = install_desktop_remote(
             &mut router,
             root.path(),
+            None,
+            None,
             Some(registry),
             Some(PermissionPresetComposition {
                 config: permission_config,
@@ -763,9 +765,16 @@ mod tests {
 
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), Some(llm), default_model)
-            .await
-            .expect("desktop remote composition installs with llm runtime");
+        let gateway = install_desktop_remote(
+            &mut router,
+            root.path(),
+            Some(llm),
+            default_model,
+            None,
+            None,
+        )
+        .await
+        .expect("desktop remote composition installs with llm runtime");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
 
         let providers = unary(state.clone(), "llm/listProviders", json!({})).await;
@@ -842,7 +851,7 @@ mod tests {
     async fn desktop_remote_accepts_remote_mux_websocket_upgrade() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None)
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -967,7 +976,7 @@ mod tests {
     async fn desktop_remote_terminal_create_attach_input_and_close() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None)
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));

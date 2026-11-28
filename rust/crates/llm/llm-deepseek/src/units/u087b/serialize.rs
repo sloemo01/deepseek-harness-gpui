@@ -514,7 +514,7 @@ mod tests {
     use super::*;
     use crate::units::u087b::types::{DeepSeekFilePolicy, RequestDefaults};
     use dsh_llm_llm::units::u085a::{
-        Message, MessageSource, RequestUserInput, create_assistant_message,
+        Message, MessageSource, RequestUserInput, ToolResultMessageInput, create_assistant_message,
         create_tool_result_message,
     };
     use dsh_llm_llm::units::u085b::retry_policy::ResolvedRetryPolicy;
@@ -580,12 +580,13 @@ mod tests {
                     complete: None,
                     reset: None,
                     sections: None,
+                    extra: Default::default(),
                 },
             }),
             "developer" => RequestMessage::Message(Message::Developer {
                 id: "d".into(),
                 content,
-                source: MessageSource::User,
+                source: MessageSource::user(),
             }),
             _ => RequestMessage::UserInput(RequestUserInput {
                 role: role.into(),
@@ -601,44 +602,53 @@ mod tests {
                 "system",
                 vec![ContentBlock::Text {
                     text: "snapshot".into(),
+                    extra: Default::default(),
                 }],
             ),
             durable(
                 "user",
                 vec![ContentBlock::Text {
                     text: "first".into(),
+                    extra: Default::default(),
                 }],
             ),
             durable(
                 "developer",
                 vec![ContentBlock::Text {
                     text: "update".into(),
+                    extra: Default::default(),
                 }],
             ),
             RequestMessage::Message(create_assistant_message(
                 vec![
                     ContentBlock::Text {
                         text: "calling".into(),
+                        extra: Default::default(),
                     },
                     ContentBlock::ToolCall {
                         id: "c1".into(),
                         name: "tool".into(),
                         arguments: "{\"x\":1}".into(),
+                        extra: Default::default(),
                     },
                 ],
                 "deepseek",
                 "deepseek-flash",
                 None,
             )),
-            RequestMessage::Message(create_tool_result_message(
-                "c1".into(),
-                vec![ContentBlock::Text { text: "out".into() }],
-                false,
-            )),
+            RequestMessage::Message(create_tool_result_message(ToolResultMessageInput {
+                call_id: "c1".into(),
+                content: vec![ContentBlock::Text {
+                    text: "out".into(),
+                    extra: Default::default(),
+                }],
+                is_error: false,
+            })),
             durable(
                 "user",
                 vec![ContentBlock::Text {
                     text: "next".into(),
+                    extra: Default::default(),
                 }],
             ),
         ];
@@ -688,6 +698,7 @@ mod tests {
             vec![ContentBlock::Image {
                 attachment: attachment.clone(),
                 offloaded: None,
+                extra: Default::default(),
             }],
         )];
         let version = RequestImageVersion {
@@ -744,6 +755,7 @@ mod tests {
                 id: "c1".into(),
                 name: "tool".into(),
                 arguments: "{}".into(),
+                extra: Default::default(),
             }],
             "deepseek",
             "deepseek-flash",

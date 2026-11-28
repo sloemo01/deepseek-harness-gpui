@@ -270,11 +270,12 @@ mod tests {
                 original_dimensions: None,
             },
             offloaded: None,
+            extra: Default::default(),
         }
     }
 
     fn user_event(seq: u64, images: usize) -> EventEnvelope {
-        let message = create_user_message(vec![image(); images], MessageSource::User);
+        let message = create_user_message(vec![image(); images], MessageSource::user());
         EventEnvelope {
             kind: "user/message".into(),
             seq: SessionSeq::try_from(seq).unwrap(),

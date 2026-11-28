@@ -614,7 +614,7 @@ mod tests {
     fn placeholder_last_capture_wins() {
         let entry = ReplayEntry::Chunks {
             chunks: vec![StreamChunk::TextDelta {
-                index: 0,
+                index: 0.0,
                 text: "id={{fromRequest:goal-([a-z0-9]+)}}".into(),
             }],
         };
@@ -623,6 +623,7 @@ mod tests {
                 role: "user".into(),
                 content: vec![ContentBlock::Text {
                     text: "goal-first then goal-second".into(),
+                    extra: Default::default(),
                 }],
             },
         )];
@@ -631,7 +632,7 @@ mod tests {
             resolved,
             ReplayEntry::Chunks {
                 chunks: vec![StreamChunk::TextDelta {
-                    index: 0,
+                    index: 0.0,
                     text: "id=second".into(),
                 }]
             }

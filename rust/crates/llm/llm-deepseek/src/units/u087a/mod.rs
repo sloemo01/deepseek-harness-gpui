@@ -1816,9 +1816,9 @@ mod tests {
     fn canonical_stream_fixture_preserves_usage_order_and_error_facts() {
         let usage = canonical_chunk(StreamChunk::Usage {
             usage: TokenUsage {
-                input_tokens: 11,
-                output_tokens: 7,
-                total_tokens: Some(18),
+                input_tokens: 11.0,
+                output_tokens: 7.0,
+                total_tokens: Some(18.0),
                 cache_read_tokens: None,
                 cache_write_tokens: None,
                 reasoning_tokens: None,
@@ -1848,7 +1848,7 @@ mod tests {
         ));
 
         let mut legacy_failure = LlmFailure::new("rate limited", "RATE_LIMIT");
-        legacy_failure.status = Some(429);
+        legacy_failure.status = Some(429.0);
         let converted = canonical_error(LlmError::with_failure(legacy_failure));
         assert_eq!(converted.failure.code, "RATE_LIMIT");
         assert_eq!(converted.failure.status, Some(429.0));
@@ -1878,7 +1878,7 @@ mod tests {
             purpose: Some("fixture".into()),
         };
         let legacy = legacy_generate_options(&canonical).unwrap();
-        assert_eq!(legacy.max_tokens, Some(128));
+        assert_eq!(legacy.max_tokens, Some(128.0));
         assert_eq!(legacy.session_id.as_deref(), Some("session-fixture"));
         let body = serialize_request_body(&legacy).unwrap();
         let wire = serde_json::to_value(body).unwrap();
