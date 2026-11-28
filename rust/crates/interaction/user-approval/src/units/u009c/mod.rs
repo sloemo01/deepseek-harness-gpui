@@ -24,7 +24,7 @@ pub mod types;
 pub use facades::{
     ApprovalAgent, ApprovalAgentKey, ApprovalSession, ApprovalSessionEvent, MemoryApprovalSession,
 };
-pub use integration::{LiveApprovalSession, ToolPipelineApprovalService};
+pub use integration::{JsApprovalBridgeHandler, LiveApprovalSession, ToolPipelineApprovalService};
 pub use projection::{APPROVAL_STATE_VERSION, ApprovalState, approval_state_of};
 pub use registry::{
     AnswererResponse, AnswererResult, ApprovalAnswerer, ApprovalAnswererNext,

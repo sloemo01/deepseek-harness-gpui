@@ -11,9 +11,9 @@
 //! not serialize against in-flight invocations.
 
 use crate::js_bridge::{
-    EvalScope, EvalValue, JsActivation, JsBridge, JsBridgeError, JsDisposeReport, JsLogLevel,
-    JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvocationHost,
-    JsToolInvokeOutcome,
+    EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
+    JsBridgeError, JsDisposeReport, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec,
+    JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome,
 };
 use dsh_prelude::{
     async_trait,
@@ -93,6 +93,7 @@ pub struct NodeJsBridge {
     worker: Mutex<Option<WorkerProcess>>,
     next_id: AtomicU64,
     invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+    approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
 }
 
 impl Default for NodeJsBridge {
@@ -108,7 +109,18 @@ impl NodeJsBridge {
             worker: Mutex::new(None),
             next_id: AtomicU64::new(1),
             invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
+            approval_handler: Arc::new(std::sync::Mutex::new(None)),
         }
+    }
+
+    /// Install the native approval owner used for worker-originated escalation asks.
+    /// Composition mounts tools before execution begins, so setting this after boot is
+    /// still ahead of every model-triggered tool invocation.
+    pub fn set_approval_handler(&self, handler: Option<Arc<dyn JsApprovalHandler>>) {
+        *self
+            .approval_handler
+            .lock()
+            .expect("js approval handler poisoned") = handler;
     }
 
     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
@@ -117,7 +129,12 @@ impl NodeJsBridge {
             .args(["--input-type=module", "-e", WORKER_SCRIPT])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            // Plugin console output is diagnostic product output in the oracle's
+            // single process. stdout is the bridge protocol, so the worker
+            // redirects console methods to stderr; inheriting that stream keeps
+            // activation failures and plugin diagnostics visible instead of
+            // silently discarding them.
+            .stderr(Stdio::inherit())
             .kill_on_drop(true);
 
         let mut child = cmd
@@ -148,6 +165,7 @@ impl NodeJsBridge {
         let stdin = Arc::new(Mutex::new(stdin));
         let reader_stdin = stdin.clone();
         let reader_hosts = self.invocation_hosts.clone();
+        let approval_handler = self.approval_handler.clone();
         let reader = tokio::spawn(async move {
             // Frames are newline-delimited JSON. The worker bounds its own
             // serialized output, but the host must never buffer an unbounded
@@ -220,6 +238,17 @@ impl NodeJsBridge {
                     let stdin = reader_stdin.clone();
                     tokio::spawn(async move {
                         answer_host_invoke(frame, hosts, stdin).await;
+                    });
+                    continue;
+                }
+                if frame.get("serviceCall").is_some() {
+                    let handler = approval_handler
+                        .lock()
+                        .expect("js approval handler poisoned")
+                        .clone();
+                    let stdin = reader_stdin.clone();
+                    tokio::spawn(async move {
+                        answer_service_call(frame, handler, stdin).await;
                     });
                     continue;
                 }
@@ -820,6 +849,66 @@ async fn answer_host_invoke(
     }
 }
 
+async fn answer_service_call(
+    frame: Value,
+    handler: Option<Arc<dyn JsApprovalHandler>>,
+    stdin: Arc<Mutex<ChildStdin>>,
+) {
+    let Some(call_id) = frame
+        .get("serviceCall")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+    else {
+        return;
+    };
+    let response = match frame.get("service").and_then(Value::as_str) {
+        Some("approval/request") => {
+            let parsed = serde_json::from_value::<JsApprovalRequest>(
+                frame.get("params").cloned().unwrap_or(Value::Null),
+            );
+            match (handler, parsed) {
+                (Some(handler), Ok(request)) => match handler.request(request).await {
+                    Ok(outcome) => {
+                        json!({"serviceCall": call_id, "ok": true, "result": outcome})
+                    }
+                    Err(message) => {
+                        json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                    }
+                },
+                (_, Err(error)) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": format!("invalid approval request projection: {error}")}})
+                }
+                (None, _) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": "approval service is unavailable"}})
+                }
+            }
+        }
+        Some("approval/cancel") => {
+            if let (Some(handler), Some(request_id)) = (
+                handler,
+                frame
+                    .get("params")
+                    .and_then(|params| params.get("requestId"))
+                    .and_then(Value::as_str),
+            ) {
+                handler.cancel(request_id);
+            }
+            json!({"serviceCall": call_id, "ok": true, "result": Value::Null})
+        }
+        _ => {
+            json!({"serviceCall": call_id, "ok": false, "error": {"message": "unknown worker service call"}})
+        }
+    };
+    let Ok(mut line) = serde_json::to_string(&response) else {
+        return;
+    };
+    line.push('\n');
+    let mut stdin = stdin.lock().await;
+    if stdin.write_all(line.as_bytes()).await.is_ok() {
+        let _ = stdin.flush().await;
+    }
+}
+
 fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeError {
     let err = error.unwrap_or(WorkerError {
         kind: "import".to_owned(),
@@ -864,6 +953,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { format as formatNode } from 'node:util';
 
 const writeRaw = process.stdout.write.bind(process.stdout);
 const writeErr = (...args) => {
@@ -970,6 +1060,29 @@ function emitLifecycle(event, args) {
 
 function notifyHost(event, args) {
   writeRaw(JSON.stringify({ id: 0, notify: { event, args: sanitizeJson(args) } }) + '\n');
+}
+
+const pendingServiceCalls = new Map();
+let nextServiceCallId = 1;
+
+function hostServiceCall(service, params) {
+  const serviceCall = `svc-${nextServiceCallId++}`;
+  return new Promise((resolve, reject) => {
+    pendingServiceCalls.set(serviceCall, { resolve, reject });
+    writeRaw(JSON.stringify({ serviceCall, service, params: sanitizeJson(params) }) + '\n');
+  });
+}
+
+function resolveServiceCall(frame) {
+  const pending = pendingServiceCalls.get(frame.serviceCall);
+  if (!pending) return true;
+  pendingServiceCalls.delete(frame.serviceCall);
+  if (frame.ok) {
+    pending.resolve(frame.result);
+  } else {
+    pending.reject(new Error(frame.error?.message ?? 'native service call failed'));
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1149,6 +1262,72 @@ function makeWorkingDirectoryProjection(scope) {
   };
 }
 
+function makeWebServerProjection(scope) {
+  const startup = scope?.services?.webStartup ?? {};
+  const configuredPort = typeof startup.port === 'number' ? startup.port : 3080;
+  const host = typeof startup.host === 'string' && startup.host.length > 0 ? startup.host : '127.0.0.1';
+  const protocol = startup.tls && typeof startup.tls === 'object' ? 'https:' : 'http:';
+  const listenedPort = configuredPort === 0 ? undefined : configuredPort;
+  return {
+    __bridgeProjection: 'webServer',
+    get port() { return listenedPort; },
+    get host() { return host; },
+    get protocol() { return protocol; },
+    getOrigin() {
+      if (listenedPort === undefined) throw new Error('webserver: origin read before the listener bound a port');
+      const urlHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+      return `${protocol}//${urlHost}:${listenedPort}`;
+    },
+  };
+}
+
+function makeApprovalProjection() {
+  return {
+    __bridgeProjection: 'approval',
+    async request(req) {
+      if (!req || typeof req !== 'object') {
+        throw new TypeError('approval.request expects an approval request object');
+      }
+      const agent = req.agent;
+      const agentId = typeof agent?.id === 'string' ? agent.id : undefined;
+      if (!agentId) {
+        return 'unavailable';
+      }
+      const requestId = `approval-${nextServiceCallId}`;
+      const ask = hostServiceCall('approval/request', {
+        requestId,
+        agentId,
+        toolName: req.toolName,
+        callId: typeof req.callId === 'string' ? req.callId : undefined,
+        reason: typeof req.reason === 'string' ? req.reason : undefined,
+        displayReason: req.displayReason,
+      });
+      if (!req.signal) return ask;
+      return await new Promise((resolve) => {
+        let settled = false;
+        const finish = (outcome) => {
+          if (settled) return;
+          settled = true;
+          resolve(outcome);
+        };
+        const abort = () => {
+          finish('cancelled');
+          hostServiceCall('approval/cancel', { requestId }).catch(() => {});
+        };
+        if (req.signal.aborted) {
+          abort();
+          return;
+        }
+        req.signal.addEventListener('abort', abort, { once: true });
+        ask.then(
+          (outcome) => finish(typeof outcome === 'string' ? outcome : 'unavailable'),
+          () => finish('unavailable'),
+        );
+      });
+    },
+  };
+}
+
 function installBridgeProjections(scope, scopeServices) {
   const names = scope?.serviceNames ?? [];
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
@@ -1162,6 +1341,14 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
     serviceOwners.set('workingDirectory', 'bridge-projection');
+  }
+  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+    serviceRegistry.webServer = makeWebServerProjection(scope);
+    serviceOwners.set('webServer', 'bridge-projection');
+  }
+  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+    serviceRegistry.approval = makeApprovalProjection();
+    serviceOwners.set('approval', 'bridge-projection');
   }
 }
 
@@ -1420,7 +1607,17 @@ async function handleActivate(params) {
     }
   };
 
-  const formatLog = (args) => args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+  const formatLog = (args) => formatNode(...args);
+  const makeNamedLogger = (name) => {
+    const prefix = typeof name === 'string' && name.length > 0 ? `${name}: ` : '';
+    return {
+      debug: (...args) => activation.logs.push({ level: 'debug', message: prefix + formatLog(args) }),
+      info: (...args) => activation.logs.push({ level: 'info', message: prefix + formatLog(args) }),
+      warn: (...args) => activation.logs.push({ level: 'warn', message: prefix + formatLog(args) }),
+      error: (...args) => activation.logs.push({ level: 'error', message: prefix + formatLog(args) }),
+    };
+  };
+  const loggerService = Object.assign((name) => makeNamedLogger(name), makeNamedLogger());
 
   const pluginCtx = Object.assign(ctxObj, {
     provide(key, value) {
@@ -1531,12 +1728,7 @@ async function handleActivate(params) {
       },
     },
     root: undefined,
-    logger: {
-      debug: (...args) => activation.logs.push({ level: 'debug', message: formatLog(args) }),
-      info: (...args) => activation.logs.push({ level: 'info', message: formatLog(args) }),
-      warn: (...args) => activation.logs.push({ level: 'warn', message: formatLog(args) }),
-      error: (...args) => activation.logs.push({ level: 'error', message: formatLog(args) }),
-    },
+    logger: loggerService,
   });
 
   // Service property access (ctx.tools, ctx.fs, ...) resolves the shared
@@ -1756,6 +1948,10 @@ rl.on('line', async (line) => {
   }
   if (req.hostResult) {
     settleHostInvocation(req.hostResult);
+    return;
+  }
+  if (req.serviceCall !== undefined && req.method === undefined) {
+    resolveServiceCall(req);
     return;
   }
   const { id, method, params } = req;

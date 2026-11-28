@@ -1873,12 +1873,14 @@ dependencies = [
  "dsh-client-connection-trust",
  "dsh-cordis",
  "dsh-core",
+ "dsh-core-agent",
  "dsh-core-agent-default-model",
  "dsh-credentials-authorization",
  "dsh-credentials-credentials",
  "dsh-host",
  "dsh-host-webserver",
  "dsh-interaction-permission-presets",
+ "dsh-interaction-user-approval",
  "dsh-llm-llm",
  "dsh-prelude",
  "dsh-preset-agent-preset-registry",
@@ -2281,6 +2283,7 @@ dependencies = [
 name = "dsh-boot-app-boot"
 version = "0.0.0"
 dependencies = [
+ "axum",
  "dsh-account-deepseek-auth",
  "dsh-bundle-acp-app",
  "dsh-bundle-base",
@@ -2302,6 +2305,7 @@ dependencies = [
  "dsh-credentials-credentials",
  "dsh-credentials-credentials-local",
  "dsh-extensions-tool-cordis",
+ "dsh-host",
  "dsh-host-directory-picker",
  "dsh-host-directory-picker-browse",
  "dsh-host-directory-picker-native",
@@ -2346,6 +2350,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "tower",
  "url",
 ]
 

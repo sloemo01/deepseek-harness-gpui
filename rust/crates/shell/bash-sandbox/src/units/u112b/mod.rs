@@ -454,6 +454,15 @@ pub fn is_runner_spawn_failure(
     )
 }
 
+fn node_runner_spawn_detail(error: &io::Error, program: &OsString) -> String {
+    let program = program.to_string_lossy();
+    match error.kind() {
+        io::ErrorKind::NotFound => format!("spawn {program} ENOENT"),
+        io::ErrorKind::PermissionDenied => format!("spawn {program} EACCES"),
+        _ => error.to_string(),
+    }
+}
+
 /// Facts retained for exactly one confined process.
 #[derive(Debug, Clone)]
 struct ProcessFacts {
@@ -584,7 +593,10 @@ impl RunningProcess for ClassifiedProcess {
                         runner_failed,
                     });
                     if runner_failed {
-                        Err(unavailable_io(facts.mode, error.to_string()))
+                        Err(unavailable_io(
+                            facts.mode,
+                            node_runner_spawn_detail(&error, &facts.runner_program),
+                        ))
                     } else {
                         Err(error)
                     }
@@ -1110,7 +1122,10 @@ impl SandboxedBashExecution {
                 && is_runner_spawn_failure(&error, Some(&facts.runner_program), &facts.workdir)
             {
                 return Err(BashSandboxError::SandboxUnavailable(
-                    SandboxUnavailableError::new(facts.mode, Some(error.to_string())),
+                    SandboxUnavailableError::new(
+                        facts.mode,
+                        Some(node_runner_spawn_detail(&error, &facts.runner_program)),
+                    ),
                 ));
             }
             return Err(BashSandboxError::Io(error));
