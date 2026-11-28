@@ -13,6 +13,9 @@ semver = "1"
 regex = "1"
 url = "2"
 dsh-cordis = { path = "../../cordis" }
+dsh-credentials-authorization = { path = "../../credentials/authorization" }
+dsh-credentials-credentials = { path = "../../credentials/credentials" }
+dsh-credentials-credentials-local = { path = "../../credentials/credentials-local" }
 dsh-core-agent-default-model = { path = "../../core/agent-default-model" }
 dsh-core-agent = { path = "../../core/agent" }
 dsh-core-agent-loop = { path = "../../core/agent-loop" }
