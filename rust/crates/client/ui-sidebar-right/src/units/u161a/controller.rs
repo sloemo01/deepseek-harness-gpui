@@ -85,6 +85,21 @@ impl SidebarRightController {
     }
 
     pub fn close(&mut self, key: &str) -> bool {
+        let sole_docked = self
+            .layout
+            .secondary
+            .as_ref()
+            .is_none_or(|pane| pane.tabs.is_empty())
+            && self.layout.primary.tabs.len() == 1
+            && self
+                .layout
+                .primary
+                .tabs
+                .first()
+                .is_some_and(|tab| occurrence_key(tab) == key);
+        if sole_docked && self.layout.primary.tabs[0].guide {
+            return false;
+        }
         let mut closed = false;
         if close_tab(&mut self.layout.primary, key).is_some() {
             closed = true;
@@ -103,6 +118,11 @@ impl SidebarRightController {
         }
         if closed {
             remove_empty_secondary(&mut self.layout);
+            if sole_docked {
+                self.layout.fullscreen = false;
+                self.layout.expanded = false;
+                self.hidden = true;
+            }
             self.layout.revision += 1;
         }
         closed
@@ -115,6 +135,12 @@ impl SidebarRightController {
     pub fn toggle_expanded(&mut self) {
         self.layout.expanded = !self.layout.expanded;
         self.hidden = !self.layout.expanded;
+        // Dockkit expansion seeds an empty column with the default page. The
+        // native product has multiple guide entries, so that seed is the
+        // guide doorway rather than one tool page.
+        if self.layout.expanded && self.layout.primary.tabs.is_empty() {
+            self.open_guide();
+        }
     }
     pub fn toggle_fullscreen(&mut self) {
         self.layout.fullscreen = !self.layout.fullscreen;
@@ -196,6 +222,7 @@ impl SidebarRightController {
 
     pub fn resize(&mut self, width: f32, container: f32) {
         self.layout.width = clamp_sidebar_width(width, container);
+        self.layout.width_customized = true;
         self.layout.primary.width = self.layout.width;
         self.layout.revision += 1;
     }
@@ -258,6 +285,35 @@ mod tests {
         assert_eq!(controller.active(), None);
         controller.resize(100.0, 1000.0);
         assert_eq!(controller.layout.width, super::super::model::MIN_WIDTH);
+    }
+
+    #[test]
+    fn expanding_an_empty_column_seeds_the_guide() {
+        let mut controller = SidebarRightController::new("s");
+        controller.toggle_expanded();
+        assert!(controller.is_expanded());
+        assert_eq!(controller.layout.primary.tabs.len(), 1);
+        assert!(controller.layout.primary.tabs[0].guide);
+        assert_eq!(
+            controller.active(),
+            Some(occurrence_key(&controller.layout.primary.tabs[0]))
+        );
+    }
+
+    #[test]
+    fn sole_guide_refuses_close_and_other_sole_tab_collapses() {
+        let mut controller = SidebarRightController::new("s");
+        controller.toggle_expanded();
+        let guide = controller.active().expect("seeded guide");
+        assert!(!controller.close(&guide));
+        assert!(controller.is_expanded());
+        assert_eq!(controller.layout.primary.tabs.len(), 1);
+
+        let terminal = controller.open_resource("terminal", None);
+        assert!(controller.close(&guide));
+        assert!(controller.close(&terminal));
+        assert!(!controller.is_expanded());
+        assert!(controller.layout.primary.tabs.is_empty());
     }
 
     #[test]

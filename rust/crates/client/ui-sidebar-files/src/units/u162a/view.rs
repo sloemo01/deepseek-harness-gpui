@@ -32,6 +32,7 @@ pub struct FilesNavigatorView {
     pub controller: FilesController,
     focus: FocusHandle,
     editing_search: bool,
+    fill_width: bool,
 }
 
 impl FilesNavigatorView {
@@ -40,7 +41,17 @@ impl FilesNavigatorView {
             controller,
             focus: cx.focus_handle(),
             editing_search: false,
+            fill_width: false,
         }
+    }
+
+    pub fn set_fill_width(&mut self, fill_width: bool) {
+        self.fill_width = fill_width;
+    }
+
+    pub fn toggle_search(&mut self) {
+        let next = !self.controller.state().search_visible;
+        self.controller.set_search_visible(next);
     }
 
     fn search_row(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -119,19 +130,25 @@ impl Render for FilesNavigatorView {
         let width = self.controller.state().width;
         let mut root = div()
             .h_full()
-            .w(px(if state_open { width } else { 0.0 }))
+            .when(self.fill_width, |this| this.w_full())
+            .when(!self.fill_width, |this| {
+                this.w(px(if state_open { width } else { 0.0 }))
+            })
             .when(!state_open, |this| this.overflow_hidden())
             .flex()
             .flex_col()
             .bg(p.alias_bg_base)
-            .border_r_1()
-            .border_color(p.alias_border_l1)
+            .when(!self.fill_width, |this| {
+                this.border_l(px(0.5)).border_color(p.alias_border_l3)
+            })
             .text_color(p.alias_label_primary)
             .text_size(px(13.0));
         if !state_open {
             return root;
         }
-        root = root.child(self.search_row(cx));
+        if self.controller.state().search_visible || !self.controller.state().query.is_empty() {
+            root = root.child(self.search_row(cx));
+        }
         let rows = self.controller.rows();
         let mut list = div().flex().flex_col().flex_1().min_h_0().py(px(4.0));
         if rows.is_empty() {
