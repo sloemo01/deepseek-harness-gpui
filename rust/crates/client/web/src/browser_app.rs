@@ -15,6 +15,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
+use crate::webclient::transport::websocket::BrowserWebSocketMux;
+
 const FISH_PATH: &str = "M22.9168 1.43018C22.6713 1.31018 22.5658 1.53918 22.4223 1.65519C22.3733 1.69269 22.3318 1.74169 22.2903 1.78669C21.9317 2.1697 21.5127 2.42121 20.9657 2.39121C20.1657 2.34621 19.4827 2.59771 18.8787 3.20973C18.7502 2.45521 18.3236 2.0047 17.6746 1.71569C17.3351 1.56568 16.9916 1.41518 16.7536 1.08867C16.5876 0.856163 16.5421 0.597155 16.4591 0.341647C16.4061 0.187643 16.3536 0.0301382 16.1761 0.00363739C15.9836 -0.0263635 15.9081 0.135141 15.8326 0.270145C15.5306 0.822162 15.4136 1.43018 15.4251 2.0462C15.4516 3.43174 16.0366 4.53527 17.1991 5.3203C17.3311 5.4103 17.3651 5.5003 17.3236 5.63181C17.2441 5.90231 17.1501 6.16482 17.0671 6.43533C17.0141 6.60784 16.9351 6.64584 16.7501 6.57033C16.1121 6.30383 15.5611 5.90931 15.074 5.4328C14.2475 4.63328 13.5 3.75075 12.568 3.05973C12.349 2.89822 12.13 2.74822 11.9034 2.60522C10.9524 1.68169 12.028 0.923165 12.277 0.833162C12.5375 0.739159 12.3675 0.41615 11.5259 0.42015C10.6844 0.42365 9.91439 0.705658 8.93286 1.08117C8.78935 1.13767 8.63835 1.17867 8.48384 1.21267C7.59332 1.04367 6.66829 1.00617 5.70226 1.11517C3.88321 1.31768 2.43016 2.1777 1.36213 3.64575C0.0790928 5.4103 -0.222916 7.41536 0.146595 9.50642C0.535106 11.7105 1.66014 13.535 3.38869 14.9616C5.18125 16.4406 7.24581 17.1657 9.60138 17.0266C11.0319 16.9441 12.6245 16.7526 14.421 15.2321C14.874 15.4576 15.3496 15.5476 16.1381 15.6151C16.7456 15.6716 17.3306 15.5851 17.7836 15.4911C18.4931 15.3411 18.4441 14.6841 18.1876 14.5636C16.1081 13.595 16.5646 13.9891 16.1496 13.67C17.2061 12.42 18.8202 10.1979 19.3182 7.17235C19.3672 6.83834 19.4297 6.36783 19.4222 6.09732C19.4182 5.93231 19.4562 5.86831 19.6447 5.84931C20.1657 5.78931 20.6712 5.64681 21.1357 5.3913C22.4833 4.65528 23.0268 3.44624 23.1548 1.9972C23.1738 1.77569 23.1508 1.54668 22.9168 1.43018ZM11.1749 14.4736C9.15936 12.889 8.18184 12.3675 7.77832 12.39C7.40081 12.4125 7.46881 12.8445 7.55182 13.126C7.63882 13.404 7.75182 13.5955 7.91033 13.8396C8.01983 14.0011 8.09533 14.2411 7.80083 14.4216C7.15181 14.8231 6.02327 14.2866 5.97027 14.2601C4.65673 13.4865 3.5587 12.4655 2.78467 11.069C2.03715 9.72493 1.60314 8.28289 1.53164 6.74384C1.51264 6.37233 1.62214 6.24082 1.99215 6.17332C2.47916 6.08332 2.98118 6.06432 3.46769 6.13582C5.52476 6.43633 7.27581 7.35586 8.74385 8.8129C9.58188 9.64243 10.2159 10.634 10.8689 11.6025C11.5634 12.631 12.3105 13.611 13.262 14.4146C13.598 14.6961 13.866 14.9101 14.1225 15.0681C13.349 15.1546 12.058 15.1731 11.1749 14.4746L11.1749 14.4736ZM12.141 8.25988C12.141 8.09488 12.273 7.96338 12.439 7.96338C12.4765 7.96338 12.5105 7.97088 12.541 7.98188C12.5825 7.99688 12.6205 8.01938 12.6505 8.05338C12.7035 8.10588 12.7335 8.18088 12.7335 8.25988C12.7335 8.42489 12.6015 8.55639 12.4355 8.55639C12.2695 8.55639 12.141 8.42489 12.141 8.25988ZM15.1415 9.79893C14.949 9.87793 14.7565 9.94544 14.5715 9.95294C14.2845 9.96794 13.9715 9.85143 13.8015 9.70893C13.5375 9.48742 13.3485 9.36342 13.2695 8.97691C13.2355 8.8119 13.2545 8.55639 13.2845 8.40989C13.3525 8.09438 13.277 7.89187 13.0545 7.70787C12.8735 7.55786 12.643 7.51636 12.39 7.51636C12.2955 7.51636 12.209 7.47486 12.1445 7.44136C12.039 7.38886 11.9519 7.25735 12.035 7.09585C12.0615 7.04335 12.19 6.91584 12.22 6.89334C12.5635 6.69784 12.9595 6.76184 13.326 6.90834C13.6655 7.04735 13.9225 7.30236 14.292 7.66287C14.6695 8.09838 14.7375 8.21838 14.9525 8.54539C15.1225 8.8009 15.277 9.06341 15.3831 9.36392C15.4471 9.55142 15.3641 9.70493 15.1415 9.79893Z";
 
 fn panel_icon(size: u32) -> impl IntoView {
@@ -239,9 +241,10 @@ struct ShellState {
     presets: RwSignal<Vec<PresetRow>>,
     selected_preset: RwSignal<String>,
     sending: RwSignal<bool>,
-    open_turn_start_ms: RwSignal<Option<u64>>,
+    open_turn_start_ms: RwSignal<Option<i64>>,
     clock_ms: RwSignal<i64>,
     performance_usage: RwSignal<String>,
+    follow_generation: RwSignal<u64>,
     locale: RwSignal<String>,
 }
 
@@ -683,7 +686,7 @@ async fn create_session(state: ShellState, workspace_id: Option<String>) {
     match unary_call("session/create", json!({"request": request})).await {
         Ok(value) => {
             if let Some(id) = value.get("sessionId").and_then(Value::as_str) {
-                state.session_id.set(Some(id.to_owned()));
+                select_session(state, id.to_owned());
                 state.connection_error.set(None);
                 refresh_sessions(state).await;
             }
@@ -887,7 +890,9 @@ async fn refresh_transcript(state: ShellState) {
         "maxMessages": MAX_TRANSCRIPT_MESSAGES,
     });
     if let Ok(value) = unary_call("session/events", json!({"request": request})).await {
-        state.open_turn_start_ms.set(latest_open_turn_start(&value));
+        state
+            .open_turn_start_ms
+            .set(latest_open_turn_start(&value).map(|start| start as i64));
         state.transcript.set(parse_transcript(&value));
     }
 }
@@ -911,12 +916,251 @@ async fn cancel_turn(state: ShellState) {
     }
 }
 
-fn schedule_transcript_refresh(state: ShellState, millis: i32) {
+fn browser_now_ms() -> i64 {
+    js_sys::Date::now() as i64
+}
+
+fn open_turn_start(records: &[Value]) -> Option<i64> {
+    let mut running = None;
+    for record in records {
+        let Some(event) = record.get("event") else {
+            continue;
+        };
+        match event.get("type").and_then(Value::as_str) {
+            Some("turn/start") => {
+                running = Some(
+                    event
+                        .get("time")
+                        .and_then(Value::as_i64)
+                        .unwrap_or_default(),
+                )
+            }
+            Some("turn/end") => running = None,
+            _ => {}
+        }
+    }
+    running
+}
+
+fn transcript_with_live(records: &[Value], live_text: &str) -> Vec<TranscriptMessage> {
+    let mut messages = parse_transcript(&json!({ "records": records }));
+    if !live_text.trim().is_empty() {
+        messages.push(TranscriptMessage {
+            role: "assistant".to_owned(),
+            text: live_text.to_owned(),
+            reasoning: None,
+            time: browser_now_ms().max(0) as u64,
+            usage: None,
+            duration_ms: None,
+        });
+    }
+    messages
+}
+
+fn append_live_stream_text(live_text: &mut String, chunk: &Value) {
+    if chunk.get("type").and_then(Value::as_str) == Some("text-delta")
+        && let Some(text) = chunk.get("text").and_then(Value::as_str)
+    {
+        live_text.push_str(text);
+    }
+}
+
+fn install_assistant_baseline(live_text: &mut String, baseline: Option<&Value>) {
+    live_text.clear();
+    let Some(attempt) = baseline.and_then(|value| value.get("activeAttempt")) else {
+        return;
+    };
+    let Some(records) = attempt.get("stream").and_then(Value::as_array) else {
+        return;
+    };
+    for record in records {
+        match record.get("type").and_then(Value::as_str) {
+            Some("text-chunks") => {
+                if let Some(texts) = record.get("texts").and_then(Value::as_array) {
+                    for text in texts.iter().filter_map(Value::as_str) {
+                        live_text.push_str(text);
+                    }
+                }
+            }
+            Some("chunk") => {
+                if let Some(chunk) = record.get("chunk") {
+                    append_live_stream_text(live_text, chunk);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn apply_follow_frame(
+    state: ShellState,
+    frame: &Value,
+    records: &mut Vec<Value>,
+    cursor: &mut i64,
+    live_text: &mut String,
+) {
+    match frame.get("type").and_then(Value::as_str) {
+        Some("snapshot") => {
+            records.clear();
+            if let Some(snapshot_records) = frame.get("records").and_then(Value::as_array) {
+                records.extend(snapshot_records.iter().cloned());
+            }
+            *cursor = frame.get("cursor").and_then(Value::as_i64).unwrap_or(-1);
+            install_assistant_baseline(live_text, frame.get("assistantStream"));
+            state.open_turn_start_ms.set(open_turn_start(records));
+            state
+                .transcript
+                .set(transcript_with_live(records.as_slice(), live_text));
+        }
+        Some("event") => {
+            let Some(event) = frame.get("event") else {
+                return;
+            };
+            let seq = event.get("seq").and_then(Value::as_i64).unwrap_or(-1);
+            if seq <= *cursor {
+                return;
+            }
+            *cursor = seq;
+            records.push(json!({ "type": "event", "event": event }));
+            if records.len() > MAX_TRANSCRIPT_MESSAGES {
+                records.remove(0);
+            }
+            if event.get("type").and_then(Value::as_str) == Some("assistant/message") {
+                live_text.clear();
+            }
+            match event.get("type").and_then(Value::as_str) {
+                Some("turn/start") => state.open_turn_start_ms.set(Some(
+                    event
+                        .get("time")
+                        .and_then(Value::as_i64)
+                        .unwrap_or_default(),
+                )),
+                Some("turn/end") => state.open_turn_start_ms.set(None),
+                _ => {}
+            }
+            state
+                .transcript
+                .set(transcript_with_live(records.as_slice(), live_text));
+        }
+        Some("assistant-stream") => {
+            let Some(stream_frame) = frame.get("frame") else {
+                return;
+            };
+            match stream_frame.get("type").and_then(Value::as_str) {
+                Some("start") => live_text.clear(),
+                Some("chunk") => {
+                    if let Some(chunk) = stream_frame.get("chunk") {
+                        append_live_stream_text(live_text, chunk);
+                    }
+                }
+                Some("end") => live_text.clear(),
+                _ => {}
+            }
+            state
+                .transcript
+                .set(transcript_with_live(records.as_slice(), live_text));
+        }
+        _ => {}
+    }
+}
+
+thread_local! {
+    static SESSION_FOLLOW_MUX: std::cell::RefCell<Option<BrowserWebSocketMux>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn close_session_follow(state: ShellState) {
+    state
+        .follow_generation
+        .update(|generation| *generation += 1);
+    if let Some(mux) = SESSION_FOLLOW_MUX.with(|slot| slot.borrow_mut().take()) {
+        mux.close();
+    }
+    state.open_turn_start_ms.set(None);
+}
+
+fn spawn_session_follow(state: ShellState, session_id: String) {
+    close_session_follow(state);
+    state.transcript.set(Vec::new());
+    let generation = state.follow_generation.get_untracked();
     wasm_bindgen_futures::spawn_local(async move {
-        gloo_timers::future::TimeoutFuture::new(millis as u32).await;
-        refresh_sessions(state).await;
-        refresh_transcript(state).await;
+        let mux = match BrowserWebSocketMux::current_origin(true) {
+            Ok(mux) => mux,
+            Err(error) => {
+                state
+                    .connection_error
+                    .set(Some(format!("session/follow: {error}")));
+                return;
+            }
+        };
+        if state.follow_generation.get_untracked() == generation {
+            SESSION_FOLLOW_MUX.with(|slot| *slot.borrow_mut() = Some(mux.clone()));
+        }
+        let mut records = Vec::new();
+        let mut cursor = -1;
+        let mut live_text = String::new();
+        while state.follow_generation.get_untracked() == generation {
+            let request = json!({
+                "address": {"kind":"session","sessionId":session_id},
+                "activate": true,
+                "assistantStream": true,
+                "maxMessages": MAX_TRANSCRIPT_MESSAGES,
+            });
+            let mut stream = match mux
+                .open("session/follow", json!({ "args": { "request": request } }))
+                .await
+            {
+                Ok(stream) => stream,
+                Err(error) => {
+                    if state.follow_generation.get_untracked() != generation {
+                        break;
+                    }
+                    state
+                        .connection_error
+                        .set(Some(format!("session/follow: {error}")));
+                    mux.reconnect();
+                    gloo_timers::future::TimeoutFuture::new(500).await;
+                    continue;
+                }
+            };
+            state.connection_error.set(None);
+            loop {
+                if state.follow_generation.get_untracked() != generation {
+                    break;
+                }
+                match stream.next().await {
+                    Ok(Some(Some(frame))) => {
+                        if state.follow_generation.get_untracked() == generation {
+                            apply_follow_frame(
+                                state,
+                                &frame,
+                                &mut records,
+                                &mut cursor,
+                                &mut live_text,
+                            );
+                        }
+                    }
+                    Ok(Some(None)) => {}
+                    Ok(None) | Err(_) => break,
+                }
+            }
+            stream.cancel();
+            if state.follow_generation.get_untracked() != generation {
+                break;
+            }
+            mux.reconnect();
+            gloo_timers::future::TimeoutFuture::new(500).await;
+        }
+        mux.close();
+        if state.follow_generation.get_untracked() == generation {
+            SESSION_FOLLOW_MUX.with(|slot| *slot.borrow_mut() = None);
+        }
     });
+}
+
+fn select_session(state: ShellState, session_id: String) {
+    state.session_id.set(Some(session_id.clone()));
+    spawn_session_follow(state, session_id);
 }
 
 async fn send_prompt(state: ShellState) {
@@ -954,9 +1198,6 @@ async fn send_prompt(state: ShellState) {
             }
             state.notice.set(None);
             refresh_sessions(state).await;
-            refresh_transcript(state).await;
-            schedule_transcript_refresh(state, 1_000);
-            schedule_transcript_refresh(state, 3_000);
         }
         Err(error) => state.notice.set(Some(format!("Prompt failed: {error}"))),
     }
@@ -1042,15 +1283,13 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                 data-row-key=format!("session:{row_key}") role="treeitem" aria-selected=move || (state.session_id.get().as_deref() == Some(aria_session.as_str())).to_string() tabindex="0"
                 on:click=move |_| {
                   if !click_session.is_empty() {
-                    state.session_id.set(Some(click_session.clone()));
-                    wasm_bindgen_futures::spawn_local(refresh_transcript(state));
+                    select_session(state, click_session.clone());
                   }
                 }
                 on:keydown=move |event| {
                   if (event.key() == "Enter" || event.key() == " ") && !key_session.is_empty() {
                     event.prevent_default();
-                    state.session_id.set(Some(key_session.clone()));
-                    wasm_bindgen_futures::spawn_local(refresh_transcript(state));
+                    select_session(state, key_session.clone());
                   }
                 }>
                 <span class="wr-slot">{running.then(|| state_dot("ongoing"))}</span>
@@ -1552,6 +1791,7 @@ fn BrowserApp() -> impl IntoView {
         open_turn_start_ms: RwSignal::new(None),
         clock_ms: RwSignal::new(js_sys::Date::now() as i64),
         performance_usage: RwSignal::new("detailed".to_owned()),
+        follow_generation: RwSignal::new(0),
         locale,
     };
     wasm_bindgen_futures::spawn_local(async move {
@@ -1568,7 +1808,6 @@ fn BrowserApp() -> impl IntoView {
                 || session_running(state)
             {
                 refresh_sessions(state).await;
-                refresh_transcript(state).await;
             }
         }
     });
@@ -1685,7 +1924,7 @@ fn BrowserApp() -> impl IntoView {
             <div class="cr-root" data-phase=move || if state.sending.get() || !state.transcript.get().is_empty() { "active" } else { "hero" }>
               <div class="cr-header cr-headerBlank"><div class="cr-titleRow"><div class="cr-titleCluster"></div><div class="cr-headerUtilities"></div><div class="cr-headerCorner"></div></div></div>
               <div class="cr-body"><div class="cr-scrollBody">
-                {move || (!state.transcript.get().is_empty()).then(|| view! {
+                {move || (!state.transcript.get().is_empty() || state.open_turn_start_ms.get().is_some()).then(|| view! {
                   <div class="cr-viewArea"><div class="tm-column">
                     {state.transcript.get().into_iter().map(|message| {
                       let role = message.role.clone();
@@ -1724,7 +1963,7 @@ fn BrowserApp() -> impl IntoView {
                           .last()
                           .is_some_and(|message| message.role != "user");
                         let label = open_start.map(|start| {
-                          copy_value(&locale_now, "chat:deepDivingFor").replace("{duration}", &run_duration_label((state.clock_ms.get() as u64).saturating_sub(start).max(1000), &locale_now))
+                          copy_value(&locale_now, "chat:deepDivingFor").replace("{duration}", &run_duration_label(state.clock_ms.get().saturating_sub(start).max(1000) as u64, &locale_now))
                         }).unwrap_or_else(|| copy_value(&locale_now, "chat:deepDiving"));
                         view! {
                           <div class="tm-running" data-chat-running data-holding=holding.then_some("") data-divider=show_divider.then_some("") aria-hidden=holding.then_some("true")>
