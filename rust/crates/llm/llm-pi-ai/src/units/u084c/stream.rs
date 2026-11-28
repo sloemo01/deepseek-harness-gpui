@@ -23,11 +23,11 @@ pub const QUOTA_EXCEEDED_CODE: &str = "QUOTA";
 /// reports zero rather than absence.
 pub fn map_usage(usage: &PiUsage) -> TokenUsage {
     TokenUsage {
-        input_tokens: usage.input,
-        output_tokens: usage.output,
-        total_tokens: Some(usage.total_tokens),
-        cache_read_tokens: (usage.cache_read > 0).then_some(usage.cache_read),
-        cache_write_tokens: (usage.cache_write > 0).then_some(usage.cache_write),
+        input_tokens: usage.input as f64,
+        output_tokens: usage.output as f64,
+        total_tokens: Some(usage.total_tokens as f64),
+        cache_read_tokens: (usage.cache_read > 0).then_some(usage.cache_read as f64),
+        cache_write_tokens: (usage.cache_write > 0).then_some(usage.cache_write as f64),
         reasoning_tokens: None,
     }
 }

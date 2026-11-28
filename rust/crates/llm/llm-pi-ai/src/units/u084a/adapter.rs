@@ -527,11 +527,14 @@ impl PiAiAdapter {
             input_modalities: Some(resolved.input.clone()),
             badge: None,
             context: Some(dsh_llm_llm::units::u085a::LlmModelContext {
-                context_window: resolved.context_window.unwrap_or(0.0) as u64,
+                context_window: resolved.context_window.unwrap_or(0.0),
             }),
-            default_max_tokens: configured_max_tokens.map(|value| value as u64),
+            default_max_tokens: configured_max_tokens,
             reasoning: reasoning_info(resolved, default_level.as_deref()),
-            system_prompt_update: system_prompt_update.map(str::to_owned),
+            system_prompt_update: system_prompt_update.and_then(|update| match update {
+                "in-history" => Some(dsh_llm_llm::units::u085a::SystemPromptUpdate::InHistory),
+                _ => None,
+            }),
             tool_update: tool_update.and_then(|update| match update {
                 "in-history" => Some(dsh_llm_llm::units::u085a::ToolUpdate::InHistory),
                 "addition-only" => Some(dsh_llm_llm::units::u085a::ToolUpdate::AdditionOnly),

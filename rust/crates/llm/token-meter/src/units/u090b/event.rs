@@ -322,10 +322,10 @@ pub fn usage_of_event(event: &TokenMeterEvent) -> Option<Value> {
 /// unknown provider-specific fields remain only in the original raw value.
 pub fn parse_token_usage_value(value: &Value) -> Option<TokenUsage> {
     let object = value.as_object()?;
-    let required = |key: &str| object.get(key).and_then(json_safe_u64);
+    let required = |key: &str| object.get(key).and_then(json_safe_u64).map(|v| v as f64);
     let optional = |key: &str| match object.get(key) {
         None => Some(None),
-        Some(value) => json_safe_u64(value).map(Some),
+        Some(value) => json_safe_u64(value).map(|v| Some(v as f64)),
     };
     Some(TokenUsage {
         input_tokens: required("inputTokens")?,

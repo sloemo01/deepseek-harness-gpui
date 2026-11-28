@@ -48,11 +48,10 @@ pub fn validate_config_keys(config: &TokenMeterConfig) -> Result<(), String> {
 
 /// Sum disjoint provider usage buckets without double-counting reasoning output.
 pub fn usage_tokens(usage: &TokenUsage) -> u64 {
-    usage
-        .input_tokens
-        .saturating_add(usage.cache_read_tokens.unwrap_or(0))
-        .saturating_add(usage.cache_write_tokens.unwrap_or(0))
-        .saturating_add(usage.output_tokens)
+    (usage.input_tokens
+        + usage.cache_read_tokens.unwrap_or(0.0)
+        + usage.cache_write_tokens.unwrap_or(0.0)
+        + usage.output_tokens) as u64
 }
 
 fn parse_recorded_usage(value: &Value) -> Option<TokenUsage> {

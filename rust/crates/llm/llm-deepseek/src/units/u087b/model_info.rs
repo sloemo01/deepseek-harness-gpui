@@ -4,6 +4,7 @@ use dsh_llm_llm::units::u085a::{
     LlmModelBadge, LlmModelContext, LlmModelInfo, LlmModelReasoningInfo, LlmReasoningEffortInfo,
     LlmResolvedModelInfo, ModelModality,
 };
+use dsh_llm_llm::units::u085b::types::SystemPromptUpdate;
 
 use super::types::{DeepSeekCatalogModel, DeepSeekConnectionOptions};
 
@@ -92,12 +93,12 @@ pub fn model_info(
         context: Some(LlmModelContext {
             context_window: configured
                 .and_then(|entry| entry.context_window)
-                .unwrap_or(connection.default_context_window),
+                .unwrap_or(connection.default_context_window) as f64,
         }),
         default_max_tokens: Some(
             configured
                 .and_then(|entry| entry.max_tokens)
-                .unwrap_or(connection.max_tokens),
+                .unwrap_or(connection.max_tokens) as f64,
         ),
         reasoning: Some(LlmModelReasoningInfo {
             efforts: if thinking_disabled {
@@ -107,7 +108,7 @@ pub fn model_info(
             },
             default_effort: Some(default_effort.into()),
         }),
-        system_prompt_update: configured.and_then(|entry| entry.system_prompt_update.clone()),
+        system_prompt_update: configured.and_then(|entry| entry.system_prompt_update.as_ref().map(|_| SystemPromptUpdate::InHistory)),
         tool_update: configured.and_then(|entry| entry.tool_update),
     }
 }

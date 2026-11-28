@@ -105,18 +105,18 @@ pub struct FixtureTurnOptions {
 /// input/output always accumulate; the optional counters appear only when either side carries
 /// them, missing sides counting as zero.
 pub fn add_usage(total: Option<&TokenUsage>, step: &TokenUsage) -> TokenUsage {
-    let pick = |select: fn(&TokenUsage) -> Option<u64>| -> Option<u64> {
+    let pick = |select: fn(&TokenUsage) -> Option<f64>| -> Option<f64> {
         let from_total = total.and_then(select);
         let from_step = select(step);
         if from_total.is_none() && from_step.is_none() {
             None
         } else {
-            Some(from_total.unwrap_or(0) + from_step.unwrap_or(0))
+            Some(from_total.unwrap_or(0.0) + from_step.unwrap_or(0.0))
         }
     };
     TokenUsage {
-        input_tokens: total.map_or(0, |t| t.input_tokens) + step.input_tokens,
-        output_tokens: total.map_or(0, |t| t.output_tokens) + step.output_tokens,
+        input_tokens: total.map_or(0.0, |t| t.input_tokens) + step.input_tokens,
+        output_tokens: total.map_or(0.0, |t| t.output_tokens) + step.output_tokens,
         total_tokens: None,
         cache_read_tokens: pick(|t| t.cache_read_tokens),
         cache_write_tokens: pick(|t| t.cache_write_tokens),
