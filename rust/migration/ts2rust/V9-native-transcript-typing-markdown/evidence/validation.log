@@ -1,0 +1,78 @@
+# Exact validation results
+
+Environment for all cargo commands:
+
+```sh
+CARGO_TARGET_DIR=/Users/devin/repos/dsh-vm5-shared-target
+CARGO_BUILD_JOBS=2
+```
+
+Working directory for cargo commands: `rust/` in this worktree. No `cargo clean` was run.
+
+## Focused transcript/browser/markdown tests
+
+Command:
+
+```sh
+cargo test -p dsh-client-ui-chat browser::tests --lib &&
+cargo test -p dsh-client-ui-chat transcript::tests --lib &&
+cargo test -p dsh-client-ui-chat markdown_view::tests --lib
+```
+
+Result: exit code 0.
+
+Relevant results:
+
+```text
+browser::tests: test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 245 filtered out
+transcript::tests: test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 247 filtered out
+markdown_view::tests: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 258 filtered out
+```
+
+Key passing regressions:
+
+```text
+browser::tests::durable_append_system_message_is_a_typed_system_prompt_row ... ok
+browser::tests::empty_or_non_append_system_message_never_renders_unknown_or_raw_json ... ok
+browser::tests::unclaimed_durable_append_surface_is_the_only_unknown_fallback_row ... ok
+browser::tests::steering_inbox_splice_control_is_not_a_transcript_surface_row ... ok
+units::u115a::transcript::tests::typed_system_prompt_surface_is_localized_content_not_unknown_or_json ... ok
+units::u115a::transcript::tests::unknown_append_surface_is_type_only_and_turn_error_is_typed ... ok
+units::u115a::transcript::tests::browser_projection_hides_control_splices_and_never_renders_assistant_metadata_json ... ok
+units::u115a::markdown_view::tests::exact_assistant_bold_sentence_is_strong_without_literal_asterisks ... ok
+units::u115a::markdown_view::tests::inline_markdown_preserves_nested_style_and_link_ranges ... ok
+```
+
+The ignored `browser_tail_projection_memory_stays_bounded` test is explicitly marked as a memory-measurement harness; this lane did not change that pre-existing ignored status.
+
+## Formatting
+
+Command:
+
+```sh
+cargo fmt --all --check
+```
+
+Result: exit code 0; no diff output.
+
+## Package checks
+
+Commands:
+
+```sh
+cargo check -p dsh-client-ui-chat
+cargo check -p dsh-gpui
+```
+
+Final combined result: exit code 0.
+
+Cargo finish lines:
+
+```text
+Finished `dev` profile [unoptimized] target(s) in 1m 07s
+Finished `dev` profile [unoptimized] target(s) in 27.23s
+```
+
+There are many pre-existing warnings in unrelated crates/packages, but no errors in the final validation run.
+
+Note: an earlier shared-target validation attempt transiently reported `missing field api_key` in `dsh-api-session-controller` while multiple lanes were contending for `/Users/devin/repos/dsh-vm5-shared-target`. A direct `cargo check -p dsh-api-session-controller` retry passed without source edits, and the required final checks also passed. No files outside this lane's scope were changed for that transient.
