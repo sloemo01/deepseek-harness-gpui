@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    Animation, AnimationExt, AnyElement, Context, Div, EventEmitter, Focusable, Render,
+    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, Focusable, Render,
     SharedString, Stateful, Subscription, Transformation, Window, div, prelude::*, px, radians,
     svg,
 };
@@ -415,7 +415,8 @@ pub enum InputBarSlot {
 
 /// Renderer bridge supplied by the slot integration layer. It is called during
 /// render with the slot and whether that seat is locked.
-pub type InputBarSlotRenderer = Box<dyn Fn(InputBarSlot, bool) -> Option<AnyElement>>;
+pub type InputBarSlotRenderer =
+    Box<dyn Fn(InputBarSlot, bool, PopoverViewport, &App) -> Option<AnyElement>>;
 
 /// User-visible events emitted by the native composer.
 #[derive(Clone, Debug, PartialEq)]
@@ -587,11 +588,17 @@ impl InputBar {
             .child(div().hidden().child(label))
     }
 
-    fn render_slot(&self, slot: InputBarSlot, locked: bool) -> Option<AnyElement> {
+    fn render_slot(
+        &self,
+        slot: InputBarSlot,
+        locked: bool,
+        viewport: PopoverViewport,
+        cx: &App,
+    ) -> Option<AnyElement> {
         self.props
             .render_slot
             .as_ref()
-            .and_then(|render| render(slot, locked))
+            .and_then(|render| render(slot, locked, viewport, cx))
     }
 }
 
@@ -607,6 +614,10 @@ impl Render for InputBar {
             self.props.variant == ConversationPresentation::Embedded,
         );
         let hero = self.props.variant == ConversationPresentation::Hero;
+        let popover_viewport = PopoverViewport::new(
+            f32::from(window.viewport_size().width),
+            f32::from(window.viewport_size().height),
+        );
         let placeholder = input_placeholder(&language, facts, &decision);
         let hint = claim_hint(&language, facts);
         let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
@@ -661,9 +672,15 @@ impl Render for InputBar {
             );
         }
 
-        let overlay = self.render_slot(InputBarSlot::Overlay, decision.locked);
+        let overlay =
+            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx);
         let accessory: Option<AnyElement> = None;
-        let attachments = self.render_slot(InputBarSlot::Attachments, decision.locked);
+        let attachments = self.render_slot(
+            InputBarSlot::Attachments,
+            decision.locked,
+            popover_viewport,
+            cx,
+        );
 
         let mut input_surface = div()
             .w_full()
@@ -736,12 +753,27 @@ impl Render for InputBar {
         }
         card = card.child(input_surface);
 
-        let permission = self.render_slot(InputBarSlot::Permission, decision.locked);
-        let plan = self.render_slot(InputBarSlot::Plan, decision.locked);
-        let left = self.render_slot(InputBarSlot::Left, decision.locked);
-        let right = self.render_slot(InputBarSlot::Right, decision.locked);
-        let model = self.render_slot(InputBarSlot::Model, decision.model_seat_locked);
-        let activity = self.render_slot(InputBarSlot::Activity, decision.locked);
+        let permission = self.render_slot(
+            InputBarSlot::Permission,
+            decision.locked,
+            popover_viewport,
+            cx,
+        );
+        let plan = self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx);
+        let left = self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx);
+        let right = self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx);
+        let model = self.render_slot(
+            InputBarSlot::Model,
+            decision.model_seat_locked,
+            popover_viewport,
+            cx,
+        );
+        let activity = self.render_slot(
+            InputBarSlot::Activity,
+            decision.locked,
+            popover_viewport,
+            cx,
+        );
 
         let mut add =
             Self::circular_button("composer-add", command_label, decision.locked, false, cx)
@@ -848,7 +880,7 @@ impl Render for InputBar {
         root = root.child(card);
 
         let dock = if self.props.variant == ConversationPresentation::Docked {
-            self.render_slot(InputBarSlot::Dock, decision.locked)
+            self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
         } else {
             None
         };
@@ -876,13 +908,13 @@ impl Render for InputBar {
                     cx.notify();
                 });
             });
-            let viewport = PopoverViewport::new(
-                f32::from(window.viewport_size().width),
-                f32::from(window.viewport_size().height),
-            );
-            if let Some(meter) =
-                render_context_meter(&self.context_meter, &language, &dispatch, viewport, cx)
-            {
+            if let Some(meter) = render_context_meter(
+                &self.context_meter,
+                &language,
+                &dispatch,
+                popover_viewport,
+                cx,
+            ) {
                 dock_row = dock_row.child(meter);
             }
         }

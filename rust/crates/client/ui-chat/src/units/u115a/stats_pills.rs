@@ -8,6 +8,7 @@ use dsh_client_ui_conversation::units::u117a::records::{
     ConversationNode, ToolPhase as ConversationToolPhase,
 };
 use dsh_client_ui_conversation::units::u117c::popover::{self, PopoverViewport};
+use dsh_client_ui_conversation::units::u119c::{InputBarSlot, InputBarSlotRenderer};
 use dsh_llm_token_meter::units::u090b::{TokenUsageProjection, TokenUsageProjectionDefinition};
 use dsh_session_session_stats::units::u028c::{
     SESSION_STATS_PROJECTION_KEY, SessionStatsProjection,
@@ -723,6 +724,39 @@ pub fn render_stats_pills(
         entries.push(render_stat_pill(usage, open.usage, dispatch, viewport, cx));
     }
     entries
+}
+
+/// Native replacement for the two ordered `conversation.composer.dock` list
+/// entries. The bridge owns cloned fixed-size pill projections; live updates
+/// still replace the InputBar props rather than retaining a growing cache.
+pub fn stats_pills_dock_slot_renderer(
+    activity: Option<StatPillModel>,
+    usage: Option<StatPillModel>,
+    open: ComposerStatsOpen,
+    dispatch: StatsPillDispatch,
+) -> InputBarSlotRenderer {
+    Box::new(move |slot, _locked, viewport, cx| {
+        if slot != InputBarSlot::Dock {
+            return None;
+        }
+        let entries = render_stats_pills(
+            activity.as_ref(),
+            usage.as_ref(),
+            open,
+            &dispatch,
+            viewport,
+            cx,
+        );
+        (!entries.is_empty()).then(|| {
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(12.0))
+                .children(entries)
+                .into_any_element()
+        })
+    })
 }
 
 #[cfg(test)]
