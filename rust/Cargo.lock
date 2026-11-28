@@ -4702,6 +4702,7 @@ dependencies = [
  "dsh-client-ui-sidebar-files",
  "dsh-client-ui-sidebar-right",
  "dsh-client-ui-sidebar-terminal",
+ "dsh-client-ui-skill",
  "dsh-client-ui-theme",
  "dsh-client-ui-workflow-run",
  "dsh-client-ui-workspace",
