@@ -650,7 +650,7 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .get(session)
         {
             for listener in listeners {
-                listener.notify_waiters();
+                listener.notify_one();
             }
         }
     }
@@ -1206,6 +1206,65 @@ mod tests {
                 .map(|terminal| terminal.id.as_str())
                 .collect::<Vec<_>>(),
             vec!["terminal-a"]
+        );
+
+        cancellation.abort("test complete");
+        controller.dispose().await.expect("dispose controller");
+    }
+
+    #[tokio::test]
+    async fn watch_does_not_lose_a_change_while_roster_publication_is_full() {
+        let controller = controller();
+        let session = "session-a".to_owned();
+        let cancellation = CancelToken::new();
+        let mut watch = controller.watch(&session, cancellation.clone());
+        assert!(
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                .await
+                .expect("initial roster timed out")
+                .expect("initial roster missing")
+                .is_empty()
+        );
+
+        for _ in 0..16 {
+            let before = watch.len();
+            controller.changed(&session);
+            for _ in 0..20 {
+                if watch.len() > before {
+                    break;
+                }
+                dsh_prelude::tokio::task::yield_now().await;
+            }
+        }
+        assert_eq!(watch.len(), 16, "roster channel did not fill");
+
+        controller.changed(&session);
+        for _ in 0..5 {
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+        controller
+            .create(&session, create_request("terminal-a"), &CancelToken::new())
+            .await
+            .expect("create terminal");
+        let mut published_creation = false;
+        for _ in 0..20 {
+            let Some(roster) = dsh_prelude::tokio::time::timeout(
+                std::time::Duration::from_millis(200),
+                watch.recv(),
+            )
+            .await
+            .ok()
+            .flatten() else {
+                break;
+            };
+            if roster.iter().any(|terminal| terminal.id == "terminal-a") {
+                published_creation = true;
+                break;
+            }
+        }
+        assert!(
+            published_creation,
+            "change published while the roster channel was full was lost"
         );
 
         cancellation.abort("test complete");
