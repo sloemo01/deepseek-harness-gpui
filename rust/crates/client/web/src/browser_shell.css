@@ -6105,6 +6105,17 @@ body {
   border: 0 !important;
 }
 
+/* Interrupted assistant terminal marker, derived from AssistantMarkdown. */
+.tm-stopped {
+  align-self: flex-start;
+  padding: 0 6px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 18px;
+}
+
 .tm-turnStats {
   margin-top: 4px;
   color: var(--dsw-alias-label-tertiary);
