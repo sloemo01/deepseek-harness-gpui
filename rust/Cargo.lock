@@ -2197,6 +2197,10 @@ dependencies = [
  "dsh-core-system-prompt",
  "dsh-core-tools",
  "dsh-extensions-tool-cordis",
+ "dsh-host-directory-picker",
+ "dsh-host-directory-picker-browse",
+ "dsh-host-directory-picker-native",
+ "dsh-host-product-telemetry-otel",
  "dsh-host-webserver",
  "dsh-interaction-user-approval",
  "dsh-llm-llm",
@@ -2212,6 +2216,7 @@ dependencies = [
  "dsh-session-session-turn-outline",
  "dsh-spill-spill",
  "dsh-spill-spill-local",
+ "dsh-telemetry-otel",
  "dsh-vendor-include",
  "dsh-vendor-loader",
  "regex",
@@ -2221,6 +2226,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-util",
  "url",
 ]
 

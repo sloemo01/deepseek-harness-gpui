@@ -106,6 +106,25 @@ impl RuntimeBoot {
     }
 }
 
+/// Exact legacy escape diagnostics in activation order. `activations` only
+/// contains successfully mounted rows, so failed or disabled entries cannot be
+/// misreported as running JavaScript.
+fn legacy_escape_reports(activations: &[app_boot::ActivationRecord]) -> Vec<String> {
+    activations
+        .iter()
+        .filter_map(|activation| {
+            if let app_boot::ActivationKind::Legacy { specifier } = &activation.kind {
+                Some(format!(
+                    "dsh: plugin {} ({}) has no native implementation; running legacy module {}",
+                    activation.id, activation.name, specifier
+                ))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
 fn user_home() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -531,12 +550,21 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         context: PluginManagerProfileContext {
             name: options.profile_name.clone(),
             dir: composition.directory.clone(),
+            patch_path: resolution_profile.patch_path.clone(),
             install_anchor: install_anchor.clone(),
             started_bundles: resolution_profile
                 .layers
                 .iter()
                 .map(|layer| layer.package_name.clone())
                 .collect(),
+            cwd: options.cwd.clone(),
+            home: options.home.clone(),
+            overlay_paths: options
+                .overlays
+                .iter()
+                .map(|path| options.cwd.join(path))
+                .collect(),
+            telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
         },
     };
     let booted = boot_with(
@@ -557,6 +585,10 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             return Err(error);
         }
     };
+    // Composition-stage diagnostics go to stderr like the skipped-bundle report.
+    for report in legacy_escape_reports(&booted.activations) {
+        eprintln!("{report}");
+    }
     let unadmitted_legacy = booted
         .activations
         .iter()
@@ -592,6 +624,76 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dsh_cordis::js_bridge::JsServiceValue;
+
+    #[tokio::test]
+    async fn profile_context_provider_publishes_oracle_json() {
+        let mut runtime = dsh_cordis::Runtime::new();
+        let provider = PluginManagerProfileContextProvider {
+            context: PluginManagerProfileContext {
+                name: "desktop".into(),
+                dir: PathBuf::from("/profile"),
+                patch_path: PathBuf::from("/profile/cordis.patch.yml"),
+                install_anchor: PathBuf::from("/install"),
+                started_bundles: vec!["@deepseek-ai/dsh-base".into()],
+                cwd: PathBuf::from("/work"),
+                home: PathBuf::from("/home"),
+                overlay_paths: vec![PathBuf::from("/work/overlay.yml")],
+                telemetry_disabled_env: Some("1".into()),
+            },
+        };
+        runtime.mount(&provider).await.unwrap();
+        let value = runtime
+            .get::<JsServiceValue>("profileContext")
+            .expect("profileContext service");
+        assert_eq!(
+            value.0,
+            dsh_prelude::serde_json::json!({
+                "name": "desktop",
+                "dir": "/profile",
+                "patchPath": "/profile/cordis.patch.yml",
+                "installAnchor": "/install",
+                "startedBundles": ["@deepseek-ai/dsh-base"],
+                "cwd": "/work",
+                "home": "/home",
+                "overlayPaths": ["/work/overlay.yml"],
+                "telemetryDisabledEnv": "1",
+            })
+        );
+        runtime.shutdown().await;
+    }
+
+    #[test]
+    fn legacy_escape_reports_are_exact_ordered_and_exclude_native_rows() {
+        let reports = legacy_escape_reports(&[
+            app_boot::ActivationRecord {
+                id: "first".into(),
+                name: "@deepseek-ai/dsh-one".into(),
+                kind: app_boot::ActivationKind::Legacy {
+                    specifier: "@deepseek-ai/dsh-one".into(),
+                },
+            },
+            app_boot::ActivationRecord {
+                id: "native".into(),
+                name: "@deepseek-ai/dsh-native".into(),
+                kind: app_boot::ActivationKind::Native,
+            },
+            app_boot::ActivationRecord {
+                id: "second".into(),
+                name: "@deepseek-ai/dsh-two".into(),
+                kind: app_boot::ActivationKind::Legacy {
+                    specifier: "@deepseek-ai/dsh-two/host".into(),
+                },
+            },
+        ]);
+        assert_eq!(
+            reports,
+            [
+                "dsh: plugin first (@deepseek-ai/dsh-one) has no native implementation; running legacy module @deepseek-ai/dsh-one",
+                "dsh: plugin second (@deepseek-ai/dsh-two) has no native implementation; running legacy module @deepseek-ai/dsh-two/host",
+            ]
+        );
+    }
 
     #[test]
     fn package_entrypoint_uses_exact_runtime_exports() {
