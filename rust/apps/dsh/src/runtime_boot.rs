@@ -21,9 +21,11 @@ use dsh_cordis::js_bridge::{NodeJsBridge, NodeJsBridgeConfig};
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
 use dsh_vendor_include::units::u102a as include;
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, BTreeSet, HashMap},
     path::{Path, PathBuf},
+    process::Command,
     sync::Arc,
+    time::Duration,
 };
 use tokio::sync::watch;
 
@@ -316,6 +318,167 @@ impl LegacyResolver for RuntimeLegacyResolver {
     }
 }
 
+const LEGACY_PAYLOAD_MATERIALIZER: &str = include_str!("assets/legacy-payload-materializer.mjs");
+
+struct LegacyPayloadLock(PathBuf);
+
+impl Drop for LegacyPayloadLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir(&self.0);
+    }
+}
+
+fn legacy_payload_lock(parent: &Path) -> Result<LegacyPayloadLock> {
+    let lock = parent.join(".materialize.lock");
+    for _ in 0..12_000 {
+        match std::fs::create_dir(&lock) {
+            Ok(()) => return Ok(LegacyPayloadLock(lock)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(error) => {
+                return Err(error).with_context(|| format!("create {}", lock.display()));
+            }
+        }
+    }
+    Err(anyhow!(
+        "timed out waiting for legacy payload materialization lock {}",
+        lock.display()
+    ))
+}
+
+/// Materialize the admitted legacy workspace payload selected by the composed
+/// inventory. Packaged installations already carry compiled packages; source
+/// checkouts do not, so the compatibility boundary builds the same ESM package
+/// shape once per immutable source fingerprint below the Harness home.
+fn materialize_legacy_payload(
+    install_directory: &Path,
+    home: &Path,
+    entries: &[String],
+) -> Result<Option<Vec<(String, PathBuf, Option<String>)>>> {
+    if entries.is_empty()
+        || !install_directory.join("packages").is_dir()
+        || !install_directory.join("vendor").is_dir()
+    {
+        return Ok(None);
+    }
+    let output_parent = home.join("legacy-plugin-payload");
+    std::fs::create_dir_all(&output_parent)
+        .with_context(|| format!("create {}", output_parent.display()))?;
+    let _lock = legacy_payload_lock(&output_parent)?;
+    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+        .with_context(|| format!("write {}", script_path.display()))?;
+    let config = serde_json::json!({
+        "sourceRoot": install_directory,
+        "outputParent": output_parent,
+        "entries": entries,
+    });
+    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+        .with_context(|| format!("write {}", config_path.display()))?;
+    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("node"));
+    let output = Command::new(&node)
+        .arg(&script_path)
+        .arg(&config_path)
+        .output()
+        .with_context(|| format!("spawn {}", node.display()))?;
+    if !output.status.success() {
+        return Err(anyhow!(
+            "legacy payload materialization failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+    let line = stdout
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+    let report: serde_json::Value = serde_json::from_str(line)
+        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+    if let Some(missing) = report
+        .get("missing")
+        .and_then(serde_json::Value::as_array)
+        .filter(|missing| !missing.is_empty())
+    {
+        return Err(anyhow!(
+            "legacy payload materialization could not resolve source modules: {}",
+            serde_json::to_string(missing)?
+        ));
+    }
+    let packages = report
+        .get("packages")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+        .iter()
+        .filter_map(|package| {
+            let name = package.get("name")?.as_str()?.to_owned();
+            let dir = PathBuf::from(package.get("dir")?.as_str()?);
+            let version = package
+                .get("version")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
+            Some((name, dir, version))
+        })
+        .collect::<Vec<_>>();
+    Ok(Some(packages))
+}
+
+fn collect_admitted_legacy_names(values: &[serde_json::Value], output: &mut BTreeSet<String>) {
+    fn walk(value: &serde_json::Value, output: &mut BTreeSet<String>) {
+        match value {
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    walk(item, output);
+                }
+            }
+            serde_json::Value::Object(object) => {
+                if let Some(name) = object.get("name").and_then(serde_json::Value::as_str)
+                    && app_boot::legacy_admission(name).is_some()
+                {
+                    output.insert(name.to_owned());
+                }
+                for child in object.values() {
+                    walk(child, output);
+                }
+            }
+            _ => {}
+        }
+    }
+    for value in values {
+        walk(value, output);
+    }
+}
+
+fn overlay_materialized_payload(
+    resolution: &mut app_boot::RuntimeResolution,
+    install_anchor: &Path,
+    packages: &[(String, PathBuf, Option<String>)],
+) {
+    let mut entries = resolution
+        .entries
+        .drain(..)
+        .map(|entry| (entry.name.clone(), entry))
+        .collect::<BTreeMap<_, _>>();
+    for (name, package_dir, version) in packages {
+        entries.insert(
+            name.clone(),
+            app_boot::RuntimeResolutionEntry {
+                name: name.clone(),
+                package_dir: package_dir.clone(),
+                version: version.clone(),
+                declarer: install_anchor.to_path_buf(),
+                scope: app_boot::profile::RuntimeResolutionScope::Installation,
+            },
+        );
+    }
+    resolution.entries = entries.into_values().collect();
+}
+
 fn compose_directory_profile(
     dir: &Path,
     install_anchor: &Path,
@@ -468,31 +631,6 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     let (environment, mut warnings) = launch_environment(&options)?;
     warnings.extend(composition.warnings.iter().cloned());
 
-    let install_anchor = install_anchor(&options.install_directory);
-    let resolution_profile = app_boot::profile::load_profile_directory(
-        "dsh",
-        &composition.directory,
-        &install_anchor,
-        true,
-    )
-    .map_err(|message| anyhow!(message))?;
-    let resolution = app_boot::profile::create_runtime_resolution(
-        &install_anchor,
-        Some(&resolution_profile),
-        &options.home,
-    )
-    .map_err(|message| anyhow!(message))?;
-    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
-        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
-            resolution: Some(resolution.clone()),
-        },
-    );
-    let packages = resolution
-        .entries
-        .iter()
-        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
-        .collect();
-
     let mut registry = Registry::default();
     app_boot::register_builtin_factories(&mut registry);
     registry.register_default(
@@ -504,6 +642,40 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         Arc::new(PluginManagerToolNativeFactory::default()),
     );
     let inventory = app_boot::inventory_composition(&composition, &registry);
+    let mut legacy_entry_names = BTreeSet::new();
+    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+    let materialized =
+        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+
+    let install_anchor = install_anchor(&options.install_directory);
+    let resolution_profile = app_boot::profile::load_profile_directory(
+        "dsh",
+        &composition.directory,
+        &install_anchor,
+        true,
+    )
+    .map_err(|message| anyhow!(message))?;
+    let mut resolution = app_boot::profile::create_runtime_resolution(
+        &install_anchor,
+        Some(&resolution_profile),
+        &options.home,
+    )
+    .map_err(|message| anyhow!(message))?;
+    if let Some(materialized) = &materialized {
+        overlay_materialized_payload(&mut resolution, &install_anchor, materialized);
+    }
+    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+            resolution: Some(resolution.clone()),
+        },
+    );
+    let packages = resolution
+        .entries
+        .iter()
+        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+        .collect();
+
     let profile_directory = composition.directory.clone();
     registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
         install_directory: options.install_directory.clone(),
