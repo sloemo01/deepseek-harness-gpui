@@ -12,6 +12,7 @@ pub mod discovery;
 pub mod image_policy;
 pub mod index;
 pub mod login;
+pub mod login_executor;
 pub mod plugin;
 
 pub use config::*;
@@ -20,4 +21,5 @@ pub use discovery::*;
 pub use image_policy::*;
 pub use index::*;
 pub use login::*;
+pub use login_executor::*;
 pub use plugin::*;
