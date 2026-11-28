@@ -1816,6 +1816,10 @@ impl WorkspaceCopy {
         Self { locale }
     }
 
+    pub const fn locale(self) -> Locale {
+        self.locale
+    }
+
     pub fn template(self, key: &str) -> Option<&'static str> {
         table(self.locale)
             .iter()

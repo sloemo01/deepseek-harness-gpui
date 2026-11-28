@@ -97,6 +97,19 @@ pub struct BrowserSnapshot {
     pub search_request: u64,
     /// Host account home for POSIX hover-path abbreviation.
     pub home: Option<String>,
+    /// Access snapshots per Workspace, keyed by remote endpoint (`workspace/rename`,
+    /// `workspace/delete`, `workspace/insertBefore`, `session/create`). Owner-only
+    /// native shells publish `true`; a missing entry is a refusal exactly like the
+    /// TypeScript remote-access source snapshot.
+    pub workspace_access: HashMap<WorkspaceId, HashMap<String, bool>>,
+    /// Access snapshots per Session, keyed by remote endpoint (`session/rename`,
+    /// `workspace/insertSessionBefore`, pin/archive/fork endpoints).
+    pub session_access: HashMap<SessionId, HashMap<String, bool>>,
+    /// Whether the Host can hand workspace paths to a native desktop file manager.
+    pub file_manager_available: bool,
+    /// Whether the macOS Finder association is present; controls the exact
+    /// `Show in Finder` vs `Show in folder` label.
+    pub finder_available: bool,
     /// Shortcut keys display/aria strings.
     pub search_shortcut_keys: Option<SharedString>,
     pub add_shortcut_keys: Option<SharedString>,
@@ -137,6 +150,21 @@ pub enum WorkspaceBrowserEvent {
     CopySessionId(SessionId),
     /// Context-menu fork entry: branch the Session at its latest completed turn.
     ForkSession(SessionId),
+    /// Workspace context-menu rename entry.
+    RenameWorkspaceRequest {
+        workspace_id: WorkspaceId,
+        display_title: String,
+    },
+    /// Workspace context-menu delete entry.
+    DeleteWorkspaceRequest {
+        workspace_id: WorkspaceId,
+        display_title: String,
+    },
+    /// Workspace context-menu reveal entry (`Show in Finder`/`Show in folder`).
+    RevealWorkspace {
+        workspace_id: WorkspaceId,
+        path: String,
+    },
     RenameSessionRequest {
         session_id: SessionId,
         current_title: String,
@@ -180,6 +208,9 @@ pub struct WorkspaceBrowser {
     scroll: ScrollHandle,
     menu_open: bool,
     session_menu: Option<String>,
+    workspace_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
+    workspace_hover: Option<String>,
+    workspace_hover_generation: u64,
     drag: Option<DragState>,
     pending_drag: Option<PendingDrag>,
     workspace_drag: Option<WorkspaceDragState>,
@@ -201,7 +232,67 @@ const ROW_HEIGHT: f32 = 32.0;
 /// Depth indent per workspace-tree level (`--dsh-workspace-indent`).
 const TREE_INDENT: f32 = 12.0;
 
+fn access_allowed(rows: &HashMap<String, HashMap<String, bool>>, id: &str, endpoint: &str) -> bool {
+    rows.get(id)
+        .and_then(|access| access.get(endpoint))
+        .copied()
+        .unwrap_or(false)
+}
+
+fn abbreviate_home(path: &str, home: Option<&str>) -> String {
+    if let Some(home) = home.filter(|home| !home.is_empty()) {
+        if path == home {
+            return "~".to_owned();
+        }
+        let prefix = format!("{home}/");
+        if let Some(rest) = path.strip_prefix(&prefix) {
+            return format!("~/{rest}");
+        }
+    }
+    path.to_owned()
+}
+
+fn created_label(copy: WorkspaceCopy, created_at: i64) -> SharedString {
+    let date = chrono::DateTime::from_timestamp_millis(created_at)
+        .map(|utc| utc.with_timezone(&chrono::Local));
+    let Some(date) = date else {
+        return copy.t("hover.created");
+    };
+    let y = date.format("%Y").to_string();
+    let m = date.format("%-m").to_string();
+    let d = date.format("%-d").to_string();
+    let hh = date.format("%H").to_string();
+    let mm = date.format("%M").to_string();
+    let ymd = copy
+        .t_with("date.ymd", &[("y", &y), ("m", &m), ("d", &d)])
+        .to_string();
+    let time = format!("{ymd} {hh}:{mm}");
+    copy.t_with("hover.created", &[("time", &time)])
+}
+
 impl WorkspaceBrowser {
+    fn schedule_workspace_hover(&mut self, key: String, cx: &mut Context<Self>) {
+        self.workspace_hover_generation = self.workspace_hover_generation.wrapping_add(1);
+        let generation = self.workspace_hover_generation;
+        cx.spawn(async move |view, cx| {
+            Timer::after(Duration::from_millis(800)).await;
+            let _ = view.update(cx, |this, cx| {
+                if this.workspace_hover_generation == generation
+                    && !matches!(&this.workspace_menu, Some((open, _)) if open == &key)
+                {
+                    this.workspace_hover = Some(key);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn clear_workspace_hover(&mut self) {
+        self.workspace_hover_generation = self.workspace_hover_generation.wrapping_add(1);
+        self.workspace_hover = None;
+    }
+
     pub fn new(snapshot: BrowserSnapshot, cx: &mut Context<Self>) -> Self {
         let search_input = cx.new(|cx| {
             let mut input = ComposerInput::new(Draft::new(""), "", cx);
@@ -234,6 +325,9 @@ impl WorkspaceBrowser {
             scroll: ScrollHandle::new(),
             menu_open: false,
             session_menu: None,
+            workspace_menu: None,
+            workspace_hover: None,
+            workspace_hover_generation: 0,
             drag: None,
             pending_drag: None,
             workspace_drag: None,
@@ -1101,7 +1195,10 @@ impl WorkspaceBrowser {
             }
             let double =
                 matches!(event, gpui::ClickEvent::Mouse(mouse) if mouse.down.click_count >= 2);
-            if double && !id.is_empty() {
+            if double
+                && !id.is_empty()
+                && access_allowed(&this.snapshot.session_access, &id, "session/rename")
+            {
                 let current_title = this
                     .snapshot
                     .list
@@ -1421,10 +1518,27 @@ impl WorkspaceBrowser {
         } else {
             self.copy.t("group.ungrouped")
         };
+        let workspace_id = group.workspace_id.clone();
+        let can_create = workspace_id.as_ref().is_some_and(|id| {
+            access_allowed(&self.snapshot.workspace_access, id, "session/create")
+        });
+        let can_reorder = workspace_id.as_ref().is_some_and(|id| {
+            access_allowed(
+                &self.snapshot.workspace_access,
+                id,
+                "workspace/insertBefore",
+            )
+        });
+        let menu_open = workspace_id.as_ref().is_some_and(|id| {
+            self.workspace_menu
+                .as_ref()
+                .is_some_and(|(open, _)| open == id)
+        });
         let row_group = "workspace-project-row";
         let mut row = div()
             .id(SharedString::from(format!("workspace:{}", group.key)))
             .group(row_group)
+            .relative()
             .flex()
             .flex_none()
             .w_full()
@@ -1459,6 +1573,32 @@ impl WorkspaceBrowser {
                     expanded: !expanded,
                 });
             }));
+        if is_workspace {
+            let hover_key = key.clone();
+            row = row.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                if *hovered {
+                    if this.workspace_menu.is_none() {
+                        this.schedule_workspace_hover(hover_key.clone(), cx);
+                    }
+                } else {
+                    this.clear_workspace_hover();
+                    cx.notify();
+                }
+            }));
+        }
+        if is_workspace && group.cwd.is_some() {
+            let menu_id = workspace_id.clone().unwrap_or_default();
+            row = row.on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                    let x = (f32::from(event.position.x) - 8.0).max(0.0);
+                    this.workspace_menu = Some((menu_id.clone(), gpui::point(px(x), px(16.0))));
+                    this.clear_workspace_hover();
+                    cx.stop_propagation();
+                    cx.notify();
+                }),
+            );
+        }
         let glyph = if expanded {
             "folder-open"
         } else {
@@ -1469,8 +1609,6 @@ impl WorkspaceBrowser {
         } else {
             p.alias_label_tertiary
         };
-        // Rows.tsx swaps the folder for the expansion chevron only while the
-        // row is hovered; the chevron itself rotates open over the same slot.
         row = row.child(
             div()
                 .relative()
@@ -1509,72 +1647,330 @@ impl WorkspaceBrowser {
                 ),
         );
         row = row.child(dsh_ui_prelude::components::truncated(title).flex_1());
-        // Workspace drag start.
-        if let Some(workspace_id) = group.workspace_id.clone() {
-            let compatible_drag = self
-                .workspace_drag
-                .as_ref()
-                .is_some_and(|active| active.workspace_id != workspace_id);
-            let _ = compatible_drag;
-            row = row.on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, event: &gpui::MouseDownEvent, _, _cx| {
-                    if event.click_count > 1 {
-                        return;
-                    }
-                    this.pending_workspace_drag = Some(PendingWorkspaceDrag {
-                        workspace_id: workspace_id.clone(),
-                        origin_y: f32::from(event.position.y),
-                    });
-                }),
-            );
-            // Hover-only row actions. The create control is the oracle's
-            // new-chat glyph (not a plus), with the same 24px visual footprint
-            // compensated by -4px margins and 14px artwork.
-            let wid = group.workspace_id.clone().unwrap_or_default();
-            let new_label = self.copy.t("actions.newSession");
-            row = row.child(
-                div()
-                    .flex_none()
-                    .h(px(20.0))
-                    .items_center()
-                    .gap(px(12.0))
-                    .hidden()
-                    .group_hover(row_group, |mut style| {
-                        style.visibility = Some(Visibility::Visible);
-                        style
-                    })
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("new-in:{}", group.key)))
-                            .flex()
-                            .flex_none()
-                            .items_center()
-                            .justify_center()
-                            .size(px(24.0))
-                            .m(px(-4.0))
-                            .rounded(px(radius::XS))
-                            .cursor_pointer()
-                            .text_color(p.alias_label_tertiary)
-                            .hover(move |s| {
-                                s.bg(p.alias_interactive_bg_hover)
-                                    .text_color(p.alias_label_primary)
-                            })
-                            .tooltip(Self::tooltip_text(new_label))
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(WorkspaceBrowserEvent::SetGroupExpanded {
-                                    key: create_key.clone(),
-                                    expanded: true,
-                                });
-                                cx.emit(WorkspaceBrowserEvent::StartSession(wid.clone()));
-                                cx.stop_propagation();
-                            }))
-                            .child(icon("new-chat-outline").size(14.0)),
-                    ),
-            );
+        if let Some(workspace_id) = workspace_id.clone() {
+            if can_reorder {
+                let drag_workspace_id = workspace_id.clone();
+                row = row.on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, event: &gpui::MouseDownEvent, _, _cx| {
+                        if event.click_count > 1 {
+                            return;
+                        }
+                        this.pending_workspace_drag = Some(PendingWorkspaceDrag {
+                            workspace_id: drag_workspace_id.clone(),
+                            origin_y: f32::from(event.position.y),
+                        });
+                    }),
+                );
+            }
+
+            // Hover/menu-open row actions in exact oracle order: workspace
+            // menu ellipsis (16px), then new-chat create (14px). Both use the
+            // 24px button box compensated by -4px margins.
+            let mut actions = div().flex_none().h(px(20.0)).items_center().gap(px(12.0));
+            if !menu_open {
+                actions = actions.hidden().group_hover(row_group, |mut style| {
+                    style.visibility = Some(Visibility::Visible);
+                    style
+                });
+            }
+            if group.cwd.is_some() {
+                let menu_workspace = workspace_id.clone();
+                let aria = self
+                    .copy
+                    .t_with("actions.workspace.aria", &[("name", group.label.as_str())]);
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!(
+                            "workspace-menu-button:{}",
+                            group.key
+                        )))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| {
+                            s.bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .tooltip(Self::tooltip_text(aria))
+                        .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                            cx.stop_propagation();
+                            let x = match event {
+                                gpui::ClickEvent::Mouse(mouse) => {
+                                    (f32::from(mouse.down.position.x) - 20.0).max(0.0)
+                                }
+                                gpui::ClickEvent::Keyboard(_) => 220.0,
+                            };
+                            this.workspace_menu =
+                                Some((menu_workspace.clone(), gpui::point(px(x), px(16.0))));
+                            this.clear_workspace_hover();
+                            cx.notify();
+                        }))
+                        .child(icon("ellipsis-outline").size(16.0)),
+                );
+            }
+            if can_create {
+                let wid = workspace_id.clone();
+                let new_label = self.copy.t("actions.newSession");
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!("new-in:{}", group.key)))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| {
+                            s.bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .tooltip(Self::tooltip_text(new_label))
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(WorkspaceBrowserEvent::SetGroupExpanded {
+                                key: create_key.clone(),
+                                expanded: true,
+                            });
+                            cx.emit(WorkspaceBrowserEvent::StartSession(wid.clone()));
+                            cx.stop_propagation();
+                        }))
+                        .child(icon("new-chat-outline").size(14.0)),
+                );
+            }
+            row = row.child(actions);
+            if let Some((_, anchor)) = self
+                .workspace_menu
+                .clone()
+                .filter(|(open, _)| Some(open) == group.workspace_id.as_ref())
+            {
+                row = row.child(self.render_workspace_menu(group, anchor, cx));
+            }
+            if self.workspace_hover.as_deref() == Some(group.key.as_str()) && !menu_open {
+                row = row.child(self.render_workspace_hover_card(group, cx));
+            }
         }
         let _ = tree;
         row.into_any_element()
+    }
+
+    fn render_workspace_menu(
+        &self,
+        group: &GroupNode,
+        anchor: gpui::Point<gpui::Pixels>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let copy = self.copy;
+        let workspace_id = group.workspace_id.clone().unwrap_or_default();
+        let title = group.label.clone();
+        let path = group.cwd.clone().unwrap_or_default();
+        let can_rename = access_allowed(
+            &self.snapshot.workspace_access,
+            &workspace_id,
+            "workspace/rename",
+        );
+        let can_delete = access_allowed(
+            &self.snapshot.workspace_access,
+            &workspace_id,
+            "workspace/delete",
+        );
+        let locale = self.copy.locale();
+        let reveal_label: SharedString = dsh_client_ui_open_in_app::units::u169a::locales::message(
+            locale,
+            if self.snapshot.finder_available {
+                "menu.finder"
+            } else {
+                "menu.reveal"
+            },
+        )
+        .into();
+        let reveal_enabled = self.snapshot.file_manager_available;
+        let mut list = div()
+            .id(SharedString::from(format!(
+                "workspace-menu:{}",
+                workspace_id
+            )))
+            .flex()
+            .flex_col()
+            .min_w(px(148.0))
+            .py(px(4.0))
+            .rounded(px(12.0))
+            .bg(p.specific_menu)
+            .shadow(cx.theme().elevation_soft(p.alias_border_l2))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_, _, _, cx| cx.stop_propagation()),
+            );
+        let mut row_index = 0usize;
+        let mut menu_row = |list: gpui::Stateful<gpui::Div>,
+                            id: &'static str,
+                            label: SharedString,
+                            glyph: &'static str,
+                            danger: bool,
+                            disabled: bool,
+                            action: WorkspaceBrowserEvent,
+                            cx: &mut Context<Self>| {
+            let color = if disabled {
+                p.alias_label_dimmed
+            } else if danger {
+                p.alias_state_error_primary
+            } else {
+                p.alias_label_primary
+            };
+            let hover = p.alias_interactive_bg_hover;
+            let element = div()
+                .id(SharedString::from(format!(
+                    "workspace-menu-{}-{}",
+                    workspace_id, id
+                )))
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .h(px(28.0))
+                .px(px(12.0))
+                .text_size(px(13.0))
+                .line_height(px(18.0))
+                .text_color(color)
+                .when(!disabled, |frame| {
+                    frame
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.workspace_menu = None;
+                            cx.emit(action.clone());
+                            cx.notify();
+                        }))
+                })
+                .child(
+                    div()
+                        .flex_none()
+                        .w(px(16.0))
+                        .child(icon(glyph).size(14.0).color(if danger && !disabled {
+                            p.alias_state_error_primary
+                        } else {
+                            p.alias_label_secondary
+                        })),
+                )
+                .child(div().flex_1().min_w_0().child(label));
+            row_index += 1;
+            list.child(element)
+        };
+        if can_rename {
+            list = menu_row(
+                list,
+                "rename",
+                copy.t("rename"),
+                "edit-outline",
+                false,
+                false,
+                WorkspaceBrowserEvent::RenameWorkspaceRequest {
+                    workspace_id: workspace_id.clone(),
+                    display_title: title.clone(),
+                },
+                cx,
+            );
+        }
+        list = menu_row(
+            list,
+            "reveal",
+            reveal_label,
+            "folder-open-outline",
+            false,
+            !reveal_enabled,
+            WorkspaceBrowserEvent::RevealWorkspace {
+                workspace_id: workspace_id.clone(),
+                path: path.clone(),
+            },
+            cx,
+        );
+        if can_delete {
+            list = list.child(
+                div()
+                    .h(px(1.0))
+                    .mx(px(8.0))
+                    .my(px(4.0))
+                    .bg(p.alias_border_l3),
+            );
+            list = menu_row(
+                list,
+                "delete",
+                copy.t("delete.workspace"),
+                "trash-outline",
+                true,
+                false,
+                WorkspaceBrowserEvent::DeleteWorkspaceRequest {
+                    workspace_id: workspace_id.clone(),
+                    display_title: title.clone(),
+                },
+                cx,
+            );
+        }
+        gpui::deferred(
+            gpui::anchored()
+                .position(anchor)
+                .snap_to_window_with_margin(px(12.0))
+                .child(list),
+        )
+        .into_any_element()
+    }
+
+    fn render_workspace_hover_card(&self, group: &GroupNode, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
+        let path = group
+            .cwd
+            .as_deref()
+            .map(|cwd| abbreviate_home(cwd, self.snapshot.home.as_deref()))
+            .unwrap_or_default();
+        let mut content = div()
+            .w(px(244.0))
+            .px(px(16.0))
+            .py(px(12.0))
+            .flex()
+            .flex_col()
+            .gap(px(2.0))
+            .rounded(px(12.0))
+            .bg(p.alias_hovercard_bg)
+            .text_color(p.alias_hovercard_label_primary)
+            .shadow(cx.theme().elevation_soft(p.alias_border_l2))
+            .child(
+                div()
+                    .text_size(px(14.0))
+                    .line_height(px(20.0))
+                    .child(group.label.clone()),
+            )
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
+                    .text_color(p.alias_hovercard_label_secondary)
+                    .child(path),
+            );
+        if let Some(created_at) = group.created_at {
+            content = content.child(
+                div()
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
+                    .text_color(p.alias_hovercard_label_secondary)
+                    .child(created_label(self.copy, created_at)),
+            );
+        }
+        gpui::deferred(
+            gpui::anchored()
+                .position(gpui::point(px(260.0), px(0.0)))
+                .child(content),
+        )
+        .with_priority(2)
+        .into_any_element()
     }
 
     /// The structured Session context menu of `session-actions/context-menus.tsx`,
@@ -1584,17 +1980,12 @@ impl WorkspaceBrowser {
     fn render_session_menu(&self, node: &SessionNode, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette;
         let copy = self.copy;
-        let access: std::collections::HashMap<String, bool> = [
-            "workspace/pinSession",
-            "workspace/unpinSession",
-            "workspace/archiveSession",
-            "workspace/unarchiveSession",
-            "session/rename",
-            "session/fork",
-        ]
-        .iter()
-        .map(|endpoint| ((*endpoint).to_string(), true))
-        .collect();
+        let access = self
+            .snapshot
+            .session_access
+            .get(&node.id)
+            .cloned()
+            .unwrap_or_default();
         let context = SessionMenuContext {
             pinned: node.pinned,
             archived: node.archived,
@@ -2405,7 +2796,9 @@ impl Render for WorkspaceBrowser {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    if this.session_menu.take().is_some() {
+                    let session = this.session_menu.take().is_some();
+                    let workspace = this.workspace_menu.take().is_some();
+                    if session || workspace {
                         cx.notify();
                     }
                 }),
@@ -2413,7 +2806,9 @@ impl Render for WorkspaceBrowser {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, _, _, cx| {
-                    if this.session_menu.take().is_some() {
+                    let session = this.session_menu.take().is_some();
+                    let workspace = this.workspace_menu.take().is_some();
+                    if session || workspace {
                         cx.notify();
                     }
                 }),
