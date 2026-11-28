@@ -44,10 +44,7 @@ pub fn legacy_tool_definition(user_questions: Arc<dyn UserQuestions>) -> ToolDef
                 let request = question_request(&questions, agent, signal);
                 // The legacy request is unkeyed: unlike the timed tool's
                 // indefinite form it carries no `wait` metadata.
-                let result = user_questions
-                    .ask(request)
-                    .await
-                    .map_err(service_error)?;
+                let result = user_questions.ask(request).await.map_err(service_error)?;
                 Ok(answer_result(result).to_value())
             })
         }),

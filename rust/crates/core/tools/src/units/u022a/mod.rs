@@ -421,7 +421,10 @@ impl ToolRegistry {
                 scoped.insert(scope, record.clone());
             }
             None => {
-                let mut root = self.root_executor.write().expect("root executor lock poisoned");
+                let mut root = self
+                    .root_executor
+                    .write()
+                    .expect("root executor lock poisoned");
                 if let Some(existing) = root.as_ref()
                     && existing
                         .executor

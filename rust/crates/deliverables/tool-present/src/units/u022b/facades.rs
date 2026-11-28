@@ -201,7 +201,10 @@ pub fn present_tool_definition(
                 .map(|file| format!("Presented {}", file.path))
                 .collect::<Vec<_>>()
                 .join("\n");
-            Ok(vec![ContentBlock::Text { text, extra: Default::default() }])
+            Ok(vec![ContentBlock::Text {
+                text,
+                extra: Default::default(),
+            }])
         }),
         presentation_meta: None,
         defer_loading: None,

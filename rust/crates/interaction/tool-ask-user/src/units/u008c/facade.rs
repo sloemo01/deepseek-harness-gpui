@@ -228,7 +228,10 @@ pub trait UserQuestions: Send + Sync {
 
 /// Type-erased asynchronous tool execute implementation.
 pub type ExecuteFn = Arc<
-    dyn Fn(Value, &ToolExecution) -> Pin<Box<dyn Future<Output = Result<Value, HarnessError>> + Send>>
+    dyn Fn(
+            Value,
+            &ToolExecution,
+        ) -> Pin<Box<dyn Future<Output = Result<Value, HarnessError>> + Send>>
         + Send
         + Sync,
 >;
