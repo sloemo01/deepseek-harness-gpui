@@ -105,6 +105,9 @@ pub async fn install_desktop_remote(
         "session/rename",
         "session/prompt",
         "session/cancel",
+        "session/fork",
+        "session/attachment",
+        "session/updateQueue",
         "session/projections",
     ];
     for endpoint in ENDPOINTS {
