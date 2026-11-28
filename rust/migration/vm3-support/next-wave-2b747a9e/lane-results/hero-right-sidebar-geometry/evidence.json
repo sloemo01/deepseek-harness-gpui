@@ -1,0 +1,221 @@
+{
+  "lane": "hero-right-sidebar-geometry",
+  "status": "evidence_only_complete_static_validation",
+  "production_edits": [],
+  "branch": "vm3rem10/hero-right-sidebar-geometry",
+  "worktree": "/Users/devin/dsh10-lane-hero-right-sidebar-geometry",
+  "candidate_commit": "ec4c41cec3c216f305a01b6bafa9fa550d21ff8d",
+  "central_commit": "2b747a9ece11a6f69146d328d3cb10287cbc222e",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "commands": [
+    "git -C /Users/devin/repos/deepseek-harness-gpui worktree add -b vm3rem10/hero-right-sidebar-geometry /Users/devin/dsh10-lane-hero-right-sidebar-geometry ec4c41cec3c216f305a01b6bafa9fa550d21ff8d",
+    "git -C /Users/devin/dsh10-lane-hero-right-sidebar-geometry diff --stat 2b747a9ece11a6f69146d328d3cb10287cbc222e..HEAD -- rust/crates/client/web/src/browser_shell.css rust/crates/client/web/src/browser_app.rs rust/crates/client/ui-conversation/src/units/u117c/hero.rs rust/crates/client/ui-conversation/src/units/u117c/styles.rs",
+    "git -C /Users/devin/dsh10-lane-hero-right-sidebar-geometry show --format=fuller --no-ext-diff --unified=60 2b747a9ece11a6f69146d328d3cb10287cbc222e -- rust/crates/client/web/src/browser_shell.css rust/crates/client/web/src/browser_app.rs rust/crates/client/ui-conversation/src/units/u117c/hero.rs rust/crates/client/ui-conversation/src/units/u117c/styles.rs",
+    "rg -n \"hero|rightbar|right-sidebar|sidebar-right|agent-preset|workspace-chip|composer|app-frame|grid-template\" /Users/devin/dsh10-lane-hero-right-sidebar-geometry/rust/crates/client/web/src/browser_shell.css /Users/devin/dsh10-lane-hero-right-sidebar-geometry/rust/crates/client/web/src/*.rs",
+    "rg -n \"render_workspace_chip|workspace_row|hero_workspace|cr-composerHero|HeroShell|hero_shell|composer_hero\" /Users/devin/dsh10-lane-hero-right-sidebar-geometry/rust/apps/dsh-gpui/src/main.rs",
+    "for d in /Users/devin/dsh10-lane-runtime-acceptance/rust/target /Users/devin/dsh-combined-validation/rust/target /Users/devin/repos/deepseek-harness-gpui/rust/target /Users/devin/dsh10-lane-hero-right-sidebar-geometry/rust/target; do ...; done"
+  ],
+  "viewport_assumptions": {
+    "oracle_live_baseline": "1440x900 CSS px, DPR 2, Chrome headless, rightbar closed; recorded in rust/migration/fusion/ui-visual-audit.md lines 3 and 9-11",
+    "oracle_frame_at_1440": {
+      "sidebar_x_width": "x=0 w=280px",
+      "center_x_width": "x=280 w=1160px",
+      "rightbar_x_width": "x=1440 w=0px",
+      "source": "rust/migration/fusion/ui-visual-audit.md lines 17-20"
+    },
+    "hero_width_basis_at_1440": {
+      "composer_card_measured": "774x116px",
+      "oracle_card_formula": "--dsh-composer-card-max-width = --dsh-chat-content-width + 32px; therefore content width implied by the measured card is 742px",
+      "main_side_clearance": "16px",
+      "composer_hero_outer_width_formula": "min(card_max + 2*16px, 100%) = 806px at this baseline",
+      "derived_x_positions_if_centered_in_1160px_center": {
+        "composerHero_outer": "x=457 w=806",
+        "composer_card": "x=473 w=774 (16px side clearance inside InputBar)",
+        "heroWorkspaceRow": "x=457 w=806; content start x=477 after padding-left 20px; content end x=1247 before padding-right 16px"
+      },
+      "caveat": "x values are deterministic from the cited width solver and flex centering, assuming the oracle-measured 774px card. Label text advance widths are font/shaping dependent and are expressed below as exact fixed geometry plus formulas rather than invented pixel widths."
+    }
+  },
+  "oracle_geometry": {
+    "hero_components": [
+      {
+        "component": "ConversationContent heroWorkspaceRow",
+        "file": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+        "lines": "123-147, 178-184",
+        "composition": "div.heroWorkspaceRow contains WorkspaceChip, conversation.hero.workspace slot, conversation.hero.agentPreset slot, then optional right-aligned conversation.hero.options; composerHero children order is HeroShell, heroWorkspaceRow, input dock, InputBar"
+      },
+      {
+        "selector": ".composerHero",
+        "file": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+        "lines": "677-687",
+        "geometry": "align-self:center; gap:8px; padding-bottom:32px; width:min(card_max + 2*side_clearance, 100%); z-index:1"
+      },
+      {
+        "selector": ".heroWorkspaceRow",
+        "file": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+        "lines": "690-700",
+        "geometry": "display:flex; align-items:center; gap:2px; min-width:0; margin-top:4px; padding:0 16px 0 20px"
+      },
+      {
+        "selector": ".heroOptions",
+        "file": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+        "lines": "702-714",
+        "geometry": "display:flex; flex:none; align-items:center; gap:2px; margin-left:auto; empty hidden"
+      },
+      {
+        "component": "WorkspaceChip",
+        "file": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+        "lines": "38-61",
+        "geometry": "button.workspace; folder icon size=16; label span; chevron icon size=12"
+      },
+      {
+        "selector": ".workspace",
+        "file": "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css",
+        "lines": "152-167",
+        "geometry": "inline-flex; align-items:center; gap:4px; max-width:min(100%,360px); min-height:28px; padding:0 8px; radius var(--dsw-radius-sm)=8px; font 13/20 weight500",
+        "fixed_width_formula": "16px horizontal padding + 16px folder + 12px chevron + 2*4px gaps + label_text_width = 52px + label_text_width, clamped by max-width 360px"
+      },
+      {
+        "component": "AgentPresetSeat",
+        "file": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+        "lines": "717-758",
+        "geometry": "Menu anchor wraps button.seat; children IconAgentPresetOutlineRegular, span.seatLabel, IconChevronDownOutlineRegular"
+      },
+      {
+        "selector": ".seat/.menuAnchor",
+        "file": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css",
+        "lines": "13-35, 52-62, 119-122",
+        "geometry": "anchor min-width:54px; chip inline-flex; align-items:center; gap:4px; max-width:min(100%,240px); min-height:28px; padding:0 8px; radius 8px; font 13/20 weight500; white-space nowrap",
+        "fixed_width_formula": "16px horizontal padding + 16px icon + 14px chevron + 2*4px gaps + label_text_width = 54px + label_text_width, clamped by max-width 240px; icon-only floor 54px"
+      },
+      {
+        "component": "HeroShell headline",
+        "file": "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css",
+        "lines": "5-95",
+        "geometry": "root flex centered height100%, padding 0 24px; stack gap 12 width100 max-width card_max; headline wrap centered column-gap10 row-gap12 font26/32 weight500; fish width34 height=(34*viewBoxHeight/viewBoxWidth), preview badge margin-top2 padding 1px 7px 0 border0.5 radius999 font mono12/18"
+      }
+    ],
+    "hero_live_audit": {
+      "file": "rust/migration/fusion/ui-visual-audit.md",
+      "lines": "48-55",
+      "values": "hero headline 26/32 w500; two 28px ghost dropdowns above composer (13/20 w500, pad 0/8, radius8): workspace then Standard mode; composer card 774x116 at 1440; editor 14/24 with hero min-height52"
+    },
+    "right_sidebar": {
+      "frame_constants_file": "packages/client/ui-layout/src/client/columns.ts",
+      "frame_constants_lines": "11-31, 56-64",
+      "frame_constants": "CENTER_MIN=400; SIDEBAR_MIN=264; SIDEBAR_MAX=420; SIDEBAR_DEFAULT=280; SIDEBAR_COLLAPSED=56; drawer<768; auto-collapse<1024; RIGHTBAR_MIN=300; RIGHTBAR_MAX_RATIO=0.7; RIGHTBAR_DEFAULT_RATIO=0.45",
+      "appframe_file": "packages/client/ui-layout/src/client/AppFrame.tsx",
+      "appframe_lines": "184-200, 269-339",
+      "appframe_geometry": "rightbar preference defaults to viewport*0.45 when no stored width; normal solve may remove the track before center drops below 400; grid template is sidebar px, center minmax(center_min or 0,1fr), right minmax(0,rightbarMax); renderSlot('rightbar',{width:normal.rightbar,viewportWidth:viewport,canShow:normal.rightbar>0}); drag handle left=viewport-normal.rightbar",
+      "panel_file": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+      "panel_lines": "23-56, 71-87, 101-113",
+      "panel_geometry": ".panel width var(--dsh-sidebar-right-panel-width), position absolute top0 right0 bottom0, flex column, overflow clip; docked content translates offscreen when closed and translates to none when open; fullscreen width bounded on Windows",
+      "live_audit": "closed state only Open right sidebar 28x28 radius8 at viewport right-40, y=11; opening allocates RIGHTBAR_DEFAULT_RATIO of frame; header has Start tab plus New tab/Split/Fullscreen/Collapse controls (ui-visual-audit.md lines 57-62)"
+    }
+  },
+  "rust_candidate_geometry": {
+    "webui": {
+      "hero_markup_file": "rust/crates/client/web/src/browser_app.rs",
+      "hero_markup_lines": "1207-1268",
+      "hero_markup": "Hero emits .cr-composerStack.cr-composerHero; .hs-headline with fish(34), title, preview badge; .cr-heroWorkspaceRow containing workspace button then preset button; Composer follows in the same stack. Workspace button uses folder_icon(16), chevron_icon(12); preset uses agent_preset_icon(16), chevron_icon(14).",
+      "hero_css_file": "rust/crates/client/web/src/browser_shell.css",
+      "hero_css_lines": "2835-2872, 2896-3060, 5119-5184",
+      "hero_css": ".cr-composerHero matches oracle: align-self center, gap8, padding-bottom32, width min(card_max+2*clearance,100%). .cr-heroWorkspaceRow matches oracle: flex center, gap2, margin-top4, padding 0 16px 0 20px. .hs-workspace and .ap-seat match oracle chip dimensions.",
+      "central_icon_alignment_fix": {
+        "commit": "2b747a9ece11a6f69146d328d3cb10287cbc222e",
+        "commit_subject": "Align hero row icons",
+        "changed_file_only": "rust/crates/client/web/src/browser_shell.css",
+        "diff_evidence": "commit added display:inline-flex; align-items:center; justify-content:center to .hs-folder at browser_shell.css:3076 and .hs-chevron at :3091, plus .ap-seatIcon at :5171 and .ap-chevron at :5241",
+        "assessment": "validated as a real WebUI static-CSS fix. The Rust/Leptos markup wraps SVGs in spans, unlike the oracle where SVGs themselves are flex items; inline-flex centering is required for vertical centering. Candidate ec4c41ce has zero diff from central in all four hero files inspected."
+      },
+      "right_sidebar_absence": {
+        "markup_file": "rust/crates/client/web/src/browser_app.rs",
+        "markup_lines": "1415-1445",
+        "markup_evidence": "BrowserApp renders <div class=\"af-rightbarCol\"></div> empty at line 1444; blank conversation header has empty .cr-titleCluster, .cr-headerUtilities, .cr-headerCorner at line 1422, so no Open right sidebar control exists.",
+        "css_file": "rust/crates/client/web/src/browser_shell.css",
+        "css_lines": "1117-1123, 5952-5958",
+        "css_evidence": ".af-rightbarCol is grid-column 3 but strict-CSP replacement hard-codes grid-template-columns 280px center 0px, collapsed 56px center 0px, drawer 0px center 0px; .cr-body width variables subtract only the left sidebar.",
+        "assessment": "WebUI right sidebar is still absent, not merely closed: no occupant, no open/close control, no state, no nonzero track."
+      }
+    },
+    "gpui": {
+      "hero_file": "rust/apps/dsh-gpui/src/main.rs",
+      "hero_lines": "11820-11907",
+      "hero_geometry": "blank body flex-centered with padding x24; inner column items_center, gap8, padding-bottom32, width100 max_width card_max+2*side_clearance; headline flex wrap centered gap10 font26/32 weight500 with FishLogo::new(34), title gap and Preview badge margin-top2 padding-top1 x7 border0.5; workspace row flex items_center gap2 width_full margin-top4 padding-left20/right16; then workspace chip; agent preset seat is appended as the next sibling of the row inside the vertical column; composer follows.",
+      "workspace_chip_file": "rust/crates/client/ui-conversation/src/units/u117c/hero.rs",
+      "workspace_chip_lines": "24-80",
+      "workspace_chip_geometry": "height28; flex items-center gap4; max-width360; padding-x8; radius8; font13/20 weight500; folder icon16; chevron-down icon12",
+      "hero_constants_file": "rust/crates/client/ui-conversation/src/units/u117c/styles.rs",
+      "hero_constants_lines": "59-81",
+      "hero_constants": "PAGE_PADDING_X24 STACK_GAP12 HEADLINE_GAP10 FISH_WIDTH34 TITLE26/32 BADGE12/18 pad-x7 radius999 workspace row padding-left8 in unused helper constants, chip28 gap4 pad-x8",
+      "agent_preset_file": "rust/crates/client/ui-agent-preset/src/units/u154a/views.rs",
+      "agent_preset_lines": "332-431",
+      "agent_preset_geometry": "root relative flex flex-col; chip flex items-center gap4 min-width54 max-width240 min-height28 padding-x8 radius8 font13/20; icon16; chevron14",
+      "agent_preset_constants_file": "rust/crates/client/ui-agent-preset/src/units/u154a/style.rs",
+      "agent_preset_constants_lines": "28-42",
+      "hero_residual_gap": "GPUI does not place AgentPresetSeatView inside the horizontal workspace row. main.rs lines 11889-11906 make the row contain only workspace_chip/picker, then add self.agent_preset_seat as a separate vertical-column sibling before composer. Oracle ConversationContent.tsx lines 123-147 renders the preset inside the same heroWorkspaceRow. Therefore central 2b747a9e did not fix GPUI hero row alignment/composition; it only changed browser_shell.css.",
+      "right_sidebar_existence": {
+        "model_file": "rust/crates/client/ui-sidebar-right/src/units/u161a/model.rs",
+        "model_lines": "7-13, 99-126",
+        "model_geometry": "SidebarRightLayout default expanded=true, fullscreen=false, width=320; DEFAULT_WIDTH=320 MIN_WIDTH=240 MAX_WIDTH=800",
+        "view_file": "rust/crates/client/ui-sidebar-right/src/units/u161a/view.rs",
+        "view_lines": "352-397",
+        "view_geometry": "render width is viewport+1 when fullscreen or viewport<768, otherwise controller.layout.width; root width is width when expanded else 0",
+        "main_file": "rust/apps/dsh-gpui/src/main.rs",
+        "main_lines": "12283-12307, 12412-12420, 12459-12468",
+        "main_geometry": "right_sidebar_width is controller.layout.width when session present and expanded; terminal and files widths are added into one rightbar sum before compute_columns; right sidebar is appended when nonzero and not fullscreen; fullscreen overlays right edge width viewport+1",
+        "oracle_divergence_note": "GPUI default width 320 differs from oracle first-open preference viewport*0.45 (648px at 1440) unless controller/layout width is initialized elsewhere; this is evidence for vm5, not fixed in this lane."
+      }
+    }
+  },
+  "validated_fixes": [
+    {
+      "scope": "Rust WebUI hero row icon vertical alignment",
+      "status": "fixed_in_central_and_present_in_candidate",
+      "confidence": "high_static",
+      "evidence": "2b747a9e changed only browser_shell.css and added inline-flex centering to all four icon wrapper classes; candidate diff central..ec4c41ce for browser_app.rs/browser_shell.css/ui-conversation hero files is empty"
+    }
+  ],
+  "residual_gaps": [
+    {
+      "scope": "Rust WebUI right sidebar",
+      "status": "still_absent",
+      "evidence": "browser_app.rs:1422 empty header utility/corner seats; browser_app.rs:1444 empty af-rightbarCol; browser_shell.css:5952-5954 hard-coded zero third track"
+    },
+    {
+      "scope": "Native GPUI hero row composition",
+      "status": "not_fixed_by_central",
+      "evidence": "main.rs:11889-11906 places workspace chip in horizontal row but agent preset seat as following vertical sibling; oracle ConversationContent.tsx:123-147 places both in the same row"
+    },
+    {
+      "scope": "Native GPUI right-sidebar width parity",
+      "status": "possible_residual_for_vm5",
+      "evidence": "u161a/model.rs default width 320 vs oracle default viewport*0.45 (648 at 1440); requires vm5 ownership/runtime confirmation"
+    }
+  ],
+  "runtime_and_screenshots": {
+    "screenshots_created": [],
+    "oracle_screenshot_note": "ui-visual-audit references L-11-home.png/L-24-rightbar-newtab.png/C-43-tool-turn.png, but those files are not present in the candidate fusion screenshots directory; only S-* settings screenshots are present.",
+    "screenshot_blocking_evidence": "No prebuilt Rust executable or wasm artifact was found in /Users/devin/dsh10-lane-runtime-acceptance/rust/target, /Users/devin/dsh-combined-validation/rust/target, /Users/devin/repos/deepseek-harness-gpui/rust/target, or /Users/devin/dsh10-lane-hero-right-sidebar-geometry/rust/target. Shared-VM instructions prohibit compilation in this lane, so no new runtime screenshot was attempted.",
+    "runtime_validation": "not_run_no_existing_executable",
+    "exact_y_offsets": "Oracle live audit gives right-sidebar opener y=11 and conversation header row y=10 h=30. Absolute hero-row y is not hard-coded; it is flex-centered with the composer in the scroll body and depends on rendered stack height and text metrics, so no invented y value is recorded. Source exact offsets in the chain are headline-to-row spacing: composerHero gap 8 plus heroWorkspaceRow margin-top 4 (net 12 under hero chrome); row-to-card spacing: composerHero gap 8."
+  },
+  "validation_commands": [
+    {
+      "command": "python3 -m json.tool evidence.json >/dev/null",
+      "result": "pass"
+    },
+    {
+      "command": "git diff 2b747a9e..HEAD -- browser_shell.css browser_app.rs u117c/hero.rs u117c/styles.rs",
+      "result": "pass: zero bytes, so candidate retains central hero geometry exactly"
+    },
+    {
+      "command": "python3 line-probe for key selectors",
+      "result": "pass: .hs-folder 3076, .hs-chevron 3091, .ap-seatIcon 5171, .ap-chevron 5241, empty af-rightbarCol browser_app.rs 1444, blank header 1422, GPUI workspace child 11898, GPUI preset sibling 11905"
+    },
+    {
+      "command": "git status --short --untracked-files=no",
+      "result": "pass: clean; no production edits"
+    }
+  ]
+}

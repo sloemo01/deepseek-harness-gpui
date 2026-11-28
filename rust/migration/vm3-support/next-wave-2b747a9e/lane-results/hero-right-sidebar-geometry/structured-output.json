@@ -1,0 +1,19 @@
+{
+  "summary": "Evidence-only lane complete. Artifact written to /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/hero-right-sidebar-geometry/evidence.json with exact oracle/Rust file references, geometry, commands, and screenshot-blocking evidence. Central 2b747a9e did fix Rust WebUI hero-row icon centering (inline-flex centering on hs/ap icon wrappers) and candidate ec4c41ce preserves it with zero diff in inspected hero files. The Rust WebUI right sidebar is still structurally absent: empty af-rightbarCol, zero-width third grid track, and no opener in the blank header. Native GPUI has a right sidebar implementation, but its hero still places the agent-preset seat as a vertical sibling rather than inside the horizontal workspace row; this is a residual geometry gap for the owning UI lane. No production files were edited.",
+  "status": "completed_evidence_only",
+  "branch": "vm3rem10/hero-right-sidebar-geometry",
+  "commit": "ec4c41cec3c216f305a01b6bafa9fa550d21ff8d",
+  "validation": [
+    "python3 -m json.tool evidence.json >/dev/null: pass",
+    "git diff 2b747a9e..HEAD -- rust/crates/client/web/src/browser_shell.css rust/crates/client/web/src/browser_app.rs rust/crates/client/ui-conversation/src/units/u117c/hero.rs rust/crates/client/ui-conversation/src/units/u117c/styles.rs: zero bytes",
+    "line probe: .hs-folder browser_shell.css:3076; .hs-chevron:3091; .ap-seatIcon:5171; .ap-chevron:5241; empty af-rightbarCol browser_app.rs:1444; blank header browser_app.rs:1422; GPUI workspace child main.rs:11898; GPUI preset sibling main.rs:11905",
+    "git status --short --untracked-files=no: clean",
+    "validation.txt written beside evidence.json"
+  ],
+  "blockers": [
+    "No runtime screenshot: no prebuilt Rust executable/wasm found in the checked target directories, compilation is forbidden in this shared-VM lane, and the oracle fusion screenshots referenced by the audit are absent. Static source evidence only."
+  ],
+  "worktree": "/Users/devin/dsh10-lane-hero-right-sidebar-geometry",
+  "binary_path": "",
+  "target_dir": ""
+}

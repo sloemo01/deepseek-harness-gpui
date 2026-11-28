@@ -1,0 +1,24 @@
+{
+  "summary": "Validated the combined candidate without reimplementing vm4 backend composition. Added and locally committed a keyless static audit harness. Result: activation-plane declarations/factories exist, but production prompt execution is not wired: six composition blockers remain. Machine-readable evidence is in composition-audit.json and lane-report.json under the assigned artifact directory.",
+  "status": "validated-blocked",
+  "branch": "vm3rem10/webui-backend-composer-surface",
+  "commit": "69868fe59220b46525fc7936c1d9486acbd7a2b0",
+  "validation": [
+    "python3 /Users/devin/dsh10-lane-webui-backend-composer-surface/rust/migration/validation/tools/webui_backend_composition_audit.py --out /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/webui-backend-composer-surface/composition-audit.json => exit 1 (expected while blockers remain); status fail, 6 failed / 3 passed / 9 total",
+    "python3 live-session-fixture-harness/tools/verify_fixture.py fixtures/bash-tool-turn.session.v4.fixture.jsonl fixtures/bash-tool-turn.expected.json --out live-session-fixture-verdict.json => exit 0; zero mismatches, but this validates only keyless fixture behavior, not production composition",
+    "git -C /Users/devin/dsh10-lane-webui-backend-composer-surface diff --check => exit 0",
+    "git status in assigned worktree => clean on branch vm3rem10/webui-backend-composer-surface at 69868fe59220b46525fc7936c1d9486acbd7a2b0",
+    "No cargo check/build/test was run, per shared-VM constraints; no rust/target or binary existed in the lane or combined checkout, so no runtime screenshot was possible"
+  ],
+  "blockers": [
+    "agent-loop shell: rust/crates/boot/app-boot/src/units/u093a/factories.rs:619-667 consumes only agents/sessions and explicitly leaves turn driving elsewhere, while factory dependency list at lines 777-785 includes llm/tools/systemPrompt/sessionProjections but does not use them for execution",
+    "session-controller production composition missing: rust/crates/boot/app-boot/src/units/u093a/inventory.rs:63 keeps @deepseek-ai/dsh-api-session-controller as a legacy admission; NativeSessionComposition exists at rust/crates/api/session-controller/src/units/u002/composition.rs:232 and with_turn_composition at rust/crates/api/session-controller/src/units/u002/live.rs:719, but no production loader factory reaches them",
+    "hybrid JS bridge cannot interoperate callable/native services: rust/crates/cordis/src/js_bridge/node_worker.rs:596-600 returns {} for known native services and line 798 sanitizeJson()s provided services, blocking oracle-style prompt command dependencies",
+    "production web launcher disconnected: rust/apps/dsh/src/main.rs:120-131 boots the profile but serves HostState::default(); rust/crates/host/webserver/src/units/u007c/server.rs:440-475 is only a route registry with external port hook; rust/crates/client/connection/src/units/u139b/service.rs:645-657 installs default client transport options, not host gateway routes",
+    "browser prompt execution absent: rust/apps/web/src/backend.rs:1386-1408 always returns session/agent-unavailable after validating a session; rust/apps/web/src/bin/dsh-web.rs:259-265 and rust/apps/dsh/src/desktop_remote.rs:82-108 both use this direct BrowserBackend composition",
+    "keyless evidence disconnected: composer_smoke.rs lines 553/941 and the passing live-session fixture validate pieces only; rust/migration/fusion/backend-parity-fixture-harness.md:35 says no native Rust adapter is registered"
+  ],
+  "worktree": "/Users/devin/dsh10-lane-webui-backend-composer-surface",
+  "binary_path": "",
+  "target_dir": ""
+}

@@ -1,0 +1,171 @@
+{
+  "fixture": "/Users/devin/dsh10-lane-webui-backend-composer-surface/rust/migration/validation/live-session-fixture-harness/fixtures/bash-tool-turn.session.v4.fixture.jsonl",
+  "expected": "/Users/devin/dsh10-lane-webui-backend-composer-surface/rust/migration/validation/live-session-fixture-harness/fixtures/bash-tool-turn.expected.json",
+  "status": "pass",
+  "mismatches": [],
+  "actual": {
+    "header": {
+      "version": 4,
+      "type": "session"
+    },
+    "eventCount": 23,
+    "monotonicEnvelopeTimes": true,
+    "contiguousSeqs": true,
+    "sessionStats": {
+      "turns": 1,
+      "steps": 2,
+      "llmMs": 2400,
+      "toolMs": 420,
+      "ttftMs": 700,
+      "ttftSteps": 2,
+      "decodeMs": 1700,
+      "decodeTokens": 115
+    },
+    "tokenUsage": {
+      "uncachedInputTokens": 3045,
+      "outputTokens": 115,
+      "cacheReadTokens": 2816,
+      "cacheWriteTokens": 0
+    },
+    "statsPills": {
+      "sessionStats": {
+        "turns": 1,
+        "steps": 2,
+        "llmMs": 2400,
+        "toolMs": 420,
+        "ttftMs": 700,
+        "ttftSteps": 2,
+        "decodeMs": 1700,
+        "decodeTokens": 115
+      },
+      "tokenUsage": {
+        "uncachedInputTokens": 3045,
+        "outputTokens": 115,
+        "cacheReadTokens": 2816,
+        "cacheWriteTokens": 0
+      },
+      "promptSideTokens": 5861,
+      "cacheHitPercent": 48.0,
+      "decodeTokensPerSecond": 68,
+      "ttftAverageMs": 350
+    },
+    "elapsed": {
+      "steps": [
+        {
+          "turn": 1,
+          "step": 1,
+          "llmMs": 1200,
+          "firstTokenTime": 1725000000475,
+          "startTime": 1725000000125,
+          "messageTime": 1725000001325
+        },
+        {
+          "turn": 1,
+          "step": 2,
+          "llmMs": 1200,
+          "firstTokenTime": 1725000002125,
+          "startTime": 1725000001775,
+          "messageTime": 1725000002975
+        }
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "wallMs": 2886
+        }
+      ]
+    },
+    "transcript": [
+      {
+        "row": "turn/start",
+        "turn": 1,
+        "step": null,
+        "time": 1725000000104
+      },
+      {
+        "row": "step/start",
+        "turn": 1,
+        "step": 1,
+        "time": 1725000000125
+      },
+      {
+        "row": "system",
+        "turn": 1,
+        "sha256": "3de4273ce1fd62ed",
+        "chars": 735
+      },
+      {
+        "row": "user",
+        "turn": null,
+        "sha256": "9056ef021ef90ed9",
+        "chars": 128
+      },
+      {
+        "row": "user",
+        "turn": null,
+        "sha256": "e887b8f0feccd91c",
+        "chars": 707
+      },
+      {
+        "row": "assistant",
+        "turn": 1,
+        "step": 1,
+        "blocks": [
+          "reasoning",
+          "tool-call"
+        ],
+        "firstTokenTime": 1725000000475,
+        "outputTokens": 90
+      },
+      {
+        "row": "tool-call",
+        "turn": 1,
+        "step": 1,
+        "name": "bash",
+        "callId": "call_00_fkbBRJsUrGKd1pWVc4Gn8233"
+      },
+      {
+        "row": "tool-result",
+        "turn": 1,
+        "step": 1,
+        "isError": false,
+        "time": 1725000001750
+      },
+      {
+        "row": "step/end",
+        "turn": 1,
+        "step": 1,
+        "time": 1725000001755
+      },
+      {
+        "row": "step/start",
+        "turn": 1,
+        "step": 2,
+        "time": 1725000001775
+      },
+      {
+        "row": "assistant",
+        "turn": 1,
+        "step": 2,
+        "blocks": [
+          "reasoning",
+          "text"
+        ],
+        "firstTokenTime": 1725000002125,
+        "outputTokens": 25
+      },
+      {
+        "row": "step/end",
+        "turn": 1,
+        "step": 2,
+        "time": 1725000002980
+      },
+      {
+        "row": "turn/end",
+        "turn": 1,
+        "step": null,
+        "time": 1725000002990
+      }
+    ]
+  }
+}

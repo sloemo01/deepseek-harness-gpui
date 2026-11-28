@@ -1,0 +1,618 @@
+{
+  "baseCommit": "ec4c41cec3c216f305a01b6bafa9fa550d21ff8d",
+  "binaryPath": null,
+  "branch": "vm3rem10/webui-backend-composer-surface",
+  "change": {
+    "commit": "69868fe59220b46525fc7936c1d9486acbd7a2b0",
+    "committed": true,
+    "files": [
+      "rust/migration/validation/tools/webui_backend_composition_audit.py"
+    ],
+    "summary": "Added a keyless, cargo-independent static composition audit harness. No vm4-owned backend composition was reimplemented."
+  },
+  "commands": [
+    {
+      "artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/webui-backend-composer-surface/composition-audit.json",
+      "command": "python3 /Users/devin/dsh10-lane-webui-backend-composer-surface/rust/migration/validation/tools/webui_backend_composition_audit.py --out /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/webui-backend-composer-surface/composition-audit.json",
+      "exitCode": 1,
+      "expected": "fail while blockers remain",
+      "stdout": "{\"blockers\": [\"agent-loop consumes llm/tools/systemPrompt/sessionProjections for execution\", \"session-controller has a native production factory\", \"legacy JS plugins interoperate with native service objects\", \"production web launcher binds profile webServer/connection routes\", \"browser backend executes prompts end to end\", \"keyless prompt-execution evidence is connected to production composition\"], \"failed\": 6, \"status\": \"fail\"}"
+    },
+    {
+      "artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/webui-backend-composer-surface/live-session-fixture-verdict.json",
+      "command": "python3 /Users/devin/dsh10-lane-webui-backend-composer-surface/rust/migration/validation/live-session-fixture-harness/tools/verify_fixture.py /Users/devin/dsh10-lane-webui-backend-composer-surface/rust/migration/validation/live-session-fixture-harness/fixtures/bash-tool-turn.session.v4.fixture.jsonl /Users/devin/dsh10-lane-webui-backend-composer-surface/rust/migration/validation/live-session-fixture-harness/fixtures/bash-tool-turn.expected.json --out /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/webui-backend-composer-surface/live-session-fixture-verdict.json",
+      "exitCode": 0,
+      "scope": "existing keyless transcript/session-stats fixture evidence only; it does not exercise production backend composition",
+      "stdout": "{\"status\": \"pass\", \"mismatches\": 0, \"sessionStats\": {\"turns\": 1, \"steps\": 2, \"llmMs\": 2400, \"toolMs\": 420, \"ttftMs\": 700, \"ttftSteps\": 2, \"decodeMs\": 1700, \"decodeTokens\": 115}, \"statsPills\": {\"cacheHitPercent\": 48.0, \"decodeTokensPerSecond\": 68, \"ttftAverageMs\": 350}}"
+    },
+    {
+      "command": "git -C /Users/devin/dsh10-lane-webui-backend-composer-surface diff --check",
+      "exitCode": 0,
+      "stdout": ""
+    },
+    {
+      "command": "ls -d /Users/devin/dsh-combined-validation/rust/target /Users/devin/dsh10-lane-webui-backend-composer-surface/rust/target",
+      "exitCode": 2,
+      "scope": "screenshot/runtime-blocking evidence; no existing binary or target dir was available and broad cargo compilation was forbidden",
+      "stdout": "ls: /Users/devin/dsh-combined-validation/rust/target: No such file or directory\nls: /Users/devin/dsh10-lane-webui-backend-composer-surface/rust/target: No such file or directory"
+    }
+  ],
+  "lane": "webui-backend-composer-surface",
+  "laneCommit": "69868fe59220b46525fc7936c1d9486acbd7a2b0",
+  "oracle": {
+    "branch": "master",
+    "checkout": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "remainingBlockers": [
+    {
+      "evidence": [
+        {
+          "line": 619,
+          "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "Native agent-factory service shell ... turn driving remains owned by the agent-loop runtime lane"
+        },
+        {
+          "lines": [
+            652,
+            667
+          ],
+          "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "apply reads only agents and sessions, then provides agentLoop"
+        },
+        {
+          "lines": [
+            777,
+            785
+          ],
+          "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "text": "factory declares llm/tools/systemPrompt/sessionProjections as activation dependencies, but apply never consumes them"
+        }
+      ],
+      "id": "agent-loop-shell-no-turn-driver",
+      "summary": "Native agent-loop is only a service shell for configured-agent materialization; it does not consume llm/tools/systemPrompt/sessionProjections or construct a turn driver."
+    },
+    {
+      "evidence": [
+        {
+          "line": 63,
+          "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+          "text": "@deepseek-ai/dsh-api-session-controller is an explicit legacy compatibility admission"
+        },
+        {
+          "line": 232,
+          "path": "rust/crates/api/session-controller/src/units/u002/composition.rs",
+          "text": "NativeSessionComposition exists but is not registered into the loader production factory registry"
+        },
+        {
+          "line": 719,
+          "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+          "text": "with_turn_composition attaches production turn execution, but production loader never reaches it"
+        }
+      ],
+      "id": "session-controller-not-native-production-factory",
+      "summary": "The production profile session-controller row is still an explicit legacy admission; no native factory registration exists even though composer/host machinery exists in the Rust crate."
+    },
+    {
+      "evidence": [
+        {
+          "lines": [
+            596,
+            600
+          ],
+          "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+          "text": "if serviceNames.has(name) return {}"
+        },
+        {
+          "line": 798,
+          "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+          "text": "providedServices[key] = sanitizeJson(value)"
+        }
+      ],
+      "id": "hybrid-js-bridge-not-service-interoperable",
+      "oracleContrast": {
+        "lines": [
+          323,
+          384
+        ],
+        "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/commands.ts",
+        "text": "oracle prompt path calls resolveAgent, attachments, llm model info, ctx.agents identity, and agent.followup/steer methods"
+      },
+      "summary": "Legacy JS plugins cannot call native service objects: presence-only native services become empty objects in the JS context, while JS-provided callable services are sanitizeJson-ed before crossing back to Rust."
+    },
+    {
+      "evidence": [
+        {
+          "lines": [
+            120,
+            131
+          ],
+          "path": "rust/apps/dsh/src/main.rs",
+          "text": "reads webStartup then creates HostState::default and serve_until"
+        },
+        {
+          "lines": [
+            440,
+            475
+          ],
+          "path": "rust/crates/host/webserver/src/units/u007c/server.rs",
+          "text": "WebServer is a route/authorization registry with an external listened-port hook, not the socket owner"
+        },
+        {
+          "lines": [
+            642,
+            657
+          ],
+          "path": "rust/crates/client/connection/src/units/u139b/service.rs",
+          "text": "apply uses ConnectionInstallOptions::default"
+        }
+      ],
+      "id": "profile-web-launcher-disconnected-from-webserver-routes",
+      "oracleContrast": {
+        "lines": [
+          245,
+          250
+        ],
+        "path": "/Users/devin/repos/deepseek-harness/packages/bundle/web-app/cordis.patch.yml",
+        "text": "oracle connection owns both ends of web transport and binds the gateway under /api"
+      },
+      "summary": "The dsh web profile launcher boots the profile but serves an empty default HostState/RpcRouter; it never consumes the webServer route registry or BrowserBackend. Native connection apply installs default client transport options and does not bind host gateway routes."
+    },
+    {
+      "evidence": [
+        {
+          "lines": [
+            1386,
+            1408
+          ],
+          "path": "rust/apps/web/src/backend.rs",
+          "text": "explicit no production agent-loop/model adapter error"
+        },
+        {
+          "lines": [
+            259,
+            265
+          ],
+          "path": "rust/apps/web/src/bin/dsh-web.rs",
+          "text": "standalone web launcher composes BrowserBackend directly"
+        },
+        {
+          "lines": [
+            82,
+            108
+          ],
+          "path": "rust/apps/dsh/src/desktop_remote.rs",
+          "text": "desktop remote composes BrowserBackend and registers session/prompt"
+        }
+      ],
+      "id": "browser-backend-prompt-always-unavailable",
+      "oracleContrast": {
+        "lines": [
+          441,
+          465
+        ],
+        "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/index.ts",
+        "text": "oracle remote prompt validates source then delegates to commands.prompt"
+      },
+      "summary": "Both production direct-composition browser paths use BrowserBackend, whose session/prompt endpoint always returns session/agent-unavailable for valid text and never appends input or activates an agent."
+    },
+    {
+      "evidence": [
+        {
+          "lines": [
+            553,
+            627,
+            941,
+            1019
+          ],
+          "path": "rust/crates/api/session-controller/tests/composer_smoke.rs"
+        },
+        {
+          "line": 35,
+          "path": "rust/migration/fusion/backend-parity-fixture-harness.md",
+          "text": "No native Rust adapter is registered in this crate"
+        },
+        {
+          "line": null,
+          "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/webui-backend-composer-surface/live-session-fixture-verdict.json",
+          "text": "fixture verifier pass artifact"
+        }
+      ],
+      "id": "keyless-composer-evidence-not-production-path",
+      "summary": "Keyless composer tests and the passing live-session fixture validate pieces, but no production loader/session-controller/browser path reaches them; the backend parity harness still states no native adapter is registered."
+    }
+  ],
+  "residualValidationGaps": [
+    "No cargo check/build/test was run, per shared-VM constraint; there is no rust/target directory or binary in either the combined validation checkout or this lane worktree.",
+    "No screenshot was possible or relevant for this backend-composition lane: no runtime binary exists, the profile web launcher is statically disconnected from route composition, and the direct browser backend prompt endpoint is statically hard-failed.",
+    "Runtime behavior of the legacy Node bridge against a fully built TypeScript installation remains unvalidated here; even if modules resolve, the static service-object sanitization/empty-object boundary blocks the oracle prompt path.",
+    "Static source evidence does not establish activation ordering success for a full web profile; it establishes only that declarations/factories exist and that behaviorally required links are absent."
+  ],
+  "screenshot": {
+    "blockingEvidence": "No Rust target/binary exists; cargo compilation was forbidden. Static blockers make a screenshot uninformative: rust/apps/dsh/src/main.rs:129 serves HostState::default() and rust/apps/web/src/backend.rs:1405-1408 hard-fails prompt execution.",
+    "captured": false
+  },
+  "staticAudit": {
+    "blockers": [
+      "agent-loop consumes llm/tools/systemPrompt/sessionProjections for execution",
+      "session-controller has a native production factory",
+      "legacy JS plugins interoperate with native service objects",
+      "production web launcher binds profile webServer/connection routes",
+      "browser backend executes prompts end to end",
+      "keyless prompt-execution evidence is connected to production composition"
+    ],
+    "checks": [
+      {
+        "evidence": [
+          {
+            "detail": "session",
+            "line": 40,
+            "path": "rust/crates/bundle/base/oracle/cordis.patch.yml"
+          },
+          {
+            "detail": "agent",
+            "line": 82,
+            "path": "rust/crates/bundle/base/oracle/cordis.patch.yml"
+          },
+          {
+            "detail": "session-projection",
+            "line": 173,
+            "path": "rust/crates/bundle/base/oracle/cordis.patch.yml"
+          },
+          {
+            "detail": "tools",
+            "line": 527,
+            "path": "rust/crates/bundle/base/oracle/cordis.patch.yml"
+          },
+          {
+            "detail": "system-prompt",
+            "line": 539,
+            "path": "rust/crates/bundle/base/oracle/cordis.patch.yml"
+          },
+          {
+            "detail": "agent-loop",
+            "line": 546,
+            "path": "rust/crates/bundle/base/oracle/cordis.patch.yml"
+          },
+          {
+            "detail": "webserver",
+            "line": 194,
+            "path": "rust/crates/bundle/web-app/oracle/cordis.patch.yml"
+          }
+        ],
+        "impact": "The composed web profile declares the required rows; declaration alone is not activation or behavioral wiring.",
+        "name": "oracle rows declare core and webserver composition",
+        "status": "pass"
+      },
+      {
+        "evidence": [
+          {
+            "detail": "@deepseek-ai/dsh-session",
+            "line": 755,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          },
+          {
+            "detail": "@deepseek-ai/dsh-session-projection",
+            "line": 757,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          },
+          {
+            "detail": "@deepseek-ai/dsh-agent",
+            "line": 761,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          },
+          {
+            "detail": "@deepseek-ai/dsh-system-prompt",
+            "line": 765,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          },
+          {
+            "detail": "@deepseek-ai/dsh-tools",
+            "line": 769,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          },
+          {
+            "detail": "@deepseek-ai/dsh-agent-loop",
+            "line": 777,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          },
+          {
+            "detail": "@deepseek-ai/dsh-host-webserver",
+            "line": 812,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          },
+          {
+            "detail": "production boot registers builtin factories",
+            "line": 497,
+            "path": "rust/apps/dsh/src/runtime_boot.rs"
+          }
+        ],
+        "impact": "Factory registration exists for the central service rows, but this proves only activation-plane availability.",
+        "name": "native factories registered for core service keys",
+        "status": "pass"
+      },
+      {
+        "evidence": [
+          {
+            "detail": "loader service type",
+            "line": 149,
+            "path": "rust/crates/vendor/loader/src/units/u101b/activation.rs"
+          },
+          {
+            "detail": "loader service publication",
+            "line": 199,
+            "path": "rust/crates/vendor/loader/src/units/u101b/activation.rs"
+          }
+        ],
+        "impact": "The activation inventory surface exists independent of whether product rows interoperate.",
+        "name": "loader service is published during activation",
+        "status": "pass"
+      },
+      {
+        "evidence": [
+          {
+            "detail": "NativeAgentLoopService is documented as a shell; turn driving remains elsewhere",
+            "line": 620,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          },
+          {
+            "detail": "apply consumes only: agents, sessions",
+            "line": 647,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          }
+        ],
+        "impact": "Activation ordering requires llm/tools/systemPrompt/sessionProjections, but AgentLoopPlugin reads only agents and sessions. No production turn executor is constructed here.",
+        "name": "agent-loop consumes llm/tools/systemPrompt/sessionProjections for execution",
+        "status": "fail"
+      },
+      {
+        "evidence": [
+          {
+            "detail": "session-controller remains an explicit legacy compatibility admission",
+            "line": 63,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs"
+          },
+          {
+            "detail": "native factory registration absent",
+            "line": null,
+            "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+          }
+        ],
+        "impact": "The crate contains composer/host machinery, but the production loader has no native session-controller factory. The profile row resolves through the JS compatibility boundary instead.",
+        "name": "session-controller has a native production factory",
+        "status": "fail"
+      },
+      {
+        "evidence": [
+          {
+            "detail": "presence-only native services are exposed to JS as empty objects",
+            "line": 598,
+            "path": "rust/crates/cordis/src/js_bridge/node_worker.rs"
+          },
+          {
+            "detail": "JS-provided services cross back into Rust only after sanitizeJson drops callable behavior",
+            "line": 798,
+            "path": "rust/crates/cordis/src/js_bridge/node_worker.rs"
+          }
+        ],
+        "impact": "A legacy session-controller cannot call methods on native agents/sessions/tools services, and callable JS service implementations do not cross back into Rust intact.",
+        "name": "legacy JS plugins interoperate with native service objects",
+        "status": "fail"
+      },
+      {
+        "evidence": [
+          {
+            "detail": "profile web launcher creates an empty default HostState/RpcRouter",
+            "line": 129,
+            "path": "rust/apps/dsh/src/main.rs"
+          },
+          {
+            "detail": "no webServer lookup in profile web launcher",
+            "line": null,
+            "path": "rust/apps/dsh/src/main.rs"
+          },
+          {
+            "detail": "native connection apply installs default client transport options rather than host route bindings",
+            "line": 653,
+            "path": "rust/crates/client/connection/src/units/u139b/service.rs"
+          }
+        ],
+        "impact": "The profile can activate a webServer route-registry service, but the actual HTTP launcher does not consume that registry; connection apply likewise does not bind gateway routes. The externally served API is disconnected from profile composition.",
+        "name": "production web launcher binds profile webServer/connection routes",
+        "status": "fail"
+      },
+      {
+        "evidence": [
+          {
+            "detail": "session/prompt always returns session/agent-unavailable after validating text",
+            "line": 1407,
+            "path": "rust/apps/web/src/backend.rs"
+          },
+          {
+            "detail": "standalone browser host composes BrowserBackend directly",
+            "line": 259,
+            "path": "rust/apps/web/src/bin/dsh-web.rs"
+          },
+          {
+            "detail": "desktop remote composes BrowserBackend directly",
+            "line": 86,
+            "path": "rust/apps/dsh/src/desktop_remote.rs"
+          }
+        ],
+        "impact": "Both production direct-composition paths use BrowserBackend, whose prompt endpoint explicitly fails before appending user input or activating an Agent.",
+        "name": "browser backend executes prompts end to end",
+        "status": "fail"
+      },
+      {
+        "evidence": [
+          {
+            "detail": "keyless composer fixture test exists in source",
+            "line": 553,
+            "path": "rust/crates/api/session-controller/tests/composer_smoke.rs"
+          },
+          {
+            "detail": "keyless resume composer fixture test exists in source",
+            "line": 941,
+            "path": "rust/crates/api/session-controller/tests/composer_smoke.rs"
+          },
+          {
+            "detail": "backend parity harness explicitly has no native adapter registered",
+            "line": 35,
+            "path": "rust/migration/fusion/backend-parity-fixture-harness.md"
+          },
+          {
+            "detail": "AgentTurnComposer implementation exists",
+            "line": 1144,
+            "path": "rust/crates/api/session-controller/src/units/u002/composer.rs"
+          }
+        ],
+        "impact": "Keyless composer tests exist, and backend fixture coverage exists, but neither is reached through production loader/session-controller/browser composition. They do not validate the shipped path.",
+        "name": "keyless prompt-execution evidence is connected to production composition",
+        "status": "fail"
+      }
+    ],
+    "harness": "webui_backend_composition_audit.py",
+    "rustRoot": "/Users/devin/dsh10-lane-webui-backend-composer-surface/rust",
+    "status": "fail",
+    "summary": {
+      "failed": 6,
+      "passed": 3,
+      "total": 9
+    }
+  },
+  "status": "validated-blocked",
+  "targetDir": null,
+  "validatedCompositionFacts": [
+    {
+      "fact": "Oracle profile rows declare session, agent, session-projection, tools, system-prompt, agent-loop, and webserver.",
+      "oracleEvidence": [
+        {
+          "lines": [
+            40,
+            82,
+            173,
+            527,
+            539,
+            546
+          ],
+          "path": "/Users/devin/repos/deepseek-harness/packages/bundle/base/cordis.patch.yml"
+        },
+        {
+          "lines": [
+            194,
+            211,
+            242,
+            249
+          ],
+          "path": "/Users/devin/repos/deepseek-harness/packages/bundle/web-app/cordis.patch.yml"
+        }
+      ],
+      "rustEvidence": [
+        {
+          "lines": [
+            40,
+            82,
+            173,
+            527,
+            539,
+            546
+          ],
+          "path": "rust/crates/bundle/base/oracle/cordis.patch.yml"
+        },
+        {
+          "lines": [
+            194,
+            211,
+            242,
+            249
+          ],
+          "path": "rust/crates/bundle/web-app/oracle/cordis.patch.yml"
+        }
+      ]
+    },
+    {
+      "fact": "Native factories exist for sessions, agents, systemPrompt, tools, sessionProjections, agent-loop, webServer, webApp, clientModules, and connection, and production boot registers builtin factories.",
+      "limitation": "This is activation-plane wiring only; it does not prove behavioral use.",
+      "rustEvidence": [
+        {
+          "lines": [
+            754,
+            825
+          ],
+          "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs"
+        },
+        {
+          "lines": [
+            496,
+            508
+          ],
+          "path": "rust/apps/dsh/src/runtime_boot.rs"
+        }
+      ]
+    },
+    {
+      "fact": "The loader publishes a loader inventory service.",
+      "rustEvidence": [
+        {
+          "lines": [
+            149,
+            199
+          ],
+          "path": "rust/crates/vendor/loader/src/units/u101b/activation.rs"
+        }
+      ]
+    },
+    {
+      "fact": "BrowserBackend does wire durable session/projections reads into direct dispatcher endpoints.",
+      "rustEvidence": [
+        {
+          "lines": [
+            587,
+            590,
+            852,
+            864,
+            1654,
+            1676
+          ],
+          "path": "rust/apps/web/src/backend.rs"
+        },
+        {
+          "lines": [
+            1997,
+            2124
+          ],
+          "note": "unit tests exist in source but were not cargo-run in this lane",
+          "path": "rust/apps/web/src/backend.rs"
+        }
+      ]
+    },
+    {
+      "execution": "live-session fixture verifier passed with zero mismatches",
+      "fact": "Keyless fixture/unit evidence exists for pieces of the composer/session surface.",
+      "rustEvidence": [
+        {
+          "lines": [
+            553,
+            627,
+            941,
+            1019
+          ],
+          "path": "rust/crates/api/session-controller/tests/composer_smoke.rs"
+        },
+        {
+          "lines": [
+            53,
+            138,
+            162
+          ],
+          "path": "rust/migration/validation/live-session-fixture-harness/tools/verify_fixture.py"
+        },
+        {
+          "lines": null,
+          "path": "rust/migration/validation/live-session-fixture-harness/fixtures/bash-tool-turn.expected.json"
+        }
+      ]
+    }
+  ],
+  "worktree": "/Users/devin/dsh10-lane-webui-backend-composer-surface"
+}

@@ -1,0 +1,5 @@
+json parse: pass
+central..candidate hero diff: zero bytes
+line probe: .hs-folder 3076; .hs-chevron 3091; .ap-seatIcon 5171; .ap-chevron 5241; browser_app af-rightbarCol 1444; browser_app blank header 1422; gpui workspace child 11898; gpui preset sibling 11905
+git status --short --untracked-files=no: clean
+compilation/runtime: not run; no existing executable and compilation forbidden in this lane
