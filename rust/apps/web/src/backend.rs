@@ -70,7 +70,7 @@ use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
-use dsh_core_session::units::u023a::SessionEventInput;
+use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
 use dsh_host_directory_picker_auto::units::u005b::{
@@ -83,6 +83,12 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_interaction_permission_presets::units::u006b::{
+    ApprovalPolicy, LiveSessions, PERMISSIONS_PROJECTION_KEY, PERMISSIONS_STATE_VERSION,
+    PermissionPresetService, PermissionPresetSetRequest, PermissionPresetsConfig,
+    PermissionProjectionState, PermissionSession, PresetSpec, PresetTable, SandboxMode,
+    SessionEventView, apply_permission_event,
+};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
@@ -91,7 +97,9 @@ use dsh_session_session_persistence::{
 use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
 use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
-use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
+use dsh_session_session_projection::units::u038a::{
+    ProjectionDefinition, ProjectionEvent, ProjectionSession, ProjectionWire,
+};
 use dsh_util_native_command::units::u082c::NativeCommandSignal;
 use dsh_workspace_workspace::units::u036b::{
     ArchiveSessionOptions, MemorySessionCatalog, SessionCatalog,
@@ -1283,6 +1291,20 @@ impl SettingsBackend {
         Ok(json!({"writable": true, "hasDocument": true, "namespaces": namespaces}))
     }
 
+    /// Current volatile `permission.defaultPreset` user setting. `null` and
+    /// absence both mean the schema/config fallback, matching the oracle's
+    /// nullish volatile read.
+    fn permission_default_preset(&self) -> Option<String> {
+        self.state
+            .lock()
+            .expect("settings state poisoned")
+            .get("permission")
+            .and_then(|row| row.get("value"))
+            .and_then(|value| value.get("defaultPreset"))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    }
+
     async fn persist(&self) -> Result<(), RemoteFailure> {
         let text =
             serde_json::to_string_pretty(&*self.state.lock().expect("settings state poisoned"))
@@ -1500,6 +1522,168 @@ impl SettingsBackend {
         })
         .await
     }
+}
+
+/// Shipped permission table from `packages/bundle/base/cordis.patch.yml`.
+/// Declaration order and the absence of configured labels/descriptions are
+/// both wire-visible in the process catalog.
+fn shipped_permission_preset_table() -> PresetTable {
+    PresetTable::new(vec![
+        (
+            "read-only".to_owned(),
+            PresetSpec {
+                sandbox: SandboxMode::ReadOnly,
+                approval: ApprovalPolicy::Ask,
+                name: None,
+                description: None,
+            },
+        ),
+        (
+            "workspace-write".to_owned(),
+            PresetSpec {
+                sandbox: SandboxMode::WorkspaceWrite,
+                approval: ApprovalPolicy::Ask,
+                name: None,
+                description: None,
+            },
+        ),
+        (
+            "danger-full-access".to_owned(),
+            PresetSpec {
+                sandbox: SandboxMode::DangerFullAccess,
+                approval: ApprovalPolicy::Never,
+                name: None,
+                description: None,
+            },
+        ),
+    ])
+}
+
+/// Deployment permission mode exactly as the shipped base composition reads
+/// it: `DSH_PERMISSION_MODE`, falling back to `workspace-write`.
+fn composed_permission_mode() -> Result<(SandboxMode, ApprovalPolicy), String> {
+    let mode = std::env::var("DSH_PERMISSION_MODE")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "workspace-write".to_owned());
+    match mode.as_str() {
+        "read-only" => Ok((SandboxMode::ReadOnly, ApprovalPolicy::Ask)),
+        "workspace-write" => Ok((SandboxMode::WorkspaceWrite, ApprovalPolicy::Ask)),
+        "danger-full-access" => Ok((SandboxMode::DangerFullAccess, ApprovalPolicy::Never)),
+        _ => Err(format!(
+            "DSH_PERMISSION_MODE must be read-only, workspace-write, or danger-full-access; got \"{mode}\""
+        )),
+    }
+}
+
+/// Real live-Session adapter of the permission crate's narrow seam. Cloning
+/// the `LiveSession` keeps the exact materialized object alive for one Remote
+/// call, as the TypeScript object reference does.
+struct BackendPermissionSession {
+    session: LiveSession,
+}
+
+impl PermissionSession for BackendPermissionSession {
+    fn id(&self) -> CoreSessionId {
+        self.session.id()
+    }
+
+    fn append(&self, kind: &str, data: Value) {
+        self.session
+            .append(SessionEventInput {
+                kind: kind.to_owned(),
+                data,
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .expect("permission knob event validated by its typed writer");
+    }
+
+    fn events(&self) -> Vec<SessionEventView> {
+        self.session
+            .events()
+            .iter()
+            .map(|event| SessionEventView {
+                kind: event.kind.clone(),
+                data: event.data.clone(),
+            })
+            .collect()
+    }
+}
+
+struct BackendLiveSessions {
+    runtime: SessionPersistenceRuntime,
+}
+
+impl LiveSessions for BackendLiveSessions {
+    fn get(&self, id: &CoreSessionId) -> Option<Arc<dyn PermissionSession>> {
+        self.runtime.materialized_session(id).map(|session| {
+            Arc::new(BackendPermissionSession { session }) as Arc<dyn PermissionSession>
+        })
+    }
+}
+
+fn compose_permission_presets(
+    settings: &SettingsBackend,
+    runtime: SessionPersistenceRuntime,
+) -> Result<Arc<PermissionPresetService>, String> {
+    let (sandbox, approval) = composed_permission_mode()?;
+    let permission_settings = settings.clone();
+    let config = PermissionPresetsConfig {
+        presets: Some(shipped_permission_preset_table()),
+        default_preset: Arc::new(move || permission_settings.permission_default_preset()),
+    };
+    let service = PermissionPresetService::new(
+        config,
+        Some(sandbox),
+        Some(approval),
+        Arc::new(BackendLiveSessions { runtime }),
+    )
+    .map_err(|error| error.0)?;
+    // Startup owns no materialized sessions; later materialization invokes the
+    // same pinning path explicitly at the commit point.
+    service.activate(&[]).map_err(|error| error.0)?;
+    Ok(Arc::new(service))
+}
+
+/// Register the oracle's `permissions` projection closure. The wire derivation
+/// must close over this composition's defaults, so it cannot be a static member
+/// of the shared ready-unit table.
+fn register_permission_projection(
+    projections: &SessionProjectionRuntime,
+    service: Arc<PermissionPresetService>,
+) -> Result<(), String> {
+    projections
+        .register(ProjectionDefinition {
+            key: PERMISSIONS_PROJECTION_KEY.to_owned(),
+            init: Box::new(|_header, _inherited| {
+                serde_json::to_value(PermissionProjectionState::init()).unwrap_or(Value::Null)
+            }),
+            apply: Box::new(|state, event| {
+                let state = serde_json::from_value::<PermissionProjectionState>(state.clone())
+                    .unwrap_or_else(|_| PermissionProjectionState::init());
+                serde_json::to_value(apply_permission_event(&state, &event.kind, &event.data))
+                    .unwrap_or(Value::Null)
+            }),
+            wire: Some(ProjectionWire {
+                view: Box::new(move |state| {
+                    let state = serde_json::from_value::<PermissionProjectionState>(state.clone())
+                        .unwrap_or_else(|_| PermissionProjectionState::init());
+                    json!({"currentValue": service.derive(&state.knobs())})
+                }),
+                summary: true,
+            }),
+            state_version: u64::from(PERMISSIONS_STATE_VERSION),
+        })
+        .map(|_registration| ())
+}
+
+fn permission_remote_failure(
+    error: dsh_interaction_permission_presets::units::u006b::RemoteError,
+) -> RemoteFailure {
+    RemoteFailure::with_details(error.code, error.message, error.details)
 }
 
 struct CredentialsBackend {
@@ -1789,6 +1973,7 @@ pub struct BrowserBackend {
     account: AccountBackend,
     settings: SettingsBackend,
     credentials: CredentialsBackend,
+    permission_presets: Arc<PermissionPresetService>,
     home: String,
     cwd: String,
 }
@@ -1961,6 +2146,9 @@ impl BrowserBackend {
         let settings = SettingsBackend::open(state_root).await?;
         let credentials = CredentialsBackend::open(state_root).await?;
         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+        let permission_presets = compose_permission_presets(&settings, runtime.clone())?;
+        register_permission_projection(&projections, permission_presets.clone())
+            .map_err(|error| format!("permission projection registration failed: {error}"))?;
         let terminals = TerminalController::new(
             LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
             TerminalControllerConfig::default(),
@@ -2038,6 +2226,7 @@ impl BrowserBackend {
             account,
             settings,
             credentials,
+            permission_presets,
             home,
             cwd,
         });
@@ -2236,6 +2425,36 @@ impl BrowserBackend {
         self.catalog.add_live(workspace_header(header));
     }
 
+    /// Oracle `agent/created` permission pinning for one materialized Session.
+    /// The service's fold makes repeat calls exact no-ops when all three knob
+    /// facts are already present.
+    fn pin_initial_permission(&self, session: &LiveSession) -> Result<(), RemoteFailure> {
+        let adapter = BackendPermissionSession {
+            session: session.clone(),
+        };
+        self.permission_presets
+            .pin_initial_permission(&adapter)
+            .map_err(|error| failure("session/create-failed", error.0))
+    }
+
+    async fn permission_preset_set(
+        &self,
+        request: PermissionPresetSetRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let session_id = request.session_id.clone();
+        let selection = self
+            .permission_presets
+            .set_preset(&request)
+            .map_err(permission_remote_failure)?;
+        if let Some(session) = self.runtime.materialized_session(&session_id) {
+            self.runtime
+                .flush_session(&session)
+                .await
+                .map_err(|error| failure("session/write-failed", error.to_string()))?;
+        }
+        encode(selection)
+    }
+
     async fn read_session(
         &self,
         session_id: &str,
@@ -2269,6 +2488,7 @@ impl BrowserBackend {
                 .await
                 .map_err(|error| failure("session/unavailable", error.to_string()))?,
         };
+        self.pin_initial_permission(&session)?;
         self.forward_live_session_events(session_id);
         let inputs = events
             .iter()
@@ -3119,6 +3339,11 @@ impl BrowserBackend {
         let id = CoreSessionId::from(named);
         let (header, events, materialized) =
             if let Some(session) = self.runtime.materialized_session(&id) {
+                self.pin_initial_permission(&session)?;
+                self.runtime
+                    .flush_session(&session)
+                    .await
+                    .map_err(|error| failure("session/create-failed", error.to_string()))?;
                 (session.header(), session.events(), true)
             } else {
                 match self.runtime.inspect_session(&id).await {
@@ -3177,6 +3402,11 @@ impl BrowserBackend {
                     {
                         return Ok(SessionCreateResolution::Create(minted_session_id()));
                     }
+                    self.pin_initial_permission(&session)?;
+                    self.runtime
+                        .flush_session(&session)
+                        .await
+                        .map_err(|error| failure("session/create-failed", error.to_string()))?;
                 }
                 Err(SessionPersistenceRuntimeError::AlreadyOwned(_)) => {
                     let Some(session) = self.runtime.materialized_session(&id) else {
@@ -3189,6 +3419,11 @@ impl BrowserBackend {
                     {
                         return Ok(SessionCreateResolution::Create(minted_session_id()));
                     }
+                    self.pin_initial_permission(&session)?;
+                    self.runtime
+                        .flush_session(&session)
+                        .await
+                        .map_err(|error| failure("session/create-failed", error.to_string()))?;
                 }
                 Err(error) => {
                     return Err(failure("session/create-failed", error.to_string()));
@@ -3310,6 +3545,7 @@ impl BrowserBackend {
                 .create_session(header.clone())
                 .await
                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
+            self.pin_initial_permission(&session)?;
             self.runtime
                 .flush_session(&session)
                 .await
@@ -4281,6 +4517,36 @@ pub fn compose_dispatcher_with_backend_and_llm(
         },
     );
 
+    register_unary(&mut dispatcher, "permissionPresets", "catalog", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                backend
+                    .permission_presets
+                    .catalog()
+                    .map_err(|error| bad_request(error.0))
+                    .and_then(encode)
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "permissionPresets",
+        "set",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "permissionPresets/set request")?;
+                    backend.permission_preset_set(request).await
+                })
+            })
+        },
+    );
+
     register_unary(&mut dispatcher, "credentials", "describe", vec!["refs"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -4715,18 +4981,219 @@ mod tests {
         (backend, session_id, root)
     }
 
-    fn remote_request(
+    fn namespaced_remote_request(
+        namespace: &str,
         method: &str,
         args: Value,
     ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
         dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
-            namespace: "terminal".into(),
+            namespace: namespace.into(),
             method: method.into(),
             args: args.as_object().expect("object args").clone(),
             uplink_window: None,
             peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
             signal: None,
         }
+    }
+
+    fn remote_request(
+        method: &str,
+        args: Value,
+    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+        namespaced_remote_request("terminal", method, args)
+    }
+
+    #[tokio::test]
+    async fn permission_catalog_matches_shipped_oracle_and_tracks_settings_writes() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let invoke = |method: &str, args: Value| {
+            namespaced_remote_request("permissionPresets", method, args)
+        };
+
+        let catalog = dispatcher
+            .invoke(invoke("catalog", json!({})))
+            .await
+            .expect("permissionPresets/catalog dispatches");
+        let expected_options = json!([
+            {"value": "read-only", "name": "read-only"},
+            {"value": "workspace-write", "name": "workspace-write"},
+            {"value": "danger-full-access", "name": "danger-full-access"},
+        ]);
+        assert_eq!(catalog["options"], expected_options);
+        assert_eq!(catalog["defaultOptions"], expected_options);
+        assert_eq!(catalog["defaultPreset"], json!("workspace-write"));
+
+        let settings =
+            |method: &str, args: Value| namespaced_remote_request("settings", method, args);
+        let described = dispatcher
+            .invoke(settings("describe", json!({})))
+            .await
+            .expect("settings/describe still dispatches");
+        let permission = described["namespaces"]
+            .as_array()
+            .expect("namespaces")
+            .iter()
+            .find(|row| row["ns"] == json!("permission"))
+            .expect("permission namespace");
+        assert_eq!(permission["revision"], json!(0));
+
+        let updated = dispatcher
+            .invoke(settings(
+                "update",
+                json!({"ns": "permission", "patch": {"defaultPreset": "read-only"}, "expectedRevision": 0}),
+            ))
+            .await
+            .expect("settings/update still dispatches");
+        assert_eq!(updated["value"]["defaultPreset"], json!("read-only"));
+        assert_eq!(updated["revision"], json!(1));
+        let replaced = dispatcher
+            .invoke(settings(
+                "replace",
+                json!({"ns": "permission", "section": {"defaultPreset": "workspace-write"}, "expectedRevision": 1}),
+            ))
+            .await
+            .expect("settings/replace still dispatches");
+        assert_eq!(replaced["value"]["defaultPreset"], json!("workspace-write"));
+        assert_eq!(replaced["revision"], json!(2));
+        let mutated = dispatcher
+            .invoke(settings(
+                "mutate",
+                json!({"ns": "permission", "ops": [{"op": "set", "path": ["defaultPreset"], "value": "danger-full-access"}], "expectedRevision": 2}),
+            ))
+            .await
+            .expect("settings/mutate still dispatches");
+        assert_eq!(
+            mutated["value"]["defaultPreset"],
+            json!("danger-full-access")
+        );
+        assert_eq!(mutated["revision"], json!(3));
+
+        let catalog = dispatcher
+            .invoke(invoke("catalog", json!({})))
+            .await
+            .expect("catalog re-read after settings mutation");
+        assert_eq!(catalog["defaultPreset"], json!("danger-full-access"));
+
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(std::env::temp_dir().display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create after changing the default preset");
+        let created_id = created["sessionId"].as_str().expect("created id");
+        let (_header, events) = backend.read_session(created_id).await.expect("created log");
+        assert_eq!(
+            events
+                .iter()
+                .map(|event| (event.kind.as_str(), event.data.clone()))
+                .collect::<Vec<_>>(),
+            vec![
+                ("permission/preset", json!({"preset": "danger-full-access"})),
+                ("sandbox/mode", json!({"mode": "danger-full-access"})),
+                ("approval/policy", json!({"policy": "never"})),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn permission_set_writes_oracle_knob_events_and_updates_projection() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let invoke = |method: &str, args: Value| {
+            namespaced_remote_request("permissionPresets", method, args)
+        };
+
+        let (_header, initial) = backend
+            .read_session(&session_id)
+            .await
+            .expect("initial log");
+        assert_eq!(
+            initial
+                .iter()
+                .map(|event| (event.kind.as_str(), event.data.clone()))
+                .collect::<Vec<_>>(),
+            vec![
+                ("permission/preset", json!({"preset": "workspace-write"})),
+                ("sandbox/mode", json!({"mode": "workspace-write"})),
+                ("approval/policy", json!({"policy": "ask"})),
+            ]
+        );
+
+        let selection = dispatcher
+            .invoke(invoke(
+                "set",
+                json!({"request": {"sessionId": session_id, "preset": "read-only"}}),
+            ))
+            .await
+            .expect("permissionPresets/set dispatches");
+        assert_eq!(selection, json!({"currentValue": "read-only"}));
+
+        let (_header, events) = backend
+            .read_session(&session_id)
+            .await
+            .expect("switched log");
+        assert_eq!(
+            events
+                .iter()
+                .skip(3)
+                .map(|event| (event.kind.as_str(), event.data.clone()))
+                .collect::<Vec<_>>(),
+            vec![
+                ("permission/preset", json!({"preset": "read-only"})),
+                ("sandbox/mode", json!({"mode": "read-only"})),
+            ],
+            "the unchanged ask approval knob must not append a redundant event"
+        );
+        let projections = backend
+            .session_projections(SessionProjectionsRequest {
+                session_id: session_id.as_str().into(),
+            })
+            .await
+            .expect("projections after permission switch");
+        assert_eq!(
+            projections["values"]["permissions"],
+            json!({"currentValue": "read-only"})
+        );
+
+        let before = events.len();
+        let unknown = dispatcher
+            .invoke(invoke(
+                "set",
+                json!({"request": {"sessionId": session_id, "preset": "plan"}}),
+            ))
+            .await
+            .expect_err("unknown preset is rejected");
+        assert_eq!(unknown.code, "gateway/bad-request");
+        let (_header, after_unknown) = backend
+            .read_session(&session_id)
+            .await
+            .expect("log after refusal");
+        assert_eq!(
+            after_unknown.len(),
+            before,
+            "a refused preset writes nothing"
+        );
+
+        let missing = dispatcher
+            .invoke(invoke(
+                "set",
+                json!({"request": {"sessionId": "session-not-live", "preset": "read-only"}}),
+            ))
+            .await
+            .expect_err("persisted-only or absent sessions are rejected");
+        assert_eq!(missing.code, "gateway/bad-request");
+        assert!(
+            missing
+                .message
+                .contains("permission: no live session \"session-not-live\"")
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
@@ -4919,7 +5386,7 @@ mod tests {
     #[tokio::test]
     async fn session_create_mints_when_named_session_has_started_work() {
         let (backend, session_id, root) = backend_with_session().await;
-        let started = event("turn/start", 0, json!({"turn": 1})).expect("turn start event");
+        let started = event("turn/start", 3, json!({"turn": 1})).expect("turn start event");
         backend
             .append_events(&session_id, vec![started])
             .await
@@ -4937,7 +5404,7 @@ mod tests {
 
         assert_ne!(replacement["sessionId"], json!(session_id));
         let (_header, events) = backend.read_session(&session_id).await.expect("original");
-        assert_eq!(events.len(), 1);
+        assert_eq!(events.len(), 4);
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -4958,7 +5425,7 @@ mod tests {
             .await
             .expect("projections read");
         assert_eq!(value["kind"], json!("sequenced"));
-        assert_eq!(value["asOfSeq"], json!(0));
+        assert_eq!(value["asOfSeq"], json!(3));
         let values = value["values"].as_object().expect("values object");
         for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
             assert!(values.contains_key(key), "missing projection key {key}");
@@ -4993,7 +5460,7 @@ mod tests {
         for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
-        assert_eq!(projections["asOfSeq"], json!(-1));
+        assert_eq!(projections["asOfSeq"], json!(2));
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -5133,7 +5600,7 @@ mod tests {
             .expect("start value");
         assert_eq!(live_start["type"], json!("assistant-stream"));
         assert_eq!(live_start["frame"]["type"], json!("start"));
-        assert_eq!(live_start["frame"]["startedAfterSeq"], json!(-1));
+        assert_eq!(live_start["frame"]["startedAfterSeq"], json!(2));
         let chunk: AssistantFrame = serde_json::from_value(json!({
             "type": "chunk",
             "attemptId": "attempt-live",
@@ -5423,18 +5890,18 @@ mod tests {
             && frame["type"] == json!("projection")
         {
             assert_eq!(frame["sessionId"], json!(session_id.as_str()));
-            assert_eq!(frame["seq"], json!(0));
+            assert_eq!(frame["seq"], json!(3));
             assert!(frame["changes"].is_array());
         }
         // What must hold regardless: the committed event drove the registry,
-        // so the exact read covers seq 0.
+        // so the exact read covers the rename seq.
         let value = backend
             .session_projections(SessionProjectionsRequest {
                 session_id: session_id.as_str().into(),
             })
             .await
             .expect("projections read");
-        assert_eq!(value["asOfSeq"], json!(0));
+        assert_eq!(value["asOfSeq"], json!(3));
         let _ = std::fs::remove_dir_all(root);
     }
 
