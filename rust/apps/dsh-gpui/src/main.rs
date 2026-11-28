@@ -8291,6 +8291,18 @@ impl HarnessShell {
         cx.notify();
     }
 
+    fn cancel_active_turn(&mut self, cx: &mut Context<Self>) {
+        let session = self.runtime.read(cx).session.clone();
+        if let Some(session) = session {
+            self.runtime_handle.spawn(async move {
+                // `Session::cancel` records promptError on failure; the oracle
+                // surfaces that same rejection instead of masking it locally.
+                let _ = session.cancel().await;
+            });
+        }
+        cx.notify();
+    }
+
     fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
         self.terminal_sidebar.toggle_expanded();
         cx.notify();
@@ -11814,6 +11826,18 @@ impl HarnessShell {
             .font_family(family)
             .text_color(p.alias_label_primary)
             .child(self.composer.clone());
+        let (projections, session_connected, session_running) = {
+            let runtime = self.runtime.read(cx);
+            (
+                runtime.composer_projections,
+                runtime.session.is_some(),
+                runtime
+                    .session
+                    .as_ref()
+                    .map(|session| session.snapshot().running)
+                    .unwrap_or(false),
+            )
+        };
         let round = |id: &'static str, glyph: &'static str, bg, fg| {
             div()
                 .id(id)
@@ -11827,14 +11851,50 @@ impl HarnessShell {
                 .bg(bg)
                 .child(icon(glyph).size(16.0).color(fg))
         };
+        let primary_stops = session_running && empty;
         let send = round(
             "composer-send",
             "send-outline",
             p.alias_button_info_fill,
             p.alias_label_on_color,
         )
+        .hover(move |style| style.bg(p.alias_button_info_hover))
         .when(empty, |b| b.opacity(0.4).cursor_default())
         .on_click(cx.listener(|this, _, window, cx| this.send(&SendMessage, window, cx)));
+        let primary: gpui::AnyElement = if primary_stops {
+            let stop_label = cx.t(ns::CONVERSATION, "input.stop");
+            div()
+                .id("composer-stop")
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(cm::ROUND_BUTTON))
+                .rounded(px(radius::PILL))
+                .cursor_pointer()
+                .bg(p.alias_button_info_fill)
+                .hover(move |style| style.bg(p.alias_button_info_hover))
+                .tooltip(move |_, cx| cx.new(|_| Tooltip(stop_label.clone())).into())
+                .on_click(cx.listener(|this, _, _, cx| this.cancel_active_turn(cx)))
+                // Inline oracle glyph: rect x=3 y=3 width=10 height=10 rx=3
+                // inside the 16px view box, filled with currentColor.
+                .child(
+                    div()
+                        .size(px(16.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            div()
+                                .size(px(10.0))
+                                .rounded(px(3.0))
+                                .bg(p.alias_label_on_color),
+                        ),
+                )
+                .into_any_element()
+        } else {
+            send.into_any_element()
+        };
         let performance_mode = self
             .setting("ui-chat", "performanceUsage")
             .and_then(Value::as_str)
@@ -11884,12 +11944,8 @@ impl HarnessShell {
                         p.specific_selector,
                         p.alias_label_primary,
                     ))
-                    .child(send),
+                    .child(primary),
             );
-        let (projections, session_connected) = {
-            let runtime = self.runtime.read(cx);
-            (runtime.composer_projections, runtime.session.is_some())
-        };
         let locale = cx.global::<Catalog>().locale();
         let stats: WindowStats = projections
             .session_stats
