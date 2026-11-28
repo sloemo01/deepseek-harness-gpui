@@ -1048,7 +1048,8 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         booted.runtime.get::<LiveAgentRegistry>("agents"),
     ) {
         node_bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
-            approval, (*agents).clone(),
+            approval,
+            (*agents).clone(),
         ))));
     }
     warnings.extend(
