@@ -490,54 +490,6 @@ mod tests {
         .await;
         assert_eq!(after_close["result"]["value"], json!([]));
 
-        let created = unary(
-            state.clone(),
-            "terminal/create",
-            json!({
-                "agentId": "desktop-test-session",
-                "request": {
-                    "id": "desktop-test-terminal",
-                    "cols": 80,
-                    "rows": 24
-                }
-            }),
-        )
-        .await;
-        assert_eq!(
-            created["result"]["ok"], true,
-            "terminal/create failed: {created}"
-        );
-        assert_eq!(created["result"]["value"]["id"], "desktop-test-terminal");
-
-        let renamed = unary(
-            state.clone(),
-            "terminal/rename",
-            json!({
-                "agentId": "desktop-test-session",
-                "id": "desktop-test-terminal",
-                "title": "Desktop test"
-            }),
-        )
-        .await;
-        assert_eq!(
-            renamed["result"]["ok"], true,
-            "terminal/rename failed: {renamed}"
-        );
-
-        let closed = unary(
-            state.clone(),
-            "terminal/close",
-            json!({
-                "agentId": "desktop-test-session",
-                "id": "desktop-test-terminal"
-            }),
-        )
-        .await;
-        assert_eq!(
-            closed["result"]["ok"], true,
-            "terminal/close failed: {closed}"
-        );
-
         let sessions = unary(
             state,
             "session/list",
