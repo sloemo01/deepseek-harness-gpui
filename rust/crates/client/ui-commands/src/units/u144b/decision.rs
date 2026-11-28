@@ -104,7 +104,10 @@ pub fn resolve_command<'a>(
     token: &str,
     descriptors: &'a [CommandDescriptorView],
 ) -> Option<&'a CommandDescriptorView> {
-    if let Some(exact) = descriptors.iter().find(|descriptor| descriptor.name == token) {
+    if let Some(exact) = descriptors
+        .iter()
+        .find(|descriptor| descriptor.name == token)
+    {
         return Some(exact);
     }
     let builtin = [
@@ -117,9 +120,9 @@ pub fn resolve_command<'a>(
     ]
     .into_iter()
     .find(|name| name.aliases().contains(&token))?;
-    descriptors.iter().find(|descriptor| {
-        descriptor.definition_id.as_deref() == Some(builtin.definition_id())
-    })
+    descriptors
+        .iter()
+        .find(|descriptor| descriptor.definition_id.as_deref() == Some(builtin.definition_id()))
 }
 
 /// Localized built-in row face supplied by the shell's command dictionary.
@@ -199,11 +202,7 @@ pub fn command_candidates(
         fuzzy: vec![Some(row.name.clone()), row.label.clone()],
         substring: Vec::new(),
     });
-    Ok(index
-        .search(&request.query)
-        .into_iter()
-        .cloned()
-        .collect())
+    Ok(index.search(&request.query).into_iter().cloned().collect())
 }
 
 /// Popup/action invocation chosen by the decision table.
@@ -239,11 +238,7 @@ pub enum CommandDecision {
     RefuseAttachments(CommandAttachmentRefusal),
 }
 
-fn invocation(
-    name: &str,
-    ui: &CommandUiSpec,
-    segment: TokenSegment,
-) -> CommandDecision {
+fn invocation(name: &str, ui: &CommandUiSpec, segment: TokenSegment) -> CommandDecision {
     CommandDecision::Invoke(CommandInvocation {
         name: name.to_owned(),
         ui: ui.clone(),
@@ -252,10 +247,7 @@ fn invocation(
     })
 }
 
-fn leading_claim(
-    descriptor: &CommandDescriptorView,
-    shown: &str,
-) -> CommandClaim {
+fn leading_claim(descriptor: &CommandDescriptorView, shown: &str) -> CommandClaim {
     CommandClaim {
         name: descriptor.name.clone(),
         token: format!("/{shown} "),
@@ -298,10 +290,7 @@ pub fn dispatch_menu_pick(
         );
     }
     if descriptor.input.is_some() {
-        return CommandDecision::Claim(leading_claim(
-            descriptor,
-            &menu_claim_spelling(descriptor),
-        ));
+        return CommandDecision::Claim(leading_claim(descriptor, &menu_claim_spelling(descriptor)));
     }
     CommandDecision::Execute(CommandExecutionRoute {
         name: descriptor.name.clone(),
@@ -351,9 +340,11 @@ pub fn adjudicate_enter(
     if typed_name.is_empty() {
         return CommandDecision::Miss;
     }
-    let refuse = || CommandDecision::RefuseAttachments(CommandAttachmentRefusal {
-        command: typed_name.to_owned(),
-    });
+    let refuse = || {
+        CommandDecision::RefuseAttachments(CommandAttachmentRefusal {
+            command: typed_name.to_owned(),
+        })
+    };
 
     if let Some(contribution) = registry.contribution(typed_name)
         && (contribution.available)(session)
@@ -597,7 +588,9 @@ mod tests {
             }
             _ => panic!("contribution must invoke"),
         }
-        match dispatch_menu_pick(&pick("ask"), &descriptors, &registry, |_| "localized".into()) {
+        match dispatch_menu_pick(&pick("ask"), &descriptors, &registry, |_| {
+            "localized".into()
+        }) {
             CommandDecision::Claim(claim) => {
                 assert_eq!(claim.name, "ask");
                 assert_eq!(claim.token, "/localized ");
@@ -624,20 +617,44 @@ mod tests {
         ];
         let no_attachments = SubmitEnvelope { attachments: 0 };
         let one_attachment = SubmitEnvelope { attachments: 1 };
-        match adjudicate_enter(&session(), "/ask value", no_attachments, &descriptors, &registry) {
+        match adjudicate_enter(
+            &session(),
+            "/ask value",
+            no_attachments,
+            &descriptors,
+            &registry,
+        ) {
             CommandDecision::Claim(claim) => assert_eq!(claim.token, "/ask "),
             _ => panic!("argued input command must claim"),
         }
         assert!(matches!(
-            adjudicate_enter(&session(), "/ask value", one_attachment, &descriptors, &registry),
+            adjudicate_enter(
+                &session(),
+                "/ask value",
+                one_attachment,
+                &descriptors,
+                &registry
+            ),
             CommandDecision::RefuseAttachments(_)
         ));
-        match adjudicate_enter(&session(), "/upload file", one_attachment, &descriptors, &registry) {
+        match adjudicate_enter(
+            &session(),
+            "/upload file",
+            one_attachment,
+            &descriptors,
+            &registry,
+        ) {
             CommandDecision::Claim(claim) => assert!(claim.attachments),
             _ => panic!("accepting input command must claim"),
         }
         assert!(matches!(
-            adjudicate_enter(&session(), "/run extra", no_attachments, &descriptors, &registry),
+            adjudicate_enter(
+                &session(),
+                "/run extra",
+                no_attachments,
+                &descriptors,
+                &registry
+            ),
             CommandDecision::Miss
         ));
         match adjudicate_enter(&session(), "/run", no_attachments, &descriptors, &registry) {

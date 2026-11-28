@@ -258,16 +258,20 @@ mod tests {
         };
         assert!(gate.available());
         assert!(!gate.endpoint_should_be_disabled());
-        assert!(!AttachmentPickerGate {
-            endpoint_disabled: true,
-            ..gate
-        }
-        .available());
-        assert!(AttachmentPickerGate {
-            subagent: true,
-            ..gate
-        }
-        .endpoint_should_be_disabled());
+        assert!(
+            !AttachmentPickerGate {
+                endpoint_disabled: true,
+                ..gate
+            }
+            .available()
+        );
+        assert!(
+            AttachmentPickerGate {
+                subagent: true,
+                ..gate
+            }
+            .endpoint_should_be_disabled()
+        );
         assert_eq!(attachment_picker_completion::<String>(vec![]), (true, None));
         assert_eq!(
             attachment_picker_completion(vec!["same-file".to_string()]),

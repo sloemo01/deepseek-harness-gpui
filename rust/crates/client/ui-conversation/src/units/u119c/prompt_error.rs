@@ -109,7 +109,11 @@ impl PromptErrorToastMachine {
         limits: Option<ImageAttachmentLimits>,
     ) -> Option<PromptErrorToast> {
         let error = error?;
-        if self.seen.as_ref().is_some_and(|seen| Arc::ptr_eq(seen, error)) {
+        if self
+            .seen
+            .as_ref()
+            .is_some_and(|seen| Arc::ptr_eq(seen, error))
+        {
             return None;
         }
         self.seen = Some(error.clone());
@@ -176,10 +180,7 @@ mod tests {
         // A composer remount over an unresolved error announces it exactly once
         // in the new machine, even when the session retained the same object.
         let mut remounted = PromptErrorToastMachine::new();
-        assert_eq!(
-            remounted.observe(Some(&first), "en", None).unwrap().seq,
-            1
-        );
+        assert_eq!(remounted.observe(Some(&first), "en", None).unwrap().seq, 1);
         assert!(remounted.observe(Some(&first), "en", None).is_none());
         assert!(remounted.observe(None, "en", None).is_none());
     }

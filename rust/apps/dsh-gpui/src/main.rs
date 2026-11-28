@@ -5183,9 +5183,7 @@ impl HarnessShell {
                         .and_then(|pair| pair.first())
                         .and_then(Value::as_str)
                         .map(str::to_owned);
-                    let running = pair
-                        .and_then(|pair| pair.get(1))
-                        .and_then(Value::as_bool);
+                    let running = pair.and_then(|pair| pair.get(1)).and_then(Value::as_bool);
                     if let (Some(session_id), Some(running)) = (session_id, running)
                         && let Some(sessions) = self.runtime.read(cx).sessions.clone()
                     {
@@ -5220,8 +5218,10 @@ impl HarnessShell {
                                     pair.first().and_then(Value::as_str),
                                     pair.get(1).and_then(Value::as_i64),
                                 ) {
-                                    sessions
-                                        .handle_session_activity(&api::SessionId::new(id), updated_at);
+                                    sessions.handle_session_activity(
+                                        &api::SessionId::new(id),
+                                        updated_at,
+                                    );
                                     cx.notify();
                                 }
                             }
