@@ -130,7 +130,7 @@ fn legacy_escape_reports(activations: &[app_boot::ActivationRecord]) -> Vec<Stri
     activations
         .iter()
         .filter_map(|activation| {
-            if let app_boot::ActivationKind::Legacy { specifier } = &activation.kind {
+            if let app_boot::ActivationKind::Legacy { specifier, .. } = &activation.kind {
                 Some(format!(
                     "dsh: plugin {} ({}) has no native implementation; running legacy module {}",
                     activation.id, activation.name, specifier
@@ -1526,6 +1526,7 @@ mod tests {
                 name: "@deepseek-ai/dsh-one".into(),
                 kind: app_boot::ActivationKind::Legacy {
                     specifier: "@deepseek-ai/dsh-one".into(),
+                    base_url: None,
                 },
             },
             app_boot::ActivationRecord {
@@ -1538,6 +1539,7 @@ mod tests {
                 name: "@deepseek-ai/dsh-two".into(),
                 kind: app_boot::ActivationKind::Legacy {
                     specifier: "@deepseek-ai/dsh-two/host".into(),
+                    base_url: None,
                 },
             },
         ]);
