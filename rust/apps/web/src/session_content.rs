@@ -37,12 +37,6 @@ struct OracleSection {
     text: String,
 }
 
-#[derive(Debug, Deserialize, serde::Serialize, Clone)]
-struct OracleSkillEntry {
-    name: String,
-    description: String,
-}
-
 struct CaptureContext(SyncMutex<Option<dsh_cordis::Context>>);
 
 #[async_trait]
@@ -236,13 +230,6 @@ pub async fn compose_system_prompt(
     })
 }
 
-fn escape_catalog_text(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
-
 fn user_text_message(text: String, source: Value) -> Message {
     Message {
         role: MessageRole::User,
@@ -251,68 +238,6 @@ fn user_text_message(text: String, source: Value) -> Message {
         source: Some(source),
         name: None,
     }
-}
-
-fn catalog_message(entries: &[OracleSkillEntry]) -> Message {
-    let lines = entries
-        .iter()
-        .map(|entry| {
-            format!(
-                "- `{}`: {}",
-                entry.name,
-                escape_catalog_text(&entry.description)
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let text = format!(
-        "<system-reminder>\nA skill is a reusable set of task-specific instructions. The following skills are available in this session:\n\n<available_skills>\n{lines}\n</available_skills>\n\nIf the user names a skill, or the task clearly matches a skill's description, call the `skill` tool with the exact skill name before taking task actions. Load all applicable skills, then follow their full instructions. This catalog contains summaries only; do not infer or follow a skill's instructions until it has been loaded.\nA user may also invoke a skill directly; its <skill_content> block then appears in this conversation. Follow it, and do not call the `skill` tool again for that skill.\n</system-reminder>"
-    );
-    user_text_message(
-        text,
-        json!({
-            "kind": "skill-catalog",
-            "form": "catalog",
-            "entries": entries,
-        }),
-    )
-}
-
-fn same_catalog_entries(a: &[OracleSkillEntry], value: Option<&Value>) -> bool {
-    let Some(value) = value else {
-        return false;
-    };
-    serde_json::to_value(a).ok().as_ref() == Some(value)
-}
-
-fn catalog_already_visible(agent: &Agent, entries: &[OracleSkillEntry]) -> bool {
-    let visible = agent
-        .session()
-        .surface_nodes()
-        .map(|nodes| {
-            nodes
-                .into_iter()
-                .map(|seq| seq.get())
-                .collect::<std::collections::HashSet<_>>()
-        })
-        .unwrap_or_default();
-    agent.events().iter().rev().any(|event| {
-        event.kind == "user/message"
-            && visible.contains(&event.seq.get())
-            && event
-                .data
-                .get("source")
-                .and_then(|source| source.get("kind"))
-                .and_then(Value::as_str)
-                == Some("skill-catalog")
-            && same_catalog_entries(
-                entries,
-                event
-                    .data
-                    .get("source")
-                    .and_then(|source| source.get("entries")),
-            )
-    })
 }
 
 fn fold_time_state(events: &[EventEnvelope]) -> TimeContextState {
@@ -351,7 +276,68 @@ fn fold_time_state(events: &[EventEnvelope]) -> TimeContextState {
 
 struct SessionContentPreStepListener {
     agent: Arc<Agent>,
-    skill_entries: Arc<Vec<OracleSkillEntry>>,
+    skill_store: crate::skills::SharedSkillStore,
+    cwd_by_scope: SessionCwdByScope,
+    fallback_cwd: String,
+}
+
+impl SessionContentPreStepListener {
+    /// Oracle catalog decision of `dsh-tool-skill`'s pre-step listener: live
+    /// per-cwd discovery, digest comparison against the visible durable
+    /// catalog, initial publication or replacement update.
+    fn catalog_messages(&self) -> Vec<Message> {
+        let cwd = cwd_for_scope(
+            &self.cwd_by_scope,
+            Some(self.agent.scope_key()),
+            &self.fallback_cwd,
+        );
+        let skills: Vec<crate::skills::SkillEntry> = self
+            .skill_store
+            .list(std::path::Path::new(&cwd))
+            .into_iter()
+            .filter(|entry| entry.model_invocable)
+            .collect();
+        let entries = crate::skills::catalog_entries(&skills);
+        let digest = crate::skills::digest_catalog_entries(&entries);
+        let history = crate::skills::catalog_history(&self.agent);
+        if history.visible_digest.as_deref() == Some(digest.as_str()) {
+            return Vec::new();
+        }
+        if !history.published && entries.is_empty() {
+            return Vec::new();
+        }
+        if history.published {
+            vec![crate::skills::render_catalog_update(&entries)]
+        } else {
+            vec![crate::skills::render_catalog_message(&entries)]
+        }
+    }
+
+    /// Oracle user-explicit `/name` invocation: claimed user messages naming a
+    /// user-invocable skill inject its rendered body dead last.
+    fn invocation_messages(&self, input: &PreStepHookInput) -> Vec<Message> {
+        let names = crate::skills::invoked_skill_names(&input.messages);
+        if names.is_empty() {
+            return Vec::new();
+        }
+        let cwd = cwd_for_scope(
+            &self.cwd_by_scope,
+            Some(self.agent.scope_key()),
+            &self.fallback_cwd,
+        );
+        let skills = self.skill_store.list(std::path::Path::new(&cwd));
+        let mut injections = Vec::new();
+        for name in names {
+            let Some(entry) = skills.iter().find(|entry| entry.name == name) else {
+                continue;
+            };
+            if !entry.user_invocable {
+                continue;
+            }
+            injections.push(crate::skills::skill_invocation_message(entry));
+        }
+        injections
+    }
 }
 
 impl SessionContentPreStepListener {
@@ -423,11 +409,14 @@ impl PreStepListener for SessionContentPreStepListener {
             return Ok(decision);
         };
 
-        if !catalog_already_visible(&self.agent, &self.skill_entries) {
-            messages.push(catalog_message(&self.skill_entries));
+        for catalog in self.catalog_messages() {
+            messages.push(catalog);
         }
         if let Some(time) = self.time_message(&input)? {
             messages.push(time);
+        }
+        for injection in self.invocation_messages(&input) {
+            messages.push(injection);
         }
         Ok(PreStepDecision::Enter {
             messages,
@@ -442,14 +431,20 @@ pub struct SessionContentHooks {
     registrations: SyncMutex<HashMap<String, HookRegistration>>,
     cwd_by_scope: SessionCwdByScope,
     web_url: SessionWebUrl,
+    skill_store: crate::skills::SharedSkillStore,
 }
 
 impl SessionContentHooks {
-    pub fn new(cwd_by_scope: SessionCwdByScope, web_url: SessionWebUrl) -> Self {
+    pub fn new(
+        cwd_by_scope: SessionCwdByScope,
+        web_url: SessionWebUrl,
+        skill_store: crate::skills::SharedSkillStore,
+    ) -> Self {
         Self {
             registrations: SyncMutex::new(HashMap::new()),
             cwd_by_scope,
             web_url,
+            skill_store,
         }
     }
 
@@ -490,20 +485,15 @@ impl SessionContentHooks {
                 return;
             }
         }
-        let skill_entries = Arc::new(
-            serde_json::from_str::<Vec<OracleSkillEntry>>(include_str!(
-                "oracle_skill_catalog_entries.json"
-            ))
-            .unwrap_or_default(),
-        );
-        if skill_entries.is_empty() {
-            return;
-        }
         let registration = hooks.register_pre_step(
             None,
             Arc::new(SessionContentPreStepListener {
                 agent,
-                skill_entries,
+                skill_store: self.skill_store.clone(),
+                cwd_by_scope: self.cwd_by_scope.clone(),
+                fallback_cwd: std::env::current_dir()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_else(|_| "/".to_owned()),
             }),
         );
         self.registrations
