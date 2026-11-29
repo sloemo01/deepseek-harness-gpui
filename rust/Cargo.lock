@@ -3226,6 +3226,7 @@ dependencies = [
  "dsh-client-ui-settings",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "ryu-js",
 ]
 
 [[package]]
@@ -3242,6 +3243,7 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
+ "ryu-js",
 ]
 
 [[package]]

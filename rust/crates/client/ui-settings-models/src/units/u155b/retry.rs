@@ -15,6 +15,7 @@ use super::{
     FieldChange, FieldInput, ModelsCopy,
     controls::{SelectInput, Selected, button, check, control, error, field, label},
     copy::{js_trim, json_number},
+    js_number_string,
 };
 
 /// Ordered, rehydrated schema node projected by the Settings schema service.
@@ -339,7 +340,7 @@ fn decimal(text: &str) -> Option<f64> {
 fn number_text(value: Option<&Value>) -> String {
     match value {
         Some(Value::String(s)) => s.clone(),
-        Some(Value::Number(n)) => n.as_f64().map(|n| n.to_string()).unwrap_or_default(),
+        Some(Value::Number(n)) => n.as_f64().map(js_number_string).unwrap_or_default(),
         _ => String::new(),
     }
 }
