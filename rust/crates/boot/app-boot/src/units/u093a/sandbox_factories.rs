@@ -72,11 +72,11 @@ use dsh_subprocess_subprocess::{CancellationToken, OutputStream};
 use dsh_subprocess_subprocess_local::LocalExecutionProvider;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
+use dsh_sandbox_sandbox_policy::units::u106c::service::SANDBOX_MODE_PROJECTION_KEY;
 use dsh_sandbox_sandbox_policy::units::u106c::service::{
     ComposedSandboxPolicy, SandboxPolicyService, WritableRootRegistration, is_execution_world_path,
     sandbox_mode_projection_definition,
 };
-use dsh_sandbox_sandbox_policy::units::u106c::service::SANDBOX_MODE_PROJECTION_KEY;
 
 fn positive_duration(milliseconds: f64, name: &str) -> Result<Duration> {
     if !milliseconds.is_finite() || milliseconds <= 0.0 {
