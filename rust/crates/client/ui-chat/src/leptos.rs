@@ -318,9 +318,65 @@ fn phase_label(call: &BrowserToolCall) -> &'static str {
     }
 }
 
+/// Whether the oracle seats this tool in the keyed bash terminal row.
+pub fn is_shell_row_tool(name: &str) -> bool {
+    matches!(name, "bash" | "pwsh" | "terminal_send")
+}
+
+fn flatten_result_text(content: &[Value]) -> String {
+    let mut parts = Vec::new();
+    for part in content {
+        if part.get("type").and_then(Value::as_str) == Some("text") {
+            if let Some(text) = part.get("text").and_then(Value::as_str) {
+                parts.push(text.to_owned());
+            }
+        }
+    }
+    parts.join("\n")
+}
+
 /// Render one recursive tool call. PTC child dispatches use the same component,
 /// preserving the oracle tree rather than flattening process state.
 pub fn tool_call_component(call: &BrowserToolCall) -> BrowserViewNode {
+    if is_shell_row_tool(&call.name) {
+        let input = crate::browser_detail::BashRowInput {
+            call_id: call.call_id.clone(),
+            parent_call_id: call.parent_call_id.clone(),
+            name: call.name.clone(),
+            arguments: if call.args_raw.is_empty() {
+                call.call
+                    .as_ref()
+                    .map(|head| head.args_raw.clone())
+                    .unwrap_or_default()
+            } else {
+                call.args_raw.clone()
+            },
+            result_text: flatten_result_text(&call.result_content),
+            is_error: call.is_error,
+            phase: call.phase.clone(),
+            meta: call.meta.clone(),
+            session_cwd: None,
+        };
+        let view = crate::browser_detail::bash_row_view(&input);
+        let mut row = crate::browser_detail::bash_row_component(&view, false, true);
+        if !call.sub_calls.is_empty() {
+            row = row.child(
+                BrowserViewNode::element("div")
+                    .attr("class", "dsh-chat-tool-subcalls")
+                    .children(call.sub_calls.iter().map(tool_call_component)),
+            );
+        }
+        return BrowserViewNode::element("div")
+            .key(format!("tool-call:{}", call.call_id))
+            .attr("class", "bsh-seat")
+            .attr("data-call-id", call.call_id.clone())
+            .child(row);
+    }
+    return tool_call_component_generic(call);
+}
+
+/// Pre-keyed-row generic tool tree (IN/OUT fallback for non-shell tools).
+pub fn tool_call_component_generic(call: &BrowserToolCall) -> BrowserViewNode {
     let mut children = vec![
         BrowserViewNode::element("summary")
             .attr("class", "dsh-chat-tool-summary")
