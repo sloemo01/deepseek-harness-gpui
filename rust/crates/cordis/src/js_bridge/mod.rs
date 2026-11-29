@@ -488,11 +488,27 @@ pub struct JsWebRouteCapture {
     pub resource_style: bool,
 }
 
+/// Serializable facts of the admitted Peer passed to one captured web route.
+///
+/// The oracle passes the live Peer object across the same process. The native
+/// webserver facade deliberately exposes only identity and liveness to route
+/// owners, so exactly those facts cross here; the worker rehydrates them into
+/// the oracle-shaped `id`/`signal.aborted` projection rather than inventing
+/// principal or interaction state it does not own.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebPeer {
+    pub id: String,
+    #[serde(default)]
+    pub signal_aborted: bool,
+}
+
 /// One HTTP request projected into the bridge backend for a captured route.
 ///
 /// Mirrors the oracle's Fetch `Request` reconstruction: the URL is the request
 /// target resolved against the placeholder origin, headers repeat in wire
-/// order, and the body crosses as base64 because the transport is JSON.
+/// order, and the body crosses as base64 because the transport is JSON. `peer`
+/// is present exactly when oracle admission selected a live Peer.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JsWebRouteRequest {
@@ -502,15 +518,8 @@ pub struct JsWebRouteRequest {
     pub headers: Vec<(String, String)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body_base64: Option<String>,
-    /// The already-admitted web peer for this exchange. Web admission itself is
-    /// the connection admission decision, so worker-side connection projections
-    /// can answer their synchronous admission re-check without a second
-    /// cross-process round trip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub peer_id: Option<String>,
-    /// Whether native admission already proved this exact request's peer.
-    #[serde(default)]
-    pub connection_admitted: bool,
+    pub peer: Option<JsWebPeer>,
 }
 
 /// One HTTP response produced by a captured route inside the bridge backend.
@@ -641,9 +650,9 @@ pub struct JsWebUpgradeRequest {
     /// Native upgraded-socket correlation id for this invocation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub socket_id: Option<String>,
-    /// Whether native admission already proved this exact request's peer.
-    #[serde(default)]
-    pub connection_admitted: bool,
+    /// Admitted Peer facts, present exactly when upgrade admission selected one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peer: Option<JsWebPeer>,
 }
 
 /// Native write-side owner of one upgraded byte stream.
