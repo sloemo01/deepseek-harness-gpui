@@ -338,7 +338,21 @@ fn bundle_layer(
         valid_package_name(name),
         "invalid bundle package name {name:?}"
     );
-    let package = search_package(options.install_directory, name)
+    // Oracle `resolveBundleDir` anchors Node resolution at the installation
+    // anchor file — the packaged `node_modules/@deepseek-ai/dsh` manifest or
+    // the source checkout's `apps/cli` manifest — so installation dependencies
+    // nested under the owning application package resolve before the
+    // installation root. Anchoring at the bare install directory misses
+    // application-nested `node_modules` such as `apps/cli/node_modules`.
+    let anchor_dir = [
+        "node_modules/@deepseek-ai/dsh",
+        "apps/cli",
+    ]
+    .iter()
+    .map(|relative| options.install_directory.join(relative))
+    .find(|candidate| candidate.join(MANIFEST).is_file())
+    .unwrap_or_else(|| options.install_directory.to_path_buf());
+    let package = search_package(&anchor_dir, name)
         .or_else(|| search_package(directory, name))
         .ok_or_else(|| {
             anyhow!(
