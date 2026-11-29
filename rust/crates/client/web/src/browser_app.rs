@@ -10315,6 +10315,25 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     let permission_confirmation = RwSignal::new(None::<String>);
     let permission_acknowledged = RwSignal::new(false);
     let model_query = RwSignal::new(String::new());
+    let model_picker = RwSignal::new(false);
+    let open_model_picker = move |event: web_sys::MouseEvent| {
+        event.stop_propagation();
+        model_picker.set(true);
+        focus_model_menu();
+    };
+    let model_menu_keydown = move |event: web_sys::KeyboardEvent| {
+        if event.key() == "Escape" && model_picker.get_untracked() && displayed_model_row(state).is_some() {
+            event.prevent_default();
+            event.stop_propagation();
+            model_picker.set(false);
+            model_query.set(String::new());
+            focus_model_menu();
+        } else if !event.target().is_some_and(|target| target.is_instance_of::<web_sys::HtmlInputElement>())
+            || matches!(event.key().as_str(), "ArrowDown" | "ArrowUp")
+        {
+            menu_keydown(event);
+        }
+    };
     view! {
       <div class=if hero { "ib-root ib-hero" } else { "ib-root" }>
         <div class="ib-dock">{(!hero).then(|| view! { <ActivityStatsPill state=state/> })}</div>
@@ -10435,19 +10454,58 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 }).collect_view()}
               </div></Show>
             </span></div></div>
-            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| open_menu(state, "model")><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span>{move || displayed_model_row(state).and_then(|row| row.effort_label).map(|effort| view! { <span class="ms-triggerEffort">{effort}</span> })}<span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
-              <Show when=move || state.active_menu.get() == Some("model")><div class="dsh-workspace-menu dsh-menuComposerModel" data-menu="model" role="menu" on:keydown=menu_keydown>
-                <input class="hs-modalInput hs-modalInputMenu" placeholder=move || copy_value(&locale.get(), "model:search.placeholder") on:input=move |event| {
-                  if let Some(target) = event.target() { model_query.set(target.unchecked_into::<web_sys::HtmlInputElement>().value()); }
-                }/>
+            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| {
+                model_query.set(String::new());
+                model_picker.set(displayed_model_row(state).is_none());
+                open_menu(state, "model");
+                if state.active_menu.get_untracked() == Some("model") && model_picker.get_untracked() {
+                    focus_model_menu();
+                }
+              }><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span>{move || displayed_model_row(state).and_then(|row| row.effort_label).map(|effort| view! { <span class="ms-triggerEffort">{effort}</span> })}<span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
+              <Show when=move || state.active_menu.get() == Some("model")><div class="dsh-workspace-menu dsh-menuComposerModel" data-menu="model" role="menu" aria-label=move || copy_value(&locale.get(), "model:menu.aria") on:keydown:capture=model_menu_keydown>
+                <Show when=move || !model_picker.get()>
+                  <button type="button" role="menuitem" class="ms-modelCell" on:click=open_model_picker>
+                    <span>{move || copy_value(&locale.get(), "model:menu.model")}</span>
+                    <span class="ms-modelCellValue">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_default()}</span>
+                    {chevron_right_icon(12)}
+                  </button>
+                </Show>
+                <Show when=move || model_picker.get()>
+                <Show when=move || state.models.with(|rows| rows.len() > 4)>
+                  <input type="search" class="hs-modalInput hs-modalInputMenu" aria-label=move || copy_value(&locale.get(), "model:search.placeholder") placeholder=move || copy_value(&locale.get(), "model:search.placeholder") prop:value=move || model_query.get() on:input=move |event| {
+                    if let Some(target) = event.target() { model_query.set(target.unchecked_into::<web_sys::HtmlInputElement>().value()); }
+                  }/>
+                </Show>
                 {move || {
                   let query = model_query.get().to_ascii_lowercase();
-                  state.models.get().into_iter().filter(|row| query.is_empty() || row.label.to_ascii_lowercase().contains(&query) || row.group.to_ascii_lowercase().contains(&query)).map(|row| {
+                  let models = state.models.get();
+                  let empty = models.is_empty();
+                  let selected_row = displayed_model_row(state);
+                  let mut groups: Vec<(String, String, Vec<ModelRow>)> = Vec::new();
+                  for row in models.into_iter().filter(|row| query.is_empty() || row.label.to_ascii_lowercase().contains(&query) || row.group.to_ascii_lowercase().contains(&query)) {
+                    if let Some((_, _, rows)) = groups.iter_mut().find(|(provider, _, _)| *provider == row.provider) {
+                      rows.push(row);
+                    } else {
+                      groups.push((row.provider.clone(), row.group.clone(), vec![row]));
+                    }
+                  }
+                  if groups.is_empty() {
+                    return view! { <div class="ms-empty" role="status">{copy_value(&locale.get(), if empty { "model:empty.models" } else { "model:search.empty" })}</div> }.into_any();
+                  }
+                  groups.into_iter().map(|(_, group, rows)| {
+                    let selected_row = selected_row.as_ref();
+                    let label = group.clone();
+                    view! { <div role="group" aria-label=label>
+                    <div class="ms-modelGroupLabel" aria-hidden="true">{group}</div>
+                    {rows.into_iter().map(|row| {
                     let provider = row.provider.clone(); let model = row.model.clone(); let row_select = row.clone();
-                    let selected = displayed_model_row(state)
+                    let selected = selected_row
                         .is_some_and(|selected| selected.provider == row.provider && selected.model == row.model);
                     view! { <button type="button" role="menuitem" data-selected=selected.then_some("true") on:click=move |_| {
                       state.active_menu.set(None);
+                      if selected {
+                        return;
+                      }
                       let requested = BrowserModelSelection {
                         provider: row_select.provider.clone(),
                         model: row_select.model.clone(),
@@ -10467,10 +10525,12 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                           }
                         });
                       }
-                    }><span><strong>{row.label}</strong><br/><small>{format!("{}{}", row.group, row.effort.as_ref().map(|effort| format!(" · {effort}")).unwrap_or_default())}</small></span></button> }
-                  }).collect_view()
+                    }><span><strong>{row.label}</strong></span></button> }
+                    }).collect_view()}
+                    </div> }
+                  }).collect_view().into_any()
                 }}
-                <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
+                </Show>
               </div></Show>
             </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div>
               <Show when=move || current_session_running(state) && state.sending.get()>
@@ -10510,6 +10570,27 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
         </div></div></Show>
       </div>
     }
+}
+
+fn focus_model_menu() {
+    wasm_bindgen_futures::spawn_local(async {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+            return;
+        };
+        for selector in [
+            "[data-menu='model'] input",
+            "[data-menu='model'] button[data-selected]",
+            "[data-menu='model'] button",
+        ] {
+            if let Some(element) = document.query_selector(selector).ok().flatten()
+                .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let _ = element.focus();
+                break;
+            }
+        }
+    });
 }
 
 fn guide_sidebar_tab(locale: &str, pane: u8) -> RightSidebarTab {

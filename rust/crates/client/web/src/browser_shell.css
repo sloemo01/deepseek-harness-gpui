@@ -6463,7 +6463,11 @@ body {
 .dsh-menuAnchor, .ap-menuAnchor { position: relative; display: inline-flex; min-width: 0; }
 .dsh-displayContents { display: contents; }
 .dsh-menuComposerPermission { bottom: 34px; top: auto; min-width: 260px; }
-.dsh-menuComposerModel { right: 0; bottom: 34px; top: auto; width: 320px; max-height: 320px; overflow: auto; }
+.dsh-menuComposerModel { right: 0; bottom: 34px; top: auto; width: min(240px, calc(100vw - 24px)); max-height: 320px; overflow: auto; }
+.dsh-menuComposerModel .ms-modelCellValue { display: block; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--dsw-alias-label-tertiary); }
+.ms-modelCell > svg { flex: none; color: var(--dsw-alias-label-tertiary); }
+.ms-modelGroupLabel { padding: 4px 8px; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 18px; }
+.dsh-menuComposerModel button[data-selected] { background: var(--dsw-alias-interactive-bg-active); }
 /* Oracle gradient-shadow-text.css: in dark theme menu surfaces rebind the
    elevation stroke to the lighter l3 border — the hairline carries separation
    where the soft glows are nearly invisible. */
