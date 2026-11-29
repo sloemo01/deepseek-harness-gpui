@@ -8,7 +8,25 @@ exceeds tolerance, so it can gate CI/fleet validation.
 Usage: diff-ui-specs.py oracle.json clone.json [--tol-px 2] [--report out.md]
 """
 import json
+import re
 import sys
+
+HASH_PREFIX = re.compile(r"\b[A-Za-z0-9_-]{4,10}_([A-Za-z][A-Za-z0-9-]*)\b")
+ANIM_PROPS = {"animationName", "animation", "transitionProperty"}
+
+
+def _strip_hash(m):
+    prefix, name = m.group(0)[: -len(m.group(1)) - 1], m.group(1)
+    # only strip when the prefix looks like a CSS-module hash (contains a digit);
+    # plain names like fade_in are left untouched
+    return name if any(c.isdigit() for c in prefix) else m.group(0)
+
+
+def norm_hash(value):
+    """Strip CSS-module hash prefixes: Gf1jrG_wide-in -> wide-in (hash noise, never a delta)."""
+    if not isinstance(value, str):
+        return value
+    return HASH_PREFIX.sub(_strip_hash, value)
 
 
 def norm(text):
@@ -38,6 +56,8 @@ def compare_rows(oracle_row, clone_row, tol):
     for prop in sorted(set(oracle_row["style"]) | set(clone_row["style"])):
         ov = oracle_row["style"].get(prop)
         cv = clone_row["style"].get(prop)
+        if prop in ANIM_PROPS or "imation" in prop or "transition" in prop.lower():
+            ov, cv = norm_hash(ov), norm_hash(cv)
         if ov == cv:
             continue
         on, cn = style_number(ov or ""), style_number(cv or "")
@@ -82,6 +102,20 @@ def main():
         for prop, ov, cv, mag in compare_rows(oracle_row, row, tol):
             diffs.append({"text": t, "prop": prop, "oracle": ov, "clone": cv, "delta": mag})
     oracle_only = len(oracle_texts) - matched
+    # state-landmark check: mismatched captures produce noise, not findings.
+    # warn loudly when element counts diverge strongly or landmark text overlap is poor.
+    state_warnings = []
+    oc, cc = len(oracle["elements"]), len(clone["elements"])
+    if cc and not (0.5 <= oc / cc <= 2.0):
+        state_warnings.append(
+            f"element-count mismatch oracle={oc} clone={cc} — likely different app state; capture pairs atomically in the same surface/sidebar/session state")
+    oracle_keys = set(oracle_texts)
+    clone_keys = {norm(r.get("text")) for r in clone["elements"] if norm(r.get("text"))}
+    if oracle_keys and clone_keys:
+        overlap = len(oracle_keys & clone_keys) / max(len(oracle_keys | clone_keys), 1)
+        if overlap < 0.4:
+            state_warnings.append(
+                f"landmark-text overlap only {overlap:.0%} — specs likely captured in different states; do not chase these deltas")
     lines = [
         f"# UI spec diff",
         f"",
@@ -91,6 +125,10 @@ def main():
         f"- numeric/style deltas: {len(diffs)}",
         f"",
     ]
+    for w in state_warnings:
+        lines.append(f"**STATE-MISMATCH WARNING**: {w}")
+    if state_warnings:
+        lines.append("")
     for d in diffs[:200]:
         if "issue" in d:
             lines.append(f"- `{d['text'][:50]}`: {d['issue']}")
