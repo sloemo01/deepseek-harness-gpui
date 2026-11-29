@@ -324,6 +324,25 @@ mod server {
         serve_webserver_route(state, request).await
     }
 
+    fn streamed_file_body(file: tokio::fs::File) -> axum::body::Body {
+        let stream = futures::stream::try_unfold(
+            (file, dsh_prelude::bytes::BytesMut::new()),
+            |(mut file, mut buffer)| async move {
+                if buffer.capacity() == 0 {
+                    buffer.reserve(4096);
+                }
+                let read = file.read_buf(&mut buffer).await?;
+                if read == 0 {
+                    Ok::<_, io::Error>(None)
+                } else {
+                    let chunk = buffer.split().freeze();
+                    Ok::<_, io::Error>(Some((chunk, (file, buffer))))
+                }
+            },
+        );
+        axum::body::Body::from_stream(stream)
+    }
+
     /// Dispatch one request through the composition webserver. This is shared
     /// by the Axum fallback and by `/api` dispatch when a plugin route is a
     /// longer/more specific match than the host-native unary transport.
@@ -363,10 +382,25 @@ mod server {
                 signal: None,
             })
             .await;
-        let status = axum::http::StatusCode::from_u16(response.status)
+        let dsh_host_webserver::units::u007c::WebResponse {
+            status,
+            headers,
+            body,
+            body_file,
+            ..
+        } = response;
+        let body = if let Some(file) = body_file {
+            match tokio::fs::File::open(&file.path).await {
+                Ok(file) => streamed_file_body(file),
+                Err(_) => return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            }
+        } else {
+            axum::body::Body::from(body)
+        };
+        let status = axum::http::StatusCode::from_u16(status)
             .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR);
         let mut builder = Response::builder().status(status);
-        for (name, value) in response.headers {
+        for (name, value) in headers {
             if let (Ok(name), Ok(value)) = (
                 axum::http::HeaderName::try_from(name.as_str()),
                 axum::http::HeaderValue::from_str(&value),
@@ -375,7 +409,7 @@ mod server {
             }
         }
         builder
-            .body(axum::body::Body::from(response.body))
+            .body(body)
             .unwrap_or_else(|_| axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response())
     }
 

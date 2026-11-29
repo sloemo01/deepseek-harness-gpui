@@ -183,16 +183,37 @@ impl AssetService {
                 status_text: None,
                 headers: response.headers,
                 body: response.body,
+                body_file: response.body_file.map(|file| {
+                    dsh_host_webserver::units::u007c::WebFileBody {
+                        path: file.path,
+                        len: file.len,
+                    }
+                }),
             },
             Err(error) => serve_error_response(error),
         }
     }
 }
 
-fn web_response(response: dsh_host_webserver::units::u007c::WebResponse) -> Response<Body> {
-    let status = StatusCode::from_u16(response.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+async fn web_response(response: dsh_host_webserver::units::u007c::WebResponse) -> Response<Body> {
+    let dsh_host_webserver::units::u007c::WebResponse {
+        status,
+        headers,
+        body,
+        body_file,
+        ..
+    } = response;
+    let body = if let Some(file) = body_file {
+        match tokio::fs::File::open(&file.path).await {
+            Ok(file) => Body::from_stream(tokio_util::io::ReaderStream::new(file)),
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        }
+    } else {
+        Body::from(body)
+    };
+    let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let mut builder = Response::builder().status(status);
-    for (name, value) in response.headers {
+    for (name, value) in headers {
         if let (Ok(name), Ok(value)) = (
             HeaderName::try_from(name.as_str()),
             HeaderValue::from_str(&value),
@@ -201,7 +222,7 @@ fn web_response(response: dsh_host_webserver::units::u007c::WebResponse) -> Resp
         }
     }
     builder
-        .body(Body::from(response.body))
+        .body(body)
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
@@ -255,7 +276,7 @@ pub async fn handle(
     };
     drop(body);
     match state.webserver().read_resource(web_request, peer.web).await {
-        Ok(response) => web_response(response),
+        Ok(response) => web_response(response).await,
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
@@ -292,6 +313,7 @@ mod tests {
             std::fs::create_dir(&root).unwrap();
             std::fs::write(root.join("index.html"), "<head></head><body>shell</body>").unwrap();
             std::fs::write(root.join("client-12345678_bg.wasm"), b"\0asm").unwrap();
+            std::fs::write(root.join("large-12345678.wasm"), vec![b'x'; 300 * 1024]).unwrap();
             std::fs::write(root.join("app.js"), "export {}").unwrap();
             Self(root)
         }
@@ -431,6 +453,12 @@ mod tests {
                 .unwrap()
                 .starts_with("W/")
         );
+
+        let large = router.call(get("/large-12345678.wasm")).await.unwrap();
+        assert_eq!(large.status(), StatusCode::OK);
+        let large = to_bytes(large.into_body(), 400 * 1024).await.unwrap();
+        assert_eq!(large.len(), 300 * 1024);
+        assert!(large.iter().all(|byte| *byte == b'x'));
 
         let traversal = router.call(get("/..%2f..%2foutside")).await.unwrap();
         assert_eq!(traversal.status(), StatusCode::FORBIDDEN);

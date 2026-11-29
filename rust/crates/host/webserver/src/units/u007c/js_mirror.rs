@@ -139,6 +139,7 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                             status_text: response.status_text,
                             headers: response.headers,
                             body,
+                            body_file: None,
                         }
                     }
                     // Oracle: a route failure before headers are written is
