@@ -64,7 +64,15 @@ fn empty_dock_pane(id: PaneId) -> PaneNode {
 
 /// Reject an id that a creating operation expects to be free.
 fn assert_free_node(state: &LayoutState, id: &NodeId) -> LayoutResult<()> {
-    if state.nodes.contains_key(id) {
+    // TypeScript node ids are branded strings in one key space: a pane id and
+    // a split id with the same string collide. Rust carries the kind in
+    // `NodeId`, so creation checks the raw string rather than only the exact
+    // enum key.
+    if state
+        .nodes
+        .keys()
+        .any(|existing| existing.as_str() == id.as_str())
+    {
         return Err(layout_err!("layout: node {id} already exists"));
     }
     Ok(())

@@ -47,8 +47,8 @@ pub use planner::{
     plan_split_pane, plan_unfloat_pane,
 };
 pub use sequence::{
-    History, HistoryEntry, HistoryStep, Sequencer, can_step_back, can_step_forward, record,
-    recorded_ops, step_back, step_forward,
+    EMPTY_HISTORY, History, HistoryEntry, HistoryStep, Sequencer, can_step_back, can_step_forward,
+    is_focus_op, record, recorded_ops, step_back, step_forward,
 };
 pub use spring::{
     SPRING_DEADLINE_MS, SPRING_MAX_FRAME_MS, SPRING_MAX_VELOCITY, SPRING_STALL_MS, SpringAxis,

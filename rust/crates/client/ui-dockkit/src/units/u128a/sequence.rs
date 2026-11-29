@@ -39,6 +39,18 @@ pub struct History {
     pub cursor: usize,
 }
 
+/// The empty sequence value TypeScript exports as `EMPTY_HISTORY`.
+pub const EMPTY_HISTORY: History = History {
+    entries: Vec::new(),
+    cursor: 0,
+};
+
+/// Whether one operation only moves focus; the sequencer collapses runs of
+/// these into one undo step.
+pub fn is_focus_op(op: &LayoutOp) -> bool {
+    op.is_focus_op()
+}
+
 /// A history and the state it produced, returned together so neither can
 /// drift.
 pub struct HistoryStep {
