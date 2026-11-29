@@ -12,6 +12,9 @@ thiserror = { workspace = true }
 semver = "1"
 regex = "1"
 url = "2"
+dsh-api-gateway = { path = "../../api/gateway" }
+dsh-api-remote-access = { path = "../../api/remote-access" }
+dsh-api-remotes = { path = "../../api/remotes" }
 dsh-api-session-controller = { path = "../../api/session-controller" }
 dsh-cordis = { path = "../../cordis" }
 dsh-credentials-authorization = { path = "../../credentials/authorization" }
