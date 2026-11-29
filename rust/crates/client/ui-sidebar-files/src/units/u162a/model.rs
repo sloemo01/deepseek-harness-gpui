@@ -27,62 +27,16 @@ pub struct WorkspaceEntry {
     pub kind: EntryKind,
 }
 
-/// Host-provided search exclusion paths, in priority order.
-pub fn default_exclude_paths() -> &'static [&'static str] {
-    &[
-        ".git",
-        ".hg",
-        ".next",
-        ".pnpm-store",
-        ".svn",
-        ".turbo",
-        ".yarn",
-        "build",
-        "coverage",
-        "dist",
-        "node_modules",
-        ".DS_Store",
-        ".Spotlight-V100",
-        ".Trashes",
-        ".fseventsd",
-        "Thumbs.db",
-        "desktop.ini",
-        "$RECYCLE.BIN",
-        "System Volume Information",
-    ]
-}
+/// Why a typed rule path was refused, re-using the exact oracle port's reasons.
+pub type SearchRuleError = crate::units::u162c::RuleInvalidReason;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SearchRuleError {
-    Empty,
-    Nul,
-    Absolute,
-    Parent,
-    Glob,
-}
-
-/// Validate one manually configured search exclusion exactly like the oracle.
+/// Validate one search exclusion exactly like the oracle: normalization and
+/// refusal reasons live in the `search_rules` port this re-exposes.
 pub fn validate_search_rule(path: &str) -> Result<(), SearchRuleError> {
-    let normalized = path.replace('\\', "/");
-    if normalized.is_empty() {
-        return Err(SearchRuleError::Empty);
+    match crate::units::u162c::normalize_rule_path(path) {
+        crate::units::u162c::RulePathResult::Ok { .. } => Ok(()),
+        crate::units::u162c::RulePathResult::Invalid { reason } => Err(reason),
     }
-    if normalized.contains('\0') {
-        return Err(SearchRuleError::Nul);
-    }
-    if normalized.starts_with('/') || normalized.chars().nth(1) == Some(':') {
-        return Err(SearchRuleError::Absolute);
-    }
-    if normalized.split('/').any(|part| part == "..") {
-        return Err(SearchRuleError::Parent);
-    }
-    if normalized
-        .bytes()
-        .any(|byte| matches!(byte, b'*' | b'?' | b'[' | b']' | b'{' | b'}'))
-    {
-        return Err(SearchRuleError::Glob);
-    }
-    Ok(())
 }
 
 /// Match a segment path against one exclusion. Separators are normalized and
@@ -96,32 +50,65 @@ pub fn matches_search_rule(rule: &str, path: &str) -> bool {
         || path.contains(&format!("/{rule}/"))
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SearchPreferences {
-    pub exclude_paths: Vec<String>,
-    pub respect_ignore_files: bool,
-}
-
-impl SearchPreferences {
-    pub fn effective_exclude_paths(&self) -> Vec<String> {
-        let mut paths = self.exclude_paths.clone();
-        if self.respect_ignore_files {
-            paths.extend(default_exclude_paths().iter().map(|path| (*path).into()));
-        }
-        paths
-    }
-
-    pub fn excluded(&self, path: &str) -> bool {
-        self.effective_exclude_paths()
-            .iter()
-            .any(|rule| validate_search_rule(rule).is_ok() && matches_search_rule(rule, path))
-    }
+/// Host-provided search exclusion paths, in the oracle's restore order.
+pub fn default_exclude_paths() -> &'static [&'static str] {
+    &crate::units::u162c::DEFAULT_EXCLUDED_PATHS[..]
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MatchRange {
     pub start: usize,
     pub length: usize,
+}
+
+/// Natural, case-insensitive name order matching the oracle's
+/// `Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })`: digit
+/// runs compare numerically, so `file2` precedes `file10`.
+pub fn natural_name_cmp(left: &str, right: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let mut lefts = left.chars().peekable();
+    let mut rights = right.chars().peekable();
+    loop {
+        match (lefts.peek().copied(), rights.peek().copied()) {
+            (None, None) => break,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(l), Some(r)) if l.is_ascii_digit() && r.is_ascii_digit() => {
+                let mut ldigits = String::new();
+                while lefts.peek().is_some_and(|c| c.is_ascii_digit()) {
+                    ldigits.push(lefts.next().unwrap_or_default());
+                }
+                let mut rdigits = String::new();
+                while rights.peek().is_some_and(|c| c.is_ascii_digit()) {
+                    rdigits.push(rights.next().unwrap_or_default());
+                }
+                let ltrim = ldigits.trim_start_matches('0');
+                let rtrim = rdigits.trim_start_matches('0');
+                let order = ltrim
+                    .len()
+                    .cmp(&rtrim.len())
+                    .then_with(|| ltrim.cmp(rtrim))
+                    .then_with(|| ldigits.len().cmp(&rdigits.len()));
+                if order != Ordering::Equal {
+                    return order;
+                }
+            }
+            (Some(l), Some(r)) => {
+                lefts.next();
+                rights.next();
+                // Base sensitivity: case differences never order.
+                let order = l
+                    .to_lowercase()
+                    .next()
+                    .unwrap_or(l)
+                    .cmp(&r.to_lowercase().next().unwrap_or(r));
+                if order != Ordering::Equal {
+                    return order;
+                }
+            }
+        }
+    }
+    Ordering::Equal
 }
 
 /// Case-insensitive contiguous query highlight ranges over UTF-8 byte offsets.
@@ -229,8 +216,7 @@ fn sort_search_tree(node: &mut SearchTreeNode) {
     node.children.sort_by(|a, b| {
         (a.kind == EntryKind::File)
             .cmp(&(b.kind == EntryKind::File))
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-            .then_with(|| a.name.cmp(&b.name))
+            .then_with(|| natural_name_cmp(&a.name, &b.name))
     });
     for child in &mut node.children {
         sort_search_tree(child)
@@ -267,19 +253,14 @@ pub fn tree_rows(
         values.sort_by(|a, b| {
             (a.kind == EntryKind::File)
                 .cmp(&(b.kind == EntryKind::File))
-                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-                .then_with(|| a.name.cmp(&b.name))
+                .then_with(|| natural_name_cmp(&a.name, &b.name))
         });
     }
-    let roots: Vec<_> = entries
-        .iter()
-        .filter(|entry| {
-            entry
-                .path
-                .rsplit_once('/')
-                .is_none_or(|(parent, _)| parent.is_empty())
-        })
-        .collect();
+    let roots: Vec<_> = by_parent
+        .get("")
+        .map(|group| group.as_slice())
+        .unwrap_or(&[])
+        .to_vec();
     let mut out = Vec::new();
     fn visit(
         entry: &WorkspaceEntry,
@@ -327,8 +308,7 @@ pub fn sibling_paths(entries: &[WorkspaceEntry], parent: &str) -> Vec<String> {
     children.sort_by(|a, b| {
         (a.kind == EntryKind::File)
             .cmp(&(b.kind == EntryKind::File))
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-            .then_with(|| a.name.cmp(&b.name))
+            .then_with(|| natural_name_cmp(&a.name, &b.name))
     });
     children
         .into_iter()
@@ -399,24 +379,45 @@ mod tests {
     use super::*;
 
     #[test]
-    fn search_rules_and_matching_match_oracle() {
-        assert!(validate_search_rule("target/debug").is_ok());
+    fn natural_name_order_places_file2_before_file10() {
+        use std::cmp::Ordering;
+        assert_eq!(natural_name_cmp("file2", "file10"), Ordering::Less);
+        assert_eq!(natural_name_cmp("File2", "file10"), Ordering::Less);
+        assert_eq!(natural_name_cmp("file10", "file2"), Ordering::Greater);
+        assert_eq!(natural_name_cmp("a", "A"), Ordering::Equal);
+        assert_eq!(natural_name_cmp("readme", "readme"), Ordering::Equal);
+        assert_eq!(natural_name_cmp("FILE8", "file8"), Ordering::Equal);
+    }
+
+    #[test]
+    fn tree_rows_order_directories_first_then_natural_names() {
+        let entries = vec![
+            WorkspaceEntry {
+                path: "file10.txt".into(),
+                name: "file10.txt".into(),
+                kind: EntryKind::File,
+            },
+            WorkspaceEntry {
+                path: "file2.txt".into(),
+                name: "file2.txt".into(),
+                kind: EntryKind::File,
+            },
+            WorkspaceEntry {
+                path: "zdir".into(),
+                name: "zdir".into(),
+                kind: EntryKind::Directory,
+            },
+            WorkspaceEntry {
+                path: "adir".into(),
+                name: "adir".into(),
+                kind: EntryKind::Directory,
+            },
+        ];
+        let rows = tree_rows(&entries, &std::collections::BTreeSet::new(), None);
         assert_eq!(
-            validate_search_rule("/tmp/x"),
-            Err(SearchRuleError::Absolute)
+            rows.iter().map(|row| row.name.as_str()).collect::<Vec<_>>(),
+            ["adir", "zdir", "file2.txt", "file10.txt"]
         );
-        assert_eq!(validate_search_rule("x/../y"), Err(SearchRuleError::Parent));
-        assert_eq!(validate_search_rule("*.log"), Err(SearchRuleError::Glob));
-        assert!(matches_search_rule(
-            "target/debug",
-            "src/target/debug/file.rs"
-        ));
-        let prefs = SearchPreferences {
-            exclude_paths: vec!["tmp".into()],
-            respect_ignore_files: true,
-        };
-        assert!(prefs.excluded("tmp/a"));
-        assert!(prefs.excluded("crate/node_modules/pkg/index.js"));
     }
 
     #[test]

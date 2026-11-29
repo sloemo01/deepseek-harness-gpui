@@ -15,6 +15,7 @@ pub mod session_actions;
 pub mod shortcuts;
 pub mod stores;
 pub mod text_search;
+pub mod title_projection;
 pub mod tree;
 pub mod view;
 
@@ -27,5 +28,6 @@ pub use recent_views::RecentSessionViews;
 pub use session_actions::*;
 pub use shortcuts::*;
 pub use stores::*;
+pub use title_projection::*;
 pub use tree::*;
 pub use view::*;
