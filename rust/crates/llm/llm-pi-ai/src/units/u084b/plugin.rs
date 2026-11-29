@@ -385,7 +385,7 @@ impl dsh_cordis::Plugin for PiAiPlugin {
             on_thinking_omitted: None,
         }));
         let canonical = Arc::new(CanonicalPiAiAdapter::new(adapter));
-        let discovery_profiles = resolved.clone();
+        let discovery_profiles = configured.clone();
         let discovery_auth_context = auth_context.clone();
         let discovery = Arc::new(
             move |request: dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest,
