@@ -168,8 +168,11 @@ pub async fn boot_with(
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(&mut registry);
     dsh_bundle_web_app::units::u099c::register_web_startup(&mut registry);
     let event_plane = EventPlaneProvider::new(Arc::new(EventPlane::new()));
-    let mut activation_providers: Vec<&dyn Plugin> = Vec::with_capacity(providers.len() + 1);
+    let authentication_process_owner =
+        factories::authentication_token::AuthenticationProcessOwnerProvider::new();
+    let mut activation_providers: Vec<&dyn Plugin> = Vec::with_capacity(providers.len() + 2);
     activation_providers.push(&event_plane);
+    activation_providers.push(&authentication_process_owner);
     activation_providers.extend_from_slice(providers);
     dsh_vendor_loader::units::u101b::activate_with(
         profile.tree.entries,
