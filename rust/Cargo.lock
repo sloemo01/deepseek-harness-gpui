@@ -2019,6 +2019,8 @@ dependencies = [
  "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",
  "dsh-session-session-projection",
+ "dsh-session-session-title",
+ "dsh-session-session-title-first-prompt-llm",
  "futures",
  "rand 0.9.5",
  "serde",
@@ -2237,7 +2239,6 @@ dependencies = [
  "dsh-interaction-permission-presets",
  "dsh-jobs-jobs-local",
  "dsh-jobs-tool-jobs",
-
  "dsh-llm-llm",
  "dsh-plan-plan-mode",
  "dsh-prelude",

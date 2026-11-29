@@ -1352,8 +1352,8 @@ mod tests {
         let default_model = boot
             .runtime
             .get::<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>(
-                "agentDefaultModel",
-            );
+            "agentDefaultModel",
+        );
 
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
