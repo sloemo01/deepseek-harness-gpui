@@ -454,6 +454,8 @@ struct ActivateWireResult {
     web_route_captures: Vec<crate::js_bridge::JsWebRouteCapture>,
     #[serde(default)]
     web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+    #[serde(default)]
+    web_upgrade_captures: Vec<crate::js_bridge::JsWebUpgradeCapture>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -635,6 +637,7 @@ impl JsBridge for NodeJsBridge {
             prompt_section_captures: parsed.prompt_section_captures,
             web_route_captures: parsed.web_route_captures,
             web_index_tap_captures: parsed.web_index_tap_captures,
+            web_upgrade_captures: parsed.web_upgrade_captures,
         })
     }
 
@@ -789,6 +792,39 @@ impl JsBridge for NodeJsBridge {
                 message: format!("malformed invokeWebRoute response: {err}"),
             }
         })
+    }
+
+    async fn invoke_web_upgrade(
+        &self,
+        callback_id: &str,
+        request: crate::js_bridge::JsWebUpgradeRequest,
+    ) -> Result<(), JsBridgeError> {
+        // An upgrade handler owns its protocol negotiation for the socket's
+        // lifetime, so the invocation sizes like a route execution rather
+        // than a control-plane call.
+        let response = self
+            .call_worker_with_timeout(
+                "invokeWebUpgrade",
+                json!({
+                    "callbackId": callback_id,
+                    "request": request,
+                }),
+                Duration::from_secs(300),
+            )
+            .await?;
+
+        if !response.ok {
+            let err = response.error.unwrap_or(WorkerError {
+                kind: "invokeWebUpgrade".to_owned(),
+                message: "unknown web upgrade invocation failure".to_owned(),
+                stack: None,
+                specifier: None,
+            });
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("web upgrade invocation failed: {}", err.message),
+            });
+        }
+        Ok(())
     }
 
     async fn invoke_web_index_tap(
@@ -1292,6 +1328,7 @@ const toolCallbacks = new Map();
 const promptCallbacks = new Map();
 const webRouteCallbacks = new Map();
 const webIndexTapCallbacks = new Map();
+const webUpgradeCallbacks = new Map();
 let nextCallbackId = 1;
 let currentActivation = null;
 const invocationContext = new AsyncLocalStorage();
@@ -1958,6 +1995,29 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
   };
 }
 
+function captureWebUpgrade(path, route, auth) {
+  const callbackId = `web-upgrade-cb-${nextCallbackId++}`;
+  webUpgradeCallbacks.set(callbackId, route);
+  // Oracle authPolicy projection, identical to captureWebRoute: a missing
+  // rule defaults to 'required' and a function selector projects to the
+  // conservative 'required' because it cannot cross the bridge.
+  const capturedAuth = typeof auth === 'string' ? auth : 'required';
+  const activation = currentActivation;
+  if (activation) {
+    activation.webUpgradeCaptures.push({
+      callbackId,
+      path,
+      auth: capturedAuth,
+    });
+    activation.disposers.push(() => {
+      webUpgradeCallbacks.delete(callbackId);
+    });
+  }
+  return () => {
+    webUpgradeCallbacks.delete(callbackId);
+  };
+}
+
 function captureWebIndexTap(transform) {
   const callbackId = `web-index-tap-cb-${nextCallbackId++}`;
   webIndexTapCallbacks.set(callbackId, transform);
@@ -2040,6 +2100,27 @@ function makeWebServerProjection(scope) {
       seat.__bridgeKind = 'fallback';
       seat.__bridgePath = '';
       return captureWebRoute('fallback', '', seat, typeof seat.resource === 'function', seat.auth);
+    },
+    registerUpgrade(route) {
+      // Mirrors packages/host/webserver/src/index.ts registerUpgrade(): one
+      // exact pathname with a handler owning negotiation; duplicate paths
+      // throw because one socket can have only one protocol owner.
+      if (!route || typeof route !== 'object') {
+        throw new TypeError('webServer.registerUpgrade expects a route object');
+      }
+      if (typeof route.path !== 'string' || route.path.length === 0) {
+        throw new TypeError('webserver: upgrade route requires an absolute pathname');
+      }
+      if (typeof route.handler !== 'function') {
+        throw new TypeError('webserver: upgrade route requires a handler');
+      }
+      for (const existing of webUpgradeCallbacks.values()) {
+        if (existing.__bridgeUpgradePath === route.path) {
+          throw new Error(`webserver: duplicate upgrade route ${JSON.stringify(route.path)}`);
+        }
+      }
+      route.__bridgeUpgradePath = route.path;
+      return captureWebUpgrade(route.path, route, route.auth);
     },
     tapIndex(transform) {
       // Oracle: registration order is the transform application order and the
@@ -2612,6 +2693,7 @@ async function handleActivate(params) {
     promptSectionCaptures: [],
     webRouteCaptures: [],
     webIndexTapCaptures: [],
+    webUpgradeCaptures: [],
   };
   const pendingEffects = [];
 
@@ -2745,6 +2827,7 @@ async function handleActivate(params) {
         promptSectionCaptures: activation.promptSectionCaptures,
         webRouteCaptures: activation.webRouteCaptures,
         webIndexTapCaptures: activation.webIndexTapCaptures,
+        webUpgradeCaptures: activation.webUpgradeCaptures,
       };
       const childPendingEffects = [];
       const childLogger = (name) => {
@@ -3053,6 +3136,7 @@ async function handleActivate(params) {
     promptSectionCaptures: activation.promptSectionCaptures,
     webRouteCaptures: activation.webRouteCaptures,
     webIndexTapCaptures: activation.webIndexTapCaptures,
+    webUpgradeCaptures: activation.webUpgradeCaptures,
   };
 }
 
@@ -3307,6 +3391,84 @@ async function handleInvokeWebIndexTap(params) {
   return transformed;
 }
 
+function makeBridgeUpgradeSocket() {
+  // The oracle handler receives the live upgraded socket; the bridge transport
+  // is frame-based JSON and carries no byte stream, so no real socket exists.
+  // Lifecycle methods are benign no-ops because fence-rejection paths in
+  // oracle-shaped handlers legitimately call `socket.destroy()` before any
+  // protocol use. Byte-carrying operations fail loudly naming the missing
+  // transport adaptation rather than blackholing protocol bytes.
+  const unsupported = (operation) => {
+    throw new Error(`webserver upgrade socket ${operation} cannot cross the compatibility bridge: no byte-stream transport integration exists for upgrade routes`);
+  };
+  const socket = {
+    destroyed: false,
+    destroy() { socket.destroyed = true; return socket; },
+    end() { socket.destroyed = true; return socket; },
+    pause() { return socket; },
+    resume() { return socket; },
+    setTimeout() { return socket; },
+    setNoDelay() { return socket; },
+    setKeepAlive() { return socket; },
+    ref() { return socket; },
+    unref() { return socket; },
+    cork() {},
+    uncork() {},
+    on() { return socket; },
+    once() { return socket; },
+    off() { return socket; },
+    addListener() { return socket; },
+    removeListener() { return socket; },
+    removeAllListeners() { return socket; },
+    unpipe() { return socket; },
+    write() { unsupported('write()'); },
+    read() { unsupported('read()'); },
+    pipe() { unsupported('pipe()'); },
+    push() { unsupported('push()'); },
+  };
+  return socket;
+}
+
+async function handleInvokeWebUpgrade(params) {
+  const { callbackId, request: facts } = params;
+  const route = webUpgradeCallbacks.get(callbackId);
+  if (!route) {
+    throw new Error(`unknown web upgrade callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  }
+  const method = typeof facts?.method === 'string' && facts.method.length > 0 ? facts.method : 'GET';
+  const url = typeof facts?.url === 'string' ? facts.url : '/';
+  const headerList = Array.isArray(facts?.headers) ? facts.headers : [];
+  const target = (() => {
+    try {
+      const parsed = new URL(url);
+      return `${parsed.pathname}${parsed.search}`;
+    } catch {
+      return url;
+    }
+  })();
+  const headers = {};
+  for (const [name, value] of headerList) {
+    const key = String(name).toLowerCase();
+    headers[key] = headers[key] === undefined ? String(value) : `${headers[key]}, ${value}`;
+  }
+  const req = {
+    method,
+    url: target,
+    headers,
+    complete: true,
+    socket: null,
+    on() { return req; },
+    once() { return req; },
+    off() { return req; },
+    removeListener() { return req; },
+  };
+  const socket = makeBridgeUpgradeSocket();
+  req.socket = socket;
+  const head = typeof facts?.headBase64 === 'string' ? Buffer.from(facts.headBase64, 'base64') : Buffer.alloc(0);
+  await route.handler(req, socket, head, undefined);
+  return {};
+}
+
 async function handleInvokeWebRoute(params) {
   const { callbackId, request: facts } = params;
   const route = webRouteCallbacks.get(callbackId);
@@ -3434,6 +3596,8 @@ rl.on('line', async (line) => {
       result = await handleInvoke(params);
     } else if (method === 'invokeWebRoute') {
       result = await handleInvokeWebRoute(params);
+    } else if (method === 'invokeWebUpgrade') {
+      result = await handleInvokeWebUpgrade(params);
     } else if (method === 'invokeWebIndexTap') {
       result = await handleInvokeWebIndexTap(params);
     } else if (method === 'abortInvoke') {
