@@ -315,6 +315,86 @@
       "de": "Chat",
       "ru": "Чат",
       "pt": "Chat"
+    },
+    "terminal.signal": {
+      "en": "{signal}",
+      "zh": "{signal}",
+      "ja": "{signal}",
+      "es": "{signal}",
+      "fr": "{signal}",
+      "de": "{signal}",
+      "ru": "{signal}",
+      "pt": "{signal}"
+    },
+    "terminal.exitCode": {
+      "en": "exit {code}",
+      "zh": "exit {code}",
+      "ja": "exit {code}",
+      "es": "exit {code}",
+      "fr": "exit {code}",
+      "de": "exit {code}",
+      "ru": "exit {code}",
+      "pt": "exit {code}"
+    },
+    "terminal.noOutput": {
+      "en": "no output",
+      "zh": "no output",
+      "ja": "no output",
+      "es": "no output",
+      "fr": "no output",
+      "de": "no output",
+      "ru": "no output",
+      "pt": "no output"
+    },
+    "terminal.running": {
+      "en": "Running",
+      "zh": "Running",
+      "ja": "Running",
+      "es": "Running",
+      "fr": "Running",
+      "de": "Running",
+      "ru": "Running",
+      "pt": "Running"
+    },
+    "terminal.done": {
+      "en": "Done",
+      "zh": "Done",
+      "ja": "Done",
+      "es": "Done",
+      "fr": "Done",
+      "de": "Done",
+      "ru": "Done",
+      "pt": "Done"
+    },
+    "terminal.failed": {
+      "en": "Failed",
+      "zh": "Failed",
+      "ja": "Failed",
+      "es": "Failed",
+      "fr": "Failed",
+      "de": "Failed",
+      "ru": "Failed",
+      "pt": "Failed"
+    },
+    "row.inspect": {
+      "en": "Inspect",
+      "zh": "Inspect",
+      "ja": "Inspect",
+      "es": "Inspect",
+      "fr": "Inspect",
+      "de": "Inspect",
+      "ru": "Inspect",
+      "pt": "Inspect"
+    },
+    "row.stopped": {
+      "en": "Stopped",
+      "zh": "Stopped",
+      "ja": "Stopped",
+      "es": "Stopped",
+      "fr": "Stopped",
+      "de": "Stopped",
+      "ru": "Stopped",
+      "pt": "Stopped"
     }
   },
   "settings.agentPreset": {
@@ -3833,14 +3913,14 @@
       "pt": "Trajetória"
     },
     "empty": {
-      "zh": "暂无可显示的轨迹",
-      "en": "No trajectory entries yet",
-      "ja": "表示する軌跡はまだありません",
-      "es": "Aún no hay entradas de trayectoria",
-      "fr": "Aucune entrée de trajectoire pour le moment",
-      "de": "Noch keine Verlaufseinträge",
-      "ru": "Пока нет записей траектории",
-      "pt": "Ainda não há entradas de trajetória"
+      "en": "No trajectory events yet.",
+      "zh": "No trajectory events yet.",
+      "ja": "No trajectory events yet.",
+      "es": "No trajectory events yet.",
+      "fr": "No trajectory events yet.",
+      "de": "No trajectory events yet.",
+      "ru": "No trajectory events yet.",
+      "pt": "No trajectory events yet."
     },
     "kind.user": {
       "zh": "用户",
@@ -3871,6 +3951,116 @@
       "de": "Werkzeug",
       "ru": "Инструмент",
       "pt": "Ferramenta"
+    },
+    "title": {
+      "en": "Trajectory",
+      "zh": "Trajectory",
+      "ja": "Trajectory",
+      "es": "Trajectory",
+      "fr": "Trajectory",
+      "de": "Trajectory",
+      "ru": "Trajectory",
+      "pt": "Trajectory"
+    },
+    "search": {
+      "en": "Search trajectory",
+      "zh": "Search trajectory",
+      "ja": "Search trajectory",
+      "es": "Search trajectory",
+      "fr": "Search trajectory",
+      "de": "Search trajectory",
+      "ru": "Search trajectory",
+      "pt": "Search trajectory"
+    },
+    "filter": {
+      "en": "Filter",
+      "zh": "Filter",
+      "ja": "Filter",
+      "es": "Filter",
+      "fr": "Filter",
+      "de": "Filter",
+      "ru": "Filter",
+      "pt": "Filter"
+    },
+    "add": {
+      "en": "Add fact",
+      "zh": "Add fact",
+      "ja": "Add fact",
+      "es": "Add fact",
+      "fr": "Add fact",
+      "de": "Add fact",
+      "ru": "Add fact",
+      "pt": "Add fact"
+    },
+    "close": {
+      "en": "Close trajectory",
+      "zh": "Close trajectory",
+      "ja": "Close trajectory",
+      "es": "Close trajectory",
+      "fr": "Close trajectory",
+      "de": "Close trajectory",
+      "ru": "Close trajectory",
+      "pt": "Close trajectory"
+    },
+    "column.kind": {
+      "en": "Kind",
+      "zh": "Kind",
+      "ja": "Kind",
+      "es": "Kind",
+      "fr": "Kind",
+      "de": "Kind",
+      "ru": "Kind",
+      "pt": "Kind"
+    },
+    "column.producer": {
+      "en": "Producer",
+      "zh": "Producer",
+      "ja": "Producer",
+      "es": "Producer",
+      "fr": "Producer",
+      "de": "Producer",
+      "ru": "Producer",
+      "pt": "Producer"
+    },
+    "column.content": {
+      "en": "Content",
+      "zh": "Content",
+      "ja": "Content",
+      "es": "Content",
+      "fr": "Content",
+      "de": "Content",
+      "ru": "Content",
+      "pt": "Content"
+    },
+    "column.turn": {
+      "en": "Turn",
+      "zh": "Turn",
+      "ja": "Turn",
+      "es": "Turn",
+      "fr": "Turn",
+      "de": "Turn",
+      "ru": "Turn",
+      "pt": "Turn"
+    },
+    "column.time": {
+      "en": "Time",
+      "zh": "Time",
+      "ja": "Time",
+      "es": "Time",
+      "fr": "Time",
+      "de": "Time",
+      "ru": "Time",
+      "pt": "Time"
+    },
+    "requestBoundary": {
+      "en": "Request boundary",
+      "zh": "Request boundary",
+      "ja": "Request boundary",
+      "es": "Request boundary",
+      "fr": "Request boundary",
+      "de": "Request boundary",
+      "ru": "Request boundary",
+      "pt": "Request boundary"
     }
   },
   "sessionPanel": {
@@ -4515,6 +4705,88 @@
       "de": "Erstellen Sie ein DSH-Plugin mit einem Eintrag in der rechten Seitenleiste.",
       "ru": "Создайте плагин DSH с записью на правой боковой панели.",
       "pt": "Crie um plug-in DSH com uma entrada na barra lateral direita."
+    }
+  },
+  "message": {
+    "action.copy": {
+      "en": "Copy",
+      "zh": "Copy",
+      "ja": "Copy",
+      "es": "Copy",
+      "fr": "Copy",
+      "de": "Copy",
+      "ru": "Copy",
+      "pt": "Copy"
+    },
+    "action.copied": {
+      "en": "Copied",
+      "zh": "Copied",
+      "ja": "Copied",
+      "es": "Copied",
+      "fr": "Copied",
+      "de": "Copied",
+      "ru": "Copied",
+      "pt": "Copied"
+    },
+    "action.like": {
+      "en": "Like",
+      "zh": "Like",
+      "ja": "Like",
+      "es": "Like",
+      "fr": "Like",
+      "de": "Like",
+      "ru": "Like",
+      "pt": "Like"
+    },
+    "action.likeActive": {
+      "en": "Liked",
+      "zh": "Liked",
+      "ja": "Liked",
+      "es": "Liked",
+      "fr": "Liked",
+      "de": "Liked",
+      "ru": "Liked",
+      "pt": "Liked"
+    },
+    "action.dislike": {
+      "en": "Dislike",
+      "zh": "Dislike",
+      "ja": "Dislike",
+      "es": "Dislike",
+      "fr": "Dislike",
+      "de": "Dislike",
+      "ru": "Dislike",
+      "pt": "Dislike"
+    },
+    "action.dislikeActive": {
+      "en": "Disliked",
+      "zh": "Disliked",
+      "ja": "Disliked",
+      "es": "Disliked",
+      "fr": "Disliked",
+      "de": "Disliked",
+      "ru": "Disliked",
+      "pt": "Disliked"
+    },
+    "action.share": {
+      "en": "Share",
+      "zh": "Share",
+      "ja": "Share",
+      "es": "Share",
+      "fr": "Share",
+      "de": "Share",
+      "ru": "Share",
+      "pt": "Share"
+    },
+    "action.linkCopied": {
+      "en": "Session link copied",
+      "zh": "Session link copied",
+      "ja": "Session link copied",
+      "es": "Session link copied",
+      "fr": "Session link copied",
+      "de": "Session link copied",
+      "ru": "Session link copied",
+      "pt": "Session link copied"
     }
   }
 }
