@@ -7688,6 +7688,59 @@ fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) -> 
 }
 
 #[component]
+fn WorkspaceChangesCard(state: ShellState, turn: u64, sequence: i64, locale: Locale) -> impl IntoView {
+    let coordinate = Memo::new(move |_| {
+        let session = state.session_id.get()?;
+        let last_assistant = state.browser_transcript.with(|projection| projection.rows.iter().rev().find_map(|row| {
+            match row {
+                BrowserChatRow::Assistant(row) if row.turn == turn && !row.streaming => Some(row.seq as i64),
+                _ => None,
+            }
+        }));
+        if last_assistant != Some(sequence) {
+            return None;
+        }
+        state.transcript_events.with(|events| events.iter().rev()
+            .find(|event| event.event_type == "workspace/changes"
+                && event.data.get("turn").and_then(Value::as_u64) == Some(turn))
+            .map(|event| (session, event.seq)))
+    });
+    let summary = LocalResource::new(move || {
+        let coordinate = coordinate.get();
+        async move {
+            let (session, seq) = coordinate?;
+            unary_call("workspaceChanges/summary", json!({ "sessionId": session, "seq": seq })).await.ok()
+        }
+    });
+    move || {
+        coordinate.get()?;
+        let summary = summary.get()?.filter(|summary| summary.get("total").and_then(Value::as_u64).is_some_and(|count| count > 0))?;
+        let catalog = MessageCatalog::new(locale);
+        let count = summary.get("total").and_then(Value::as_u64).unwrap_or_default();
+        let title = if count == 1 {
+            let path = summary.pointer("/files/0/path").and_then(Value::as_str)?;
+            let basename = path.rsplit(['/', '\\']).next().unwrap_or(path);
+            catalog.text("deliverables", "changes.singleTitle").replace("{name}", basename)
+        } else {
+            catalog.text("deliverables", "changes.title").replace("{count}", &count.to_string())
+        };
+        let added = summary.get("added").and_then(Value::as_u64).unwrap_or_default();
+        let deleted = summary.get("deleted").and_then(Value::as_u64).unwrap_or_default();
+        let added = catalog.text("deliverables", "changes.added").replace("{count}", &added.to_string());
+        let deleted = catalog.text("deliverables", "changes.deleted").replace("{count}", &deleted.to_string());
+        Some(view! {
+            <div class="tm-changesCard" data-workspace-changes="">
+                <span class="tm-changesIcon" aria-hidden="true">{file_icon(18)}</span>
+                <span class="tm-changesText">
+                    <span class="tm-changesTitle">{title}</span>
+                    <span class="tm-changesCounts"><span>{added}</span><span>{deleted}</span></span>
+                </span>
+            </div>
+        })
+    }
+}
+
+#[component]
 fn BrowserChatRowView(
     state: ShellState,
     row: BrowserChatRow,
@@ -7749,6 +7802,7 @@ fn BrowserChatRowView(
                     })}
                     <div class="tm-assistantText"><Markdown source=row.text.clone()/></div>
                     {interrupted.then(|| view! { <span class="tm-stopped">{chat_t(locale, "message.stopped")}</span> })}
+                    {sequence.map(|sequence| view! { <WorkspaceChangesCard state=state turn=turn sequence=sequence locale=locale/> })}
                     <div class="tm-assistantActionRow">{move || {
                         view! { <BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale sequence=sequence branch=branch.get()/> }
                     }}</div>
