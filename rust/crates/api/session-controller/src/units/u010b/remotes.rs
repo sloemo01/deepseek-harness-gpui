@@ -12,32 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
 
-/// Base64-encoded browser image input accompanying a command invocation.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EncodedImageAttachment {
-    pub media_type: String,
-    pub data: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-}
-
-/// One browser-submitted command attachment: encoded image input or a staged file receipt.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
-pub enum CommandSubmitAttachment {
-    Image {
-        #[serde(rename = "mediaType")]
-        media_type: String,
-        data: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        name: Option<String>,
-    },
-    File {
-        #[serde(rename = "receiptId")]
-        receipt_id: String,
-    },
-}
+pub use crate::units::u003::wire::{CommandSubmitAttachment, EncodedImageAttachment};
 
 /// One human message addressed to a continuable subagent.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -647,11 +647,24 @@ impl Session {
         Ok(value)
     }
 
-    /// Execute one slash-command line against this session's agent.
+    /// Execute one slash-command line against this session's agent without
+    /// attachments, exactly as the oracle's Session convenience method.
     pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+        self.command_with_attachments(line, Vec::new()).await
+    }
+
+    /// Execute one slash-command line with browser-submitted attachments in
+    /// submission order. The attachments cross the generated `commands.execute`
+    /// Remote boundary as its third positional `submittedAttachments` argument;
+    /// admission, receipt resolution, and validation remain backend behavior.
+    pub async fn command_with_attachments(
+        &self,
+        line: impl Into<String>,
+        attachments: Vec<CommandSubmitAttachment>,
+    ) -> RemoteResult<bool> {
         self.remote
             .commands
-            .execute(self.session_id.clone(), line.into(), Vec::new())
+            .execute_with_attachments(self.session_id.clone(), line.into(), attachments)
             .await
             .map(|value| value.is_some())
     }
@@ -1778,4 +1791,197 @@ fn decode_base64(value: &str) -> Result<Vec<u8>, String> {
     base64::engine::general_purpose::STANDARD
         .decode(value.as_bytes())
         .map_err(|error| format!("attachment data is not valid base64: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u003::remote::{
+        CommandsNamespace, SessionEventStreamFactory, SessionNamespace, SubagentsNamespace,
+    };
+    use serde_json::json;
+
+    #[derive(Default)]
+    struct RecordingCommands {
+        calls: Mutex<Vec<(SessionId, String, Vec<Value>)>>,
+    }
+
+    #[async_trait::async_trait]
+    impl CommandsNamespace for RecordingCommands {
+        async fn execute(
+            &self,
+            session_id: SessionId,
+            line: String,
+            submitted_attachments: Vec<Value>,
+        ) -> RemoteResult<Option<Value>> {
+            self.calls
+                .lock()
+                .expect("commands calls lock poisoned")
+                .push((session_id, line, submitted_attachments));
+            Ok(Some(
+                json!({"commandId":"cmd-test","result":{"kind":"success"}}),
+            ))
+        }
+    }
+
+    struct UnsupportedSessionNamespace;
+
+    #[async_trait::async_trait]
+    impl SessionNamespace for UnsupportedSessionNamespace {
+        async fn prompt(
+            &self,
+            _request: SessionPromptRequest,
+            _signal: Option<CancelToken>,
+        ) -> RemoteResult<SessionPromptValue> {
+            unreachable!("command forwarding test never prompts")
+        }
+
+        async fn attachment(
+            &self,
+            _request: SessionAttachmentRequest,
+        ) -> RemoteResult<SessionAttachmentValue> {
+            unreachable!("command forwarding test never reads attachments")
+        }
+
+        async fn update_queue(
+            &self,
+            _request: SessionUpdateQueueRequest,
+        ) -> RemoteResult<SessionUpdateQueueValue> {
+            unreachable!("command forwarding test never updates queue")
+        }
+
+        async fn cancel(&self, _request: SessionCancelRequest) -> RemoteResult<SessionCancelValue> {
+            unreachable!("command forwarding test never cancels")
+        }
+
+        async fn rename(&self, _request: SessionRenameRequest) -> RemoteResult<SessionRenameValue> {
+            unreachable!("command forwarding test never renames")
+        }
+
+        async fn list(&self, _request: SessionListRequest) -> RemoteResult<SessionListValue> {
+            unreachable!("command forwarding test never lists")
+        }
+
+        async fn search(
+            &self,
+            _request: SessionSearchRequest,
+            _signal: Option<CancelToken>,
+        ) -> RemoteResult<SessionSearchValue> {
+            unreachable!("command forwarding test never searches")
+        }
+
+        async fn create(&self, _request: SessionCreateRequest) -> RemoteResult<SessionCreateValue> {
+            unreachable!("command forwarding test never creates")
+        }
+
+        async fn fork(&self, _request: SessionForkRequest) -> RemoteResult<SessionForkValue> {
+            unreachable!("command forwarding test never forks")
+        }
+
+        async fn projections(
+            &self,
+            _request: SessionProjectionsRequest,
+            _signal: Option<CancelToken>,
+        ) -> RemoteResult<Option<SessionProjectionsValue>> {
+            unreachable!("command forwarding test never reads projections")
+        }
+    }
+
+    struct UnsupportedSubagentsNamespace;
+
+    #[async_trait::async_trait]
+    impl SubagentsNamespace for UnsupportedSubagentsNamespace {
+        async fn prompt(
+            &self,
+            _request: SubagentPromptRequest,
+            _signal: Option<CancelToken>,
+        ) -> RemoteResult<()> {
+            unreachable!("command forwarding test never uses subagents")
+        }
+
+        async fn interrupt_by_user(&self, _child_session_id: SessionId) -> RemoteResult<()> {
+            unreachable!("command forwarding test never interrupts subagents")
+        }
+    }
+
+    struct UnsupportedEventStreams;
+
+    impl SessionEventStreamFactory for UnsupportedEventStreams {
+        fn create(
+            &self,
+            _address: SessionAddress,
+            _publish: JournalListener,
+            _failed: StreamFailureListener,
+        ) -> Arc<dyn SessionEventStream> {
+            unreachable!("command forwarding test never opens history")
+        }
+    }
+
+    fn command_session(commands: Arc<RecordingCommands>) -> Arc<Session> {
+        Session::new(
+            SessionId::new("session-1"),
+            SessionRemotes {
+                session: Arc::new(UnsupportedSessionNamespace),
+                subagents: Arc::new(UnsupportedSubagentsNamespace),
+                commands,
+                event_streams: Arc::new(UnsupportedEventStreams),
+            },
+            SessionOptions::default(),
+        )
+    }
+
+    #[tokio::test]
+    async fn command_attachments_forward_in_exact_wire_shape_and_order() {
+        let commands = Arc::new(RecordingCommands::default());
+        let session = command_session(commands.clone());
+
+        let matched = session
+            .command_with_attachments(
+                "/goal",
+                vec![
+                    CommandSubmitAttachment::Image {
+                        media_type: "image/png".into(),
+                        data: "aGk=".into(),
+                        name: Some("hi.png".into()),
+                    },
+                    CommandSubmitAttachment::File {
+                        receipt_id: "receipt-1".into(),
+                    },
+                    CommandSubmitAttachment::Image {
+                        media_type: "image/jpeg".into(),
+                        data: "eW8=".into(),
+                        name: None,
+                    },
+                ],
+            )
+            .await
+            .expect("matched command");
+
+        assert!(matched);
+        let calls = commands.calls.lock().expect("commands calls lock poisoned");
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].0, SessionId::new("session-1"));
+        assert_eq!(calls[0].1, "/goal");
+        assert_eq!(
+            calls[0].2,
+            vec![
+                json!({"type":"image","mediaType":"image/png","data":"aGk=","name":"hi.png"}),
+                json!({"type":"file","receiptId":"receipt-1"}),
+                json!({"type":"image","mediaType":"image/jpeg","data":"eW8="}),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn plain_command_preserves_oracle_empty_attachment_argument() {
+        let commands = Arc::new(RecordingCommands::default());
+        let session = command_session(commands.clone());
+
+        assert!(session.command("/compact").await.expect("matched command"));
+
+        let calls = commands.calls.lock().expect("commands calls lock poisoned");
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].1, "/compact");
+        assert_eq!(calls[0].2, Vec::<Value>::new());
+    }
 }
