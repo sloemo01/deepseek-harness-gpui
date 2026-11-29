@@ -3199,6 +3199,18 @@
       "pt": "Arquivos"
     }
   },
+  "shortcuts.layout": {
+    "toggle": {
+      "en": "Toggle left sidebar",
+      "zh": "展开／收起左侧栏",
+      "ja": "左サイドバーを切り替え",
+      "es": "Alternar barra lateral izquierda",
+      "fr": "Basculer la barre latérale gauche",
+      "de": "Linke Seitenleiste umschalten",
+      "ru": "Переключить левую боковую панель",
+      "pt": "Alternar barra lateral esquerda"
+    }
+  },
   "sidebarRight": {
     "chrome.collapse": {
       "en": "Collapse sidebar",

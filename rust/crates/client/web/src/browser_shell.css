@@ -8168,13 +8168,21 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
 .tm-column[data-transcript-view='compact'] .tm-reasoning { display: none; }
 /* Oracle Menu/PreferenceRow measurements for the settings selectors. */
 .st-prefRow { gap: 8px; }
-.st-shortcutEditor { display:grid; gap:8px; padding:12px 0; }
-.st-shortcutEditor h3 { margin:0; font-size:14px; font-weight:500; }
-.st-shortcutEditor .st-prefRow { justify-content:flex-end; min-height:40px; padding:4px 0; flex-wrap:wrap; }
+.st-shortcutOverlay { position:fixed; inset:0; z-index:1101; display:grid; place-items:center; padding:16px; }
+.st-shortcutOverlay .st-mask { position:absolute; }
+.st-shortcutEditor { position:relative; display:flex; flex-direction:column; width:min(480px,100%); height:min(600px,calc(100dvh - 108px)); transform:translateY(30px); border-radius:24px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); box-shadow:var(--dsw-elevation-prominent); overflow:hidden; }
+.st-shortcutEditor header { position:relative; padding:20px 54px 0 24px; }
+.st-shortcutEditor header .st-close { position:absolute; inset:14px 14px auto auto; }
+.st-shortcutEditor h2 { margin:0; font-size:16px; line-height:24px; font-weight:500; }
+.st-shortcutEditor h3 { margin:12px 8px 2px; font-size:12px; color:var(--dsw-alias-label-secondary); font-weight:500; }
+.st-shortcutSearch { display:flex; align-items:center; margin:14px 20px 10px; gap:6px; padding:0 8px; border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm); }
+.st-shortcutSearch input[type=search] { flex:1; border:none; background:transparent; }
+.st-shortcutList { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 18px; }
+.st-shortcutEditor footer { display:flex; align-items:center; min-height:52px; padding:0 24px; border-top:.5px solid var(--dsw-alias-border-l2); }
+.st-shortcutEditor .st-prefRow { box-sizing:border-box; border:0; justify-content:flex-end; min-height:42px; padding:6px 8px; flex-wrap:wrap; }
 .st-shortcutEditor .st-prefRow > span { margin-inline-end:auto; }
 .st-shortcutEditor [hidden] { display:none; }
 .st-shortcutEditor input { min-width:0; color:var(--dsw-alias-label-primary); background:var(--dsw-alias-bg-layer-2); border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm); padding:5px 8px; }
-.st-shortcutEditor > button { justify-self:start; }
 .st-prefText { display: flex; flex-direction: column; gap: 4px; padding-right: 48px; }
 .st-menuAnchor { position: relative; display: inline-flex; flex: none; }
 .st-selector { display: inline-flex; align-items: center; gap: 12px; min-width: 0; width: auto; height: 36px; padding: 0 14px; border: 0; border-radius: var(--dsw-radius-md, 8px); background: var(--dsw-alias-bg-module-platform, rgb(0 0 0 / 5%)); font-size: 14px; line-height: 22px; text-align: left; }

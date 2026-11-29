@@ -2195,6 +2195,20 @@ async fn submit_session_rename(state: ShellState) {
     }
 }
 
+fn focus_session_search(state: ShellState) {
+    state.search_expanded.set(true);
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.query_selector(".wbb-searchInput").ok().flatten())
+            .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = element.focus();
+        }
+    });
+}
+
 async fn run_session_search(state: ShellState, query: String) {
     let query = query.trim().to_owned();
     if query.is_empty() {
@@ -5573,13 +5587,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
           </nav>
           <div class="sb-regionArea" aria-label=move || copy_value(&locale.get(), "sidebar:navigation.label")><div class="wbb-root">
             <div class="wbb-sectionHeader"><span class=move || if state.search_expanded.get() { "wbb-sectionLabel wbb-wide wbb-sectionLabelHidden" } else { "wbb-sectionLabel wbb-wide" }>{move || copy_value(&locale.get(), "sidebar:workspaces")}</span><div class=move || if state.search_expanded.get() { "wbb-searchSlot wbb-searchSlotExpanded" } else { "wbb-searchSlot" }><div class=move || if state.search_expanded.get() { "wbb-search wbb-searchExpanded" } else { "wbb-search" }><button type="button" class="wbb-searchButton" aria-label=move || copy_value(&locale.get(), "workspace:search.sessions.aria") aria-expanded=move || state.search_expanded.get().to_string() on:click=move |_| {
-                state.search_expanded.set(true);
-                wasm_bindgen_futures::spawn_local(async move {
-                  gloo_timers::future::TimeoutFuture::new(0).await;
-                  if let Some(element) = web_sys::window().and_then(|window| window.document()).and_then(|document| document.query_selector(".wbb-searchInput").ok().flatten()).and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok()) {
-                    let _ = element.focus();
-                  }
-                });
+                focus_session_search(state);
               }>{search_icon(14)}</button><input type="text" class="wbb-searchInput" aria-label=move || copy_value(&locale.get(), "workspace:search.sessions.aria") placeholder=move || copy_value(&locale.get(), "workspace:search.placeholder") tabindex=move || if state.search_expanded.get() { "0" } else { "-1" } prop:value=move || state.search_query.get() on:input=move |event| {
                 let value = event_target_value(&event);
                 state.search_query.set(value.clone());
@@ -5893,9 +5901,13 @@ fn open_menu(state: ShellState, menu: &'static str) {
     });
 }
 
-const BROWSER_SHORTCUTS: [(&str, &str, &str, &str, &[ShortcutModifier]); 5] = {
+const BROWSER_SHORTCUTS: [(&str, &str, &str, &str, &[ShortcutModifier]); 9] = {
     use ShortcutModifier::*;
     [
+        ("session.new", "workspace", "session.new", "KeyN", &[Primary, Alt]),
+        ("sidebar.left.toggle", "shortcuts.layout", "toggle", "KeyB", &[Primary, Alt]),
+        ("session.search", "workspace", "search.sessions.aria", "KeyK", &[Primary, Alt]),
+        ("settings.open", "settings", "shortcut.open", "Comma", &[Primary, Alt]),
         ("terminal.new", "sidebarTerminal", "new", "Backquote", &[Control]),
         ("sidebar.right.toggle", "sidebarRight", "command.toggle", "KeyB", &[Primary, Shift]),
         ("workspace.files", "sidebarFiles", "guide.title", "KeyP", &[Primary, Alt]),
@@ -6117,6 +6129,26 @@ fn install_menu_lifecycle(state: ShellState) {
                     rows.iter().find(|row| row.issue.is_none() && row.conflicts.is_empty() && row.binding.as_ref() == Some(&binding))
                         .map(|row| row.id.0.clone())
                 }));
+            match command.as_deref() {
+                Some("session.new") => open_session_draft(key_state, None),
+                Some("sidebar.left.toggle") => key_state.layout.update(|layout| layout.toggle_sidebar()),
+                Some("session.search") => {
+                    if key_state.layout.with_untracked(|layout| layout.frame().sidebar_collapsed) {
+                        key_state.layout.update(|layout| layout.toggle_sidebar());
+                    }
+                    focus_session_search(key_state);
+                }
+                Some("settings.open") => {
+                    key_state.settings_open.set(true);
+                    select_settings_section(key_state, SettingsSectionId::General);
+                    focus_settings_dialog();
+                }
+                _ => {}
+            }
+            if matches!(command.as_deref(), Some("session.new" | "sidebar.left.toggle" | "session.search" | "settings.open")) {
+                event.prevent_default();
+                return;
+            }
             if command.as_deref() == Some("terminal.new") {
                 event.prevent_default();
                 open_sidebar_kind(key_state, RightDockTabKind::Terminal);
@@ -8229,23 +8261,36 @@ fn UnavailablePreferenceRow(
 #[component]
 fn ShortcutsSettingsRow(state: ShellState) -> impl IntoView {
     let expanded = RwSignal::new(false);
+    let trigger = NodeRef::<leptos::html::Button>::new();
+    let close = Callback::new(move |_| {
+        expanded.set(false);
+        if let Some(button) = trigger.get_untracked() {
+            let _ = button.focus();
+        }
+    });
     view! {
         <div class="st-prefRow" data-settings-row="shortcuts">
             <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"shortcuts","settings")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"shortcuts","description")}</div></div>
-            <button type="button" class="st-outlineButton st-shortcutEdit" aria-expanded=move || expanded.get().to_string() on:click=move |_| expanded.update(|value| *value = !*value)>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
+            <button node_ref=trigger type="button" class="st-outlineButton st-shortcutEdit" aria-haspopup="dialog" aria-expanded=move || expanded.get().to_string() on:click=move |_| expanded.set(true)>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
         </div>
-        <Show when=move || expanded.get()><BrowserShortcutEditor state/></Show>
+        <Show when=move || expanded.get()><Portal><BrowserShortcutEditor state close/></Portal></Show>
     }
 }
 
 #[component]
-fn BrowserShortcutEditor(state: ShellState) -> impl IntoView {
+fn BrowserShortcutEditor(state: ShellState, close: Callback<()>) -> impl IntoView {
     let snapshot = RwSignal::new(None::<Value>);
     let busy = RwSignal::new(false);
     let issue = RwSignal::new(None::<String>);
     let active = RwSignal::new(None::<&'static str>);
     let draft = RwSignal::new(None::<ShortcutBinding>);
     let search = RwSignal::new(String::new());
+    let search_input = NodeRef::<leptos::html::Input>::new();
+    Effect::new(move |_| {
+        if let Some(input) = search_input.get() {
+            let _ = input.focus();
+        }
+    });
     let platform = browser_shortcut_platform();
     let copy = move |key: &str| settings_copy(&state.locale.get(), "shortcuts", key);
     let load = move || {
@@ -8293,9 +8338,29 @@ fn BrowserShortcutEditor(state: ShellState) -> impl IntoView {
         effective_shortcuts(&definitions, document, ShortcutRuntime::Web, platform)
     }));
     view! {
-        <section class="st-shortcutEditor" aria-label=move || copy("title") aria-busy=move || busy.get().to_string()>
-            <h3>{move || copy("title")}</h3>
-            <input type="search" aria-label=move || copy("search") placeholder=move || copy("search") on:input=move |event| search.set(event_target_value(&event))/>
+      <div class="st-shortcutOverlay">
+        <div class="st-mask" aria-hidden="true" on:click=move |_| if !busy.get_untracked() { close.run(()); }></div>
+        <section class="st-shortcutEditor" role="dialog" aria-modal="true" data-modal-root data-shortcut-modal="shortcuts"
+            aria-label=move || copy("title") aria-busy=move || busy.get().to_string()
+            on:keydown=move |event: web_sys::KeyboardEvent| {
+                if event.key() != "Escape" { return; }
+                event.stop_propagation();
+                event.prevent_default();
+                if busy.get_untracked() { return; }
+                if active.get_untracked().is_some() {
+                    active.set(None); draft.set(None); issue.set(None);
+                    if let Some(input) = search_input.get_untracked() { let _ = input.focus(); }
+                } else { close.run(()); }
+            }>
+            <header><h2>{move || copy("title")}</h2>
+                <button type="button" class="st-close" aria-label=move || copy("close")
+                    disabled=move || busy.get() on:click=move |_| close.run(())>{close_icon(14)}</button>
+            </header>
+            <div class="st-shortcutSearch">
+                {search_icon(14)}
+                <input node_ref=search_input type="search" aria-label=move || copy("search") placeholder=move || copy("search") on:input=move |event| search.set(event_target_value(&event))/>
+            </div>
+            <div class="st-shortcutList">
             <Show when=move || !ready() && !busy.get()>
                 <button type="button" class="st-outlineButton" on:click=move |_| load()>{move || copy("retry-save")}</button>
             </Show>
@@ -8310,7 +8375,11 @@ fn BrowserShortcutEditor(state: ShellState) -> impl IntoView {
                     if keys.is_empty() { copy("unbound") } else { keys }
                 };
                 view! {
-                    <div class="st-prefRow" hidden=move || !label().to_lowercase().contains(&search.get().trim().to_lowercase())>
+                    <div class="st-prefRow" hidden=move || {
+                        let query = search.get().trim().to_lowercase();
+                        !label().to_lowercase().contains(&query) && !id.to_lowercase().contains(&query)
+                            && !binding_label().to_lowercase().contains(&query)
+                    }>
                         <span>{label}</span>
                         <Show when=move || active.get() == Some(id) fallback=move || view! {
                             <button type="button" class="st-outlineButton" disabled=move || !ready()
@@ -8322,7 +8391,11 @@ fn BrowserShortcutEditor(state: ShellState) -> impl IntoView {
                                     if event.key() == "Tab" { return; }
                                     event.stop_propagation();
                                     event.prevent_default();
-                                    if event.key() == "Escape" { active.set(None); draft.set(None); issue.set(None); return; }
+                                    if event.key() == "Escape" {
+                                        active.set(None); draft.set(None); issue.set(None);
+                                        if let Some(input) = search_input.get_untracked() { let _ = input.focus(); }
+                                        return;
+                                    }
                                     let binding = shortcut_event_binding(&event);
                                     if normalize_binding(&binding, platform).is_ok() { draft.set(Some(binding)); }
                                 }
@@ -8339,8 +8412,25 @@ fn BrowserShortcutEditor(state: ShellState) -> impl IntoView {
                     </div>
                 }
             }).collect_view()}
-            <button type="button" class="st-outlineButton" disabled=move || !ready() on:click=move |_| save(ShortcutEdit::ResetAll)>{move || copy("reset-all")}</button>
+            {[
+                ("input", [("conversation", "input.send", "Enter"), ("conversation", "shortcut.newline", "Shift + Enter"), ("conversation", "input.stop", "Esc Esc")]),
+                ("menus", [("shortcuts", "move", "↑ ↓"), ("shortcuts", "select", "Enter"), ("shortcuts", "dismiss", "Esc")]),
+            ].into_iter().map(|(group, rows)| view! {
+                <section hidden=move || !search.with(|query| query.trim().is_empty())>
+                    <h3>{move || copy(group)}</h3>
+                    {rows.into_iter().map(|(namespace, key, binding)| view! {
+                        <div class="st-prefRow"><span>{move || settings_copy(&state.locale.get(), namespace, key)}</span><kbd>{binding}</kbd></div>
+                    }).collect_view()}
+                </section>
+            }).collect_view()}
+            </div>
+            <footer><button type="button" class="st-outlineButton" disabled=move || !ready() ||
+                snapshot.with(|value| value.as_ref().and_then(|value|
+                    value["document"]["profiles"][shortcut_profile(ShortcutRuntime::Web, platform)].as_object())
+                    .is_none_or(|profile| profile.is_empty()))
+                on:click=move |_| save(ShortcutEdit::ResetAll)>{move || copy("reset-all")}</button></footer>
         </section>
+      </div>
     }
 }
 
