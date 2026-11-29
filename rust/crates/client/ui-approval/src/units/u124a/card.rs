@@ -498,10 +498,16 @@ fn warning_tint(color: impl Into<Hsla>, percent: f32) -> Hsla {
     gpui::hsla(color.h, color.s, color.l, color.a * percent)
 }
 
-fn warning_tag(warning: &ApprovalWarningCopy, cx: &App) -> AnyElement {
+fn warning_tag(warning: &ApprovalWarningCopy, request_key: &str, cx: &App) -> AnyElement {
     let p = cx.theme().palette;
+    // Group wiring mirrors the oracle's descendant selectors: hover or press
+    // anywhere on the 28px trigger retints the inner pill (18%/22% color-mix).
+    let group = format!("approval-warning-trigger-{request_key}");
     div()
-        .id("approval-warning")
+        .id(SharedString::from(format!(
+            "approval-warning-{request_key}"
+        )))
+        .group(group.clone())
         .flex()
         .flex_none()
         .items_center()
@@ -525,6 +531,9 @@ fn warning_tag(warning: &ApprovalWarningCopy, cx: &App) -> AnyElement {
         })
         .child(
             div()
+                .id(SharedString::from(format!(
+                    "approval-warning-pill-{request_key}"
+                )))
                 .flex()
                 .flex_none()
                 .items_center()
@@ -532,6 +541,12 @@ fn warning_tag(warning: &ApprovalWarningCopy, cx: &App) -> AnyElement {
                 .py(px(1.0))
                 .px(px(8.0))
                 .bg(warning_tint(p.alias_state_warn_primary, 0.12))
+                .group_hover(group.clone(), move |style| {
+                    style.bg(warning_tint(p.alias_state_warn_primary, 0.18))
+                })
+                .group_active(group, move |style| {
+                    style.bg(warning_tint(p.alias_state_warn_primary, 0.22))
+                })
                 .text_color(p.alias_state_warn_primary)
                 .text_size(px(11.0))
                 .line_height(px(17.0))
@@ -720,7 +735,7 @@ pub fn approval_card_with_geometry(
                 .child(input.title.clone()),
         );
     if let Some(warning) = &input.warning {
-        heading = heading.child(warning_tag(warning, cx));
+        heading = heading.child(warning_tag(warning, &request_key, cx));
     }
     body = body.child(heading);
 

@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 use dsh_ui_prelude::Locale;
 
 /// Keys of the `approval` namespace.
@@ -123,6 +124,7 @@ pub const PT: ApprovalCopy = ApprovalCopy {
     allow_always: "Sempre permitir",
 };
 
+#[cfg(not(target_arch = "wasm32"))]
 pub const fn copy_for_locale(locale: Locale) -> ApprovalCopy {
     match locale {
         Locale::Zh => ZH,
@@ -133,5 +135,27 @@ pub const fn copy_for_locale(locale: Locale) -> ApprovalCopy {
         Locale::De => DE,
         Locale::Ru => RU,
         Locale::Pt => PT,
+    }
+}
+
+/// Resolve the exact built-in dictionary for a browser BCP-47-ish client
+/// language. The oracle client language chain first tries the selected
+/// language and falls back to English; this catalog carries the shipped base
+/// languages, so region tags select their base dictionary.
+pub fn copy_for_language(language: &str) -> ApprovalCopy {
+    let base = language
+        .split(['-', '_'])
+        .next()
+        .unwrap_or(language)
+        .to_ascii_lowercase();
+    match base.as_str() {
+        "zh" => ZH,
+        "ja" => JA,
+        "es" => ES,
+        "fr" => FR,
+        "de" => DE,
+        "ru" => RU,
+        "pt" => PT,
+        _ => EN,
     }
 }
